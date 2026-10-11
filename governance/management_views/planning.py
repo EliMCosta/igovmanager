@@ -196,6 +196,12 @@ from governance.services.planning_access import (
 )
 
 
+def _period_label(period):
+    """mm/yyyy, or a range when the period spans several months."""
+    start, end = f"{period.period_start:%m/%Y}", f"{period.period_end:%m/%Y}"
+    return start if start == end else f"{start}–{end}"
+
+
 def _planning_has_scope(
     user,
     cycle: PlanningCycle,
@@ -1926,7 +1932,7 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
         if not form.is_valid():
             raise ValidationError(_form_error_message(form))
         submit_plan_revision(revision, request.user, form.cleaned_data["recorder"])
-        messages.success(request, gettext("draft sent for deliberation."))
+        messages.success(request, gettext("Draft sent for deliberation."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect(_planning_cycle_tab_url(request, revision.plan.cycle_id, "approvals", revision=revision))
@@ -2112,9 +2118,12 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("Start annual review"),
-            "description": gettext(
-                "Origin: {value0}. Changes in preparation require reassessing the three approvals; changes in diagnosis, inventory and plan; changes in the IT strategic plan, IT strategic plan and IT tactical plan. Similar content can reuse the previous decision."
-            ).format(value0=f"{sources}"),
+            "description": gettext("Origin: {value0}.").format(value0=f"{sources}")
+            + " "
+            + gettext(
+                "Changing the preparation repeats its three approvals; changing the diagnosis repeats "
+                "the inventory and plan approvals. Unchanged content can reuse the previous decision."
+            ),
             "cancel_url": _planning_cycle_tab_url(request, cycle.pk, "overview"),
             "navigation_cycle": cycle,
         },
@@ -2486,7 +2495,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                 "cancel_url": return_url,
                 "navigation_cycle": revision.plan.cycle,
                 "navigation_period": period,
-                "navigation_period_label": (f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}"),
+                "navigation_period_label": _period_label(period),
             },
         )
     form = form_class(
@@ -2515,10 +2524,11 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                     "%(value)s%%. Confirm or explain the difference."
                 ) % {"value": computed}
             if evidence:
-                form.initial["narrative"] = (
+                # A hint, not a prefill: a stored report would keep the drafter's language.
+                form.fields["narrative"].help_text = (
                     gettext("Delivery evidence for review:")
-                    + "\n"
-                    + "\n".join(
+                    + " "
+                    + "; ".join(
                         f"{row['project'].code}: {row['project'].get_status_display()} · {row['progress']}%"
                         for row in evidence
                     )
@@ -2586,7 +2596,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
             "cancel_url": return_url,
             "navigation_cycle": period.plan_revision.plan.cycle,
             "navigation_period": period,
-            "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
+            "navigation_period_label": _period_label(period),
         },
     )
 
@@ -2687,7 +2697,7 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
             "cancel_url": _monitoring_return_url(request, period),
             "navigation_cycle": period.plan_revision.plan.cycle,
             "navigation_period": period,
-            "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
+            "navigation_period_label": _period_label(period),
         },
     )
 

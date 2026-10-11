@@ -482,7 +482,6 @@ urlpatterns = [
         release_views.workspace,
         name="release-list",
         item="releases",
-        label=gettext_lazy("Releases"),
         list_destination=True,
     ),
     nav_path(
@@ -490,7 +489,6 @@ urlpatterns = [
         release_views.workspace,
         name="release-workspace",
         item="releases",
-        label=gettext_lazy("Releases"),
     ),
     nav_path(
         "management/releases/versions/create/",
@@ -498,6 +496,7 @@ urlpatterns = [
         name="release-version-create",
         item="releases",
         label=gettext_lazy("Releases"),
+        label_source="title",
     ),
     nav_path(
         "management/releases/versions/<uuid:pk>/edit/",
@@ -505,6 +504,7 @@ urlpatterns = [
         name="release-version-edit",
         item="releases",
         label=gettext_lazy("Releases"),
+        label_source="title",
     ),
     nav_path(
         "management/releases/versions/<uuid:pk>/file/",
@@ -519,6 +519,7 @@ urlpatterns = [
         name="release-project-create",
         item="releases",
         label=gettext_lazy("Releases"),
+        label_source="title",
     ),
     nav_path(
         "management/releases/<uuid:pk>/",
@@ -526,6 +527,7 @@ urlpatterns = [
         name="release-detail",
         item="releases",
         label=gettext_lazy("Releases"),
+        label_source="title",
     ),
     nav_path(
         "management/releases/records/<str:kind>/create/",
@@ -533,6 +535,7 @@ urlpatterns = [
         name="release-create",
         item="releases",
         label=gettext_lazy("Releases"),
+        label_source="title",
     ),
     nav_path(
         "management/releases/records/<str:kind>/<uuid:pk>/",
@@ -540,6 +543,7 @@ urlpatterns = [
         name="release-record",
         item="releases",
         label=gettext_lazy("Releases"),
+        label_source="title",
     ),
     nav_path(
         "management/releases/records/<str:kind>/<uuid:pk>/edit/",
@@ -547,6 +551,7 @@ urlpatterns = [
         name="release-edit",
         item="releases",
         label=gettext_lazy("Releases"),
+        label_source="title",
     ),
     nav_path(
         "management/releases/records/<str:kind>/<uuid:pk>/<str:operation>/",

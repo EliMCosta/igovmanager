@@ -10,7 +10,7 @@
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ solution.state|status_class }}">{{ solution.get_state_display }}</span>
       <span class="ui-chip">{{ solution.unit }}</span>
-      <span class="ui-chip">{{ solution.owner }}</span>
+      <span class="ui-chip">{{ solution.owner|person_label }}</span>
     </div>
   </div>
   <div class="page-header-actions">
@@ -26,7 +26,7 @@
   </ul>
   <h3>{% translate "Goals" %}</h3>
   <ul>
-    {% for goal in goals %}<li>{{ goal }} · {{ goal.target_date|date:"SHORT_DATE_FORMAT" }} · {{ goal.owner }}</li>{% empty %}<li>{% translate "Define indicators, target values and deadlines before submitting the plan." %}</li>{% endfor %}
+    {% for goal in goals %}<li>{{ goal }} · {{ goal.target_date|date:"SHORT_DATE_FORMAT" }} · {{ goal.owner|person_label }}</li>{% empty %}<li>{% translate "Define indicators, target values and deadlines before submitting the plan." %}</li>{% endfor %}
   </ul>
   {% if editable %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'goal' solution.plan_revision_id %}?solution={{ solution.pk }}{% endscope_link %}">{% translate "Add goal" %}</a>{% endif %}
 </section>
@@ -85,7 +85,7 @@
   <article class="version-row">
     <h3>{{ action }}</h3>
     <p>{{ action.execution_scope }}</p>
-    <p>{{ action.owner }} · {{ action.planned_start }} — {{ action.planned_end }}</p>
+    <p>{{ action.owner|person_label }} · {{ action.planned_start|date:"SHORT_DATE_FORMAT" }} — {{ action.planned_end|date:"SHORT_DATE_FORMAT" }}</p>
     <a href="{% scope_link %}{% url 'management:planning-pdca' solution.plan_revision_id %}{% endscope_link %}">{% translate "Execution and results" %}</a>
   </article>
   {% empty %}

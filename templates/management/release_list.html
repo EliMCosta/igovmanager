@@ -5,7 +5,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Integrated release management" %}</span>
+    <span class="page-header-eyebrow">{% translate "Releases" %}</span>
     <h1 id="release-list-heading">{{ title }}</h1>
     <p class="page-header-description">{% translate "Versions, deliveries and availability by environment and public." %}</p>
   </div>
@@ -54,7 +54,7 @@
         {% empty %}
         <tr>
           <td colspan="{% if kind == 'versions' %}4{% else %}2{% endif %}">
-            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No record of this scope.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") variant="compact" %}{% endif %}
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No record of this scope.") filtered=True variant="compact" %}{% elif kind == 'releases' %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") message=_("A release groups approved versions and plans their deployment by environment and public. Create one with New release.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

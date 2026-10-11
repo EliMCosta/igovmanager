@@ -13,7 +13,7 @@ from django.db.models import (
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext
 from django.views.decorators.http import require_POST
 
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
@@ -176,7 +176,7 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
         "active": gettext("active indicators"),
         "inactive": gettext("Inactive indicators"),
         "attention": gettext("active indicators in attention"),
-        "measured": gettext("Asset indicators with approved measurement"),
+        "measured": gettext("active indicators with approved measurement"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:indicator-list"),
@@ -194,10 +194,10 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [
-                    ("active", gettext("Assets")),
+                    ("active", pgettext("indicator focus", "Active")),
                     ("inactive", gettext("Inactive")),
-                    ("attention", gettext("Assets in attention")),
-                    ("measured", gettext("Assets with approved measurement")),
+                    ("attention", gettext("Active in attention")),
+                    ("measured", gettext("Active with approved measurement")),
                 ],
                 empty_label=gettext("Full history"),
             ),

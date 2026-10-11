@@ -210,7 +210,7 @@
     {% for issue in foundation_issues %}<li>{{ issue }} · {{ cycle.owner.get_full_name|default:cycle.owner.username }}</li>{% endfor %}
   </ul>
   {% endif %}{% if preparation_editable %}{% module_link "management:planning-foundation-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-foundation-action' foundation.pk 'submit-work' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=prep_recorders gate="work" button_label=_("Submit work plan") %}</form>{% endmodule_link %}{% elif foundation.state == 'PREPARATION_REVIEW' %}
-  <p>{% translate "Waiting" %} {{ foundation.decision_recorder|person_label }}.</p>
+  <p>{% blocktranslate with person=foundation.decision_recorder|person_label %}Waiting for {{ person }}{% endblocktranslate %}.</p>
   {% if can_approve and foundation.decision_recorder_id == request.user.pk %}{% module_link "management:planning-foundation-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-decide' foundation.pk 'work' %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% else %}
   <p>{% translate "Approval completed or reused." %}</p>
   {% endif %}{% include "management/_planning_decisions.html" with decisions=foundation_decisions decision_gate="WORK_PLAN" %}

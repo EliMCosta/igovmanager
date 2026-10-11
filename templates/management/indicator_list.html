@@ -7,7 +7,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Management" %}</span>
     <h1 id="indicator-list-heading">{% translate "Indicators and SLAs" %}</h1>
-    <p class="page-header-description">{% translate "Operational, tactical and strategic indicators in a single canonical record." %}</p>
+    <p class="page-header-description">{% translate "Operational, tactical and strategic indicators, including contract SLAs, in a single canonical record." %}</p>
   </div>
   <div class="page-header-actions">
     {% if 'governance.indicators.create' in capabilities %}{% module_link "management:indicator-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:indicator-create' %}{% endscope_link %}">{% translate "New indicator" %}</a>{% endmodule_link %}{% endif %}

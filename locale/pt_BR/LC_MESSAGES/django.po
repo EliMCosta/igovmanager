@@ -624,13 +624,13 @@ msgid "Imported by"
 msgstr "Importado por"
 
 msgid "SCF catalog release"
-msgstr "Lançamento do catálogo SCF"
+msgstr "Versão do catálogo SCF"
 
 msgid "SCF catalog releases"
-msgstr "Releases de catálogo SCF"
+msgstr "Versões do catálogo SCF"
 
 msgid "Release"
-msgstr "Lançar"
+msgstr "Versão"
 
 msgid "Display order"
 msgstr "Ordem de exibição"
@@ -3428,13 +3428,13 @@ msgid "IT planning"
 msgstr "Planejamento de TI"
 
 msgid "Release execution"
-msgstr "Execução de releases"
+msgstr "Execução de implantações"
 
 msgid "Release reversals"
-msgstr "Reversões de releases"
+msgstr "Reversões de implantações"
 
 msgid "Releases"
-msgstr "Lançamentos"
+msgstr "Versões e implantações"
 
 msgid "Governance and strategy"
 msgstr "Governança e estratégia"
@@ -3444,7 +3444,7 @@ msgstr "Avaliação de fornecedores"
 
 # | msgid "Audits and diligence"
 msgid "Budget and finance"
-msgstr "Orçamento e Finanças"
+msgstr "Orçamento e finanças"
 
 msgid "Acquisition catalogs"
 msgstr "Catálogos de aquisição"
@@ -3474,7 +3474,7 @@ msgid "Processing queue"
 msgstr "Fila de processamento"
 
 msgid "Release executors"
-msgstr "Executadores de libertação"
+msgstr "Executores de implantação"
 
 msgid "Synchronized data"
 msgstr "Dados sincronizados"
@@ -3838,7 +3838,7 @@ msgid "Redundancy"
 msgstr "Redundância"
 
 msgid "Failover"
-msgstr "Falha"
+msgstr "Failover (contingência)"
 
 msgid "Recovery"
 msgstr "Recuperação"
@@ -4446,16 +4446,16 @@ msgid "Manage technical documents"
 msgstr "Gerenciar documentos técnicos"
 
 msgid "Manage releases"
-msgstr "Gerenciar lançamentos"
+msgstr "Gerenciar implantações"
 
 msgid "Execute releases"
-msgstr "Executar lançamentos"
+msgstr "Executar implantações"
 
 msgid "Revert Releases"
-msgstr "Reverter lançamentos"
+msgstr "Reverter implantações"
 
 msgid "Configure Release Executors"
-msgstr "Configurar executores de releases"
+msgstr "Configurar executores de implantação"
 
 msgid "Category"
 msgstr "Categoria"
@@ -5698,7 +5698,7 @@ msgid "Select a valid change type."
 msgstr "Selecione um tipo de mudança válido."
 
 msgid "Select a valid release phase."
-msgstr "Selecione uma fase válida."
+msgstr "Selecione uma fase da versão válida."
 
 msgid "The new version must follow its origin."
 msgstr "A nova versão deve ser posterior à sua origem."
@@ -5716,7 +5716,7 @@ msgid "Beta"
 msgstr "Beta"
 
 msgid "Release candidate"
-msgstr "Candidata à liberação (RC)"
+msgstr "Versão candidata (RC)"
 
 msgid "This version already exists for this item."
 msgstr "Esta versão já existe para este item."
@@ -5754,10 +5754,10 @@ msgid "Incompatible change — requires adaptation"
 msgstr "Mudança incompatível — exige adaptação"
 
 msgid "New iteration or release phase"
-msgstr "Nova iteração ou fase de lançamento"
+msgstr "Nova iteração ou fase da versão"
 
 msgid "Release phase"
-msgstr "Fase de lançamento"
+msgstr "Fase da versão"
 
 msgid "Use suggestion"
 msgstr "Usar sugestão"
@@ -6812,7 +6812,7 @@ msgid "Planning action"
 msgstr "Ação de planejamento"
 
 msgid "Accepted release stage"
-msgstr "Etapa de liberação aceita"
+msgstr "Etapa de implantação aceita"
 
 msgid "Implemented change"
 msgstr "Mudança implementada"
@@ -8349,8 +8349,7 @@ msgstr "Indicar o valor da dedução aplicada durante o período."
 msgid ""
 "Describe the contractual rule used to calculate deductions, where applicable."
 msgstr ""
-"Descrever a regra contratual utilizada para calcular as deduções, se for "
-"caso disso."
+"Descreva a regra contratual usada para calcular as glosas, quando houver."
 
 msgid "List the resources, suppliers or services needed for recovery."
 msgstr ""
@@ -13617,8 +13616,8 @@ msgstr "Risco (KRI)"
 msgid ""
 "Organizational objective for which this indicator measures a key result."
 msgstr ""
-"Objetivo organizacional do plano institucional ao qual o indicador serve de "
-"resultado-chave."
+"Objetivo organizacional do plano organizacional ao qual o indicador serve "
+"de resultado-chave."
 
 msgid "Suggested calculation"
 msgstr "Cálculo sugerido"
@@ -14783,7 +14782,7 @@ msgid "Developing"
 msgstr "Em planejamento"
 
 msgid "Ready for release"
-msgstr "Pronta para lançamento"
+msgstr "Pronta para implantação"
 
 msgid "Legacy — Confirmation"
 msgstr "Legado — confirmar situação"
@@ -14864,16 +14863,16 @@ msgid "Environment"
 msgstr "Ambiente"
 
 msgid "Deployment target"
-msgstr "Alvo de implantação"
+msgstr "Destino de implantação"
 
 msgid "Deployment targets"
-msgstr "Alvos de implantação"
+msgstr "Destinos de implantação"
 
 msgid "The destination is stable; register another environment or public."
 msgstr "O destino é estável; cadastre outro ambiente ou público."
 
 msgid "Release Notes"
-msgstr "Notas do lançamento"
+msgstr "Notas da versão"
 
 msgid "Implementation plan"
 msgstr "Plano de implantação"
@@ -14885,26 +14884,26 @@ msgid "Approval snapshot"
 msgstr "Snapshot da aprovação"
 
 msgid "Release item"
-msgstr "Item do lançamento"
+msgstr "Item da implantação"
 
 msgid "Release items"
-msgstr "Itens do lançamento"
+msgstr "Itens da implantação"
 
 msgid "The link to the release is unchangeable."
-msgstr "O vínculo ao release é imutável."
+msgstr "O vínculo com a implantação é imutável."
 
 msgid "Remove project links before changing the release version."
 msgstr ""
-"Remova os vínculos com projetos antes de alterar a versão do lançamento."
+"Remova os vínculos com projetos antes de alterar a versão da implantação."
 
 msgid "An item already executed is unchangeable; register another release."
-msgstr "Um item já executado é imutável; registre outro lançamento."
+msgstr "Um item já executado é imutável; registre outra implantação."
 
 msgid "Replan the release before changing the items."
-msgstr "Replaneje o release antes de alterar os itens."
+msgstr "Replaneje a implantação antes de alterar os itens."
 
 msgid "A release contains a single version of each item."
-msgstr "Um release contém uma única versão de cada item."
+msgstr "Uma implantação contém uma única versão de cada item."
 
 msgid "Acceptance owner"
 msgstr "Responsável pelo aceite"
@@ -14961,19 +14960,19 @@ msgid "Items"
 msgstr "Itens"
 
 msgid "Release stage"
-msgstr "Fase de lançamento"
+msgstr "Etapa da implantação"
 
 msgid "Release stages"
-msgstr "Fases de lançamento"
+msgstr "Etapas da implantação"
 
 msgid "Destination, executor and release must belong to the same unit."
-msgstr "Destino, executor e release devem pertencer à mesma unidade."
+msgstr "Destino, executor e implantação devem pertencer à mesma unidade."
 
 msgid "The change must belong to the release unit."
-msgstr "A mudança deve pertencer à unidade do release."
+msgstr "A mudança deve pertencer à unidade da implantação."
 
 msgid "Replan the release before changing the steps."
-msgstr "Replaneje o release antes de alterar as etapas."
+msgstr "Replaneje a implantação antes de alterar as etapas."
 
 msgid "Steps performed are immutable; add another step."
 msgstr "Etapas executadas são imutáveis; acrescente outra etapa."
@@ -14982,16 +14981,16 @@ msgid "Stage"
 msgstr "Etapa"
 
 msgid "Stage item"
-msgstr "Ponto da fase"
+msgstr "Item da etapa"
 
 msgid "Stage items"
-msgstr "Rubricas da fase"
+msgstr "Itens da etapa"
 
 msgid "The item step is unchangeable."
 msgstr "A etapa do item é imutável."
 
 msgid "The item does not belong to the release of the step."
-msgstr "O item não pertence ao release da etapa."
+msgstr "O item não pertence à implantação da etapa."
 
 msgid "Replan a step not yet executed to change your items."
 msgstr "Replaneje uma etapa ainda não executada para alterar seus itens."
@@ -15018,13 +15017,13 @@ msgid "The version does not match the destination item."
 msgstr "A versão não corresponde ao item do destino."
 
 msgid "Release event"
-msgstr "Evento de lançamento"
+msgstr "Evento da implantação"
 
 msgid "Release events"
-msgstr "Eventos de lançamento"
+msgstr "Eventos da implantação"
 
 msgid "Release approved"
-msgstr "Lançamento aprovado"
+msgstr "Implantação aprovada"
 
 msgid "Deployment requested"
 msgstr "Implantação solicitada"
@@ -15036,10 +15035,10 @@ msgid "Accept and make available"
 msgstr "Aceitar e disponibilizar"
 
 msgid "Release completed"
-msgstr "Lançamento concluído"
+msgstr "Implantação concluída"
 
 msgid "Release replanned"
-msgstr "Lançamento replanejado"
+msgstr "Implantação replanejada"
 
 msgid "Reversion requested"
 msgstr "Reversão solicitada"
@@ -15054,10 +15053,10 @@ msgid "Step blocked"
 msgstr "Etapa bloqueada"
 
 msgid "Release cancelled"
-msgstr "Lançamento cancelado"
+msgstr "Implantação cancelada"
 
 msgid "Release history is unchangeable."
-msgstr "O histórico de releases é imutável."
+msgstr "O histórico da implantação é imutável."
 
 msgid ""
 "This content is controlled by versions. Create a new version to change it."
@@ -15068,10 +15067,10 @@ msgid "Change dependencies in a new version of the item."
 msgstr "Altere as dependências em uma nova versão do item."
 
 msgid "Replan the release before changing your items."
-msgstr "Replaneje o release antes de alterar seus itens."
+msgstr "Replaneje a implantação antes de alterar seus itens."
 
 msgid "Replan the release before altering your relationships."
-msgstr "Replaneje o release antes de alterar suas relações."
+msgstr "Replaneje a implantação antes de alterar suas relações."
 
 msgid "All versions"
 msgstr "Todas as versões"
@@ -15131,10 +15130,10 @@ msgid "Evidence of compliance"
 msgstr "Evidências de conformidade"
 
 msgid "Cancel release"
-msgstr "Cancelar lançamento"
+msgstr "Cancelar implantação"
 
 msgid "Approve release"
-msgstr "Aprovar lançamento"
+msgstr "Aprovar implantação"
 
 msgid "Accept results and close"
 msgstr "Aceitar resultados e encerrar"
@@ -16003,10 +16002,10 @@ msgid "Realization requires an approved scenario and acceptance evidence."
 msgstr "A realização exige cenário aprovado e evidência de aceite."
 
 msgid "Select an accepted release stage in your scope."
-msgstr "Selecione uma etapa de liberação aceita no seu escopo."
+msgstr "Selecione uma etapa de implantação aceita no seu escopo."
 
 msgid "The accepted release must deliver this architecture resource."
-msgstr "A liberação aceita deve entregar este recurso arquitetural."
+msgstr "A implantação aceita deve entregar este recurso arquitetural."
 
 msgid "Select a completed change in your scope."
 msgstr "Selecione uma mudança concluída no seu escopo."
@@ -16015,7 +16014,7 @@ msgid "The implemented change must cover this architecture resource."
 msgstr "A mudança implementada deve abranger este recurso arquitetural."
 
 msgid "Technical transitions require an accepted release or completed change."
-msgstr "Transições técnicas exigem liberação aceita ou mudança concluída."
+msgstr "Transições técnicas exigem implantação aceita ou mudança concluída."
 
 msgid ""
 "Confirm retirement in the canonical catalog before realizing this transition."
@@ -16247,7 +16246,7 @@ msgid ""
 "release or handover."
 msgstr ""
 "Vincule ao menos um item de implementação obrigatório: tarefa, projeto, "
-"mudança, release ou passagem."
+"mudança, implantação ou passagem."
 
 msgid "Approve a TO BE model first."
 msgstr "Aprove um modelo TO BE primeiro."
@@ -17632,7 +17631,7 @@ msgstr "Informe o resultado ou a justificativa da mudança."
 
 msgid "Complete all mandatory release stages before closing the change."
 msgstr ""
-"Conclua todas as etapas obrigatórias do lançamento antes de encerrar a "
+"Conclua todas as etapas obrigatórias da implantação antes de encerrar a "
 "mudança."
 
 #, python-brace-format
@@ -18859,7 +18858,7 @@ msgid "Complete the linked task before accepting delivery."
 msgstr "Conclua a tarefa vinculada antes de aceitar a entrega."
 
 msgid "Accept the release before operational handover."
-msgstr "Aceite a liberação antes da passagem para operação."
+msgstr "Aceite a implantação antes da passagem para operação."
 
 msgid "Confirm the architecture transitions before operational handover."
 msgstr "Confirme as transições arquiteturais antes da passagem para operação."
@@ -19892,10 +19891,10 @@ msgid "The acceptance authority changed."
 msgstr "O responsável pelo aceite mudou."
 
 msgid "Release planning changed after authorization."
-msgstr "O planejamento do lançamento mudou após a autorização."
+msgstr "O planejamento da implantação mudou após a autorização."
 
 msgid "The release is not authorized."
-msgstr "O lançamento não está autorizado."
+msgstr "A implantação não está autorizada."
 
 msgid "Activation is outside the authorized window."
 msgstr "A ativação está fora da janela autorizada."
@@ -19919,7 +19918,7 @@ msgid "The destination has an unconfirmed operation."
 msgstr "O destino possui uma operação não confirmada."
 
 msgid "Configure the release callback URL."
-msgstr "Configure a URL de retorno dos lançamentos."
+msgstr "Configure a URL de retorno das implantações."
 
 msgid "Availability confirmed by the executor."
 msgstr "Disponibilidade confirmada pelo executor."
@@ -19980,7 +19979,7 @@ msgstr ""
 "A revisão direcionadora deve estar aprovada e corresponder ao conteúdo."
 
 msgid "Replan the release before changing its contents."
-msgstr "Replaneje o release antes de alterar seu conteúdo."
+msgstr "Replaneje a implantação antes de alterar seu conteúdo."
 
 msgid "Dependency with no supported version confirmed at destination."
 msgstr "Dependência sem versão compatível confirmada no destino."
@@ -20028,7 +20027,7 @@ msgstr "Homologação anterior de todas as versões é obrigatória."
 
 #, python-format
 msgid "There is operational conflict with another release stage: %(item)s."
-msgstr "Existe conflito operacional com outra etapa de release: %(item)s."
+msgstr "Existe conflito operacional com outra etapa de implantação: %(item)s."
 
 #, python-format
 msgid "There is operational conflict with a change: %(item)s."
@@ -20047,31 +20046,31 @@ msgid "Outside the authorized window; replan the step."
 msgstr "Fora da janela autorizada; replaneje a etapa."
 
 msgid "Planning changed after approval; replan release."
-msgstr "O planejamento mudou após a aprovação; replaneje o release."
+msgstr "O planejamento mudou após a aprovação; replaneje a implantação."
 
 msgid "Only the release officer can approve it."
-msgstr "Somente o responsável pelo release pode aprová-lo."
+msgstr "Somente o responsável pela implantação pode aprová-la."
 
 msgid "Plan at least one step before you approve."
 msgstr "Planeje pelo menos uma etapa antes de aprovar."
 
 msgid "Distribute all items of the release in the steps."
-msgstr "Distribua todos os itens do release nas etapas."
+msgstr "Distribua todos os itens da implantação nas etapas."
 
 msgid "Please state the justification for replanning an open release."
-msgstr "Informe a justificativa para replanejar um release aberto."
+msgstr "Informe a justificativa para replanejar uma implantação aberta."
 
 msgid "Wait for confirmation of pending executions before replanning."
 msgstr "Aguarde a confirmação das execuções pendentes antes de replanejar."
 
 msgid "Reassign the owner only while the release is open."
-msgstr "Reatribua o responsável apenas enquanto o lançamento estiver aberto."
+msgstr "Reatribua o responsável apenas enquanto a implantação estiver aberta."
 
 msgid "Select a different owner from the current one."
 msgstr "Selecione um responsável diferente do atual."
 
 msgid "Release reassigned"
-msgstr "Lançamento reatribuído"
+msgstr "Implantação reatribuída"
 
 msgid "Destination has a pending operation; wait for confirmation."
 msgstr "O destino possui uma operação pendente; aguarde a confirmação."
@@ -20125,7 +20124,7 @@ msgid "The destination has an unconfirmed execution."
 msgstr "O destino possui uma execução sem confirmação."
 
 msgid "Set up the public callback URL for releases."
-msgstr "Configure a URL pública de callback dos releases."
+msgstr "Configure a URL pública de retorno das implantações."
 
 msgid "Only an authorized project manager can accept the delivery."
 msgstr "Somente um gestor autorizado do projeto pode aceitar a entrega."
@@ -20140,20 +20139,20 @@ msgid "Replace the version in the destinations before removing it."
 msgstr "Substitua a versão nos destinos antes de retirá-la."
 
 msgid "The version integrates an open release."
-msgstr "A versão integra um lançamento aberto."
+msgstr "A versão integra uma implantação aberta."
 
 msgid "Justify canceling an unstarted release."
-msgstr "Justifique o cancelamento de um lançamento ainda não iniciado."
+msgstr "Justifique o cancelamento de uma implantação ainda não iniciada."
 
 msgid "The release has executions; confirm the result and plan the reversal."
 msgstr ""
-"O lançamento possui execuções; confirme o resultado e planeje a reversão."
+"A implantação possui execuções; confirme o resultado e planeje a reversão."
 
 msgid ""
 "The responsible person shall record the acceptance of the results of the "
 "release in progress."
 msgstr ""
-"O responsável deve registrar o aceite dos resultados do lançamento em "
+"O responsável deve registrar o aceite dos resultados da implantação em "
 "execução."
 
 msgid "Confirm the results of all mandatory steps before closing."
@@ -20931,7 +20930,7 @@ msgid "Confirmation deadline (minutes)"
 msgstr "Prazo de confirmação (minutos)"
 
 msgid "Release executor"
-msgstr "Executador de libertação"
+msgstr "Executor de implantação"
 
 msgid "Activation requires executor protocol version 2."
 msgstr "A ativação exige a versão 2 do protocolo do executor."
@@ -20970,16 +20969,16 @@ msgid "Last sequence"
 msgstr "Última sequência"
 
 msgid "Release executions"
-msgstr "Executa execuções"
+msgstr "Execuções de implantação"
 
 msgid "Event id"
 msgstr "ID do evento"
 
 msgid "Release callback"
-msgstr "Retorno da chamada de libertação"
+msgstr "Retorno de implantação"
 
 msgid "Release callbacks"
-msgstr "Retornos de chamadas de libertação"
+msgstr "Retornos de implantação"
 
 msgid "Unix timestamp; 300-second tolerance."
 msgstr "Unix timestamp; tolerância de 300 segundos."
@@ -25062,7 +25061,7 @@ msgid "Portfolio configuration pending"
 msgstr "Configuração do portfólio pendente"
 
 msgid "Products, services, versions and releases"
-msgstr "Produtos, serviços, versões e lançamentos"
+msgstr "Produtos, serviços, versões e implantações"
 
 msgid "Portfolio owner"
 msgstr "Responsável no portfólio"
@@ -25071,7 +25070,7 @@ msgid "No owner"
 msgstr "Sem responsável"
 
 msgid "No release selected"
-msgstr "Nenhum lançamento selecionado"
+msgstr "Nenhuma implantação selecionada"
 
 msgid "No version selected"
 msgstr "Nenhuma versão selecionada"
@@ -25243,7 +25242,7 @@ msgid "Check out public PDF of this publication"
 msgstr "Conferir PDF público desta publicação"
 
 msgid "Coordinated releases"
-msgstr "Lançamentos coordenados"
+msgstr "Implantações coordenadas"
 
 # | msgid "Topology and impact"
 msgid "Workload and capacity"
@@ -26124,7 +26123,7 @@ msgid "Small improvement and task"
 msgstr "Melhoria simples e tarefa"
 
 msgid "Planning, releases and assurance"
-msgstr "Planejamento, releases e garantia"
+msgstr "Planejamento, implantações e garantia"
 
 msgid "Operational readiness"
 msgstr "Prontidão operacional"
@@ -31127,8 +31126,8 @@ msgid ""
 "Configure project resources and link the products, services, versions and "
 "releases it contributes to."
 msgstr ""
-"Configure os recursos do projeto e vincule os produtos, serviços, versões e "
-"lançamentos para os quais ele contribui."
+"Configure os recursos do projeto e vincule os produtos, serviços, versões "
+"e implantações para os quais ele contribui."
 
 msgid "Start process improvement from this project"
 msgstr "Iniciar melhoria de processo a partir deste projeto"
@@ -31442,19 +31441,19 @@ msgid "· justification/evidence"
 msgstr "· justificativa/evidência"
 
 msgid "Integrated release management"
-msgstr "Gestão integrada de releases"
+msgstr "Versões e implantações"
 
 msgid "Versions, deliveries and availability by environment and public."
 msgstr "Versões, entregas e disponibilização por ambiente e público."
 
 msgid "Release management"
-msgstr "Gestão de releases"
+msgstr "Versões e implantações"
 
 msgid "No record of this scope."
 msgstr "Nenhum registro neste escopo."
 
 msgid "Release calendar"
-msgstr "Calendário de lançamentos"
+msgstr "Calendário de implantações"
 
 msgid "Select the item that will receive the new version"
 msgstr "Selecione o item que receberá a nova versão"
@@ -32591,8 +32590,8 @@ msgid ""
 "Select the versions and releases this project contributes to. Products and "
 "services are linked automatically."
 msgstr ""
-"Selecione as versões e os lançamentos para os quais este projeto contribui. "
-"Produtos e serviços são vinculados automaticamente."
+"Selecione as versões e as implantações para as quais este projeto "
+"contribui. Produtos e serviços são vinculados automaticamente."
 
 msgid ""
 "Some existing links are managed elsewhere or outside your access. They will "
@@ -32606,11 +32605,11 @@ msgstr "Vincular este item sem uma versão"
 
 #, python-format
 msgid "Releases for version %(label)s"
-msgstr "Lançamentos da versão %(label)s"
+msgstr "Implantações da versão %(label)s"
 
 msgid "No releases available for this version. You can link the version now."
 msgstr ""
-"Nenhum lançamento disponível para esta versão. Você já pode vincular a "
+"Nenhuma implantação disponível para esta versão. Você já pode vincular a "
 "versão."
 
 msgid "No versions available. The item can remain linked without a version."
@@ -33031,26 +33030,27 @@ msgstr "Versão vinculada ao projeto."
 
 msgid "Provide unique versions and valid release IDs."
 msgstr ""
-"Informe versões sem duplicatas e identificadores válidos de lançamentos."
+"Informe versões sem duplicatas e identificadores válidos de implantações."
 
 msgid "Select versions within your access."
 msgstr "Selecione versões no seu escopo de acesso."
 
 msgid "Select releases within your access."
-msgstr "Selecione lançamentos no seu escopo de acesso."
+msgstr "Selecione implantações no seu escopo de acesso."
 
 msgid "Select releases containing the selected version."
-msgstr "Selecione lançamentos que contenham a versão selecionada."
+msgstr "Selecione implantações que contenham a versão selecionada."
 
 msgid "A version with deliveries cannot be removed."
 msgstr "Uma versão com entregas não pode ser removida."
 
 msgid "This version has restricted release links and must be retained."
 msgstr ""
-"Esta versão possui vínculos com lançamentos restritos e precisa ser mantida."
+"Esta versão possui vínculos com implantações restritas e precisa ser "
+"mantida."
 
 msgid "A release with project deliveries cannot be unlinked."
-msgstr "Um lançamento com entregas do projeto não pode ser desvinculado."
+msgstr "Uma implantação com entregas do projeto não pode ser desvinculada."
 
 msgid "Remove the item's version contributions before unlinking the item."
 msgstr "Remova as contribuições às versões do item antes de desvinculá-lo."
@@ -34935,19 +34935,19 @@ msgstr ""
 "O vínculo entre projeto e versão é imutável; registre outra contribuição."
 
 msgid "Select a release containing the contribution version."
-msgstr "Selecione um lançamento que contenha a versão da contribuição."
+msgstr "Selecione uma implantação que contenha a versão da contribuição."
 
 msgid "Remove the existing release link before adding another."
-msgstr "Remova o vínculo de lançamento existente antes de adicionar outro."
+msgstr "Remova o vínculo de implantação existente antes de adicionar outro."
 
 msgid "Accepted task snapshot"
 msgstr "Snapshot da tarefa aceita"
 
 msgid "Release delivery"
-msgstr "Entrega de libertação"
+msgstr "Entrega da implantação"
 
 msgid "Release deliveries"
-msgstr "Entregas de libertação"
+msgstr "Entregas da implantação"
 
 msgid "Select a delivery or milestone of the contributing project."
 msgstr "Selecione uma entrega ou marco do projeto contribuinte."
@@ -34966,10 +34966,10 @@ msgstr "Tarefa atribuída"
 
 #, python-brace-format
 msgid "Coordinate release: {value0}"
-msgstr "Coordenar lançamento: {value0}"
+msgstr "Coordenar implantação: {value0}"
 
 msgid "Release closed at its source."
-msgstr "Lançamento encerrado na origem."
+msgstr "Implantação encerrada na origem."
 
 msgid "Define a schedule before activation."
 msgstr "Defina uma programação antes de ativar."
@@ -37111,7 +37111,7 @@ msgid "Check the products and services this project develops or evolves; startin
 msgstr "Marque os produtos e serviços que este projeto desenvolve ou evolui; iniciar o projeto exige ao menos um. Escolher uma versão também vincula o item dela."
 
 msgid "Versions and releases"
-msgstr "Versões e lançamentos"
+msgstr "Versões e implantações"
 
 msgid "Assess"
 msgstr "Avaliar"
@@ -37436,7 +37436,9 @@ msgstr "Entregar trabalho e serviços"
 
 msgctxt "process reference"
 msgid "Coordinate project execution, service operation, changes and releases."
-msgstr "Coordenar a execução de projetos, a operação de serviços, as mudanças e os lançamentos."
+msgstr ""
+"Coordenar a execução de projetos, a operação de serviços, as mudanças e as "
+"implantações."
 
 msgctxt "process reference"
 msgid "Manage acquisitions and suppliers"
@@ -37540,11 +37542,13 @@ msgstr "Governar práticas, evidências de serviço, passagens para operação e
 
 msgctxt "process reference"
 msgid "Control changes and releases"
-msgstr "Controlar mudanças e lançamentos"
+msgstr "Controlar mudanças e implantações"
 
 msgctxt "process reference"
 msgid "Assess change authority, approve release scope and accept execution evidence."
-msgstr "Avaliar a autoridade para mudanças, aprovar o escopo do lançamento e aceitar evidências de execução."
+msgstr ""
+"Avaliar a autoridade para mudanças, aprovar o escopo da implantação e "
+"aceitar evidências de execução."
 
 msgctxt "process reference"
 msgid "Manage acquisition references and execution"
@@ -38284,7 +38288,7 @@ msgstr "Arquiteto"
 
 msgctxt "process reference"
 msgid "Approve and accept release delivery"
-msgstr "Aprovar e aceitar a entrega do lançamento"
+msgstr "Aprovar e aceitar a entrega da implantação"
 
 msgctxt "process reference"
 msgid "Assure proposals and resource commitments"
@@ -38388,7 +38392,10 @@ msgstr "Avaliação de impacto e evidência de verificação. Verifique o regist
 
 msgctxt "process reference"
 msgid "Use a scenario linked to an approved plan revision. For resources and interfaces, select an accepted release stage or implemented change covering the resource; record acceptance evidence."
-msgstr "Use um cenário vinculado a uma revisão de plano aprovada. Para recursos e interfaces, selecione uma etapa de lançamento aceita ou uma mudança implementada que cubra o recurso; registre a evidência de aceitação."
+msgstr ""
+"Use um cenário vinculado a uma revisão de plano aprovada. Para recursos e "
+"interfaces, selecione uma etapa de implantação aceita ou uma mudança "
+"implementada que cubra o recurso; registre a evidência de aceitação."
 
 msgctxt "process reference"
 msgid "Approved scenario and accepted delivery evidence"
@@ -40488,7 +40495,10 @@ msgstr "Prática ou política precisa de definição"
 
 msgctxt "process reference"
 msgid "Service management uses record-specific permissions and validation. Approval does not bypass the independent controls of changes or releases."
-msgstr "A gestão de serviços usa permissões e validação específicas de cada registro. A aprovação não ignora os controles independentes de mudanças ou lançamentos."
+msgstr ""
+"A gestão de serviços usa permissões e validação específicas de cada "
+"registro. A aprovação não ignora os controles independentes de mudanças ou "
+"implantações."
 
 msgctxt "process reference"
 msgid "Standard change policies must remain applicable to the actual change context."
@@ -40688,7 +40698,9 @@ msgstr "Um registro de acompanhamento preparado ainda exige seu envio normal e a
 
 msgctxt "process reference"
 msgid "Evidence source?: Observation → Maintain service agreement; Release execution evidence → Collect execution evidence."
-msgstr "Origem da evidência?: Observação → Manter acordo de serviço; Evidência de execução do lançamento → Coletar evidência de execução."
+msgstr ""
+"Origem da evidência?: Observação → Manter acordo de serviço; Evidência de "
+"execução da implantação → Coletar evidência de execução."
 
 msgctxt "process reference"
 msgid "Prepare monitoring record?: Yes → Obtain approved measurements; No → Service evidence available for review."
@@ -40812,7 +40824,10 @@ msgstr "Evidência projetada"
 
 msgctxt "process reference"
 msgid "For an enabled collection, a confirmed release execution queues evidence collection into the linked compliance test assessment; this does not create a service observation."
-msgstr "Em uma coleta habilitada, uma execução de lançamento confirmada enfileira a coleta de evidência na avaliação de teste de conformidade vinculada; isso não cria uma observação de serviço."
+msgstr ""
+"Em uma coleta habilitada, uma execução de implantação confirmada enfileira "
+"a coleta de evidência na avaliação de teste de conformidade vinculada; "
+"isso não cria uma observação de serviço."
 
 msgctxt "process reference"
 msgid "Confirmed execution and enabled evidence collection"
@@ -40992,11 +41007,15 @@ msgstr "Resultado da prontidão da entrega. Verifique o registro de origem resul
 
 msgctxt "process reference"
 msgid "The operational owner accepts the handover after any linked release is accepted and architecture transitions are realized; service execution authority or planning execution authority is required."
-msgstr "O responsável operacional aceita a passagem para operação depois que qualquer lançamento vinculado for aceito e as transições de arquitetura forem realizadas; exige-se autoridade de execução de serviço ou de execução do planejamento."
+msgstr ""
+"O responsável operacional aceita a passagem para operação depois que "
+"qualquer implantação vinculada for aceita e as transições de arquitetura "
+"forem realizadas; exige-se autoridade de execução de serviço ou de "
+"execução do planejamento."
 
 msgctxt "process reference"
 msgid "Accepted release and realized architecture"
-msgstr "Lançamento aceito e arquitetura realizada"
+msgstr "Implantação aceita e arquitetura realizada"
 
 msgctxt "process reference"
 msgid "Accepted operational responsibility"
@@ -41004,7 +41023,9 @@ msgstr "Responsabilidade operacional aceita"
 
 msgctxt "process reference"
 msgid "Ready to accept operational responsibility: Accepted release and realized architecture."
-msgstr "Pronto para aceitar a responsabilidade operacional: Lançamento aceito e arquitetura realizada."
+msgstr ""
+"Pronto para aceitar a responsabilidade operacional: Implantação aceita e "
+"arquitetura realizada."
 
 msgctxt "process reference"
 msgid "Authorized accepting actor"
@@ -41012,7 +41033,9 @@ msgstr "Ator aceitante autorizado"
 
 msgctxt "process reference"
 msgid "Accepted release and realized architecture. The documented actor must have the applicable authority in the source record scope."
-msgstr "Lançamento aceito e arquitetura realizada. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
+msgstr ""
+"Implantação aceita e arquitetura realizada. O ator documentado deve ter a "
+"autoridade aplicável no escopo do registro de origem."
 
 msgctxt "process reference"
 msgid "Accepted operational responsibility. Verify the resulting source record and its recorded evidence."
@@ -41420,7 +41443,9 @@ msgstr "Resultado da mudança encerrada. Verifique o registro de origem resultan
 
 msgctxt "process reference"
 msgid "Version delivery items, approve release scope and record stage execution and acceptance."
-msgstr "Versione os itens de entrega, aprove o escopo do lançamento e registre a execução e a aceitação das etapas."
+msgstr ""
+"Versione os itens de entrega, aprove o escopo da implantação e registre a "
+"execução e a aceitação das etapas."
 
 msgctxt "process reference"
 msgid "Item versions, dependencies, deployment target, stage plan and delivery work."
@@ -41428,15 +41453,17 @@ msgstr "Versões dos itens, dependências, destino de implantação, plano de et
 
 msgctxt "process reference"
 msgid "Release outcomes closed"
-msgstr "Resultados do lançamento encerrados"
+msgstr "Resultados da implantação encerrados"
 
 msgctxt "process reference"
 msgid "Release proposal assembled"
-msgstr "Proposta de lançamento montada"
+msgstr "Proposta de implantação montada"
 
 msgctxt "process reference"
 msgid "Approved release scope is protected; changes require the provided replanning path."
-msgstr "O escopo aprovado do lançamento é protegido; as alterações exigem o caminho de replanejamento previsto."
+msgstr ""
+"O escopo aprovado da implantação é protegido; as alterações exigem o "
+"caminho de replanejamento previsto."
 
 msgctxt "process reference"
 msgid "Baseline, dependencies, delivery fingerprint and execution authority are checked before action. Acceptance records actual evidence."
@@ -41448,11 +41475,18 @@ msgstr "O cancelamento e a desativação de versões usam ações governadas exp
 
 msgctxt "process reference"
 msgid "All accepted required stages complete the release automatically when no operation is pending. Explicit closure also accepts confirmed failed or rolled-back outcomes; COMPLETED does not imply every deployment succeeded."
-msgstr "Todas as etapas obrigatórias aceitas concluem o lançamento automaticamente quando não há operação pendente. O encerramento explícito também aceita resultados confirmados com falha ou revertidos; COMPLETED não implica que todas as implantações tenham sido bem-sucedidas."
+msgstr ""
+"Todas as etapas obrigatórias aceitas concluem a implantação "
+"automaticamente quando não há operação pendente. O encerramento explícito "
+"também aceita resultados confirmados com falha ou revertidos; COMPLETED "
+"não implica que todas as etapas tenham sido bem-sucedidas."
 
 msgctxt "process reference"
 msgid "Before the first start or direct execution, linked standalone source responsibilities also check planning coverage. Formal acceptance and decisions remain within release governance."
-msgstr "Antes do primeiro início ou da execução direta, as responsabilidades de origem avulsas vinculadas também verificam a cobertura do planejamento. A aceitação formal e as decisões permanecem na governança do lançamento."
+msgstr ""
+"Antes do primeiro início ou da execução direta, as responsabilidades de "
+"origem avulsas vinculadas também verificam a cobertura do planejamento. A "
+"aceitação formal e as decisões permanecem na governança da implantação."
 
 msgctxt "process reference"
 msgid "Execution outcome?: Confirmed failure → Handle failure or rollback; Deployment confirmed → Accept delivery evidence."
@@ -41468,19 +41502,26 @@ msgstr "Ativação confirmada?: Não confirmada; resolver e tentar novamente →
 
 msgctxt "process reference"
 msgid "Required stages unresolved?: Next stage → Start stage execution; No → Release already completed?."
-msgstr "Há etapas obrigatórias pendentes?: Próxima etapa → Iniciar execução da etapa; Não → O lançamento já foi concluído?."
+msgstr ""
+"Há etapas obrigatórias pendentes?: Próxima etapa → Iniciar execução da "
+"etapa; Não → A implantação já foi concluída?."
 
 msgctxt "process reference"
 msgid "Replan or close outcomes?: Replan → Plan release and stages; All required outcomes terminal → Close release."
-msgstr "Replanejar ou encerrar os resultados?: Replanejar → Planejar lançamento e etapas; Todos os resultados obrigatórios terminais → Encerrar lançamento."
+msgstr ""
+"Replanejar ou encerrar os resultados?: Replanejar → Planejar implantação e "
+"etapas; Todos os resultados obrigatórios terminais → Encerrar implantação."
 
 msgctxt "process reference"
 msgid "Release already completed?: All required stages accepted → Release outcomes closed; Recorded mixed outcomes → Close release."
-msgstr "O lançamento já foi concluído?: Todas as etapas obrigatórias aceitas → Resultados do lançamento encerrados; Resultados mistos registrados → Encerrar lançamento."
+msgstr ""
+"A implantação já foi concluída?: Todas as etapas obrigatórias aceitas → "
+"Resultados da implantação encerrados; Resultados mistos registrados → "
+"Encerrar implantação."
 
 msgctxt "process reference"
 msgid "Releases"
-msgstr "Lançamentos"
+msgstr "Versões e implantações"
 
 msgctxt "process reference"
 msgid "Stages awaiting acceptance"
@@ -41492,11 +41533,11 @@ msgstr "Contar as etapas executadas que ainda não têm a aceitação de entrega
 
 msgctxt "process reference"
 msgid "Release stages, execution records and acceptance state."
-msgstr "Etapas do lançamento, registros de execução e situação da aceitação."
+msgstr "Etapas da implantação, registros de execução e situação da aceitação."
 
 msgctxt "process reference"
 msgid "Release manager"
-msgstr "Gestor de lançamentos"
+msgstr "Gestor de implantações"
 
 msgctxt "process reference"
 msgid "Prepare approved item versions"
@@ -41504,11 +41545,11 @@ msgstr "Preparar versões de itens aprovadas"
 
 msgctxt "process reference"
 msgid "Plan release and stages"
-msgstr "Planejar lançamento e etapas"
+msgstr "Planejar implantação e etapas"
 
 msgctxt "process reference"
 msgid "Approve release readiness"
-msgstr "Aprovar a prontidão do lançamento"
+msgstr "Aprovar a prontidão da implantação"
 
 msgctxt "process reference"
 msgid "Start stage execution"
@@ -41548,11 +41589,11 @@ msgstr "Replanejar ou encerrar os resultados?"
 
 msgctxt "process reference"
 msgid "Release already completed?"
-msgstr "O lançamento já foi concluído?"
+msgstr "A implantação já foi concluída?"
 
 msgctxt "process reference"
 msgid "Close release"
-msgstr "Encerrar lançamento"
+msgstr "Encerrar implantação"
 
 msgctxt "process reference"
 msgid "Schedule eligible stage operations"
@@ -41580,7 +41621,12 @@ msgstr "A versão está pronta?"
 
 msgctxt "process reference"
 msgid "Select version scope, targets, stages and linked delivery tasks. Accept a DONE delivery task with evidence for its linked version and project. Preserve the accepted task snapshot; release readiness checks this acceptance separately from deployment acceptance."
-msgstr "Selecione o escopo das versões, os destinos, as etapas e as tarefas de entrega vinculadas. Aceite uma tarefa de entrega DONE com evidência para sua versão e seu projeto vinculados. Preserve o instantâneo da tarefa aceita; a prontidão do lançamento verifica essa aceitação separadamente da aceitação da implantação."
+msgstr ""
+"Selecione o escopo das versões, os destinos, as etapas e as tarefas de "
+"entrega vinculadas. Aceite uma tarefa de entrega DONE com evidência para "
+"sua versão e seu projeto vinculados. Preserve o instantâneo da tarefa "
+"aceita; a prontidão da implantação verifica essa aceitação separadamente "
+"da aceitação das etapas."
 
 msgctxt "process reference"
 msgid "Version scope, targets and delivery tasks"
@@ -41588,11 +41634,13 @@ msgstr "Escopo das versões, destinos e tarefas de entrega"
 
 msgctxt "process reference"
 msgid "Release stages and plan"
-msgstr "Etapas e plano do lançamento"
+msgstr "Etapas e plano da implantação"
 
 msgctxt "process reference"
 msgid "Ready to plan release and stages: Version scope, targets and delivery tasks."
-msgstr "Pronto para planejar lançamento e etapas: Escopo das versões, destinos e tarefas de entrega."
+msgstr ""
+"Pronto para planejar implantação e etapas: Escopo das versões, destinos e "
+"tarefas de entrega."
 
 msgctxt "process reference"
 msgid "Project delivery acceptance?"
@@ -41608,35 +41656,45 @@ msgstr "Escopo das versões, destinos e tarefas de entrega. O ator documentado d
 
 msgctxt "process reference"
 msgid "Release stages and plan. Verify the resulting source record and its recorded evidence."
-msgstr "Etapas e plano do lançamento. Verifique o registro de origem resultante e sua evidência registrada."
+msgstr ""
+"Etapas e plano da implantação. Verifique o registro de origem resultante e "
+"sua evidência registrada."
 
 msgctxt "process reference"
 msgid "The release owner with approval and execution authority validates stage readiness and approves the release snapshot."
-msgstr "O responsável pelo lançamento, com autoridade de aprovação e execução, valida a prontidão das etapas e aprova o instantâneo do lançamento."
+msgstr ""
+"O responsável pela implantação, com autoridade de aprovação e execução, "
+"valida a prontidão das etapas e aprova o instantâneo da implantação."
 
 msgctxt "process reference"
 msgid "Stage readiness and release snapshot"
-msgstr "Prontidão das etapas e instantâneo do lançamento"
+msgstr "Prontidão das etapas e instantâneo da implantação"
 
 msgctxt "process reference"
 msgid "Approved release"
-msgstr "Lançamento aprovado"
+msgstr "Implantação aprovada"
 
 msgctxt "process reference"
 msgid "Ready to approve release readiness: Stage readiness and release snapshot."
-msgstr "Pronto para aprovar a prontidão do lançamento: Prontidão das etapas e instantâneo do lançamento."
+msgstr ""
+"Pronto para aprovar a prontidão da implantação: Prontidão das etapas e "
+"instantâneo da implantação."
 
 msgctxt "process reference"
 msgid "Release owner"
-msgstr "Responsável pelo lançamento"
+msgstr "Responsável pela implantação"
 
 msgctxt "process reference"
 msgid "Stage readiness and release snapshot. The documented actor must have the applicable authority in the source record scope."
-msgstr "Prontidão das etapas e instantâneo do lançamento. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
+msgstr ""
+"Prontidão das etapas e instantâneo da implantação. O ator documentado deve "
+"ter a autoridade aplicável no escopo do registro de origem."
 
 msgctxt "process reference"
 msgid "Approved release. Verify the resulting source record and its recorded evidence."
-msgstr "Lançamento aprovado. Verifique o registro de origem resultante e sua evidência registrada."
+msgstr ""
+"Implantação aprovada. Verifique o registro de origem resultante e sua "
+"evidência registrada."
 
 msgctxt "process reference"
 msgid "Queue the authorized deployment operation after checking stage readiness, execution authority and immutable approved scope. Validate the authenticated callback identity, sequence and result. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items. Recheck authority, readiness, artifact integrity and executor availability, then dispatch the queued operation. A recovered worker does not assume an already sent operation failed to execute."
@@ -41656,7 +41714,7 @@ msgstr "Pronto para iniciar execução da etapa: Etapa e operação autorizadas.
 
 msgctxt "process reference"
 msgid "Release operator"
-msgstr "Operador de lançamento"
+msgstr "Operador de implantação"
 
 msgctxt "process reference"
 msgid "Confirm failure or request and confirm an authorized rollback. Pending operations must be resolved before replanning or closure."
@@ -41684,7 +41742,10 @@ msgstr "Reversão ou falha confirmada. Verifique o registro de origem resultante
 
 msgctxt "process reference"
 msgid "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only."
-msgstr "O responsável designado pela aceitação, ou o responsável pelo lançamento quando não houver, aceita com evidência uma etapa DEPLOYED. Se houver ativação externa obrigatória, isso registra apenas a aceitação funcional."
+msgstr ""
+"O responsável designado pela aceitação, ou o responsável pela implantação "
+"quando não houver, aceita com evidência uma etapa DEPLOYED. Se houver "
+"ativação externa obrigatória, isso registra apenas a aceitação funcional."
 
 msgctxt "process reference"
 msgid "Deployed stage and acceptance evidence"
@@ -41712,7 +41773,10 @@ msgstr "Etapa aceita. Verifique o registro de origem resultante e sua evidência
 
 msgctxt "process reference"
 msgid "For a RUNNING release, the owner explicitly accepts recorded outcomes once every required stage is ACCEPTED, FAILED or ROLLED_BACK and no execution is pending."
-msgstr "Em um lançamento RUNNING, o responsável aceita explicitamente os resultados registrados quando todas as etapas obrigatórias estiverem ACCEPTED, FAILED ou ROLLED_BACK e não houver execução pendente."
+msgstr ""
+"Em uma implantação RUNNING, o responsável aceita explicitamente os "
+"resultados registrados quando todas as etapas obrigatórias estiverem "
+"ACCEPTED, FAILED ou ROLLED_BACK e não houver execução pendente."
 
 msgctxt "process reference"
 msgid "Resolved stages and execution results"
@@ -41720,11 +41784,13 @@ msgstr "Etapas resolvidas e resultados da execução"
 
 msgctxt "process reference"
 msgid "Closed release outcomes"
-msgstr "Resultados do lançamento encerrados"
+msgstr "Resultados da implantação encerrados"
 
 msgctxt "process reference"
 msgid "Ready to close release: Resolved stages and execution results."
-msgstr "Pronto para encerrar lançamento: Etapas resolvidas e resultados da execução."
+msgstr ""
+"Pronto para encerrar a implantação: Etapas resolvidas e resultados da "
+"execução."
 
 msgctxt "process reference"
 msgid "Resolved stages and execution results. The documented actor must have the applicable authority in the source record scope."
@@ -41732,7 +41798,9 @@ msgstr "Etapas resolvidas e resultados da execução. O ator documentado deve te
 
 msgctxt "process reference"
 msgid "Closed release outcomes. Verify the resulting source record and its recorded evidence."
-msgstr "Resultados do lançamento encerrados. Verifique o registro de origem resultante e sua evidência registrada."
+msgstr ""
+"Resultados da implantação encerrados. Verifique o registro de origem "
+"resultante e sua evidência registrada."
 
 msgctxt "process reference"
 msgid "Import and publish acquisition catalogs"
@@ -49280,7 +49348,9 @@ msgstr "Solicitações de relatório enfileiradas. Mantenha o registro de origem
 
 msgctxt "process reference"
 msgid "Find eligible approved release stages due for execution and invoke the governed release scheduling service."
-msgstr "Localizar as etapas de lançamento aprovadas e elegíveis com execução devida e acionar o serviço governado de agendamento de lançamentos."
+msgstr ""
+"Localizar as etapas de implantação aprovadas e elegíveis com execução "
+"devida e acionar o serviço governado de agendamento de implantações."
 
 msgctxt "process reference"
 msgid "Approved stages and scheduled dates"
@@ -49292,7 +49362,7 @@ msgstr "Operações de etapa enfileiradas"
 
 msgctxt "process reference"
 msgid "Queue scheduled release work"
-msgstr "Enfileirar trabalho de lançamento agendado"
+msgstr "Enfileirar trabalho de implantação agendado"
 
 msgctxt "process reference"
 msgid "Approved stages and scheduled dates available."
@@ -49344,7 +49414,7 @@ msgstr "Reverificar a autoridade, a prontidão, a integridade do artefato e a di
 
 msgctxt "process reference"
 msgid "Queued release execution"
-msgstr "Execução de lançamento enfileirada"
+msgstr "Execução de implantação enfileirada"
 
 msgctxt "process reference"
 msgid "Dispatched operation or recorded failure"
@@ -49352,11 +49422,13 @@ msgstr "Operação despachada ou falha registrada"
 
 msgctxt "process reference"
 msgid "Queued release execution available."
-msgstr "Execução de lançamento enfileirada disponível."
+msgstr "Execução de implantação enfileirada disponível."
 
 msgctxt "process reference"
 msgid "Queued release execution; applicable scope and source permissions."
-msgstr "Execução de lançamento enfileirada; escopo e permissões de origem aplicáveis."
+msgstr ""
+"Execução de implantação enfileirada; escopo e permissões de origem "
+"aplicáveis."
 
 msgctxt "process reference"
 msgid "Dispatched operation or recorded failure. Verify the resulting source record."
@@ -49368,7 +49440,10 @@ msgstr "Aceitar entrega de projeto concluída"
 
 msgctxt "process reference"
 msgid "Accept a DONE delivery task with evidence for its linked version and project. Preserve the accepted task snapshot; release readiness checks this acceptance separately from deployment acceptance."
-msgstr "Aceitar uma tarefa de entrega DONE com evidência para sua versão e projeto vinculados. Preservar o instantâneo da tarefa aceita; a prontidão do lançamento verifica este aceite separadamente do aceite da implantação."
+msgstr ""
+"Aceitar uma tarefa de entrega DONE com evidência para sua versão e projeto "
+"vinculados. Preservar o instantâneo da tarefa aceita; a prontidão da "
+"implantação verifica este aceite separadamente do aceite das etapas."
 
 msgctxt "process reference"
 msgid "Completed project delivery and acceptance notes"
@@ -50042,7 +50117,7 @@ msgid "Process monitoring maintenance"
 msgstr "Manutenção do monitoramento de processos"
 
 msgid "Release dispatch"
-msgstr "Despacho de liberação"
+msgstr "Despacho de implantação"
 
 msgid "Risk review scheduling"
 msgstr "Agendamento de revisões de riscos"
@@ -52987,10 +53062,10 @@ msgid "Administer users"
 msgstr "Administrar usuários"
 
 msgid "Revert releases"
-msgstr "Reverter lançamentos"
+msgstr "Reverter implantações"
 
 msgid "Configure release executors"
-msgstr "Configurar executores de releases"
+msgstr "Configurar executores de implantação"
 
 msgid "The administrator role is only global."
 msgstr "O papel Administrador é somente global."
@@ -53221,7 +53296,7 @@ msgid "Artefact link"
 msgstr "Link do artefato"
 
 msgid "Release notes"
-msgstr "Notas do lançamento"
+msgstr "Notas da versão"
 
 msgid "Implanted — Waits accepted"
 msgstr "Implantada — aguarda aceite"
@@ -53763,7 +53838,7 @@ msgid "Compare versions"
 msgstr "Comparar versões"
 
 msgid "Search releases"
-msgstr "Pesquisar lançamentos"
+msgstr "Pesquisar implantações"
 
 msgid "SCF profiles"
 msgstr "Perfis SCF"
@@ -54612,7 +54687,7 @@ msgstr "Rejeitar"
 
 msgctxt "process reference"
 msgid "Release execution evidence"
-msgstr "Evidência de execução do lançamento"
+msgstr "Evidência de execução da implantação"
 
 msgctxt "process reference"
 msgid "Reopen closed contract"
@@ -54774,10 +54849,10 @@ msgid "Performed at"
 msgstr "Executado em"
 
 msgid "New release"
-msgstr "Nova release"
+msgstr "Nova implantação"
 
 msgid "Version saved. Add it to the release."
-msgstr "Versão salva. Adicione-a à release."
+msgstr "Versão salva. Adicione-a a uma implantação."
 
 msgid "Enter who performed the deployment and when."
 msgstr "Informe quem realizou a implantação e quando."
@@ -55300,3 +55375,112 @@ msgid "%(count)s monitoring report is late:"
 msgid_plural "%(count)s monitoring reports are late:"
 msgstr[0] "%(count)s relatório de acompanhamento está atrasado:"
 msgstr[1] "%(count)s relatórios de acompanhamento estão atrasados:"
+
+msgctxt "release record"
+msgid "Release"
+msgstr "Implantação"
+
+msgctxt "release record"
+msgid "Releases"
+msgstr "Implantações"
+
+msgid "Deployed — awaiting acceptance"
+msgstr "Implantada — aguarda aceite"
+
+msgid "Legacy label"
+msgstr "Rótulo anterior"
+
+msgid "% · time limit"
+msgstr "% · prazo"
+
+msgid "Draft sent for deliberation."
+msgstr "Minuta enviada para deliberação."
+
+msgid "Content ready for submission. Rules are checked again when you submit."
+msgstr ""
+"Conteúdo pronto para submissão. As regras são verificadas novamente na "
+"submissão."
+
+msgid "Deviation found"
+msgstr "Há desvio"
+
+msgid "Origin: {value0}."
+msgstr "Origem: {value0}."
+
+msgctxt "revision state"
+msgid "Replaced"
+msgstr "Substituída"
+
+msgctxt "plan action status"
+msgid "Active"
+msgstr "Ativa"
+
+msgctxt "continuity plan status"
+msgid "Returned"
+msgstr "Devolvido"
+
+msgctxt "continuity plan status"
+msgid "Approved"
+msgstr "Aprovado"
+
+msgctxt "continuity plan status"
+msgid "Review required"
+msgstr "Requer revisão"
+
+msgctxt "continuity plan status"
+msgid "Withdrawn"
+msgstr "Retirado de vigência"
+
+msgctxt "continuity exercise outcome"
+msgid "Planned"
+msgstr "Planejado"
+
+msgctxt "continuity exercise outcome"
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgid "active indicators with approved measurement"
+msgstr "indicadores ativos com medição aprovada"
+
+msgctxt "indicator focus"
+msgid "Active"
+msgstr "Ativos"
+
+msgid "Active in attention"
+msgstr "Ativos em atenção"
+
+msgid "Active with approved measurement"
+msgstr "Ativos com medição aprovada"
+
+msgid "Plan exercise"
+msgstr "Planejar exercício"
+
+msgid "Retire plan"
+msgstr "Retirar de vigência"
+
+msgid ""
+"Operational, tactical and strategic indicators, including contract SLAs, "
+"in a single canonical record."
+msgstr ""
+"Indicadores operacionais, táticos e estratégicos, incluindo os do IMR "
+"(Instrumento de Medição de Resultado) dos contratos, em um único registro "
+"canônico."
+
+msgid "Decision reassigned."
+msgstr "Decisão reatribuída."
+
+msgid "Action plan deadline"
+msgstr "Prazo do plano de ação"
+
+msgid "Enter the amount of credit moved."
+msgstr "Informe o valor do crédito movimentado."
+
+msgid "Explain why the credit is moved."
+msgstr "Explique o motivo da movimentação do crédito."
+
+msgid ""
+"A release groups approved versions and plans their deployment by "
+"environment and public. Create one with New release."
+msgstr ""
+"Uma implantação reúne versões aprovadas e planeja sua entrega por ambiente "
+"e público. Crie uma em Nova implantação."

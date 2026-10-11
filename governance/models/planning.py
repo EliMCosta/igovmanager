@@ -1636,7 +1636,7 @@ class ICTPlanRevisionState(models.TextChoices):
     REVIEW = "REVIEW", gettext_lazy("Awaiting final approval")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
-    SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
+    SUPERSEDED = "SUPERSEDED", pgettext_lazy("revision state", "Replaced")
     # A draft dropped before approval; kept as evidence of what it authorized.
     DISCARDED = "DISCARDED", gettext_lazy("Discarded")
 
@@ -2837,7 +2837,7 @@ class PlanningGoal(ICTPlanRevisionContent):
 
 class PlanningActionStatus(models.TextChoices):
     PLANNED = "PLANNED", gettext_lazy("Planned")
-    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    ACTIVE = "ACTIVE", pgettext_lazy("plan action status", "Active")
     AT_RISK = "AT_RISK", gettext_lazy("At risk")
     COMPLETED = "COMPLETED", gettext_lazy("Completed")
     CANCELLED = "CANCELLED", gettext_lazy("Cancelled")

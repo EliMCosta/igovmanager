@@ -294,7 +294,7 @@ def test_plan_waiting_for_a_decision_names_the_person_not_the_login(client, plan
     body = without_analysis_html(
         client.get(url, {"tab": "plan", "section": "approvals", "revision": revision.pk}).content.decode()
     )
-    assert "Waiting Alice Recorder." in body
+    assert "Waiting for Alice Recorder." in body
     assert f"Waiting {approver.username}." not in body
 
 

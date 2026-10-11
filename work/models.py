@@ -880,14 +880,35 @@ class Task(TimeStampedUUIDModel):
             return gettext("Main delivery")
         from core.localization import render_text
 
-        return render_text(self.source_snapshot.get("title_i18n"), self.title)
+        return render_text(self._recipe("title"), self.title)
 
     @property
     def title_text(self):
         """The title as lazy text, for notifications re-rendered in each reader's language."""
         from core.localization import thaw_text
 
-        return thaw_text(self.source_snapshot.get("title_i18n"), self.title)
+        return thaw_text(self._recipe("title"), self.title)
+
+    @property
+    def display_description(self):
+        from core.localization import render_text
+
+        return render_text(self._recipe("description"), self.description)
+
+    @property
+    def source_state(self):
+        """The status at the source in the reader's language."""
+        from core.localization import render_text
+
+        state = self.source_snapshot.get("state") or ""
+        return render_text(self.source_snapshot.get("state_i18n"), gettext(state) if state else "")
+
+    def _recipe(self, field):
+        snapshot = self.source_snapshot or {}
+        # Editing the generated text by hand drops its recipe.
+        if snapshot.get(f"{field}_i18n_text", getattr(self, field)) != getattr(self, field):
+            return None
+        return snapshot.get(f"{field}_i18n")
 
     @property
     def unassigned_label(self):

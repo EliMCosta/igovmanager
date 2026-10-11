@@ -691,7 +691,7 @@ def test_release_reassignment_title_follows_reader(release_setup, user_factory):
     assert notification.dedup_key.startswith(f"release-owner-reassigned:{s['release'].pk}:")
     assert notification.title == "R1: Release reassigned"
     with translation.override("pt-br"):
-        assert notification.display_title == "R1: Lançamento reatribuído"
+        assert notification.display_title == "R1: Implantação reatribuída"
     with translation.override("en"):
         assert notification.display_title == "R1: Release reassigned"
     assert notification.display_message == "Owner went on leave"

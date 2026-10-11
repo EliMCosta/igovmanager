@@ -100,7 +100,10 @@ def _task_link(task: Task) -> str:
 
 def _task_message(task: Task) -> str:
     # Name the project: a bare task title doesn't say where the work is.
-    return f"{task.project.code} · {task.project.title} · {task.title}" if task.project_id else task.title
+    # The lazy title keeps a generated title in each reader's language.
+    if task.project_id:
+        return format_lazy("{} · {} · {}", task.project.code, task.project.title, task.title_text)
+    return task.title_text
 
 
 def _granular_capability_id(capability: str | None) -> str | None:
@@ -847,11 +850,20 @@ def create_task(
     if structure_type == TaskStructure.MILESTONE:
         # A milestone is a single day: one given date sets both.
         start_date, due_date = start_date or due_date, due_date or start_date
+    # A generated (lazy) title or description keeps its recipe, so each reader sees it in their
+    # language (Task.display_title); the stored text is in the organization language.
+    snapshot = {}
+    with translation.override(organization_settings().default_language):
+        for key, value in (("title", title), ("description", description)):
+            if isinstance(node := freeze_text(value), dict):
+                snapshot |= {f"{key}_i18n": node, f"{key}_i18n_text": str(value)}
+        title, description = str(title), str(description)
     task = Task(
         project=project,
         unit=unit,
         title=title,
         description=description,
+        source_snapshot=snapshot,
         priority=priority,
         kind=kind,
         scheduling_mode=scheduling_mode or (project.default_scheduling_mode if project else "MANUAL"),
@@ -1825,13 +1837,19 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
     # Stored in the organization language so a sync never rewrites it per reader; the recipe
     # renders the title in each reader's language (Task.display_title).
     with translation.override(organization_settings().default_language):
-        title, title_node = str(spec.title)[:240], freeze_text(spec.title)
-        snapshot = json_value(spec.snapshot)
-    if isinstance(title_node, dict):
-        snapshot = {**snapshot, "title_i18n": title_node}
+        title, description = str(spec.title)[:240], str(spec.description)
+        snapshot = dict(json_value(spec.snapshot))
+    # Recipes of generated texts, so the description and source status render in each reader's language.
+    for key, value in (
+        ("title", spec.title),
+        ("description", spec.description),
+        ("state", spec.snapshot.get("state")),
+    ):
+        if isinstance(node := freeze_text(value), dict):
+            snapshot[f"{key}_i18n"] = node
     defaults = {
         "title": title,
-        "description": spec.description,
+        "description": description,
         "unit_id": spec.unit_id,
         "assignee_id": spec.assignee_id,
         "required_role_id": spec.required_role_id,

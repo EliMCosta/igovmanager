@@ -9,7 +9,7 @@
     <h1>{{ evaluation.supplier.legal_name }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ evaluation.state|status_class }}">{{ evaluation.get_state_display }}</span>
-      <span class="ui-chip">{% translate "· average" %} {{ evaluation.overall_score }}</span>
+      <span class="ui-chip">{% translate "Average" %} {{ evaluation.overall_score }}</span>
     </div>
   </div>
   <div class="page-header-actions">{% audit_history_link evaluation %}
@@ -70,7 +70,7 @@
       <dd>{% if contract_readable %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' evaluation.contract_id %}{% endscope_link %}">{{ evaluation.contract.display_number }}</a>{% endmodule_link %}{% else %}{{ evaluation.contract.display_number }}{% endif %}</dd>
     </div>{% endif %}
     <div>
-      <dt>{% translate "Deadline for action" %}</dt>
+      <dt>{% translate "Action plan deadline" %}</dt>
       <dd>{{ evaluation.action_due|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd>
     </div>
     <div class="detail-field-wide">

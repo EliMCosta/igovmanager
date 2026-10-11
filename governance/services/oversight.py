@@ -363,6 +363,8 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
         ),
         message=change.decision_notes,
         link=reverse("management:change-detail", kwargs={"pk": change.pk}),
+        # A rejection asks the assessor to act; an approval only informs.
+        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
     )
     record_transition(
         change,

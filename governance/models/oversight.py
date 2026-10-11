@@ -695,10 +695,10 @@ class ChangeAssessment(TimeStampedUUIDModel):
 class ContinuityPlanStatus(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
     REVIEW = "REVIEW", gettext_lazy("In review")
-    RETURNED = "RETURNED", gettext_lazy("Returned")
-    APPROVED = "APPROVED", gettext_lazy("Approved")
-    REVIEW_REQUIRED = "REVIEW_REQUIRED", gettext_lazy("Review required")
-    RETIRED = "RETIRED", gettext_lazy("Withdrawn")
+    RETURNED = "RETURNED", pgettext_lazy("continuity plan status", "Returned")
+    APPROVED = "APPROVED", pgettext_lazy("continuity plan status", "Approved")
+    REVIEW_REQUIRED = "REVIEW_REQUIRED", pgettext_lazy("continuity plan status", "Review required")
+    RETIRED = "RETIRED", pgettext_lazy("continuity plan status", "Withdrawn")
 
 
 class ContinuityPlan(TimeStampedUUIDModel):
@@ -967,11 +967,11 @@ class ContinuityPlan(TimeStampedUUIDModel):
 
 
 class ExerciseOutcome(models.TextChoices):
-    PLANNED = "PLANNED", gettext_lazy("Planned")
+    PLANNED = "PLANNED", pgettext_lazy("continuity exercise outcome", "Planned")
     SUCCESS = "SUCCESS", gettext_lazy("Successful")
     PARTIAL = "PARTIAL", gettext_lazy("Partial")
     FAILED = "FAILED", gettext_lazy("Failed")
-    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
+    CANCELLED = "CANCELLED", pgettext_lazy("continuity exercise outcome", "Cancelled")
 
 
 class ContinuityExercise(TimeStampedUUIDModel):

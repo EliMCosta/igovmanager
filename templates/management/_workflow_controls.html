@@ -1,7 +1,7 @@
-{% load i18n %}
+{% load i18n govtic %}
 <div class="workflow-controls">
   {% if workflow.is_in_review and workflow.reviewer %}
-    <span class="workflow-assignee">{% translate "Waiting" %} {{ workflow.reviewer.get_full_name|default:workflow.reviewer.username }}</span>
+    <span class="workflow-assignee">{% blocktranslate with person=workflow.reviewer|person_label %}Waiting for {{ person }}{% endblocktranslate %}</span>
   {% endif %}
   <div class="workflow-controls-actions">
     {% if workflow.can_edit and edit_url %}

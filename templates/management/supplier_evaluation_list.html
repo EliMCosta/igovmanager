@@ -4,6 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Management" %}</span>
     <h1 id="management-supplier-evaluation-list-heading">{% translate "Performance of suppliers" %}</h1>
     <p class="page-header-description">{% translate "Periodic performance, compliance and improvement plans." %}</p>
   </div>
@@ -39,7 +40,7 @@
         </td>
         <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
         <td data-label="{% translate "Next in charge" %}">
-          {% if item.state == 'REVIEW' and item.reviewer %}{{ item.reviewer.get_full_name|default:item.reviewer.username }}{% elif item.state == 'DRAFT' or item.state == 'RETURNED' %}{{ item.evaluator.get_full_name|default:item.evaluator.username }}{% elif item.action_pending %}{{ item.evaluator.get_full_name|default:item.evaluator.username }}{% if item.action_due %}<span class="block text-sm text-muted">{% translate "Action deadline" %}: {{ item.action_due|date:"SHORT_DATE_FORMAT" }}</span>{% endif %}{% if item.action_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Deadline passed" %}</span>{% endif %}{% else %}—{% endif %}
+          {% if item.state == 'REVIEW' and item.reviewer %}{{ item.reviewer.get_full_name|default:item.reviewer.username }}{% elif item.state == 'DRAFT' or item.state == 'RETURNED' %}{{ item.evaluator.get_full_name|default:item.evaluator.username }}{% elif item.action_pending %}{{ item.evaluator.get_full_name|default:item.evaluator.username }}{% if item.action_due %}<span class="block text-sm text-muted">{% translate "Action plan deadline" %}: {{ item.action_due|date:"SHORT_DATE_FORMAT" }}</span>{% endif %}{% if item.action_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Deadline passed" %}</span>{% endif %}{% else %}—{% endif %}
         </td>
       </tr>
       {% empty %}

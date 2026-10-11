@@ -168,7 +168,7 @@ FIELD_LABELS = {
     "action_responsible": gettext_lazy("Responsible for the conclusion"),
     "action_completion_notes": gettext_lazy("Observation of conclusion"),
     "action_evidence_url": gettext_lazy("Evidence address"),
-    "action_plan": gettext_lazy("Improvement plan"),
+    "action_plan": gettext_lazy("Action plan"),
     "activation_criteria": gettext_lazy("Activation criteria"),
     "active": gettext_lazy("Active"),
     "actual_value": gettext_lazy("Value determined"),
@@ -2784,6 +2784,8 @@ class PerformanceIndicatorForm(StyledModelForm):
     field_descriptions = {
         "nature": gettext_lazy("Select what the indicator measures in the public value chain."),
         "weight": gettext_lazy("Enter the indicator's percentage weight in the SLA."),
+        # The model help already explains the objective; the generic description would repeat it.
+        "institutional_objective": "",
     }
 
     layout_sections = (
@@ -3121,6 +3123,9 @@ class ContinuityExerciseCompletionForm(StyledModelForm):
 
 
 class SupplierEvaluationForm(StyledModelForm):
+    field_labels = {"action_due": gettext_lazy("Action plan deadline")}
+    # The contract's model help already says it is optional; the generic description would repeat it.
+    field_descriptions = {"contract": ""}
     layout_sections = (
         {
             "title": gettext_lazy("Evaluation"),
@@ -3974,6 +3979,11 @@ class BudgetAppropriationForm(StyledModelForm):
 
 
 class BudgetMovementForm(StyledModelForm):
+    field_descriptions = {
+        "amount": gettext_lazy("Enter the amount of credit moved."),
+        "reason": gettext_lazy("Explain why the credit is moved."),
+    }
+
     class Meta:
         from governance.models import BudgetMovement
 

@@ -154,7 +154,7 @@
   <ul>{% for action, url in missing_analyses %}<li>{% module_link url %}<a href="{% scope_link %}{{ url }}{% endscope_link %}">{{ action }}</a>{% endmodule_link %}</li>{% endfor %}</ul>
 </div>
 {% endif %}
-<p>{% translate "The authorized monitoring team submits the period after checking all required updates and evidence." %} {% translate "Cycle coordinator:" %} {{ period.plan_revision.plan.cycle.owner }}.</p>
+<p>{% translate "The authorized monitoring team submits the period after checking all required updates and evidence." %} {% translate "Cycle coordinator:" %} {{ period.plan_revision.plan.cycle.owner|person_label }}.</p>
 {% endif %}
 {% if can_monitor and period.state == 'OPEN' and not period.has_ended %}<p class="ui-hint">{% blocktranslate with end=period.period_end|date:"SHORT_DATE_FORMAT" %}The period can only be closed after it ends on {{ end }}.{% endblocktranslate %}</p><button class="ui-button ui-button-primary" type="button" disabled>{% translate "Close period and submit" %}</button>{% elif can_monitor and period.state == 'OPEN' or can_monitor and period.state == 'RETURNED' %}{% module_link "management:planning-monitoring-submit" hide %}<form method="post"
     action="{% scope_link %}{% url 'management:planning-monitoring-submit' period.pk %}?{{ monitoring_query }}{% endscope_link %}">{% csrf_token %}{% if period.is_final %}<label for="lessons-learned">{% translate "Lessons learned" %}</label><textarea class="ui-input mb-4"

@@ -50,6 +50,13 @@ GRC_TERMS = {
     (None, "Guiding document revision"): "Revisão de documento direcionador",
     (None, "Define the finding actions"): "Definir as providências",
     ("audit action", "Treatment sent for decision"): "Tratamento enviado para decisão",
+    # Management menu (2026-10-11): releases never collide with the finance "lançamentos".
+    (None, "Releases"): "Versões e implantações",
+    ("release record", "Release"): "Implantação",
+    (None, "Budget and finance"): "Orçamento e finanças",
+    (None, "Failover"): "Failover (contingência)",
+    (None, "% · time limit"): "% · prazo",
+    ("revision state", "Replaced"): "Substituída",
 }
 
 

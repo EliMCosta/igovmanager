@@ -158,7 +158,7 @@ def _responsibility_item(*, source, assignment_field: str, next_step: str = "", 
         "_assignment_field": assignment_field,
         # A source without a description of its own is described by its next step, never by a
         # bare status (GRC-15): only workflow steps pass one.
-        "_source_description": str(getattr(source, "description", next_step) or ""),
+        "_source_description": getattr(source, "description", next_step) or "",
     }
 
 
@@ -184,7 +184,7 @@ def _personal_task_candidates(
                 domain="estrategia",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state=gettext("Deadline passed") if item.is_overdue else item.get_status_display(),
+                state=gettext_lazy("Deadline passed") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:objective-detail", args=[item.pk]),
                 urgency=0 if item.is_overdue else 1,
                 due_date=item.target_date,
@@ -205,7 +205,7 @@ def _personal_task_candidates(
                 domain="decisoes",
                 title=f"{item.reference} · {item.title}",
                 unit=item.unit,
-                state=gettext("Deadline passed") if item.is_overdue else item.get_status_display(),
+                state=gettext_lazy("Deadline passed") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:decision-detail", args=[item.pk]),
                 urgency=0 if item.is_overdue else 2,
                 due_date=item.due_date,
@@ -224,10 +224,11 @@ def _personal_task_candidates(
                 domain="riscos",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state=gettext("Review overdue")
+                state=gettext_lazy("Review overdue")
                 if item.review_overdue
-                else gettext("Risk: {value0}").format(
-                    value0=_high_risk_level(item.residual_score, critical_threshold)
+                else format_lazy(
+                    gettext_lazy("Risk: {value0}"),
+                    value0=_high_risk_level(item.residual_score, critical_threshold),
                 ),
                 url=reverse("management:risk-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 1,
@@ -239,7 +240,7 @@ def _personal_task_candidates(
         if item.owner_id != user.pk:
             continue
         if item._dashboard_result == "NO_DATA":
-            state = gettext("No measurement approved")
+            state = gettext_lazy("No measurement approved")
             urgency = 2
         elif item._dashboard_result in {MeasurementResult.WARNING, MeasurementResult.MISSED}:
             state = MeasurementResult(item._dashboard_result).label
@@ -301,7 +302,7 @@ def _personal_task_candidates(
                 domain="contratos",
                 title=format_lazy(gettext_lazy("Contract {value0}"), value0=f"{item.display_number}"),
                 unit=item.unit,
-                state=gettext("Execution monitoring due"),
+                state=gettext_lazy("Execution monitoring due"),
                 url=reverse("management:contract-review-create", args=[item.pk]),
                 urgency=1,
                 due_date=item._monitoring_due,
@@ -313,7 +314,7 @@ def _personal_task_candidates(
             _responsibility_item(
                 source=item,
                 assignment_field="",
-                next_step=gettext("Reinforce the commitment"),
+                next_step=gettext_lazy("Reinforce the commitment"),
                 identity=f"{item.pk}:commitment",
                 domain="contratos",
                 title=format_lazy(
@@ -342,7 +343,7 @@ def _personal_task_candidates(
                 domain="obrigacoes",
                 title=item.title,
                 unit=item.contract.unit,
-                state=gettext("Deadline passed") if item.is_overdue else item.get_status_display(),
+                state=gettext_lazy("Deadline passed") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:contract-detail", args=[item.contract_id]),
                 urgency=0 if item.is_overdue else 2,
                 due_date=item.due_date,
@@ -364,7 +365,9 @@ def _personal_task_candidates(
                 domain="processos",
                 title=f"{item.code} · {item.name}",
                 unit=item.unit,
-                state=gettext("Review overdue") if item.review_overdue else gettext("Next revision"),
+                state=gettext_lazy("Review overdue")
+                if item.review_overdue
+                else gettext_lazy("Next revision"),
                 url=reverse("management:process-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 2,
                 due_date=item.next_review,
@@ -386,7 +389,7 @@ def _personal_task_candidates(
                 domain="continuidade",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state=gettext("Review overdue") if item.review_overdue else item.get_status_display(),
+                state=gettext_lazy("Review overdue") if item.review_overdue else item.get_status_display(),
                 url=reverse("management:continuity-detail", args=[item.pk]),
                 urgency=0
                 if item.review_overdue
@@ -413,9 +416,9 @@ def _personal_task_candidates(
                 domain="documentos-direcionadores",
                 title=f"{item.code} · {revision.title}",
                 unit=item.unit,
-                state=gettext("Validity expired")
+                state=gettext_lazy("Validity expired")
                 if revision.effective_status == "EXPIRED"
-                else gettext("Review overdue"),
+                else gettext_lazy("Review overdue"),
                 url=reverse("management:guiding-document-detail", args=[item.pk]),
                 urgency=0,
                 due_date=revision.effective_to
@@ -441,7 +444,7 @@ def _personal_task_candidates(
                 title=f"{item.external_reference} · {item.title}",
                 unit=item.unit,
                 state=(
-                    gettext("Waiting for {value0}").format(value0=_person(item.decision_reviewer))
+                    format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_reviewer))
                     if item.status == ChangeStatus.ASSESSED
                     else item.get_status_display()
                 ),
@@ -468,7 +471,9 @@ def _personal_task_candidates(
                 domain="fornecedores",
                 title=format_lazy(gettext_lazy("Action plan · {value0}"), value0=item.task_label),
                 unit=item.unit,
-                state=gettext("Deadline passed") if item.action_due < today else gettext("Next deadline"),
+                state=gettext_lazy("Deadline passed")
+                if item.action_due < today
+                else gettext_lazy("Next deadline"),
                 url=reverse("management:supplier-evaluation-detail", args=[item.pk]),
                 urgency=0 if item.action_due < today else 2,
                 due_date=item.action_due,
@@ -495,13 +500,13 @@ def _personal_task_candidates(
                         value1=f"{item.title}",
                     ),
                     unit=item.engagement.program.unit,
-                    state=gettext("Deadline passed") if item.overdue else item.get_status_display(),
+                    state=gettext_lazy("Deadline passed") if item.overdue else item.get_status_display(),
                     url=reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
                     urgency=0 if item.overdue else 1 if item.response_due_date <= horizon else 2,
                     due_date=item.response_due_date,
                     assignees=[user.pk],
                     kind="followup",
-                    type_label=gettext("External audit request"),
+                    type_label=gettext_lazy("External audit request"),
                 )
             )
         for item in records.get("actions", []):
@@ -515,16 +520,16 @@ def _personal_task_candidates(
                     domain="conformidade",
                     title=format_lazy(gettext_lazy("Action · {value0}"), value0=f"{item.title}"),
                     unit=item.finding.program.unit,
-                    state=gettext("Deadline passed") if item.overdue else item.get_status_display(),
+                    state=gettext_lazy("Deadline passed") if item.overdue else item.get_status_display(),
                     url=reverse("compliance:finding-detail", args=[item.finding_id]),
                     urgency=0 if item.overdue else 1 if item.due_date <= horizon else 2,
                     due_date=item.due_date,
                     assignees=[user.pk],
                     kind="followup",
                     type_label=(
-                        gettext("Internal action")
+                        gettext_lazy("Internal action")
                         if item.finding.assessment_id
-                        else gettext("External action")
+                        else gettext_lazy("External action")
                     ),
                 )
             )
@@ -549,7 +554,7 @@ def _personal_task_candidates(
                         gettext_lazy("Assessment · {value0}"), value0=f"{item.program_control.control.code}"
                     ),
                     unit=item.campaign.program.unit,
-                    state=gettext("Deadline passed") if item.overdue else item.get_state_display(),
+                    state=gettext_lazy("Deadline passed") if item.overdue else item.get_state_display(),
                     url=reverse("compliance:assessment-detail", args=[item.pk]),
                     urgency=0 if item.overdue else 2,
                     due_date=item.due_date,
@@ -637,19 +642,19 @@ def _workflow_task_candidates(
     )
     for item in measurements:
         if item.state == MeasurementState.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review and decide"), 1
+            group, state, urgency = "review", gettext_lazy("Review and decide"), 1
         elif item.state == MeasurementState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
+                format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.reviewer)),
                 2,
             )
         else:
             group = "execute"
             state = (
-                gettext("Fix and resend")
+                gettext_lazy("Fix and resend")
                 if item.state == MeasurementState.RETURNED
-                else gettext("Complete and send")
+                else gettext_lazy("Complete and send")
             )
             urgency = 0 if item.state == MeasurementState.RETURNED else 2
         append(
@@ -684,19 +689,19 @@ def _workflow_task_candidates(
     )
     for item in reviews:
         if item.state == MeasurementState.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review monitoring record"), 1
+            group, state, urgency = "review", gettext_lazy("Review monitoring record"), 1
         elif item.state == MeasurementState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
+                format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.reviewer)),
                 2,
             )
         else:
             group = "execute"
             state = (
-                gettext("Fix and resend")
+                gettext_lazy("Fix and resend")
                 if item.state == MeasurementState.RETURNED
-                else gettext("Complete and send")
+                else gettext_lazy("Complete and send")
             )
             urgency = 0 if item.state == MeasurementState.RETURNED else 2
         append(
@@ -734,19 +739,19 @@ def _workflow_task_candidates(
     )
     for item in revisions:
         if item.state == GuidingDocumentRevisionState.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review and decide"), 1
+            group, state, urgency = "review", gettext_lazy("Review and decide"), 1
         elif item.state == GuidingDocumentRevisionState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
+                format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.reviewer)),
                 2,
             )
         else:
             group = "execute"
             state = (
-                gettext("Fix and resend")
+                gettext_lazy("Fix and resend")
                 if item.state == GuidingDocumentRevisionState.RETURNED
-                else gettext("Complete and send")
+                else gettext_lazy("Complete and send")
             )
             urgency = 0 if item.state == GuidingDocumentRevisionState.RETURNED else 2
         append(
@@ -783,19 +788,19 @@ def _workflow_task_candidates(
     ).distinct()
     for item in changes:
         if item.status == ChangeStatus.ASSESSED and item.decision_reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Decide change"), 1
+            group, state, urgency = "review", gettext_lazy("Decide change"), 1
         elif item.status == ChangeStatus.ASSESSED:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=_person(item.decision_reviewer)),
+                format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_reviewer)),
                 2,
             )
         else:
             group = "execute"
             state = (
-                gettext("Fix and resend")
+                gettext_lazy("Fix and resend")
                 if item.status == ChangeStatus.RETURNED
-                else gettext("Assess impact and submit")
+                else gettext_lazy("Assess impact and submit")
             )
             urgency = 0 if item.status == ChangeStatus.RETURNED else 2
         append(
@@ -830,19 +835,19 @@ def _workflow_task_candidates(
     )
     for item in plans:
         if item.status == ContinuityPlanStatus.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review plan"), 1
+            group, state, urgency = "review", gettext_lazy("Review plan"), 1
         elif item.status == ContinuityPlanStatus.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
+                format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.reviewer)),
                 2,
             )
         else:
             group = "execute"
             state = (
-                gettext("Fix and resend")
+                gettext_lazy("Fix and resend")
                 if item.status == ContinuityPlanStatus.RETURNED
-                else gettext("Complete and send")
+                else gettext_lazy("Complete and send")
             )
             urgency = 0 if item.status == ContinuityPlanStatus.RETURNED else 2
         append(
@@ -872,19 +877,19 @@ def _workflow_task_candidates(
     )
     for item in evaluations:
         if item.state == EvaluationState.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review evaluation"), 1
+            group, state, urgency = "review", gettext_lazy("Review evaluation"), 1
         elif item.state == EvaluationState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
+                format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.reviewer)),
                 2,
             )
         else:
             group = "execute"
             state = (
-                gettext("Fix and resend")
+                gettext_lazy("Fix and resend")
                 if item.state == EvaluationState.RETURNED
-                else gettext("Complete and send")
+                else gettext_lazy("Complete and send")
             )
             urgency = 0 if item.state == EvaluationState.RETURNED else 2
         append(
@@ -962,11 +967,11 @@ def _workflow_task_candidates(
         }
         if deliberation:
             if item.decision_recorder_id == user.pk:
-                group, state, urgency = "review", gettext("Register deliberation"), 1
+                group, state, urgency = "review", gettext_lazy("Register deliberation"), 1
             else:
                 group, state, urgency = (
                     "follow",
-                    gettext("Waiting for {value0}").format(value0=_person(item.decision_recorder)),
+                    format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_recorder)),
                     2,
                 )
         else:
@@ -1014,11 +1019,11 @@ def _workflow_task_candidates(
     for item in plan_revisions:
         if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}:
             if item.decision_recorder_id == user.pk:
-                group, state, urgency = "review", gettext("Register draft deliberation"), 1
+                group, state, urgency = "review", gettext_lazy("Register draft deliberation"), 1
             else:
                 group, state, urgency = (
                     "follow",
-                    gettext("Waiting for {value0}").format(value0=_person(item.decision_recorder)),
+                    format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_recorder)),
                     2,
                 )
         else:
@@ -1064,11 +1069,11 @@ def _workflow_task_candidates(
     for item in periods:
         if item.state == PlanningMonitoringState.REVIEW:
             if item.decision_recorder_id == user.pk:
-                group, state, urgency = "review", gettext("Deliberate follow-up"), 1
+                group, state, urgency = "review", gettext_lazy("Deliberate follow-up"), 1
             else:
                 group, state, urgency = (
                     "follow",
-                    gettext("Waiting for {value0}").format(value0=_person(item.decision_recorder)),
+                    format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_recorder)),
                     2,
                 )
         else:
@@ -1125,7 +1130,7 @@ def _workflow_task_candidates(
                 value0=f"{period.plan_revision.plan.code} · {period.period_end:%m/%Y}",
             ),
             unit=selected_unit,
-            state=gettext("Update pending."),
+            state=gettext_lazy("Update pending."),
             url=f"{reverse('management:planning-monitoring-detail', args=[period.pk])}?mine=1",
             group="execute",
             urgency=2,
@@ -1246,7 +1251,7 @@ def _workflow_task_candidates(
                 gettext_lazy("Verify the improvement: {value0}"), value0=item.review.action.code
             ),
             unit=selected_unit,
-            state=gettext("Awaiting verification"),
+            state=gettext_lazy("Awaiting verification"),
             url=f"{reverse('management:planning-pdca', args=[period.plan_revision_id])}?period={period.pk}",
             group="review",
             urgency=1,
@@ -1288,7 +1293,7 @@ def _workflow_task_candidates(
             domain="servicos",
             title=format_lazy(gettext_lazy("Approve service agreement: {value0}"), value0=item.title),
             unit=item.unit,
-            state=gettext("Awaiting approval"),
+            state=gettext_lazy("Awaiting approval"),
             url=reverse("management:service-management-detail", args=["agreements", item.pk]),
             group="review",
             urgency=1,
@@ -1314,7 +1319,7 @@ def _workflow_task_candidates(
                 domain="releases",
                 title=format_lazy(gettext_lazy("Approve version: {value0}"), value0=str(item)),
                 unit=item.unit,
-                state=gettext("Awaiting approval"),
+                state=gettext_lazy("Awaiting approval"),
                 url=reverse("management:release-record", args=["versions", item.pk]),
                 group="review",
                 urgency=1,
@@ -1333,7 +1338,9 @@ def _workflow_task_candidates(
             domain="servicos",
             title=item.title,
             unit=item.unit,
-            state=gettext("Record the action taken") if item.started_at else gettext("Start treatment"),
+            state=gettext_lazy("Record the action taken")
+            if item.started_at
+            else gettext_lazy("Start treatment"),
             url=reverse("management:service-management-detail", args=["improvements", item.pk]),
             group="execute",
             urgency=0 if item.due_date < timezone.localdate() else 2,
@@ -1355,7 +1362,7 @@ def _workflow_task_candidates(
             domain="servicos",
             title=format_lazy(gettext_lazy("Verify the improvement: {value0}"), value0=item.title),
             unit=item.unit,
-            state=gettext("Awaiting verification"),
+            state=gettext_lazy("Awaiting verification"),
             url=reverse("management:service-management-detail", args=["improvements", item.pk]),
             group="review",
             urgency=1,
@@ -1386,19 +1393,19 @@ def _workflow_task_candidates(
     for item in publications:
         item_unit_id = publication_units.get(item.pk, "")
         if item.state == PublicationState.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review and publish"), 1
+            group, state, urgency = "review", gettext_lazy("Review and publish"), 1
         elif item.state == PublicationState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
+                format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.reviewer)),
                 2,
             )
         else:
             group = "execute"
             state = (
-                gettext("Fix and resend")
+                gettext_lazy("Fix and resend")
                 if item.state == PublicationState.RETURNED
-                else gettext("Complete and send")
+                else gettext_lazy("Complete and send")
             )
             urgency = 0 if item.state == PublicationState.RETURNED else 2
         append(

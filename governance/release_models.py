@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.models import TimeStampedUUIDModel
 from core.semver import REGEX, lock_scope, parse, validate, validator
@@ -434,8 +434,8 @@ class Release(ValidatedRecord):
     completed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Completed at"))
 
     class Meta:
-        verbose_name = gettext_lazy("Release")
-        verbose_name_plural = gettext_lazy("Releases")
+        verbose_name = pgettext_lazy("release record", "Release")
+        verbose_name_plural = pgettext_lazy("release record", "Releases")
         ordering = ["-created_at"]
         constraints = [models.UniqueConstraint(fields=["unit", "code"], name="release_code_unique")]
 
@@ -450,7 +450,10 @@ class Release(ValidatedRecord):
 
 class ReleaseItem(ValidatedRecord):
     release = models.ForeignKey(
-        Release, on_delete=models.PROTECT, related_name="items", verbose_name=gettext_lazy("Release")
+        Release,
+        on_delete=models.PROTECT,
+        related_name="items",
+        verbose_name=pgettext_lazy("release record", "Release"),
     )
     version = models.ForeignKey(ItemVersion, on_delete=models.PROTECT, verbose_name=gettext_lazy("Version"))
 
@@ -517,13 +520,16 @@ class ReleaseStage(ValidatedRecord):
         BLOCKED = "BLOCKED", gettext_lazy("Blocked")
         RUNNING = "RUNNING", gettext_lazy("Running")
         VERIFYING = "VERIFYING", gettext_lazy("Awaiting confirmation")
-        DEPLOYED = "DEPLOYED", gettext_lazy("Implanted — Waits accepted")
+        DEPLOYED = "DEPLOYED", gettext_lazy("Deployed — awaiting acceptance")
         ACCEPTED = "ACCEPTED", gettext_lazy("Available")
         FAILED = "FAILED", gettext_lazy("Failed")
         ROLLED_BACK = "ROLLED_BACK", gettext_lazy("Reverted")
 
     release = models.ForeignKey(
-        Release, on_delete=models.PROTECT, related_name="stages", verbose_name=gettext_lazy("Release")
+        Release,
+        on_delete=models.PROTECT,
+        related_name="stages",
+        verbose_name=pgettext_lazy("release record", "Release"),
     )
     position = models.PositiveIntegerField(gettext_lazy("Order"))
     title = models.CharField(gettext_lazy("Step"), max_length=180)
@@ -700,7 +706,10 @@ class DeploymentState(VersionTarget, ValidatedRecord):
 
 class ReleaseEvent(ValidatedRecord):
     release = models.ForeignKey(
-        Release, on_delete=models.PROTECT, related_name="events", verbose_name=gettext_lazy("Release")
+        Release,
+        on_delete=models.PROTECT,
+        related_name="events",
+        verbose_name=pgettext_lazy("release record", "Release"),
     )
     stage = models.ForeignKey(
         ReleaseStage, on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Stage")

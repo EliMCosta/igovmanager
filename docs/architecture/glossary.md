@@ -113,6 +113,9 @@ English source strings were machine-translated and are full of false friends (fo
 | SLA | IMR | ANS | A contract's service levels and their measurement; pt_BR keeps its official "IMR", the English interface never shows it. |
 | MCR / DSR | MCR / DSR | MCR / DSR | SCF minimum compliance requirements and discretionary security requirements; never "RCM". |
 | Audit request | Diligência | Requerimiento de auditoría | An external auditor's formal request for information or evidence; never "diligence". |
+| Releases (module) | Versões e implantações | Lanzamientos | Menu item, eyebrow, list heading and breadcrumb of the release module; never "Lançamentos", which belongs to finance ("Lançamentos financeiros"). |
+| Release (record) | Implantação | Lanzamiento | One governed release record (`msgctxt "release record"` where the bare word is ambiguous): "Nova implantação", "Itens da implantação", "Etapa da implantação". A version's lifecycle phase is "fase da versão"; release notes are "Notas da versão"; an SCF catalog release is a "Versão do catálogo SCF". |
+| Action plan (supplier evaluation) | Plano de ação | Plan de acción | The supplier's improvement measures and their "Prazo do plano de ação"; never "Plano de melhoria". |
 
 To find rename candidates, search msgids by word or regex alongside their current pt_BR translation:
 

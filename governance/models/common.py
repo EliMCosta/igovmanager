@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.db import models
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, pgettext_lazy
 
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
@@ -29,7 +29,7 @@ class GuidingDocumentRevisionState(models.TextChoices):
     REVIEW = "REVIEW", gettext_lazy("In review")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
-    SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
+    SUPERSEDED = "SUPERSEDED", pgettext_lazy("revision state", "Replaced")
     REVOKED = "REVOKED", gettext_lazy("Repealed")
 
 

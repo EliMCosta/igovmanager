@@ -13,8 +13,8 @@ from django.forms import modelform_factory
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.text import capfirst, format_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext, pgettext_lazy
 from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
@@ -213,7 +213,7 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
     form = form_class(data, files, instance=instance, initial=initial)
     for name, field in form.fields.items():
         field.label = {
-            "release": gettext("Release"),
+            "release": pgettext("release record", "Release"),
             "stage": gettext("Step"),
             "item": gettext("Release item"),
             "source": gettext("Source version"),
@@ -325,7 +325,7 @@ def edit_record(request, kind, pk=None):
         request,
         "management/form.html",
         {
-            "title": (gettext("Edit") if pk else gettext("New")) + f" · {title}",
+            "title": f"{gettext('Edit') if pk else gettext('New record')} · {capfirst(model._meta.verbose_name)}",
             "form": form,
             "cancel_url": detail_url("versions", contextual_version)
             if contextual_version
@@ -714,7 +714,7 @@ def record_detail(request, kind="releases", pk=None):
             )
         groups.append(
             {
-                "title": gettext_lazy("Releases"),
+                "title": pgettext_lazy("release record", "Releases"),
                 "rows": [
                     row_data("releases", row)
                     for row in api.scoped(request.user, Release).filter(items__version=obj)
@@ -795,7 +795,7 @@ def record_detail(request, kind="releases", pk=None):
         "unit": gettext("Unit"),
         "owner": gettext("Owner"),
         "target": gettext("Environment and public"),
-        "release": gettext("Release"),
+        "release": pgettext("release record", "Release"),
         "version": gettext("Version"),
         "source": gettext("Source version"),
         "accepted_version": gettext("Accepted version"),
@@ -814,6 +814,8 @@ def record_detail(request, kind="releases", pk=None):
         "approved_by": gettext("Approved by"),
         "accepted_by": gettext("Accepted by"),
         "contribution": gettext("Project contribution"),
+        "created_by": gettext("Created by"),
+        "legacy_label": gettext("Legacy label"),
     }
     fields = []
     for field in obj._meta.fields:

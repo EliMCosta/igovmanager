@@ -3473,7 +3473,7 @@ msgstr "Evaluaciones de proveedores"
 
 # | msgid "Audits and diligence"
 msgid "Budget and finance"
-msgstr "Presupuesto y Finanzas"
+msgstr "Presupuesto y finanzas"
 
 msgid "Acquisition catalogs"
 msgstr "Catálogos de adquisiciones"
@@ -55682,3 +55682,110 @@ msgid "%(count)s monitoring report is late:"
 msgid_plural "%(count)s monitoring reports are late:"
 msgstr[0] "%(count)s informe de seguimiento está atrasado:"
 msgstr[1] "%(count)s informes de seguimiento están atrasados:"
+
+msgctxt "release record"
+msgid "Release"
+msgstr "Lanzamiento"
+
+msgctxt "release record"
+msgid "Releases"
+msgstr "Lanzamientos"
+
+msgid "Deployed — awaiting acceptance"
+msgstr "Implantado — pendiente de aceptación"
+
+msgid "Legacy label"
+msgstr "Etiqueta anterior"
+
+msgid "% · time limit"
+msgstr "% · plazo"
+
+msgid "Draft sent for deliberation."
+msgstr "Borrador enviado para deliberación."
+
+msgid "Content ready for submission. Rules are checked again when you submit."
+msgstr ""
+"Contenido listo para el envío. Las reglas se verifican de nuevo al enviar."
+
+msgid "Deviation found"
+msgstr "Hay desviación"
+
+msgid "Origin: {value0}."
+msgstr "Origen: {value0}."
+
+msgctxt "revision state"
+msgid "Replaced"
+msgstr "Sustituida"
+
+msgctxt "plan action status"
+msgid "Active"
+msgstr "Activa"
+
+msgctxt "continuity plan status"
+msgid "Returned"
+msgstr "Devuelto"
+
+msgctxt "continuity plan status"
+msgid "Approved"
+msgstr "Aprobado"
+
+msgctxt "continuity plan status"
+msgid "Review required"
+msgstr "Requiere revisión"
+
+msgctxt "continuity plan status"
+msgid "Withdrawn"
+msgstr "Retirado de vigencia"
+
+msgctxt "continuity exercise outcome"
+msgid "Planned"
+msgstr "Planificado"
+
+msgctxt "continuity exercise outcome"
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgid "active indicators with approved measurement"
+msgstr "indicadores activos con medición aprobada"
+
+msgctxt "indicator focus"
+msgid "Active"
+msgstr "Activos"
+
+msgid "Active in attention"
+msgstr "Activos en atención"
+
+msgid "Active with approved measurement"
+msgstr "Activos con medición aprobada"
+
+msgid "Plan exercise"
+msgstr "Planificar ejercicio"
+
+msgid "Retire plan"
+msgstr "Retirar de vigencia"
+
+msgid ""
+"Operational, tactical and strategic indicators, including contract SLAs, "
+"in a single canonical record."
+msgstr ""
+"Indicadores operativos, tácticos y estratégicos, incluidos los ANS de los "
+"contratos, en un único registro canónico."
+
+msgid "Decision reassigned."
+msgstr "Decisión reasignada."
+
+msgid "Action plan deadline"
+msgstr "Plazo del plan de acción"
+
+msgid "Enter the amount of credit moved."
+msgstr "Indique el importe del crédito movido."
+
+msgid "Explain why the credit is moved."
+msgstr "Explique el motivo del movimiento del crédito."
+
+msgid ""
+"A release groups approved versions and plans their deployment by "
+"environment and public. Create one with New release."
+msgstr ""
+"Un lanzamiento agrupa versiones aprobadas y planifica su despliegue por "
+"entorno y público. Cree uno con Nuevo lanzamiento."

@@ -25,10 +25,10 @@
     {% url 'management:continuity-approve' plan.pk as approve_url %}
     {% url 'management:continuity-reassign' plan.pk as reassign_url %}
     {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve plan") csrf_token=csrf_token only %}
-    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-create' plan.pk %}{% endscope_link %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-create' plan.pk %}{% endscope_link %}">{% translate "Plan exercise" %}</a>{% endmodule_link %}{% endif %}
     {% if can_operate %}
       <details class="workflow-action">
-        <summary class="ui-button ui-button-destructive">{% translate "Withdraw plan" %}</summary>
+        <summary class="ui-button ui-button-destructive">{% translate "Retire plan" %}</summary>
         {% module_link "management:continuity-retire" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-retire' plan.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}
       </details>
     {% endif %}

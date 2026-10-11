@@ -208,7 +208,7 @@ def workspace(request, pk):
             if period
             else "",
             "reviews": reviews,
-            "evidence": (
+            "evidence": _labelled_evidence(
                 period.snapshot.get("restricted" if restricted else "internal", {}).get(
                     "management_evidence", []
                 )
@@ -229,6 +229,34 @@ def workspace(request, pk):
             "navigation_cycle": revision.plan.cycle,
         },
     )
+
+
+def _labelled_evidence(evidence):
+    """Copies of the evidence rows with readable labels instead of stored codes."""
+    from compliance.models import AssessmentState, ConformityResult
+    from governance.models.oversight import ExerciseOutcome
+
+    states, results, outcomes = (
+        dict(choices.choices) for choices in (AssessmentState, ConformityResult, ExerciseOutcome)
+    )
+    return [
+        {
+            **row,
+            "assessments": [
+                {
+                    **item,
+                    "state_label": states.get(item["state"], item["state"]),
+                    "result_label": results.get(item["result"], item["result"]),
+                }
+                for item in row.get("assessments", [])
+            ],
+            "exercises": [
+                {**item, "outcome_label": outcomes.get(item["outcome"], item["outcome"])}
+                for item in row.get("exercises", [])
+            ],
+        }
+        for row in evidence
+    ]
 
 
 @login_required

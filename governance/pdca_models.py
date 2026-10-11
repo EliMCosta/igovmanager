@@ -212,7 +212,7 @@ class PlanningManagementReview(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Planned action"),
     )
     analysis = models.TextField(gettext_lazy("Analysis of results and evidence"))
-    has_deviation = models.BooleanField(gettext_lazy("There's detour."), default=False)
+    has_deviation = models.BooleanField(gettext_lazy("Deviation found"), default=False)
     disposition = models.CharField(
         gettext_lazy("Decision"),
         max_length=12,

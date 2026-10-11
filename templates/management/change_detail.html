@@ -40,7 +40,7 @@
       </details>
     {% endif %}
     {% if can_duplicate %}{% module_link "management:change-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-create' %}?copy={{ change.pk }}{% endscope_link %}">{% translate "Duplicate as new draft" %}</a>{% endmodule_link %}{% endif %}
-    {% if workflow.is_in_review and workflow.reviewer %}<span class="workflow-assignee">{% translate "Waiting" %} {{ workflow.reviewer.get_full_name|default:workflow.reviewer.username }}</span>{% endif %}
+    {% if workflow.is_in_review and workflow.reviewer %}<span class="workflow-assignee">{% blocktranslate with person=workflow.reviewer|person_label %}Waiting for {{ person }}{% endblocktranslate %}</span>{% endif %}
     {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ change.glpi_url }}{% endscope_link %}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
     {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-edit' change.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>

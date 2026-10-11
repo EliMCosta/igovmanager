@@ -23,7 +23,7 @@ test("versions, projects, and releases pass through testing, pilot, and producti
   for (const [index, stage] of fixture.stages.entries()) {
     execFileSync(process.env.RELEASE_PYTHON || '.venv/bin/python', ['tests/acceptance/releases.executor.py', stage], {env:process.env});
     await page.goto(`/manage/management/releases/records/stages/${stage}/`);
-    await expect(page.getByText('Implanted — Waits accepted', {exact:true})).toBeVisible();
+    await expect(page.getByText('Deployed — awaiting acceptance', {exact:true})).toBeVisible();
     await page.locator('#notes-accept-stage').fill('Functional validation completed. Rollout authorized.');
     await page.getByRole('button', {name:'Accept and make available', exact:true}).click();
     await expect(page.getByRole('alert')).toContainText('Operation registered.');

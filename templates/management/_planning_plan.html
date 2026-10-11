@@ -17,7 +17,7 @@
     <h3>
       <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' solution.pk %}{% endscope_link %}">{{ solution }}</a>
     </h3>
-    <p>{{ solution.get_state_display }} · {{ solution.unit }} · {{ solution.owner }}</p>
+    <p>{{ solution.get_state_display }} · {{ solution.unit }} · {{ solution.owner|person_label }}</p>
     <p>{{ solution.description }}</p>
   </article>
   {% empty %}
@@ -248,9 +248,9 @@
   </div>
   <p>{% translate "Strategy" %} → {% translate "Solutions and goals" %} → {% translate "Actions and delivery" %} → {% translate "Resources and risks" %}</p>
   {% elif editable %}
-  <p>{% translate "Content ready for submission. Rules will be checked again on upload." %}</p>
+  <p>{% translate "Content ready for submission. Rules are checked again when you submit." %}</p>
   {% endif %}{% if editable and can_submit %}{% module_link "management:planning-plan-submit" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-submit' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=final_recorders gate="plan" button_label=_("Submit for approval") %}</form>{% endmodule_link %}{% elif revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
-  <p>{% translate "Waiting" %} {{ revision.decision_recorder|person_label }}.</p>
+  <p>{% blocktranslate with person=revision.decision_recorder|person_label %}Waiting for {{ person }}{% endblocktranslate %}.</p>
   {% if can_approve and revision.decision_recorder_id == request.user.pk %}{% module_link "management:planning-plan-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-decide' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% if can_submit and revision.submitted_by_id == request.user.pk %}{% module_link "management:planning-plan-withdraw" hide %}
   <details class="workflow-action">
     <summary class="ui-button ui-button-secondary">{% translate "Withdraw" %}</summary>

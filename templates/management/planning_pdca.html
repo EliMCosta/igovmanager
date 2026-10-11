@@ -34,7 +34,7 @@
   <h3 class="text-base">{{ item.action.code }} — {{ item.action.title }}</h3>
   <p>{{ item.scope }}</p>
   <p>
-    <strong>{% translate "Expected result:" %}</strong> {{ item.expected_result }}<br><strong>{% translate "Verification:" %}</strong> {{ item.verification_method }}<br><strong>{% translate "Resources:" %}</strong> {{ item.resources }}<br><strong>{% translate "Responsible:" %}</strong> {{ item.action.owner }} · {% blocktranslate with start=item.action.planned_start|date:"SHORT_DATE_FORMAT" end=item.action.planned_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
+    <strong>{% translate "Expected result:" %}</strong> {{ item.expected_result }}<br><strong>{% translate "Verification:" %}</strong> {{ item.verification_method }}<br><strong>{% translate "Resources:" %}</strong> {{ item.resources }}<br><strong>{% translate "Responsible:" %}</strong> {{ item.action.owner|person_label }} · {% blocktranslate with start=item.action.planned_start|date:"SHORT_DATE_FORMAT" end=item.action.planned_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
 {% if item.action.annex %}
 <p>{% translate "Annex:" %} {{ item.action.annex.title }} {% translate "· joint approval with the plan." %}</p>
 {% endif %}
@@ -75,10 +75,10 @@
 <article class="version-row">
   <strong>{{ row.action_code }}</strong>{% for assessment in row.assessments %}
   <p>
-    {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.id %}{% endscope_link %}">{{ assessment.program_control__control__code }} {% translate "· assessment and evidence" %}</a>{% endmodule_link %} · {{ assessment.state }} · {{ assessment.result|default:_("Assessment pending") }} {% translate "· maturity" %} {{ assessment.actual_maturity|default_if_none:'—' }}</p>
+    {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.id %}{% endscope_link %}">{{ assessment.program_control__control__code }} {% translate "· assessment and evidence" %}</a>{% endmodule_link %} · {{ assessment.state_label }} · {{ assessment.result_label|default:_("Assessment pending") }} {% translate "· maturity" %} {{ assessment.actual_maturity|default_if_none:'—' }}</p>
   {% endfor %}{% for exercise in row.exercises %}
   <p>
-    {% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' row.continuity_plan_id %}{% endscope_link %}">{% translate "Continuity exercise" %} {{ exercise.scheduled_for|localized_date }}</a>{% endmodule_link %} · {{ exercise.outcome }}<br>{{ exercise.findings }}<br>{{ exercise.corrective_actions }}</p>
+    {% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' row.continuity_plan_id %}{% endscope_link %}">{% translate "Continuity exercise" %} {{ exercise.scheduled_for|localized_date }}</a>{% endmodule_link %} · {{ exercise.outcome_label }}<br>{{ exercise.findings }}<br>{{ exercise.corrective_actions }}</p>
   {% endfor %}
 </article>
 {% endfor %}
@@ -97,7 +97,7 @@
 {% for improvement in review.improvements.all %}
 <div class="mt-4">
   <strong>{{ improvement.description }}</strong>
-  <p>{{ improvement.owner }}{% if improvement.due_date %} {% translate "· deadline" %} {{ improvement.due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+  <p>{{ improvement.owner|person_label }}{% if improvement.due_date %} {% translate "· deadline" %} {{ improvement.due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
   {% if improvement.completed_at %}
   <p>{% translate "Check result:" %} {{ improvement.verification }}</p>
   {% elif improvement.task and improvement.task.status != 'DONE' %}

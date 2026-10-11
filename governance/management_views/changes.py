@@ -433,7 +433,7 @@ def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
             approve=decision == "approve",
             notes=request.POST.get("notes", ""),
         )
-        messages.success(request, gettext("It's a registered decision."))
+        messages.success(request, gettext("Decision recorded."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:change-detail", pk=pk)
@@ -457,7 +457,7 @@ def change_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
         )
         reassign_change(change, request.user, reviewer, reason=reason)
-        messages.success(request, gettext("Responsible for the amended decision."))
+        messages.success(request, gettext("Decision reassigned."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:change-detail", pk=pk)
