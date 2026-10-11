@@ -199,7 +199,7 @@
 </section>
 {% endif %}
 
-{% if change.status == 'APPROVED' and 'governance.changes.execute' in capabilities %}
+{% if can_execute %}
   <section class="panel">
     <h2>{% translate "Result of implementation" %}</h2>
     {% include "management/_planning_gate.html" %}

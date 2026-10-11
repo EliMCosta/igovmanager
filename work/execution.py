@@ -18,7 +18,11 @@ from .planning import action_for_user
 from .routines import occurrence_summary, visible_routines
 
 
-def eligible_targets(actor, action, kind):
+def eligible_targets(actor, action, kind, *, unlinked=False):
+    """Work the action may take as execution; ``unlinked`` (the picker) also drops tasks it already has.
+
+    Linking accepts tasks already linked, so re-confirming one refreshes its scope snapshot.
+    """
     from core.module_access import current_availability
 
     if not current_availability().enabled("tasks"):
@@ -26,14 +30,15 @@ def eligible_targets(actor, action, kind):
     if kind == "tasks":
         from governance.services.execution_authority import source_link_policy
 
-        # Open work the action can execute: not closed, not already its own, and not a module
-        # record that only mirrors a review (those run under their own gate).
+        # Open work the action can execute: not closed and not a module record that only
+        # mirrors a review (those run under their own gate).
         rows = (
             task_queryset_for_user(actor)
             .filter(project__isnull=True, structure_type="ACTIVITY", routine_occurrence__isnull=True)
             .exclude(status__in=TERMINAL_TASK_STATUSES)
-            .exclude(planning_action_links__action=action)
         )
+        if unlinked:
+            rows = rows.exclude(planning_action_links__action=action)
         # ponytail: the policy reads each source task's snapshot in Python; fine for open tasks.
         context = [
             task.pk
@@ -55,6 +60,12 @@ def linked_targets(actor, action, kind):
     """Linked items stay listed and removable after they leave the cycle scope."""
     rows = task_queryset_for_user(actor) if kind == "tasks" else visible_routines(actor)
     return rows.filter(planning_action_links__action=action).distinct()
+
+
+def offered_rows(rows, targets):
+    """Keep the summary rows (dicts with an ``id``) whose item ``targets`` still offers."""
+    ids = {str(pk) for pk in targets.values_list("pk", flat=True)}
+    return [row for row in rows if row["id"] in ids]
 
 
 def task_link_kind(task):
@@ -285,7 +296,8 @@ def consolidated_effort(actor, actions, *, start=None, end=None):
 
 
 def mark_awaiting_project(tasks):
-    """Set ``awaiting_project`` on open tasks of projects not started yet, so lists show why they wait.
+    """Set ``awaiting_project`` on open tasks of projects not started yet (or active but whose plan
+    action window has not opened), so lists show why they wait.
 
     ``from`` is the latest planned start of the project and its plan actions while it is still
     ahead; until the project is activated its tasks cannot start anyway.
@@ -297,7 +309,9 @@ def mark_awaiting_project(tasks):
     waiting = [
         task
         for task in tasks
-        if task.project_id and not task.is_terminal and task.project.status == ProjectStatus.PLANNED
+        if task.project_id
+        and not task.is_terminal
+        and task.project.status in {ProjectStatus.PLANNED, ProjectStatus.ACTIVE}
     ]
     starts = dict(
         PlanningActionProjectLink.objects.filter(project_id__in={task.project_id for task in waiting})
@@ -307,6 +321,12 @@ def mark_awaiting_project(tasks):
     )
     today = timezone.localdate()
     for task in waiting:
+        if task.project.status == ProjectStatus.ACTIVE:
+            # An active project still waits while its plan action's window has not opened.
+            start = starts.get(task.project_id)
+            if start and start > today:
+                task.awaiting_project = {"from": start}
+            continue
         start = max(filter(None, [task.project.planned_start, starts.get(task.project_id)]))
         task.awaiting_project = {"from": start if start > today else None}
 

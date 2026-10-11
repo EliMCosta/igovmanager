@@ -5,6 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -72,6 +73,8 @@ def test_indicator_page_shows_the_gate_before_the_measurement_is_submitted(clien
     assert GATE in html and "No IT plan coverage for this indicator" in html
     assert "Link this indicator to an authorized planning action" in html
     assert BLOCKED in html  # "Send for review" stays visible, disabled with the banner as its reason
+    next_action = html.split('id="workflow-next-action"', 1)[1].split("</section>", 1)[0]
+    assert "Link this indicator to an authorized planning action" in next_action
     assert GATE in client.get(reverse("management:measurement-create", args=[indicator.pk])).content.decode()
 
     plan_execution(indicator=indicator)
@@ -173,10 +176,16 @@ def test_project_task_waiting_for_its_action_window_says_when_and_who(client, us
 
     [issue] = planning_issues(project, member)
     assert "starts on" in issue and "wait until then" in issue
-    with pytest.raises(Exception, match=f"ask {manager.get_full_name() or manager.username} to activate"):
+    with pytest.raises(
+        ValidationError, match=f"ask {manager.get_full_name() or manager.username} to activate"
+    ):
         evaluate_project_transition(actor=member, task=task, target="IN_PROGRESS")
 
     client.force_login(member)
     badge = f"Waiting for the project to start (from {opens.strftime('%m/%d/%Y')})"
     assert badge in client.get(reverse("management:task-list") + "?view=list").content.decode()
+    assert badge in client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+
+    # Active, but the plan action's window has not opened yet: the tasks still wait.
+    project.__class__.objects.filter(pk=project.pk).update(status="ACTIVE")
     assert badge in client.get(reverse("management:task-detail", args=[task.pk])).content.decode()

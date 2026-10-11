@@ -1,0 +1,1 @@
+{% load i18n %}{% if task.awaiting_project %} <span class="ui-badge ui-tone-warning">{% if task.awaiting_project.from %}{% blocktranslate with date=task.awaiting_project.from|date:"SHORT_DATE_FORMAT" %}Waiting for the project to start (from {{ date }}){% endblocktranslate %}{% else %}{% translate "Waiting for the project to start" %}{% endif %}</span>{% endif %}

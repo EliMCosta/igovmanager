@@ -147,6 +147,7 @@ def notify(
 
 # Stages of records that are drafted, reviewed by a second person and approved.
 REVIEW_STEPS = (gettext_lazy("Draft"), gettext_lazy("Review"), gettext_lazy("Approved"))
+IN_REVIEW_STEP = 2  # 1-based stepper position of "Review" in REVIEW_STEPS
 
 # ponytail: hardcoded overdue milestones; revisit if reminders need finer-grained steps.
 _OVERDUE_MILESTONES = (30, 7, 0)

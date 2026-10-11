@@ -24,7 +24,7 @@ from core.permissions import (
     has_action_capability,
     permitted_unit_ids,
 )
-from core.review import REVIEW_STEPS
+from core.review import IN_REVIEW_STEP, REVIEW_STEPS
 from governance.forms import (
     IndicatorMeasurementForm,
     PerformanceIndicatorForm,
@@ -391,7 +391,7 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
         for measurement in measurements:
             if measurement.workflow["can_submit"]:
                 measurement.workflow.update(can_submit=False, submit_blocked=True)
-        if next_action and next_action["step"] != 2:
+        if next_action and next_action["step"] != IN_REVIEW_STEP:
             next_action["pending"] = gate["issues"]
     return render(
         request,

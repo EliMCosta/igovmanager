@@ -54825,3 +54825,6 @@ msgstr "Aguardando início do projeto (a partir de %(date)s)"
 
 msgid "Waiting for the project to start"
 msgstr "Aguardando início do projeto"
+
+msgid "No IT planning manager covers this unit; ask an administrator."
+msgstr "Nenhum gestor de planejamento de TI atende esta unidade; peça a um administrador."

@@ -147,12 +147,55 @@ def test_activity_picker_offers_only_open_unlinked_execution_work(linked_task, u
         source_snapshot={"model_label": "governance.indicatormeasurement"},
     )
 
-    offered = set(eligible_targets(planner, action, "tasks").values_list("pk", flat=True))
+    offered = set(eligible_targets(planner, action, "tasks", unlinked=True).values_list("pk", flat=True))
     assert open_task.pk in offered
     assert not offered & {task.pk, done.pk, mirror.pk}
     client.force_login(planner)
     page = client.get(reverse("management:planning-action-projects", args=[action.pk])).content.decode()
     assert 'id="id_tasks_target_search"' in page and 'aria-controls="id_tasks_target"' in page
+
+
+def test_reuse_links_offer_only_tasks_the_picker_accepts(linked_task, unit, client):
+    from tests.support.planning_helpers import plan_execution
+
+    actor, planner, action, task, _project = linked_task
+    done, mirror, kept = (
+        create_task(actor=actor, title=title, assignee=actor, unit=unit)
+        for title in ("Done", "Mirror", "Kept")
+    )
+    plan_execution(task=kept)
+    previous = PlanningActionTaskLink.objects.get(task=kept).action
+    for item in (task, done, mirror):
+        PlanningActionTaskLink.objects.create(
+            action=previous, task=item, kind="EXECUTION", created_by=planner
+        )
+    m.PlanningAction.objects.filter(pk=action.pk).update(predecessor_action=previous)
+    Task.objects.filter(pk=done.pk).update(status="DONE")
+    Task.objects.filter(pk=mirror.pk).update(
+        source_managed=True,
+        source_type="governance.indicatormeasurement",
+        source_snapshot={"model_label": "governance.indicatormeasurement"},
+    )
+    client.force_login(planner)
+    page = client.get(reverse("management:planning-action-projects", args=[action.pk])).content.decode()
+    reuse = page.split("Execution from the previous action", 1)[1]
+    # Already linked here, done, or a review mirror: the form would refuse them, so no button.
+    assert f'value="{kept.pk}"' in reuse
+    assert not any(f'value="{item.pk}"' in reuse for item in (task, done, mirror))
+
+
+def test_relinking_a_drifted_task_refreshes_its_scope(linked_task, client):
+    actor, planner, action, task, _project = linked_task
+    Task.objects.filter(pk=task.pk).update(title="Standalone, renamed")
+    task.refresh_from_db()
+    with pytest.raises(ValidationError, match="work scope changed"):
+        transition_task(actor=actor, task=task, action="start")
+    client.force_login(planner)
+    url = reverse("management:planning-action-projects", args=[action.pk])
+    assert client.post(url, {"kind": "tasks", "target": task.pk}).status_code == 302
+    link = PlanningActionTaskLink.objects.get(action=action, task=task)
+    assert link.scope_snapshot["title"] == "Standalone, renamed"
+    assert transition_task(actor=actor, task=task, action="start").planning_started_at
 
 
 def test_link_does_not_grant_access_or_allow_project_conversion(

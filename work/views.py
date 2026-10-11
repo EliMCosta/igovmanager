@@ -1714,7 +1714,13 @@ def planning_action_projects(request, pk):
         )
 
     from core.module_access import current_availability
-    from work.execution import eligible_targets, execution_summary, link_execution, linked_targets
+    from work.execution import (
+        eligible_targets,
+        execution_summary,
+        link_execution,
+        linked_targets,
+        offered_rows,
+    )
 
     class ExecutionForm(forms.Form):
         target = forms.ModelChoiceField(queryset=None, widget=forms.Select(attrs={"class": "ui-select"}))
@@ -1746,6 +1752,12 @@ def planning_action_projects(request, pk):
         else:
             messages.success(request, gettext("Execution links updated."))
             return redirect("management:planning-action-projects", pk=action.pk)
+    # The pickers (and reuse buttons) offer only what a link would add; posting also accepts tasks
+    # already linked, so picking one again re-confirms its scope.
+    for execution_kind, item_form in execution_forms.items():
+        item_form.fields["target"].queryset = eligible_targets(
+            request.user, action, execution_kind, unlinked=True
+        )
     if request.method == "POST" and kind == "projects" and form.is_valid():
         try:
             link_project(
@@ -1775,6 +1787,10 @@ def planning_action_projects(request, pk):
             predecessor_execution = execution_summary(request.user, action.predecessor_action)
         except (PermissionDenied, Http404):
             pass
+    if predecessor_execution:
+        predecessor_execution["tasks"] = offered_rows(
+            predecessor_execution["tasks"], execution_forms["tasks"].fields["target"].queryset
+        )
     return render(
         request,
         "management/planning_action_projects.html",

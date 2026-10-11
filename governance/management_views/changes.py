@@ -293,16 +293,19 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
+    can_execute = change.status == ChangeStatus.APPROVED and any(
+        has_action_capability(request.user, role, "execute", unit_id=str(change.unit_id))
+        for role in CHANGE_WRITE_ROLES
+    )
     return render(
         request,
         "management/change_detail.html",
         {
             "change": change,
             "workflow": workflow,
+            "can_execute": can_execute,
             # Closing as completed runs the planning gate on the change's activity.
-            "planning_gate": planning_gate(change, request.user)
-            if change.status == ChangeStatus.APPROVED
-            else None,
+            "planning_gate": planning_gate(change, request.user) if can_execute else None,
         },
     )
 
