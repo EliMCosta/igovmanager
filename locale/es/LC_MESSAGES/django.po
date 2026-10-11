@@ -55370,3 +55370,10 @@ msgstr "Evaluaciones del proveedor en este contrato"
 
 msgid "Action plan pending"
 msgstr "Plan de acción pendiente"
+
+#, python-brace-format
+msgid "Reinforce the commitment · {value0}"
+msgstr "Reforzar el compromiso · {value0}"
+
+msgid "See all"
+msgstr "Ver todas"

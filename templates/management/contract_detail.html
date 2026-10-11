@@ -413,6 +413,7 @@
   <ul>
     {% for item in supplier_evaluations %}<li>{% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{{ item.period_start|date:"SHORT_DATE_FORMAT" }} – {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %} · {% translate "Score" %} {{ item.overall_score }} · {{ item.get_state_display }}{% if item.action_overdue %} · <span class="ui-badge ui-tone-danger">{% translate "Deadline passed" %}</span>{% elif item.action_pending %} · {% translate "Action plan pending" %}{% endif %}</li>{% endfor %}
   </ul>
+  {% if more_supplier_evaluations %}{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?contract={{ contract.pk }}{% endscope_link %}">{% translate "See all" %}</a>{% endmodule_link %}{% endif %}
 </section>
 {% endif %}
 {% if procurement_lots %}

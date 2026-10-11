@@ -953,6 +953,12 @@ def test_commitment_shortfall_becomes_a_task_for_the_contract_manager_and_clears
         return [str(item["state"]) for item in collect_open_responsibilities(user)["tasks"]]
 
     assert any("below the" in state for state in titles(manager))
+    [task] = [i for i in collect_open_responsibilities(manager)["tasks"] if "below the" in str(i["state"])]
+    assert str(task["title"]).startswith("Reinforce the commitment · FIN-GAP")
+    assert task["due_date"] == date(YEAR, 1, 1)
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    m.ContractAssignment.objects.create(contract=contract, role="MANAGER", user=viewer, name="Viewer")
+    assert not any("below the" in state for state in titles(viewer))
     assert not any("below the" in state for state in titles(stranger))
     financial_entry(contract, "COMMITMENT", "12000", "NE-1")
     assert not any("below the" in state for state in titles(manager))

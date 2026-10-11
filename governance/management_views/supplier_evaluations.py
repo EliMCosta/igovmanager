@@ -46,6 +46,7 @@ from governance.models import (
     SupplierEvaluation,
 )
 from governance.services.contracts import scoped_suppliers
+from governance.services.finance import _is_uuid
 from governance.services.oversight import (
     approve_supplier_evaluation,
     complete_supplier_action,
@@ -93,6 +94,9 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
         )
     if state:
         queryset = queryset.filter(state=state)
+    if contract_id := request.GET.get("contract", "").strip():
+        # Reached from the contract page; an unknown value lists nothing.
+        queryset = queryset.filter(contract_id=contract_id) if _is_uuid(contract_id) else queryset.none()
     if focus == "latest-approved":
         queryset = latest_approved_evaluations(queryset)
     elif focus in {"action-required", "overdue"}:

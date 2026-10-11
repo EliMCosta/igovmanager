@@ -19,10 +19,10 @@ pytestmark = pytest.mark.django_db
 
 
 def _evaluation(unit, evaluator, supplier, **kwargs):
+    kwargs = {"period_start": date(2026, 1, 1), **kwargs}
     return SupplierEvaluation.objects.create(
         supplier=supplier,
         unit=unit,
-        period_start=date(2026, 1, 1),
         period_end=date(2026, 6, 30),
         evaluator=evaluator,
         quality_score=3,
@@ -301,3 +301,32 @@ def test_evaluation_form_shows_the_measured_evidence_before_the_scores(client, u
     assert page.context["evidence"]["obligations_total"] == 1
     html = page.content.decode()
     assert html.index("evaluation-evidence-slot") < html.index('name="quality_score"')
+
+
+def test_submit_and_approve_warn_when_the_action_deadline_has_passed(client, unit, user_factory):
+    from datetime import timedelta
+
+    from django.contrib.messages import get_messages
+    from django.utils import timezone
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    past = timezone.localdate() - timedelta(days=3)
+    evaluation = _evaluation(unit, evaluator, supplier, action_plan="Fix", action_due=past)
+    client.force_login(evaluator)
+    response = client.post(
+        reverse("management:supplier-evaluation-submit", args=[evaluation.pk]), {"reviewer": reviewer.pk}
+    )
+    assert any("has already passed" in str(msg) for msg in get_messages(response.wsgi_request))
+    client.force_login(reviewer)
+    response = client.post(reverse("management:supplier-evaluation-approve", args=[evaluation.pk]))
+    assert any("has already passed" in str(msg) for msg in get_messages(response.wsgi_request))
+    # More than ten evaluations: the contract page links the filtered list.
+    RoleAssignment.objects.create(user=evaluator, role_id=Role.CONTRACT_MANAGER, unit=unit)
+    client.force_login(evaluator)
+    contract = Contract.objects.create(number="10", year=2026, object="Obj", supplier=supplier, unit=unit)
+    for month in range(1, 12):
+        _evaluation(unit, evaluator, supplier, contract=contract, period_start=date(2025, month, 1))
+    page = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert f"?contract={contract.pk}" in page

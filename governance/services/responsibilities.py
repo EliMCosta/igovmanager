@@ -308,7 +308,7 @@ def _personal_task_candidates(
                 assignees=[user.pk],
             )
         )
-    for item, expected, committed in records.get("commitment_gaps", []):
+    for item, expected, committed, uncovered_from in records.get("commitment_gaps", []):
         candidates.append(
             _responsibility_item(
                 source=item,
@@ -316,7 +316,9 @@ def _personal_task_candidates(
                 next_step=gettext("Reinforce the commitment"),
                 identity=f"{item.pk}:commitment",
                 domain="contratos",
-                title=format_lazy(gettext_lazy("Contract {value0}"), value0=f"{item.display_number}"),
+                title=format_lazy(
+                    gettext_lazy("Reinforce the commitment · {value0}"), value0=f"{item.display_number}"
+                ),
                 unit=item.unit,
                 state=format_lazy(
                     gettext_lazy("Commitment {value0} below the {value1} expected this year"),
@@ -325,7 +327,7 @@ def _personal_task_candidates(
                 ),
                 url=reverse("management:contract-detail", args=[item.pk]),
                 urgency=1,
-                due_date=None,
+                due_date=uncovered_from,
                 assignees=[user.pk],
             )
         )
@@ -1500,14 +1502,23 @@ def collect_open_responsibilities(
         .prefetch_related("instruments")
         .distinct()
     ):
-        expected = sum(
-            (cell["value"] for cell in finance.contract_schedule(contract, today.year)), Decimal(0)
-        )
+        cells = finance.contract_schedule(contract, today.year)
+        expected = sum((cell["value"] for cell in cells), Decimal(0))
         committed = finance.net_by(
             contract.financial_entries.filter(fiscal_year=today.year), finance.T.COMMITMENT, "contract_id"
         ).get(contract.pk, Decimal(0))
-        if expected > committed:
-            records["commitment_gaps"].append((contract, expected, committed))
+        if expected > committed and any(
+            has_action_capability(user, role, "create", unit_id=str(contract.unit_id))
+            for role in (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+        ):
+            # Due in the first month the commitment no longer covers the projection (cumulatively).
+            running = Decimal(0)
+            for cell in cells:
+                running += cell["value"]
+                if running > committed:
+                    uncovered_from = cell["month"]
+                    break
+            records["commitment_gaps"].append((contract, expected, committed, uncovered_from))
     records["obligations"] = list(
         ContractObligation.objects.filter(
             contract_id__in=contract_queryset.order_by().values("pk"),

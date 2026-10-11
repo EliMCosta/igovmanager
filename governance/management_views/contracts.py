@@ -363,6 +363,11 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             if previous is not None:
                 item.previous_value, item.value_delta = previous, item.value - previous
             previous = item.value
+    supplier_evaluations = list(
+        scope_queryset(SupplierEvaluation.objects.filter(contract=contract), request.user).order_by(
+            "-period_end"
+        )[:11]
+    )
     return render(
         request,
         "management/contract_detail.html",
@@ -391,11 +396,8 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 for role in FINANCIAL_WRITE_ROLES
             ),
             "schedule": contract_schedule_context(request, contract),
-            "supplier_evaluations": list(
-                scope_queryset(SupplierEvaluation.objects.filter(contract=contract), request.user).order_by(
-                    "-period_end"
-                )[:10]
-            ),
+            "supplier_evaluations": supplier_evaluations[:10],
+            "more_supplier_evaluations": len(supplier_evaluations) > 10,
             "performance_reviews": performance_reviews,
             "next_action": contract_next_action(contract),
             "workflow_steps": CONTRACT_STEPS,
