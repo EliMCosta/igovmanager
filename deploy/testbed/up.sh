@@ -1,7 +1,7 @@
 #!/bin/sh
 # Start the tester stack (compose.testbed.yml). First run generates secrets and an
 # sslip.io host name for the VM's public IP in deploy/testbed/testbed.env.
-# Reset all data: podman-compose --env-file deploy/testbed/testbed.env -f compose.testbed.yml down -v
+# For backup and dataset replacement, follow docs/development/testbed.md.
 set -eu
 cd "$(dirname "$0")/../.."
 env_file=deploy/testbed/testbed.env
@@ -29,6 +29,19 @@ EOF
 fi
 . "./$env_file"
 
+# Append once when upgrading an existing testbed. Keep all previous secrets,
+# tester passwords and Caddy volumes. Order matches testbed_data.PERSONAS.
+personas="bruno.governanca carla.conformidade diego.arquiteto elena.contratos fabio.fiscal gina.editorial hugo.auditor iris.leitora marta.projetos joao.multifuncao katia.tic lucas.orcamento rafael.execucao"
+if [ -z "${TESTBED_PERSONA_PASSWORDS:-}" ]; then
+  persona_passwords=""
+  for persona in $personas; do
+    persona_passwords="${persona_passwords:+$persona_passwords,}$(password)"
+  done
+  umask 077
+  printf '\nTESTBED_PERSONA_PASSWORDS=%s\n' "$persona_passwords" >> "$env_file"
+  TESTBED_PERSONA_PASSWORDS=$persona_passwords
+fi
+
 # Rootless Podman cannot publish ports below this limit; Let's Encrypt needs 80 and 443.
 limit=$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 0)
 if [ "$(id -u)" != 0 ] && [ "$TESTBED_HTTP_PORT" -lt "$limit" ]; then
@@ -47,5 +60,12 @@ i=1
 for p in $(echo "$TESTBED_PASSWORDS" | tr , ' '); do
   [ "$i" -le "$TESTBED_TESTERS" ] && echo "tester$i: $p"
   i=$((i + 1))
+done
+echo "Demo personas (fictional):"
+set -- $personas
+for p in $(echo "$TESTBED_PERSONA_PASSWORDS" | tr , ' '); do
+  [ "$#" -gt 0 ] || break
+  echo "$1: $p"
+  shift
 done
 echo "Seed log: podman logs -f govtic-testbed_init_1"

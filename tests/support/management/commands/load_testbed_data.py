@@ -8,16 +8,15 @@ from tests.support.testbed import load_testbed_data
 
 
 class Command(BaseCommand):
-    help = "Seed the lightweight tester stack: tester accounts, contracts spreadsheet, GovTIC project."
+    help = "Load or verify the fictional, self-contained testbed demonstration."
 
     def add_arguments(self, parser):
         parser.add_argument("--contracts-path", default=os.getenv("TESTBED_CONTRACTS_PATH", ""))
+        parser.add_argument("--verify-only", action="store_true", help="Read-only dataset integrity check.")
 
     def handle(self, *args, **options):
         path = options["contracts_path"].strip()
-        if not path:
-            raise CommandError("TESTBED_CONTRACTS_PATH or --contracts-path is required.")
-        result = load_testbed_data(path)
-        if result["work"]["failures"]:
-            raise CommandError(f"Data loaded, but task reconciliation failed: {result['work']}")
+        if options["verify_only"] and path:
+            raise CommandError("--verify-only does not accept --contracts-path.")
+        result = load_testbed_data(path or None, verify_only=options["verify_only"])
         self.stdout.write(self.style.SUCCESS(f"Testbed data ready: {result}"))

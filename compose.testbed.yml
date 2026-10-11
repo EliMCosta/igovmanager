@@ -23,7 +23,7 @@ x-app-environment: &app_environment
   TESTBED_PASSWORD: ${TESTBED_PASSWORD:?Run deploy/testbed/up.sh}
   TESTBED_PASSWORDS: ${TESTBED_PASSWORDS:?Run deploy/testbed/up.sh}
   TESTBED_TESTERS: ${TESTBED_TESTERS:-5}
-  TESTBED_CONTRACTS_PATH: /fixtures/contracts.csv
+  TESTBED_PERSONA_PASSWORDS: ${TESTBED_PERSONA_PASSWORDS:?Run deploy/testbed/up.sh}
   # Imports run within this budget; single-vCPU VMs need more than the 10 s default.
   IMPORT_MAX_SECONDS: "120"
   GUNICORN_WORKERS: "2"
@@ -58,7 +58,7 @@ services:
       - -ec
       - |
         rm -f staticfiles/.acceptance-initialized staticfiles/.acceptance-failed
-        if python manage.py migrate --noinput && python manage.py load_testbed_data && python manage.py collectreleaseassets; then
+        if python manage.py migrate --noinput && python manage.py load_testbed_data && python manage.py load_testbed_data --verify-only && python manage.py collectreleaseassets; then
           touch staticfiles/.acceptance-initialized
         else
           touch staticfiles/.acceptance-failed
@@ -68,7 +68,7 @@ services:
     volumes:
       - ./tests:/app/tests:ro,z
       - testbed_static_data:/app/staticfiles
-      - ${TESTBED_CONTRACTS_CSV:-./refs/PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v3.csv}:/fixtures/contracts.csv:ro,z
+      - testbed_media:/app/private-media
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,6 +88,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-m", "core.web_health", "/account/health/"]
       interval: 10s
@@ -109,6 +111,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   proxy:

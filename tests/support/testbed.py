@@ -1,22 +1,14 @@
-"""Seed for the lightweight tester stack (compose.testbed.yml).
-
-Loads a contract spreadsheet through the application's own CSV importer and a Scrum
-project about developing GovTIC itself, so testers exercise the projects and
-contracts modules against realistic data.
-"""
+"""Compatibility helpers for the testbed command and legacy panel converter."""
 
 from __future__ import annotations
 
 import csv
 import io
 import os
-from datetime import date, timedelta
-from pathlib import Path
+from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError
-from django.db import transaction
-from django.utils import timezone
 
 from core.models import (
     AssignmentSource,
@@ -25,15 +17,9 @@ from core.models import (
     UserIdentity,
     UserIdentitySource,
 )
-from governance.models import ContractPhase, ContractStatus, ImportBatch, ImportRowStatus, Lifecycle, Product
-from governance.services.imports import TEMPLATE_HEADERS, confirm_import, stage_csv
-from tests.support.acceptance import _bootstrap_units_and_role_admin, require_acceptance_mode
-from tests.support.planning_helpers import plan_execution
-from tests.support.synthetic_data import _ensure_seed_operator
-from work.models import Project
-from work.reconciliation import reconcile_all_tasks
-from work.scrum_services import save_scrum, scrum_action
-from work.services import add_project_member, create_project, create_task, transition_project
+from governance.models import ContractPhase, ContractStatus
+from governance.services.imports import TEMPLATE_HEADERS
+from tests.support.acceptance import require_acceptance_mode
 
 PROJECT_CODE = "GOVTIC-DEV"
 TESTER_ROLES = (Role.PROJECT_MANAGER, Role.CONTRACT_MANAGER, Role.VIEWER)
@@ -162,131 +148,10 @@ def _ensure_testers(count: int):
     return testers
 
 
-def _import_contracts(path: Path, operator) -> dict:
-    content = panel_to_import_csv(path.read_bytes())
-    if ImportBatch.objects.filter(original_name=path.name).exists():
-        return {"contracts": "already imported"}
-    batch = stage_csv(content, path.name, operator)
-    invalid = batch.rows.filter(status=ImportRowStatus.INVALID)
-    if invalid.exists():
-        details = "; ".join(f"line {row.row_number}: {row.messages}" for row in invalid)
-        raise CommandError(f"Contract spreadsheet has invalid rows: {details}")
-    return confirm_import(batch).summary
+def load_testbed_data(contracts_path=None, *, verify_only=False):
+    from tests.support.testbed_data import load_demo, verify_demo
 
-
-def _seed_project(operator, testers, unit) -> None:
-    if Project.objects.filter(code=PROJECT_CODE).exists():
-        return
-    today = timezone.localdate()
-    lead, *team = testers
-    # Starting a project requires a portfolio item with an active owner.
-    product = Product(
-        name="GovTIC",
-        description="IT governance, projects, contracts, and compliance platform.",
-        purpose="Give public-sector IT teams one place to plan, execute, and oversee their work.",
-        expected_results="Projects and contracts managed with traceable, auditable workflows.",
-        unit=unit,
-        owner=lead,
-        lifecycle=Lifecycle.ACTIVE,
-    )
-    product.full_clean()
-    product.save()
-    project = create_project(
-        actor=operator,
-        code=PROJECT_CODE,
-        title="GovTIC development",
-        description="Evolve GovTIC itself: project workspace, contract management, and the tester stack.",
-        manager=lead,
-        manager_role="SCRUM_MASTER",
-        products=[product],
-        approach="SCRUM",
-        scrum_enabled=True,
-        unit=unit,
-        priority="HIGH",
-        planned_start=today - timedelta(days=14),
-        planned_end=today + timedelta(days=70),
-    )
-    for user in team:
-        add_project_member(actor=operator, project=project, user=user, unit=unit)
-    # Every module stays enabled, so the project needs an authorized plan action to start.
-    plan_execution(project=project)
-    project = transition_project(actor=operator, project=project, target_status="ACTIVE")
-    sprints = [
-        save_scrum(
-            actor=operator,
-            project=project,
-            kind="sprints",
-            values={
-                "title": title,
-                "goal": goal,
-                "start_date": today + timedelta(days=start),
-                "end_date": today + timedelta(days=start + 13),
-            },
-        )
-        for title, goal, start in (
-            ("Sprint 1 — Tester stack", "Testers reach a seeded GovTIC instance.", -3),
-            ("Sprint 2 — Contracts", "Contract import and renewal tracking validated with real data.", 11),
-            ("Sprint 3 — Project workspace", "Schedule, EVM, and agile metrics validated by testers.", 25),
-        )
-    ]
-    stories = (
-        (
-            "Lightweight tester stack",
-            "Five testers log in to one VM seeded with projects and contracts.",
-            3,
-            0,
-        ),
-        ("Contract spreadsheet import", "Every contract row imports with instruments and managers.", 5, 0),
-        ("Contract renewal tracking", "Contracts near their end date surface in renewal views.", 5, 1),
-        ("Contract team assignments", "Managers and technical reviewers are linked to contracts.", 3, 1),
-        ("Kanban task moves", "Tasks move across board columns respecting the flow order.", 3, 2),
-        ("Earned value metrics", "Project EVM indicators match planned and actual cost.", 8, 2),
-        ("MS Project exchange", "Schedules round-trip through MS Project XML.", 8, None),
-    )
-    for index, (title, criteria, points, sprint_index) in enumerate(stories):
-        item = save_scrum(
-            actor=operator,
-            project=project,
-            kind="backlog",
-            values={
-                "title": title,
-                "description": f"GovTIC increment: {title.lower()}.",
-                "acceptance_criteria": criteria,
-                "story_points": points,
-            },
-        )
-        sprint = sprints[sprint_index] if sprint_index is not None else None
-        for position, prefix in enumerate(("Implement", "Test")):
-            create_task(
-                actor=operator,
-                project=project,
-                parent=item.delivery,
-                position=position,
-                title=f"{prefix}: {title.lower()}",
-                description=criteria,
-                acceptance_criteria=criteria,
-                assignee=testers[(index + position) % len(testers)],
-                start_date=sprint.start_date if sprint else today + timedelta(days=39),
-                due_date=sprint.end_date if sprint else today + timedelta(days=52),
-            )
-        if sprint:
-            scrum_action(
-                actor=operator, project=project, operation="allocate", item=item.pk, sprint=sprint.pk
-            )
-    scrum_action(actor=operator, project=project, operation="start", sprint=sprints[0].pk)
-
-
-def load_testbed_data(contracts_path: str | Path) -> dict:
     require_acceptance_mode()
-    count = int(os.getenv("TESTBED_TESTERS", "5"))
-    if not 1 <= count <= 5:
-        raise CommandError("TESTBED_TESTERS must be between 1 and 5.")
-    os.environ.setdefault("ACCEPTANCE_ADMIN_PASSWORD", os.getenv("TESTBED_PASSWORD", ""))
-    with transaction.atomic():
-        units, _ = _bootstrap_units_and_role_admin()
-        # The local Administrator is configuration-only; business data needs the seed operator.
-        operator = _ensure_seed_operator()
-        testers = _ensure_testers(count)
-        contracts = _import_contracts(Path(contracts_path), operator)
-        _seed_project(operator, testers, units["TIC"])
-    return {"testers": [t.username for t in testers], "contracts": contracts, "work": reconcile_all_tasks()}
+    if verify_only:
+        return {"verified": True, "counts": verify_demo()}
+    return load_demo(contracts_path=contracts_path)
