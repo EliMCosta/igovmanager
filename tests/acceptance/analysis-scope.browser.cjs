@@ -55,6 +55,8 @@ const reports = [];
       await page.goBack(); await page.goForward();
       expect(new URL(page.url()).searchParams.get('scope_mode')).toBe('own');
       await visit(data.detail+'?scope_unit='+data.units.tic);
+      await expect(page.locator('.analysis-selector-flag')).toHaveText('Record outside this scope');
+      await open();
       await expect(page.locator('.analysis-note').filter({hasText:'outside your current'})).toBeVisible();
       await visit(data.edit+'?scope_unit='+data.units.tic);
       const editedName = page.locator('input[name=name]');
@@ -70,7 +72,7 @@ const reports = [];
       await page.locator('.filter-options summary').click();
       await page.locator('#list-filter-scope-content').selectOption('institutional');
       await page.getByRole('button',{name:'Apply filters'}).click();
-      expect(new URL(page.url()).searchParams.get('scope_content')).toBe('institutional');
+      await page.waitForURL(/scope_content=institutional/);
       await page.screenshot({path:`/screenshots/${name}-${width}-institutional.png`,fullPage:true});
       for (const [language,label] of [['pt-br','Escopo de análise'],['es','Ámbito de análisis'],['en','Analysis scope']]) {
         await context.addCookies([{name:'django_language',value:language,url:data.base}]);

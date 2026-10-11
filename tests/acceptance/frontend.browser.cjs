@@ -235,7 +235,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await page.getByLabel('Status', { exact: true }).selectOption('TODO');
       await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
       await expect(page.locator('[data-filter-count]')).toHaveText('2');
-      await page.locator('.filter-toolbar').getByRole('button', { name: 'Filter', exact: true }).click();
+      await page.locator('.filter-toolbar').getByRole('button', { name: 'Apply filters', exact: true }).click();
       await page.waitForURL(/tab=following/);
       const taskQuery = new URL(page.url()).searchParams;
       expect(taskQuery.get('q')).toBe('Update');

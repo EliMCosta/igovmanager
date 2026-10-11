@@ -59,7 +59,7 @@ const { chromium, expect } = require('@playwright/test');
       await page.goto('/manage/management/grc-reports/create/');
       await page.locator('#report-customization > summary').click();
       await expect(page.getByRole('checkbox',{name:'Risk event',exact:true})).toBeChecked();
-      await page.getByRole('button',{name:'Move Up: Risk ID',exact:true}).focus();
+      await page.getByRole('button',{name:'Move up: Risk ID',exact:true}).focus();
       await page.keyboard.press('Enter');
       await expect(page.locator('[name=columns]')).toHaveValue(/^id,event,/);
       await page.locator('[name=period_start]').fill(s.today);
