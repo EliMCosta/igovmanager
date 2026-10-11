@@ -328,8 +328,33 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 else reverse("management:indicator-list")
             ),
             "indicator": indicator,
+            "planning_gate": _indicator_form_gate(form, indicator, request.user),
         },
     )
+
+
+def _indicator_form_gate(form, indicator, actor):
+    """The coverage a measurement will need, shown on the indicator form before saving (IND2-03)."""
+    if indicator:
+        return planning_gate(indicator, actor) if indicator.active else None
+    from core.issues import Issue
+    from governance.services.pdca import planning_enforced
+    from work.project_configuration import PLANNING_GATE_TITLES, planning_contacts
+
+    if not planning_enforced():
+        return None
+    # A new indicator is never a plan commitment yet: it starts where require_indicator would stop it.
+    unit_id = form["unit"].value() if "unit" in form.fields else None
+    return {
+        "title": PLANNING_GATE_TITLES["governance.performanceindicator"],
+        "issues": [
+            Issue(
+                gettext("Link this indicator to an authorized planning action to enable monitoring."),
+                url=reverse("management:planning-list"),
+            )
+        ],
+        "contacts": planning_contacts(actor, {unit_id}) if unit_id else None,
+    }
 
 
 @login_required

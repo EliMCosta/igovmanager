@@ -2892,6 +2892,15 @@ class IndicatorMeasurementForm(StyledModelForm):
         if not indicator.contract_id:
             del self.fields["deduction_amount"]
         months = PERIODICITY_MONTHS.get(indicator.periodicity)
+        if "period_end" in self.fields:
+            # The rules validate_measurement_period applies on save, stated before anyone types.
+            rules = [gettext("Measure closed periods only: the period cannot end after today.")]
+            if months:
+                rules.append(
+                    gettext("It covers one %(periodicity)s period from its start date.")
+                    % {"periodicity": indicator.get_periodicity_display().lower()}
+                )
+            self.fields["period_end"].help_text = " ".join(rules)
         last = (
             indicator.measurements.exclude(state=MeasurementState.CANCELLED).order_by("-period_end").first()
             if months and self.instance._state.adding

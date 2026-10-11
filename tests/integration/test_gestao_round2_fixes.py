@@ -3,6 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.urls import reverse
 from django.utils import translation
 
 from core.models import Role
@@ -61,3 +62,24 @@ def test_indicator_owner_task_shows_no_plan_link_banner_and_closing_is_translate
     with translation.override("pt-br"):
         assert activity.display_description == "Encerrada pelo módulo de origem."
         assert legacy.display_description == "Encerrada pelo módulo de origem."
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_indicator_form_shows_coverage_and_measurement_form_states_the_period_rules(
+    client, unit, user_factory
+):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    indicator = _indicator(unit, owner)
+    client.force_login(owner)
+
+    create = client.get(reverse("management:indicator-create")).content.decode()
+    edit = client.get(reverse("management:indicator-edit", args=[indicator.pk])).content.decode()
+    measure = client.get(reverse("management:measurement-create", args=[indicator.pk]))
+    form = measure.context["form"]
+
+    for html in (create, edit):
+        assert 'id="planning-gate"' in html and "No IT plan coverage for this indicator" in html
+    help_text = form.fields["period_end"].help_text
+    assert "cannot end after today" in help_text and "one monthly period" in help_text
+    assert help_text in measure.content.decode()

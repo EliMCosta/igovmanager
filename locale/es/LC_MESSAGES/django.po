@@ -55848,3 +55848,10 @@ msgstr "Saldo liquidado aún no pagado: {value0}."
 #, python-format
 msgid "Get IT plan coverage to complete the exercise planned for %(date)s"
 msgstr "Obtenga cobertura en el plan de TI para concluir el ejercicio planificado para el %(date)s"
+
+msgid "Measure closed periods only: the period cannot end after today."
+msgstr "Mida solo periodos cerrados: el periodo no puede terminar después de hoy."
+
+#, python-format
+msgid "It covers one %(periodicity)s period from its start date."
+msgstr "Cubre un periodo %(periodicity)s a partir de su fecha de inicio."
