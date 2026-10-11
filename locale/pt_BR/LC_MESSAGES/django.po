@@ -55538,3 +55538,7 @@ msgstr "Obrigatório para a entrega automática. Sem endpoint, marque “Execuç
 #, python-brace-format
 msgid "Recognized and not yet paid: {value0}."
 msgstr "Saldo liquidado ainda não pago: {value0}."
+
+#, python-format
+msgid "Get IT plan coverage to complete the exercise planned for %(date)s"
+msgstr "Obtenha cobertura no plano de TI para concluir o exercício planejado para %(date)s"

@@ -288,18 +288,17 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
         has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
         for role in CONTINUITY_WRITE_ROLES
     )
+    # Completing an exercise runs the planning gate: show it before one is planned.
+    gate = planning_gate(plan, request.user) if plan.status != ContinuityPlanStatus.RETIRED else None
     return render(
         request,
         "management/continuity_detail.html",
         {
             "plan": plan,
             "workflow": workflow,
-            "next_action": continuity_next_action(plan, workflow, can_operate=can_operate),
+            "next_action": continuity_next_action(plan, workflow, can_operate=can_operate, gate=gate),
             "workflow_steps": REVIEW_STEPS,
-            # Completing an exercise runs the planning gate: show it before one is planned.
-            "planning_gate": planning_gate(plan, request.user)
-            if plan.status != ContinuityPlanStatus.RETIRED
-            else None,
+            "planning_gate": gate,
             "planning_notice": pdca.CONTINUITY_CHANGED
             if plan.status != ContinuityPlanStatus.RETIRED and pdca.continuity_changed(plan)
             else "",

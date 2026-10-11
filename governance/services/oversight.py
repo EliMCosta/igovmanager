@@ -770,8 +770,14 @@ def continuity_review_reason(plan: ContinuityPlan) -> str:
     return gettext("Changed after approval.")
 
 
-def continuity_next_action(plan: ContinuityPlan, workflow: dict, *, can_operate: bool) -> dict | None:
-    """Who moves the continuity plan on, as the indicator's next action does (GESTAO-07)."""
+def continuity_next_action(
+    plan: ContinuityPlan, workflow: dict, *, can_operate: bool, gate: dict | None = None
+) -> dict | None:
+    """Who moves the continuity plan on, as the indicator's next action does (GESTAO-07).
+
+    ``gate`` is the record's ``planning_gate``: while it refuses completion, a planned exercise's
+    next step is the coverage that unblocks it, not carrying the exercise out.
+    """
     from core.forms import person_label
     from core.localization import format_date
 
@@ -815,6 +821,15 @@ def continuity_next_action(plan: ContinuityPlan, workflow: dict, *, can_operate:
         key=lambda item: item.scheduled_for,
         default=None,
     )
+    if planned and gate:
+        return {
+            "action": gettext("Get IT plan coverage to complete the exercise planned for %(date)s")
+            % {"date": format_date(planned.scheduled_for)},
+            "responsible": person_label(planned.led_by),
+            "step": 4,
+            "can_act": can_operate,
+            "pending": gate["issues"],
+        }
     return {
         "action": gettext("Carry out the exercise planned for %(date)s")
         % {"date": format_date(planned.scheduled_for)}

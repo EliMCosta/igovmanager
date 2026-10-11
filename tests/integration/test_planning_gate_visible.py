@@ -112,6 +112,10 @@ def test_continuity_finish_is_disabled_while_the_plan_is_uncovered(client, unit,
     html = client.get(detail).content.decode()
     assert GATE in html and "No IT plan coverage for this continuity plan" in html
     assert BLOCKED in html and complete not in html
+    next_action = html.split('id="workflow-next-action"', 1)[1].split("</section>", 1)[0]
+    assert "Get IT plan coverage to complete the exercise planned for" in next_action
+    assert "Carry out the exercise" not in next_action
+    assert "approved continuity commitment" in next_action and "href=" in next_action
     assert BLOCKED in client.get(complete).content.decode()
     assert (
         GATE in client.get(reverse("management:continuity-exercise-create", args=[plan.pk])).content.decode()
