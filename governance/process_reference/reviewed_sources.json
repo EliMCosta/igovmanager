@@ -282,7 +282,7 @@
     "governance/jobs.py#service_management_rollback": "0be164d8b0bc0859be033fe3e38ad5b3ae7b07b0213fd5a38b09825859fc746e",
     "governance/services/release_activation.py#finish_activation": "4fe3b0bbf31bdf159239eefe2add46348c555de70c9ba4345a0f0613dbb357f5",
     "governance/services/release_activation.py#start_activation": "82c5c37709ed942055bfd7a978454733d1be99dc4a8712a6a60e47bd239bd449",
-    "governance/services/releases.py": "f08604f3ce1222e523065578dc2a225a2bd5a9dd381b46be88704770e3e00bf4",
+    "governance/services/releases.py": "478b851de2d0eec4e08422bb007f485cdffa0f5cac9ad8f98d92165e3165deb9",
     "governance/services/releases.py#accept_delivery": "fc6cdae5f7cfd8940af82a6c6355649638fb78a03acef7d531952fa8e920a06e",
     "governance/services/releases.py#accept_stage": "5cc3c9d0475f8ff7baff21f9f7d532b2fbff57fa47079b815789728524fbdbaa",
     "governance/services/releases.py#approve_release": "d97739dbea2289e86af11919fba934ca8b6b149f087fa6dcf3ab686bbdc60d49",
