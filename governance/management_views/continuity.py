@@ -46,6 +46,7 @@ from governance.models import (
     ContinuityPlanStatus,
     ExerciseOutcome,
 )
+from governance.services import pdca
 from governance.services.oversight import (
     approve_continuity_plan,
     cancel_continuity_exercise,
@@ -285,6 +286,9 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
             "planning_gate": planning_gate(plan, request.user)
             if plan.status != ContinuityPlanStatus.RETIRED
             else None,
+            "planning_notice": pdca.CONTINUITY_CHANGED
+            if plan.status != ContinuityPlanStatus.RETIRED and pdca.continuity_changed(plan)
+            else "",
             "can_operate": bool(
                 plan
                 and plan.status != ContinuityPlanStatus.RETIRED

@@ -50,7 +50,7 @@
   <p>{% translate "Routines execute authorized commitments. External audits can be received and attended regardless of prior planning." %}</p>
 {% for action in actions %}
 <p>
-  <strong>{{ action.code }}</strong> — {{ action.title }} · {% if action.planning_coverage.authorized %}<span class="ui-badge ui-tone-success">{% translate "Authorized implementation" %}</span>{% else %}<span class="ui-badge ui-tone-warning">{% translate "Pending coverage" %}</span> {{ action.planning_coverage.reason }}{% endif %} · {% module_link "management:planning-action-projects" %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}{% endscope_link %}">{% translate "Projects and execution" %}</a>{% endmodule_link %}
+  <strong>{{ action.code }}</strong> — {{ action.title }} · {% if action.planning_coverage.authorized %}<span class="ui-badge ui-tone-success">{% translate "Authorized implementation" %}</span>{% if action.planning_coverage.notice %} {{ action.planning_coverage.notice }}{% endif %}{% else %}<span class="ui-badge ui-tone-warning">{% translate "Pending coverage" %}</span> {{ action.planning_coverage.reason }}{% endif %} · {% module_link "management:planning-action-projects" %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}{% endscope_link %}">{% translate "Projects and execution" %}</a>{% endmodule_link %}
 </p>
 {% endfor %}
 {% for auth in authorizations %}

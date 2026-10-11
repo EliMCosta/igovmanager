@@ -35,6 +35,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_planning_gate.html" %}
+{% if planning_notice %}<p class="ui-alert ui-alert-info" role="status">{{ planning_notice }}</p>{% endif %}
 
 
 {% if plan.return_reason and plan.status != 'APPROVED' and plan.status != 'REVIEW_REQUIRED' and plan.status != 'RETIRED' %}

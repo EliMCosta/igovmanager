@@ -54841,3 +54841,6 @@ msgid ""
 msgstr ""
 "Estes projetos, atividades e rotinas continuam executando as ações revisadas. "
 "Confirme ou desvincule-os na página de execução de cada ação."
+
+msgid "Changed since the IT plan approval — will be updated in the next revision."
+msgstr "Alterado desde a aprovação do Plano de TI — será atualizado na próxima revisão."

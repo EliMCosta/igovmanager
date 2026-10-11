@@ -78,6 +78,18 @@ def visible_content(queryset, *, public=False, restricted=True):
     return queryset
 
 
+def continuity_definition(continuity):
+    return {
+        "id": str(continuity.pk),
+        "code": continuity.code,
+        "title": continuity.title,
+        "activation_criteria": continuity.activation_criteria,
+        "recovery_procedure": continuity.recovery_procedure,
+        "communication_plan": continuity.communication_plan,
+        "dependencies": continuity.dependencies,
+    }
+
+
 def management_payload(revision, *, public=False, restricted=True):
     annexes = visible_content(
         m.PlanningAnnex.objects.filter(plan_revision=revision), public=public, restricted=restricted
@@ -108,19 +120,7 @@ def management_payload(revision, *, public=False, restricted=True):
                 "resources": item.resources,
                 "visibility": item.visibility,
                 "baseline": baseline_definition(item.baseline) if item.baseline_id else None,
-                "continuity": (
-                    {
-                        "id": str(continuity.pk),
-                        "code": continuity.code,
-                        "title": continuity.title,
-                        "activation_criteria": continuity.activation_criteria,
-                        "recovery_procedure": continuity.recovery_procedure,
-                        "communication_plan": continuity.communication_plan,
-                        "dependencies": continuity.dependencies,
-                    }
-                    if continuity
-                    else None
-                ),
+                "continuity": continuity_definition(continuity) if continuity else None,
             }
         )
     pending = []
@@ -470,15 +470,18 @@ def action_coverage(action):
             "authorized": False,
             "reason": authorization_reason(action),
         }
+    notices = []
     try:
         for commitment in action.management_commitments.select_related("baseline", "continuity_plan"):
             if commitment.baseline_id:
                 require_baseline(commitment.baseline)
             else:
                 require_continuity(commitment.continuity_plan)
+                if continuity_changed(commitment.continuity_plan):
+                    notices.append(f"{commitment.continuity_plan.code}: {CONTINUITY_CHANGED}")
     except ValidationError as exc:
         return {"action_id": str(action.pk), "authorized": False, "reason": " ".join(exc.messages)}
-    return {"action_id": str(action.pk), "authorized": True, "reason": ""}
+    return {"action_id": str(action.pk), "authorized": True, "reason": "", "notice": " ".join(notices)}
 
 
 def require_baseline(baseline, *, on_date=None):
@@ -528,30 +531,51 @@ def require_project(project):
     return require_actions(m.PlanningAction.objects.filter(project_links__in=links))
 
 
+def _frozen_continuity(revision, plan):
+    """The continuity block the approved revision froze for ``plan``, or None."""
+    return next(
+        (
+            row["continuity"]
+            for row in revision.snapshot.get("restricted", {}).get("management", {}).get("commitments", [])
+            if (row.get("continuity") or {}).get("id") == str(plan.pk)
+        ),
+        None,
+    )
+
+
 def require_continuity(plan, *, on_date=None):
     if not planning_enforced():
         return None
     for commitment in plan.planning_commitments.select_related("action__plan_revision__plan"):
         if not action_authorized(commitment.action, on_date=on_date):
             continue
-        revision = commitment.plan_revision
-        if revision.state == "APPROVED":
-            current = next(
-                row["continuity"]
-                for row in management_payload(revision)["commitments"]
-                if row["id"] == str(commitment.pk)
-            )
-            if not any(
-                row.get("continuity") == current
-                for row in revision.snapshot.get("restricted", {})
-                .get("management", {})
-                .get("commitments", [])
-            ):
-                continue
+        # The approved plan covers the continuity plan itself; later edits approved in its own
+        # workflow keep it covered (see continuity_changed) until the next revision re-freezes it.
+        if commitment.plan_revision.state == "APPROVED" and not _frozen_continuity(
+            commitment.plan_revision, plan
+        ):
+            continue
         return commitment
     raise ValidationError(
         gettext("The exercise requires an approved continuity commitment or valid urgent authorization.")
     )
+
+
+def continuity_changed(plan):
+    """Whether the plan changed since an approved IT plan covering it froze its text."""
+    current = continuity_definition(plan)
+    for commitment in plan.planning_commitments.filter(plan_revision__state="APPROVED").select_related(
+        "action__plan_revision__plan"
+    ):
+        frozen = _frozen_continuity(commitment.plan_revision, plan)
+        if frozen and frozen != current and action_authorized(commitment.action):
+            return True
+    return False
+
+
+CONTINUITY_CHANGED = gettext_lazy(
+    "Changed since the IT plan approval — will be updated in the next revision."
+)
 
 
 def risk_actions(risk):

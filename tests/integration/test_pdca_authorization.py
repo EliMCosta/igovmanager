@@ -225,6 +225,44 @@ def test_a_scope_edited_in_the_next_draft_does_not_block_work_on_the_approved_ac
     assert task.planning_started_at
 
 
+@pytest.mark.locale("en")
+def test_an_edited_approved_continuity_plan_stays_covered_with_a_notice(client, unit, user_factory):
+    from core.models import Role
+    from tests.support.governance_oversight import reference
+    from tests.support.planning_helpers import plan_execution
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = m.Service.objects.create(
+        name="Portal", service_type=m.ServiceType.BUSINESS, description="Service", unit=unit
+    )
+    plan = m.ContinuityPlan.objects.create(
+        code="PC-EDIT",
+        title="Portal recovery",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(m.ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Unavailability.",
+        recovery_procedure="Restore.",
+        communication_plan="Notify.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    plan_execution(continuity=plan)
+    commitment = pdca.require_continuity(plan)
+    assert not pdca.continuity_changed(plan)
+
+    # Revised and re-approved in its own workflow after the IT plan froze it.
+    m.ContinuityPlan.objects.filter(pk=plan.pk).update(communication_plan="Notify the press office too.")
+    plan.refresh_from_db()
+    assert pdca.require_continuity(plan) == commitment
+    assert pdca.continuity_changed(plan)
+    coverage = pdca.action_coverage(commitment.action)
+    assert coverage["authorized"] and "next revision" in coverage["notice"]
+    client.force_login(owner)
+    html = client.get(reverse("management:continuity-detail", args=[plan.pk])).content.decode()
+    assert "Changed since the IT plan approval" in html and 'id="planning-gate"' not in html
+
+
 def test_urgent_authorization_is_segregated_bounded_and_definition_specific(planning_case, catalog_factory):
     manager, approver, revision, action, baseline, _, _ = commitment_case(planning_case, catalog_factory)
     auth = pdca.request_authorization(
