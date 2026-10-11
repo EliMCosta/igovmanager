@@ -1268,6 +1268,33 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
     @property
+    def action_pending(self) -> bool:
+        return (
+            self.state == EvaluationState.APPROVED and bool(self.action_plan) and not self.action_completed_at
+        )
+
+    @property
+    def action_deadline_past(self) -> bool:
+        return bool(
+            self.action_plan
+            and self.action_due
+            and self.action_due < timezone.localdate()
+            and not self.action_completed_at
+        )
+
+    @property
+    def action_overdue(self) -> bool:
+        return self.state == EvaluationState.APPROVED and self.action_deadline_past
+
+    @property
+    def task_label(self) -> str:
+        """Supplier, period and contract: tells apart the tasks of one supplier's evaluations."""
+        parts = [self.supplier.legal_name, f"{self.period_end:%m/%Y}"]
+        if self.contract_id:
+            parts.append(self.contract.display_number)
+        return " · ".join(parts)
+
+    @property
     def overall_score(self) -> Decimal:
         return (
             Decimal(self.quality_score + self.timeliness_score + self.support_score + self.compliance_score)

@@ -19,7 +19,7 @@ from core.list_filters import apply_sort, choice_filter, list_filter_context, se
 from core.models import AuditEvent, CapabilityCode
 from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
-from core.permissions import has_action_capability
+from core.permissions import has_action_capability, scope_queryset
 from governance.forms import (
     BudgetAppropriationForm,
     BudgetMovementForm,
@@ -61,6 +61,11 @@ def _context(request, year: int, tab: str, **extra) -> dict:
     return {"year": year, "finance_tab": tab, "year_choices": _year_choices(year), **extra}
 
 
+def _readable_contracts(user) -> set:
+    """Contracts the user can open: finance readers see more entries than contract_detail lets them open."""
+    return set(scope_queryset(Contract.objects.all(), user).values_list("pk", flat=True))
+
+
 def _safe_next(request, fallback: str) -> str:
     target = request.POST.get("next") or request.GET.get("next") or ""
     allowed = url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()})
@@ -93,6 +98,7 @@ def overview(request: HttpRequest) -> HttpResponse:
             "overview",
             totals=finance.position_totals(rows),
             alerts=finance.alerts(request.user, year),
+            readable_contract_ids=_readable_contracts(request.user),
             has_appropriations=bool(rows),
             without_appropriation=without_appropriation if any(without_appropriation.values()) else None,
         ),
@@ -394,6 +400,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             int(year) if year.isdigit() else current,
             "entries",
             page=page,
+            readable_contract_ids=_readable_contracts(request.user),
             can_create=_can(request.user, "create"),
             can_update=_can(request.user, "update"),
             can_import=_can(request.user, "import"),
@@ -499,6 +506,7 @@ def projection(request: HttpRequest, basis: str) -> HttpResponse:
             basis=basis,
             data=finance.projection(request.user, year, basis),
             current_month=finance.current_month(),
+            readable_contract_ids=_readable_contracts(request.user),
             payment_term=finance.organization_settings().payment_term_days,
             # Adjusting a month creates its forecast.
             can_adjust=_can(request.user, "create"),

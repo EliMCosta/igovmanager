@@ -14,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.localization import localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
@@ -227,6 +228,8 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/supplier_evaluation_detail.html",
         {
             "evaluation": evaluation,
+            "contract_readable": bool(evaluation.contract_id)
+            and scope_queryset(Contract.objects.filter(pk=evaluation.contract_id), request.user).exists(),
             "evidence": supplier_period_evidence(evaluation, request.user),
             "workflow": workflow,
             "can_complete_action": can_complete_action,
@@ -238,6 +241,34 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
         },
     )
+
+
+def _past_deadline_warning(evaluation) -> str:
+    return gettext("The action deadline ({value0}) has already passed: the action plan is overdue.").format(
+        value0=localized_date(evaluation.action_due)
+    )
+
+
+def _draft_evidence(form, user) -> dict:
+    """Measured evidence for the supplier, contract and period typed so far, within what the user may pick."""
+    try:
+        supplier = form.fields["supplier"].queryset.filter(pk=form["supplier"].value() or None).first()
+        dates = [form.fields[name].to_python(form[name].value()) for name in ("period_start", "period_end")]
+        contract_id = form["contract"].value() or None
+        contract = form.fields["contract"].queryset.filter(pk=contract_id).first() if contract_id else None
+    except (ValidationError, ValueError):
+        return {}
+    if supplier is None or not all(dates) or dates[0] > dates[1] or (contract_id and contract is None):
+        return {}
+    draft = SupplierEvaluation(
+        supplier=supplier,
+        contract=contract,
+        unit_id=form["unit"].value() or None,
+        evaluator=user,
+        period_start=dates[0],
+        period_end=dates[1],
+    )
+    return {"evaluation": draft, "evidence": supplier_period_evidence(draft, user)}
 
 
 @capabilities_required(*SUPPLIER_EVALUATION_ROLES)
@@ -259,7 +290,11 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             raise PermissionDenied(gettext("Only the assigned evaluator can change the evaluation."))
     # "Create an assessment of this contract" arrives with the contract, supplier and unit; the
     # supplier picker re-requests the page with its choice to narrow the contracts.
-    initial = {k: request.GET[k] for k in ("contract", "supplier", "unit") if k in request.GET}
+    initial = {
+        k: request.GET[k]
+        for k in ("contract", "supplier", "unit", "period_start", "period_end")
+        if k in request.GET
+    }
     form = SupplierEvaluationForm(request.POST or None, instance=evaluation, initial=initial)
     _limit_form_units(
         form,
@@ -292,16 +327,25 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     form.fields["contract"].queryset = contracts.order_by("-year", "number")
     # The whole field is refreshed, so its explanation follows the chosen supplier.
     contract_field = "[data-field-name=contract]"
+    evidence_slot = "#evaluation-evidence-slot"
+    refresh = {"hx-get": scope_url(request, request.path), "hx-trigger": "change", "hx-swap": "outerHTML"}
+    include = ",".join(
+        f"#{form[name].auto_id}" for name in ("supplier", "contract", "period_start", "period_end")
+    )
     supplier_field.widget.attrs.update(
         {
-            "hx-get": scope_url(request, request.path),
-            "hx-trigger": "change",
-            "hx-include": f"#{form['contract'].auto_id}",
+            **refresh,
+            "hx-include": include,
             "hx-target": contract_field,
             "hx-select": contract_field,
-            "hx-swap": "outerHTML",
+            "hx-select-oob": evidence_slot,
         }
     )
+    # The measured evidence shows before the scores are typed.
+    for name in ("contract", "period_start", "period_end"):
+        form.fields[name].widget.attrs.update(
+            {**refresh, "hx-include": include, "hx-target": evidence_slot, "hx-select": evidence_slot}
+        )
     from work.permissions import eligible_users
 
     # SupplierEvaluation.clean() requires the evaluator to manage evaluations in the unit.
@@ -320,6 +364,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
+            **_draft_evidence(form, request.user),
             "title": gettext_lazy("Supplier assessment"),
             "cancel_url": (
                 reverse("management:supplier-evaluation-detail", args=[evaluation.pk])
@@ -349,6 +394,8 @@ def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
         )
         submit_supplier_evaluation(evaluation, request.user, reviewer)
         messages.success(request, gettext("Evaluation sent to the assigned reviewer."))
+        if evaluation.action_deadline_past:
+            messages.warning(request, _past_deadline_warning(evaluation))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:supplier-evaluation-detail", pk=pk)
@@ -385,6 +432,8 @@ def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
     try:
         approve_supplier_evaluation(evaluation, request.user)
         messages.success(request, gettext("Approved evaluation."))
+        if evaluation.action_deadline_past:
+            messages.warning(request, _past_deadline_warning(evaluation))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:supplier-evaluation-detail", pk=pk)

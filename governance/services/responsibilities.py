@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import date, timedelta
+from decimal import Decimal
 from functools import cache
 from urllib.parse import urlencode
 
@@ -40,7 +41,7 @@ from compliance.permissions import (
 from compliance.permissions import (
     scoped_findings as scoped_compliance_findings,
 )
-from core.localization import localized_date
+from core.localization import format_money, localized_date
 from core.models import CapabilityCode, OrganizationUnit, RoleAssignment
 from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
@@ -307,6 +308,27 @@ def _personal_task_candidates(
                 assignees=[user.pk],
             )
         )
+    for item, expected, committed in records.get("commitment_gaps", []):
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="",
+                next_step=gettext("Reinforce the commitment"),
+                identity=f"{item.pk}:commitment",
+                domain="contratos",
+                title=format_lazy(gettext_lazy("Contract {value0}"), value0=f"{item.display_number}"),
+                unit=item.unit,
+                state=format_lazy(
+                    gettext_lazy("Commitment {value0} below the {value1} expected this year"),
+                    value0=format_money(committed),
+                    value1=format_money(expected),
+                ),
+                url=reverse("management:contract-detail", args=[item.pk]),
+                urgency=1,
+                due_date=None,
+                assignees=[user.pk],
+            )
+        )
     for item in records.get("obligations", []):
         if item.owner_id != user.pk or item.status != ObligationStatus.PENDING:
             continue
@@ -442,9 +464,7 @@ def _personal_task_candidates(
                 assignment_field="evaluator",
                 identity=item.pk,
                 domain="fornecedores",
-                title=format_lazy(
-                    gettext_lazy("Action plan · {value0}"), value0=f"{item.supplier.legal_name}"
-                ),
+                title=format_lazy(gettext_lazy("Action plan · {value0}"), value0=item.task_label),
                 unit=item.unit,
                 state=gettext("Deadline passed") if item.action_due < today else gettext("Next deadline"),
                 url=reverse("management:supplier-evaluation-detail", args=[item.pk]),
@@ -844,7 +864,7 @@ def _workflow_task_candidates(
                 state__in=[EvaluationState.DRAFT, EvaluationState.RETURNED],
             )
             | Q(submitted_by=user, state=EvaluationState.REVIEW)
-        ).select_related("unit", "supplier", "reviewer", "submitted_by", "evaluator"),
+        ).select_related("unit", "supplier", "contract", "reviewer", "submitted_by", "evaluator"),
         selected_unit,
         unit_ids,
     )
@@ -870,7 +890,7 @@ def _workflow_task_candidates(
             assignment_field="reviewer" if group == "review" else "evaluator",
             identity=f"supplier-evaluation:{item.pk}",
             domain="fornecedores",
-            title=format_lazy(gettext_lazy("Evaluation · {value0}"), value0=f"{item.supplier.legal_name}"),
+            title=format_lazy(gettext_lazy("Evaluation · {value0}"), value0=item.task_label),
             unit=item.unit,
             state=state,
             url=reverse("management:supplier-evaluation-detail", args=[item.pk]),
@@ -1467,6 +1487,27 @@ def collect_open_responsibilities(
         if due < today:
             contract._monitoring_due = due
             records["monitoring_due"].append(contract)
+    # A contract manager or reviewer must reinforce a commitment that falls short of the year's projection.
+    from governance.services import finance
+
+    records["commitment_gaps"] = []
+    for contract in (
+        contract_queryset.filter(
+            active=True,
+            assignments__in=ContractAssignment.objects.current(today).filter(user=user),
+        )
+        .select_related("unit")
+        .prefetch_related("instruments")
+        .distinct()
+    ):
+        expected = sum(
+            (cell["value"] for cell in finance.contract_schedule(contract, today.year)), Decimal(0)
+        )
+        committed = finance.net_by(
+            contract.financial_entries.filter(fiscal_year=today.year), finance.T.COMMITMENT, "contract_id"
+        ).get(contract.pk, Decimal(0))
+        if expected > committed:
+            records["commitment_gaps"].append((contract, expected, committed))
     records["obligations"] = list(
         ContractObligation.objects.filter(
             contract_id__in=contract_queryset.order_by().values("pk"),
@@ -1500,7 +1541,7 @@ def collect_open_responsibilities(
             action_due__lte=horizon,
         )
         .exclude(action_plan="")
-        .select_related("unit", "supplier")
+        .select_related("unit", "supplier", "contract")
     )
 
     compliance_access = False

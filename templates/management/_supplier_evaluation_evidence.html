@@ -1,0 +1,39 @@
+{% load i18n govtic %}
+<section class="panel mb-4" aria-labelledby="evaluation-evidence-title">
+  <h2 id="evaluation-evidence-title">{% translate "Measured evidence for the period" %}</h2>
+  {% if not evidence.contracts_visible and not evidence.aggregates_only %}
+  <p class="text-sm text-muted">{% translate "You have no access to this supplier's contracts, so their measured evidence isn't shown." %}</p>
+  {% else %}
+  <p class="text-sm text-muted">
+    {% if evidence.aggregates_only %}{% translate "Approved monitoring records and obligations due in the period, summed over the supplier's contracts. You have no access to those contracts, so their details stay restricted." %}{% elif evaluation.contract %}{% blocktranslate with contract=evaluation.contract.display_number %}Contract {{ contract }}: approved monitoring records and obligations due in the period.{% endblocktranslate %}{% else %}{% translate "The supplier's contracts you can see: approved monitoring records and obligations due in the period." %}{% endif %}
+  </p>
+  <dl class="detail-grid">
+    <div>
+      <dt>{% translate "Indicator measurements" %}</dt>
+      <dd>
+        {% if evidence.measured %}{% blocktranslate with met=evidence.met total=evidence.measured %}{{ met }} of {{ total }} met the target{% endblocktranslate %}{% for label, count in evidence.results %}<span class="block text-sm text-muted">{{ label }}: {{ count }}</span>{% endfor %}{% else %}—{% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt>{% translate "Deductions applied" %}</dt>
+      <dd>{{ evidence.deductions|money }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Obligations due" %}</dt>
+      <dd>
+        {% if evidence.obligations_total %}{% blocktranslate with done=evidence.obligations_compliant total=evidence.obligations_total %}{{ done }} of {{ total }} fulfilled{% endblocktranslate %}{% else %}—{% endif %}
+      </dd>
+    </div>
+  </dl>
+  {% if evidence.noncompliant_obligations %}
+  <h3 class="text-sm mt-4">{% translate "Noncompliant obligations" %}</h3>
+  <ul class="text-sm">
+    {% for item in evidence.noncompliant_obligations %}<li>{% if not evidence.aggregates_only %}{{ item.contract.display_number }} · {% endif %}{{ item.title }} · {{ item.due_date|date:"SHORT_DATE_FORMAT" }}</li>{% endfor %}
+  </ul>
+  {% endif %}{% if evidence.reviews %}
+  <h3 class="text-sm mt-4">{% translate "Contract execution monitoring" %}</h3>
+  <ul class="text-sm">
+    {% for review in evidence.reviews %}<li>{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' review.contract_id %}{% endscope_link %}">{{ review.contract.display_number }}</a>{% endmodule_link %} · {{ review.period_label }}</li>{% endfor %}
+  </ul>
+  {% endif %}{% endif %}
+</section>

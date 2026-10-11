@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Role, RoleAssignment
+from core.models import AccessRole, Role, RoleAssignment
 from governance import models as m
 from governance.services import finance, finance_imports
 from tests.support.contract_integrity import financial_entry, month_period
@@ -918,3 +918,49 @@ def test_month_helpers():
     assert finance.add_months(date(YEAR, 11, 1), 3) == date(YEAR + 1, 2, 1)
     assert finance.month_span(date(YEAR, 1, 20), date(YEAR, 12, 1)) == 12
     assert finance.payment_month(date(YEAR, 12, 1), 30) == date(YEAR + 1, 1, 1)
+
+
+def test_finance_links_only_to_contracts_the_user_can_open(unit, user_factory, client):
+    contract = _contract(unit)
+    financial_entry(contract, "COMMITMENT", "10", "NE-1")
+    url = reverse("management:contract-detail", args=[contract.pk])
+    budget_only = AccessRole.objects.create(code="BUDGET_ONLY", name="Budget only")
+    # The budget manager's grants without any contract access.
+    base = AccessRole.objects.get(code=Role.BUDGET_MANAGER)
+    budget_only.capabilities.set(base.capabilities.exclude(code__startswith="contracts."))
+    for linked in (False, True):
+        user = user_factory(role=None)
+        RoleAssignment.objects.create(user=user, role=budget_only, unit=unit)
+        if linked:
+            RoleAssignment.objects.create(user=user, role_id=Role.CONTRACT_MANAGER, unit=unit)
+        client.force_login(user)
+        assert (client.get(url).status_code == 200) is linked
+        for name in ("management:finance", "management:finance-entry-list", "management:finance-accrual"):
+            page = client.get(reverse(name))
+            assert page.status_code == 200, name
+            assert (url in page.content.decode()) is linked, (linked, name)
+
+
+def test_commitment_shortfall_becomes_a_task_for_the_contract_manager_and_clears(unit, user_factory):
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    contract = _contract(unit, number="FIN-GAP")
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    m.ContractAssignment.objects.create(contract=contract, role="MANAGER", user=manager, name="Manager")
+    stranger = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+
+    def titles(user):
+        return [str(item["state"]) for item in collect_open_responsibilities(user)["tasks"]]
+
+    assert any("below the" in state for state in titles(manager))
+    assert not any("below the" in state for state in titles(stranger))
+    financial_entry(contract, "COMMITMENT", "12000", "NE-1")
+    assert not any("below the" in state for state in titles(manager))
+
+
+def test_payment_above_recognized_states_the_available_balance(unit):
+    contract = _contract(unit, number="FIN-PAY")
+    financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    financial_entry(contract, "SETTLEMENT", "60", "NL-1", accrual_period=TODAY.replace(day=1))
+    with pytest.raises(ValidationError, match="Available"):
+        financial_entry(contract, "PAYMENT", "80", "OB-1")

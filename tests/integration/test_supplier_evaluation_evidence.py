@@ -225,7 +225,79 @@ def test_unrelated_reader_of_an_evaluation_sees_no_period_evidence(client, unit,
     assert "Guarantee" not in page.text
 
 
-def test_evaluation_form_says_where_the_period_evidence_shows(client, unit, user_factory):
+def test_evaluation_form_asks_for_the_supplier_and_period_before_showing_evidence(client, unit, user_factory):
     client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
     page = client.get(reverse("management:supplier-evaluation-create"))
-    assert "The measured evidence for the period appears on the evaluation page" in page.text
+    assert "Choose the supplier and the period to see the measured evidence" in page.text
+
+
+def test_evaluation_tasks_name_the_period_and_the_list_names_the_evaluator_of_an_overdue_plan(
+    client, unit, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from governance.services.oversight import approve_supplier_evaluation, submit_supplier_evaluation
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="7", year=2026, object="Obj", supplier=supplier, unit=unit)
+    past = timezone.localdate() - timedelta(days=3)
+    evaluation = _evaluation(unit, evaluator, supplier, contract=contract, action_plan="Fix", action_due=past)
+
+    titles = [str(item["title"]) for item in collect_open_responsibilities(evaluator)["tasks"]]
+    assert any("Acme · 06/2026 · 7/2026" in title for title in titles)
+
+    submit_supplier_evaluation(evaluation, evaluator, reviewer)
+    approve_supplier_evaluation(evaluation, reviewer)
+    client.force_login(reviewer)
+    listing = client.get(reverse("management:supplier-evaluation-list")).content.decode()
+    assert evaluator.username in listing and "Deadline passed" in listing
+
+
+def test_past_action_deadline_warns_before_submitting_and_the_contract_lists_its_evaluations(
+    client, unit, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=evaluator, role_id=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="8", year=2026, object="Obj", supplier=supplier, unit=unit)
+    past = timezone.localdate() - timedelta(days=3)
+    evaluation = _evaluation(unit, evaluator, supplier, contract=contract, action_plan="Fix", action_due=past)
+    client.force_login(evaluator)
+
+    detail = client.get(
+        reverse("management:supplier-evaluation-detail", args=[evaluation.pk])
+    ).content.decode()
+    assert "has already passed" in detail
+    assert reverse("management:contract-detail", args=[contract.pk]) in detail
+    assert (
+        "contract-supplier-evaluations"
+        in client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    )
+
+
+def test_evaluation_form_shows_the_measured_evidence_before_the_scores(client, unit, user_factory):
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=evaluator, role_id=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="9", year=2026, object="Obj", supplier=supplier, unit=unit)
+    ContractObligation.objects.create(
+        contract=contract, title="Report", description="D", due_date=date(2026, 3, 1), status="COMPLIANT"
+    )
+    client.force_login(evaluator)
+    query = {"supplier": supplier.pk, "contract": contract.pk, "unit": unit.pk}
+    url = reverse("management:supplier-evaluation-create")
+    empty = client.get(url, query)
+    assert empty.context.get("evidence") is None
+    page = client.get(url, {**query, "period_start": "2026-01-01", "period_end": "2026-06-30"})
+    assert page.context["evidence"]["obligations_total"] == 1
+    html = page.content.decode()
+    assert html.index("evaluation-evidence-slot") < html.index('name="quality_score"')

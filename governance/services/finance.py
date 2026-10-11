@@ -625,6 +625,9 @@ def projection(user, year: int, basis: str) -> dict:
         "cumulative": cumulative,
         "total": running,
         "rows": rows,
+        # Month-labelled pairs let the footer rows read as cards on small screens.
+        "monthly_totals": list(zip(year_months(year), totals, strict=True)),
+        "monthly_cumulative": list(zip(year_months(year), cumulative, strict=True)),
     }
 
 

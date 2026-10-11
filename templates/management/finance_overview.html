@@ -75,7 +75,7 @@
 <section class="panel"><h2>{% translate "Attention" %}</h2>
 {% if alerts %}
 <ul class="ui-alert ui-alert-warning">
-  {% for alert in alerts %}<li>{% if alert.kind == 'appropriation' %}{% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% elif alert.object %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% else %}{{ alert.message }}{% endif %}</li>{% endfor %}
+  {% for alert in alerts %}<li>{% if alert.kind == 'appropriation' %}{% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% elif alert.object.pk in readable_contract_ids %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% else %}{{ alert.message }}{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<p>{% translate "No overdue payments, commitment shortfalls or appropriations exceeded." %}</p>{% endif %}
 </section>

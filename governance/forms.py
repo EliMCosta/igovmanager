@@ -1654,6 +1654,17 @@ class FinancialEntryForm(StyledModelForm):
         self.fields["entry_type"].help_text = gettext(
             "Use Reversal to undo an identified entry. Adjustments change the available balance only."
         )
+        if self.instance.contract_id:
+            contract = self.instance.contract
+            self.fields["amount"].help_text = gettext(
+                "Contract balances: committed {value0} · recognized {value1} · paid {value2} · "
+                "recognized and unpaid {value3}."
+            ).format(
+                value0=format_money(contract.committed_amount),
+                value1=format_money(contract.settled_amount),
+                value2=format_money(contract.paid_amount),
+                value3=format_money(contract.settled_amount - contract.paid_amount),
+            )
         from governance.services.contracts import contract_budget_items
 
         items = (
@@ -3055,6 +3066,7 @@ class SupplierEvaluationForm(StyledModelForm):
         {
             "title": gettext_lazy("Evaluation"),
             "fields": ("supplier", "contract", "unit", "evaluator", "period_start", "period_end"),
+            "include": "management/_supplier_evaluation_form_evidence.html",
         },
         {
             "title": gettext_lazy("Performance"),
@@ -3089,10 +3101,7 @@ class SupplierEvaluationForm(StyledModelForm):
             "action_plan": forms.Textarea(attrs={"rows": 3}),
         }
         help_texts = {
-            "period_end": gettext_lazy(
-                "The measured evidence for the period appears on the evaluation page once it is saved. "
-                "You can revise the scores until you submit the evaluation."
-            )
+            "period_end": gettext_lazy("You can revise the scores until you submit the evaluation.")
         }
 
 

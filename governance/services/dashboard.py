@@ -749,7 +749,7 @@ def _supplier_evaluation_overview(*, horizon, resource_unit_ids, selected_unit, 
         ~Q(action_plan="") & Q(action_due__lte=horizon) & Q(action_completed_at__isnull=True)
     )
     evaluations = _bounded_records(
-        approved_evaluation_queryset.select_related("unit", "supplier", "evaluator"),
+        approved_evaluation_queryset.select_related("unit", "supplier", "contract", "evaluator"),
         evaluation_priority_filter,
         ordering=("action_due", "supplier__legal_name"),
     )
@@ -1396,9 +1396,7 @@ def _attention_priorities(
             _priority_item(
                 identity=item.pk,
                 domain="fornecedores",
-                title=format_lazy(
-                    gettext_lazy("Action plan · {value0}"), value0=f"{item.supplier.legal_name}"
-                ),
+                title=format_lazy(gettext_lazy("Action plan · {value0}"), value0=item.task_label),
                 unit=item.unit,
                 state=gettext("Deadline passed") if item.action_due < today else gettext("Next deadline"),
                 url=reverse("management:supplier-evaluation-detail", args=[item.pk]),

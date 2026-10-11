@@ -68,6 +68,7 @@ from governance.models import (
     MeasurementState,
     ProcurementLot,
     RenewalState,
+    SupplierEvaluation,
     instrument_value_order,
 )
 from governance.services import planning_value
@@ -390,6 +391,11 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 for role in FINANCIAL_WRITE_ROLES
             ),
             "schedule": contract_schedule_context(request, contract),
+            "supplier_evaluations": list(
+                scope_queryset(SupplierEvaluation.objects.filter(contract=contract), request.user).order_by(
+                    "-period_end"
+                )[:10]
+            ),
             "performance_reviews": performance_reviews,
             "next_action": contract_next_action(contract),
             "workflow_steps": CONTRACT_STEPS,

@@ -37,7 +37,7 @@
     {% if entry.contract or not can_update %}{{ entry.reference }}{% else %}{% module_link "management:finance-entry-edit" %}<a href="{% scope_link %}{% url 'management:finance-entry-edit' entry.pk %}{% endscope_link %}">{{ entry.reference }}</a>{% endmodule_link %}{% endif %}
   </td>
   <td data-label="{% translate "Contract or supplier" %}">
-    {% if entry.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' entry.contract.pk %}{% endscope_link %}">{{ entry.contract.display_number }}</a>{% endmodule_link %} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
+    {% if entry.contract_id in readable_contract_ids %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' entry.contract.pk %}{% endscope_link %}">{{ entry.contract.display_number }}</a>{% endmodule_link %} · {{ entry.contract.supplier.legal_name }}{% elif entry.contract %}{{ entry.contract.display_number }} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
   </td>
   <td data-label="{% translate "Appropriation" %}">{{ entry.appropriation.code|default:"—" }}</td>
   <td data-label="{% translate "Plan budget item" %}">

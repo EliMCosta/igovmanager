@@ -54953,3 +54953,38 @@ msgid "{value0} active plan"
 msgid_plural "{value0} active plans"
 msgstr[0] "{value0} plano ativo"
 msgstr[1] "{value0} planos ativos"
+
+msgid "Reinforce the commitment"
+msgstr "Reforçar o empenho"
+
+#, python-brace-format
+msgid "Commitment {value0} below the {value1} expected this year"
+msgstr "Empenho de {value0}, abaixo dos {value1} previstos para o ano"
+
+#, python-brace-format
+msgid "Available: {value0}."
+msgstr "Disponível: {value0}."
+
+#, python-brace-format
+msgid "Contract balances: committed {value0} · recognized {value1} · paid {value2} · recognized and unpaid {value3}."
+msgstr "Saldos do contrato: empenhado {value0} · liquidado {value1} · pago {value2} · liquidado e não pago {value3}."
+
+msgid "You can revise the scores until you submit the evaluation."
+msgstr "Você pode revisar as notas até enviar a avaliação."
+
+msgid "Choose the supplier and the period to see the measured evidence before scoring."
+msgstr "Escolha o fornecedor e o período para ver as evidências medidas antes de dar as notas."
+
+#, python-format
+msgid "The action deadline (%(date)s) has already passed: the action plan would be overdue as soon as the evaluation is approved. Change the deadline before submitting or approving."
+msgstr "O prazo das providências (%(date)s) já passou: o plano de ação nasceria vencido assim que a avaliação fosse aprovada. Altere o prazo antes de enviar ou aprovar."
+
+#, python-brace-format
+msgid "The action deadline ({value0}) has already passed: the action plan is overdue."
+msgstr "O prazo das providências ({value0}) já passou: o plano de ação está vencido."
+
+msgid "Supplier evaluations on this contract"
+msgstr "Avaliações do fornecedor neste contrato"
+
+msgid "Action plan pending"
+msgstr "Plano de ação pendente"

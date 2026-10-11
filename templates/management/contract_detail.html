@@ -407,6 +407,14 @@
     </table>
   </div>
 </section>
+{% if supplier_evaluations %}
+<section class="panel mt-4" id="contract-supplier-evaluations">
+  <h2>{% translate "Supplier evaluations on this contract" %}</h2>
+  <ul>
+    {% for item in supplier_evaluations %}<li>{% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{{ item.period_start|date:"SHORT_DATE_FORMAT" }} – {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %} · {% translate "Score" %} {{ item.overall_score }} · {{ item.get_state_display }}{% if item.action_overdue %} · <span class="ui-badge ui-tone-danger">{% translate "Deadline passed" %}</span>{% elif item.action_pending %} · {% translate "Action plan pending" %}{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if procurement_lots %}
 <section class="panel mt-4">
   <h2>{% translate "Procurement lots" %}</h2>

@@ -1287,22 +1287,27 @@ class FinancialEntry(TimeStampedUUIDModel):
         own = self._peers()
         if item is not None:
             own = own.filter(budget_item__in=budget_item_lineage(item))
-        if net_financial_amount(own, self.entry_type) + self.amount > net_financial_amount(own, preceding):
+        balance = net_financial_amount(own, preceding) - net_financial_amount(own, self.entry_type)
+        if self.amount > balance:
             raise ValidationError(
                 {
-                    "amount": gettext(
-                        "The amount exceeds what this contract has committed on the budget item."
+                    "amount": (
+                        gettext("The amount exceeds what this contract has committed on the budget item.")
+                        if preceding == FinancialEntryType.COMMITMENT and self.contract_id
+                        else (
+                            gettext(
+                                "The payment exceeds what this contract has recognized on the budget item."
+                            )
+                            if item is not None
+                            else gettext("The payment exceeds what this contract has recognized.")
+                        )
+                        if self.contract_id
+                        else gettext("The amount exceeds what this expense has committed.")
+                        if preceding == FinancialEntryType.COMMITMENT
+                        else gettext("The payment exceeds what this expense has recognized.")
                     )
-                    if preceding == FinancialEntryType.COMMITMENT and self.contract_id
-                    else (
-                        gettext("The payment exceeds what this contract has recognized on the budget item.")
-                        if item is not None
-                        else gettext("The payment exceeds what this contract has recognized.")
-                    )
-                    if self.contract_id
-                    else gettext("The amount exceeds what this expense has committed.")
-                    if preceding == FinancialEntryType.COMMITMENT
-                    else gettext("The payment exceeds what this expense has recognized.")
+                    + " "
+                    + gettext("Available: {value0}.").format(value0=format_money(max(balance, Decimal("0"))))
                 }
             )
 
