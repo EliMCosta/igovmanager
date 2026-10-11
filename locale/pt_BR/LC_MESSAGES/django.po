@@ -55288,3 +55288,15 @@ msgstr "Só podem ser responsáveis as pessoas que contribuem com o planejamento
 
 msgid "Select the accepted needs this solution answers."
 msgstr "Selecione as necessidades aceitas que esta solução atende."
+
+msgid "Changes this plan during its validity on the approved preparation and needs inventory; only the plan content goes back to deliberation."
+msgstr "Altera este plano durante a vigência, sobre a preparação e o inventário de necessidades já aprovados; só o conteúdo do plano volta à deliberação."
+
+msgid "Reviews the whole cycle for the next year: preparation, a new needs collection and then the plans, each approved again."
+msgstr "Revisa todo o ciclo para o próximo ano: preparação, nova coleta de necessidades e depois os planos, cada etapa aprovada novamente."
+
+#, python-format
+msgid "%(count)s monitoring report is late:"
+msgid_plural "%(count)s monitoring reports are late:"
+msgstr[0] "%(count)s relatório de acompanhamento está atrasado:"
+msgstr[1] "%(count)s relatórios de acompanhamento estão atrasados:"

@@ -1094,6 +1094,7 @@ def workspace(request, cycle):
         else None,
         "overview_pending": overview_pending,
         "pending_periods": pending_periods,
+        "overdue_periods": [period for period in pending_periods if period.is_overdue],
         "publications": publications,
         "issue_links": issue_links,
         "inherited_links": inherited_links(revision, user)

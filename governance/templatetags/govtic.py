@@ -290,7 +290,18 @@ def management_breadcrumbs(context):
         availability = getattr(request, "module_availability", None)
         if availability is not None and item.get("url") and not availability.url_enabled(item["url"]):
             item.pop("url")
+        # A context parent named like the crumb after it (a plan sharing its cycle's code) only repeats it.
+        if (
+            breadcrumbs
+            and breadcrumbs[-1].pop("_context", False)
+            and str(breadcrumbs[-1]["label"]) == str(item["label"])
+        ):
+            breadcrumbs.pop()
+        if skip_if_missing:
+            item["_context"] = True
         breadcrumbs.append(item)
+    if breadcrumbs:
+        breadcrumbs[-1].pop("_context", None)
     request = context.get("request")
     if (ancestors := context.get("breadcrumb_ancestors")) and breadcrumbs:
         availability = getattr(request, "module_availability", None)

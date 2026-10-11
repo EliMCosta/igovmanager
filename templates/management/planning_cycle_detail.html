@@ -6,7 +6,7 @@
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% if focused_plan %}{{ focused_plan.code }} · {% translate "Cycle" %} {{ cycle.code }}{% else %}{% translate "Cycle" %} {{ cycle.code }}{% endif %}</span>
+    <span class="page-header-eyebrow">{% if focused_plan and focused_plan.code != cycle.code %}{{ focused_plan.code }} · {% endif %}{% translate "Cycle" %} {{ cycle.code }}</span>
     <h1>{% if focused_plan %}{{ focused_plan.title }}{% else %}{{ cycle.title }}{% endif %}</h1>
     <div class="detail-header-meta">
       {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display|capfirst }}</span>{% endif %}
@@ -91,7 +91,12 @@
 <p>{% translate "The strategic plan is approved: create the tactical plans that detail it." %}</p>
 {% module_link "management:planning-tactical-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-tactical-create' cycle.pk %}{% endscope_link %}">{% translate "Create the tactical plans" %}</a>{% endmodule_link %}
 {% else %}
+{% if overdue_periods %}
+<p class="text-danger">{% blocktranslate count count=overdue_periods|length %}{{ count }} monitoring report is late:{% plural %}{{ count }} monitoring reports are late:{% endblocktranslate %}</p>
+<ul>{% for period in overdue_periods %}<li>{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %} {% translate "· deadline" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</li>{% endfor %}</ul>
+{% else %}
 <p>{% translate "See the Monitoring periods and the editorial situation in History and publication." %}</p>
+{% endif %}
 {% endif %}
 </section>
 {% if overview_pending %}
@@ -109,7 +114,7 @@
   <h2>{% translate "Open monitoring" %}</h2>
   {% for period in pending_periods %}
   <div class="version-row{% if period.is_overdue or period.state == 'RETURNED' %} version-row-danger{% endif %}">
-    {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %} · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· deadline" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}<span class="block">{% translate "Responsible:" %} {% if period.state == 'REVIEW' %}{{ period.decision_recorder|person_label }}{% else %}{{ cycle.owner|person_label }} {% translate "and responsible for the items" %}{% endif %}</span>
+    <div>{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %} · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· deadline" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</div><span class="block">{% translate "Responsible:" %} {% if period.state == 'REVIEW' %}{{ period.decision_recorder|person_label }}{% else %}{{ cycle.owner|person_label }} {% translate "and responsible for the items" %}{% endif %}</span>
   </div>
   {% endfor %}
 </section>
@@ -121,7 +126,18 @@
       <p>{% translate "Version" %} {{ plan.current_revision.revision }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
       {% else %}
       <p>{% translate "No version approved." %}</p>
-      {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}{% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Draft a new revision" %}</a>{% endmodule_link %}{% endif %}
+      {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}
+      <div class="grid grid-cols-12 gap-4" data-revision-paths>
+        <div class="col-span-12 md:col-span-6">
+          {% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Draft a new revision" %}</a>{% endmodule_link %}
+          <p class="ui-hint">{% translate "Changes this plan during its validity on the approved preparation and needs inventory; only the plan content goes back to deliberation." %}</p>
+        </div>
+        {% module_link "management:planning-clone-annual" hide %}<div class="col-span-12 md:col-span-6">
+          <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-clone-annual' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Annual review" %}</a>
+          <p class="ui-hint">{% translate "Reviews the whole cycle for the next year: preparation, a new needs collection and then the plans, each approved again." %}</p>
+        </div>{% endmodule_link %}
+      </div>
+      {% endif %}
     </section>
 {% endfor %}
 {% endif %}

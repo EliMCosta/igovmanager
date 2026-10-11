@@ -219,3 +219,33 @@ def test_consolidated_plan_revision_hides_the_strategic_plan_field(planning_case
     ).context["form"]
 
     assert form.fields["strategic_plan_revision"].widget.is_hidden
+
+
+def test_approved_plan_overview_names_late_reports_and_explains_both_revision_paths(planning_case, client):
+    import re
+
+    from governance.services.planning_workspace import cycle_url
+
+    manager, approver, cycle, _, _, revision, _ = planning_case
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(
+        period_start=timezone.localdate() - timedelta(days=60),
+        due_date=timezone.localdate() - timedelta(days=1),
+    )
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(code=cycle.code)
+
+    client.force_login(manager)
+    html = client.get(cycle_url(cycle, "overview", revision=revision)).content.decode()
+
+    assert "monitoring report is late:" in html or "monitoring reports are late:" in html
+    detail = reverse("management:planning-monitoring-detail", args=[period.pk])
+    # Each open period reads as one line: dates, state, lateness and deadline share a block.
+    assert re.search(
+        rf'<div><a href="{detail}[^"]*">[^<]*</a>[^<]*<strong>Late</strong>[^<]*deadline[^<]*</div>', html
+    )
+    assert "only the plan content goes back to deliberation" in html
+    assert "a new needs collection and then the plans" in html
+    trail = html.split('class="management-breadcrumbs"')[1].split("</nav>")[0]
+    assert trail.count(cycle.code) == 1
+    assert f"{cycle.code} · " not in html.split('class="page-header-eyebrow">')[1].split("</span>")[0]
