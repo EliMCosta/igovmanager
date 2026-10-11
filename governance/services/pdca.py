@@ -455,11 +455,17 @@ def require_actions(actions, *, on_date=None, missing_message=None):
     for action in actions:
         if action_authorized(action, on_date=on_date):
             return action
-    # A revision's action and the one it revised are the same commitment: explain the latest only.
-    revised = {action.predecessor_action_id for action in actions}
-    reasons = [
-        authorization_reason(action, on_date=on_date) for action in actions if action.pk not in revised
-    ]
+    # An action and its revised copy are one commitment: explain the version in force (the approved
+    # one, else the latest), not a draft copy's window nor a superseded version's.
+    by_pk = {action.pk: action for action in actions}
+    hidden = set()
+    for action in actions:
+        if previous := by_pk.get(action.predecessor_action_id):
+            draft_copy = (
+                action.plan_revision.state != "APPROVED" and previous.plan_revision.state == "APPROVED"
+            )
+            hidden.add(action.pk if draft_copy else previous.pk)
+    reasons = [authorization_reason(action, on_date=on_date) for action in actions if action.pk not in hidden]
     raise ValidationError(
         [ValidationError(reason, code="planning_coverage") for reason in dict.fromkeys(reasons)]
     )

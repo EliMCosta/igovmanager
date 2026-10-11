@@ -331,13 +331,25 @@ def test_a_revised_action_and_its_predecessor_explain_the_gate_once(planning_cas
 
     from governance.services.pdca import require_actions
 
+    manager, approver, *_ = planning_case
     _, _, _, _, action, successor = _revised(planning_case)
     clone = m.PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
+    both = m.PlanningAction.objects.filter(pk__in=[action.pk, clone.pk])
+    early = action.planned_start - timedelta(days=1)
 
-    with pytest.raises(ValidationError) as refused:
-        require_actions(
-            m.PlanningAction.objects.filter(pk__in=[action.pk, clone.pk]),
-            on_date=action.planned_start - timedelta(days=1),
-        )
+    def reasons():
+        with pytest.raises(ValidationError) as refused:
+            require_actions(both, on_date=early)
+        return refused.value.messages
 
-    assert len(refused.value.messages) == 1 and clone.code in refused.value.messages[0]
+    # A draft revision's copy is not in force: the approved action's reason is the one shown.
+    drafted = reasons()
+    assert len(drafted) == 1 and "starts on" in drafted[0]
+    m.PlanningImprovementProposal.objects.filter(plan_revision=successor).update(
+        disposition="DEFER", rationale="Next cycle"
+    )
+    approve(successor, manager, approver)
+    successor.refresh_from_db()
+    assert successor.state == "APPROVED"
+    approved = reasons()
+    assert len(approved) == 1 and "starts on" in approved[0]
