@@ -381,8 +381,10 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert cloned_objective.objective_id == objective.objective_id
     assert _plan_content_hash(cloned_revision) != revision.content_hash
     assert cloned_action.solution.predecessor_id == action.solution_id
-    assert cloned_action.solution.state == "DRAFT"
-    assert cloned_action.solution.selected_option_id is None
+    # Reused unchanged, the solution keeps its consolidated assessment and choice (PLAN2-01).
+    assert cloned_action.solution.state == "SELECTED"
+    assert cloned_action.solution.selected_option.solution_id == cloned_action.solution_id
+    assert cloned_action.solution.assessment.state == "COMPLETE"
 
     submit_work_plan(cloned_foundation, manager, approver)
     cloned_campaign = cloned_foundation.need_campaign
@@ -403,14 +405,6 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         ).values_list("pk", flat=True)
     )
     assert incomplete_period_ids
-    from governance.services import planning_assurance, planning_solutions
-
-    for solution in cloned_revision.planningsolutions.all():
-        assessment = solution.assessment
-        planning_assurance.complete_assessment(manager, assessment)
-        planning_solutions.select_option(
-            manager, solution, assessment.option, "Reassessed for the new planning period"
-        )
     submit_plan_revision(cloned_revision, manager, approver)
     cloned_revision.refresh_from_db()
     revision.refresh_from_db()

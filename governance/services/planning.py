@@ -5301,7 +5301,7 @@ def _clone_plan_contents(
             _clone_row(
                 transition, scenario_id=cloned_scenario.pk, action_id=action_map[transition.action_id].pk
             )
-    for assessment in source.solution_assessments.all():
+    for assessment in source.solution_assessments.select_related("solution"):
         cloned_assessment = _clone_row(
             assessment,
             plan_revision_id=target.pk,
@@ -5318,9 +5318,29 @@ def _clone_plan_contents(
         )
         for field in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
             getattr(cloned_assessment, field).set(getattr(assessment, field).all())
-        if cloned_assessment.snapshot != assessment_definition(cloned_assessment):
+        original = assessment.solution
+        if (
+            original is not None
+            and assessment.state == "COMPLETE"
+            and original.state == "SELECTED"
+            and original.selected_option_id == assessment.option_id
+            and assessment.snapshot == assessment_definition(assessment)
+            and _same_content(assessment.snapshot, definition := assessment_definition(cloned_assessment))
+        ):
+            # A solution reused unchanged keeps its consolidated assessment and its choice instead of
+            # asking for both again (PLAN2-01); any later edit makes the snapshot stale as usual.
             architecture_models.PlanningSolutionAssessment.objects.filter(pk=cloned_assessment.pk).update(
-                state="DRAFT"
+                state="COMPLETE",
+                snapshot=definition,
+                completed_by_id=assessment.completed_by_id,
+                completed_at=assessment.completed_at,
+            )
+            PlanningSolution.objects.filter(pk=cloned_assessment.solution_id).update(
+                selected_option_id=cloned_assessment.option_id,
+                state="SELECTED",
+                decided_by_id=original.decided_by_id,
+                decided_at=original.decided_at,
+                decision_reason=original.decision_reason,
             )
     pending_improvements = (
         pdca.m.PlanningImprovement.objects.filter(
@@ -5347,6 +5367,27 @@ def _clone_plan_contents(
             description=improvement.description,
             visibility="RESTRICTED" if restricted else "INTERNAL",
         )
+
+
+def _same_content(first, second):
+    """Whether two definitions match once the row identifiers a clone renews are set aside."""
+
+    def content(value):
+        if isinstance(value, dict):
+            return {
+                key: content(item)
+                for key, item in value.items()
+                if key not in {"id", "inventory_id", "option_id"}
+            }
+        if isinstance(value, list):
+            # Rows are listed by primary key, which a clone renews: compare them as a set.
+            return sorted(
+                (content(item) for item in value),
+                key=lambda item: json.dumps(item, sort_keys=True, default=str),
+            )
+        return value
+
+    return content(first) == content(second)
 
 
 def plan_revision_source(plan):
