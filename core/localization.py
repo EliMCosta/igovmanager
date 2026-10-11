@@ -116,6 +116,9 @@ def format_money(value):
     )
 
 
+localized_money = lazy(format_money, str)
+
+
 def user_language(user, profile=None):
     profile = profile or organization_settings()
     from core.models import UserIdentity
@@ -360,7 +363,13 @@ def _lower(text):
 
 
 _FROZEN = {gettext: "gettext", ngettext: "ngettext", pgettext: "pgettext", npgettext: "npgettext"}
-_FROZEN |= {_format_lazy: "format", format_date: "date", format_number: "number", _lower: "lower"}
+_FROZEN |= {
+    _format_lazy: "format",
+    format_date: "date",
+    format_number: "number",
+    format_money: "money",
+    _lower: "lower",
+}
 _RENDER = {name: func for func, name in _FROZEN.items()}
 
 

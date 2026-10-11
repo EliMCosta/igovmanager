@@ -51,6 +51,8 @@ CONTEXT_MODELS = {
     # The indicator owner's synced task ("no measurement approved", "in attention") only asks for a
     # measurement, whose submission is gated by require_indicator.
     "governance.performanceindicator",
+    # Reinforcing a commitment is a finance follow-up on the contract, not execution of a plan action.
+    "governance.contract",
 }
 # Recurring contractual duties run under the contract itself; a plan gates them only once linked.
 LINKED_ONLY_MODELS = {"governance.contractobligation"}

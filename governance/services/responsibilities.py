@@ -41,7 +41,7 @@ from compliance.permissions import (
 from compliance.permissions import (
     scoped_findings as scoped_compliance_findings,
 )
-from core.localization import format_money, localized_date
+from core.localization import localized_date, localized_money
 from core.models import CapabilityCode, OrganizationUnit, RoleAssignment
 from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
@@ -354,8 +354,8 @@ def _personal_task_candidates(
                 unit=item.unit,
                 state=format_lazy(
                     gettext_lazy("Commitment {value0} below the {value1} expected this year"),
-                    value0=format_money(committed),
-                    value1=format_money(expected),
+                    value0=localized_money(committed),
+                    value1=localized_money(expected),
                 ),
                 url=reverse("management:contract-detail", args=[item.pk]),
                 urgency=1,

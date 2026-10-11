@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from core.models import AccessRole, Role, RoleAssignment
 from governance import models as m
@@ -977,6 +977,13 @@ def test_commitment_task_goes_to_one_designated_person_who_can_record_it(unit, u
     reconcile_responsibilities({viewer.pk, inspector.pk, substitute.pk})
     [task] = Task.objects.filter(source_object_id=str(contract.pk), source_key__contains="commitment")
     assert task.assignee_id == inspector.pk and not task.required_capability_id
+    # A finance follow-up, not plan execution: no false "plan action required" banner, and the amounts
+    # are a recipe re-rendered in the reader's language, not frozen English text.
+    from work.execution import planning_link_required
+
+    assert not planning_link_required(task)
+    with translation.override("pt-br"):
+        assert "12.000,00" in task.source_state
     from work.source_adapters import ResponsibilitySourceAdapter
 
     with pytest.raises(ValidationError, match="designated people"):
