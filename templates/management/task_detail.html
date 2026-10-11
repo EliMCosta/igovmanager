@@ -139,7 +139,7 @@
       <p class="mb-0 preline detail-prose">{{ task.display_description|default:_("No description.") }}</p>
       {% if task.status_note %}
       <div class="ui-alert ui-alert-warning mt-4 mb-0">
-        <strong>{% translate "Current remark:" %}</strong> {{ task.status_note }}</div>
+        <strong>{% translate "Current remark:" %}</strong> {% translate task.status_note %}</div>
       {% endif %}
     </section>
 

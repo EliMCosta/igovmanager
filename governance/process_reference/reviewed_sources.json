@@ -261,7 +261,7 @@
   },
   "project-delivery": {
     "governance/services/pdca.py#require_project": "8d4bebeaf5836d657e74b72aef73f6307aa24966e1417e8f60cb1eeced543b56",
-    "work/services.py": "6f73b70fd4856887e4420f1a3d3cd8da24dd3b1ee086f2f0bc5b30b9c9b4a909",
+    "work/services.py": "d4a17826ebb0e45c67f5d93396ecef4eb16c94cd43c0104f6fef3f7847d9bdf9",
     "work/services.py#create_project": "6dad1626c358a1b3b98e698851732cc354fbeb6eaf6bd4d39d59c21017758557",
     "work/services.py#transition_project": "038014bc76528e4b77fa9b727550654dff46212f06826c8302ef3c97676315cb"
   },
@@ -392,10 +392,10 @@
     "work/jobs.py#reconcile_work": "03f2d9c151651d225e3e858951e46c816e731a973e8eedecd447a6b8aaf66fa0",
     "work/jobs.py#work_deadline_alerts": "ef180904efe0124ec0c1b118c3cb9b24249b8f76e741b8213ede015541d8e443",
     "work/reconciliation.py#reconcile_all_tasks": "85fd9f1a5300d643607c0143f6f87ba169e8bb15bd441b47c35fa227fd600ec3",
-    "work/services.py": "6f73b70fd4856887e4420f1a3d3cd8da24dd3b1ee086f2f0bc5b30b9c9b4a909",
+    "work/services.py": "d4a17826ebb0e45c67f5d93396ecef4eb16c94cd43c0104f6fef3f7847d9bdf9",
     "work/services.py#assign_task": "52fcbc23aacaec1f6e31ead01483a7b74937b6b4a39ca2fbc531cb4416608695",
     "work/services.py#claim_task": "666f4e741fd3ddb9bdb8f00e77ca33ac26139e41fdbee4ee7513ac4416546acd",
-    "work/services.py#close_source_task": "fa42878085b18c98be4d998efba5a65c9f9829ea0c3577f7457cf7fb6bcba992",
+    "work/services.py#close_source_task": "7adc7519b19fd248b19f26a99e18cb4480678a590ca422c66785b63e66dba29e",
     "work/services.py#create_task": "119caa9fd2219bbbb387c7eb9e40afb2f9be3ab11eeab3dcecd481965c6fd02d",
     "work/services.py#emit_deadline_alerts": "27f8f4f651c476cbf4dfd238b5e47d2ad1b1b4ef01ab6948f03624e8b66449d9",
     "work/services.py#return_task_to_pool": "00bfcc974c94b76be106bae024fcf8227022588366a93d065560f9982c58ea5d",

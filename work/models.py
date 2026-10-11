@@ -1404,7 +1404,9 @@ class TaskActivity(TimeStampedUUIDModel):
     def display_description(self) -> str:
         from core.localization import render_text
 
-        return render_text(self.metadata.get("i18n"), self.description)
+        # Rows stored before recipes existed hold the English msgid; translate those on display.
+        fallback = gettext(self.description) if self.description else ""
+        return render_text(self.metadata.get("i18n"), fallback)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:

@@ -1985,7 +1985,11 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -
     task.full_clean()
     task.save()
     _task_activity(
-        task, actor, "SOURCE_CLOSED", task.status_note, metadata={"from": previous, "to": task.status}
+        task,
+        actor,
+        "SOURCE_CLOSED",
+        gettext_lazy("Closed by the source module."),
+        metadata={"from": previous, "to": task.status},
     )
     return True
 
