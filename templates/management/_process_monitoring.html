@@ -49,7 +49,7 @@
     <details class="mt-4">
       <summary>{% translate "Recent approved measurements" %}</summary>
       <ul>
-        {% for measurement in row.history %}<li>{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} · {{ measurement.actual_value }} {{ row.indicator.unit_of_measure.display_label }} · {{ measurement.result_label }}</li>{% endfor %}
+        {% for measurement in row.history %}<li>{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} · {{ measurement.actual_value|localized_number }} {{ row.indicator.unit_of_measure.display_label }} · {{ measurement.result_label }}</li>{% endfor %}
       </ul>
     </details>
     <div class="flex flex-wrap gap-2 mt-4">

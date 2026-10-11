@@ -140,7 +140,9 @@ def edit(request, kind, pk=None):
         if isinstance(f, models.DateField) and f.name in field_names
     }
     form_class = forms.modelform_factory(model, form=StyledModelForm, fields=field_names, widgets=widgets)
-    form = form_class(request.POST or None, instance=obj)
+    # A source record (an indicator in attention...) opens the form prefilled; scoping below still applies.
+    initial = {} if obj else {name: request.GET[name] for name in field_names if name in request.GET}
+    form = form_class(request.POST or None, instance=obj, initial=initial)
     for field in form.fields.values():
         field.label = _(str(field.label))
         if hasattr(field, "queryset"):

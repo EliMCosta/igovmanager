@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n static %}
+{% load i18n static govtic %}
 {% block title %}{{ project.code }}{% endblock %}
 {% load release_links %}
 {% block content %}
@@ -91,7 +91,7 @@
           {% for row in plan_key_results %}
           <tr>
             <td>{{ row.commitment.definition_snapshot.code }} — {{ row.commitment.definition_snapshot.name }}</td>
-            <td>{{ row.commitment.target_value }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td>
+            <td>{{ row.commitment.target_value|localized_number }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td>
             <td>
               {% include "management/_key_result.html" with kr=row.summary %}
             </td>

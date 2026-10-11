@@ -8382,8 +8382,8 @@ msgstr ""
 msgid "Select the person responsible for the supplier’s assessment."
 msgstr "Selecione a pessoa responsável pela avaliação do fornecedor."
 
-msgid "Select the type of test performed to validate the plan."
-msgstr "Selecione o tipo de teste realizado para validar o plano."
+msgid "Select the type of test that will validate the plan."
+msgstr "Selecione o tipo de teste que validará o plano."
 
 msgid ""
 "Enter the internal or GLPI reference. Leave empty to generate a local "
@@ -8447,8 +8447,8 @@ msgstr "Selecione a lista configurável à qual este valor pertence."
 msgid "Inform the text that will be displayed in the selection options."
 msgstr "Informe o texto que será apresentado nas opções de seleção."
 
-msgid "Select the person who coordinated the continuity exercise."
-msgstr "Selecione a pessoa que coordenou o exercício de continuidade."
+msgid "Select the person who will coordinate the continuity exercise."
+msgstr "Selecione a pessoa que coordenará o exercício de continuidade."
 
 msgid "Select the current stage of the service life cycle."
 msgstr "Selecione a etapa atual do ciclo de vida do serviço."
@@ -55053,3 +55053,76 @@ msgstr "Nova mudança"
 msgctxt "process reference"
 msgid "A completed or failed result is recorded only after the planned start. Draft or returned changes can be withdrawn; a rejected change can be copied into a new draft."
 msgstr "O resultado concluído ou com falha só é registrado depois do início previsto. Mudanças em rascunho ou devolvidas podem ser retiradas; uma mudança rejeitada pode ser copiada para um novo rascunho."
+
+msgid "The period cannot end after today."
+msgstr "O período não pode terminar depois de hoje."
+
+#, python-format
+msgid "The period must match the indicator periodicity (%(periodicity)s): end it on %(date)s."
+msgstr "O período deve seguir a periodicidade do indicador (%(periodicity)s): termine-o em %(date)s."
+
+#, python-format
+msgid "Improvement in progress: %(title)s"
+msgstr "Melhoria em andamento: %(title)s"
+
+#, python-format
+msgid "Last result: %(result)s — open an improvement to address it"
+msgstr "Último resultado: %(result)s — abra uma melhoria para tratá-lo"
+
+msgid "Open improvement"
+msgstr "Abrir melhoria"
+
+msgid "Other records use this measurement as evidence; correct it instead of deleting it."
+msgstr "Outros registros usam esta medição como evidência; corrija-a em vez de excluí-la."
+
+#, python-format
+msgid "The exercise of %(date)s had a %(outcome)s result."
+msgstr "O exercício de %(date)s teve resultado %(outcome)s."
+
+#, python-format
+msgid "Changed after approval: %(fields)s."
+msgstr "Alterado após a aprovação: %(fields)s."
+
+msgid "Changed after approval."
+msgstr "Alterado após a aprovação."
+
+msgid "Approve the plan or return it"
+msgstr "Aprove o plano ou devolva-o"
+
+msgid "Review the plan and submit it for approval again"
+msgstr "Revise o plano e envie-o novamente para aprovação"
+
+msgid "Address the return and submit the plan again"
+msgstr "Atenda à devolução e envie o plano novamente"
+
+msgid "Submit the plan for review"
+msgstr "Envie o plano para revisão"
+
+#, python-format
+msgid "Review the plan: its review was due on %(date)s"
+msgstr "Revise o plano: a revisão vencia em %(date)s"
+
+#, python-format
+msgid "Carry out the exercise planned for %(date)s"
+msgstr "Realize o exercício planejado para %(date)s"
+
+msgid "Plan the next exercise"
+msgstr "Planeje o próximo exercício"
+
+#, python-format
+msgid "Target: %(target)s · attention range: %(warning)s · %(periodicity)s"
+msgstr "Meta: %(target)s · faixa de atenção: %(warning)s · %(periodicity)s"
+
+#, python-format
+msgid "Last period measured: %(start)s to %(end)s"
+msgstr "Último período medido: %(start)s a %(end)s"
+
+msgid "Measurement deleted."
+msgstr "Medição excluída."
+
+msgid "Delete this measurement?"
+msgstr "Excluir esta medição?"
+
+#, python-format
+msgid "Target: %(hours)s h"
+msgstr "Meta: %(hours)s h"

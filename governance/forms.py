@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from itertools import groupby
 from urllib.parse import urlencode
 from uuid import UUID
@@ -12,6 +13,7 @@ from django.core.exceptions import NON_FIELD_ERRORS
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.formats import date_format, number_format
 from django.utils.html import format_html
 from django.utils.translation import get_language, gettext, gettext_lazy
@@ -19,7 +21,7 @@ from django.utils.translation import get_language, gettext, gettext_lazy
 from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
 from core.forms import label_blank_choice, picker_label
-from core.localization import format_money, validate_money
+from core.localization import format_money, format_number, validate_money
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
@@ -108,6 +110,8 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.models.indicators import PERIODICITY_MONTHS, validate_measurement_period
+from governance.models.planning import planning_period_end
 from governance.services.topology import (
     keep_hidden_managed_services,
     process_services,
@@ -522,7 +526,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "escalation_contact": gettext_lazy("Enter who to contact when support needs to be escalated."),
     "evaluator": gettext_lazy("Select the person responsible for the supplier’s assessment."),
-    "exercise_type": gettext_lazy("Select the type of test performed to validate the plan."),
+    "exercise_type": gettext_lazy("Select the type of test that will validate the plan."),
     "external_reference": gettext_lazy(
         "Enter the internal or GLPI reference. Leave empty to generate a local reference."
     ),
@@ -546,7 +550,7 @@ FIELD_DESCRIPTIONS = {
     "issuer": gettext_lazy("Enter the organization, authority or unit that issued the instrument."),
     "jurisdiction": gettext_lazy("Enter the territory, sector or scope where the instrument applies."),
     "label": gettext_lazy("Enter the text shown in the selection options."),
-    "led_by": gettext_lazy("Select the person who coordinated the continuity exercise."),
+    "led_by": gettext_lazy("Select the person who will coordinate the continuity exercise."),
     "lifecycle": gettext_lazy("Select the current stage of the service life cycle."),
     "likelihood": gettext_lazy("Rate the probability of failure or the impact of the change from 1 to 5."),
     "measurements": gettext_lazy("Select the approved measurements that support the monitoring record."),
@@ -2860,6 +2864,36 @@ class PerformanceIndicatorForm(StyledModelForm):
 
 
 class IndicatorMeasurementForm(StyledModelForm):
+    def __init__(self, *args, indicator, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.indicator = indicator
+        # Deductions apply to contract indicators only.
+        if not indicator.contract_id:
+            del self.fields["deduction_amount"]
+        months = PERIODICITY_MONTHS.get(indicator.periodicity)
+        last = (
+            indicator.measurements.exclude(state=MeasurementState.CANCELLED).order_by("-period_end").first()
+            if months and self.instance._state.adding
+            else None
+        )
+        if last:
+            # Suggest the period after the last one measured, once it has closed.
+            start = last.period_end + timedelta(days=1)
+            end = planning_period_end(start, months)
+            if end <= timezone.localdate():
+                self.initial.setdefault("period_start", start)
+                self.initial.setdefault("period_end", end)
+
+    def clean(self):
+        cleaned = super().clean()
+        try:
+            validate_measurement_period(
+                self.indicator, cleaned.get("period_start"), cleaned.get("period_end")
+            )
+        except forms.ValidationError as exc:
+            self.add_error(None, exc)
+        return cleaned
+
     class Meta:
         model = IndicatorMeasurement
         exclude = [
@@ -3058,14 +3092,30 @@ class ContinuityExerciseCompletionForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # No preselected result: the lead states it.
         self.fields["outcome"].choices = [
-            choice
-            for choice in ExerciseOutcome.choices
-            if choice[0] not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED}
+            ("", gettext_lazy("Select…")),
+            *(
+                choice
+                for choice in ExerciseOutcome.choices
+                if choice[0] not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED}
+            ),
         ]
+        self.initial["outcome"] = ""
         if self.instance.plan_id and self.instance.plan.product_id:
             del self.fields["achieved_rto_hours"]
             del self.fields["achieved_rpo_hours"]
+        elif self.instance.plan_id:
+            # The plan's targets beside the achieved values.
+            target = self.instance.plan.target
+            for name, hours in (
+                ("achieved_rto_hours", target.rto_hours),
+                ("achieved_rpo_hours", target.rpo_hours),
+            ):
+                if hours is not None:
+                    self.fields[name].description = gettext("Target: %(hours)s h") % {
+                        "hours": format_number(hours)
+                    }
 
 
 class SupplierEvaluationForm(StyledModelForm):

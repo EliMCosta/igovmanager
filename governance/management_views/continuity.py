@@ -21,6 +21,7 @@ from core.permissions import (
     has_action_capability,
     scope_queryset,
 )
+from core.review import REVIEW_STEPS, record_transition
 from governance.forms import (
     ContinuityExerciseCompletionForm,
     ContinuityExerciseForm,
@@ -52,6 +53,7 @@ from governance.services.oversight import (
     cancel_continuity_exercise,
     complete_continuity_exercise,
     continuity_attention,
+    continuity_next_action,
     reassign_continuity_plan,
     retire_continuity_plan,
     return_continuity_plan,
@@ -177,6 +179,7 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             ContinuityPlanStatus.APPROVED,
         }:
             raise PermissionDenied(gettext("The plan is not available for change."))
+    was_approved = plan is not None and plan.status == ContinuityPlanStatus.APPROVED
     form = ContinuityPlanForm(request.POST or None, instance=plan)
     _limit_linked_choices(form, request, *CONTINUITY_WRITE_ROLES)
     # The target sets the plan's unit, so offer only units where the action is allowed.
@@ -202,6 +205,9 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             item.approved_at = None
         item.full_clean()
         item.save()
+        if was_approved and item.status == ContinuityPlanStatus.REVIEW_REQUIRED:
+            # The detail names what was edited as the reason for the new review.
+            record_transition(item, request.user, "REVIEW_REQUIRED", metadata={"fields": form.changed_data})
         messages.success(request, gettext("Continuity plan saved."))
         return redirect("management:continuity-detail", pk=item.pk)
     return render(
@@ -210,6 +216,9 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("Continuity plan"),
+            "return_notice": plan
+            and plan.status == ContinuityPlanStatus.RETURNED
+            and {"reason": plan.return_reason, "actor": plan.returned_by, "at": plan.returned_at},
             "cancel_url": (
                 reverse("management:continuity-detail", args=[plan.pk])
                 if plan
@@ -275,12 +284,18 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         exclude_user_ids={request.user.pk, plan.owner_id},
     )
+    can_operate = plan.status != ContinuityPlanStatus.RETIRED and any(
+        has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
+        for role in CONTINUITY_WRITE_ROLES
+    )
     return render(
         request,
         "management/continuity_detail.html",
         {
             "plan": plan,
             "workflow": workflow,
+            "next_action": continuity_next_action(plan, workflow, can_operate=can_operate),
+            "workflow_steps": REVIEW_STEPS,
             # Completing an exercise runs the planning gate: show it before one is planned.
             "planning_gate": planning_gate(plan, request.user)
             if plan.status != ContinuityPlanStatus.RETIRED
@@ -288,14 +303,7 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
             "planning_notice": pdca.CONTINUITY_CHANGED
             if plan.status != ContinuityPlanStatus.RETIRED and pdca.continuity_changed(plan)
             else "",
-            "can_operate": bool(
-                plan
-                and plan.status != ContinuityPlanStatus.RETIRED
-                and any(
-                    has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
-                    for role in CONTINUITY_WRITE_ROLES
-                )
-            ),
+            "can_operate": can_operate,
         },
     )
 
@@ -363,7 +371,8 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
     form = ContinuityExerciseCompletionForm(
         request.POST or None,
         instance=exercise,
-        initial={"occurred_on": timezone.localdate()},
+        # Exercises usually run on the planned day.
+        initial={"occurred_on": min(exercise.scheduled_for, timezone.localdate())},
     )
     if request.method == "POST" and form.is_valid():
         try:

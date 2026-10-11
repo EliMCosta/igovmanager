@@ -2704,6 +2704,12 @@ urlpatterns = [
         ),
     ),
     nav_path(
+        "management/measurements/<uuid:pk>/delete/",
+        indicators.measurement_delete,
+        name="measurement-delete",
+        item="indicators",
+    ),
+    nav_path(
         "management/measurements/<uuid:pk>/submit/",
         indicators.measurement_submit,
         name="measurement-submit",

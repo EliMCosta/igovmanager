@@ -57,7 +57,7 @@
   <strong>{% translate "Service health (KPI guardrails)" %}</strong>
   <p class="ui-hint">{% translate "Key results of this objective must not degrade these indicators." %}</p>
   <ul>
-    {% for row in objective.ui_health %}<li>{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' row.indicator.pk %}{% endscope_link %}">{{ row.indicator.code }}</a>{% endmodule_link %} — {{ row.indicator.name }} · {% if row.measurement %}<span class="ui-badge ui-tone-{{ row.measurement.result|status_class }}">{{ row.measurement.result_label }}</span> {{ row.measurement.actual_value }}{% else %}{% translate "No approved measurement" %}{% endif %}</li>{% endfor %}
+    {% for row in objective.ui_health %}<li>{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' row.indicator.pk %}{% endscope_link %}">{{ row.indicator.code }}</a>{% endmodule_link %} — {{ row.indicator.name }} · {% if row.measurement %}<span class="ui-badge ui-tone-{{ row.measurement.result|status_class }}">{{ row.measurement.result_label }}</span> {{ row.measurement.actual_value|localized_number }}{% else %}{% translate "No approved measurement" %}{% endif %}</li>{% endfor %}
   </ul>
 </div>
 {% endif %}
@@ -125,7 +125,7 @@
   <div class="version-row">
     {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.indicator_id %}{% endscope_link %}">{{ item.definition_snapshot.code }} — {{ item.definition_snapshot.name }}</a>{% endmodule_link %}
     <p>
-      {% if item.baseline_value != None %}{% translate "Reference value" %} {{ item.baseline_value }} → {% endif %}{% translate "Target" %} {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "up to" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}</p>
+      {% if item.baseline_value != None %}{% translate "Reference value" %} {{ item.baseline_value|localized_number }} → {% endif %}{% translate "Target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "up to" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}</p>
     <p class="text-sm">
       {% include "management/_key_result.html" with kr=item.ui_key_result %}
     </p>

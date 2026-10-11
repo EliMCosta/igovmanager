@@ -14,6 +14,7 @@
     </div>
   </div>
   <div class="page-header-actions">
+    {% if improvement_url %}{% module_link improvement_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ improvement_url }}{% endscope_link %}">{% translate "Open improvement" %}</a>{% endmodule_link %}{% endif %}
     {% if can_measure %}{% module_link "management:measurement-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:measurement-create' indicator.pk %}{% endscope_link %}">{% translate "New measurement" %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit %}
       {% module_link "management:indicator-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:indicator-edit' indicator.pk %}{% endscope_link %}" title="{% translate "Edit indicator" %}" aria-label="{% translate "Edit indicator" %}">{% include "_action_icon.html" with name="edit" label=_("Edit indicator") %}</a>{% endmodule_link %}
@@ -32,7 +33,7 @@
   </div>
   <div class="col-span-12 md:col-span-4">
     <article class="metric-card compact">
-      <span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small>
+      <span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% elif indicator.warning_value is None %}—{% else %}{{ indicator.warning_value|localized_number }} {{ indicator.unit_of_measure.display_label }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small>
     </article>
   </div>
   <div class="col-span-12 md:col-span-4">
@@ -103,7 +104,7 @@
             </td>
             <td data-label="{% translate "Deduction" %}">{{ item.deduction_amount|money }}</td>
             <td data-label="{% translate "Source/evidence" %}">
-              {% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open" context "action" %}</a>{% endmodule_link %}{% else %}{{ item.source_reference|default:"—" }}{% endif %}
+              {% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open" context "action" %}</a>{% endmodule_link %}{% if item.source_reference %} · {% endif %}{% elif not item.source_reference %}—{% endif %}{{ item.source_reference }}
             </td>
             <td data-label="{% translate "Origin of approval" %}">
               {% if item.source_monitoring_period_id %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}{% endscope_link %}">{% translate "Follow-up period" %}</a>{% endmodule_link %}{% else %}{% translate "Individual flow" %}{% endif %}
@@ -118,8 +119,14 @@
               {% url 'management:measurement-approve' item.pk as approve_url %}
               {% url 'management:measurement-reassign' item.pk as reassign_url %}
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
+              {% if item.workflow.can_edit %}{% module_link "management:measurement-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:measurement-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this measurement?" %}">{% translate "Delete" %}</button></form>{% endmodule_link %}{% endif %}
             </td>
           </tr>
+          {% if item.notes %}
+            <tr class="workflow-note-row">
+              <td colspan="8"><strong>{% translate "Notes" %}:</strong> <span class="preline">{{ item.notes }}</span></td>
+            </tr>
+          {% endif %}
           {% if item.return_reason and item.state != 'APPROVED' %}
             <tr class="workflow-note-row">
               <td colspan="8">
@@ -135,13 +142,25 @@
   </div>
 </section>
 
+{% if improvements %}
+<section class="panel mt-4" aria-labelledby="indicator-improvements">
+  <div class="panel-heading"><h2 id="indicator-improvements">{% translate "Continual improvement" %}</h2></div>
+  {% for item in improvements %}
+    <div class="version-row flex justify-between gap-4">
+      <div>{% module_link "management:service-management-detail" %}<a href="{% scope_link %}{% url 'management:service-management-detail' 'improvements' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<span class="block">{% translate "Due date" %} {{ item.due_date|date:"SHORT_DATE_FORMAT" }}{% if item.effective is True %} · {% translate "Effective" %}{% elif item.effective is False %} · {% translate "Ineffective" %}{% endif %}</span></div>
+      {% if item.can_refer %}{% module_link "management:planning-value-refer" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
 <section class="panel mt-4">
   <div class="panel-heading"><h2>{% translate "Strategic/Tactic IT plan commitments" %}</h2></div>
   {% for item in commitments %}
     <div class="version-row">
       <div class="flex justify-between gap-4">
         <div>
-          <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="block">{% translate "Contextual target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· deadline" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span>
+          <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }} · {% translate "Version" %} {{ item.plan_revision.revision }} · {{ item.plan_revision.get_state_display }}</strong><span class="block">{% translate "Contextual target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· deadline" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span>
         </div>
         <div>
           {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open plan" %}</a>{% endmodule_link %}

@@ -18,6 +18,7 @@
     </div>
   </div>
   <div class="page-header-actions">
+    {% audit_history_link plan plan.exercises.all %}
     {% url 'management:continuity-edit' plan.pk as edit_url %}
     {% url 'management:continuity-submit' plan.pk as submit_url %}
     {% url 'management:continuity-return' plan.pk as return_url %}
@@ -36,6 +37,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_planning_gate.html" %}
 {% if planning_notice %}<p class="ui-alert ui-alert-info" role="status">{{ planning_notice }}</p>{% endif %}
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 
 
 {% if plan.return_reason and plan.status != 'APPROVED' and plan.status != 'REVIEW_REQUIRED' and plan.status != 'RETIRED' %}
@@ -52,12 +54,12 @@
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 md:col-span-4">
     <article class="metric-card compact">
-      <span>RTO</span><strong>{{ plan.target.rto_hours|default:"—" }} h</strong>
+      <span>RTO</span><strong>{% if plan.target.rto_hours is None %}—{% else %}{{ plan.target.rto_hours|localized_number }} h{% endif %}</strong>
     </article>
   </div>
   <div class="col-span-12 md:col-span-4">
     <article class="metric-card compact">
-      <span>RPO</span><strong>{{ plan.target.rpo_hours|default:"—" }} h</strong>
+      <span>RPO</span><strong>{% if plan.target.rpo_hours is None %}—{% else %}{{ plan.target.rpo_hours|localized_number }} h{% endif %}</strong>
     </article>
   </div>
   <div class="col-span-12 md:col-span-4">
@@ -79,7 +81,7 @@
     <div>
       <dt>{% translate "Approver" %}</dt>
       <dd>
-        {% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% else %}—{% endif %}
+        {% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% if plan.approved_at %} · {{ plan.approved_at|date:"SHORT_DATE_FORMAT" }}{% endif %}{% else %}—{% endif %}
       </dd>
     </div>
     <div class="detail-field-wide">
@@ -127,9 +129,9 @@
             <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="block">{% translate "Registration prior to integrated planning; plan the next exercises." %}</small>{% endif %}
             </td>
             {% if not plan.product %}
-            <td data-label="{% translate "RTO achieved" %}">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}
+            <td data-label="{% translate "RTO achieved" %}">{% if item.achieved_rto_hours is None %}—{% else %}{{ item.achieved_rto_hours|localized_number }} h{% endif %} {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}
             </td>
-            <td data-label="{% translate "RPO achieved" %}">{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}
+            <td data-label="{% translate "RPO achieved" %}">{% if item.achieved_rpo_hours is None %}—{% else %}{{ item.achieved_rpo_hours|localized_number }} h{% endif %} {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}
             </td>
             {% endif %}
             <td data-label="{% translate "Actions" %}">

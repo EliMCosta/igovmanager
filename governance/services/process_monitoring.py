@@ -8,9 +8,8 @@ from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.models import IndicatorDirection, IndicatorPeriodicity
+from governance.models.indicators import PERIODICITY_MONTHS as MONTHS
 from governance.services import bpm, planning_value
-
-MONTHS = {"MONTHLY": 1, "BIMONTHLY": 2, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
 
 
 def workspace(actor, process):

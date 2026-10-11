@@ -633,8 +633,11 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
         "/api/v1/management/measurements/",
         {
             "indicator": str(indicator.pk),
-            "period_start": timezone.localdate().replace(day=1).isoformat(),
-            "period_end": timezone.localdate().isoformat(),
+            # The last closed month: a monthly indicator measures whole months up to today.
+            "period_start": (timezone.localdate().replace(day=1) - timedelta(days=1))
+            .replace(day=1)
+            .isoformat(),
+            "period_end": (timezone.localdate().replace(day=1) - timedelta(days=1)).isoformat(),
             "actual_value": "97.0000",
             "deduction_amount": "0.00",
         },

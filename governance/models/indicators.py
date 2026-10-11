@@ -9,6 +9,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
@@ -33,7 +34,7 @@ from governance.models.catalog import (
 from governance.models.common import IndicatorManagementLevel, MeasurementResult, MeasurementState
 from governance.models.contracts import Contract
 from governance.models.documents import InstitutionalObjective
-from governance.models.planning import PlanningMonitoringPeriod
+from governance.models.planning import PlanningMonitoringPeriod, planning_period_end
 from governance.models.strategy import ICTStrategicObjective
 from governance.performance import evaluate
 
@@ -57,6 +58,30 @@ class IndicatorPeriodicity(models.TextChoices):
     SEMIANNUAL = "SEMIANNUAL", gettext_lazy("Semiannual")
     ANNUAL = "ANNUAL", gettext_lazy("Annual")
     ON_DEMAND = "ON_DEMAND", gettext_lazy("On demand")
+
+
+PERIODICITY_MONTHS = {"MONTHLY": 1, "BIMONTHLY": 2, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
+
+
+def validate_measurement_period(indicator, period_start, period_end) -> None:
+    """A measurement typed by hand covers one closed period of the indicator's periodicity."""
+    if not (indicator and period_start and period_end) or period_end < period_start:
+        return
+    if period_end > timezone.localdate():
+        raise ValidationError({"period_end": gettext("The period cannot end after today.")})
+    months = PERIODICITY_MONTHS.get(indicator.periodicity)
+    if months and period_end != planning_period_end(period_start, months):
+        raise ValidationError(
+            {
+                "period_end": gettext(
+                    "The period must match the indicator periodicity (%(periodicity)s): end it on %(date)s."
+                )
+                % {
+                    "periodicity": indicator.get_periodicity_display().lower(),
+                    "date": format_date(planning_period_end(period_start, months)),
+                }
+            }
+        )
 
 
 class IndicatorNature(models.TextChoices):

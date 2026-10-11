@@ -307,10 +307,12 @@ def test_parent_reads_child_indicators_but_writes_only_its_own_unit(client, user
     assert detail.status_code == 200
     assert not detail.context["can_edit"] and not detail.context["can_measure"]
     assert page_get(client, f"/api/v1/management/indicators/{indicator.pk}/").status_code == 200
+    # A closed monthly period before the recorded one.
+    period_end = (this_month - timedelta(days=1)).replace(day=1) - timedelta(days=1)
     payload = {
         "indicator": str(indicator.pk),
-        "period_start": this_month.isoformat(),
-        "period_end": timezone.localdate().isoformat(),
+        "period_start": period_end.replace(day=1).isoformat(),
+        "period_end": period_end.isoformat(),
         "actual_value": "97.0000",
         "deduction_amount": "0.00",
     }

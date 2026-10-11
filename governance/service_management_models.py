@@ -425,6 +425,14 @@ class ServiceImprovement(ManagedRecord):
     source_key = models.CharField(max_length=240, unique=True, editable=False)
     service = models.ForeignKey("governance.Service", on_delete=models.PROTECT, null=True, blank=True)
     process = models.ForeignKey("governance.ITProcess", on_delete=models.PROTECT, null=True, blank=True)
+    indicator = models.ForeignKey(
+        "governance.PerformanceIndicator",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="improvements",
+        verbose_name=_("Indicator"),
+    )
     observation = models.ForeignKey(ServiceObservation, on_delete=models.PROTECT, null=True, blank=True)
     capacity_observation = models.ForeignKey(
         CapacityObservation, on_delete=models.PROTECT, null=True, blank=True, editable=False

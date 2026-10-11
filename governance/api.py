@@ -37,7 +37,7 @@ from core.permissions import (
     permitted_unit_ids,
     scope_queryset,
 )
-from core.review import reviewer_queryset
+from core.review import record_transition, reviewer_queryset
 from core.sod import assignment_conflicts, users_with_activation_conflict, users_with_conflict
 from governance.models import (
     ChangeAssessment,
@@ -129,6 +129,7 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.models.indicators import validate_measurement_period
 from governance.publication_models import PublicationResource
 from governance.serializers import (
     AccessRoleSerializer,
@@ -242,6 +243,7 @@ from governance.services.oversight import (
     complete_continuity_exercise,
     complete_supplier_action,
     decide_change,
+    discard_measurement,
     implement_decision,
     reassign_change,
     reassign_continuity_plan,
@@ -2775,6 +2777,16 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             for role in self.write_roles
         ):
             raise PermissionDenied(gettext("The indicator is out of its scope."))
+        data = serializer.validated_data
+        instance = serializer.instance
+        try:
+            validate_measurement_period(
+                indicator,
+                data.get("period_start", getattr(instance, "period_start", None)),
+                data.get("period_end", getattr(instance, "period_end", None)),
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict) from exc
 
     def perform_create(self, serializer):
         self._check_indicator(serializer)
@@ -2791,13 +2803,10 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         serializer.save()
 
     def perform_destroy(self, instance):
-        if instance.source_monitoring_period_id:
-            raise PermissionDenied(gettext("Planning measurements are managed by the period of origin."))
-        if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable measurements can be deleted."))
-        if instance.measured_by_id != self.request.user.pk:
-            raise PermissionDenied(gettext("Only those who recorded the measurement can delete it."))
-        instance.delete()
+        try:
+            discard_measurement(instance, self.request.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
@@ -3021,7 +3030,13 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
         }:
             raise PermissionDenied(gettext("The plan is not available for change."))
         if serializer.instance.status == "APPROVED" and serializer.validated_data:
-            serializer.save(status="REVIEW_REQUIRED", approved_by=None, approved_at=None)
+            plan = serializer.save(status="REVIEW_REQUIRED", approved_by=None, approved_at=None)
+            record_transition(
+                plan,
+                self.request.user,
+                "REVIEW_REQUIRED",
+                metadata={"fields": sorted(serializer.validated_data)},
+            )
             return
         super().perform_update(serializer)
 

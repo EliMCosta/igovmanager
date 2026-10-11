@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -15,7 +17,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
-from core.localization import localized_date
+from core.localization import format_number, localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
@@ -44,24 +46,29 @@ from governance.management_views.common import (
     capabilities_required,
 )
 from governance.models import (
+    IndicatorDirection,
     IndicatorManagementLevel,
     IndicatorMeasurement,
     IndicatorNature,
     MeasurementResult,
     MeasurementState,
     PerformanceIndicator,
+    ServiceImprovement,
 )
 from governance.services.dashboard import (
     _with_indicator_result,
 )
 from governance.services.oversight import (
     approve_measurement,
+    discard_measurement,
     indicator_next_action,
     reassign_measurement,
     return_measurement,
     submit_measurement,
 )
 from governance.services.planning_access import visible_indicator_commitments, visible_indicator_measurements
+from governance.services.planning_value import can_refer
+from governance.services.service_management import visible as service_visible
 from work.project_configuration import planning_gate
 
 INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
@@ -384,7 +391,40 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
         has_action_capability(request.user, capability, "create", unit_id=unit_scope)
         for capability in INDICATOR_WRITE_ROLES
     )
-    next_action = indicator_next_action(indicator, measurements, can_measure=can_measure)
+    improvements = list(
+        service_visible(request.user, ServiceImprovement).filter(indicator=indicator).order_by("-created_at")
+    )
+    for improvement in improvements:
+        improvement.can_refer = can_refer(request.user, improvement, "source_improvement")
+    latest = next((item for item in measurements if item.state == MeasurementState.APPROVED), None)
+    improvement_url = ""
+    if (
+        indicator.active
+        and latest is not None
+        and latest.result in {MeasurementResult.WARNING, MeasurementResult.MISSED}
+        and has_action_capability(
+            request.user, CapabilityCode.GOVERNANCE_MANAGE, "create", unit_id=unit_scope
+        )
+    ):
+        query = {
+            "indicator": indicator.pk,
+            "title": f"{indicator.code} · {latest.result_label} · {localized_date(latest.period_start)}–"
+            f"{localized_date(latest.period_end)}",
+            "owner": indicator.owner_id,
+        }
+        for name in ("unit", "service", "process"):
+            if getattr(indicator, f"{name}_id"):
+                query[name] = getattr(indicator, f"{name}_id")
+        improvement_url = (
+            f"{reverse('management:service-management-create', args=['improvements'])}?{urlencode(query)}"
+        )
+    next_action = indicator_next_action(
+        indicator,
+        measurements,
+        can_measure=can_measure,
+        improvements=improvements,
+        improvement_url=improvement_url,
+    )
     gate = planning_gate(indicator, request.user) if indicator.active else None
     if gate:
         # Submitting runs the planning gate: say so now instead of after the measurement is typed.
@@ -392,7 +432,7 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             if measurement.workflow["can_submit"]:
                 measurement.workflow.update(can_submit=False, submit_blocked=True)
         if next_action and next_action["step"] != IN_REVIEW_STEP:
-            next_action["pending"] = gate["issues"]
+            next_action["pending"] = [*gate["issues"], *next_action.get("pending", [])]
     return render(
         request,
         "management/indicator_detail.html",
@@ -408,6 +448,8 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             "next_action": next_action,
             "workflow_steps": REVIEW_STEPS,
             "measurements": measurements,
+            "improvements": improvements,
+            "improvement_url": improvement_url,
             "commitments": visible_indicator_commitments(
                 indicator.planning_commitments.select_related(
                     "indicator",
@@ -450,7 +492,7 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
             raise PermissionDenied(gettext("Only editable measurements can be changed."))
         if measurement.measured_by_id != request.user.pk:
             raise PermissionDenied(gettext("Only those who recorded the measurement can change it."))
-    form = IndicatorMeasurementForm(request.POST or None, instance=measurement)
+    form = IndicatorMeasurementForm(request.POST or None, instance=measurement, indicator=indicator)
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.indicator = indicator
@@ -472,6 +514,14 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         {
             "form": form,
             "planning_gate": planning_gate(indicator, request.user),
+            "return_notice": measurement
+            and measurement.state == MeasurementState.RETURNED
+            and {
+                "reason": measurement.return_reason,
+                "actor": measurement.returned_by,
+                "at": measurement.returned_at,
+            },
+            "description": _measurement_context(indicator),
             "title": gettext("Edit measurement") if measurement else gettext("New measurement"),
             "cancel_url": reverse("management:indicator-detail", args=[indicator.pk]),
             "indicator": indicator,
@@ -486,6 +536,38 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
             ),
         },
     )
+
+
+def _measurement_context(indicator) -> str:
+    """What the measurer checks the value against, above the form."""
+    unit = indicator.unit_of_measure.display_label
+    context = gettext("Target: %(target)s · attention range: %(warning)s · %(periodicity)s") % {
+        "target": f"{format_number(indicator.target_value)} {unit} ({indicator.get_direction_display()})",
+        "warning": f"{format_number(indicator.warning_value)} {unit}"
+        if indicator.warning_value is not None and indicator.direction != IndicatorDirection.EXACT
+        else "—",
+        "periodicity": indicator.get_periodicity_display(),
+    }
+    last = indicator.measurements.exclude(state=MeasurementState.CANCELLED).order_by("-period_end").first()
+    if last:
+        context += " · " + gettext("Last period measured: %(start)s to %(end)s") % {
+            "start": localized_date(last.period_start),
+            "end": localized_date(last.period_end),
+        }
+    return context
+
+
+@capabilities_required(*INDICATOR_WRITE_ROLES, action="delete")
+@require_POST
+def measurement_delete(request: HttpRequest, pk) -> HttpResponse:
+    measurement = get_object_or_404(IndicatorMeasurement.objects.select_related("indicator"), pk=pk)
+    _check_action_unit(request.user, measurement.indicator.unit_id, "delete", *INDICATOR_WRITE_ROLES)
+    try:
+        discard_measurement(measurement, request.user)
+        messages.success(request, gettext("Measurement deleted."))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:indicator-detail", pk=measurement.indicator_id)
 
 
 @capabilities_required(*INDICATOR_WRITE_ROLES, action="update")

@@ -31,6 +31,7 @@ from governance.models import (
     ExerciseOutcome,
     GovernanceDecision,
     IndicatorMeasurement,
+    MeasurementResult,
     MeasurementState,
     NodeKind,
     SupplierEvaluation,
@@ -649,20 +650,51 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
     return measurement
 
 
-def indicator_next_action(indicator, measurements, *, can_measure: bool) -> dict | None:
-    """Who moves the indicator on: the measurement in progress (as its page workflow says), else the owner."""
+def indicator_next_action(
+    indicator, measurements, *, can_measure: bool, improvements=(), improvement_url=""
+) -> dict | None:
+    """Who moves the indicator on: the measurement in progress (as its page workflow says), else the owner.
+
+    A last approved result in attention or missed asks for an improvement until one is open for it.
+    """
     from core.forms import person_label
+    from core.issues import Issue
 
     open_states = {MeasurementState.DRAFT, MeasurementState.RETURNED, MeasurementState.REVIEW}
     measurement = next((item for item in measurements if item.state in open_states), None)
     if measurement is None:
         if not indicator.active:
             return None
+        latest = next((item for item in measurements if item.state == MeasurementState.APPROVED), None)
+        pending = []
+        if latest is not None and latest.result in {MeasurementResult.WARNING, MeasurementResult.MISSED}:
+            for improvement in improvements:
+                if improvement.effective is None:
+                    issue = Issue(
+                        gettext("Improvement in progress: %(title)s") % {"title": improvement.title},
+                        url=reverse(
+                            "management:service-management-detail", args=["improvements", improvement.pk]
+                        ),
+                    )
+                    issue.linked = True
+                    pending.append(issue)
+            if not pending:
+                return {
+                    "action": gettext("Last result: %(result)s — open an improvement to address it")
+                    % {"result": latest.result_label},
+                    "responsible": person_label(indicator.owner),
+                    "step": 4,
+                    "can_act": bool(improvement_url),
+                    "pending": [Issue(gettext("Open improvement"), url=improvement_url)]
+                    if improvement_url
+                    else [],
+                }
         return {
             "action": gettext("Record the next measurement"),
             "responsible": person_label(indicator.owner),
-            "step": 4 if any(item.state == MeasurementState.APPROVED for item in measurements) else 0,
+            "step": 4 if latest is not None else 0,
             "can_act": can_measure,
+            "pending": pending,
         }
     workflow = measurement.workflow
     if workflow["is_in_review"]:
@@ -679,6 +711,115 @@ def indicator_next_action(indicator, measurements, *, can_measure: bool) -> dict
         "responsible": person_label(measurement.measured_by),
         "step": 1,
         "can_act": workflow["can_submit"],
+    }
+
+
+@transaction.atomic
+def discard_measurement(measurement: IndicatorMeasurement, actor) -> None:
+    """Its author deletes a draft or returned measurement recorded by mistake, as the API allows."""
+    from django.db.models import ProtectedError
+
+    from work.reconciliation import reconcile_responsibilities
+
+    measurement = IndicatorMeasurement.objects.select_for_update(of=("self",)).get(pk=measurement.pk)
+    if measurement.source_monitoring_period_id:
+        raise PermissionDenied(gettext("Planning measurements are managed by the period of origin."))
+    if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+        raise PermissionDenied(gettext("Only editable measurements can be deleted."))
+    if measurement.measured_by_id != actor.pk:
+        raise PermissionDenied(gettext("Only those who recorded the measurement can delete it."))
+    try:
+        measurement.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            gettext("Other records use this measurement as evidence; correct it instead of deleting it.")
+        ) from exc
+    # Deleting skips the save signal that settles the author's "submit the measurement" task.
+    reconcile_responsibilities({actor.pk})
+
+
+def continuity_review_reason(plan: ContinuityPlan) -> str:
+    """Why an approved plan needs review again: the exercise that fell short or what was edited."""
+    from core.localization import format_date
+    from core.models import AuditEvent
+
+    event = (
+        AuditEvent.objects.filter(
+            object_type=plan._meta.label_lower, object_id=str(plan.pk), action="WORKFLOW_REVIEW_REQUIRED"
+        )
+        .order_by("-occurred_at")
+        .first()
+    )
+    metadata = event.metadata if event else {}
+    exercise = plan.exercises.filter(pk=metadata["exercise"]).first() if metadata.get("exercise") else None
+    if exercise is not None:
+        return gettext("The exercise of %(date)s had a %(outcome)s result.") % {
+            "date": format_date(exercise.occurred_on),
+            "outcome": exercise.get_outcome_display(),
+        }
+    fields = [
+        str(plan._meta.get_field(name).verbose_name)
+        for name in metadata.get("fields", [])
+        if name in {field.name for field in plan._meta.fields}
+    ]
+    if fields:
+        return gettext("Changed after approval: %(fields)s.") % {"fields": ", ".join(fields)}
+    return gettext("Changed after approval.")
+
+
+def continuity_next_action(plan: ContinuityPlan, workflow: dict, *, can_operate: bool) -> dict | None:
+    """Who moves the continuity plan on, as the indicator's next action does (GESTAO-07)."""
+    from core.forms import person_label
+    from core.localization import format_date
+
+    if plan.status == ContinuityPlanStatus.RETIRED:
+        return None
+    if workflow["is_in_review"]:
+        return {
+            "action": gettext("Approve the plan or return it"),
+            "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
+            "step": 2,
+            "can_act": workflow["can_decide"],
+        }
+    owner = person_label(plan.owner)
+    if plan.status == ContinuityPlanStatus.REVIEW_REQUIRED:
+        return {
+            "action": gettext("Review the plan and submit it for approval again"),
+            "responsible": owner,
+            "step": 1,
+            "can_act": workflow["can_submit"],
+            "pending": [continuity_review_reason(plan)],
+        }
+    if plan.status != ContinuityPlanStatus.APPROVED:
+        return {
+            "action": gettext("Address the return and submit the plan again")
+            if plan.status == ContinuityPlanStatus.RETURNED
+            else gettext("Submit the plan for review"),
+            "responsible": owner,
+            "step": 1,
+            "can_act": workflow["can_submit"],
+        }
+    if plan.review_overdue:
+        return {
+            "action": gettext("Review the plan: its review was due on %(date)s")
+            % {"date": format_date(plan.next_review)},
+            "responsible": owner,
+            "step": 4,
+            "can_act": workflow["can_edit"],
+        }
+    planned = min(
+        (item for item in plan.exercises.all() if item.outcome == ExerciseOutcome.PLANNED),
+        key=lambda item: item.scheduled_for,
+        default=None,
+    )
+    return {
+        "action": gettext("Carry out the exercise planned for %(date)s")
+        % {"date": format_date(planned.scheduled_for)}
+        if planned
+        else gettext("Plan the next exercise"),
+        "responsible": person_label(planned.led_by) if planned else owner,
+        "step": 4,
+        "can_act": can_operate,
     }
 
 

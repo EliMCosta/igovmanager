@@ -45,7 +45,7 @@
 </p>
 {% if row.update %}
 <p class="mt-2">
-  {% if group.kind == 'indicator' %}{% translate "Measurement:" %} {{ row.update.measurement.actual_value }} {% translate "· target" %} {{ row.item.target_value }} · {% include "management/_key_result.html" with kr=row.kr %}{% elif group.kind == 'budget' %}{% translate "Committed" %} {{ row.update.committed_amount|money }} {% translate "· executed" %} {{ row.update.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.update.get_status_display }} {% translate "· P" %}{{ row.update.probability }} {% translate "× I" %}{{ row.update.impact }}{% else %}{{ row.update.get_status_display }} · {{ row.update.progress_percent }}%{% if group.kind == 'personnel' %} · {% translate "People reached:" %} {{ row.update.people_reached }}{% endif %}{% if group.kind == 'objective' and row.update.computed_progress_percent != None %} · {% translate "calculated from key results" %} {{ row.update.computed_progress_percent }}%{% endif %}{% endif %}
+  {% if group.kind == 'indicator' %}{% translate "Measurement:" %} {{ row.update.measurement.actual_value|localized_number }} {% translate "· target" %} {{ row.item.target_value|localized_number }} · {% include "management/_key_result.html" with kr=row.kr %}{% elif group.kind == 'budget' %}{% translate "Committed" %} {{ row.update.committed_amount|money }} {% translate "· executed" %} {{ row.update.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.update.get_status_display }} {% translate "· P" %}{{ row.update.probability }} {% translate "× I" %}{{ row.update.impact }}{% else %}{{ row.update.get_status_display }} · {{ row.update.progress_percent }}%{% if group.kind == 'personnel' %} · {% translate "People reached:" %} {{ row.update.people_reached }}{% endif %}{% if group.kind == 'objective' and row.update.computed_progress_percent != None %} · {% translate "calculated from key results" %} {{ row.update.computed_progress_percent }}%{% endif %}{% endif %}
 </p>
 {% if row.update.deviation_reason %}
 <p class="text-sm">{{ row.update.deviation_reason }}</p>
@@ -60,7 +60,7 @@
 {% endif %}
 {% if row.official %}
 <p class="text-sm">
-  <strong>{% translate "Last approved result:" %}</strong> {% if group.kind == 'indicator' %}{{ row.official.measurement.actual_value }}{% elif group.kind == 'budget' %}{% translate "Executed" %} {{ row.official.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.official.get_status_display }} {% translate "· P" %}{{ row.official.probability }} {% translate "× I" %}{{ row.official.impact }}{% else %}{{ row.official.get_status_display }} · {{ row.official.progress_percent }}%{% endif %}
+  <strong>{% translate "Last approved result:" %}</strong> {% if group.kind == 'indicator' %}{{ row.official.measurement.actual_value|localized_number }}{% elif group.kind == 'budget' %}{% translate "Executed" %} {{ row.official.executed_amount|money }}{% elif group.kind == 'risk' %}{{ row.official.get_status_display }} {% translate "· P" %}{{ row.official.probability }} {% translate "× I" %}{{ row.official.impact }}{% else %}{{ row.official.get_status_display }} · {{ row.official.progress_percent }}%{% endif %}
 </p>
 {% else %}
 <p class="text-sm">{% translate "No approved results." %}</p>

@@ -50,7 +50,7 @@
 </section>
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="indicator-list-heading">
     <thead>
       <tr>
@@ -66,21 +66,21 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td>{{ item.code }}</td>
+        <td data-label="{% translate "Code" %}">{{ item.code }}</td>
         <td>
-          {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}{% if not item.active %}<span class="ui-badge ui-tone-secondary ms-1">{% translate "Inactive" %}</span>{% endif %}
+          {% module_link "management:indicator-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}{% if not item.active %}<span class="ui-badge ui-tone-secondary ms-1">{% translate "Inactive" %}</span>{% endif %}
         </td>
-        <td>
-          <span class="ui-badge ui-tone-primary">{{ item.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ item.get_nature_display }}</span>
+        <td data-label="{% translate "Classification" %}">
+          <span><span class="ui-badge ui-tone-primary">{{ item.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ item.get_nature_display }}</span></span>
         </td>
-        <td>
-          {% if item.service %}{{ item.service.name }}{% elif item.process %}{{ item.process.code }}{% elif item.contract %}{{ item.contract.display_number }}{% elif item.institutional_objective %}{{ item.institutional_objective.code }}{% else %}{{ item.objective.code }}{% endif %}<small class="block">{% record_coverage item %}</small>
+        <td data-label="{% translate "Scope" %}">
+          <span>{% if item.service %}{{ item.service.name }}{% elif item.process %}{{ item.process.code }}{% elif item.contract %}{{ item.contract.display_number }}{% elif item.institutional_objective %}{{ item.institutional_objective.code }}{% else %}{{ item.objective.code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>
         </td>
-        <td>{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}<small class="block">{{ item.get_direction_display }}</small>
+        <td data-label="{% translate "Operational target" %}"><span>{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}<small class="block">{{ item.get_direction_display }}</small></span>
         </td>
-        <td>{{ item.dashboard_actual|default:"—" }}{% if item.dashboard_period_end %} · {{ item.dashboard_period_end|date:"SHORT_DATE_FORMAT" }}{% endif %}
+        <td data-label="{% translate "Last approved measurement" %}"><span>{% if item.dashboard_actual is None %}—{% else %}{{ item.dashboard_actual|localized_number }} {{ item.unit_of_measure.display_label }}{% endif %}{% if item.dashboard_period_end %} · {{ item.dashboard_period_end|date:"SHORT_DATE_FORMAT" }}{% endif %}</span>
         </td>
-        <td>
+        <td data-label="{% translate "Result" %}">
           {% if item.dashboard_result == 'NO_DATA' %}<span class="ui-badge ui-tone-secondary">{{ item.dashboard_result_label }}</span>{% else %}<span class="ui-badge ui-tone-{{ item.dashboard_result|status_class }}">{{ item.dashboard_result_label }}</span>{% endif %}
         </td>
       </tr>
