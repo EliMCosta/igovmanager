@@ -22,6 +22,7 @@ from .models import (
     ProjectStatus,
     Task,
     TaskPoolPolicy,
+    TaskStatus,
 )
 from .permissions import pool_eligible_user_ids
 
@@ -49,6 +50,7 @@ RESPONSIBILITY_SOURCE_MODELS = {
     "governance.planningmonitoringperiod",
     "governance.planningneed",
     "governance.planningdemand",
+    "governance.planningimprovement",
     "governance.publication",
     "compliance.controlassessment",
     "compliance.compliancefinding",
@@ -163,6 +165,16 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
                     people_only=False,
                 ).values_list("pk", flat=True)
             )
+        # The cycle's monitors verify done improvements: open their review task once the improvement
+        # is done in an approved period, and settle it on verification.
+        cycle = None
+        if label == "governance.planningimprovement":
+            cycle = instance.review.period.plan_revision.plan.cycle
+        elif label == "governance.planningmonitoringperiod" and instance.state == "APPROVED":
+            cycle = instance.plan_revision.plan.cycle
+        if cycle is not None:
+            user_ids.add(cycle.owner_id)
+            user_ids.update(cycle.team_memberships.filter(active=True).values_list("user_id", flat=True))
         if user_ids:
             from .reconciliation import reconcile_responsibilities
 
@@ -177,6 +189,22 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
 
         if reconcile_operational_tasks()["failures"]:
             _retry_reconciliation(label)
+
+
+@receiver(post_save, sender=Task)
+def hand_done_improvement_to_verification(sender, instance: Task, raw=False, **kwargs):
+    # ponytail: only DONE wakes the monitors; a reopened task's review task waits for the daily full sync.
+    if raw or instance.status != TaskStatus.DONE:
+        return
+    from governance.models import PlanningImprovement
+
+    improvement = (
+        PlanningImprovement.objects.filter(task=instance, completed_at__isnull=True)
+        .select_related("review__period__plan_revision__plan__cycle")
+        .first()
+    )
+    if improvement is not None:
+        synchronize_source_responsibilities(PlanningImprovement, improvement)
 
 
 @receiver(post_save, sender=Project)

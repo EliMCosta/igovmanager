@@ -1575,11 +1575,25 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
             if not form.is_valid():
                 raise ValidationError(_form_error_message(form))
             service = submit_work_plan if action == "submit-work" else submit_inventory
-            service(foundation, request.user, form.cleaned_data["recorder"])
+            # An unchanged base reuses the previous approval and skips the deliberation.
+            carried = service(foundation, request.user, form.cleaned_data["recorder"]).state in {
+                PlanningFoundationState.DIAGNOSIS_DRAFT,
+                PlanningFoundationState.READY,
+            }
+            success = {
+                ("submit-work", False): gettext("Work plan sent for deliberation."),
+                ("submit-work", True): gettext("Work plan unchanged: the previous deliberation was reused."),
+                ("submit-inventory", False): gettext("Needs inventory sent for deliberation."),
+                ("submit-inventory", True): gettext(
+                    "Needs inventory unchanged: the previous deliberation was reused."
+                ),
+            }[action, carried]
         elif action == "open-campaign":
             open_need_campaign(foundation.need_campaign, request.user)
+            success = gettext("Needs collection opened. The contributors were notified.")
         elif action == "close-campaign":
             close_need_campaign(foundation.need_campaign, request.user)
+            success = gettext("Needs collection closed. The contributors were notified.")
         elif action == "extend-campaign":
             from governance.services.planning import extend_need_campaign
 
@@ -1590,15 +1604,18 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
             extend_need_campaign(
                 foundation.need_campaign, request.user, ends_on=ends_on, reason=request.POST.get("reason", "")
             )
+            success = gettext("Needs collection extended.")
         elif action == "consolidate-campaign":
             consolidate_need_campaign(foundation.need_campaign, request.user)
+            success = gettext("Inventory and classification consolidated.")
         elif action == "default-criteria":
             from governance.services.planning import add_default_priority_criteria
 
             add_default_priority_criteria(foundation, request.user)
+            success = gettext("GUT criteria added.")
         else:
             raise Http404
-        messages.success(request, gettext("Planning stage updated."))
+        messages.success(request, success)
     except (ValidationError, PlanningNeedCampaign.DoesNotExist) as exc:
         message = (
             _error_message(exc) if isinstance(exc, ValidationError) else gettext("Sign up for the campaign.")

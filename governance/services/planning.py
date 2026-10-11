@@ -2289,6 +2289,19 @@ def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCa
     campaign.closed_at = timezone.now()
     campaign.save(update_fields=["state", "closed_at", "updated_at"])
     record_transition(campaign, actor, "PLANNING_NEEDS_CLOSE")
+    # They were told to submit by the planned end; closing (maybe earlier) ends that.
+    for contributor in need_campaign_contributors(campaign):
+        notify(
+            contributor,
+            key=f"planning-campaign-close:{campaign.pk}:{campaign.closed_at.isoformat()}:{contributor.pk}",
+            actor=actor,
+            title=format_lazy(gettext_lazy("Need collection closed: {value0}"), value0=campaign.title),
+            message=format_lazy(
+                gettext_lazy("No more needs are accepted. The planned end was {value0}."),
+                value0=localized_date(campaign.ends_on),
+            ),
+            link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
+        )
     return campaign
 
 

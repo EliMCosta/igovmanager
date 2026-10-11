@@ -55258,3 +55258,46 @@ msgstr "Coordinación del ciclo %(cycle)s"
 #, python-format
 msgid "No needs collection is open. Ask the coordination of cycle %(cycle)s."
 msgstr "No hay ninguna recolección abierta — solicite a la coordinación del ciclo %(cycle)s."
+
+#, python-brace-format
+msgid "Need collection closed: {value0}"
+msgstr "Recolección de necesidades cerrada: {value0}"
+
+#, python-brace-format
+msgid "No more needs are accepted. The planned end was {value0}."
+msgstr "Ya no se aceptan necesidades. El cierre previsto era {value0}."
+
+msgid "Work plan sent for deliberation."
+msgstr "Plan de trabajo enviado a deliberación."
+
+msgid "Work plan unchanged: the previous deliberation was reused."
+msgstr "Plan de trabajo sin cambios: se reutilizó la deliberación anterior."
+
+msgid "Needs inventory sent for deliberation."
+msgstr "Inventario de necesidades enviado a deliberación."
+
+msgid "Needs inventory unchanged: the previous deliberation was reused."
+msgstr "Inventario de necesidades sin cambios: se reutilizó la deliberación anterior."
+
+msgid "Needs collection opened. The contributors were notified."
+msgstr "Recolección de necesidades abierta. Se avisó a los colaboradores."
+
+msgid "Needs collection closed. The contributors were notified."
+msgstr "Recolección de necesidades cerrada. Se avisó a los colaboradores."
+
+msgid "Needs collection extended."
+msgstr "Recolección de necesidades prorrogada."
+
+msgid "Inventory and classification consolidated."
+msgstr "Inventario y clasificación consolidados."
+
+msgid "GUT criteria added."
+msgstr "Criterios GUT añadidos."
+
+#, python-brace-format
+msgid "Verify the improvement: {value0}"
+msgstr "Verificar la mejora: {value0}"
+
+#, python-format
+msgid "The collection is planned to run until %(end)s. Close it now? The contributors will be notified; triage continues and unsent drafts stay outside the inventory."
+msgstr "La recolección está prevista hasta %(end)s. ¿Cerrarla ahora? Se avisará a los colaboradores; la clasificación continúa y los borradores no enviados quedan fuera del inventario."

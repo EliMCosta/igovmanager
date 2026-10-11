@@ -54876,3 +54876,46 @@ msgstr "Coordenação do ciclo %(cycle)s"
 #, python-format
 msgid "No needs collection is open. Ask the coordination of cycle %(cycle)s."
 msgstr "Nenhuma coleta aberta — peça à coordenação do ciclo %(cycle)s."
+
+#, python-brace-format
+msgid "Need collection closed: {value0}"
+msgstr "Coleta de necessidades encerrada: {value0}"
+
+#, python-brace-format
+msgid "No more needs are accepted. The planned end was {value0}."
+msgstr "Nenhuma nova necessidade é aceita. O término previsto era {value0}."
+
+msgid "Work plan sent for deliberation."
+msgstr "Plano de trabalho enviado para deliberação."
+
+msgid "Work plan unchanged: the previous deliberation was reused."
+msgstr "Plano de trabalho inalterado: deliberação anterior reaproveitada."
+
+msgid "Needs inventory sent for deliberation."
+msgstr "Inventário de necessidades enviado para deliberação."
+
+msgid "Needs inventory unchanged: the previous deliberation was reused."
+msgstr "Inventário de necessidades inalterado: deliberação anterior reaproveitada."
+
+msgid "Needs collection opened. The contributors were notified."
+msgstr "Coleta de necessidades aberta. Os colaboradores foram avisados."
+
+msgid "Needs collection closed. The contributors were notified."
+msgstr "Coleta de necessidades encerrada. Os colaboradores foram avisados."
+
+msgid "Needs collection extended."
+msgstr "Coleta de necessidades prorrogada."
+
+msgid "Inventory and classification consolidated."
+msgstr "Inventário e classificação consolidados."
+
+msgid "GUT criteria added."
+msgstr "Critérios GUT adicionados."
+
+#, python-brace-format
+msgid "Verify the improvement: {value0}"
+msgstr "Verificar a melhoria: {value0}"
+
+#, python-format
+msgid "The collection is planned to run until %(end)s. Close it now? The contributors will be notified; triage continues and unsent drafts stay outside the inventory."
+msgstr "A coleta está prevista até %(end)s. Encerrar agora? Os colaboradores serão avisados; a triagem continua e os rascunhos não enviados ficam fora do inventário."

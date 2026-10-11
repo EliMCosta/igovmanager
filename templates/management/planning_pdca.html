@@ -100,8 +100,10 @@
   <p>{{ improvement.owner }} {% translate "· deadline" %} {{ improvement.due_date|date:"SHORT_DATE_FORMAT" }}</p>
   {% if improvement.completed_at %}
   <p>{% translate "Check result:" %} {{ improvement.verification }}</p>
-  {% elif period.state == 'APPROVED' and can_monitor %}{% module_link "management:planning-improvement-verify" %}<a href="{% scope_link %}{% url 'management:planning-improvement-verify' revision.pk improvement.pk %}{% endscope_link %}">{% translate "Check result" %}</a>{% endmodule_link %}{% else %}
+  {% elif improvement.task and improvement.task.status != 'DONE' %}
   <p>{% translate "Action pending." %}</p>
+  {% else %}{# Done (or without a task): the cycle monitor checks the result. #}
+  <p>{% if improvement.task %}{% translate "Awaiting verification" %}{% if period.state == 'APPROVED' and can_monitor %} · {% endif %}{% endif %}{% if period.state == 'APPROVED' and can_monitor %}{% module_link "management:planning-improvement-verify" %}<a href="{% scope_link %}{% url 'management:planning-improvement-verify' revision.pk improvement.pk %}{% endscope_link %}">{% translate "Check result" %}</a>{% endmodule_link %}{% elif not improvement.task %}{% translate "Action pending." %}{% endif %}</p>
   {% endif %}
 </div>
 {% endfor %}

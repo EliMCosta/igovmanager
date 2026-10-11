@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from functools import cache
 from urllib.parse import urlencode
 
+from django.core.exceptions import PermissionDenied
 from django.db.models import (
     ExpressionWrapper,
     F,
@@ -78,6 +79,7 @@ from governance.models import (
     PlanningFoundationRevision,
     PlanningFoundationState,
     PlanningGate,
+    PlanningImprovement,
     PlanningMonitoringPeriod,
     PlanningMonitoringState,
     PlanningNeed,
@@ -1170,6 +1172,63 @@ def _workflow_task_candidates(
             url=reverse("management:planning-value-detail", args=["needs", item.pk]),
             group="execute",
             urgency=1,
+        )
+
+    # A done correction or improvement waits on an independent cycle monitor (verify_improvement).
+    from governance.services.planning import ensure_cycle_monitor
+    from work.models import TaskStatus
+
+    improvements = (
+        PlanningImprovement.objects.filter(
+            Q(review__period__plan_revision__plan__cycle__owner=user)
+            | Q(
+                review__period__plan_revision__plan__cycle__team_memberships__user=user,
+                review__period__plan_revision__plan__cycle__team_memberships__active=True,
+            ),
+            completed_at__isnull=True,
+            task__status=TaskStatus.DONE,
+            review__period__state=PlanningMonitoringState.APPROVED,
+        )
+        .exclude(owner=user)
+        .select_related("review__action", "review__period__plan_revision__plan__cycle")
+        .distinct()
+    )
+    if selected_unit is not None:
+        improvements = improvements.filter(
+            Q(review__period__plan_revision__plan__cycle__scope="INSTITUTIONAL")
+            | Q(
+                review__period__plan_revision__plan__cycle__covered_units__in=resolve_unit_scope(
+                    selected_unit
+                ).unit_ids
+            )
+        )
+
+    @cache
+    def can_verify(cycle):
+        try:
+            ensure_cycle_monitor(user, cycle)
+        except PermissionDenied:
+            return False
+        return True
+
+    for item in improvements:
+        period = item.review.period
+        if not can_verify(period.plan_revision.plan.cycle):
+            continue
+        append(
+            source=item,
+            assignment_field="",
+            identity=f"planning-improvement-verify:{item.pk}",
+            domain="planejamento",
+            title=format_lazy(
+                gettext_lazy("Verify the improvement: {value0}"), value0=item.review.action.code
+            ),
+            unit=selected_unit,
+            state=gettext("Awaiting verification"),
+            url=f"{reverse('management:planning-pdca', args=[period.plan_revision_id])}?period={period.pk}",
+            group="review",
+            urgency=1,
+            due_date=item.due_date,
         )
 
     publications = list(

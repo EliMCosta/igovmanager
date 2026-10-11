@@ -1,15 +1,21 @@
 """Planning hand-offs: whoever acts next on a demand, project link, collection or improvement is told."""
 
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Notification, Role
 from governance import models as m
+from governance.services import pdca
 from governance.services import planning_value as value
+from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
+from tests.support.pdca import approve, commitment_case
 from tests.support.planning_value import demand
 
+catalog_factory = compliance_cases.catalog_factory
 planning_case = planning_cases.planning_case
 
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
@@ -82,6 +88,114 @@ def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, clie
     # No collection open in the managed cycle: the form says so instead of an empty picker.
     html = client.get(adopt).content.decode()
     assert f"No needs collection is open. Ask the coordination of cycle {cycle.code}." in html
+
+
+def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):
+    from governance.models import (
+        PlanningFoundationRevision,
+        PlanningFoundationState,
+        PlanningNeedCampaign,
+        PlanningNeedCampaignState,
+        PlanningTeamMember,
+    )
+    from tests.support.planning import _cycle
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    contributor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="EARLY-CLOSE")
+    today = timezone.localdate()
+    foundation = PlanningFoundationRevision.objects.create(
+        cycle=cycle,
+        revision=1,
+        state=PlanningFoundationState.DIAGNOSIS_DRAFT,
+        ict_mission="Mission",
+        ict_vision="Vision",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today + timedelta(days=30),
+        created_by=manager,
+    )
+    ends_on = today + timedelta(days=10)
+    PlanningNeedCampaign.objects.create(
+        foundation=foundation,
+        title="Early collection",
+        instructions="Contribute.",
+        starts_on=today,
+        ends_on=ends_on,
+        state=PlanningNeedCampaignState.OPEN,
+        created_by=manager,
+    )
+    PlanningTeamMember.objects.bulk_create(
+        [PlanningTeamMember(cycle=cycle, user=contributor, role="COLLABORATOR", unit=unit)]
+    )
+    manager.set_unusable_password()  # A password-bearing superuser is sent to set up MFA first.
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    needs = (
+        reverse("management:planning-cycle-detail", args=[cycle.pk])
+        + f"?tab=needs&foundation={foundation.pk}"
+    )
+
+    assert f"The collection is planned to run until {ends_on:%m/%d/%Y}. Close it now?" in (
+        client.get(needs, follow=True).content.decode()
+    )
+    response = client.post(
+        reverse("management:planning-foundation-action", args=[foundation.pk, "close-campaign"]), follow=True
+    )
+    assert "Needs collection closed. The contributors were notified." in response.content.decode()
+    assert Notification.objects.filter(
+        recipient=contributor, dedup_key__startswith="planning-campaign-close:"
+    ).exists()
+
+
+def test_done_improvement_awaits_a_monitor_review_task_settled_on_verification(
+    planning_case, catalog_factory, client
+):
+    from work.models import TERMINAL_TASK_STATUSES, Task
+    from work.services import transition_task
+
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    planning_cases.add_team_member(revision.plan.cycle, approver)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Insufficient effectiveness",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Fix configuration",
+        updated_by=manager,
+    )
+    improvement = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Fix configuration and test",
+        owner=manager,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    transition_task(actor=manager, task=improvement.task, action="start")
+    transition_task(actor=manager, task=improvement.task, action="done")
+    review_tasks = Task.objects.filter(
+        source_object_id=str(improvement.pk), source_snapshot__model_label="governance.planningimprovement"
+    )
+    assert not review_tasks.exists()  # Verification needs the approved monitoring first.
+
+    # Approval hands the done improvement to the independent monitor (not its owner) at once.
+    period.state = "APPROVED"
+    period.save()
+    review_task = review_tasks.get()
+    assert review_task.assignee_id == approver.pk
+    client.force_login(manager)
+    pdca_url = reverse("management:planning-pdca", args=[revision.pk]) + f"?period={period.pk}"
+    assert "Awaiting verification" in client.get(pdca_url).content.decode()
+
+    pdca.verify_improvement(actor=approver, improvement=improvement, verification="Re-run proved it")
+    review_task.refresh_from_db()
+    assert review_task.status in TERMINAL_TASK_STATUSES
 
 
 def test_project_link_contacts_are_cycle_managers_and_the_project_manager_is_told(

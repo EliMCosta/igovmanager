@@ -175,7 +175,9 @@ def workspace(request, pk):
             or periods.order_by("-period_end").first()
         )
     reviews = (
-        period.management_reviews.filter(action__in=actions).prefetch_related("improvements__owner")
+        period.management_reviews.filter(action__in=actions).prefetch_related(
+            "improvements__owner", "improvements__task"
+        )
         if period
         else []
     )
