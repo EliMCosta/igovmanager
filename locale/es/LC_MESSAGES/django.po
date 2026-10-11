@@ -55103,3 +55103,18 @@ msgstr "Sí; ambas decisiones coinciden"
 
 msgid "Participating processes"
 msgstr "Procesos participantes"
+
+msgid "The project uses Monday to Friday as working days. Register holidays, days off or extra working days to adjust its schedule."
+msgstr "El proyecto considera de lunes a viernes como días laborables. Registre festivos, días libres o días laborables adicionales para ajustar su cronograma."
+
+msgid "View calendar exceptions"
+msgstr "Ver excepciones del calendario"
+
+msgid "Add exception"
+msgstr "Añadir excepción"
+
+msgid "No calendar exceptions."
+msgstr "No hay excepciones del calendario registradas."
+
+msgid "The default working week applies: Monday to Friday. Add an exception only when a date follows a different rule."
+msgstr "Se aplica la semana laboral predeterminada: de lunes a viernes. Añada una excepción solo cuando una fecha siga una regla diferente."
