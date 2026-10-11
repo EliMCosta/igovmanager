@@ -1192,9 +1192,11 @@ def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, gettext("Task status updated."))
-        for warning in getattr(changed, "transition_warnings", []):
-            messages.warning(request, warning)
+        # One message: a success beside warnings reads as if the warnings had blocked it (PLAN2-06).
+        if warnings := getattr(changed, "transition_warnings", []):
+            messages.warning(request, " ".join([gettext("Task status updated, with warnings:"), *warnings]))
+        else:
+            messages.success(request, gettext("Task status updated."))
     return redirect("management:task-detail", pk=task.pk)
 
 

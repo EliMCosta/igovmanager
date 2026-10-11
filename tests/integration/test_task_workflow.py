@@ -440,3 +440,20 @@ def test_unrelated_project_update_preserves_workflow(project_setup, client):
     project.refresh_from_db()
     assert project.task_workflow == changed.task_workflow
     assert project.task_workflow_version == changed.task_workflow_version
+
+
+@pytest.mark.locale("en")
+def test_completing_with_warnings_shows_one_warning_and_no_success(project_setup, client):
+    actor, project = project_setup
+    task = task_for(actor, project, "Checklist pending", due_date=timezone.localdate())
+    task.checklist.create(title="Pending", position=1)
+    client.force_login(actor)
+
+    response = client.post(
+        reverse("management:task-transition", args=[task.pk, "transition"]),
+        {"target_status": "DONE"},
+        follow=True,
+    )
+
+    shown = [(message.level_tag, str(message)) for message in response.context["messages"]]
+    assert shown == [("warning", "Task status updated, with warnings: Complete all items in the checklist.")]

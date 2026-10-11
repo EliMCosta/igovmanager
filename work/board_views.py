@@ -135,7 +135,7 @@ def task_move(request, pk):
         ),
         pk=pk,
     )
-    status = 200
+    status, warnings = 200, []
     try:
         changed = move_task(
             actor=request.user,
@@ -145,7 +145,11 @@ def task_move(request, pk):
             target_status=request.POST.get("target_status") or None,
             justification=request.POST.get("justification", ""),
         )
-        message = " ".join([gettext("Task status updated."), *getattr(changed, "transition_warnings", [])])
+        warnings = getattr(changed, "transition_warnings", [])
+        updated = (
+            gettext("Task status updated, with warnings:") if warnings else gettext("Task status updated.")
+        )
+        message = " ".join([updated, *warnings])
     except ValidationError as exc:
         status = 409 if isinstance(exc, ProjectConflict) else 400
         message = " ".join(exc.messages)
@@ -153,7 +157,9 @@ def task_move(request, pk):
         status, message = 403, gettext("You're not allowed to move.")
     if request.headers.get("X-Board-Request") == "1":
         return JsonResponse({"message": message}, status=status)
-    (messages.success if status == 200 else messages.error)(request, message)
+    (messages.error if status != 200 else messages.warning if warnings else messages.success)(
+        request, message
+    )
     query = request.GET.copy()
     query["view"] = "kanban"
     return redirect(f"{reverse('management:task-list')}?{query.urlencode()}")
