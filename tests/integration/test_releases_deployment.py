@@ -11,6 +11,7 @@ from governance.models import ChangeAssessment, ReferenceValue
 from governance.release_models import (
     DeploymentState,
     DeploymentTarget,
+    ItemVersion,
     Release,
     ReleaseEvent,
     ReleaseItem,
@@ -304,6 +305,18 @@ def test_production_requires_change_and_prior_homologation(release_setup):
     assert not report["ready"]
     assert any("approved change" in msg for msg in report["blockers"])
     assert any("Previous approval" in msg for msg in report["blockers"])
+
+
+def test_unapproved_version_blocker_links_it_and_names_who_approves(release_setup):
+    from django.urls import reverse
+
+    s = release_setup
+    version = stage_versions(s["stage"])[0]
+    ItemVersion.objects.filter(pk=version.pk).update(state=ItemVersion.State.DRAFT)
+    report = readiness(s["stage"], viewer=s["actor"])
+    issue = next(msg for msg in report["blockers"] if "awaiting approval" in msg)
+    assert str(version) in issue and ("Ask:" in issue or "No one can approve" in issue)
+    assert issue.url == reverse("management:release-record", args=["versions", version.pk])
 
 
 def _conflicting_stage(s, code="R2", title="Conflicting stage"):

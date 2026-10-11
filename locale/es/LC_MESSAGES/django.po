@@ -55908,3 +55908,10 @@ msgstr "Esta tarea sigue a las personas designadas en el contrato: cambie el ges
 msgctxt "audit action"
 msgid "Solution choice inherited unchanged from the previous version"
 msgstr "Elección de la solución heredada sin cambios de la versión anterior"
+
+#, python-format
+msgid "Version %(version)s is awaiting approval, so the stage cannot proceed. %(ask)s"
+msgstr "La versión %(version)s espera aprobación, por lo que la etapa no puede avanzar. %(ask)s"
+
+msgid "No one can approve it yet."
+msgstr "Nadie puede aprobarla todavía."

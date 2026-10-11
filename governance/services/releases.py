@@ -536,13 +536,32 @@ def release_snapshot(release):
     )
 
 
-def version_readiness(versions, *, on_date, actor=None):
+def _unapproved_version_issue(version, viewer):
+    """Why the stage waits on this version, who can approve it and where, when it is still in development."""
+    if version.state != ItemVersion.State.DRAFT:
+        return gettext("All versions of the stage must be ready.")
+    from core.forms import person_label
+    from core.people import people
+
+    names = [person_label(user) for user in people(version_approvers(version))]
+    ask = gettext("Ask: %(names)s.") % {"names": ", ".join(names)} if names else ""
+    url = None
+    if viewer and visible_versions(viewer).filter(pk=version.pk).exists():
+        url = reverse("management:release-record", args=["versions", version.pk])
+    return Issue(
+        gettext("Version %(version)s is awaiting approval, so the stage cannot proceed. %(ask)s")
+        % {"version": str(version), "ask": ask or gettext("No one can approve it yet.")},
+        url=url,
+    )
+
+
+def version_readiness(versions, *, on_date, actor=None, viewer=None):
     errors = []
     for version in versions:
         if actor:
             require_version(actor, version)
         if version.state != ItemVersion.State.READY:
-            errors.append(gettext("All versions of the stage must be ready."))
+            errors.append(_unapproved_version_issue(version, viewer or actor))
         if version.guiding_revision_id:
             revision = version.guiding_revision
             if (
@@ -567,7 +586,9 @@ def window(start, end):
 
 def readiness(stage, *, execution=False, actor=None, viewer=None):
     versions = stage_versions(stage)
-    errors = version_readiness(versions, on_date=timezone.localdate(stage.planned_start), actor=actor)
+    errors = version_readiness(
+        versions, on_date=timezone.localdate(stage.planned_start), actor=actor, viewer=viewer
+    )
     if execution:
         from .artifacts import check_artifact
 
