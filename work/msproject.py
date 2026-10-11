@@ -10,7 +10,7 @@ from defusedxml.common import DefusedXmlException
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
@@ -65,7 +65,7 @@ def export_project(*, actor, project) -> bytes:
     SubElement(root, "CalendarUID").text = "1"
     calendars = SubElement(SubElement(root, "Calendars"), "Calendar")
     SubElement(calendars, "UID").text = "1"
-    SubElement(calendars, "Name").text = gettext("Standard")
+    SubElement(calendars, "Name").text = pgettext("calendar", "Standard")
     SubElement(calendars, "IsBaseCalendar").text = "1"
     exceptions = SubElement(calendars, "Exceptions")
     for day in project.calendar_exceptions.all():

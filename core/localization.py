@@ -21,7 +21,7 @@ from django.utils.functional import Promise, lazy
 
 # ponytail: private Django helper behind format_lazy, needed to recognise its recipes; a test pins it.
 from django.utils.text import _format_lazy
-from django.utils.translation import gettext, ngettext, npgettext, pgettext
+from django.utils.translation import gettext, ngettext, npgettext, pgettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 
 _active_profile = ContextVar("organization_locale", default=None)
@@ -234,7 +234,7 @@ def display_value(field, value):
 
 
 BUILTIN_REFERENCE_LABELS = {
-    ("CHANGE_TYPE", "STANDARD"): ("Padrão", _("Standard")),
+    ("CHANGE_TYPE", "STANDARD"): ("Padrão", pgettext_lazy("change class", "Standard")),
     ("CHANGE_TYPE", "NORMAL"): ("Normal", _("Normal")),
     ("CHANGE_TYPE", "EMERGENCY"): ("Emergencial", _("Emergency")),
     ("CONTINUITY_STRATEGY", "REDUNDANCY"): ("Redundância", _("Redundancy")),

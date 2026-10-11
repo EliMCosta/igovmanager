@@ -54995,3 +54995,61 @@ msgstr "Reforçar empenho · {value0}"
 
 msgid "See all"
 msgstr "Ver todas"
+
+msgctxt "change class"
+msgid "Standard"
+msgstr "Padrão"
+
+msgctxt "calendar"
+msgid "Standard"
+msgstr "Padrão"
+
+msgid "The type of change must match the operational classification."
+msgstr "O tipo de mudança deve corresponder à classificação operacional."
+
+msgid "Include the rollback plan and how it was checked."
+msgstr "Inclua o plano de retorno e como ele foi verificado."
+
+msgid "The window has not started yet; record the result after the planned start."
+msgstr "A janela ainda não começou; registre o resultado depois do início previsto."
+
+msgid "Leave blank to use the operational classification."
+msgstr "Deixe em branco para usar a classificação operacional."
+
+#, python-brace-format
+msgid "Required for a standard change. Policies are kept in {link}."
+msgstr "Obrigatória para mudança padrão. As políticas ficam em {link}."
+
+msgid "Service management › Change policies"
+msgstr "Gestão de serviços › Políticas de mudança"
+
+msgid "No approved policy is available yet; a policy needs independent approval."
+msgstr "Ainda não há política aprovada disponível; a política precisa de aprovação independente."
+
+msgid "Change saved. Submit it for decision when it is ready."
+msgstr "Mudança salva. Envie para decisão quando estiver pronta."
+
+msgid "Impact and risk calculated; the change was sent for decision."
+msgstr "Impacto e risco calculados; a mudança foi enviada para decisão."
+
+msgid "Submit for decision"
+msgstr "Enviar para decisão"
+
+msgid "Withdraw change"
+msgstr "Desistir da mudança"
+
+msgid "Duplicate as new draft"
+msgstr "Duplicar como novo rascunho"
+
+msgid "What changes"
+msgstr "O que muda"
+
+msgid "Affected items"
+msgstr "Itens afetados"
+
+msgid "New change"
+msgstr "Nova mudança"
+
+msgctxt "process reference"
+msgid "A completed or failed result is recorded only after the planned start. Draft or returned changes can be withdrawn; a rejected change can be copied into a new draft."
+msgstr "O resultado concluído ou com falha só é registrado depois do início previsto. Mudanças em rascunho ou devolvidas podem ser retiradas; uma mudança rejeitada pode ser copiada para um novo rascunho."

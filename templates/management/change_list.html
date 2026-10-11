@@ -6,7 +6,7 @@
     <p class="page-header-description">{% translate "Record the GLPI reference and preserve the impact analysis used in the decision." %}</p>
   </div>
   <div class="page-header-actions">
-    {% if 'governance.changes.create' in capabilities %}{% module_link "management:change-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}{% endscope_link %}">{% translate "New evaluation" %}</a>{% endmodule_link %}{% endif %}
+    {% if 'governance.changes.create' in capabilities %}{% module_link "management:change-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}{% endscope_link %}">{% translate "New change" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -16,7 +16,7 @@
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-change-list-heading">
     <thead>
       <tr>
-        {% sort_header "reference" "GLPI" %}
+        {% sort_header "reference" _("Reference") %}
         <th>{% translate "Change" %}</th>
         <th>{% translate "Type" %}</th>
         {% sort_header "window" _("Window") "ui-cell-numeric" %}
@@ -48,7 +48,7 @@
       {% empty %}
       <tr>
         <td colspan="9">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No changes assessed.") filtered=True variant="compact" %}{% else %}{% if 'governance.changes.create' in capabilities %}{% url 'management:change-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No changes assessed.") variant="compact" action_url=create_url action_label=_("New evaluation") %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No changes assessed.") filtered=True variant="compact" %}{% else %}{% if 'governance.changes.create' in capabilities %}{% url 'management:change-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No changes assessed.") variant="compact" action_url=create_url action_label=_("New change") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

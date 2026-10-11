@@ -2906,10 +2906,14 @@ class ChangeAssessmentForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Implementation"),
-            "fields": ("planned_start", "planned_end", "likelihood", "implementation_notes"),
+            "fields": ("planned_start", "planned_end", "likelihood"),
         },
     )
-    field_presentation = {"external_reference": {"size": "medium"}, "title": {"size": "wide"}}
+    field_presentation = {
+        "external_reference": {"size": "medium", "guidance": "none"},
+        "title": {"size": "wide"},
+        "change_type": {"guidance": "none"},
+    }
     field_descriptions = {
         "planned_end": gettext_lazy("Please provide the date and time for the completion of the change."),
         "planned_start": gettext_lazy("Please provide the date and time for the start of the change."),
@@ -2930,20 +2934,23 @@ class ChangeAssessmentForm(StyledModelForm):
             "decision_by",
             "decision_at",
             "decision_notes",
+            # Recorded when the change is closed, never at creation.
+            "implementation_notes",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "implementation_notes": forms.Textarea(attrs={"rows": 3}),
             "planned_start": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
             "planned_end": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         }
         help_texts = {
             "emergency_reason": gettext_lazy("Required for emergency changes."),
             "review_due": gettext_lazy("Required for emergency changes."),
+            "change_type": gettext_lazy("Leave blank to use the operational classification."),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["change_type"].required = False
         self.fields["planned_start"].input_formats = ["%Y-%m-%dT%H:%M"]
         self.fields["planned_end"].input_formats = ["%Y-%m-%dT%H:%M"]
 

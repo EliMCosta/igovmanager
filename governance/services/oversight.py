@@ -400,6 +400,10 @@ def close_change(change, actor, *, outcome, notes):
     notes = notes.strip()
     if not notes:
         raise ValidationError(gettext("Tell the result or justification of the change."))
+    if outcome in {ChangeStatus.IMPLEMENTED, ChangeStatus.FAILED} and timezone.now() < change.planned_start:
+        raise ValidationError(
+            gettext("The window has not started yet; record the result after the planned start.")
+        )
     if (
         outcome == ChangeStatus.IMPLEMENTED
         and change.release_stages.filter(required=True).exclude(state="ACCEPTED").exists()

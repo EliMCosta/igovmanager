@@ -1,0 +1,5 @@
+{% load i18n %}{% if reason %}
+<div class="ui-alert ui-alert-warning mb-4" role="status">
+  <strong>{% translate "Last return:" %}</strong> {{ reason }}{% if actor %} · {{ actor.get_full_name|default:actor.username }}{% endif %}{% if at %} · {{ at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
+</div>
+{% endif %}

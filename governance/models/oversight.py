@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
 from core.localization import format_date
@@ -485,7 +485,7 @@ class ContractObligation(TimeStampedUUIDModel):
 
 class ChangeStatus(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
-    ASSESSED = "ASSESSED", gettext_lazy("Evaluated")
+    ASSESSED = "ASSESSED", gettext_lazy("Awaiting decision")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     REJECTED = "REJECTED", gettext_lazy("Rejected")
@@ -499,7 +499,7 @@ class ChangeAssessment(TimeStampedUUIDModel):
         max_length=12,
         choices=[
             ("NORMAL", gettext_lazy("Normal")),
-            ("STANDARD", gettext_lazy("Standard")),
+            ("STANDARD", pgettext_lazy("change class", "Standard")),
             ("EMERGENCY", gettext_lazy("Emergency")),
         ],
         default="NORMAL",
@@ -513,7 +513,11 @@ class ChangeAssessment(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Change policy"),
     )
     authorization_snapshot = models.JSONField(default=dict, blank=True, editable=False)
-    precondition_evidence = models.TextField(blank=True, verbose_name=gettext_lazy("Precondition evidence"))
+    precondition_evidence = models.TextField(
+        blank=True,
+        help_text=gettext_lazy("Include the rollback plan and how it was checked."),
+        verbose_name=gettext_lazy("Precondition evidence"),
+    )
     test_evidence = models.TextField(blank=True, verbose_name=gettext_lazy("Test evidence"))
     emergency_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Emergency justification"))
     review_due = models.DateField(
@@ -641,6 +645,18 @@ class ChangeAssessment(TimeStampedUUIDModel):
                 errors["review_due"] = gettext("Emergency changes require a post-change review deadline.")
             if errors:
                 raise ValidationError(errors)
+        classes = {code for code, _label in self._meta.get_field("operational_class").choices}
+        if not self.change_type_id:
+            # The built-in change types mirror the operational classes, so the class can fill the type.
+            self.change_type = ReferenceValue.objects.filter(
+                kind=ReferenceValueKind.CHANGE_TYPE, code=self.operational_class, active=True
+            ).first()
+            if self.change_type is None:
+                raise ValidationError({"change_type": gettext("This field is required.")})
+        elif self.change_type.code in classes and self.change_type.code != self.operational_class:
+            raise ValidationError(
+                {"change_type": gettext("The type of change must match the operational classification.")}
+            )
         _validate_reference(
             self.change_type if self.change_type_id else None, ReferenceValueKind.CHANGE_TYPE, "change_type"
         )
@@ -648,9 +664,7 @@ class ChangeAssessment(TimeStampedUUIDModel):
             raise ValidationError({"planned_end": gettext("The planned end must be after the beginning.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        self.external_reference = (
-            self.external_reference.strip().upper() or f"MUD-{str(self.pk)[:18].upper()}"
-        )
+        self.external_reference = self.external_reference.strip().upper() or f"MUD-{str(self.pk)[:8].upper()}"
         super().save(*args, **kwargs)
 
     @property

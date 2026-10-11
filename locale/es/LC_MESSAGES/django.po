@@ -55377,3 +55377,61 @@ msgstr "Reforzar el compromiso · {value0}"
 
 msgid "See all"
 msgstr "Ver todas"
+
+msgctxt "change class"
+msgid "Standard"
+msgstr "Estándar"
+
+msgctxt "calendar"
+msgid "Standard"
+msgstr "Estándar"
+
+msgid "The type of change must match the operational classification."
+msgstr "El tipo de cambio debe coincidir con la clasificación operativa."
+
+msgid "Include the rollback plan and how it was checked."
+msgstr "Incluya el plan de reversión y cómo se verificó."
+
+msgid "The window has not started yet; record the result after the planned start."
+msgstr "La ventana aún no ha comenzado; registre el resultado después del inicio previsto."
+
+msgid "Leave blank to use the operational classification."
+msgstr "Déjelo en blanco para usar la clasificación operativa."
+
+#, python-brace-format
+msgid "Required for a standard change. Policies are kept in {link}."
+msgstr "Obligatoria para un cambio estándar. Las políticas están en {link}."
+
+msgid "Service management › Change policies"
+msgstr "Gestión de servicios › Políticas de cambio"
+
+msgid "No approved policy is available yet; a policy needs independent approval."
+msgstr "Aún no hay una política aprobada disponible; la política necesita una aprobación independiente."
+
+msgid "Change saved. Submit it for decision when it is ready."
+msgstr "Cambio guardado. Envíelo para decisión cuando esté listo."
+
+msgid "Impact and risk calculated; the change was sent for decision."
+msgstr "Impacto y riesgo calculados; el cambio se envió para decisión."
+
+msgid "Submit for decision"
+msgstr "Enviar para decisión"
+
+msgid "Withdraw change"
+msgstr "Retirar el cambio"
+
+msgid "Duplicate as new draft"
+msgstr "Duplicar como nuevo borrador"
+
+msgid "What changes"
+msgstr "Qué cambia"
+
+msgid "Affected items"
+msgstr "Elementos afectados"
+
+msgid "New change"
+msgstr "Nuevo cambio"
+
+msgctxt "process reference"
+msgid "A completed or failed result is recorded only after the planned start. Draft or returned changes can be withdrawn; a rejected change can be copied into a new draft."
+msgstr "Un resultado completado o fallido solo se registra después del inicio previsto. Los cambios en borrador o devueltos pueden retirarse; un cambio rechazado puede copiarse en un nuevo borrador."

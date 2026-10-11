@@ -7,9 +7,12 @@ from django.db import transaction
 from django.db.models import (
     Q,
 )
+from django.forms.models import model_to_dict
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -200,6 +203,16 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
             initial["target_nodes"] = list(
                 TopologyNode.objects.filter(service_id=source.service_id).values_list("pk", flat=True)
             )
+    elif not change and request.GET.get("copy"):
+        rejected = get_object_or_404(
+            _scoped(ChangeAssessment.objects.all(), request),
+            pk=request.GET["copy"],
+            status=ChangeStatus.REJECTED,
+        )
+        initial = model_to_dict(
+            rejected,
+            fields=[name for name in ChangeAssessmentForm.base_fields if name != "external_reference"],
+        )
     form = ChangeAssessmentForm(request.POST or None, instance=change, initial=initial)
     _limit_form_units(
         form,
@@ -211,6 +224,25 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     from governance.services.service_management import visible
 
     form.fields["policy"].queryset = visible(request.user, ChangePolicy)
+    approved = form.fields["policy"].queryset.filter(
+        approved_by__isnull=False, revoked_at__isnull=True, valid_until__gt=timezone.now()
+    )
+    if change:
+        approved = approved.filter(unit_id=change.unit_id)
+    form.fields["policy"].help_text = format_html(
+        "{} {}",
+        format_html(
+            gettext("Required for a standard change. Policies are kept in {link}."),
+            link=format_html(
+                '<a href="{}">{}</a>',
+                reverse("management:service-management-list", args=["policies"]),
+                gettext("Service management › Change policies"),
+            ),
+        ),
+        ""
+        if approved.exists()
+        else gettext("No approved policy is available yet; a policy needs independent approval."),
+    )
     form.fields["target_nodes"].queryset = scoped_topology_nodes(request.user)
     if request.method == "POST" and form.is_valid():
         try:
@@ -231,7 +263,7 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 elif stage:
                     stage.change = item
                     stage.save()
-            messages.success(request, gettext("Change saved. Assess it to freeze the impact."))
+            messages.success(request, gettext("Change saved. Submit it for decision when it is ready."))
             if stage:
                 return redirect("management:release-record", "releases", stage.release_id)
             return redirect("management:change-detail", pk=item.pk)
@@ -242,6 +274,9 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
+            "return_notice": change
+            and change.status == ChangeStatus.RETURNED
+            and {"reason": change.return_reason, "actor": change.returned_by, "at": change.returned_at},
             "title": gettext_lazy("Change assessment"),
             "cancel_url": (
                 reverse("management:change-detail", args=[change.pk])
@@ -293,10 +328,11 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
-    can_execute = change.status == ChangeStatus.APPROVED and any(
+    may_execute = any(
         has_action_capability(request.user, role, "execute", unit_id=str(change.unit_id))
         for role in CHANGE_WRITE_ROLES
     )
+    can_execute = change.status == ChangeStatus.APPROVED and may_execute
     return render(
         request,
         "management/change_detail.html",
@@ -304,6 +340,10 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
             "change": change,
             "workflow": workflow,
             "can_execute": can_execute,
+            "can_withdraw": may_execute and change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED},
+            "can_duplicate": change.status == ChangeStatus.REJECTED
+            and has_action_capability(request.user, CapabilityCode.CHANGES_MANAGE, "create"),
+            "window_pending": timezone.now() < change.planned_start,
             # Closing as completed runs the planning gate on the change's activity.
             "planning_gate": planning_gate(change, request.user) if can_execute else None,
         },
@@ -334,7 +374,7 @@ def change_assess(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={request.user.pk, change.requester_id, change.owner_id},
         )
         assess_change(change, request.user, reviewer)
-        messages.success(request, gettext("Impact captured in snapshot and calculated risk."))
+        messages.success(request, gettext("Impact and risk calculated; the change was sent for decision."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:change-detail", pk=pk)
@@ -418,7 +458,8 @@ def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     }
     if outcome not in states:
         raise Http404
-    change = get_object_or_404(ChangeAssessment, pk=pk, status=ChangeStatus.APPROVED)
+    # Withdrawing a draft or returned change is a cancellation; close_change checks the state.
+    change = get_object_or_404(ChangeAssessment, pk=pk)
     _check_action_unit(
         request.user,
         change.unit_id,
