@@ -295,9 +295,18 @@ def inventory_summary(foundation, user):
         .select_related("unit")
         .prefetch_related("scores__criterion")
     )
+    # A bare state ("Accepted 2") does not say what is counted: name the needs (PLAN2-04).
+    labels = {
+        PlanningNeedState.SUBMITTED: gettext("Needs submitted"),
+        PlanningNeedState.RETURNED: gettext("Needs returned"),
+        PlanningNeedState.ACCEPTED: gettext("Needs accepted"),
+        PlanningNeedState.MERGED: gettext("Needs merged"),
+        PlanningNeedState.REJECTED: gettext("Needs rejected"),
+    }
     counts = {}
     for need in needs:
-        counts[need.get_state_display()] = counts.get(need.get_state_display(), 0) + 1
+        label = labels.get(need.state, need.get_state_display())
+        counts[label] = counts.get(label, 0) + 1
     accepted = domain.ranked_needs(need for need in needs if need.state == PlanningNeedState.ACCEPTED)
     return (
         [(label, count) for label, count in counts.items()],

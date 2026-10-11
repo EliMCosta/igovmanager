@@ -455,11 +455,13 @@ def require_actions(actions, *, on_date=None, missing_message=None):
     for action in actions:
         if action_authorized(action, on_date=on_date):
             return action
+    # A revision's action and the one it revised are the same commitment: explain the latest only.
+    revised = {action.predecessor_action_id for action in actions}
+    reasons = [
+        authorization_reason(action, on_date=on_date) for action in actions if action.pk not in revised
+    ]
     raise ValidationError(
-        [
-            ValidationError(authorization_reason(action, on_date=on_date), code="planning_coverage")
-            for action in actions
-        ]
+        [ValidationError(reason, code="planning_coverage") for reason in dict.fromkeys(reasons)]
     )
 
 

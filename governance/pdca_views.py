@@ -11,6 +11,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease, SCFControl, SCFDomain
@@ -234,8 +235,10 @@ def workspace(request, pk):
             "authorizations": m.PlanningExecutionAuthorization.objects.filter(
                 action__in=actions
             ).select_related("action", "requested_by", "recorded_by"),
-            "previous_improvements": pdca.management_payload(revision, restricted=restricted)[
-                "previous_improvements"
+            # The payload is JSON-ready: its due dates are ISO strings the date filter cannot format.
+            "previous_improvements": [
+                {**item, "improvement__due_date": parse_date(item["improvement__due_date"] or "")}
+                for item in pdca.management_payload(revision, restricted=restricted)["previous_improvements"]
             ],
             "can_manage": can_manage,
             "can_monitor": can_monitor,

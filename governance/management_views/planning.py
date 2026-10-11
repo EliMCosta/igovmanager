@@ -1714,6 +1714,21 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
 
         summary["facts"], summary["needs"] = inventory_summary(foundation, request.user)
         summary["needs_title"] = gettext("Accepted needs by position")
+    else:
+        from core.forms import person_label
+
+        # The work plan's key facts beside the link, so the decider sees what is approved (PLAN2-04).
+        field = PlanningFoundationRevision._meta.get_field
+        team = foundation.cycle.team_memberships.filter(active=True).select_related("user")
+        summary["facts"] = [
+            (field("work_start").verbose_name, localized_date(foundation.work_start)),
+            (field("work_end").verbose_name, localized_date(foundation.work_end)),
+            (gettext("Planning team"), ", ".join(person_label(member.user) for member in team)),
+            *(
+                (model._meta.verbose_name_plural, str(model.objects.filter(foundation=foundation).count()))
+                for model in (PlanningReferenceDocument, PlanningPrinciple, PlanningStakeholder)
+            ),
+        ]
     form = PlanningDecisionForm(
         request.POST or None, request.FILES or None, external=foundation.cycle.external_decisions
     )

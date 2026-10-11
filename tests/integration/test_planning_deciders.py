@@ -70,12 +70,15 @@ def test_inventory_deliberation_shows_the_needs_and_returns_to_its_version(plann
 
     html = response.content.decode()
     assert "Accepted needs by position" in html
+    assert ("Needs accepted", 1) in response.context["decision_summary"]["facts"]
     assert f"{need} · {need.unit.code} · score {need.weighted_score} · position 1" in html
     assert f"foundation={foundation.pk}" in response.context["cancel_url"]
-    work = client.get(
-        reverse("management:planning-foundation-decide", args=[foundation.pk, "work"])
-    ).content.decode()
+    work_response = client.get(reverse("management:planning-foundation-decide", args=[foundation.pk, "work"]))
+    work = work_response.content.decode()
     assert "What you are approving" in work and "('facts'" not in work and "<lazy" not in work
+    facts = dict(work_response.context["decision_summary"]["facts"])
+    assert facts["Start of work plan"] and facts["Planning team"]
+    assert "Planning principles" in work
 
 
 def test_improvement_proposal_decision_shows_the_proposal(planning_case, client):
@@ -308,3 +311,33 @@ def test_breadcrumb_keeps_a_same_label_parent_that_links_elsewhere(planning_case
 
     assert [str(item["label"]) for item in linked] == [cycle.code, cycle.code]
     assert [str(item["label"]) for item in unlinked] == [cycle.code]
+
+
+def test_pending_improvement_inherited_by_the_revision_shows_its_deadline(planning_case, client):
+    from django.utils.formats import date_format
+
+    manager, _, _, _, _, successor = _revised(planning_case)
+    improvement = m.PlanningImprovementProposal.objects.get(plan_revision=successor).improvement
+
+    client.force_login(manager)
+    html = client.get(reverse("management:planning-pdca", args=[successor.pk])).content.decode()
+
+    assert improvement.due_date
+    assert f"· deadline {date_format(improvement.due_date, 'SHORT_DATE_FORMAT')}" in html
+
+
+def test_a_revised_action_and_its_predecessor_explain_the_gate_once(planning_case):
+    from django.core.exceptions import ValidationError
+
+    from governance.services.pdca import require_actions
+
+    _, _, _, _, action, successor = _revised(planning_case)
+    clone = m.PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
+
+    with pytest.raises(ValidationError) as refused:
+        require_actions(
+            m.PlanningAction.objects.filter(pk__in=[action.pk, clone.pk]),
+            on_date=action.planned_start - timedelta(days=1),
+        )
+
+    assert len(refused.value.messages) == 1 and clone.code in refused.value.messages[0]

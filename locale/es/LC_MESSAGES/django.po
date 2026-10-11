@@ -55883,3 +55883,21 @@ msgstr "Última aprobación"
 #, python-format
 msgid "The cycle coordination links projects, activities and routines to this action. Ask: %(names)s."
 msgstr "La coordinación del ciclo vincula proyectos, actividades y rutinas a esta acción. Pida a: %(names)s."
+
+msgid "Needs submitted"
+msgstr "Necesidades enviadas"
+
+msgid "Needs returned"
+msgstr "Necesidades devueltas"
+
+msgid "Needs accepted"
+msgstr "Necesidades aceptadas"
+
+msgid "Needs merged"
+msgstr "Necesidades fusionadas"
+
+msgid "Needs rejected"
+msgstr "Necesidades rechazadas"
+
+msgid "Task status updated, with warnings:"
+msgstr "Estado de la tarea actualizado, con avisos:"
