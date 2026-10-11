@@ -197,6 +197,15 @@ PLANNING_GATE_TITLES = {
     "governance.changeassessment": gettext_lazy(
         "No IT plan coverage for this change: it cannot be completed until then."
     ),
+    "governance.release": gettext_lazy(
+        "No IT plan coverage for this release: its stages cannot run until then."
+    ),
+}
+# The gate runs when a change is completed, not started: say so where the task wording says "starting".
+PLANNING_GATE_LINK_WORDING = {
+    "governance.changeassessment": gettext_lazy(
+        "Link this change's activity or its routine to an authorized plan action before completing it."
+    ),
 }
 
 
@@ -234,10 +243,18 @@ def planning_gate(record, actor):
                         url = reverse("management:planning-action-projects", args=[action.pk])
                     raise
     except ValidationError as exc:
+        starting = gettext("Link this activity or its routine to an authorized plan action before starting.")
         return {
             "title": PLANNING_GATE_TITLES[label],
             "issues": [
-                error.message if isinstance(error.message, Issue) else Issue(error.message, url=url)
+                error.message
+                if isinstance(error.message, Issue)
+                else Issue(
+                    PLANNING_GATE_LINK_WORDING.get(label, error.message)
+                    if error.message == starting
+                    else error.message,
+                    url=url,
+                )
                 for error in exc.error_list
             ],
             "contacts": planning_contacts(actor, {record.unit_id}),

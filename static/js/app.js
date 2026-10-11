@@ -720,6 +720,22 @@
     updateCredentials();
   });
 
+  // A checkbox that makes other fields irrelevant hides them (a manual executor has no endpoint or secret).
+  document.querySelectorAll("[data-hides-fields]").forEach((box) => {
+    const names = box.dataset.hidesFields.split(" ");
+    const update = () => {
+      box.form?.querySelectorAll("[data-field-name]").forEach((wrapper) => {
+        if (!names.includes(wrapper.dataset.fieldName)) return;
+        wrapper.hidden = box.checked;
+        wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
+          input.disabled = box.checked;
+        });
+      });
+    };
+    box.addEventListener("change", update);
+    update();
+  });
+
   // Toast notifications. Server responses can trigger one via the HTMX
   // header HX-Trigger: {"govticToast": {"message": "…", "tone": "success"}}
   // and client code can call window.govticToast(message, tone).

@@ -868,6 +868,10 @@ def test_manual_stage_confirmation_form_records_the_performer(release_setup, cli
     s["stage"].refresh_from_db()
     assert (s["stage"].state, s["stage"].actual_end) == ("DEPLOYED", performed_at)
     assert s["stage"].executions.get().result["performed"]["by"] == "Ops team"
+    # The record names each item and its result, not its internal key and status code.
+    response = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
+    labels = {item["label"] for item in response.context["executions"][0].display_items}
+    assert labels == {str(s["new"]), str(s["service"])}
 
 
 def test_only_the_owner_who_may_approve_sees_approve_and_others_read_who(release_setup, user_factory, client):
@@ -973,3 +977,68 @@ def test_window_conflict_refusal_links_the_change_and_states_its_window(release_
     [message] = [str(m) for m in response.context["messages"]]
     assert reverse("management:change-detail", args=[change.pk]) in message
     assert format_date(change.planned_start) in message
+
+
+def test_stage_readiness_shows_the_planning_gate_execution_will_run(release_setup, client):
+    from django.urls import reverse
+
+    from work.release_services import reconcile_release_tasks
+
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    reconcile_release_tasks()  # the release's coordination task, not linked to a plan action
+    client.force_login(s["actor"])
+    response = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
+    gate = response.context["planning_gate"]
+    assert gate and not response.context["readiness"]["ready"]
+    assert 'disabled aria-describedby="planning-gate"' in response.content.decode()
+    with pytest.raises(ValidationError) as refused:
+        start_execution(actor=s["actor"], stage=s["stage"])
+    assert refused.value.messages == [str(issue) for issue in gate["issues"]]
+
+
+def test_change_gate_asks_to_link_before_completing(release_setup, unit):
+    from django.utils.translation import gettext
+
+    from tests.support.releases import make_change
+    from work.project_configuration import planning_gate
+    from work.reconciliation import reconcile_responsibilities
+
+    s = release_setup
+    change = make_change(s, unit)
+    ChangeAssessment.objects.filter(pk=change.pk).update(status="APPROVED")
+    reconcile_responsibilities({s["actor"].pk})
+    [issue] = planning_gate(change, s["actor"])["issues"]
+    assert issue.startswith(
+        gettext(
+            "Link this change's activity or its routine to an authorized plan action before completing it."
+        )
+    )
+
+
+def test_release_pages_show_stored_texts_and_values_for_people(release_setup, user_factory, unit, client):
+    from django.urls import reverse
+    from django.utils.translation import gettext
+
+    from governance.models import Criticality
+    from tests.support.releases import make_change
+
+    s = release_setup
+    event(s["release"], None, "BLOCKED", "Window expired; replan the step.", s["stage"])
+    client.force_login(s["actor"])
+    response = client.get(reverse("management:release-record", args=["releases", s["release"].pk]))
+    assert response.context["events"][0].notes == gettext("Window expired; replan the step.")
+    change = make_change(s, unit)
+    ChangeAssessment.objects.filter(pk=change.pk).update(
+        impact_snapshot={
+            "services": [{"id": "1", "label": "Portal", "criticality": "CRITICAL"}],
+            "processes": [],
+        }
+    )
+    html = client.get(reverse("management:change-detail", args=[change.pk])).content.decode()
+    assert f"{gettext('Criticality:')} {Criticality.CRITICAL.label}" in html
+    client.force_login(user_factory(role="ADMIN"))
+    response = client.get(reverse("management:release-record", args=["executors", s["executor"].pk]))
+    assert (gettext("Unit"), str(unit)) in response.context["fields"]
+    form = client.get(reverse("management:release-create", args=["executors"])).content.decode()
+    assert 'data-hides-fields="endpoint secret"' in form

@@ -55828,3 +55828,15 @@ msgstr "Aprobar el lanzamiento"
 
 msgid "The owner approves and closes the release: choose someone allowed to approve and run releases in the unit."
 msgstr "El responsable aprueba y cierra el lanzamiento: elija a alguien con permiso para aprobar y ejecutar lanzamientos en la unidad."
+
+msgid "No IT plan coverage for this release: its stages cannot run until then."
+msgstr "Sin cobertura en el plan de TI para este lanzamiento: sus etapas no pueden ejecutarse hasta entonces."
+
+msgid "Link this change's activity or its routine to an authorized plan action before completing it."
+msgstr "Vincule la actividad de este cambio o su rutina a una acción autorizada del plan antes de concluirlo."
+
+msgid "Functional acceptance"
+msgstr "Aceptación funcional"
+
+msgid "Required for automatic delivery. Without an endpoint, check “Manual execution”: people deploy outside the system and confirm the result here."
+msgstr "Obligatorio para la entrega automática. Sin endpoint, marque “Ejecución manual”: las personas implantan fuera del sistema y confirman el resultado aquí."

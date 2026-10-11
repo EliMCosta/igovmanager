@@ -243,6 +243,13 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
                 _limit_form_units(form, actor, capability, action=action)
         if isinstance(field, forms.DateTimeField):
             field.widget = forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
+        if model is ReleaseExecutor and name == "manual":
+            field.widget.attrs["data-hides-fields"] = "endpoint secret"
+        if model is ReleaseExecutor and name == "endpoint":
+            field.help_text = gettext(
+                "Required for automatic delivery. Without an endpoint, check “Manual execution”: people "
+                "deploy outside the system and confirm the result here."
+            )
         if model is Release and name == "owner":
             field.help_text = gettext(
                 "The owner approves and closes the release: choose someone allowed to approve and run "
@@ -550,6 +557,12 @@ def version_edit(request, pk=None):
     )
 
 
+def _stored_text(text):
+    """Blockers the worker stored in the source language, shown in the reader's (msgids are English)."""
+    # ponytail: translates whole stored messages only; an interpolated one stays as stored.
+    return "; ".join(gettext(part) if part.strip() else part for part in (text or "").split("; "))
+
+
 def release_next_action(user, release):
     """Who approves the draft release: its owner, holding approval and execution (approve_release)."""
     from core.forms import person_label
@@ -672,7 +685,9 @@ def record_detail(request, kind="releases", pk=None):
                         "create": "",
                     }
                 )
-        context["events"] = obj.events.select_related("actor", "stage")[:100]
+        context["events"] = list(obj.events.select_related("actor", "stage")[:100])
+        for row in context["events"]:
+            row.notes = _stored_text(row.notes)
         if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
             actions.append(("cancel", gettext("Cancel release"), True))
         if obj.state == "DRAFT":
@@ -692,6 +707,13 @@ def record_detail(request, kind="releases", pk=None):
     elif kind == "stages":
         context["manual_execution"] = obj.executor.manual
         context["readiness"] = services.readiness(obj, actor=request.user, viewer=request.user)
+        if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state not in {"COMPLETED", "CANCELLED"}:
+            from work.project_configuration import planning_gate
+
+            # Running the stage passes the release's planning gate (require_source_execution): show it now.
+            context["planning_gate"] = planning_gate(obj.release, request.user)
+            if context["planning_gate"]:
+                context["readiness"]["ready"] = False
         context["graph"] = services.version_graph(actor=request.user, stage=obj)
         groups.append(
             {
@@ -703,7 +725,29 @@ def record_detail(request, kind="releases", pk=None):
                 "create": create_url("stage-items", "stage", obj.release.state == "DRAFT"),
             }
         )
-        context["executions"] = api.scoped(request.user, ReleaseExecution).filter(stage=obj)
+        executions = list(api.scoped(request.user, ReleaseExecution).filter(stage=obj))
+        results = [(execution, execution.result.get("items", [])) for execution in executions]
+        names = {
+            str(version.pk): str(version)
+            for version in api.scoped(request.user, ItemVersion).filter(
+                pk__in=[
+                    item["version_id"] for _, items in results for item in items if item.get("version_id")
+                ]
+            )
+        }
+        states = dict(ReleaseExecution.State.choices)
+        for execution, items in results:
+            execution.error = _stored_text(execution.error)
+            # Name each item and its result for people, not by its internal key and status code.
+            execution.display_items = [
+                {
+                    "label": names.get(str(item.get("version_id")), gettext("No log access")),
+                    "status": states.get(item.get("status"), item.get("status")),
+                    "evidence": item.get("evidence", ""),
+                }
+                for item in items
+            ]
+        context["executions"] = executions
         if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state in {"APPROVED", "RUNNING"}:
             actions.append(("execute", gettext("Run in window"), False))
         if obj.state == "DEPLOYED":
@@ -873,6 +917,7 @@ def record_detail(request, kind="releases", pk=None):
         "contribution": gettext("Project contribution"),
         "created_by": gettext("Created by"),
         "legacy_label": gettext("Legacy label"),
+        "functional_accepted_at": gettext("Functional acceptance"),
     }
     fields = []
     for field in obj._meta.fields:
@@ -885,7 +930,11 @@ def record_detail(request, kind="releases", pk=None):
         }:
             continue
         value = getattr(obj, field.name)
-        if field.is_relation and value:
+        if field.name == "unit" and value:
+            value = str(value)  # whoever reads the record may read the name of the unit that owns it
+        elif field.name == "blocker":
+            value = _stored_text(value)
+        elif field.is_relation and value:
             value = (
                 str(value)
                 if api.scoped(request.user, field.related_model).filter(pk=value.pk).exists()

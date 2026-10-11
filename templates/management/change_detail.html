@@ -131,7 +131,7 @@
         <h2>{% translate "Impacted processes" %}</h2>
         {% for item in change.impact_snapshot.processes %}
         <div class="person-row">
-          <strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality }}</span>
+          <strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality|snapshot_label:"Criticality" }}</span>
         </div>
         {% empty %}
         <p>{% translate "No process achieved." %}</p>
@@ -143,7 +143,7 @@
         <h2>{% translate "Impacted services" %}</h2>
         {% for item in change.impact_snapshot.services %}
         <div class="person-row">
-          <strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality }}</span>
+          <strong>{{ item.label }}</strong><span>{% translate "Criticality:" %} {{ item.criticality|snapshot_label:"Criticality" }}</span>
         </div>
         {% empty %}
         <p>{% translate "No business service achieved." %}</p>

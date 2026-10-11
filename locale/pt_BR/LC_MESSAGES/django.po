@@ -55522,3 +55522,15 @@ msgstr "Aprovar a implantação"
 
 msgid "The owner approves and closes the release: choose someone allowed to approve and run releases in the unit."
 msgstr "O responsável aprova e encerra a implantação: escolha alguém com permissão para aprovar e executar implantações na unidade."
+
+msgid "No IT plan coverage for this release: its stages cannot run until then."
+msgstr "Sem cobertura no plano de TI para esta implantação: suas etapas não podem ser executadas até lá."
+
+msgid "Link this change's activity or its routine to an authorized plan action before completing it."
+msgstr "Vincule a atividade desta mudança ou sua rotina a uma ação autorizada do plano antes de concluí-la."
+
+msgid "Functional acceptance"
+msgstr "Aceite funcional"
+
+msgid "Required for automatic delivery. Without an endpoint, check “Manual execution”: people deploy outside the system and confirm the result here."
+msgstr "Obrigatório para a entrega automática. Sem endpoint, marque “Execução manual”: as pessoas implantam fora do sistema e confirmam o resultado aqui."

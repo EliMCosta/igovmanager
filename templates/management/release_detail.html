@@ -21,9 +21,10 @@
 {% if readiness %}
 <section class="panel mb-4">
   <h2>{% translate "Readiness" %}</h2>
+  {% include "management/_planning_gate.html" %}
   {% if readiness.ready %}
   <p class="text-success">{% translate "Prerequisites met. Execution will revalidate the conditions and window." %}</p>
-  {% else %}
+  {% elif readiness.blockers %}
   <ul>
     {% for error in readiness.blockers %}<li>{{ error }}{% if error.url %} · <a href="{% scope_link %}{{ error.url }}{% endscope_link %}">{% translate "View" %}</a>{% endif %}</li>{% endfor %}
   </ul>
@@ -131,8 +132,8 @@
     <strong>{{ execution.get_action_display }} · {{ execution.get_state_display }}</strong>
     <p>{{ execution.dispatched_at|date:"SHORT_DATETIME_FORMAT" }} · {{ execution.error }}</p>
     {% if execution.result.performed.by %}<p>{% translate "Performed by" %}: {{ execution.result.performed.by }}</p>{% endif %}
-    {% for item in execution.result.items %}
-    <p>{{ item.item_key }}: {{ item.status }} — {{ item.evidence }}</p>
+    {% for item in execution.display_items %}
+    <p>{{ item.label }}: {{ item.status }} — {{ item.evidence }}</p>
     {% endfor %}
   </article>
   {% endfor %}
@@ -142,7 +143,7 @@
 <section class="panel mt-4">
   <h2>{% translate "Decisions and implementation" %}</h2>
   <div class="grid grid-cols-12 gap-4">
-    {% for operation,label,notes in actions %}{% if operation == "cancel" %}<details class="col-span-12 md:col-span-6"><summary>{{ label }}</summary>{% endif %}<form class="{% if operation != 'cancel' %}col-span-12 md:col-span-6{% else %}mt-2{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">{% csrf_token %}{% if notes %}<label class="ui-label" for="notes-{{ operation }}">{{ label }} {% translate "· justification/evidence" %}</label><textarea id="notes-{{ operation }}" class="ui-input mb-2" name="notes" required rows="2"></textarea>{% endif %}{% if operation in manual_confirmations %}<label class="ui-label" for="performed-by-{{ operation }}">{% translate "Performed by" %}</label><input id="performed-by-{{ operation }}" class="ui-input mb-2" name="performed_by" maxlength="200" required><label class="ui-label" for="performed-at-{{ operation }}">{% translate "Performed at" %}</label><input id="performed-at-{{ operation }}" class="ui-input mb-2" type="datetime-local" name="performed_at" required>{% endif %}<button class="ui-button ui-button-secondary">{{ label }}</button></form>{% if operation == "cancel" %}</details>{% endif %}{% endfor %}
+    {% for operation,label,notes in actions %}{% if operation == "cancel" %}<details class="col-span-12 md:col-span-6"><summary>{{ label }}</summary>{% endif %}<form class="{% if operation != 'cancel' %}col-span-12 md:col-span-6{% else %}mt-2{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">{% csrf_token %}{% if notes %}<label class="ui-label" for="notes-{{ operation }}">{{ label }} {% translate "· justification/evidence" %}</label><textarea id="notes-{{ operation }}" class="ui-input mb-2" name="notes" required rows="2"></textarea>{% endif %}{% if operation in manual_confirmations %}<label class="ui-label" for="performed-by-{{ operation }}">{% translate "Performed by" %}</label><input id="performed-by-{{ operation }}" class="ui-input mb-2" name="performed_by" maxlength="200" required><label class="ui-label" for="performed-at-{{ operation }}">{% translate "Performed at" %}</label><input id="performed-at-{{ operation }}" class="ui-input mb-2" type="datetime-local" name="performed_at" required>{% endif %}<button class="ui-button ui-button-secondary"{% if operation == "execute" and planning_gate %} disabled aria-describedby="planning-gate"{% endif %}>{{ label }}</button></form>{% if operation == "cancel" %}</details>{% endif %}{% endfor %}
   </div>
 </section>
 {% endif %}
