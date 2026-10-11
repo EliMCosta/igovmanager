@@ -298,21 +298,13 @@ def inventory_summary(foundation, user):
     counts = {}
     for need in needs:
         counts[need.get_state_display()] = counts.get(need.get_state_display(), 0) + 1
-    accepted = sorted(
-        (need for need in needs if need.state == PlanningNeedState.ACCEPTED),
-        key=lambda need: (need.manual_rank or 10**6, -need.weighted_score, need.code),
-    )
+    accepted = domain.ranked_needs(need for need in needs if need.state == PlanningNeedState.ACCEPTED)
     return (
         [(label, count) for label, count in counts.items()],
         [
             gettext("%(need)s · %(unit)s · score %(score)s · position %(position)s")
-            % {
-                "need": need,
-                "unit": need.unit.code,
-                "score": need.weighted_score,
-                "position": need.manual_rank or "—",
-            }
-            for need in accepted
+            % {"need": need, "unit": need.unit.code, "score": need.weighted_score, "position": position}
+            for position, need in enumerate(accepted, start=1)
         ],
     )
 
@@ -322,9 +314,10 @@ def revision_differences(revision, user):
     previous, cycle = revision.predecessor, revision.plan.cycle
     rows = []
 
-    def compare(model, kind, link, fields):
+    def compare(model, kind, link, fields, own=lambda item: item.pk):
+        """``link`` maps an item to the key its origin has under ``own``."""
         before = (
-            {item.pk: item for item in visible(model.objects.filter(plan_revision=previous), user, cycle)}
+            {own(item): item for item in visible(model.objects.filter(plan_revision=previous), user, cycle)}
             if previous
             else {}
         )
@@ -334,13 +327,13 @@ def revision_differences(revision, user):
             if origin is None:
                 rows.append((pgettext("plan difference", "Added"), kind, str(item)))
                 continue
-            kept.add(origin.pk)
+            kept.add(link(item))
             if any(getattr(item, name) != getattr(origin, name) for name in fields):
                 rows.append((pgettext("plan difference", "Changed"), kind, str(item)))
         rows.extend(
             (pgettext("plan difference", "Removed"), kind, str(item))
-            for pk, item in before.items()
-            if pk not in kept
+            for key, item in before.items()
+            if key not in kept
         )
 
     compare(
@@ -355,18 +348,17 @@ def revision_differences(revision, user):
         lambda item: item.predecessor_id,
         ("title", "description", "analysis_level"),
     )
-    # Envelopes carry no lineage: a unit and fiscal year are the same capacity across revisions.
-    envelopes = {}
-    if previous:
-        envelopes = {
-            (item.unit_id, item.fiscal_year): item.pk
-            for item in m.PlanningResourceEnvelope.objects.filter(plan_revision=previous)
-        }
+
+    def envelope_key(item):
+        # Envelopes carry no lineage: a unit and fiscal year are the same capacity across revisions.
+        return item.unit_id, item.fiscal_year
+
     compare(
         m.PlanningResourceEnvelope,
         gettext("Capacity"),
-        lambda item: envelopes.get((item.unit_id, item.fiscal_year)),
+        envelope_key,
         ("available_budget", "available_person_days", "operating_person_days"),
+        own=envelope_key,
     )
     return rows
 

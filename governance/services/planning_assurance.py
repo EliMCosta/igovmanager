@@ -603,6 +603,16 @@ def plan_issues(revision):
     return list(dict.fromkeys(issues))
 
 
+# Fields a draft may leave blank but the plan submission requires, so forms can say so up front:
+# action_submission_issues checks the monitoring, preliminary analysis and handover texts,
+# planning_solutions.action_issues the execution scope and planning._goal_issues the indicator targets.
+SUBMISSION_FIELDS = {
+    "action": ("execution_scope", "monitoring_method", "handover_requirements"),
+    "strategic action": ("execution_scope", "monitoring_method", "preliminary_analysis"),
+    "goal": ("indicator_commitments",),
+}
+
+
 def action_submission_issues(action):
     """What submitting the plan requires of one action, each linked to where it is fixed."""
     revision = action.plan_revision

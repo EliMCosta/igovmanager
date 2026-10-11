@@ -966,14 +966,7 @@ def diagnosis_payload(
         "sort_order", "code"
     )
     criteria = list(_visible(all_criteria, public=public, restricted=restricted))
-    ranked = sorted(
-        needs,
-        key=lambda item: (
-            item.manual_rank if item.manual_rank is not None else 10**9,
-            -item.weighted_score,
-            item.code,
-        ),
-    )
+    ranked = ranked_needs(needs)
     payload = {
         "previous_plan_results": _narrative(
             foundation.previous_plan_results,
@@ -2159,6 +2152,18 @@ def decide_work_plan(
         foundation, actor, f"PLANNING_WORK_PLAN_{outcome}", metadata={"decision_id": decision.pk}
     )
     return foundation
+
+
+def ranked_needs(needs) -> list:
+    """Accepted needs in inventory order: manual position first, then weighted score, then code."""
+    return sorted(
+        needs,
+        key=lambda item: (
+            item.manual_rank if item.manual_rank is not None else 10**9,
+            -item.weighted_score,
+            item.code,
+        ),
+    )
 
 
 def campaign_open_issue(campaign: PlanningNeedCampaign) -> str:

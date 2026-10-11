@@ -59,6 +59,7 @@ def test_plan_deliberation_lists_differences_from_the_version_in_force(planning_
     assert f"<td>Changed</td><td>Action</td><td>{action.code} — Reworked delivery</td>" in html
     assert f"<td>Changed</td><td>Capacity</td><td>{envelope}</td>" in html
     assert f"revision={successor.pk}" in html
+    assert "('facts'" not in html and "<lazy" not in html
 
 
 def test_inventory_deliberation_shows_the_needs_and_returns_to_its_version(planning_case, client):
@@ -68,8 +69,13 @@ def test_inventory_deliberation_shows_the_needs_and_returns_to_its_version(plann
     response = client.get(reverse("management:planning-foundation-decide", args=[foundation.pk, "inventory"]))
 
     html = response.content.decode()
-    assert "Accepted needs by position" in html and need.code in html
+    assert "Accepted needs by position" in html
+    assert f"{need} · {need.unit.code} · score {need.weighted_score} · position 1" in html
     assert f"foundation={foundation.pk}" in response.context["cancel_url"]
+    work = client.get(
+        reverse("management:planning-foundation-decide", args=[foundation.pk, "work"])
+    ).content.decode()
+    assert "What you are approving" in work and "('facts'" not in work and "<lazy" not in work
 
 
 def test_improvement_proposal_decision_shows_the_proposal(planning_case, client):
@@ -85,6 +91,7 @@ def test_improvement_proposal_decision_shows_the_proposal(planning_case, client)
     assert "What you are deciding" in html
     assert "Automate the intake triage" in html and "Backlog grows every month" in html
     assert response.context["form"].fields["action"].label == "Plan action that addresses the improvement"
+    assert "('facts'" not in html and "<lazy" not in html
 
 
 def test_open_collection_is_disabled_with_its_reason_before_the_work_plan_is_approved(planning_case, client):
@@ -249,3 +256,55 @@ def test_approved_plan_overview_names_late_reports_and_explains_both_revision_pa
     trail = html.split('class="management-breadcrumbs"')[1].split("</nav>")[0]
     assert trail.count(cycle.code) == 1
     assert f"{cycle.code} · " not in html.split('class="page-header-eyebrow">')[1].split("</span>")[0]
+
+
+def test_revision_differences_list_added_and_removed_items_and_a_first_version(planning_case):
+    from governance.services.planning_workspace import revision_differences
+
+    manager, _, _, revision, action, successor = _revised(planning_case)
+    envelope = m.PlanningResourceEnvelope.objects.get(plan_revision=successor)
+    # Moving the envelope to another year removes the old capacity and adds a new one.
+    m.PlanningResourceEnvelope.objects.filter(pk=envelope.pk).update(fiscal_year=envelope.fiscal_year + 1)
+    envelope.refresh_from_db()
+    previous = m.PlanningResourceEnvelope.objects.get(plan_revision=revision)
+
+    rows = revision_differences(successor, manager)
+    first = revision_differences(revision, manager)
+
+    assert ("Added", "Capacity", str(envelope)) in rows
+    assert ("Removed", "Capacity", str(previous)) in rows
+    assert not any(kind == "Action" for _, kind, _ in rows)
+    assert ("Added", "Action", str(action)) in first
+    assert {change for change, _, _ in first} == {"Added"}
+
+
+def test_breadcrumb_keeps_a_same_label_parent_that_links_elsewhere(planning_case):
+    from types import SimpleNamespace
+
+    from governance.templatetags.govtic import management_breadcrumbs
+
+    _, _, cycle, *_ = planning_case
+    parent = {
+        "label": "Cycle",
+        "label_source": "cycle.code",
+        "skip_if_missing": True,
+        "url_name": "management:planning-cycle-detail",
+        "url_arg_sources": ("cycle.pk",),
+    }
+    current = {"label": "Plan", "label_source": "plan.code", "current": True}
+    context = {
+        "management_navigation": {"breadcrumbs": [parent, current]},
+        "cycle": cycle,
+        "plan": SimpleNamespace(code=cycle.code),
+        "request": SimpleNamespace(path="/manage/management/strategy/plans/other/"),
+    }
+
+    linked = management_breadcrumbs(context)["breadcrumbs"]
+    context["management_navigation"]["breadcrumbs"] = [
+        {key: value for key, value in parent.items() if not key.startswith("url")},
+        current,
+    ]
+    unlinked = management_breadcrumbs(context)["breadcrumbs"]
+
+    assert [str(item["label"]) for item in linked] == [cycle.code, cycle.code]
+    assert [str(item["label"]) for item in unlinked] == [cycle.code]

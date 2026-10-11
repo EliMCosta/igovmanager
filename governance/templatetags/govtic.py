@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from django import forms, template
 from django.db import DatabaseError
@@ -290,11 +290,17 @@ def management_breadcrumbs(context):
         availability = getattr(request, "module_availability", None)
         if availability is not None and item.get("url") and not availability.url_enabled(item["url"]):
             item.pop("url")
-        # A context parent named like the crumb after it (a plan sharing its cycle's code) only repeats it.
+        # A context parent named like the crumb after it (a plan sharing its cycle's code) only repeats it
+        # when it links nowhere else: unlinked, or to the same page.
         if (
             breadcrumbs
             and breadcrumbs[-1].pop("_context", False)
             and str(breadcrumbs[-1]["label"]) == str(item["label"])
+            and (
+                "url" not in breadcrumbs[-1]
+                or urlsplit(breadcrumbs[-1]["url"]).path
+                == urlsplit(item.get("url") or (request.path if item.get("current") and request else "")).path
+            )
         ):
             breadcrumbs.pop()
         if skip_if_missing:

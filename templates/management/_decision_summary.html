@@ -7,9 +7,9 @@
     {% for label, value in decision_summary.facts %}<div><dt>{{ label }}</dt><dd class="preline">{{ value|default:"—" }}</dd></div>{% endfor %}
   </dl>
   {% endif %}
-  {% if decision_summary.items %}
-  <h3>{{ decision_summary.items_title }}</h3>
-  <ul>{% for item in decision_summary.items %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% if decision_summary.needs %}
+  <h3>{{ decision_summary.needs_title }}</h3>
+  <ul>{% for item in decision_summary.needs %}<li>{{ item }}</li>{% endfor %}</ul>
   {% endif %}
   {% if decision_summary.changes_title %}
   <h3>{{ decision_summary.changes_title }}</h3>

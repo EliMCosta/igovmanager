@@ -1138,19 +1138,19 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                     execution_unit=solution.unit_id,
                 )
     suggest_content_defaults(form, parent, request.user)
-    if model is PlanningAction:
+    if model in {PlanningAction, PlanningGoal}:
+        from governance.services.planning_assurance import SUBMISSION_FIELDS
+
         _mark_submission_fields(
             form,
-            [
-                "execution_scope",
-                "monitoring_method",
-                "preliminary_analysis"
+            SUBMISSION_FIELDS[
+                "goal"
+                if model is PlanningGoal
+                else "strategic action"
                 if parent.plan.kind == ICTPlanKind.STRATEGIC
-                else "handover_requirements",
+                else "action"
             ],
         )
-    elif model is PlanningGoal:
-        _mark_submission_fields(form, ["indicator_commitments"])
     note = _cover_risk(form, request, parent, item) if model is PlanningAction else ""
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
@@ -1706,8 +1706,8 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
     if gate == "inventory":
         from governance.services.planning_workspace import inventory_summary
 
-        summary["facts"], summary["items"] = inventory_summary(foundation, request.user)
-        summary["items_title"] = gettext("Accepted needs by position")
+        summary["facts"], summary["needs"] = inventory_summary(foundation, request.user)
+        summary["needs_title"] = gettext("Accepted needs by position")
     form = PlanningDecisionForm(
         request.POST or None, request.FILES or None, external=foundation.cycle.external_decisions
     )
