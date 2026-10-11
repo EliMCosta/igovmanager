@@ -108,7 +108,7 @@
       <p class="text-sm text-muted" title="{% translate 'Definition' %} {{ event.definition.catalog_version }}/{{ event.definition.mapping_version }}">{{ event.get_ingestion_display }} · {{ event.source|audit_source }}{% if event.late %} · <span class="ui-badge ui-tone-warning">{% blocktranslate with when=event.recorded_at|date:"SHORT_DATETIME_FORMAT" %}Recorded late, at {{ when }}{% endblocktranslate %}</span>{% endif %}{% if event.superseded %} · <span class="ui-badge ui-tone-secondary">{% translate "Corrected" %}</span>{% endif %}{% if event.corrects_id %} · {% translate "Correction of an earlier record" %}{% endif %}{% if event.decided_on %} · {% translate "Decision dated" %} {{ event.decided_on|localized_date }}{% endif %}
       </p>
       {% if event.original_occurred_at %}
-      <p class="text-sm">{% blocktranslate with when=event.original_occurred_at|date:"SHORT_DATETIME_FORMAT" %}Corrected from {{ when }}{% endblocktranslate %}{% if event.attributes.reason %} · {% translate "Reason" %}: {{ event.attributes.reason }}{% endif %}
+      <p class="text-sm">{% blocktranslate with when=event.original_occurred_at|date:"SHORT_DATETIME_FORMAT" %}Originally recorded at {{ when }}{% endblocktranslate %}{% if event.attributes.reason %} · {% translate "Reason" %}: {{ event.attributes.reason }}{% endif %}
       </p>
       {% endif %}
       {% if event.audit_event %}

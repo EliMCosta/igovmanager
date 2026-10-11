@@ -177,7 +177,7 @@ def test_corrections_and_origins_read_in_words(client, document_case, user_facto
     page = client.get(reverse("management:process-execution-detail", args=[_execution(revision).pk]))
     content = page.content.decode()
     original = date_format(timezone.localtime(started.occurred_at), "SHORT_DATETIME_FORMAT")
-    assert f"Corrected from {original} · Reason: Meeting minutes" in content
+    assert f"Originally recorded at {original} · Reason: Meeting minutes" in content
     assert "Recorded with the operation · System" in content and "SYSTEM" not in content
 
 

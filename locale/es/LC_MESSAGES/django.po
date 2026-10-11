@@ -54587,8 +54587,8 @@ msgstr "Ningún indicador de proceso de la organización está vinculado aquí."
 msgid "Link this workflow to an organizational process and create its indicators to track approved results."
 msgstr "Vincule este flujo a un proceso de la organización y cree sus indicadores para seguir los resultados aprobados."
 
-msgid "Consult GovTIC processes and manage the processes registered by your organization."
-msgstr "Consulte los procesos de GovTIC y gestione los procesos registrados por su organización."
+msgid "Consult GovTIC workflows and manage the processes registered by your organization."
+msgstr "Consulte los flujos de GovTIC y gestione los procesos registrados por su organización."
 
 msgid "GovTIC processes"
 msgstr "Procesos de GovTIC"
@@ -54729,8 +54729,8 @@ msgid "Web interface"
 msgstr "Interfaz web"
 
 #, python-format
-msgid "Corrected from %(when)s"
-msgstr "Corregido desde %(when)s"
+msgid "Originally recorded at %(when)s"
+msgstr "Registrado originalmente el %(when)s"
 
 msgid ""
 "Automatic recovery has not run yet. Operations are still recorded as they "
@@ -55100,3 +55100,6 @@ msgstr "Sí, términos de aceptación válidos"
 msgctxt "process reference"
 msgid "Yes; both decisions match"
 msgstr "Sí; ambas decisiones coinciden"
+
+msgid "Participating processes"
+msgstr "Procesos participantes"

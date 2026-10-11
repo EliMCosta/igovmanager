@@ -6,7 +6,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Portfolio" %}</span>
     <h1 id="management-process-list-heading">{% translate "Processes" %}</h1>
-    <p class="page-header-description">{% translate "Consult GovTIC processes and manage the processes registered by your organization." %}</p>
+    <p class="page-header-description">{% translate "Consult GovTIC workflows and manage the processes registered by your organization." %}</p>
   </div>
   <div class="page-header-actions">
     {% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-create' %}{% endscope_link %}">{% translate "New process" %}</a>{% endmodule_link %}{% endif %}
