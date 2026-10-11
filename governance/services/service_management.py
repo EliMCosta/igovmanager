@@ -92,6 +92,117 @@ def visible(actor, model):
     return scope_queryset(model.objects.all(), actor, roles=_readers(model))
 
 
+def next_actors(record, capability, action, *exclude_ids):
+    """Who may take the next step on the record in its unit (technical accounts included, for tasks)."""
+    from work.permissions import eligible_users
+
+    units = {record.unit_id} if record.unit_id else set()
+    return eligible_users(units, capability=capability, action=action, people_only=False).exclude(
+        pk__in=[pk for pk in exclude_ids if pk]
+    )
+
+
+def _detail_link(kind, record):
+    return reverse("management:service-management-detail", kwargs={"kind": kind, "pk": record.pk})
+
+
+def hand_off(record, actors, *, key, title, message, link, actor=None, also=()):
+    """Notify the people who take the next step and sync their tasks, and those of ``also``."""
+    from core.people import people
+    from work.reconciliation import reconcile_after_commit
+
+    for person in people(actors):
+        notify(person, key=f"{key}:{person.pk}", actor=actor, title=title, message=message, link=link)
+    reconcile_after_commit({*actors.values_list("pk", flat=True), *also})
+
+
+def request_agreement_approval(*, actor, record):
+    """A new agreement revision reaches the independent approvers of its unit."""
+    hand_off(
+        record,
+        next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id),
+        key=f"service-agreement-approval:{record.pk}",
+        title=format_lazy(gettext_lazy("Approve service agreement: {value0}"), value0=record.title),
+        message=record.service.name,
+        link=_detail_link("agreements", record),
+        actor=actor,
+        also=[record.owner_id],
+    )
+
+
+def _verifiers(record):
+    return next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "review", record.owner_id)
+
+
+def open_improvement(*, source_key, defaults, actor=None):
+    """Open an improvement once per source and hand it to its owner."""
+    item, created = ServiceImprovement.objects.get_or_create(source_key=source_key, defaults=defaults)
+    if created:
+        announce_improvement(item, actor=actor)
+    return item, created
+
+
+def announce_improvement(item, *, actor=None):
+    hand_off(
+        item,
+        type(item.owner).objects.filter(pk=item.owner_id),
+        key=f"service-improvement-owner:{item.pk}",
+        title=format_lazy(gettext_lazy("Improvement to treat: {value0}"), value0=item.title),
+        message=item.expected_result,
+        link=_detail_link("improvements", item),
+        actor=actor,
+    )
+
+
+def _require_owner(actor, record):
+    if (
+        not actor
+        or actor.pk != record.owner_id
+        or not visible(actor, ServiceImprovement).filter(pk=record.pk).exists()
+    ):
+        raise PermissionDenied(_("Only the improvement owner records its treatment."))
+    if record.effective is True:
+        raise ValidationError(_("This improvement is already verified."))
+
+
+@transaction.atomic
+def start_treatment(*, actor, record):
+    record = ServiceImprovement.objects.select_for_update().get(pk=record.pk)
+    _require_owner(actor, record)
+    if record.started_at:
+        raise ValidationError(_("The treatment has already started."))
+    record.started_at = timezone.now()
+    record.save()
+    record_transition(record, actor, "START_TREATMENT")
+    return record
+
+
+@transaction.atomic
+def record_improvement_action(*, actor, record, notes):
+    record = ServiceImprovement.objects.select_for_update().get(pk=record.pk)
+    _require_owner(actor, record)
+    if not notes.strip():
+        raise ValidationError(_("Describe the action taken."))
+    if record.awaiting_verification:
+        raise ValidationError(_("The recorded action is already awaiting verification."))
+    now = timezone.now()
+    record.started_at = record.started_at or now
+    record.action_taken, record.action_recorded_at = notes.strip(), now
+    record.save()
+    record_transition(record, actor, "RECORD_ACTION", metadata={"notes": notes.strip()})
+    hand_off(
+        record,
+        _verifiers(record),
+        key=f"service-improvement-verify:{record.pk}:{now.isoformat()}",
+        title=format_lazy(gettext_lazy("Verify the improvement: {value0}"), value0=record.title),
+        message=record.action_taken,
+        link=_detail_link("improvements", record),
+        actor=actor,
+        also=[record.owner_id],
+    )
+    return record
+
+
 def digest(value):
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, default=str, separators=(",", ":")).encode()
@@ -215,6 +326,12 @@ def approve_record(*, actor, record):
     record.approved_by, record.approved_at = actor, timezone.now()
     record.save()
     record_transition(record, actor, "APPROVE")
+    if isinstance(record, ServiceAgreement):
+        from work.reconciliation import reconcile_after_commit
+
+        # Close the approval task of every approver who had it.
+        approvers = next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "approve")
+        reconcile_after_commit({record.owner_id, *approvers.values_list("pk", flat=True)})
     return record
 
 
@@ -390,10 +507,27 @@ def verify_record(*, actor, record, notes, effective=True):
             raise ValidationError(_("Complete the change before its post-change review."))
         record.evidence = notes.strip()
     else:
+        if not record.awaiting_verification:
+            raise ValidationError(
+                _("The owner records the action taken before its effectiveness is verified.")
+            )
         record.verification, record.effective = notes.strip(), effective
     record.verified_by, record.verified_at = actor, timezone.now()
     record.save()
     record_transition(record, actor, "VERIFY", metadata={"effective": effective, "evidence": notes})
+    if isinstance(record, ServiceImprovement):
+        # Not effective: the improvement returns to its owner for another action.
+        owner = type(record.owner).objects.filter(pk=record.owner_id)
+        hand_off(
+            record,
+            owner.none() if effective else owner,
+            key=f"service-improvement-returned:{record.pk}:{record.verified_at.isoformat()}",
+            title=format_lazy(gettext_lazy("Further improvement required: {value0}"), value0=record.title),
+            message=record.verification,
+            link=_detail_link("improvements", record),
+            actor=actor,
+            also=[record.owner_id, *_verifiers(record).values_list("pk", flat=True)],
+        )
     return record
 
 
@@ -489,10 +623,13 @@ def ingest_observation(*, actor, values):
         )
     )
     if breach:
-        ServiceImprovement.objects.get_or_create(
+        open_improvement(
             source_key=f"observation:{record.pk}",
+            actor=actor,
             defaults={
-                "title": _("Investigate service level breach"),
+                "title": _("Investigate service level breach: {value0}").format(value0=agreement.service)[
+                    :220
+                ],
                 "unit": record.unit,
                 "owner": agreement.owner,
                 "service": agreement.service,
@@ -571,8 +708,9 @@ def ingest_capacity(*, actor, values):
             capacity_observation__metric=metric, effective__isnull=True
         ).first()
         if not open_item:
-            ServiceImprovement.objects.get_or_create(
+            open_improvement(
                 source_key=f"capacity:{record.pk}",
+                actor=actor,
                 defaults={
                     "title": title,
                     "unit": record.unit,
@@ -687,8 +825,9 @@ def observe_configuration(*, actor, values):
     record.drift = record.observed_version_id != record.expected_version_id
     record.save()
     if record.drift:
-        ServiceImprovement.objects.get_or_create(
+        open_improvement(
             source_key=f"configuration:{record.pk}",
+            actor=actor,
             defaults={
                 "title": _("Reconcile observed configuration"),
                 "owner": record.owner,
@@ -774,8 +913,9 @@ def continuity_improvement(exercise, actor):
         and exercise.met_rpo is not False
     ):
         return None
-    item, _created = ServiceImprovement.objects.get_or_create(
+    item, _created = open_improvement(
         source_key=f"continuity:{exercise.pk}",
+        actor=actor,
         defaults={
             "title": _("Investigate continuity deviation"),
             "unit": exercise.plan.unit,

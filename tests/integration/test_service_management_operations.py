@@ -50,7 +50,8 @@ def test_service_navigation_selects_resource_independently_of_url(
     response = client.get(url, query)
     assert response.status_code == 200
     links = response.context["resource_navigation"]
-    assert [link["key"] for link in links if link["active"]] == ["improvements"]
+    current = "overview" if entry else "improvements"
+    assert [link["key"] for link in links if link["active"]] == [current]
     assert ("policies" in {link["key"] for link in links}) is not restricted
     if filtered:
         assert all(link["url"].endswith("?service=" + str(unit.pk)) for link in links)
@@ -60,7 +61,9 @@ def test_service_navigation_selects_resource_independently_of_url(
         re.S,
     ).group(1)
     assert menu.count('aria-current="page"') == 1
-    assert re.search(r'aria-current="page">Continual improvement</a>', menu)
+    assert re.search(
+        r'aria-current="page">{}</a>'.format("Overview" if entry else "Continual improvement"), menu
+    )
 
 
 make_policy = release_fixtures.make_policy

@@ -55126,3 +55126,74 @@ msgstr "Excluir esta medição?"
 #, python-format
 msgid "Target: %(hours)s h"
 msgstr "Meta: %(hours)s h"
+
+#, python-brace-format
+msgid "Approve service agreement: {value0}"
+msgstr "Aprovar acordo de serviço: {value0}"
+
+#, python-brace-format
+msgid "Improvement to treat: {value0}"
+msgstr "Melhoria a tratar: {value0}"
+
+msgid "Only the improvement owner records its treatment."
+msgstr "Só o responsável pela melhoria registra o tratamento."
+
+msgid "The treatment has already started."
+msgstr "O tratamento já foi iniciado."
+
+msgid "Describe the action taken."
+msgstr "Descreva a ação realizada."
+
+msgid "The recorded action is already awaiting verification."
+msgstr "A ação registrada já aguarda verificação."
+
+msgid "The owner records the action taken before its effectiveness is verified."
+msgstr "O responsável registra a ação realizada antes da verificação da efetividade."
+
+#, python-brace-format
+msgid "Further improvement required: {value0}"
+msgstr "Exige melhoria adicional: {value0}"
+
+#, python-brace-format
+msgid "Investigate service level breach: {value0}"
+msgstr "Investigar descumprimento do nível de serviço: {value0}"
+
+#, python-brace-format
+msgid "Approve version: {value0}"
+msgstr "Aprovar versão: {value0}"
+
+msgid "Awaiting approval"
+msgstr "Aguardando aprovação"
+
+msgid "Record the action taken"
+msgstr "Registrar a ação realizada"
+
+msgid "Start treatment"
+msgstr "Iniciar tratamento"
+
+msgid "Approve the agreement revision"
+msgstr "Aprovar a revisão do acordo"
+
+msgid "Treatment started"
+msgstr "Tratamento iniciado em"
+
+msgid "Action taken"
+msgstr "Ação realizada"
+
+msgid "Action recorded"
+msgstr "Ação registrada em"
+
+msgid "Service level breaches"
+msgstr "Descumprimentos do nível de serviço"
+
+msgid "No measurement below the agreed service level."
+msgstr "Nenhuma medição abaixo do nível de serviço acordado."
+
+msgid "No pending improvement."
+msgstr "Nenhuma melhoria pendente."
+
+msgid "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification."
+msgstr "O responsável pela melhoria inicia o tratamento e registra a ação realizada, o que encaminha a melhoria para verificação independente."
+
+msgid "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner."
+msgstr "Depois que o responsável registra a ação realizada, um revisor independente registra a evidência e se ela foi efetiva; um resultado não efetivo a devolve ao responsável."

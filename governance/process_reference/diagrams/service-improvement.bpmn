@@ -42,12 +42,12 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_deliver" name="Carry out corrective work" calledElement="Process_service-improvement-deliver">
-      <bpmn:documentation>Complete the linked work and retain implementation evidence in its source records.</bpmn:documentation>
+      <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_verify" name="Verify effectiveness" calledElement="Process_service-improvement-verify">
-      <bpmn:documentation>An independent reviewer different from the owner records evidence and whether the improvement is effective.</bpmn:documentation>
+      <bpmn:documentation>Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>

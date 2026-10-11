@@ -23,6 +23,7 @@ def test_workspace_renders_only_permitted_records(
     from core.models import AccessRole, RoleAssignment
 
     owner = release_setup["actor"]
+    url = reverse("management:" + workspace)
     if workspace == "architecture":
         record = element(owner, unit, "WORKSPACE-ARCHITECTURE")
         detail = reverse("management:architecture-detail", args=["elements", record.pk])
@@ -37,6 +38,8 @@ def test_workspace_renders_only_permitted_records(
             due_date=timezone.localdate(),
         )
         detail = reverse("management:service-management-detail", args=["improvements", record.pk])
+        # The landing is an overview; the records are listed in their tab.
+        url = reverse("management:service-management-list", args=["improvements"])
         page_key = "page"
     else:
         record = release_setup["release"]
@@ -50,7 +53,7 @@ def test_workspace_renders_only_permitted_records(
             unit=unit if access == "own_unit" else other_unit,
         )
     client.force_login(actor)
-    response = client.get(reverse("management:" + workspace))
+    response = client.get(url)
     if access != "own_unit":
         assert client.get(detail).status_code in {403, 404}
     if access == "none":

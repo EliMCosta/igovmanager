@@ -22744,7 +22744,7 @@
       "level_label": "Activity",
       "parent": "service-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Complete the linked work and retain implementation evidence in its source records.",
+      "description": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.",
       "purpose": "Carry out corrective work",
       "inputs": "Assigned improvement work",
       "outputs": "Implementation evidence",
@@ -22793,7 +22793,7 @@
       "level_label": "Task",
       "parent": "service-improvement-deliver",
       "operational_category": "MANAGEMENT",
-      "description": "Complete the linked work and retain implementation evidence in its source records.",
+      "description": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.",
       "purpose": "Carry out corrective work",
       "inputs": "Assigned improvement work",
       "outputs": "Implementation evidence",
@@ -22802,7 +22802,7 @@
       "sources": [
         "governance/services/service_management.py"
       ],
-      "instructions": "Complete the linked work and retain implementation evidence in its source records.",
+      "instructions": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to carry out corrective work: Assigned improvement work.",
@@ -22827,7 +22827,7 @@
       "level_label": "Activity",
       "parent": "service-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "An independent reviewer different from the owner records evidence and whether the improvement is effective.",
+      "description": "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.",
       "purpose": "Verify effectiveness",
       "inputs": "Implementation evidence and independent reviewer",
       "outputs": "Effectiveness verification",
@@ -22876,7 +22876,7 @@
       "level_label": "Task",
       "parent": "service-improvement-verify",
       "operational_category": "MANAGEMENT",
-      "description": "An independent reviewer different from the owner records evidence and whether the improvement is effective.",
+      "description": "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.",
       "purpose": "Verify effectiveness",
       "inputs": "Implementation evidence and independent reviewer",
       "outputs": "Effectiveness verification",
@@ -22885,7 +22885,7 @@
       "sources": [
         "governance/services/service_management.py#verify_record"
       ],
-      "instructions": "An independent reviewer different from the owner records evidence and whether the improvement is effective.",
+      "instructions": "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to verify effectiveness: Implementation evidence and independent reviewer.",

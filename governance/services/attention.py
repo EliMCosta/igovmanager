@@ -69,6 +69,8 @@ PERSONAL_TASK_DOMAINS = (
     ("continuidade", gettext_lazy("Continuity")),
     ("documentos-direcionadores", gettext_lazy("Guiding documents")),
     ("mudancas", gettext_lazy("Changes")),
+    ("servicos", gettext_lazy("Service management")),
+    ("releases", gettext_lazy("Releases")),
     ("fornecedores", gettext_lazy("Suppliers")),
     ("publicacoes", gettext_lazy("Publications")),
     ("conformidade", gettext_lazy("Compliance")),
@@ -77,7 +79,6 @@ PERSONAL_TASK_DOMAINS = (
 
 PERSONAL_TASK_DOMAIN_LABELS = {
     **dict(PERSONAL_TASK_DOMAINS),
-    "releases": gettext_lazy("Releases"),
     "processamento": gettext_lazy("Processing queue"),
     "integracoes": gettext_lazy("Integrations"),
     "importacoes": gettext_lazy("Imports"),

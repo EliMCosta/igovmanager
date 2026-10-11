@@ -444,7 +444,7 @@ urlpatterns = [
     ),
     nav_path(
         "management/service-management/",
-        service_management_views.workspace,
+        service_management_views.overview,
         name="service-management",
         item="service-management",
     ),

@@ -1,0 +1,192 @@
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from core.access_control import granular_codes_for_capability
+from core.forms import person_label
+from core.models import AccessRole, Capability, CapabilityCode, Notification, RoleAssignment
+from governance.service_management_models import ServiceAgreement, ServiceImprovement
+from governance.services import service_management as services
+from governance.services.releases import approve_version, create_version
+from governance.services.responsibilities import collect_open_responsibilities
+from tests.integration.test_service_management_operations import make_agreement, observation_values
+from tests.support import releases as release_fixtures
+from work.models import TERMINAL_TASK_STATUSES, Task
+
+release_actor = release_fixtures.release_actor
+release_reviewer = release_fixtures.release_reviewer
+release_setup = release_fixtures.release_setup
+
+pytestmark = pytest.mark.django_db
+
+
+def keys(user, domain):
+    return {
+        item["_key"]
+        for item in collect_open_responsibilities(user, raw_domain=domain, include_internal=True)["tasks"]
+    }
+
+
+def synced(record):
+    return Task.objects.filter(source_object_id=str(record.pk), source_type="governance")
+
+
+@pytest.mark.locale("en")
+def test_landing_overviews_breaches_and_queue_with_every_resource_visible(client, release_setup, unit):
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    observation = services.ingest_observation(actor=s["actor"], values=observation_values(s, unit, agreement))
+    client.force_login(s["actor"])
+    html = client.get(reverse("management:service-management")).content.decode()
+    assert "<h1>Service management</h1>" in html
+    assert '<nav class="ui-tabs mb-4" aria-label="Service management">' in html
+    assert reverse("management:service-management-list", args=["rules"]) in html
+    assert reverse("management:service-management-detail", args=["observations", observation.pk]) in html
+    assert reverse("management:service-detail", args=[agreement.service_id]) in html
+    improvement = ServiceImprovement.objects.get(observation=observation)
+    assert reverse("management:service-management-detail", args=["improvements", improvement.pk]) in html
+    # The improvements tab keeps its own name and lists records once, without the overview.
+    tab = client.get(reverse("management:service-management-list", args=["improvements"])).content.decode()
+    assert "<h1>Continual improvement</h1>" in tab and "Integrated improvement queue" not in tab
+
+
+@pytest.mark.locale("en")
+def test_new_agreement_revision_reaches_the_independent_approver(
+    client, release_setup, unit, django_capture_on_commit_callbacks
+):
+    s = release_setup
+    current = make_agreement(s, unit)
+    client.force_login(s["actor"])
+    data = {
+        "title": "Citizen service v2",
+        "unit": str(unit.pk),
+        "owner": s["actor"].pk,
+        "service": str(current.service_id),
+        "revision": 2,
+        "audience": "Citizens",
+        "valid_from": str(current.valid_from),
+        "valid_until": str(current.valid_until),
+        "calendar": "24x7",
+        "availability_target": "99.50",
+        "response_minutes": 30,
+        "resolution_minutes": 120,
+        "indicator": str(current.indicator_id),
+    }
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            "/api/v1/management/service-management/agreements/", data, content_type="application/json"
+        )
+    assert response.status_code == 201, response.content
+    agreement = ServiceAgreement.objects.get(revision=2)
+    assert Notification.objects.filter(recipient=s["reviewer"], link__contains=str(agreement.pk)).exists()
+    assert not Notification.objects.filter(recipient=s["actor"], link__contains=str(agreement.pk)).exists()
+    assert f"servicos:workflow:service-agreement:{agreement.pk}" in keys(s["reviewer"], "servicos")
+    assert synced(agreement).get().assignee_id == s["reviewer"].pk
+    detail = client.get(reverse("management:service-management-detail", args=["agreements", agreement.pk]))
+    assert detail.context["next_action"]["responsible"] == person_label(s["reviewer"])
+    with django_capture_on_commit_callbacks(execute=True):
+        services.approve_record(actor=s["reviewer"], record=agreement)
+    assert synced(agreement).get().status in TERMINAL_TASK_STATUSES
+
+
+def test_draft_version_reaches_an_independent_approver(release_setup, django_capture_on_commit_callbacks):
+    s = release_setup
+    with django_capture_on_commit_callbacks(execute=True):
+        version = create_version(actor=s["actor"], target=s["service"].service, label="3.0.0")
+    assert Notification.objects.filter(recipient=s["reviewer"], link__contains=str(version.pk)).exists()
+    assert f"releases:workflow:version-approval:{version.pk}" in keys(s["reviewer"], "releases")
+    assert f"releases:workflow:version-approval:{version.pk}" not in keys(s["actor"], "releases")
+    with django_capture_on_commit_callbacks(execute=True):
+        approve_version(actor=s["reviewer"], version=version)
+    assert synced(version).get().status in TERMINAL_TASK_STATUSES
+
+
+def test_breach_improvement_names_the_service_and_reaches_its_owner(
+    release_setup, unit, django_capture_on_commit_callbacks
+):
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    with django_capture_on_commit_callbacks(execute=True):
+        observation = services.ingest_observation(
+            actor=s["reviewer"], values=observation_values(s, unit, agreement)
+        )
+    improvement = ServiceImprovement.objects.get(observation=observation)
+    assert agreement.service.name in improvement.title
+    assert Notification.objects.filter(recipient=s["actor"], link__contains=str(improvement.pk)).exists()
+    assert synced(improvement).get().assignee_id == s["actor"].pk
+
+
+@pytest.mark.locale("en")
+def test_owner_treats_the_improvement_and_someone_else_verifies_it(
+    client, release_setup, unit, django_capture_on_commit_callbacks
+):
+    s = release_setup
+    owner, verifier = s["actor"], s["reviewer"]
+    item = ServiceImprovement.objects.create(
+        title="Restore target",
+        owner=owner,
+        unit=unit,
+        source_key="treatment",
+        expected_result="Stable service",
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    with pytest.raises(ValidationError):  # Nothing to verify before the owner records an action.
+        services.verify_record(actor=verifier, record=item, notes="Looks fine")
+    with pytest.raises(PermissionDenied):
+        services.start_treatment(actor=verifier, record=item)
+    client.force_login(owner)
+    url = reverse("management:service-management-detail", args=["improvements", item.pk])
+    assert [key for key, label in client.get(url).context["actions"]][:2] == ["start", "record-action"]
+    assert client.post(url, {"operation": "start", "notes": ""}).status_code == 302
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(url, {"operation": "record-action", "notes": "Added a second node"})
+    assert response.status_code == 302
+    item.refresh_from_db()
+    assert item.started_at and item.action_taken == "Added a second node" and item.awaiting_verification
+    assert Notification.objects.filter(recipient=verifier, link=url).exists()
+    assert f"servicos:workflow:service-improvement-verify:{item.pk}" in keys(verifier, "servicos")
+    assert f"servicos:workflow:service-improvement-verify:{item.pk}" not in keys(owner, "servicos")
+    with pytest.raises(ValidationError):  # The owner is not their own verifier.
+        services.verify_record(actor=owner, record=item, notes="Done")
+    with django_capture_on_commit_callbacks(execute=True):
+        services.verify_record(actor=verifier, record=item, notes="Still slow", effective=False)
+    item.refresh_from_db()
+    assert not item.awaiting_verification
+    assert Notification.objects.filter(recipient=owner, title__contains="Restore target").exists()
+    assert f"servicos:workflow:service-improvement:{item.pk}" in keys(owner, "servicos")
+
+
+@pytest.mark.locale("en")
+def test_demand_referral_shows_only_to_who_can_refer_and_then_links_the_demand(
+    client, release_setup, unit, user_factory
+):
+    s = release_setup
+    item = ServiceImprovement.objects.create(
+        title="Restore target",
+        owner=s["actor"],
+        unit=unit,
+        source_key="referral",
+        expected_result="Stable service",
+        due_date=timezone.localdate(),
+    )
+    url = reverse("management:service-management-detail", args=["improvements", item.pk])
+    refer = reverse("management:planning-value-refer", args=["improvement", item.pk])
+    role = AccessRole.objects.create(code="SERVICE_READER", name="Service reader")
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in=granular_codes_for_capability(CapabilityCode.SERVICES_MANAGE)
+        ).filter(code__endswith=".read")
+    )
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    client.force_login(reader)
+    page = client.get(url)
+    assert page.status_code == 200 and refer not in page.content.decode()
+    client.force_login(s["actor"])
+    assert refer in client.get(url).content.decode()
+    client.post(refer)
+    html = client.get(url).content.decode()
+    assert refer not in html and "View demand" in html

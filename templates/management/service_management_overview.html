@@ -1,0 +1,47 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Service management" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Management" %}</span>
+    <h1>{% translate "Service management" %}</h1>
+    <p class="page-header-description">{% translate "Responsibilities, evidence and results across the service lifecycle." %}</p>
+  </div>
+</header>
+{% include "management/_service_management_tabs.html" %}
+<section class="panel mb-4" aria-labelledby="breaches-title">
+  <h2 id="breaches-title">{% translate "Service level breaches" %}</h2>
+  {% if breaches %}<ul class="divide-y">
+    {% for row in breaches %}<li class="py-3">{% if row.service_url %}<a href="{% scope_link %}{{ row.service_url }}{% endscope_link %}">{{ row.service }}</a>{% else %}{{ row.service }}{% endif %} · <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.observation.title }}</a>
+    <p>{{ row.observation.period_end|localized_date }}</p>
+    </li>{% endfor %}
+  </ul>{% else %}
+  <p class="mb-0">{% translate "No measurement below the agreed service level." %}</p>
+  {% endif %}
+</section>
+<section class="panel mb-4" aria-labelledby="queue-title">
+  <h2 id="queue-title">{% translate "Integrated improvement queue" %}</h2>
+  {% if improvement_queue %}<ul class="divide-y">
+    {% for item in improvement_queue %}<li class="py-3"><a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.title }}</a>
+    <p>{{ item.origin }} · {{ item.owner }} · {{ item.due|localized_date }}</p>
+    </li>{% endfor %}
+  </ul>
+  <p class="mb-0">{% translate "Up to 100 pending records per source. Open the source module for its full history." %}</p>{% else %}
+  <p class="mb-0">{% translate "No pending improvement." %}</p>
+  {% endif %}
+</section>
+<section class="panel mb-4" aria-labelledby="outcomes-title">
+  <h2 id="outcomes-title">{% translate "Service outcomes" %}</h2>
+  <p>{% translate "All recorded history in your authorized scope. Missing observations are not counted as success." %}</p>
+  <dl class="detail-grid">
+    {% for label,value in metrics %}
+    <div>
+      <dt>{{ label }}</dt>
+      <dd>{{ value|default_if_none:_("No data") }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+  <p class="mb-0">{% translate "Latest measurement" %}: {% if latest_measurement %}{{ latest_measurement|localized_date }}{% else %}{% translate "No data" %}{% endif %}</p>
+</section>
+{% endblock %}

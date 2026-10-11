@@ -229,7 +229,30 @@ def create_version(*, actor, target, label, content=None, origin=None, notes="",
             VersionDependency.objects.create(
                 source=candidate, accepted_version=dep.accepted_version, relation=dep.relation
             )
+    from governance.services.service_management import hand_off
+
+    approvers = version_approvers(candidate)
+    # ponytail: one visibility check per approver; precompute visible targets if approver lists grow large.
+    hand_off(
+        candidate,
+        approvers.filter(
+            pk__in=[user.pk for user in approvers if visible_versions(user).filter(pk=candidate.pk).exists()]
+        ),
+        key=f"version-approval:{candidate.pk}",
+        title=format_lazy(gettext_lazy("Approve version: {value0}"), value0=str(candidate)),
+        message=candidate.notes or str(candidate),
+        link=reverse("management:release-record", args=["versions", candidate.pk]),
+        actor=actor,
+        also=[actor.pk],
+    )
     return candidate
+
+
+def version_approvers(version):
+    """Independent approvers of the version unit; reading the version is checked per person."""
+    from governance.services.service_management import next_actors
+
+    return next_actors(version, VERSION_CAP, "approve", version.owner_id, version.created_by_id)
 
 
 def validate_dependency(dep):
@@ -317,6 +340,12 @@ def approve_version(*, actor, version):
         object_type="governance.itemversion",
         object_id=str(version.pk),
         actor=actor,
+    )
+    from work.reconciliation import reconcile_after_commit
+
+    # Close the approval task of every approver who had it.
+    reconcile_after_commit(
+        {version.owner_id, version.created_by_id, *version_approvers(version).values_list("pk", flat=True)}
     )
     return version
 

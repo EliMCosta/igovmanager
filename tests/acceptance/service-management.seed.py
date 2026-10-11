@@ -53,6 +53,9 @@ improvement = ServiceImprovement.objects.create(
     source_key=f"pilot:{suffix}",
     expected_result="Response within the agreed target",
     due_date=timezone.localdate(),
+    started_at=timezone.now(),
+    action_taken="Added a second application node",
+    action_recorded_at=timezone.now(),
 )
 client = Client()
 client.force_login(reviewer)

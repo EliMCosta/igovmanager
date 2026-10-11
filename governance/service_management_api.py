@@ -158,7 +158,13 @@ class ManagementSerializer(serializers.ModelSerializer):
             return run(services.ingest_observation, actor=self.context["request"].user, values=validated_data)
         if self.Meta.model is m.CapacityObservation:
             return run(services.ingest_capacity, actor=self.context["request"].user, values=validated_data)
-        return run(super().create, validated_data=validated_data)
+        record = run(super().create, validated_data=validated_data)
+        actor = self.context["request"].user
+        if isinstance(record, m.ServiceAgreement):
+            services.request_agreement_approval(actor=actor, record=record)
+        elif isinstance(record, m.ServiceImprovement):
+            services.announce_improvement(record, actor=actor)
+        return record
 
     @transaction.atomic
     def update(self, instance, validated_data):

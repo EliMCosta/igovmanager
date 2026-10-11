@@ -25,15 +25,11 @@ test('service governance preserves approval and verifies effectiveness', async (
     await page.screenshot({path:test.info().outputPath(`service-governance-${width}.png`), fullPage:true});
   }
   await page.goto(`/manage/management/service-management/improvements/${fixture.improvement}/`);
-  await page.getByLabel('Reason and evidence').fill('The measured response remains above the target.');
-  await page.getByLabel('Result', {exact:false}).selectOption('false');
-  await page.getByRole('button', {name:'Verify effectiveness'}).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('alert')).toContainText('Action recorded.');
-  await expect(page.getByRole('button', {name:'Verify effectiveness'})).toBeVisible();
+  // The owner already recorded the action taken, so the independent reviewer verifies it.
   await page.getByLabel('Reason and evidence').fill('A new measurement confirms the agreed response target.');
   await page.getByLabel('Result', {exact:false}).selectOption('true');
-  await page.getByRole('button', {name:'Verify effectiveness'}).click();
+  await page.getByRole('button', {name:'Verify effectiveness'}).focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toContainText('Action recorded.');
   await expect(page.getByRole('button', {name:'Verify effectiveness'})).toHaveCount(0);
   await expect(page.getByRole('link', {name:'Edit', exact:true})).toHaveCount(0);

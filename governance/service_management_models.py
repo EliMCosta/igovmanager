@@ -452,6 +452,10 @@ class ServiceImprovement(ManagedRecord):
         default="NORMAL",
     )
     due_date = models.DateField(_("Due date"))
+    # The owner's treatment: started, then the action taken, which waits for independent verification.
+    started_at = models.DateTimeField(_("Treatment started"), null=True, blank=True, editable=False)
+    action_taken = models.TextField(_("Action taken"), blank=True, editable=False)
+    action_recorded_at = models.DateTimeField(_("Action recorded"), null=True, blank=True, editable=False)
     verification = models.TextField(_("Effectiveness evidence"), blank=True)
     effective = models.BooleanField(null=True, editable=False)
     verified_by = models.ForeignKey(
@@ -463,6 +467,15 @@ class ServiceImprovement(ManagedRecord):
         related_name="verified_service_improvements",
     )
     verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    @property
+    def awaiting_verification(self):
+        """An action was recorded after the last verification and the improvement is not yet effective."""
+        return (
+            self.effective is not True
+            and self.action_recorded_at is not None
+            and (self.verified_at is None or self.verified_at < self.action_recorded_at)
+        )
 
     def clean(self):
         super().clean()

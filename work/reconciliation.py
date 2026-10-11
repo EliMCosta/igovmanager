@@ -94,6 +94,21 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
         return _reconcile_responsibilities(user_ids)
 
 
+def reconcile_after_commit(user_ids) -> None:
+    """Sync these users' tasks once the source change commits, outside the locks it holds."""
+    ids = {pk for pk in user_ids if pk}
+    if not ids:
+        return
+
+    def run():
+        if reconcile_responsibilities(ids)["failures"]:
+            from .signals import _retry_reconciliation
+
+            _retry_reconciliation("after-commit")
+
+    transaction.on_commit(run)
+
+
 def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
     full = user_ids is None
     users = get_user_model().objects.filter(is_active=True)

@@ -30,6 +30,8 @@ DOMAIN_CAPABILITIES = {
         CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
     ),
     "mudancas": (CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW),
+    "servicos": (CapabilityCode.SERVICES_MANAGE, CapabilityCode.GOVERNANCE_MANAGE),
+    "releases": ("portfolio.versions.manage",),
     "fornecedores": (
         CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
         CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,

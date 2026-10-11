@@ -1,0 +1,3 @@
+{% load i18n govtic %}<nav class="ui-tabs mb-4" aria-label="{% translate 'Service management' %}">
+  {% for item in resource_navigation %}<a class="ui-tab{% if item.active %} active{% endif %}" href="{% scope_link %}{{ item.url }}{% endscope_link %}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+</nav>

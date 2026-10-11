@@ -271,10 +271,12 @@ def test_improvement_completion_requires_effectiveness_evidence(release_setup, u
         expected_result="Stable service",
         due_date=timezone.localdate(),
     )
+    services.record_improvement_action(actor=s["actor"], record=item, notes="Tuned the service")
     with pytest.raises(ValidationError):
         services.verify_record(actor=s["actor"], record=item, notes="Done")
     item = services.verify_record(actor=s["reviewer"], record=item, notes="Still fails", effective=False)
     assert item.effective is False
+    services.record_improvement_action(actor=s["actor"], record=item, notes="Added capacity")
     item = services.verify_record(
         actor=s["reviewer"], record=item, notes="Observation confirms restored service", effective=True
     )

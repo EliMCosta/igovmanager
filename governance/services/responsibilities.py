@@ -1253,6 +1253,103 @@ def _workflow_task_candidates(
             due_date=item.due_date,
         )
 
+    # Service agreements and versions wait on independent approvers; a service improvement on its
+    # owner's treatment, then on an independent verifier (service_management, releases).
+    from governance.service_management_models import ServiceAgreement, ServiceImprovement
+    from governance.services.releases import VERSION_CAP, visible_versions
+    from work.permissions import eligible_users
+
+    @cache
+    def can(capability, action, unit_id):
+        return has_action_capability(user, capability, action, unit_id=str(unit_id or ""))
+
+    agreements = _scoped(
+        ServiceAgreement.objects.filter(approved_at__isnull=True).exclude(owner=user).select_related("unit"),
+        selected_unit,
+        unit_ids,
+    )
+    for item in agreements:
+        if not can(CapabilityCode.GOVERNANCE_MANAGE, "approve", item.unit_id):
+            continue
+        append(
+            source=item,
+            assignment_field="",
+            identity=f"service-agreement:{item.pk}",
+            domain="servicos",
+            title=format_lazy(gettext_lazy("Approve service agreement: {value0}"), value0=item.title),
+            unit=item.unit,
+            state=gettext("Awaiting approval"),
+            url=reverse("management:service-management-detail", args=["agreements", item.pk]),
+            group="review",
+            urgency=1,
+        )
+
+    if eligible_users(None, capability=VERSION_CAP, action="approve").filter(pk=user.pk).exists():
+        drafts = _scoped(
+            visible_versions(user)
+            .filter(state="DRAFT", created_by__isnull=False)
+            .exclude(owner=user)
+            .exclude(created_by=user)
+            .select_related("unit"),
+            selected_unit,
+            unit_ids,
+        )
+        for item in drafts:
+            if not can(VERSION_CAP, "approve", item.unit_id):
+                continue
+            append(
+                source=item,
+                assignment_field="",
+                identity=f"version-approval:{item.pk}",
+                domain="releases",
+                title=format_lazy(gettext_lazy("Approve version: {value0}"), value0=str(item)),
+                unit=item.unit,
+                state=gettext("Awaiting approval"),
+                url=reverse("management:release-record", args=["versions", item.pk]),
+                group="review",
+                urgency=1,
+            )
+
+    improvements = _scoped(
+        ServiceImprovement.objects.exclude(effective=True).select_related("unit"), selected_unit, unit_ids
+    )
+    for item in improvements.filter(owner=user):
+        if item.awaiting_verification:
+            continue
+        append(
+            source=item,
+            assignment_field="owner",
+            identity=f"service-improvement:{item.pk}",
+            domain="servicos",
+            title=item.title,
+            unit=item.unit,
+            state=gettext("Record the action taken") if item.started_at else gettext("Start treatment"),
+            url=reverse("management:service-management-detail", args=["improvements", item.pk]),
+            group="execute",
+            urgency=0 if item.due_date < timezone.localdate() else 2,
+            due_date=item.due_date,
+        )
+    awaiting = improvements.exclude(owner=user).filter(
+        Q(verified_at__isnull=True) | Q(verified_at__lt=F("action_recorded_at")),
+        action_recorded_at__isnull=False,
+    )
+    for item in awaiting:
+        if not can(CapabilityCode.GOVERNANCE_MANAGE, "review", item.unit_id):
+            continue
+        append(
+            source=item,
+            assignment_field="",
+            identity=f"service-improvement-verify:{item.pk}",
+            domain="servicos",
+            title=format_lazy(gettext_lazy("Verify the improvement: {value0}"), value0=item.title),
+            unit=item.unit,
+            state=gettext("Awaiting verification"),
+            url=reverse("management:service-management-detail", args=["improvements", item.pk]),
+            group="review",
+            urgency=1,
+            due_date=item.due_date,
+        )
+
     publications = list(
         publications_for_units(
             user, unit_ids, resolve_unit_scope(selected_unit) if selected_unit is not None else None

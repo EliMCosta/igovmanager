@@ -3,6 +3,7 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
@@ -12,6 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
@@ -33,13 +35,20 @@ def definition(kind):
 
 
 def navigation(actor, service="", *, current_kind=None):
+    suffix = f"?{urlencode({'service': service})}" if service else ""
     return [
+        {
+            "key": "overview",
+            "active": current_kind is None,
+            "label": _("Overview"),
+            "url": reverse("management:service-management") + suffix,
+        }
+    ] + [
         {
             "key": key,
             "active": key == current_kind,
             "label": title,
-            "url": reverse("management:service-management-list", args=[key])
-            + (f"?service={service}" if service else ""),
+            "url": reverse("management:service-management-list", args=[key]) + suffix,
         }
         for key, (model, title) in RESOURCES.items()
         if services.can_read(actor, model)
@@ -47,13 +56,68 @@ def navigation(actor, service="", *, current_kind=None):
 
 
 @navigation_read_required("service-management")
-def workspace(request, kind="improvements"):
+def overview(request):
+    """Landing: results, breached service levels and the improvement queue, then every resource."""
+    tabs = navigation(request.user, request.GET.get("service", ""))
+    if len(tabs) == 1:
+        raise PermissionDenied
+    from governance.models import Service
+    from governance.service_management_models import ServiceObservation
+    from governance.services.service_outcomes import improvement_queue, outcomes
+
+    metrics = outcomes(request.user)
+    readable_services = set(related_queryset(request.user, Service).values_list("pk", flat=True))
+    breaches = []
+    for observation in (
+        services.visible(request.user, ServiceObservation)
+        .filter(
+            models.Q(availability__lt=models.F("agreement__availability_target"))
+            | models.Q(response_minutes__gt=models.F("agreement__response_minutes"))
+            | models.Q(resolution_minutes__gt=models.F("agreement__resolution_minutes"))
+        )
+        .select_related("agreement__service")
+        .order_by("-period_end")[:10]
+    ):
+        service = observation.agreement.service
+        breaches.append(
+            {
+                "service": service,
+                "service_url": reverse("management:service-detail", args=[service.pk])
+                if service.pk in readable_services
+                else "",
+                "observation": observation,
+                "url": reverse("management:service-management-detail", args=["observations", observation.pk]),
+            }
+        )
+    return render(
+        request,
+        "management/service_management_overview.html",
+        {
+            "resource_navigation": tabs,
+            "metrics": [(label, metrics[key]) for key, label in METRIC_LABELS.items()],
+            "latest_measurement": metrics.get("latest_measurement"),
+            "breaches": breaches,
+            "improvement_queue": improvement_queue(request.user),
+        },
+    )
+
+
+METRIC_LABELS = {
+    "standard_percent": gettext_lazy("Standard changes (%)"),
+    "change_failure_percent": gettext_lazy("Failed changes (%)"),
+    "authorization_to_availability_hours": gettext_lazy("Authorization to availability (hours)"),
+    "confirmed_incidents": gettext_lazy("Confirmed associated incidents"),
+    "measurement_coverage_percent": gettext_lazy("Complete measurements (%)"),
+    "agreement_compliance_percent": gettext_lazy("Service level compliance (%)"),
+    "effective_improvements_percent": gettext_lazy("Effective improvements (%)"),
+}
+
+
+@navigation_read_required("service-management")
+def workspace(request, kind):
     model, title = definition(kind)
     if not services.can_read(request.user, model):
-        tabs = navigation(request.user, request.GET.get("service", ""))
-        if not tabs:
-            raise PermissionDenied
-        return redirect(tabs[0]["url"])
+        return redirect("management:service-management")
     rows = services.visible(request.user, model)
     query = request.GET.get("q", "").strip()
     if query:
@@ -69,23 +133,13 @@ def workspace(request, kind="improvements"):
         request.user, services.CAPABILITIES[model], "create"
     )
 
-    from governance.services.service_outcomes import agreement_coverage, improvement_queue, outcomes
+    from governance.services.service_outcomes import agreement_coverage
 
     coverage = (
         agreement_coverage(request.user, timezone.now() - timedelta(days=30), timezone.now())
         if kind == "agreements"
         else []
     )
-    metrics = outcomes(request.user) if kind == "improvements" else {}
-    metric_labels = {
-        "standard_percent": _("Standard changes (%)"),
-        "change_failure_percent": _("Failed changes (%)"),
-        "authorization_to_availability_hours": _("Authorization to availability (hours)"),
-        "confirmed_incidents": _("Confirmed associated incidents"),
-        "measurement_coverage_percent": _("Complete measurements (%)"),
-        "agreement_compliance_percent": _("Service level compliance (%)"),
-        "effective_improvements_percent": _("Effective improvements (%)"),
-    }
     return render(
         request,
         "management/service_management_list.html",
@@ -98,9 +152,6 @@ def workspace(request, kind="improvements"):
             "resource_navigation": navigation(request.user, service, current_kind=kind),
             "can_create": can_create,
             "coverage": coverage,
-            "metrics": [(label, metrics[key]) for key, label in metric_labels.items()] if metrics else [],
-            "latest_measurement": metrics.get("latest_measurement"),
-            "improvement_queue": improvement_queue(request.user) if kind == "improvements" else [],
             **list_filter_context(
                 clear_url=reverse("management:service-management-list", args=[kind])
                 + (f"?{urlencode({'service': service})}" if service else ""),
@@ -210,10 +261,20 @@ def detail(request, kind, pk):
         )
     if kind == "agreements" and obj.approved_at and obj.contract_id:
         actions.append(("prepare-contract-review", _("Prepare monitoring record")))
-    if (kind == "improvements" and obj.effective is not True) or (kind == "reviews" and not obj.verified_at):
+    # The owner never verifies their own improvement.
+    if (kind == "improvements" and obj.awaiting_verification and obj.owner_id != request.user.pk) or (
+        kind == "reviews" and not obj.verified_at
+    ):
         actions = [("verify", _("Verify effectiveness"))]
     if kind == "improvements" and not obj.task_id and obj.effective is not True:
         actions.append(("create-task", _("Create execution task")))
+    # The owner treats the improvement: start it, then record the action taken for verification.
+    owner_actions = []
+    if kind == "improvements" and obj.owner_id == request.user.pk and obj.effective is not True:
+        if not obj.started_at:
+            owner_actions.append(("start", _("Start treatment")))
+        if not obj.awaiting_verification:
+            owner_actions.append(("record-action", _("Record the action taken")))
     if kind == "operations" and obj.stage_id and not obj.correlation_confirmed:
         actions = [("correlate", _("Confirm incident association"))]
     allowed = []
@@ -231,11 +292,13 @@ def detail(request, kind, pk):
             allowed.append((key, label))
         except PermissionDenied:
             pass
+    allowed = owner_actions + allowed
     action_form = forms.Form(request.POST or None)
     action_form.fields["notes"] = forms.CharField(
-        label=_("Reason and evidence"), widget=forms.Textarea(attrs={"rows": 3, "class": "ui-input"})
+        label=_("Action taken") if owner_actions else _("Reason and evidence"),
+        widget=forms.Textarea(attrs={"rows": 3, "class": "ui-input"}),
     )
-    if kind == "improvements":
+    if kind == "improvements" and "verify" in dict(allowed):
         action_form.fields["effective"] = forms.ChoiceField(
             label=_("Result"),
             choices=[("true", _("Effective")), ("false", _("Further improvement required"))],
@@ -272,6 +335,12 @@ def detail(request, kind, pk):
                     )
                 elif action == "create-task":
                     services.create_improvement_task(actor=request.user, record=obj)
+                elif action == "start":
+                    services.start_treatment(actor=request.user, record=obj)
+                elif action == "record-action":
+                    services.record_improvement_action(
+                        actor=request.user, record=obj, notes=action_form.cleaned_data["notes"]
+                    )
                 elif action == "approve":
                     services.approve_record(actor=request.user, record=obj)
                 elif action == "revoke":
@@ -379,6 +448,15 @@ def detail(request, kind, pk):
     from governance.models import PlanningResultReview
     from governance.services.planning_value import visible as visible_value
 
+    demand = refer = None
+    if kind == "improvements":
+        from governance.services.planning_access import visible_demands
+        from governance.services.planning_value import can_refer
+
+        demand = visible_demands(request.user).filter(source_improvement=obj).first()
+        refer = not demand and can_refer(request.user, obj, "source_improvement")
+    next_action = _next_action(request.user, kind, obj)
+
     return render(
         request,
         "management/service_management_detail.html",
@@ -401,9 +479,45 @@ def detail(request, kind, pk):
             ),
             "kind": kind,
             "fields": fields,
+            "demand": demand,
+            "can_refer": refer,
+            "next_action": next_action,
             "actions": allowed,
             "form": action_form,
             "can_edit": can_edit,
             "resource_navigation": navigation(request.user, current_kind=kind),
         },
     )
+
+
+def _next_action(user, kind, record):
+    """Who takes the next step of an agreement approval or an improvement treatment."""
+    from core.forms import person_label
+    from core.people import people
+
+    if kind == "agreements" and not record.approved_at:
+        deciders = services.next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id)
+        step, action, responsible = 2, _("Approve the agreement revision"), deciders
+        steps = [_("Draft"), _("Awaiting approval"), _("Approved")]
+    elif kind == "improvements" and record.effective is not True:
+        owner = get_user_model().objects.filter(pk=record.owner_id)
+        steps = [_("Start treatment"), _("Record the action taken"), _("Verify effectiveness")]
+        if record.awaiting_verification:
+            verifiers = services.next_actors(
+                record, CapabilityCode.GOVERNANCE_MANAGE, "review", record.owner_id
+            )
+            step, action, responsible = 3, _("Verify effectiveness"), verifiers
+        elif record.started_at:
+            step, action, responsible = 2, _("Record the action taken"), owner
+        else:
+            step, action, responsible = 1, _("Start treatment"), owner
+    else:
+        return None
+    responsible = list(people(responsible))
+    return {
+        "step": step,
+        "steps": steps,
+        "action": action,
+        "can_act": any(person.pk == user.pk for person in responsible),
+        "responsible": ", ".join(person_label(person) for person in responsible),
+    }
