@@ -242,7 +242,7 @@ def test_incomplete_measurement_opens_one_improvement_without_fake_availability(
     assert outcomes(s["actor"])["agreement_compliance_percent"] is None
 
 
-@pytest.mark.locale("en")
+@pytest.mark.locale("pt-br")
 def test_service_management_detail_shows_readable_values(client, release_setup, unit):
     s = release_setup
     agreement = make_agreement(s, unit)
@@ -251,6 +251,22 @@ def test_service_management_detail_shows_readable_values(client, release_setup, 
     html = page.content.decode()
     assert page.status_code == 200
     assert agreement.valid_until.isoformat() not in html
+    assert agreement.valid_until.strftime("%d/%m/%Y") in html
+    assert "+00:00" not in html
+
+
+@pytest.mark.locale("pt-br")
+def test_capacity_metric_detail_shows_localized_observation_date(client, release_setup, unit):
+    s = release_setup
+    metric = make_capacity_metric(s, unit)
+    observation = services.ingest_capacity(
+        actor=s["actor"], values=capacity_values(s, unit, metric, 850, "e-date")
+    )
+    client.force_login(s["actor"])
+    page = client.get(reverse("management:service-management-detail", args=["capacity-metrics", metric.pk]))
+    html = page.content.decode()
+    assert page.status_code == 200
+    assert timezone.localtime(observation.measured_at).strftime("%d/%m/%Y") in html
     assert "+00:00" not in html
 
 

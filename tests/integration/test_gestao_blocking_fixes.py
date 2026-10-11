@@ -4,12 +4,15 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from core.models import Role
 from governance.models import (
+    ContinuityExercise,
     ContinuityPlan,
     Contract,
+    ExerciseOutcome,
     IndicatorDirection,
     IndicatorMeasurement,
     IndicatorPeriodicity,
@@ -162,3 +165,82 @@ def test_api_validation_errors_are_flattened_to_text():
         == "Not approved.; Required."
     )
     assert _api_error_message(DjangoValidationError("Plain.")) == "Plain."
+
+
+def _service_indicator(unit, owner, code):
+    service = Service.objects.create(
+        name=f"Service {code}", service_type=ServiceType.TECHNICAL, description="Service", unit=unit
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code=code,
+        name=f"Indicator {code}",
+        description="Test indicator",
+        unit=unit,
+        owner=owner,
+        service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Manual measurement.",
+    )
+    return service, indicator
+
+
+@pytest.mark.django_db
+def test_uncovered_measurement_is_still_refused_by_the_indicator_gate(unit, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    _, indicator = _service_indicator(unit, author, "GATE-KPI")
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("94"),
+        measured_by=author,
+    )
+
+    with pytest.raises(ValidationError, match="authorized planning action"):
+        submit_measurement(measurement, author, reviewer)
+
+    measurement.refresh_from_db()
+    assert measurement.state == MeasurementState.DRAFT
+
+
+@pytest.mark.django_db
+def test_uncovered_continuity_exercise_is_still_refused_and_plan_submission_is_not(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Gate service", service_type=ServiceType.TECHNICAL, description="Service", unit=unit
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-GATE",
+        title="Plan without plan action link",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Critical interruption.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+
+    submit_continuity_plan(plan, owner, reviewer)
+    plan.refresh_from_db()
+    assert plan.status == "REVIEW"
+
+    with pytest.raises(ValidationError, match="approved continuity commitment"):
+        ContinuityExercise.objects.create(
+            plan=plan,
+            exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+            scheduled_for=timezone.localdate(),
+            occurred_on=timezone.localdate(),
+            led_by=owner,
+            outcome=ExerciseOutcome.SUCCESS,
+            achieved_rto_hours=Decimal("1"),
+            achieved_rpo_hours=Decimal("1"),
+        )
