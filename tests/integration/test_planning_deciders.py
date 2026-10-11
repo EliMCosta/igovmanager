@@ -173,3 +173,49 @@ def test_closing_the_period_lists_the_missing_pdca_analyses(planning_case, catal
 
     assert "PDCA analyses still missing to close the period:" in html and link in html
     assert client.get(link).context["form"]["action"].value() == str(action.pk)
+
+
+def test_owner_help_says_who_may_own_an_action(planning_case, client):
+    manager, *_, revision, action = planning_case
+
+    client.force_login(manager)
+    form = client.get(
+        reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    ).context["form"]
+
+    assert "Only people who contribute to planning in the units of this cycle" in str(
+        form.fields["owner"].help_text
+    )
+
+
+def test_solution_and_assessment_forms_offer_only_the_draft_revision(planning_case, client):
+    manager, _, _, revision, action, successor = _revised(planning_case)
+    solution = m.PlanningSolution.objects.get(plan_revision=successor, predecessor=action.solution)
+
+    client.force_login(manager)
+    solution_form = client.get(reverse("management:planning-value-create", args=["solutions"])).context[
+        "form"
+    ]
+    assessment = client.get(
+        reverse("management:planning-assessment-create", args=[successor.pk]) + f"?solution={solution.pk}"
+    )
+    blank = client.get(reverse("management:planning-assessment-create", args=[successor.pk])).context["form"]
+
+    assert revision not in solution_form.fields["plan_revision"].queryset
+    assert successor in solution_form.fields["plan_revision"].queryset
+    assert solution_form.fields["needs"].help_text == "Select the accepted needs this solution answers."
+    assert list(blank.fields["solution"].queryset) == [solution]
+    assert assessment.context["cancel_url"] == reverse(
+        "management:planning-value-detail", args=["solutions", solution.pk]
+    )
+
+
+def test_consolidated_plan_revision_hides_the_strategic_plan_field(planning_case, client):
+    manager, *_, successor = _revised(planning_case)
+
+    client.force_login(manager)
+    form = client.get(
+        reverse("management:planning-plan-revision-edit", args=[successor.plan_id, successor.pk])
+    ).context["form"]
+
+    assert form.fields["strategic_plan_revision"].widget.is_hidden

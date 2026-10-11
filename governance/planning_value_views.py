@@ -339,7 +339,13 @@ def edit(request, kind, pk=None):
         form.fields["approach"].help_text = _(
             "Building, procuring or partnering requires a complete analysis of the solution."
         )
+    # New content goes into a revision still being drafted, never into an approved one.
+    if "plan_revision" in form.fields and not form.fields["plan_revision"].disabled:
+        form.fields["plan_revision"].queryset = form.fields["plan_revision"].queryset.filter(
+            state__in=["DRAFT", "RETURNED"]
+        )
     if kind == "solutions":
+        form.fields["needs"].help_text = _("Select the accepted needs this solution answers.")
         form.fields["reconciliation"].help_text = _(
             "Required to submit the plan when the chosen alternative's estimate differs from its actions' budgets."
         )

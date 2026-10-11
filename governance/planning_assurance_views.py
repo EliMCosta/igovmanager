@@ -242,6 +242,10 @@ def edit(request, revision_pk, pk=None):
     form = assessment_form(request.user, request.POST or None, instance=item)
     form.fields["plan_revision"].disabled = True
     form.initial["plan_revision"] = revision.pk
+    # Earlier revisions hold copies of the same solutions: offer only this revision's.
+    form.fields["plan_revision"].queryset = form.fields["plan_revision"].queryset.filter(pk=revision.pk)
+    form.fields["solution"].queryset = form.fields["solution"].queryset.filter(plan_revision=revision)
+    form.fields["option"].queryset = form.fields["option"].queryset.filter(solution__plan_revision=revision)
     # The target scenario belongs to this revision; offer to create it when a complete analysis lacks one.
     scenarios = form.fields["scenario"].queryset.filter(plan_revision=revision)
     form.fields["scenario"].queryset = scenarios
@@ -284,7 +288,9 @@ def edit(request, revision_pk, pk=None):
             "description": description,
             "heading_links": heading_links,
             "form": form,
-            "cancel_url": reverse("management:planning-assurance", args=[revision.pk]),
+            "cancel_url": reverse("management:planning-value-detail", args=["solutions", item.solution_id])
+            if item.solution_id
+            else reverse("management:planning-assurance", args=[revision.pk]),
         },
     )
 

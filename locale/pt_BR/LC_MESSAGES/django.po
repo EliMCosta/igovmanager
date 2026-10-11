@@ -55282,3 +55282,9 @@ msgstr "Obrigatório para submeter o plano."
 
 msgid "PDCA analyses still missing to close the period:"
 msgstr "Análises PDCA ainda pendentes para fechar o período:"
+
+msgid "Only people who contribute to planning in the units of this cycle can own it: the owner reports its progress in each monitoring period. Ask the access administrators to grant planning contribution to someone missing from the list."
+msgstr "Só podem ser responsáveis as pessoas que contribuem com o planejamento nas unidades deste ciclo: o responsável informa o andamento em cada período de acompanhamento. Peça aos administradores de acesso que concedam a contribuição no planejamento a quem não aparece na lista."
+
+msgid "Select the accepted needs this solution answers."
+msgstr "Selecione as necessidades aceitas que esta solução atende."

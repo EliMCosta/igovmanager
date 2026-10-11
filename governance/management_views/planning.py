@@ -1095,6 +1095,11 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             action="create",
             include=[form.instance.owner_id],
         )
+        form.fields["owner"].help_text = gettext_lazy(
+            "Only people who contribute to planning in the units of this cycle can own it: the owner reports "
+            "its progress in each monitoring period. Ask the access administrators to grant planning "
+            "contribution to someone missing from the list."
+        )
     if model is PlanningRisk:
         _start_from_corporate_risk(form, item)
     if model is PlanningGuidingDocument and item is None:
@@ -1772,6 +1777,9 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
         plan__kind="STRATEGIC",
         state=ICTPlanRevisionState.APPROVED,
     )
+    if plan.kind != ICTPlanKind.TACTICAL:
+        # Only a tactical plan details an approved strategic plan.
+        form.fields["strategic_plan_revision"].widget = form.fields["strategic_plan_revision"].hidden_widget()
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
         try:
