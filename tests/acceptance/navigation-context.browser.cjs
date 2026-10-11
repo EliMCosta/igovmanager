@@ -100,12 +100,13 @@ const unscoped = href => {
         await expect(page).toHaveURL(url => unscoped(url.href) === form.destination);
         await selected('Cycles');
       }
-      for (const path of data.service) {
+      // The overview and each resource show the Service management tabs openly.
+      for (const [path, current] of data.service.map((path, index) => [path, index ? 'Continual improvement' : 'Overview'])) {
         for (const suffix of ['', `?service=${data.serviceFilter}&q=missing&page=2`]) {
           await visit(path + suffix);
           const nav = page.locator('nav[aria-label="Service management"]');
-          await keyboard(page.locator('details').filter({ has: nav }).locator('summary'));
-          await expect(nav.locator('[aria-current="page"]')).toHaveText('Continual improvement');
+          await expect(nav).toBeVisible();
+          await expect(nav.locator('[aria-current="page"]')).toHaveText(current);
           if (suffix) expect(unscoped(await nav.getByRole('link', { name: 'Continual improvement', exact: true }).getAttribute('href'))).toMatch(new RegExp(`\\?service=${data.serviceFilter}$`));
         }
       }

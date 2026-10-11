@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from compliance.models import ComplianceProgram
+from core.models import Role
 from governance import models as m
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
@@ -39,8 +40,8 @@ def test_browser_pdca_journey(planning_case, catalog_factory, live_server, clien
     manager, approver, cycle, _, _, revision, action = planning_case
     release, control, _ = catalog_factory()
     program = ComplianceProgram.objects.create(code="BROWSER-PDCA", name="Program planned in the browser")
-    # People pickers leave superusers out; the correction goes to an ordinary user.
-    improvement_owner = user_factory(username="pdca-improvement-owner")
+    # People pickers offer only those who can execute tasks; the correction goes to an editor.
+    improvement_owner = user_factory(username="pdca-improvement-owner", role=Role.EDITOR)
     client.force_login(manager)
     approver_client = Client()
     approver_client.force_login(approver)
