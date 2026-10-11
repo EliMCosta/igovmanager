@@ -374,7 +374,7 @@ def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(client,
 
     continuity_kpi = _kpi(response, "Continuity plans needing attention")
     assert continuity_kpi["value"] == 1
-    assert continuity_kpi["detail"] == "of 1 active plan"
+    assert continuity_kpi["detail"] == "1 active plan"
     continuity_titles = {
         item["title"] for item in response.context["priorities"] if item["domain"] == "Continuity"
     }

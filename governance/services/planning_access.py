@@ -76,6 +76,11 @@ def visible_demands(actor):
     return rows
 
 
+def awaiting_triage(demands):
+    """Demands waiting for triage: open and never routed (planned or closed ones await nothing)."""
+    return demands.filter(triage="PENDING", state="OPEN")
+
+
 def covered_needs(revision):
     """Needs met by a plan action or a personnel action of the revision."""
     return PlanningNeed.objects.filter(

@@ -31,7 +31,7 @@ def _kpi(response, label):
 
 
 def _count(response):
-    return (response.context.get("page") or response.context["page_obj"]).paginator.count
+    return response.context["page" if "page" in response.context else "page_obj"].paginator.count
 
 
 def _approved(planning_case):
@@ -191,6 +191,43 @@ def test_continuity_attention_counts_returned_plans_and_short_exercises_as_liste
     kpi, listed = _continuity_kpi(client)
     assert listed == {"CP-SHORT", "CP-RETURNED"}
     assert kpi["value"] == len(listed)
+
+
+def test_a_returned_plan_alone_needs_attention_without_counting_as_active(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    _continuity_plan(unit, manager, "CP-RETURNED", status="RETURNED")
+    client.force_login(manager)
+    kpi, listed = _continuity_kpi(client)
+    assert listed == {"CP-RETURNED"} and kpi["value"] == 1
+    assert kpi["detail"] == "0 active plans"
+    assert _count(client.get(kpi["detail_url"])) == 0
+    [row] = [
+        item
+        for item in client.get(reverse(OVERVIEW)).context["priorities"]
+        if item["title"].startswith("CP-")
+    ]
+    assert row["state"] == "Returned"
+
+
+def test_reader_sees_indicator_and_continuity_kpis_matching_their_lists(
+    planning_case, client, unit, user_factory
+):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    _indicator(unit, manager, "IND-NEW")
+    _continuity_cases(unit, manager)
+    client.force_login(reader)
+    response = client.get(reverse(OVERVIEW))
+    kpi = _kpi(response, "Indicators needing attention")
+    [no_data] = [
+        item for item in response.context["charts"]["indicators"]["segments"] if item["key"] == "NO_DATA"
+    ]
+    assert no_data["count"] >= 1
+    assert kpi["detail"] == f"{no_data['count']} without approved measurement"
+    for url in (kpi["detail_url"], no_data["url"]):
+        assert _count(client.get(url)) == no_data["count"]
+    kpi, listed = _continuity_kpi(client)
+    assert listed == {"CP-SHORT", "CP-RETURNED"} and kpi["value"] == 2
 
 
 @pytest.mark.postgres

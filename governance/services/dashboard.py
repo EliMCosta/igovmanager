@@ -1051,32 +1051,31 @@ def _planning_overview(*, access, selected_scope, today, user):
             {
                 "label": label,
                 "value": sum(row[key] for row in pdca_attention),
-                # The PDCA of the revision holding the oldest item lists it.
+                # The PDCA of the revision holding the earliest-due item of this kind lists it.
                 "url": _pdca_url(
                     min(
                         (row for row in pdca_attention if row[key]),
-                        key=lambda row: (row["due_date"] is None, row["due_date"] or today),
+                        key=lambda row, due=due: (row.get(due) is None, row.get(due) or today),
                     ),
                     period=key == "improvements",
                 )
                 if any(row[key] for row in pdca_attention)
                 else None,
             }
-            for key, label in [
-                ("pending", gettext("Pending authorizations")),
-                ("expired", gettext("Overdue planning regularizations")),
-                ("improvements", gettext("Open improvements")),
+            for key, due, label in [
+                ("pending", "pending_due", gettext("Pending authorizations")),
+                ("expired", "expired_due", gettext("Overdue planning regularizations")),
+                ("improvements", "improvement_due", gettext("Open improvements")),
             ]
         ],
     ]
     if can_read_navigation(user, "planning-value"):
-        from governance.services.planning_access import visible_demands
+        from governance.services.planning_access import awaiting_triage, visible_demands
 
         planning_overview.append(
             {
                 "label": gettext("Demands awaiting triage"),
-                # Planned or closed demands await no triage; the list filters the same way.
-                "value": visible_demands(user).filter(triage="PENDING", state="OPEN").count(),
+                "value": awaiting_triage(visible_demands(user)).count(),
                 "url": reverse("management:planning-value-list", args=["needs"]) + "?triage=PENDING",
             }
         )
@@ -1335,7 +1334,9 @@ def _attention_priorities(
                 domain="continuidade",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state=gettext("Review overdue")
+                state=item.get_status_display()
+                if item.status == ContinuityPlanStatus.RETURNED
+                else gettext("Review overdue")
                 if item.review_overdue
                 else gettext("Last exercise partial or failed")
                 if item._dashboard_attention and item.status == ContinuityPlanStatus.APPROVED
@@ -1621,9 +1622,10 @@ def _dashboard_kpis(
         {
             "label": gettext("Continuity plans needing attention"),
             "value": attention_plan_count,
-            "detail": ngettext(
-                "of {value0} active plan", "of {value0} active plans", active_plan_count
-            ).format(value0=f"{active_plan_count}"),
+            # Returned plans need attention without being active: name the active ones, not a share.
+            "detail": ngettext("{value0} active plan", "{value0} active plans", active_plan_count).format(
+                value0=f"{active_plan_count}"
+            ),
             "icon": "continuity",
             "tone": "attention" if attention_plan_count else "default",
             "url": reverse("management:continuity-list"),
@@ -1866,6 +1868,8 @@ def _overview_extra_kpis(
                     urgency=0 if alert["kind"] == "overdue" else 1,
                 )
             )
+            # Even when it opens a contract (Portfolio), a finance alert is Budget and finance work.
+            priorities[-1]["_section"] = ITEMS["finance"].section
         kpis.append(
             {
                 "label": gettext("Budget and finance alerts"),
@@ -2094,11 +2098,10 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
     def belongs(item):
         # A restricted card names a domain the user cannot read, which the menu hides too. The
-        # user's own decisions show in the overview of the section their list belongs to; a
-        # priority whose domain is a menu item (finance alerts on a contract) shows in that item's.
-        owner = item.get("domain_key")
-        owner = owner if owner in ITEMS else ROUTES[route(item["url"])].item
-        return item.get("state") != "restricted" and ITEMS[owner].section == section and readable(item["url"])
+        # user's own decisions show in the overview of the section their list belongs to, unless
+        # the item names its section (finance alerts that open a contract).
+        item_section = item.get("_section") or ITEMS[ROUTES[route(item["url"])].item].section
+        return item.get("state") != "restricted" and item_section == section and readable(item["url"])
 
     kpis = [item for item in kpis if belongs(item)]
     priorities = [item for item in priorities if belongs(item)]

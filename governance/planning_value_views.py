@@ -25,7 +25,7 @@ from governance import models as m
 from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
 from governance.services import planning_value as services
-from governance.services.planning_access import covering_cycles, scoped_planning_cycles
+from governance.services.planning_access import awaiting_triage, covering_cycles, scoped_planning_cycles
 
 FIELD_LABELS = {
     "unit": gettext_lazy("Unit"),
@@ -98,10 +98,10 @@ def workspace(request, kind="needs"):
         if state:
             rows = rows.filter(state=state)
         triage = request.GET.get("triage", "")
-        if triage:
+        if triage == "PENDING":  # as counted on the overview
+            rows = awaiting_triage(rows)
+        elif triage:
             rows = rows.filter(triage=triage)
-            if triage == "PENDING":  # as counted on the overview: planned or closed demands await nothing
-                rows = rows.filter(state="OPEN")
         cycle = request.GET.get("cycle")
         if cycle:
             try:

@@ -54947,3 +54947,9 @@ msgstr "Empenhado no razão: %(amount)s"
 
 msgid "Proposing a demand to a needs collection records its triage as plan investment."
 msgstr "Propor uma demanda a uma coleta de necessidades registra a triagem como planejar investimento."
+
+#, python-brace-format
+msgid "{value0} active plan"
+msgid_plural "{value0} active plans"
+msgstr[0] "{value0} plano ativo"
+msgstr[1] "{value0} planos ativos"

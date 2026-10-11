@@ -764,6 +764,13 @@ def test_executive_pdca_groups_pending_work_and_earliest_deadline(planning_case,
     metrics = _executive_metrics(response)
     for label in ["Pending authorizations", "Overdue planning regularizations", "Open improvements"]:
         assert metrics[label]["value"] == 1
+    # Each kind keeps its own earliest deadline, which picks the revision its KPI opens.
+    [row] = pdca.governance_attention(manager, cycles=[revision.plan.cycle], today=today)
+    assert (row["pending_due"], row["expired_due"], row["improvement_due"]) == (
+        today + timedelta(days=5),
+        today - timedelta(days=2),
+        today - timedelta(days=3),
+    )
     # Each KPI opens the PDCA that lists exactly what it counts; improvements on their period.
     pdca_page = client.get(institutional_url(metrics["Open improvements"]["url"])).context
     assert pdca_page["period"] == period

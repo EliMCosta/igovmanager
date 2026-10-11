@@ -1134,6 +1134,8 @@ def governance_attention(user, *, cycles, today=None):
             pending=Count("pk", filter=pending_filter),
             expired=Count("pk", filter=expired_filter),
             due_date=Min("regularize_by"),
+            pending_due=Min("regularize_by", filter=pending_filter),
+            expired_due=Min("regularize_by", filter=expired_filter),
         )
     }
     improvements = {}
@@ -1157,8 +1159,8 @@ def governance_attention(user, *, cycles, today=None):
         entry = improvements.setdefault(key, {"improvements": 0, "due_date": None})
         entry["improvements"] += row["improvements"]
         entry["due_date"] = min(filter(None, (entry["due_date"], row["due_date"])), default=None)
-    # The PDCA opens on the period of the revision's oldest open improvement (superseded ones are
-    # listed on the current revision whatever the period).
+    # The PDCA opens on the period of the revision's earliest-due open improvement (superseded
+    # ones are listed on the current revision whatever the period).
     periods = (
         dict(
             m.PlanningImprovement.objects.filter(
@@ -1166,7 +1168,7 @@ def governance_attention(user, *, cycles, today=None):
                 review__action__plan_revision__in=revisions,
                 completed_at__isnull=True,
             )
-            .order_by("-review__period__period_start")
+            .order_by("-due_date", "-review__period__period_start")
             .values_list("review__action__plan_revision_id", "review__period_id")
         )
         if improvements
@@ -1189,6 +1191,10 @@ def governance_attention(user, *, cycles, today=None):
                 "expired": authorization.get("expired", 0),
                 "improvements": improvement.get("improvements", 0),
                 "due_date": min(dates) if dates else None,
+                # Each kind's earliest deadline: the overview opens the revision holding it.
+                "pending_due": authorization.get("pending_due"),
+                "expired_due": authorization.get("expired_due"),
+                "improvement_due": improvement.get("due_date"),
                 "period": periods.get(revision.pk),
             }
         )

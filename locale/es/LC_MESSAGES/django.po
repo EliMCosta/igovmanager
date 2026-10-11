@@ -55329,3 +55329,9 @@ msgstr "Comprometido en el libro mayor: %(amount)s"
 
 msgid "Proposing a demand to a needs collection records its triage as plan investment."
 msgstr "Proponer una demanda a una recolección de necesidades registra su clasificación como planificar inversión."
+
+#, python-brace-format
+msgid "{value0} active plan"
+msgid_plural "{value0} active plans"
+msgstr[0] "{value0} plan activo"
+msgstr[1] "{value0} planes activos"
