@@ -75,6 +75,19 @@ class _PresentationChecks:
         return result
 
 
+def project_inactive_message(actor, project):
+    """Why a task of an inactive project cannot run, naming who activates it for anyone else."""
+    from core.forms import person_label
+
+    from .permissions import can_manage_project
+
+    if can_manage_project(actor, project):
+        return gettext("Activate the project before performing the task.")
+    return gettext("The project has not started yet; ask %(name)s to activate it.") % {
+        "name": person_label(project.manager)
+    }
+
+
 def evaluate_project_transition(
     *,
     actor,
@@ -155,7 +168,7 @@ def evaluate_project_transition(
         raise ValidationError(gettext("Assign or claim this task before executing it."))
     if target in {"IN_PROGRESS", "DONE"}:
         if (target == "IN_PROGRESS" or task.status == "TODO") and task.project.status != ProjectStatus.ACTIVE:
-            raise ValidationError(gettext("Activate the project before performing the task."))
+            raise ValidationError(project_inactive_message(actor, task.project))
         checked("planning", lambda: _require_task_planning(task))
         action = "start" if target == "IN_PROGRESS" else "done"
         if dependency_conflicts(task, action, dependencies):

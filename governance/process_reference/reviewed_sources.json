@@ -138,7 +138,7 @@
     "governance/services/planning_value.py#review_result": "e6f3b1c1d84d597505748fcd853cf0d96f4f9f7c04171aacdca1ab930676b154"
   },
   "execution-authorization": {
-    "governance/services/pdca.py": "361ac50f598bfcce7e2327476c6c8c435dd56fe7e97b5ff933a3a952a2b9d29b",
+    "governance/services/pdca.py": "eacc46bc41056e7bb5969be7016e3d5c8beee3a20e81ed933ca3e17a1c0b36e4",
     "governance/services/pdca.py#action_authorized": "80403be6b3d05e826dcf61e7c9840d968bf79f335cb404f0d6378b1e3833d134",
     "governance/services/pdca.py#decide_authorization": "9a2e42a0f53bed56e50e146ab553984aa2bfafe9fe09f93cd89ab59fb2de479a",
     "governance/services/pdca.py#request_authorization": "3df8ed962738d4e04968a04b988597ab1a321a936b00a5067365007351bdb342"

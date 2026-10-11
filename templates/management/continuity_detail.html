@@ -34,6 +34,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_planning_gate.html" %}
 
 
 {% if plan.return_reason and plan.status != 'APPROVED' and plan.status != 'REVIEW_REQUIRED' and plan.status != 'RETIRED' %}
@@ -134,7 +135,7 @@
               {% if item.outcome == 'PLANNED' and can_operate %}
                 <div class="flex gap-2 flex-wrap">
                   {% module_link "management:continuity-exercise-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-edit' plan.pk item.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
-                  {% module_link "management:continuity-exercise-complete" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'management:continuity-exercise-complete' item.pk %}{% endscope_link %}">{% translate "Finish" %}</a>{% endmodule_link %}
+                  {% if planning_gate %}<button type="button" class="ui-button ui-button-small ui-button-primary" disabled aria-describedby="planning-gate">{% translate "Finish" %}</button>{% else %}{% module_link "management:continuity-exercise-complete" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'management:continuity-exercise-complete' item.pk %}{% endscope_link %}">{% translate "Finish" %}</a>{% endmodule_link %}{% endif %}
                   <details class="workflow-action">
                     <summary class="ui-button ui-button-small ui-button-destructive">{% translate "Cancel" %}</summary>
                     {% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-exercise-cancel' item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% translate "Confirm" %}</button></form>{% endmodule_link %}

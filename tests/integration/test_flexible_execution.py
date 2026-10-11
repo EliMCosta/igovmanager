@@ -130,6 +130,31 @@ def test_start_direct_done_and_reopen_revalidate(linked_task):
         transition_task(actor=actor, task=task, action="done")
 
 
+def test_activity_picker_offers_only_open_unlinked_execution_work(linked_task, unit, client):
+    from work.execution import eligible_targets
+
+    actor, planner, action, task, _project = linked_task
+
+    def standalone(title):
+        return create_task(actor=actor, title=title, assignee=actor, unit=unit)
+
+    open_task, done, mirror = standalone("Open"), standalone("Done"), standalone("Mirror")
+    Task.objects.filter(pk=done.pk).update(status="DONE")
+    # A synced task that only mirrors a measurement's review runs under the indicator gate.
+    Task.objects.filter(pk=mirror.pk).update(
+        source_managed=True,
+        source_type="governance.indicatormeasurement",
+        source_snapshot={"model_label": "governance.indicatormeasurement"},
+    )
+
+    offered = set(eligible_targets(planner, action, "tasks").values_list("pk", flat=True))
+    assert open_task.pk in offered
+    assert not offered & {task.pk, done.pk, mirror.pk}
+    client.force_login(planner)
+    page = client.get(reverse("management:planning-action-projects", args=[action.pk])).content.decode()
+    assert 'id="id_tasks_target_search"' in page and 'aria-controls="id_tasks_target"' in page
+
+
 def test_link_does_not_grant_access_or_allow_project_conversion(
     linked_task, user_factory, other_unit, client
 ):

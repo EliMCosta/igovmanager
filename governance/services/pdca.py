@@ -328,6 +328,15 @@ def authorization_reason(action, on_date=None) -> Issue | None:
     if action_authorized(action, on_date=on_date):
         return None
     revision = action.plan_revision
+    if on_date < action.planned_start:
+        # Not yet open: waiting is enough, so say when instead of calling it a planning fault.
+        return Issue(
+            gettext(
+                "Action %(code)s starts on %(start)s: wait until then, or have its planned start brought forward."
+            )
+            % {"code": action.code, "start": localized_date(action.planned_start)},
+            url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+        )
     if not (action.planned_start <= on_date <= action.planned_end):
         return Issue(
             gettext("Action %(code)s is outside its planned execution window (%(start)s–%(end)s).")
@@ -906,6 +915,7 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
                 due_date=due_date,
             )
             item.save()
+            _link_improvement_task(actor, review.action, item.task)
     except (PermissionDenied, ValidationError):
         # Roll the task creation and the failed save back together: any Task
         # created above (and its own notification) is undone with it, so the
@@ -920,6 +930,31 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
             link=reverse("management:planning-pdca", args=[review.action.plan_revision_id]),
         )
     return item
+
+
+def _link_improvement_task(actor, action, task):
+    """Make the new task the reviewed action's execution, so its owner can start it at once.
+
+    Not ``link_execution``: its cycle-manager check would drop the task when a monitor creates
+    it. An action that cannot take execution (strategic, or without a solution and scope)
+    leaves the task unlinked rather than lost.
+    """
+    from core.review import record_transition
+    from governance.services.planning_solutions import execution_scope_snapshot
+    from work.models import PlanningActionTaskLink
+
+    try:
+        PlanningActionTaskLink.objects.create(
+            action=action,
+            task=task,
+            kind="EXECUTION",
+            created_by=actor,
+            scope_snapshot=execution_scope_snapshot(action, task),
+        )
+    except ValidationError:
+        return
+    record_transition(action, actor, "EXECUTION_LINKED", metadata={"type": "tasks", "target": str(task.pk)})
+    record_transition(task, actor, "PLANNING_LINKED", metadata={"action": str(action.pk)})
 
 
 @transaction.atomic

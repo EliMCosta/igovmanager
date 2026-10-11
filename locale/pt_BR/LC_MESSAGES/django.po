@@ -54787,3 +54787,41 @@ msgstr "O nome do executor é longo demais."
 
 msgid "The execution date cannot be earlier than the dispatch."
 msgstr "A data de execução não pode ser anterior ao disparo."
+
+msgid ""
+"No IT plan coverage for this indicator: its measurements cannot be sent for "
+"review until then."
+msgstr ""
+"Sem cobertura no plano de TI para este indicador: suas medições não podem "
+"ser enviadas para revisão até lá."
+
+msgid ""
+"No IT plan coverage for this continuity plan: its exercises cannot be "
+"completed until then."
+msgstr ""
+"Sem cobertura no plano de TI para este plano de continuidade: seus "
+"exercícios não podem ser concluídos até lá."
+
+msgid "No IT plan coverage for this change: it cannot be completed until then."
+msgstr ""
+"Sem cobertura no plano de TI para esta mudança: ela não pode ser concluída "
+"até lá."
+
+#, python-format
+msgid ""
+"Action %(code)s starts on %(start)s: wait until then, or have its planned "
+"start brought forward."
+msgstr ""
+"A ação %(code)s começa em %(start)s: aguarde até lá ou peça para antecipar "
+"seu início planejado."
+
+#, python-format
+msgid "The project has not started yet; ask %(name)s to activate it."
+msgstr "O projeto ainda não começou; peça a %(name)s para ativá-lo."
+
+#, python-format
+msgid "Waiting for the project to start (from %(date)s)"
+msgstr "Aguardando início do projeto (a partir de %(date)s)"
+
+msgid "Waiting for the project to start"
+msgstr "Aguardando início do projeto"

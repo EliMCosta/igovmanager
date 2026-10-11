@@ -21,6 +21,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_planning_gate.html" %}
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 
 <div class="grid grid-cols-12 gap-4 mb-4">

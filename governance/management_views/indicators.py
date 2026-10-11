@@ -62,6 +62,7 @@ from governance.services.oversight import (
     submit_measurement,
 )
 from governance.services.planning_access import visible_indicator_commitments, visible_indicator_measurements
+from work.project_configuration import planning_gate
 
 INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
 
@@ -383,18 +384,28 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
         has_action_capability(request.user, capability, "create", unit_id=unit_scope)
         for capability in INDICATOR_WRITE_ROLES
     )
+    next_action = indicator_next_action(indicator, measurements, can_measure=can_measure)
+    gate = planning_gate(indicator, request.user) if indicator.active else None
+    if gate:
+        # Submitting runs the planning gate: say so now instead of after the measurement is typed.
+        for measurement in measurements:
+            if measurement.workflow["can_submit"]:
+                measurement.workflow.update(can_submit=False, submit_blocked=True)
+        if next_action and next_action["step"] != 2:
+            next_action["pending"] = gate["issues"]
     return render(
         request,
         "management/indicator_detail.html",
         {
             "indicator": indicator,
+            "planning_gate": gate,
             # Inherited read shows child-unit indicators; writing needs the action in their unit.
             "can_edit": any(
                 has_action_capability(request.user, capability, "update", unit_id=unit_scope)
                 for capability in INDICATOR_WRITE_ROLES
             ),
             "can_measure": can_measure,
-            "next_action": indicator_next_action(indicator, measurements, can_measure=can_measure),
+            "next_action": next_action,
             "workflow_steps": REVIEW_STEPS,
             "measurements": measurements,
             "commitments": visible_indicator_commitments(
@@ -460,6 +471,7 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         "management/form.html",
         {
             "form": form,
+            "planning_gate": planning_gate(indicator, request.user),
             "title": gettext("Edit measurement") if measurement else gettext("New measurement"),
             "cancel_url": reverse("management:indicator-detail", args=[indicator.pk]),
             "indicator": indicator,

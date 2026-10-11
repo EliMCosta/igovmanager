@@ -12,7 +12,7 @@ from core.review import record_transition
 from governance.models import PlanningAction, PlanningScope
 from work.models import TaskKind
 
-from .models import PlanningActionRoutineLink, PlanningActionTaskLink, Routine, Task
+from .models import TERMINAL_TASK_STATUSES, PlanningActionRoutineLink, PlanningActionTaskLink, Routine, Task
 from .permissions import task_queryset_for_user
 from .planning import action_for_user
 from .routines import occurrence_summary, visible_routines
@@ -24,9 +24,25 @@ def eligible_targets(actor, action, kind):
     if not current_availability().enabled("tasks"):
         return (Task if kind == "tasks" else Routine).objects.none()
     if kind == "tasks":
-        rows = task_queryset_for_user(actor).filter(
-            project__isnull=True, structure_type="ACTIVITY", routine_occurrence__isnull=True
+        from governance.services.execution_authority import source_link_policy
+
+        # Open work the action can execute: not closed, not already its own, and not a module
+        # record that only mirrors a review (those run under their own gate).
+        rows = (
+            task_queryset_for_user(actor)
+            .filter(project__isnull=True, structure_type="ACTIVITY", routine_occurrence__isnull=True)
+            .exclude(status__in=TERMINAL_TASK_STATUSES)
+            .exclude(planning_action_links__action=action)
         )
+        # ponytail: the policy reads each source task's snapshot in Python; fine for open tasks.
+        context = [
+            task.pk
+            for task in Task.objects.filter(pk__in=rows.filter(source_managed=True).values("pk")).only(
+                "kind", "source_type", "source_snapshot", "source_object_id", "source_key"
+            )
+            if source_link_policy(task) == "CONTEXT"
+        ]
+        rows = rows.exclude(pk__in=context)
     else:
         rows = visible_routines(actor)
     cycle = action.plan_revision.plan.cycle
@@ -266,6 +282,33 @@ def consolidated_effort(actor, actions, *, start=None, end=None):
         "task_count": task_ids.count(),
         "logged_hours": entries.aggregate(total=Sum("hours"))["total"] or 0,
     }
+
+
+def mark_awaiting_project(tasks):
+    """Set ``awaiting_project`` on open tasks of projects not started yet, so lists show why they wait.
+
+    ``from`` is the latest planned start of the project and its plan actions while it is still
+    ahead; until the project is activated its tasks cannot start anyway.
+    """
+    from django.db.models import Max
+
+    from .models import PlanningActionProjectLink, ProjectStatus
+
+    waiting = [
+        task
+        for task in tasks
+        if task.project_id and not task.is_terminal and task.project.status == ProjectStatus.PLANNED
+    ]
+    starts = dict(
+        PlanningActionProjectLink.objects.filter(project_id__in={task.project_id for task in waiting})
+        .values("project_id")
+        .annotate(start=Max("action__planned_start"))
+        .values_list("project_id", "start")
+    )
+    today = timezone.localdate()
+    for task in waiting:
+        start = max(filter(None, [task.project.planned_start, starts.get(task.project_id)]))
+        task.awaiting_project = {"from": start if start > today else None}
 
 
 def planning_link_required(task):

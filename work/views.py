@@ -807,7 +807,10 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
         context["columns"] = task_columns(request, tasks)
     elif context["page"]:
+        from .execution import mark_awaiting_project
         from .permissions import eligible_users
+
+        mark_awaiting_project(context["page"])
 
         context["bulk_actions"] = TASK_BULK_ACTIONS.items()
         context["bulk_retry"] = request.session.pop("task_bulk_retry", {})
@@ -975,11 +978,12 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             Task.objects.filter(pk=task.parent_id, structure_type="ACTIVITY").values_list("pk", flat=True)
         ),
     )
-    from work.execution import planning_link_required, task_planning_context
+    from work.execution import mark_awaiting_project, planning_link_required, task_planning_context
 
     from .project_services import pending_dependencies
 
     checklist_items = list(task.checklist.all())
+    mark_awaiting_project([task])
     link_required = planning_link_required(task)
     context = {
         "task": task,
@@ -1720,12 +1724,13 @@ def planning_action_projects(request, pk):
     execution_forms = {}
     for execution_kind, label in (("tasks", gettext("Activity")), ("routines", gettext("Routine"))):
         item_form = ExecutionForm(
-            request.POST if request.method == "POST" and kind == execution_kind else None
+            request.POST if request.method == "POST" and kind == execution_kind else None,
+            auto_id=f"id_{execution_kind}_%s",
         )
         targets = linked_targets if request.POST.get("operation") == "remove" else eligible_targets
         item_form.fields["target"].queryset = targets(request.user, action, execution_kind)
         item_form.fields["target"].label = label
-        item_form.fields["target"].widget.attrs["id"] = f"id_{execution_kind}_target"
+        item_form.fields["target"].widget.attrs["data-searchable"] = "true"
         execution_forms[execution_kind] = item_form
     if request.method == "POST" and kind in execution_forms and execution_forms[kind].is_valid():
         try:

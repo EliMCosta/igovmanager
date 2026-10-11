@@ -48,6 +48,7 @@ from governance.services.oversight import (
 from governance.services.topology import (
     scoped_topology_nodes,
 )
+from work.project_configuration import planning_gate
 
 CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 
@@ -295,7 +296,14 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
     return render(
         request,
         "management/change_detail.html",
-        {"change": change, "workflow": workflow},
+        {
+            "change": change,
+            "workflow": workflow,
+            # Closing as completed runs the planning gate on the change's activity.
+            "planning_gate": planning_gate(change, request.user)
+            if change.status == ChangeStatus.APPROVED
+            else None,
+        },
     )
 
 

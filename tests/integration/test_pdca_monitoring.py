@@ -100,6 +100,41 @@ def test_create_improvement_creates_owner_task_with_due_date(planning_case, cata
     assert improvement.task_id is not None
     assert improvement.task.assignee_id == manager.pk
     assert improvement.task.due_date == due_date
+    # Born as the action's execution: the owner starts it without anyone linking it first.
+    from work.models import TaskStatus
+    from work.services import transition_task
+
+    assert improvement.task.planning_action_links.get().action_id == action.pk
+    transition_task(actor=manager, task=improvement.task, action="start")
+    improvement.task.refresh_from_db()
+    assert improvement.task.status == TaskStatus.IN_PROGRESS
+
+
+def test_create_improvement_keeps_the_task_when_the_action_cannot_take_execution(
+    planning_case, catalog_factory
+):
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    m.PlanningAction.objects.filter(pk=action.pk).update(execution_scope="")
+    action.refresh_from_db()
+    review = m.PlanningManagementReview.objects.create(
+        period=revision.monitoring_periods.order_by("period_start").first(),
+        action=action,
+        analysis="Insufficient effectiveness",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Fix configuration",
+        updated_by=manager,
+    )
+    improvement = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Fix configuration and test",
+        owner=manager,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    assert improvement.task_id is not None
+    assert not improvement.task.planning_action_links.exists()
 
 
 def test_create_improvement_rolls_back_orphan_task_when_scope_rejects_it(unit, user_factory):
@@ -291,9 +326,6 @@ def test_verify_improvement_rejects_owner_and_requires_task_done(planning_case, 
         pdca.verify_improvement(
             actor=approver, improvement=improvement, verification="Re-execution proved effectiveness"
         )
-    from work.execution import link_execution
-
-    link_execution(actor=manager, action=action, target=improvement.task, kind="tasks")
     transition_task(actor=manager, task=improvement.task, action="start")
     transition_task(actor=manager, task=improvement.task, action="done")
     improvement.task.refresh_from_db()

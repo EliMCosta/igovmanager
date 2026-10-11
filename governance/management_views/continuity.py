@@ -55,6 +55,7 @@ from governance.services.oversight import (
     return_continuity_plan,
     submit_continuity_plan,
 )
+from work.project_configuration import planning_gate
 
 CONTINUITY_WRITE_ROLES = (CapabilityCode.CONTINUITY_MANAGE,)
 
@@ -280,6 +281,10 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             "plan": plan,
             "workflow": workflow,
+            # Completing an exercise runs the planning gate: show it before one is planned.
+            "planning_gate": planning_gate(plan, request.user)
+            if plan.status != ContinuityPlanStatus.RETIRED
+            else None,
             "can_operate": bool(
                 plan
                 and plan.status != ContinuityPlanStatus.RETIRED
@@ -324,6 +329,7 @@ def continuity_exercise_edit(
         "management/form.html",
         {
             "form": form,
+            "planning_gate": planning_gate(plan, request.user),
             "title": gettext_lazy("Planning continuity exercise"),
             "cancel_url": reverse("management:continuity-detail", args=[plan.pk]),
             "plan": plan,
@@ -374,11 +380,14 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
         else:
             messages.success(request, gettext("Exercise completed and closed automatically completed."))
             return redirect("management:continuity-detail", pk=exercise.plan_id)
+    gate = planning_gate(exercise.plan, request.user)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
+            "planning_gate": gate,
+            "submit_blocked": bool(gate),
             "title": gettext_lazy("Conclude continuity exercise"),
             "submit_label": gettext("Complete exercise"),
             "cancel_url": reverse("management:continuity-detail", args=[exercise.plan_id]),

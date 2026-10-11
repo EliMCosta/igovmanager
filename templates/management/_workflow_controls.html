@@ -24,6 +24,8 @@
           <button class="ui-button ui-button-small ui-button-primary">{% translate "Send for review" %}</button>
         </form>
       </details>
+    {% elif workflow.submit_blocked and submit_url %}
+      <button type="button" class="ui-button ui-button-small ui-button-primary" disabled aria-describedby="planning-gate">{% translate "Send for review" %}</button>
     {% endif %}
     {% if workflow.can_decide and approve_url %}
       {% if workflow.can_approve != False %}

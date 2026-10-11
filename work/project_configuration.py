@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404
 from django.urls import reverse
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from core.permissions import authorized_queryset
 
@@ -187,6 +187,64 @@ def planning_issues(project, actor=None):
                 issues = [Issue(" ".join(filter(None, [str(issue), ask]))) for issue in issues]
         return issues
     return []
+
+
+PLANNING_GATE_TITLES = {
+    "governance.performanceindicator": gettext_lazy(
+        "No IT plan coverage for this indicator: its measurements cannot be sent for review until then."
+    ),
+    "governance.continuityplan": gettext_lazy(
+        "No IT plan coverage for this continuity plan: its exercises cannot be completed until then."
+    ),
+    "governance.changeassessment": gettext_lazy(
+        "No IT plan coverage for this change: it cannot be completed until then."
+    ),
+}
+
+
+def planning_gate(record, actor):
+    """What the planning gate would refuse at the record's final step, shown before anyone types.
+
+    Runs the gate that step runs (``require_indicator``, ``require_continuity``, or
+    ``require_task_start`` on the record's execution tasks) without raising, so the warning and
+    the refusal cannot drift apart. None when it passes; else the record's ``title``, the
+    gate's ``issues`` linked to planning, and ``contacts`` as in ``planning_contacts``.
+    """
+    from core.issues import Issue
+    from governance.services import pdca
+
+    label = record._meta.label_lower
+    url = reverse("management:planning-list")
+    try:
+        if label == "governance.performanceindicator":
+            pdca.require_indicator(record)
+        elif label == "governance.continuityplan":
+            pdca.require_continuity(record)
+        else:
+            from governance.services.execution_authority import source_policy, source_tasks
+
+            from .execution import require_task_start, task_actions
+
+            for task in source_tasks(record):
+                if source_policy(task) != "EXECUTION":
+                    continue
+                try:
+                    require_task_start(task)
+                except ValidationError:
+                    # A linked action is fixed on its execution page; an unlinked task in planning.
+                    if action := task_actions(task).first():
+                        url = reverse("management:planning-action-projects", args=[action.pk])
+                    raise
+    except ValidationError as exc:
+        return {
+            "title": PLANNING_GATE_TITLES[label],
+            "issues": [
+                error.message if isinstance(error.message, Issue) else Issue(error.message, url=url)
+                for error in exc.error_list
+            ],
+            "contacts": planning_contacts(actor, {record.unit_id}),
+        }
+    return None
 
 
 def planning_contacts(actor, unit_ids):
