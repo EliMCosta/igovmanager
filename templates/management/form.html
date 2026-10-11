@@ -22,6 +22,7 @@
 
 {% include "management/_risk_planning.html" with risk_planning_form=True %}
 {% include "management/_planning_gate.html" %}
+{% include "management/_decision_summary.html" %}
 {% include "management/_return_reason.html" with reason=return_notice.reason actor=return_notice.actor at=return_notice.at %}
 <div class="panel form-panel">
   {% form_layout form form_sections as layout %}

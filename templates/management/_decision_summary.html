@@ -1,0 +1,29 @@
+{% load i18n govtic %}
+{% if decision_summary %}
+<section class="panel mb-4" aria-labelledby="decision-summary-heading" data-decision-summary>
+  <h2 id="decision-summary-heading">{{ decision_summary.title|default:_("What you are approving") }}</h2>
+  {% if decision_summary.facts %}
+  <dl class="detail-grid">
+    {% for label, value in decision_summary.facts %}<div><dt>{{ label }}</dt><dd class="preline">{{ value|default:"—" }}</dd></div>{% endfor %}
+  </dl>
+  {% endif %}
+  {% if decision_summary.items %}
+  <h3>{{ decision_summary.items_title }}</h3>
+  <ul>{% for item in decision_summary.items %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if decision_summary.changes_title %}
+  <h3>{{ decision_summary.changes_title }}</h3>
+  {% if decision_summary.changes %}
+  <div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{{ decision_summary.changes_title }}">
+    <table class="ui-table">
+      <thead><tr><th scope="col">{% translate "Change" %}</th><th scope="col">{% translate "Type" %}</th><th scope="col">{% translate "Item" %}</th></tr></thead>
+      <tbody>{% for change, kind, item in decision_summary.changes %}<tr><td>{{ change }}</td><td>{{ kind }}</td><td>{{ item }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>{{ decision_summary.no_changes }}</p>
+  {% endif %}
+  {% endif %}
+  {% for link in decision_summary.links %}{% module_link link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a>{% endmodule_link %}{% if not forloop.last %} · {% endif %}{% endfor %}
+</section>
+{% endif %}

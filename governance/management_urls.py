@@ -2009,7 +2009,7 @@ urlpatterns = [
         planning.planning_foundation_decide,
         name="planning-foundation-decide",
         item="planning",
-        label=gettext_lazy("Common base deliberation"),
+        label=gettext_lazy("Deliberation"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(

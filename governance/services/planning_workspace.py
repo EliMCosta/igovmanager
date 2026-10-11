@@ -12,7 +12,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.localization import display_value
 from core.models import CapabilityCode
@@ -283,6 +283,92 @@ def inherited_links(revision, user):
             for link in links.select_related("action", field)
         ]
     return sorted(rows, key=lambda row: (row["action"], row["label"]))
+
+
+def inventory_summary(foundation, user):
+    """The needs inventory as its decider weighs it: triage outcomes, then accepted needs by position."""
+    campaign = getattr(foundation, "need_campaign", None)
+    if campaign is None:
+        return [], []
+    needs = list(
+        visible(campaign.needs.exclude(state=PlanningNeedState.DRAFT), user, foundation.cycle)
+        .select_related("unit")
+        .prefetch_related("scores__criterion")
+    )
+    counts = {}
+    for need in needs:
+        counts[need.get_state_display()] = counts.get(need.get_state_display(), 0) + 1
+    accepted = sorted(
+        (need for need in needs if need.state == PlanningNeedState.ACCEPTED),
+        key=lambda need: (need.manual_rank or 10**6, -need.weighted_score, need.code),
+    )
+    return (
+        [(label, count) for label, count in counts.items()],
+        [
+            gettext("%(need)s · %(unit)s · score %(score)s · position %(position)s")
+            % {
+                "need": need,
+                "unit": need.unit.code,
+                "score": need.weighted_score,
+                "position": need.manual_rank or "—",
+            }
+            for need in accepted
+        ],
+    )
+
+
+def revision_differences(revision, user):
+    """What the revision adds, removes or changes in actions, solutions and capacity against the one it revises."""
+    previous, cycle = revision.predecessor, revision.plan.cycle
+    rows = []
+
+    def compare(model, kind, link, fields):
+        before = (
+            {item.pk: item for item in visible(model.objects.filter(plan_revision=previous), user, cycle)}
+            if previous
+            else {}
+        )
+        kept = set()
+        for item in visible(model.objects.filter(plan_revision=revision), user, cycle):
+            origin = before.get(link(item))
+            if origin is None:
+                rows.append((pgettext("plan difference", "Added"), kind, str(item)))
+                continue
+            kept.add(origin.pk)
+            if any(getattr(item, name) != getattr(origin, name) for name in fields):
+                rows.append((pgettext("plan difference", "Changed"), kind, str(item)))
+        rows.extend(
+            (pgettext("plan difference", "Removed"), kind, str(item))
+            for pk, item in before.items()
+            if pk not in kept
+        )
+
+    compare(
+        m.PlanningAction,
+        gettext("Action"),
+        lambda item: item.predecessor_action_id,
+        ("title", "planned_start", "planned_end", "estimated_person_days", "execution_unit_id"),
+    )
+    compare(
+        m.PlanningSolution,
+        gettext("Solution"),
+        lambda item: item.predecessor_id,
+        ("title", "description", "analysis_level"),
+    )
+    # Envelopes carry no lineage: a unit and fiscal year are the same capacity across revisions.
+    envelopes = {}
+    if previous:
+        envelopes = {
+            (item.unit_id, item.fiscal_year): item.pk
+            for item in m.PlanningResourceEnvelope.objects.filter(plan_revision=previous)
+        }
+    compare(
+        m.PlanningResourceEnvelope,
+        gettext("Capacity"),
+        lambda item: envelopes.get((item.unit_id, item.fiscal_year)),
+        ("available_budget", "available_person_days", "operating_person_days"),
+    )
+    return rows
 
 
 def managers(user, cycle, action="update"):

@@ -55585,3 +55585,61 @@ msgstr "Una vez que el responsable registra la acción realizada, un revisor ind
 msgctxt "process reference"
 msgid "Use a current approved agreement, or obtain approval from an authorized actor other than its owner and its submitter before ingesting observations."
 msgstr "Use un acuerdo aprobado vigente u obtenga la aprobación de un actor autorizado distinto de su responsable y de quien lo presentó antes de registrar mediciones."
+
+msgid "What you are approving"
+msgstr "Lo que usted está aprobando"
+
+msgid "What you are deciding"
+msgstr "Lo que usted está decidiendo"
+
+msgid "Open the version under deliberation"
+msgstr "Abrir la versión en deliberación"
+
+msgid "Accepted needs by position"
+msgstr "Necesidades aceptadas por posición"
+
+#, python-format
+msgid "Version %(revision)s of the work plan."
+msgstr "Versión %(revision)s del plan de trabajo."
+
+#, python-format
+msgid "Version %(revision)s of the needs inventory."
+msgstr "Versión %(revision)s del inventario de necesidades."
+
+#, python-format
+msgid "%(need)s · %(unit)s · score %(score)s · position %(position)s"
+msgstr "%(need)s · %(unit)s · puntuación %(score)s · posición %(position)s"
+
+msgctxt "plan difference"
+msgid "Added"
+msgstr "Añadida"
+
+msgctxt "plan difference"
+msgid "Changed"
+msgstr "Modificada"
+
+msgctxt "plan difference"
+msgid "Removed"
+msgstr "Eliminada"
+
+msgid "Capacity"
+msgstr "Capacidad"
+
+#, python-format
+msgid "Differences from version %(revision)s in force"
+msgstr "Diferencias respecto de la versión %(revision)s vigente"
+
+msgid "Content of the first version"
+msgstr "Contenido de la primera versión"
+
+msgid "No action, solution or capacity changed."
+msgstr "No se modificó ninguna acción, solución ni capacidad."
+
+msgid "Open the draft"
+msgstr "Abrir el borrador"
+
+msgid "Origin analysis"
+msgstr "Análisis de origen"
+
+msgid "Plan action that addresses the improvement"
+msgstr "Acción del plan que atiende la mejora"

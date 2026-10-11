@@ -1161,6 +1161,31 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         except (ValueError, ValidationError) as exc:
             raise Http404 from exc
         parent_url = reverse("management:planning-value-detail", args=["solutions", context_solution.pk])
+    summary = None
+    if model is PlanningImprovementProposal:
+        from core.forms import person_label
+
+        # The decider weighs the proposal itself, where it came from and by when it is due.
+        improvement = item.improvement
+        review = improvement.review
+        form.fields["action"].label = gettext_lazy("Plan action that addresses the improvement")
+        summary = {
+            "title": gettext("What you are deciding"),
+            "facts": [
+                (model._meta.get_field("description").verbose_name, item.description),
+                (gettext("Origin analysis"), f"{review.action} — {review.analysis}"),
+                (
+                    gettext("Monitoring period"),
+                    gettext("%(start)s to %(end)s")
+                    % {
+                        "start": localized_date(review.period.period_start),
+                        "end": localized_date(review.period.period_end),
+                    },
+                ),
+                (gettext("Deadline"), localized_date(improvement.due_date)),
+                (gettext("Owner"), person_label(improvement.owner)),
+            ],
+        }
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         setattr(saved, parent_field, parent)
@@ -1202,6 +1227,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             "form_sections": planning_form_sections(form),
             "title": title,
             "description": note,
+            "decision_summary": summary,
             "cancel_url": parent_url,
             "navigation_cycle": cycle,
         },
@@ -1642,11 +1668,19 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
         raise PermissionDenied
     if gate not in {"work", "inventory"}:
         raise Http404
+    # The decider returns to the version decided, not to the cycle's current one.
     parent_url = _planning_cycle_tab_url(
         request,
         foundation.cycle_id,
         "preparation" if gate == "work" else "needs",
+        foundation=foundation,
     )
+    summary = {"links": [{"url": parent_url, "label": gettext("Open the version under deliberation")}]}
+    if gate == "inventory":
+        from governance.services.planning_workspace import inventory_summary
+
+        summary["facts"], summary["items"] = inventory_summary(foundation, request.user)
+        summary["items_title"] = gettext("Accepted needs by position")
     form = PlanningDecisionForm(
         request.POST or None, request.FILES or None, external=foundation.cycle.external_decisions
     )
@@ -1675,6 +1709,13 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
         {
             "form": form,
             "title": gettext_lazy("Register deliberation"),
+            "description": (
+                gettext("Version %(revision)s of the work plan.")
+                if gate == "work"
+                else gettext("Version %(revision)s of the needs inventory.")
+            )
+            % {"revision": foundation.revision},
+            "decision_summary": summary,
             "cancel_url": parent_url,
             "navigation_cycle": foundation.cycle,
         },
@@ -1877,6 +1918,31 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
     form = PlanningDecisionForm(
         request.POST or None, request.FILES or None, external=revision.plan.cycle.external_decisions
     )
+    from governance.services.planning_workspace import inventory_summary, revision_differences
+
+    counts, _accepted = (
+        inventory_summary(revision.foundation, request.user) if revision.foundation_id else ([], [])
+    )
+    summary = {
+        "facts": counts,
+        "changes_title": gettext("Differences from version %(revision)s in force")
+        % {"revision": revision.predecessor.revision}
+        if revision.predecessor_id
+        else gettext("Content of the first version"),
+        "changes": revision_differences(revision, request.user),
+        "no_changes": gettext("No action, solution or capacity changed."),
+        "links": [
+            {
+                "url": _planning_cycle_tab_url(
+                    request,
+                    revision.plan.cycle_id,
+                    "actions" if revision.plan.kind == ICTPlanKind.TACTICAL else "strategy",
+                    revision=revision,
+                ),
+                "label": gettext("Open the draft"),
+            }
+        ],
+    }
     form.fields["expected_state"] = forms.ChoiceField(
         choices=[("APPRAISAL", "APPRAISAL"), ("REVIEW", "REVIEW")],
         widget=forms.HiddenInput,
@@ -1919,6 +1985,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             ),
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
+            "decision_summary": summary,
             "description": gettext(
                 "Approving this strategy revision reassesses these tactical plans: {plans}"
             ).format(
