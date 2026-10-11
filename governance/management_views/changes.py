@@ -463,7 +463,7 @@ def change_reassign(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@capabilities_required(*CHANGE_WRITE_ROLES, action="update")
+@login_required  # The unit check below picks update (own withdrawal) or execute.
 @require_POST
 def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     states = {

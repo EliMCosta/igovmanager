@@ -243,3 +243,24 @@ def test_completion_and_failure_are_disabled_before_the_window(client, unit, use
     assert f'formaction="{failed}" disabled aria-describedby="change-window-pending"' in html
     implemented = reverse("management:change-close", args=[change.pk, "implemented"])
     assert f'formaction="{implemented}" disabled' in html
+
+
+@pytest.mark.django_db
+def test_execute_only_role_cancels_an_approved_change(client, unit, user_factory):
+    executor_role = AccessRole.objects.create(code="TEST_CHANGE_EXECUTOR", name="Change executor")
+    executor_role.capabilities.add(
+        *Capability.objects.filter(code__in=["governance.changes.read", "governance.changes.execute"])
+    )
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    executor = user_factory(role=None)
+    RoleAssignment.objects.create(user=executor, role=executor_role, unit=unit)
+    change = _change(unit, owner, status=ChangeStatus.APPROVED)
+    client.force_login(executor)
+
+    response = client.post(
+        reverse("management:change-close", args=[change.pk, "cancelled"]), {"notes": "Window withdrawn."}
+    )
+
+    assert response.status_code == 302
+    change.refresh_from_db()
+    assert change.status == ChangeStatus.CANCELLED
