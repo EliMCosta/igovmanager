@@ -177,3 +177,65 @@ def make_policy(s, unit, **values):
     )
     record.allowed_nodes.add(TopologyNode.objects.get(product=s["new"].product))
     return approve_record(actor=s["reviewer"], record=record)
+
+
+def make_agreement(s, unit, contract=None):
+    from decimal import Decimal
+
+    from governance.models import PerformanceIndicator
+    from governance.service_management_models import ServiceAgreement
+
+    indicator = PerformanceIndicator.objects.create(
+        code="SLA-TEST",
+        name="Availability",
+        description="Measured availability",
+        unit=unit,
+        owner=s["actor"],
+        service=s["service"].service if not contract else None,
+        contract=contract,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=ReferenceValue.objects.get_or_create(
+            kind="INDICATOR_UNIT", code="PERCENT", defaults={"label": "Percent"}
+        )[0],
+        direction="AT_LEAST",
+        target_value=Decimal("99.50"),
+        warning_value=Decimal("99.00"),
+        periodicity="MONTHLY",
+        calculation_method="External measurement",
+    )
+    agreement = ServiceAgreement.objects.create(
+        title="Citizen service",
+        unit=unit,
+        owner=s["actor"],
+        service=s["service"].service,
+        audience="Citizens",
+        valid_from=timezone.localdate() - timedelta(days=30),
+        valid_until=timezone.localdate() + timedelta(days=30),
+        calendar="24x7",
+        contract=contract,
+        supplier_commitment="Contracted service levels" if contract else "",
+        availability_target="99.50",
+        response_minutes=30,
+        resolution_minutes=120,
+        indicator=indicator,
+    )
+    return approve_record(actor=s["reviewer"], record=agreement)
+
+
+def observation_values(s, unit, agreement, **extra):
+    return dict(
+        title="Measured service",
+        unit=unit,
+        owner=s["actor"],
+        agreement=agreement,
+        source="monitor",
+        external_id="event-1",
+        period_start=timezone.now() - timedelta(days=1),
+        period_end=timezone.now(),
+        method="Monitor probe",
+        evidence="Monitor export SHA-256",
+        quality="INCOMPLETE",
+        response_minutes=60,
+        **extra,
+    )

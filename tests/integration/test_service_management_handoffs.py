@@ -13,8 +13,8 @@ from governance.service_management_models import ServiceAgreement, ServiceImprov
 from governance.services import service_management as services
 from governance.services.releases import approve_version, create_version
 from governance.services.responsibilities import collect_open_responsibilities
-from tests.integration.test_service_management_operations import make_agreement, observation_values
 from tests.support import releases as release_fixtures
+from tests.support.releases import make_agreement, observation_values
 from work.models import TERMINAL_TASK_STATUSES, Task
 
 release_actor = release_fixtures.release_actor
