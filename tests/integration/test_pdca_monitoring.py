@@ -692,6 +692,10 @@ def test_monitoring_period_closes_only_after_it_ends(planning_case, catalog_fact
     assert "disabled>Close period and submit" in html and "can only be closed after it ends" in html
     future = revision.monitoring_periods.filter(period_start__gt=today).first()
     assert future.is_future and not revision.monitoring_periods.get(pk=period.pk).is_future
+    # The PDCA selector names a period not started yet as the monitoring tab does (PLAN2-03).
+    pdca_html = client.get(reverse("management:planning-pdca", args=[revision.pk])).content.decode()
+    assert f"· {future.state_label}</option>" in pdca_html
+    assert future.state_label != future.get_state_display()
     future.state = m.PlanningMonitoringState.APPROVED
     assert not future.is_future
 

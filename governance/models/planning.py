@@ -3864,6 +3864,11 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
         return self.state == PlanningMonitoringState.OPEN and self.period_start > timezone.localdate()
 
     @property
+    def state_label(self) -> str:
+        """The state every period list shows: an open period not started yet is scheduled."""
+        return gettext("Scheduled") if self.is_future else self.get_state_display()
+
+    @property
     def has_ended(self) -> bool:
         return self.period_end <= timezone.localdate()
 
