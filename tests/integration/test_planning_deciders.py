@@ -353,3 +353,29 @@ def test_a_revised_action_and_its_predecessor_explain_the_gate_once(planning_cas
     assert successor.state == "APPROVED"
     approved = reasons()
     assert len(approved) == 1 and "starts on" in approved[0]
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_revision_inherits_a_solution_choice_only_while_its_content_is_unchanged(planning_case, changed):
+    from core.models import AuditEvent
+    from governance.services.planning_solutions import plan_issues
+
+    manager, approver, _, _, need, revision, action = planning_case
+    approve(revision, manager, approver)
+    if changed:
+        m.PlanningNeed.objects.filter(pk=need.pk).update(description="A different need since the choice")
+
+    successor = create_plan_revision(revision.plan, manager)
+
+    clone = m.PlanningSolution.objects.get(plan_revision=successor, predecessor=action.solution)
+    inherited = AuditEvent.objects.filter(
+        object_id=str(clone.pk), action="WORKFLOW_SOLUTION_SELECTION_INHERITED"
+    ).exists()
+    pending = " ".join(str(issue) for issue in plan_issues(successor))
+    if changed:
+        assert clone.state == "DRAFT" and clone.assessment.state == "DRAFT" and not inherited
+        assert f"Select solution {clone.code} with a documented decision." in pending
+    else:
+        assert clone.state == "SELECTED" and clone.assessment.state == "COMPLETE" and inherited
+        assert clone.selected_option.solution_id == clone.pk
+        assert "Select solution" not in pending

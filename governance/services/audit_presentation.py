@@ -15,6 +15,9 @@ from django.utils.translation import gettext_lazy, pgettext_lazy
 
 # Whole codes whose last word alone would mislead.
 ACTION_LABELS = {
+    "WORKFLOW_SOLUTION_SELECTION_INHERITED": pgettext_lazy(
+        "audit action", "Solution choice inherited unchanged from the previous version"
+    ),
     "AUTH_LOGIN": pgettext_lazy("audit action", "Signed in"),
     "LOGIN": pgettext_lazy("audit action", "Signed in"),
     "AUTH_LOGOUT": pgettext_lazy("audit action", "Signed out"),

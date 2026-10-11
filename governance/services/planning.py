@@ -5073,6 +5073,7 @@ def _clone_plan_contents(
     target: ICTPlanRevision,
     *,
     need_by_key: dict[tuple[str, str], PlanningNeed],
+    actor=None,
 ) -> None:
     for disposition in PlanningNeedDisposition.objects.filter(plan_revision=source).select_related("need"):
         need = need_by_key.get((str(disposition.need.unit_id), disposition.need.code))
@@ -5342,6 +5343,12 @@ def _clone_plan_contents(
                 decided_at=original.decided_at,
                 decision_reason=original.decision_reason,
             )
+            record_transition(
+                PlanningSolution.objects.get(pk=cloned_assessment.solution_id),
+                actor,
+                "SOLUTION_SELECTION_INHERITED",
+                metadata={"from_solution": str(original.pk), "from_revision": source.revision},
+            )
     pending_improvements = (
         pdca.m.PlanningImprovement.objects.filter(
             Q(review__period__plan_revision=source)
@@ -5489,7 +5496,9 @@ def create_plan_revision(plan, actor, **values):
     revision.save()
     if source and source.origin == ICTPlanOrigin.NATIVE:
         needs = PlanningNeed.objects.filter(campaign__foundation=revision.foundation)
-        _clone_plan_contents(source, revision, need_by_key={(str(n.unit_id), n.code): n for n in needs})
+        _clone_plan_contents(
+            source, revision, need_by_key={(str(n.unit_id), n.code): n for n in needs}, actor=actor
+        )
         _carry_execution_links(revision, actor)
     record_transition(revision, actor, "PLANNING_PLAN_REVISE")
     return revision
@@ -5689,7 +5698,7 @@ def clone_annual_cycle(
             no_budget_reason=predecessor.no_budget_reason,
             created_by=actor,
         )
-        _clone_plan_contents(predecessor, revision, need_by_key=need_by_key)
+        _clone_plan_contents(predecessor, revision, need_by_key=need_by_key, actor=actor)
         _carry_execution_links(revision, actor)
         revisions.append(revision)
     record_transition(

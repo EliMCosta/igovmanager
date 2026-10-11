@@ -696,6 +696,10 @@ def test_monitoring_period_closes_only_after_it_ends(planning_case, catalog_fact
     pdca_html = client.get(reverse("management:planning-pdca", args=[revision.pk])).content.decode()
     assert f"· {future.state_label}</option>" in pdca_html
     assert future.state_label != future.get_state_display()
+    future_html = client.get(
+        reverse("management:planning-monitoring-detail", args=[future.pk])
+    ).content.decode()
+    assert f'<span class="ui-badge">{future.state_label}</span>' in future_html
     future.state = m.PlanningMonitoringState.APPROVED
     assert not future.is_future
 
