@@ -271,3 +271,35 @@ def test_exercise_lead_without_service_access_treats_the_continuity_improvement(
     services.verify_record(actor=s["reviewer"], record=improvement, notes="Exercise passed", effective=True)
     improvement.refresh_from_db()
     assert improvement.effective is True
+
+
+def test_an_earlier_submitter_stays_barred_after_someone_else_resubmits(
+    client, release_setup, unit, user_factory
+):
+    s = release_setup
+    current = make_agreement(s, unit)
+    clerk = user_factory(role=None)
+    RoleAssignment.objects.create(user=clerk, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=unit)
+    agreement = ServiceAgreement.objects.create(
+        title="Citizen service v2",
+        unit=unit,
+        owner=s["actor"],
+        service=current.service,
+        revision=2,
+        audience="Citizens",
+        valid_from=current.valid_from,
+        valid_until=current.valid_until,
+        calendar="24x7",
+        availability_target="99.50",
+        response_minutes=30,
+        resolution_minutes=120,
+        indicator=current.indicator,
+    )
+    services.request_agreement_approval(actor=s["reviewer"], record=agreement)
+    services.request_agreement_approval(actor=clerk, record=agreement)
+    for submitter in (s["reviewer"], clerk):  # Each submission bars its author, not only the latest.
+        with pytest.raises(ValidationError):
+            services.approve_record(actor=submitter, record=agreement)
+    client.force_login(s["reviewer"])
+    detail = client.get(reverse("management:service-management-detail", args=["agreements", agreement.pk]))
+    assert "approve" not in dict(detail.context["actions"])

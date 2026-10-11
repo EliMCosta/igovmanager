@@ -266,7 +266,7 @@ def detail(request, kind, pk):
         # Neither the owner nor whoever asked for the approval approves an agreement revision.
         independent = kind == "policies" or request.user.pk not in {
             obj.owner_id,
-            services.agreement_submitter_id(obj),
+            *services.agreement_submitter_ids(obj),
         }
         actions = (
             ([("approve", _("Approve revision"))] if independent else [])
@@ -519,7 +519,7 @@ def _next_action(user, kind, record):
             CapabilityCode.GOVERNANCE_MANAGE,
             "approve",
             record.owner_id,
-            services.agreement_submitter_id(record),
+            *services.agreement_submitter_ids(record),
         )
         step, action, responsible = 2, _("Approve the agreement revision"), deciders
         steps = [_("Draft"), _("Awaiting approval"), _("Approved")]

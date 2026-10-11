@@ -128,16 +128,17 @@ def hand_off(record, actors, *, key, title, message, link, actor=None, also=()):
     reconcile_after_commit({*actors.values_list("pk", flat=True), *also})
 
 
-def agreement_submitter_id(record):
-    """Who asked to approve the agreement revision (request_agreement_approval records it)."""
+def agreement_submitter_ids(record):
+    """Everyone who ever asked to approve the agreement (request_agreement_approval records it).
+
+    A resubmission by someone else does not clear an earlier submitter to approve it.
+    """
     from core.models import AuditEvent
 
-    return (
+    return set(
         AuditEvent.objects.filter(
             object_type=record._meta.label_lower, object_id=str(record.pk), action="WORKFLOW_REQUEST_APPROVAL"
-        )
-        .values_list("actor_id", flat=True)
-        .first()
+        ).values_list("actor_id", flat=True)
     )
 
 
@@ -148,7 +149,13 @@ def request_agreement_approval(*, actor, record):
     hand_off(
         record,
         # Neither the owner nor whoever submitted the revision approves it.
-        next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id, actor.pk),
+        next_actors(
+            record,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "approve",
+            record.owner_id,
+            *agreement_submitter_ids(record),
+        ),
         key=f"service-agreement-approval:{record.pk}",
         title=format_lazy(gettext_lazy("Approve service agreement: {value0}"), value0=record.title),
         message=record.service.name,
@@ -340,7 +347,7 @@ def approve_record(*, actor, record):
     record = type(record).objects.select_for_update().get(pk=record.pk)
     require(actor, record, "approve")
     if record.owner_id == actor.pk or (
-        isinstance(record, ServiceAgreement) and agreement_submitter_id(record) == actor.pk
+        isinstance(record, ServiceAgreement) and actor.pk in agreement_submitter_ids(record)
     ):
         raise ValidationError(_("Approval requires an independent authority."))
     if record.approved_at:
