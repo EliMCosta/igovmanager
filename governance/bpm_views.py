@@ -613,7 +613,7 @@ def referral(request, pk, kind):
 
             try:
                 with transaction.atomic():
-                    bpm.refer(
+                    delivery = bpm.refer(
                         request.user,
                         cycle,
                         kind=kind,
@@ -626,6 +626,18 @@ def referral(request, pk, kind):
                 form.add_error(None, "; ".join(exc.messages))
             else:
                 messages.success(request, _("Referral recorded."))
+                if kind == "demand" and delivery.demand_id:
+                    from governance.services.planning_value import restricted_triage_blocked, visible_demands
+
+                    if visible_demands(request.user).filter(
+                        pk=delivery.demand_id
+                    ).exists() and restricted_triage_blocked(delivery.demand):
+                        messages.warning(
+                            request,
+                            _(
+                                "The demand remains restricted and the planning coordination cannot read it. Open the demand to review its owner and visibility."
+                            ),
+                        )
                 return redirect(cycle_url(cycle))
     return render(
         request,

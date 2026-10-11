@@ -5,6 +5,7 @@ from uuid import UUID
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import (
     Q,
@@ -34,6 +35,7 @@ from governance.management_views.common import (
     capabilities_required,
 )
 from governance.models import (
+    ChangeAssessment,
     NodeKind,
     TopologyEdge,
     TopologyNode,
@@ -91,6 +93,39 @@ def topology(request: HttpRequest) -> HttpResponse:
         if root
         else TopologyEdge.objects.none()
     )
+    from core.permissions import scope_queryset
+    from governance.release_api import scoped as release_scoped
+    from governance.release_models import TARGET_FIELDS, ReleaseStage
+
+    intervention_state = "closed" if request.GET.get("intervention_state") == "closed" else "ongoing"
+    changes = (
+        scope_queryset(ChangeAssessment.objects.all(), request.user).filter(target_nodes=root)
+        if root
+        else ChangeAssessment.objects.none()
+    )
+    stages = release_scoped(request.user, ReleaseStage).none()
+    if root:
+        targets = Q(pk__in=[])
+        for field in TARGET_FIELDS:
+            if target_id := getattr(root, f"{field}_id", None):
+                targets |= Q(**{f"stage_items__item__version__{field}_id": target_id})
+        stages = release_scoped(request.user, ReleaseStage).filter(targets).distinct()
+    closed_changes = {"IMPLEMENTED", "FAILED", "REJECTED", "CANCELLED"}
+    closed_stages = Q(state__in=["ACCEPTED", "ROLLED_BACK", "FAILED"]) | Q(
+        release__state__in=["COMPLETED", "CANCELLED"]
+    )
+    changes = (
+        changes.filter(status__in=closed_changes)
+        if intervention_state == "closed"
+        else changes.exclude(status__in=closed_changes)
+    )
+    stages = stages.filter(closed_stages) if intervention_state == "closed" else stages.exclude(closed_stages)
+    change_page = Paginator(changes.order_by("-planned_start", "pk"), 10).get_page(
+        request.GET.get("change_page")
+    )
+    stage_page = Paginator(stages.select_related("release").order_by("-planned_start", "pk"), 10).get_page(
+        request.GET.get("stage_page")
+    )
     return render(
         request,
         "management/topology.html",
@@ -105,6 +140,24 @@ def topology(request: HttpRequest) -> HttpResponse:
             "impacted_processes": impacted_processes,
             "can_scope_node": bool(root and root.kind == NodeKind.CI and root.external_source),
             "can_edit_edges": has_action_capability(request.user, CapabilityCode.TOPOLOGY_MANAGE, "update"),
+            "can_create_change": bool(
+                root
+                and has_action_capability(
+                    request.user,
+                    CapabilityCode.CHANGES_MANAGE,
+                    "create",
+                    unit_id=str(root.unit_id) if root.unit_id else "",
+                )
+            ),
+            "intervention_state": intervention_state,
+            "change_page": change_page,
+            "stage_page": stage_page,
+            "graph_legend": [
+                (gettext("Hexagon"), gettext("IT process")),
+                (gettext("Rounded rectangle"), gettext("Product or contract")),
+                (gettext("Diamond"), gettext("Supplier")),
+                (gettext("Circle"), gettext("Service, application or configuration item")),
+            ],
         },
     )
 

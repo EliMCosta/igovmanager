@@ -526,3 +526,16 @@ def test_service_management_list_uses_shared_filters_and_empty_state(client, rel
         "/manage/management/service-management/policies/", {"service": "x&q=kept", "q": "kept"}
     )
     assert unsafe.context["clear_filter_url"].endswith("?service=x%26q%3Dkept")
+
+
+def test_service_management_edit_keeps_a_technical_current_owner(client, release_setup, unit, user_factory):
+    from core.models import UserIdentity
+
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    bot = user_factory(unit=unit)
+    UserIdentity.objects.filter(user=bot).update(technical_account=True)
+    type(agreement).objects.filter(pk=agreement.pk).update(owner=bot)
+    client.force_login(s["actor"])
+    response = client.get(reverse("management:service-management-edit", args=["agreements", agreement.pk]))
+    assert bot in response.context["form"].fields["owner"].queryset

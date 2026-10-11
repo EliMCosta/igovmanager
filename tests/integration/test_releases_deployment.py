@@ -11,7 +11,6 @@ from governance.models import ChangeAssessment, ReferenceValue
 from governance.release_models import (
     DeploymentState,
     DeploymentTarget,
-    ItemVersion,
     Release,
     ReleaseEvent,
     ReleaseItem,
@@ -311,8 +310,12 @@ def test_unapproved_version_blocker_links_it_and_names_who_approves(release_setu
     from django.urls import reverse
 
     s = release_setup
-    version = stage_versions(s["stage"])[0]
-    ItemVersion.objects.filter(pk=version.pk).update(state=ItemVersion.State.DRAFT)
+    # An approved version is immutable in PostgreSQL. Prepare a genuinely
+    # unapproved replacement in the draft release instead of reverting approval.
+    version = create_version(actor=s["actor"], target=s["new"].product, label="2.1.0", origin=s["new"])
+    item = s["release"].items.get(version=s["new"])
+    item.version = version
+    item.save()
     report = readiness(s["stage"], viewer=s["actor"])
     issue = next(msg for msg in report["blockers"] if "awaiting approval" in msg)
     assert str(version) in issue and ("Ask:" in issue or "No one can approve" in issue)
@@ -899,3 +902,49 @@ def test_scheduler_leaves_manual_stages_to_people(release_setup):
     s["stage"].refresh_from_db()
     assert s["stage"].state == "PLANNED"
     assert not s["stage"].executions.exists()
+
+
+@pytest.mark.parametrize("boundary", ["start", "end"])
+def test_manual_confirmation_preserves_window_boundaries_and_seconds(release_setup, monkeypatch, boundary):
+    s = release_setup
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+    op = start_execution(actor=s["actor"], stage=s["stage"])
+    # An outside deployment may have been dispatched before the authorized window opened.
+    s["stage"].executions.filter(pk=op.pk).update(dispatched_at=s["stage"].planned_start)
+    instant = s["stage"].planned_start if boundary == "start" else s["stage"].planned_end
+    monkeypatch.setattr(
+        "integrations.release_transport.timezone.now", lambda: s["stage"].planned_end + timedelta(seconds=1)
+    )
+    resolve_execution(
+        actor=s["actor"],
+        stage=s["stage"],
+        status="SUCCEEDED",
+        notes="Exact window boundary",
+        performed_by="Ops",
+        performed_at=instant,
+    )
+    s["stage"].refresh_from_db()
+    assert s["stage"].actual_end == instant
+    assert s["stage"].executions.get(pk=op.pk).result["performed"]["at"] == instant.isoformat()
+
+
+def test_manual_confirmation_rejects_an_instant_after_the_window(release_setup, monkeypatch):
+    s = release_setup
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+    start_execution(actor=s["actor"], stage=s["stage"])
+    monkeypatch.setattr(
+        "integrations.release_transport.timezone.now", lambda: s["stage"].planned_end + timedelta(minutes=1)
+    )
+    with pytest.raises(ValidationError):
+        resolve_execution(
+            actor=s["actor"],
+            stage=s["stage"],
+            status="SUCCEEDED",
+            notes="Too late",
+            performed_by="Ops",
+            performed_at=s["stage"].planned_end + timedelta(microseconds=1),
+        )
+    s["stage"].refresh_from_db()
+    assert s["stage"].state == "VERIFYING"

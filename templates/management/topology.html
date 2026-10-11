@@ -58,6 +58,11 @@
       </div>
       <div id="graph-status" class="text-sm text-muted mt-2" aria-live="polite"></div>
       <details class="mt-4">
+        <summary>{% translate "Graph legend" %}</summary>
+        <ul>{% for shape,label in graph_legend %}<li>{{ shape }}: {{ label }}</li>{% endfor %}</ul>
+        <p>{% translate "The arrow points from the consumer to its dependency. Node labels and relationship names are also available in the textual representation." %}</p>
+      </details>
+      <details class="mt-4">
         <summary>{% translate "Affordable textual representation of the graph" %}</summary>
         <p class="text-sm text-muted mt-2">{% translate "Each item presents consumer, type of relationship and dependence." %}</p>
         <ul class="impact-list">
@@ -109,6 +114,7 @@
   </div>
 </div>
 {% else %}<div class="empty-state">{% translate "No node matches the search in its scope." %}</div>{% endif %}
+{% if root %}{% include "management/_topology_interventions.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}"></script><script src="{% static 'js/topology.js' %}"></script>{% endblock %}
 

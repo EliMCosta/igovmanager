@@ -153,6 +153,15 @@ def test_activity_picker_offers_only_open_unlinked_execution_work(linked_task, u
     client.force_login(planner)
     page = client.get(reverse("management:planning-action-projects", args=[action.pk])).content.decode()
     assert 'id="id_tasks_target_search"' in page and 'aria-controls="id_tasks_target"' in page
+    assert "data-searchable-origin" in page
+    assert 'data-origin-key="MANUAL"' in page
+    assert "Open · Manual" in page
+    # A refused submission re-renders the same picker, origins included.
+    page = client.post(
+        reverse("management:planning-action-projects", args=[action.pk]),
+        {"kind": "tasks", "target": "00000000-0000-0000-0000-000000000000"},
+    ).content.decode()
+    assert 'data-origin-key="MANUAL"' in page
 
 
 def test_reuse_links_offer_only_tasks_the_picker_accepts(linked_task, unit, client):
@@ -199,6 +208,9 @@ def test_linking_to_an_action_outside_its_window_warns_and_the_gate_names_the_wi
     standalone = create_task(actor=actor, title="Ahead of time", assignee=actor, unit=unit)
     client.force_login(planner)
     url = reverse("management:planning-action-projects", args=[action.pk])
+    response = client.get(url)
+    assert response.context["execution_window_notice"]
+    assert "You may prepare links now" in response.content.decode()
     response = client.post(url, {"kind": "tasks", "target": standalone.pk}, follow=True)
     texts = [str(message) for message in response.context["messages"]]
     assert PlanningActionTaskLink.objects.filter(action=action, task=standalone).exists()

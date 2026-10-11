@@ -20,6 +20,7 @@ from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
 from core.localization import display_value, format_date
 from core.models import AuditEvent, CapabilityCode
 from core.navigation import navigation_read_required
+from core.people import people
 from core.permissions import has_action_capability
 from core.review import record_transition
 from governance.forms import StyledModelForm
@@ -213,10 +214,18 @@ def edit(request, kind, pk=None):
         }
     )
     form = form_class(request.POST or None, instance=obj, initial=initial)
-    for field in form.fields.values():
+    for name, field in form.fields.items():
         field.label = _(str(field.label))
         if hasattr(field, "queryset"):
             field.queryset = related_queryset(request.user, field.queryset.model)
+            if field.queryset.model is get_user_model():
+                from core.forms import picker_label
+
+                # The record's current people stay offered, or an edit drops them.
+                current = form.initial.get(name) if obj else None
+                current = current if isinstance(current, (list, tuple)) else [current]
+                field.queryset = people(field.queryset, [getattr(user, "pk", user) for user in current])
+                field.label_from_instance = picker_label
     # The unit owns the record, so offer only units where the action is allowed.
     _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
     # Prefill only records the user may pick here, or the form would refuse its own defaults.

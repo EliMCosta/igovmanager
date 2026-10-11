@@ -14,6 +14,7 @@
     </div>
   </div>
   <div class="page-header-actions">
+    {% if topology_return %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ topology_return }}{% endscope_link %}">{% translate "Back to topology" %}</a>{% endif %}
     {% if workflow.can_submit %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-primary">{% translate "Submit for decision" %}</summary>

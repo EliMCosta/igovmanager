@@ -1194,7 +1194,22 @@ def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     else:
         # One message: a success beside warnings reads as if the warnings had blocked it (PLAN2-06).
         if warnings := getattr(changed, "transition_warnings", []):
-            messages.warning(request, " ".join([gettext("Task status updated, with warnings:"), *warnings]))
+            if changed.status == TaskStatus.DONE:
+                from work.task_workflow import CHECKLIST_PENDING
+
+                # The advice to complete the checklist reads as a fact once the task is done.
+                warnings = [
+                    gettext("Checklist items remain pending.")
+                    if warning == str(CHECKLIST_PENDING)
+                    else warning
+                    for warning in warnings
+                ]
+            label = (
+                ngettext("Completed with a warning:", "Completed with warnings:", len(warnings))
+                if changed.status == TaskStatus.DONE
+                else gettext("Task status updated, with warnings:")
+            )
+            messages.warning(request, " ".join([label, *warnings]))
         else:
             messages.success(request, gettext("Task status updated."))
     return redirect("management:task-detail", pk=task.pk)
@@ -1726,6 +1741,7 @@ def planning_action_projects(request, pk):
         offered_rows,
         window_reason,
     )
+    from work.execution_forms import ActivityChoiceField, ActivitySelect, activity_origin
 
     class ExecutionForm(forms.Form):
         target = forms.ModelChoiceField(queryset=None, widget=forms.Select(attrs={"class": "ui-select"}))
@@ -1738,6 +1754,11 @@ def planning_action_projects(request, pk):
             request.POST if request.method == "POST" and kind == execution_kind else None,
             auto_id=f"id_{execution_kind}_%s",
         )
+        if execution_kind == "tasks":
+            # Swapped before validation: an invalid form re-renders the bound field it validated.
+            item_form.fields["target"] = ActivityChoiceField(
+                queryset=None, widget=ActivitySelect(attrs={"class": "ui-select"})
+            )
         targets = linked_targets if request.POST.get("operation") == "remove" else eligible_targets
         item_form.fields["target"].queryset = targets(request.user, action, execution_kind)
         item_form.fields["target"].label = label
@@ -1766,6 +1787,12 @@ def planning_action_projects(request, pk):
         item_form.fields["target"].queryset = eligible_targets(
             request.user, action, execution_kind, unlinked=True
         )
+        if execution_kind == "tasks":
+            field = item_form.fields["target"]
+            field.queryset = field.queryset.select_related("assignee")
+            item_form.activity_origins = sorted(
+                {activity_origin(task) for task in field.queryset}, key=lambda item: item[1]
+            )
     if request.method == "POST" and kind == "projects" and form.is_valid():
         try:
             link_project(
@@ -1832,6 +1859,7 @@ def planning_action_projects(request, pk):
             "predecessor_execution": predecessor_execution,
             "form": form,
             "editable": editable,
+            "execution_window_notice": window_reason(action),
             # Who links instead, for a reader of a linkable revision (the action owner among them).
             "link_contacts": None
             if editable or action.plan_revision.state not in {"DRAFT", "RETURNED", "APPROVED"}

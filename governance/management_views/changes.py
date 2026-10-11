@@ -163,6 +163,7 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
             raise PermissionDenied(gettext("Replan the change before changing the scope or window."))
     source = None
     stage = None
+    topology_node = None
     initial = {}
     if not change and request.GET.get("stage"):
         from governance.release_models import ReleaseStage
@@ -181,6 +182,17 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "planned_start": stage.planned_start,
             "planned_end": stage.planned_end,
             "target_nodes": list(impacted_nodes(stage_versions(stage))),
+        }
+    elif not change and request.GET.get("topology_node"):
+        topology_node = get_object_or_404(
+            scoped_topology_nodes(request.user), pk=_query_uuid(request, "topology_node")
+        )
+        _check_action_unit(request.user, topology_node.unit_id, "create", *CHANGE_WRITE_ROLES)
+        initial = {
+            "unit": topology_node.unit_id,
+            "owner": request.user.pk,
+            "requester": request.user.pk,
+            "target_nodes": [topology_node.pk],
         }
     elif not change and request.GET.get("source"):
         from governance.services.service_management import visible
@@ -278,7 +290,10 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
             messages.success(request, gettext("Change saved. Submit it for decision when it is ready."))
             if stage:
                 return redirect("management:release-record", "releases", stage.release_id)
-            return redirect("management:change-detail", pk=item.pk)
+            destination = reverse("management:change-detail", args=[item.pk])
+            if topology_node and item.target_nodes.filter(pk=topology_node.pk).exists():
+                destination += f"?topology_node={topology_node.pk}"
+            return redirect(destination)
         except ValidationError as exc:
             form.add_error(None, exc)
     return render(
@@ -293,6 +308,8 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "cancel_url": (
                 reverse("management:change-detail", args=[change.pk])
                 if change
+                else reverse("management:topology") + f"?root={topology_node.pk}"
+                if topology_node
                 else reverse("management:change-list")
             ),
         },
@@ -345,11 +362,22 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         for role in CHANGE_WRITE_ROLES
     )
     can_execute = change.status == ChangeStatus.APPROVED and may_execute
+    topology_return = None
+    if request.GET.get("topology_node"):
+        # A stale or unreadable node only drops the way back; the change itself stays readable.
+        node = (
+            scoped_topology_nodes(request.user)
+            .filter(pk__in=change.target_nodes.values("pk"), pk=_query_uuid(request, "topology_node"))
+            .first()
+        )
+        if node:
+            topology_return = reverse("management:topology") + f"?root={node.pk}"
     return render(
         request,
         "management/change_detail.html",
         {
             "change": change,
+            "topology_return": topology_return,
             "workflow": workflow,
             "can_execute": can_execute,
             "can_withdraw": change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}

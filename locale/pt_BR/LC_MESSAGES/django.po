@@ -55609,3 +55609,149 @@ msgstr "A versão %(version)s aguarda aprovação, então a etapa não pode pros
 
 msgid "No one can approve it yet."
 msgstr "Ninguém pode aprová-la ainda."
+
+#: management journey guidance
+msgid "The demand remains restricted and the planning coordination cannot read it. Open the demand to review its owner and visibility."
+msgstr "A demanda permanece restrita e a coordenação do planejamento não pode lê-la. Abra a demanda para revisar seu responsável e sua visibilidade."
+
+#: management journey guidance
+msgid "Review the owner and visibility before routing the restricted demand"
+msgstr "Revise o responsável e a visibilidade antes de encaminhar a demanda restrita"
+
+#: management journey guidance
+msgid "The planning coordination cannot read this restricted demand."
+msgstr "A coordenação do planejamento não pode ler esta demanda restrita."
+
+#: management journey guidance
+msgid "Restricted demands awaiting access review"
+msgstr "Demandas restritas aguardando revisão de acesso"
+
+#: management journey guidance
+msgid "Restricted demand awaiting access review"
+msgstr "Demanda restrita aguardando revisão de acesso"
+
+#: management journey guidance
+msgid "The planning coordination cannot read this demand. It remains restricted; no access has been granted."
+msgstr "A coordenação do planejamento não pode ler esta demanda. Ela permanece restrita; nenhum acesso foi concedido."
+
+#: management journey guidance
+msgid "Review owner and visibility"
+msgstr "Revisar responsável e visibilidade"
+
+#: management journey guidance
+msgid "Ask the next responsible person below to review this demand using the existing access rules."
+msgstr "Solicite ao próximo responsável indicado abaixo a revisão desta demanda pelas regras de acesso existentes."
+
+#: management journey guidance
+msgid "The diagnosis lists only demands you can read. Access changes require an individual review by an authorized person."
+msgstr "O diagnóstico lista apenas demandas que você pode ler. Alterações de acesso exigem revisão individual por uma pessoa autorizada."
+
+#: management journey guidance
+msgid "Completed with a warning:"
+msgid_plural "Completed with warnings:"
+msgstr[0] "Concluída com aviso:"
+msgstr[1] "Concluída com avisos:"
+
+#: management journey guidance
+msgid "Checklist items remain pending."
+msgstr "Há itens pendentes no checklist."
+
+#: management journey guidance
+msgid "You may prepare links now; execution remains subject to the authorized window."
+msgstr "Você pode preparar os vínculos agora; a execução continua sujeita à janela autorizada."
+
+#: management journey guidance
+msgid "No eligible owner is available for this unit. Ask an administrator to review the existing role assignments."
+msgstr "Não há responsável elegível nesta unidade. Solicite a um administrador a revisão das atribuições de papéis existentes."
+
+#: management journey guidance
+msgid "Interventions affecting this item"
+msgstr "Intervenções que afetam este item"
+
+#: management journey guidance
+msgid "New change for this item"
+msgstr "Nova mudança para este item"
+
+#: management journey guidance
+msgid "Direct changes and deployment steps for this item, limited to your access."
+msgstr "Mudanças diretas e etapas de implantação deste item, limitadas ao seu acesso."
+
+#: management journey guidance
+msgid "Interventions"
+msgstr "Intervenções"
+
+#: management journey guidance
+msgid "No changes match this item and filter."
+msgstr "Nenhuma mudança corresponde a este item e filtro."
+
+#: management journey guidance
+msgid "No deployment steps match this item and filter."
+msgstr "Nenhuma etapa de implantação corresponde a este item e filtro."
+
+#: management journey guidance
+msgid "Back to topology"
+msgstr "Voltar à topologia"
+
+#: management journey guidance
+msgid "Graph legend"
+msgstr "Legenda do grafo"
+
+#: management journey guidance
+msgid "The arrow points from the consumer to its dependency. Node labels and relationship names are also available in the textual representation."
+msgstr "A seta aponta do consumidor para sua dependência. Os nomes dos nós e das relações também estão disponíveis na representação textual."
+
+#: management journey guidance
+msgid "Hexagon"
+msgstr "Hexágono"
+
+#: management journey guidance
+msgid "Rounded rectangle"
+msgstr "Retângulo arredondado"
+
+#: management journey guidance
+msgid "Diamond"
+msgstr "Losango"
+
+#: management journey guidance
+msgid "Circle"
+msgstr "Círculo"
+
+#: management journey guidance
+msgid "Product or contract"
+msgstr "Produto ou contrato"
+
+#: management journey guidance
+msgid "Service, application or configuration item"
+msgstr "Serviço, aplicação ou item de configuração"
+
+#: management journey guidance
+msgid "Previous tabs"
+msgstr "Abas anteriores"
+
+#: management journey guidance
+msgid "More tabs"
+msgstr "Mais abas"
+
+#: management journey guidance
+msgid "Deployment steps"
+msgstr "Etapas de implantação"
+
+#: management journey guidance
+msgid "Closed interventions"
+msgstr "Encerradas"
+
+#: management journey guidance
+msgid "An authorized administrator must review the existing role assignments"
+msgstr "Um administrador autorizado deve revisar as atribuições de papéis existentes"
+
+#: management release confirmation
+msgid "Success"
+msgstr "Sucesso"
+
+#: management release confirmation
+msgid "Failure"
+msgstr "Falha"
+
+#: management release confirmation
+msgid "Confirm result"
+msgstr "Confirmar resultado"

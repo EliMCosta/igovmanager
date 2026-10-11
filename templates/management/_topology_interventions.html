@@ -1,0 +1,20 @@
+{% load i18n govtic %}
+<section class="panel mt-4" aria-labelledby="topology-interventions">
+  <div class="panel-heading">
+    <h2 id="topology-interventions">{% translate "Interventions affecting this item" %}</h2>
+    {% if can_create_change %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:change-create' %}?topology_node={{ root.pk }}{% endscope_link %}">{% translate "New change for this item" %}</a>{% endif %}
+  </div>
+  <p>{% translate "Direct changes and deployment steps for this item, limited to your access." %}</p>
+  <form method="get" class="filter-toolbar mb-4">{% scope_fields %}
+    <input type="hidden" name="root" value="{{ root.pk }}"><input type="hidden" name="depth" value="{{ depth }}"><input type="hidden" name="q" value="{{ query }}">
+    <label class="ui-label" for="intervention-state">{% translate "Interventions" %}</label>
+    <select class="ui-select" name="intervention_state" id="intervention-state"><option value="ongoing"{% if intervention_state == 'ongoing' %} selected{% endif %}>{% translate "In progress" %}</option><option value="closed"{% if intervention_state == 'closed' %} selected{% endif %}>{% translate "Closed interventions" %}</option></select>
+    <button class="ui-button ui-button-secondary">{% translate "Apply filters" %}</button>
+  </form>
+  <h3>{% translate "Changes" %}</h3>
+  <ul class="impact-list">{% for item in change_page %}<li><a href="{% scope_link %}{% url 'management:change-detail' item.pk %}?topology_node={{ root.pk }}{% endscope_link %}">{{ item }}</a> · {{ item.get_status_display }} · {{ item.planned_start|date:'SHORT_DATETIME_FORMAT' }} – {{ item.planned_end|date:'SHORT_DATETIME_FORMAT' }}</li>{% empty %}<li>{% translate "No changes match this item and filter." %}</li>{% endfor %}</ul>
+  {% include "management/_pagination.html" with page=change_page page_parameter='change_page' %}
+  <h3>{% translate "Deployment steps" %}</h3>
+  <ul class="impact-list">{% for item in stage_page %}<li><a href="{% scope_link %}{% url 'management:release-record' 'stages' item.pk %}{% endscope_link %}">{{ item }}</a> · {{ item.get_state_display }} · {{ item.planned_start|date:'SHORT_DATETIME_FORMAT' }} – {{ item.planned_end|date:'SHORT_DATETIME_FORMAT' }}</li>{% empty %}<li>{% translate "No deployment steps match this item and filter." %}</li>{% endfor %}</ul>
+  {% include "management/_pagination.html" with page=stage_page page_parameter='stage_page' %}
+</section>

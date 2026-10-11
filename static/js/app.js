@@ -426,9 +426,8 @@
     });
   });
 
-  const tabNavigation = document.querySelectorAll("[data-context-tabs]");
-  const revealCurrentTab = (navigation) => {
-    const current = navigation.querySelector("[aria-current]");
+  const tabNavigation = document.querySelectorAll("[data-context-tabs], nav.ui-tabs-line");
+  const revealTab = (navigation, current = navigation.querySelector("[aria-current]")) => {
     if (!current) return;
     const container = navigation.getBoundingClientRect();
     const link = current.getBoundingClientRect();
@@ -437,9 +436,33 @@
     }
   };
   const tabResizeObserver = new ResizeObserver((entries) => {
-    entries.forEach(({ target }) => revealCurrentTab(target));
+    entries.forEach(({ target }) => { revealTab(target); target.updateTabControls?.(); });
   });
-  tabNavigation.forEach((navigation) => tabResizeObserver.observe(navigation));
+  tabNavigation.forEach((navigation) => {
+    const shell = document.createElement("div");
+    shell.className = "context-tabs-shell";
+    navigation.before(shell);
+    const buttons = [-1, 1].map(direction => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ui-button ui-button-secondary context-tabs-control";
+      button.textContent = direction < 0 ? "‹" : "›";
+      button.setAttribute("aria-label", direction < 0 ? gettext("Previous tabs") : gettext("More tabs"));
+      button.title = button.getAttribute("aria-label");
+      button.addEventListener("click", () => navigation.scrollBy({left: direction * navigation.clientWidth * .7}));
+      return button;
+    });
+    shell.append(buttons[0], navigation, buttons[1]);
+    navigation.updateTabControls = () => {
+      const overflow = navigation.scrollWidth > navigation.clientWidth + 1;
+      buttons.forEach(button => { button.hidden = !overflow; });
+      buttons[0].disabled = navigation.scrollLeft <= 1;
+      buttons[1].disabled = navigation.scrollLeft + navigation.clientWidth >= navigation.scrollWidth - 1;
+    };
+    navigation.addEventListener("scroll", navigation.updateTabControls, {passive: true});
+    navigation.addEventListener("focusin", event => { revealTab(navigation, event.target.closest("a")); });
+    tabResizeObserver.observe(navigation);
+  });
 
   document.addEventListener("submit", (event) => {
     const submitter = event.submitter;
@@ -817,12 +840,16 @@ document.querySelectorAll("select[data-searchable]").forEach(select => {
     options = Array.from(select.options);
     query.value = "";
   });
-  query.addEventListener("input", () => {
+  const origin = search.querySelector("[data-searchable-origin]");
+  const filter = () => {
     const term = query.value.trim().toLocaleLowerCase();
     // Keep already-selected options so multi-selects don't drop hidden selections; re-inserting
     // options resets selectedness in some engines, so restore the chosen ones afterwards.
     const chosen = options.filter(option => option.selected);
-    select.replaceChildren(...options.filter(option => !option.value || chosen.includes(option) || option.textContent.toLocaleLowerCase().includes(term)));
+    select.replaceChildren(...options.filter(option => !option.value || chosen.includes(option) ||
+      ((!origin?.value || option.dataset.originKey === origin.value) && option.textContent.toLocaleLowerCase().includes(term))));
     options.forEach(option => { option.selected = chosen.includes(option); });
-  });
+  };
+  query.addEventListener("input", filter);
+  origin?.addEventListener("change", filter);
 });

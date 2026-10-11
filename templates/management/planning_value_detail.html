@@ -27,6 +27,13 @@
 </p>
 {% endif %}
 {% if kind == 'needs' %}
+{% if restricted_triage %}
+<section class="ui-alert ui-alert-warning mb-4" role="status">
+  <h2 class="text-base">{% translate "Restricted demand awaiting access review" %}</h2>
+  <p>{% translate "The planning coordination cannot read this demand. It remains restricted; no access has been granted." %}</p>
+  {% if can_edit %}<a href="{% scope_link %}{% url 'management:planning-value-edit' kind record.pk %}{% endscope_link %}">{% translate "Review owner and visibility" %}</a>{% else %}<p>{% translate "Ask the next responsible person below to review this demand using the existing access rules." %}</p>{% endif %}
+</section>
+{% endif %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 {% if record.state == 'PLANNED' %}
 <p class="ui-alert ui-alert-info">

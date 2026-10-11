@@ -842,7 +842,8 @@ def test_release_list_offers_a_new_release(release_setup, client):
     assert "New release" in response.content.decode()
 
 
-def test_manual_stage_confirmation_form_records_the_performer(release_setup, client):
+@pytest.mark.parametrize("result,expected", [("SUCCEEDED", "DEPLOYED"), ("FAILED", "FAILED")])
+def test_manual_stage_confirmation_form_records_the_performer(release_setup, client, result, expected):
     from django.urls import reverse
 
     s = release_setup
@@ -854,25 +855,145 @@ def test_manual_stage_confirmation_form_records_the_performer(release_setup, cli
     client.force_login(s["actor"])
     response = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
     assert response.context["manual_execution"]
-    assert response.context["manual_confirmations"] == {"confirm-succeeded", "confirm-failed"}
-    performed_at = timezone.localtime(timezone.now() - timedelta(seconds=5)).replace(microsecond=0)
+    assert response.context["manual_confirmation"]
+    assert response.context["actions"] == [("confirm-result", "Confirm result", True)]
+    markup = response.content.decode()
+    assert markup.count('name="performed_by"') == markup.count('name="performed_at"') == 1
+    assert markup.count('name="result"') == 2
+    assert 'value="SUCCEEDED" required' in markup and 'value="FAILED" required' in markup
+    assert 'name="result" value="SUCCEEDED" checked' not in markup
+    assert 'step="0.001" name="performed_at" value="' in response.content.decode()
+    assert response.context["performed_by"] == s["actor"].username
+    assert len(response.context["performed_at"]) == 23
+    performed_at = timezone.localtime(timezone.now() - timedelta(seconds=5)).replace(microsecond=123000)
 
     client.post(
-        reverse("management:release-action", args=["stages", s["stage"].pk, "confirm-succeeded"]),
+        reverse("management:release-action", args=["stages", s["stage"].pk, "confirm-result"]),
         {
+            "result": result,
             "notes": "Deployed by hand",
             "performed_by": "Ops team",
-            "performed_at": performed_at.isoformat()[:19],
+            "performed_at": performed_at.isoformat(timespec="milliseconds")[:23],
         },
     )
 
     s["stage"].refresh_from_db()
-    assert (s["stage"].state, s["stage"].actual_end) == ("DEPLOYED", performed_at)
+    assert (s["stage"].state, s["stage"].actual_end) == (expected, performed_at)
+    assert s["stage"].executions.get().state == result
     assert s["stage"].executions.get().result["performed"]["by"] == "Ops team"
     # The record names each item and its result, not its internal key and status code.
     response = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
     labels = {item["label"] for item in response.context["executions"][0].display_items}
     assert labels == {str(s["new"]), str(s["service"])}
+
+
+@pytest.mark.parametrize("result", [None, "", "UNKNOWN"])
+def test_stage_confirmation_requires_an_explicit_valid_result(release_setup, client, result):
+    from django.urls import reverse
+
+    s = release_setup
+    s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
+    s["executor"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+    start_execution(actor=s["actor"], stage=s["stage"])
+    client.force_login(s["actor"])
+    data = {"notes": "Checked", "performed_by": "Ops", "performed_at": timezone.now().isoformat()}
+    if result is not None:
+        data["result"] = result
+    client.post(reverse("management:release-action", args=["stages", s["stage"].pk, "confirm-result"]), data)
+    s["stage"].refresh_from_db()
+    assert s["stage"].state == "VERIFYING"
+    assert s["stage"].actual_end is None
+    assert s["stage"].executions.get().state == "VERIFYING"
+
+
+def test_stage_result_confirmation_preserves_execution_permission(release_setup, client, user_factory):
+    from django.urls import reverse
+
+    from core.models import Role
+    from tests.support.client import refused_post
+
+    s = release_setup
+    s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
+    s["executor"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+    start_execution(actor=s["actor"], stage=s["stage"])
+    reader = user_factory(role=Role.VIEWER, unit=s["target"].unit)
+    client.force_login(reader)
+    detail = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
+    assert not detail.context["actions"]
+    response = client.post(
+        reverse("management:release-action", args=["stages", s["stage"].pk, "confirm-result"]),
+        {
+            "result": "SUCCEEDED",
+            "notes": "Checked",
+            "performed_by": "Ops",
+            "performed_at": timezone.now().isoformat(),
+        },
+    )
+    assert refused_post(response)
+    s["stage"].refresh_from_db()
+    assert s["stage"].state == "VERIFYING"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db(transaction=True)
+def test_manual_result_form_browser(release_setup, live_server, client, tmp_path):
+    import json
+    import os
+    import subprocess
+
+    from django.urls import reverse
+
+    from tests.support.paths import REPO_ROOT
+
+    s = release_setup
+    s["actor"].first_name, s["actor"].last_name = "Dana", "Architect"
+    s["actor"].save()
+    s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
+    s["executor"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+    start_execution(actor=s["actor"], stage=s["stage"])
+    client.force_login(s["actor"])
+    (tmp_path / "screenshots").mkdir()
+    (tmp_path / "fixture.json").write_text(
+        json.dumps(
+            {
+                "base_url": live_server.url,
+                "path": reverse("management:release-record", args=["stages", s["stage"].pk]),
+                "session": client.cookies["sessionid"].value,
+            }
+        )
+    )
+    result = subprocess.run(
+        [
+            "podman",
+            "run",
+            "--rm",
+            "--shm-size=1g",
+            "--security-opt",
+            "label=disable",
+            "--network",
+            "host",
+            "-v",
+            f"{REPO_ROOT}:/app:ro",
+            "-v",
+            f"{tmp_path}:/fixtures:ro",
+            "-v",
+            f"{tmp_path / 'screenshots'}:/screenshots",
+            "-w",
+            "/app",
+            "-e",
+            "NODE_PATH=/work/node_modules",
+            os.environ.get("GOVTIC_PLAYWRIGHT_IMAGE", "localhost/govtic-playwright:1.62.1"),
+            "node",
+            "tests/acceptance/release-confirmation.browser.cjs",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_only_the_owner_who_may_approve_sees_approve_and_others_read_who(release_setup, user_factory, client):

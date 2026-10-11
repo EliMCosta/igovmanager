@@ -456,4 +456,4 @@ def test_completing_with_warnings_shows_one_warning_and_no_success(project_setup
     )
 
     shown = [(message.level_tag, str(message)) for message in response.context["messages"]]
-    assert shown == [("warning", "Task status updated, with warnings: Complete all items in the checklist.")]
+    assert shown == [("warning", "Completed with a warning: Checklist items remain pending.")]

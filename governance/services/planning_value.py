@@ -447,8 +447,10 @@ DEMAND_STEPS = (
 )
 
 
-def demand_next_action(demand, plan_entries) -> dict:
-    """Who acts next on the demand, for the workflow block its requester sees."""
+def demand_next_action(demand, plan_entries, restricted_blocked=None) -> dict:
+    """Who acts next on the demand, for the workflow block its requester sees.
+
+    ``restricted_blocked`` passes an already computed ``restricted_triage_blocked``."""
     from core.forms import person_label
 
     managers = _("Planning managers of %(unit)s") % {"unit": demand.unit}
@@ -471,6 +473,13 @@ def demand_next_action(demand, plan_entries) -> dict:
     if demand.triage == "PENDING":
         from core.localization import format_date
 
+        if restricted_triage_blocked(demand) if restricted_blocked is None else restricted_blocked:
+            return {
+                "action": _("Review the owner and visibility before routing the restricted demand"),
+                "responsible": restricted_demand_contacts(demand),
+                "step": 1,
+                "pending": [_("The planning coordination cannot read this restricted demand.")],
+            }
         return {
             "action": _("Triage the demand"),
             # The people notify_triage told.
@@ -485,6 +494,65 @@ def demand_next_action(demand, plan_entries) -> dict:
             "step": 2,
         }
     return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
+
+
+def restricted_demand_contacts(demand):
+    """Name only existing owners/requesters who can read and update this demand."""
+    from core.forms import person_label
+
+    contacts = []
+    for user in (demand.owner, demand.requester):
+        if user is None or not user.is_active:
+            continue
+        try:
+            require(user, demand, "update")
+        except PermissionDenied:
+            continue
+        label = person_label(user)
+        if label not in contacts:
+            contacts.append(label)
+    return ", ".join(contacts) or _("An authorized administrator must review the existing role assignments")
+
+
+def restricted_triage_blocked(demand):
+    """A read-only diagnosis; it never changes visibility or bypasses demand access."""
+    if (
+        demand.visibility != PlanningVisibility.RESTRICTED
+        or demand.state != "OPEN"
+        or demand.triage != "PENDING"
+    ):
+        return False
+    handlers = demand_handlers(demand)[1]
+    return bool(handlers) and not any(
+        visible_demands(user).filter(pk=demand.pk).exists() for user in handlers
+    )
+
+
+def restricted_triage_demands(actor, rows=None):
+    """Only diagnose demands this actor can already read, including older referrals."""
+    accessible = visible_demands(actor)
+    rows = accessible if rows is None else rows.filter(pk__in=accessible.values("pk"))
+    candidates = rows.filter(visibility=PlanningVisibility.RESTRICTED, state="OPEN", triage="PENDING")
+    # As restricted_triage_blocked, batched: handlers depend only on the unit, and each handler's
+    # reach over the candidates is read once.
+    by_unit = {}
+    for demand in candidates.only("pk", "unit_id"):
+        by_unit.setdefault(demand.unit_id, []).append(demand)
+    readable = {}
+    blocked = []
+    for demands in by_unit.values():
+        handlers = demand_handlers(demands[0])[1]
+        for user in handlers:
+            if user.pk not in readable:
+                readable[user.pk] = set(
+                    visible_demands(user).filter(pk__in=candidates.values("pk")).values_list("pk", flat=True)
+                )
+        blocked += [
+            demand.pk
+            for demand in demands
+            if handlers and not any(demand.pk in readable[user.pk] for user in handlers)
+        ]
+    return rows.filter(pk__in=blocked)
 
 
 def demand_coordination(demand, action="create"):

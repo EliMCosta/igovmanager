@@ -95,6 +95,8 @@ def workspace(request, kind="needs"):
     if query:
         rows = rows.filter(title__icontains=query)
     if kind == "needs":
+        if request.GET.get("focus") == "restricted-triage":
+            rows = services.restricted_triage_demands(request.user, rows)
         state = request.GET.get("state", "")
         if state:
             rows = rows.filter(state=state)
@@ -123,6 +125,16 @@ def workspace(request, kind="needs"):
     if kind == "needs":
         controls.append(choice_filter("state", _("Status"), selected_state, states))
         controls.append(choice_filter("triage", _("Triage"), selected_triage, triages))
+        controls.append(
+            choice_filter(
+                "focus",
+                _("Diagnosis"),
+                request.GET.get("focus", ""),
+                [
+                    ("restricted-triage", _("Restricted demands awaiting access review")),
+                ],
+            )
+        )
     return render(
         request,
         "management/planning_value_list.html",
@@ -140,6 +152,9 @@ def workspace(request, kind="needs"):
                     _("search: “{value0}”").format(value0=query) if query else None,
                     dict(states).get(selected_state, selected_state),
                     dict(triages).get(selected_triage, selected_triage),
+                    _("Restricted demands awaiting access review")
+                    if kind == "needs" and request.GET.get("focus") == "restricted-triage"
+                    else None,
                 ],
             ),
             "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create")
@@ -550,7 +565,10 @@ def detail(request, kind, pk):
         if not request.user.is_superuser:
             plan_entries = plan_entries.filter(~Q(visibility="RESTRICTED") | Q(requester=request.user))
         context["plan_entries"] = plan_entries.order_by("-created_at")
-        context["next_action"] = services.demand_next_action(record, context["plan_entries"])
+        context["restricted_triage"] = services.restricted_triage_blocked(record)
+        context["next_action"] = services.demand_next_action(
+            record, context["plan_entries"], context["restricted_triage"]
+        )
         context["workflow_steps"] = services.DEMAND_STEPS
         context["benefits"] = (
             service_visible(request.user, m.ServiceBenefit)

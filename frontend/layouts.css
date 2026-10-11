@@ -2032,6 +2032,16 @@ dd {
   outline-offset: -3px;
 }
 
+.context-tabs-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: .25rem;
+  min-width: 0;
+}
+.context-tabs-shell > nav { flex: 1 1 auto; min-width: 0; }
+.context-tabs-control { flex: 0 0 2rem; padding: .4rem; min-height: 2.5rem; }
+.context-tabs-control[hidden] { display: none; }
+
 .settings-overview {
   display: grid;
   gap: 1.25rem;

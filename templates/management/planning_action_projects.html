@@ -19,6 +19,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if execution_window_notice %}<p class="ui-alert ui-alert-warning" role="status">{{ execution_window_notice }} {% translate "You may prepare links now; execution remains subject to the authorized window." %}</p>{% endif %}
 {% if link_contacts is not None %}<p class="ui-alert ui-alert-info" role="status" id="link-contacts">{% if link_contacts %}{% blocktranslate with names=link_contacts|join:", " %}The cycle coordination links projects, activities and routines to this action. Ask: {{ names }}.{% endblocktranslate %}{% else %}{% translate "No IT planning manager covers this unit; ask an administrator." %}{% endif %}</p>{% endif %}
 
 {% if show_projects %}

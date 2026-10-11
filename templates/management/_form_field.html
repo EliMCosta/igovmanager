@@ -18,6 +18,10 @@
     {% if field|is_searchable_select %}
     <div data-searchable-search hidden>
       <label class="ui-label" for="{{ field.auto_id }}_search">{% if field.name == 'required_capability' %}{% translate "Search permissions" %}{% else %}{% blocktranslate with label=field.label %}Search {{ label }}{% endblocktranslate %}{% endif %}</label><input type="search" class="ui-input" id="{{ field.auto_id }}_search" data-searchable-query aria-controls="{{ field.auto_id }}" autocomplete="off">
+      {% if form.activity_origins and field.name == 'target' %}
+      <label class="ui-label mt-2" for="{{ field.auto_id }}_origin">{% translate "Origin" %}</label>
+      <select class="ui-select" id="{{ field.auto_id }}_origin" data-searchable-origin aria-controls="{{ field.auto_id }}"><option value="">{% translate "All origins" %}</option>{% for key,label in form.activity_origins %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      {% endif %}
     </div>
     {% endif %}
     {{ field|render_field }}

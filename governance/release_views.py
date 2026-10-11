@@ -1,5 +1,6 @@
 """Server-rendered release workspace using the same services as the API."""
 
+from datetime import timedelta
 from uuid import UUID
 
 from django import forms
@@ -13,6 +14,7 @@ from django.forms import modelform_factory
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext, pgettext_lazy
@@ -269,6 +271,70 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
         )
         if isinstance(field.widget, forms.Textarea):
             field.widget.attrs["rows"] = 3
+    from django.contrib.auth import get_user_model
+
+    from core.forms import picker_label
+    from core.people import people
+    from work.permissions import eligible_users
+
+    for name, field in form.fields.items():
+        if getattr(getattr(field, "queryset", None), "model", None) is get_user_model():
+            field.label_from_instance = picker_label
+            # The record's current person stays offered, or an edit drops them.
+            field.queryset = people(field.queryset, [getattr(instance, f"{name}_id", None)])
+    person_field = "owner" if model is Release else "acceptance_owner" if model is ReleaseStage else None
+    if person_field and person_field in form.fields:
+        if model is Release:
+            units = form.fields["unit"].queryset
+            selected_unit = (
+                (data or {}).get("unit") or (initial or {}).get("unit") or getattr(instance, "unit_id", None)
+            )
+            if selected_unit:
+                try:
+                    units = units.filter(pk=selected_unit)
+                except (ValidationError, ValueError):
+                    units = units.none()
+            unit_ids = list(units.values_list("pk", flat=True))
+        else:
+            release_id = (
+                (data or {}).get("release")
+                or (initial or {}).get("release")
+                or getattr(instance, "release_id", None)
+            )
+            try:
+                parents = api.scoped(actor, Release)
+                if release_id:
+                    parents = parents.filter(pk=release_id)
+                unit_ids = list(parents.values_list("unit_id", flat=True).distinct())
+            except (ValidationError, ValueError):
+                unit_ids = []
+        candidates = set()
+        if model is ReleaseStage and unit_ids:
+            candidates.update(
+                eligible_users(set(unit_ids), capability=services.RELEASE_CAP, action="approve").values_list(
+                    "pk", flat=True
+                )
+            )
+        elif model is Release:
+            # Both grants must hold in the same unit, so each unit is checked on its own.
+            for unit_id in unit_ids:
+                candidates.update(
+                    eligible_users({unit_id}, capability=services.RELEASE_CAP, action="approve")
+                    .filter(
+                        pk__in=eligible_users(
+                            {unit_id}, capability=services.EXECUTE_CAP, action="execute"
+                        ).values("pk")
+                    )
+                    .values_list("pk", flat=True)
+                )
+        current = getattr(instance, f"{person_field}_id", None)
+        form.fields[person_field].queryset = form.fields[person_field].queryset.filter(
+            Q(pk__in=candidates) | Q(pk=current)
+        )
+        if not candidates:
+            form.fields[person_field].help_text = gettext(
+                "No eligible owner is available for this unit. Ask an administrator to review the existing role assignments."
+            )
     return form
 
 
@@ -780,10 +846,21 @@ def record_detail(request, kind="releases", pk=None):
                     if verifying.action in {"DEPLOY", "ACTIVATE"}
                     else services.ROLLBACK_CAP
                 )
-                actions.append(("confirm-succeeded", gettext("Confirm succeeded"), True))
-                actions.append(("confirm-failed", gettext("Confirm failed"), True))
+                actions.append(("confirm-result", gettext("Confirm result"), True))
                 if verifying.executor.manual:
-                    context["manual_confirmations"] = {"confirm-succeeded", "confirm-failed"}
+                    context["manual_confirmation"] = True
+                    from core.forms import person_label
+
+                    context["performed_by"] = person_label(request.user)
+                    # Native datetime inputs accept milliseconds. Choose the next representable instant
+                    # so a dispatch within this second is never silently moved backwards by the default.
+                    now = timezone.localtime()
+                    now += timedelta(microseconds=(-now.microsecond) % 1000)
+                    if verifying.action != "ROLLBACK" and now > obj.planned_end:
+                        # A deployment must fall inside the window: after it closes, default to its end.
+                        now = timezone.localtime(obj.planned_end)
+                        now -= timedelta(microseconds=now.microsecond % 1000)
+                    context["performed_at"] = now.isoformat(timespec="milliseconds")[:23]
     elif kind == "versions":
         context["content"] = [
             (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), value)
@@ -880,8 +957,7 @@ def record_detail(request, kind="releases", pk=None):
         "activate": (services.EXECUTE_CAP, "execute"),
         "deactivate": (services.ROLLBACK_CAP, "execute"),
         "accept-stage": (services.RELEASE_CAP, "approve"),
-        "confirm-succeeded": (verifying_cap, "execute"),
-        "confirm-failed": (verifying_cap, "execute"),
+        "confirm-result": (verifying_cap, "execute"),
         "accept-delivery": ("portfolio.projects.manage", "update"),
     }
     context["actions"] = [
@@ -988,8 +1064,7 @@ def record_action(request, kind, pk, operation):
         ("stages", "activate"): (services.start_execution, "stage", True),
         ("stages", "deactivate"): (services.start_execution, "stage", True),
         ("stages", "accept-stage"): (services.accept_stage, "stage", True),
-        ("stages", "confirm-succeeded"): (resolve_execution, "stage", True),
-        ("stages", "confirm-failed"): (resolve_execution, "stage", True),
+        ("stages", "confirm-result"): (resolve_execution, "stage", True),
         ("deliveries", "accept-delivery"): (services.accept_delivery, "delivery", True),
     }
     try:
@@ -1009,8 +1084,9 @@ def record_action(request, kind, pk, operation):
                 kwargs["action"] = "ROLLBACK"
             elif operation in {"activate", "deactivate"}:
                 kwargs["action"] = operation.upper()
-            elif operation in {"confirm-succeeded", "confirm-failed"}:
-                kwargs["status"] = "SUCCEEDED" if operation == "confirm-succeeded" else "FAILED"
+            elif operation == "confirm-result":
+                # resolve_execution refuses any other result.
+                kwargs["status"] = request.POST.get("result", "")
                 kwargs["performed_by"] = request.POST.get("performed_by", "")
                 if request.POST.get("performed_at"):
                     kwargs["performed_at"] = forms.DateTimeField().clean(request.POST["performed_at"])

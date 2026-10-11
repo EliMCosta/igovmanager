@@ -1,7 +1,7 @@
 """Project task policy, shared by persistence and presentation."""
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 STATUSES = ("TODO", "IN_PROGRESS", "WAITING", "BLOCKED", "DONE", "CANCELLED")
 TERMINAL = {"DONE", "CANCELLED"}
@@ -12,6 +12,8 @@ RESTRICTIONS = (
     "protect_predecessor_reopening",
     "require_milestone_criteria",
 )
+
+CHECKLIST_PENDING = gettext_lazy("Complete all items in the checklist.")
 
 
 def default_task_workflow():
@@ -181,7 +183,7 @@ def evaluate_project_transition(
             else task.checklist.filter(completed_at__isnull=True, not_applicable_reason="").exists()
         )
         if incomplete:
-            restriction("require_checklist", gettext("Complete all items in the checklist."))
+            restriction("require_checklist", str(CHECKLIST_PENDING))
         if task.structure_type == TaskStructure.MILESTONE and not task.acceptance_criteria.strip():
             restriction(
                 "require_milestone_criteria", gettext("Register the accept criteria for the milestone.")
