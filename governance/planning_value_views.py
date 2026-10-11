@@ -25,7 +25,7 @@ from governance import models as m
 from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
 from governance.services import planning_value as services
-from governance.services.planning_access import scoped_planning_cycles
+from governance.services.planning_access import covering_cycles, scoped_planning_cycles
 
 FIELD_LABELS = {
     "unit": gettext_lazy("Unit"),
@@ -482,10 +482,9 @@ def detail(request, kind, pk):
             reviews=services.visible(request.user, m.PlanningResultReview).filter(demand=record),
             can_control=editable,
             can_triage=editable and record.state not in {"SATISFIED", "WITHDRAWN"},
-            can_appraise=has_action_capability(
-                request.user, CapabilityCode.PLANNING_MANAGE, "create", unit_id=str(record.unit_id)
-            )
-            and record.state not in {"SATISFIED", "WITHDRAWN"},
+            # Proposing takes a cycle manager (adopt_demand), not the unit capability alone.
+            can_appraise=record.state not in {"SATISFIED", "WITHDRAWN"}
+            and bool(services.adoption_cycles(request.user, record)),
             # Linking creates a procurement, which require() lets only planning managers do.
             can_link_procurement=record.state not in {"SATISFIED", "WITHDRAWN"}
             and all(
@@ -546,6 +545,7 @@ def command(request, pk, operation):
     demand = get_object_or_404(services.visible_demands(request.user), pk=pk)
     services.require(request.user, demand)
     fields = {}
+    description = ""
     titles = {
         "triage": _("Triage and route the demand"),
         "adopt": _("Propose to a needs collection"),
@@ -580,9 +580,13 @@ def command(request, pk, operation):
             ),
         }
     elif operation == "adopt":
-        campaigns = m.PlanningNeedCampaign.objects.filter(
-            foundation__cycle__in=scoped_planning_cycles(request.user), state="OPEN"
-        )
+        cycles = services.adoption_cycles(request.user, demand)
+        campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="OPEN")
+        if not campaigns:
+            covering = cycles or list(covering_cycles({demand.unit_id}))
+            description = _("No needs collection is open. Ask the coordination of cycle %(cycle)s.") % {
+                "cycle": ", ".join(cycle.code for cycle in covering) or "—"
+            }
         # Suggest the unit's next free code; codes are unique per campaign and unit.
         taken = set(
             m.PlanningNeed.objects.filter(campaign__in=campaigns, unit=demand.unit).values_list(
@@ -636,7 +640,12 @@ def command(request, pk, operation):
     return render(
         request,
         "management/form.html",
-        {"title": titles[operation], "form": form, "cancel_url": url("needs", demand.pk)},
+        {
+            "title": titles[operation],
+            "form": form,
+            "cancel_url": url("needs", demand.pk),
+            "description": description,
+        },
     )
 
 

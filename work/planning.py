@@ -71,7 +71,25 @@ def link_project(*, actor, action, project, remove=False):
         link, changed = PlanningActionProjectLink.objects.get_or_create(
             action=action, project=project, defaults={"created_by": actor, "scope_snapshot": snapshot}
         )
-        if not changed and link.scope_snapshot != snapshot:
+        if changed:
+            from django.utils.text import format_lazy
+
+            from core.review import notify
+
+            # The project manager waits on this link to start the project (PLAN-06).
+            notify(
+                project.manager,
+                key=f"planning-project-link:{link.pk}",
+                title=format_lazy(
+                    gettext_lazy("Project linked to the IT plan: {value0}"), value0=str(project)
+                ),
+                message=format_lazy(
+                    gettext_lazy("Plan action {value0} now covers the project."), value0=action.code
+                ),
+                link=reverse("management:project-detail", args=[project.pk]),
+                actor=actor,
+            )
+        elif link.scope_snapshot != snapshot:
             link.scope_snapshot = snapshot
             link.save(update_fields=["scope_snapshot", "updated_at"])
             changed = True

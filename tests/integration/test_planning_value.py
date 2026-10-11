@@ -432,7 +432,8 @@ def test_improvement_referral_is_scoped_idempotent_and_preserves_source(planning
     )
     item = value.refer_source(actor, "improvement", improvement.pk)
     assert item.source_improvement_id == improvement.pk
-    assert item.visibility == "RESTRICTED"
+    # Internal, so the unit's planning managers can triage it (PLAN-05).
+    assert item.visibility == "INTERNAL"
     assert value.refer_source(actor, "improvement", improvement.pk).pk == item.pk
     outsider = user_factory(role=None)
     assert not value.visible_demands(outsider).filter(pk=item.pk).exists()

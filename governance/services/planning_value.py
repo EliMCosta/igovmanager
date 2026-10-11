@@ -22,7 +22,7 @@ from core.permissions import (
 )
 from core.review import notify, record_transition
 from governance import models as m
-from governance.models import PlanningScope
+from governance.models import PlanningScope, PlanningVisibility
 from governance.performance import MET, evaluate
 from governance.services import planning_access
 from governance.services.planning_access import visible_demands
@@ -256,7 +256,32 @@ def save_record(actor, instance, values):
         "CREATE" if adding else "UPDATE",
         metadata={"from": previous_state, "to": state} if not adding and state != previous_state else None,
     )
+    if adding and isinstance(instance, m.PlanningDemand):
+        notify_triage(instance, actor)
     return instance
+
+
+def notify_triage(demand, actor):
+    """Tell the managers of the cycles covering the demand's unit that it awaits their triage."""
+    from core.forms import person_label
+
+    cycles = planning_access.covering_cycles({demand.unit_id})
+    for user in planning_access.cycle_managers(cycles):
+        # A restricted demand stays with its owner and requester.
+        if not visible_demands(user).filter(pk=demand.pk).exists():
+            continue
+        notify(
+            user,
+            key=f"planning-demand-registered:{demand.pk}:{user.pk}",
+            title=format_lazy(gettext_lazy("Demand awaiting triage: {value0}"), value0=demand.title),
+            message=format_lazy(
+                gettext_lazy("{value0} registered a demand of {value1}."),
+                value0=person_label(actor),
+                value1=str(demand.unit),
+            ),
+            link=reverse("management:planning-value-detail", args=["needs", demand.pk]),
+            actor=actor,
+        )
 
 
 def _check_participants(actor, procurement, rows, adding, previous_state):
@@ -425,10 +450,46 @@ def demand_next_action(demand, plan_entries) -> dict:
             "step": 3,
         }
     if demand.triage == "PENDING":
-        return {"action": _("Triage the demand"), "responsible": managers, "step": 1}
+        from core.localization import format_date
+
+        return {
+            "action": _("Triage the demand"),
+            "responsible": managers,
+            "step": 1,
+            "pending": [_("Awaiting triage since %(date)s") % {"date": format_date(demand.created_at)}],
+        }
     if demand.triage == "PLANNING":
-        return {"action": _("Propose the demand to a needs collection"), "responsible": managers, "step": 2}
+        return {
+            "action": _("Propose the demand to a needs collection"),
+            "responsible": demand_coordination(demand) or managers,
+            "step": 2,
+        }
     return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
+
+
+def demand_coordination(demand):
+    """Who proposes the demand to a needs collection: the coordination of the cycles covering its unit."""
+    from core.forms import person_label
+
+    cycles = list(planning_access.covering_cycles({demand.unit_id}))
+    if not cycles:
+        return ""
+    coordination = _("Coordination of cycle %(cycle)s") % {"cycle": ", ".join(cycle.code for cycle in cycles)}
+    # ponytail: the first five names, as planning_contacts.
+    names = [person_label(user) for user in planning_access.cycle_managers(cycles, action="create")[:5]]
+    return f"{coordination}: {', '.join(names)}" if names else coordination
+
+
+def adoption_cycles(actor, demand) -> list:
+    """The cycles covering the demand's unit where the actor may propose it (adopt_demand's check)."""
+    cycles = []
+    for cycle in planning_access.covering_cycles({demand.unit_id}):
+        try:
+            planning_access.ensure_cycle_manager(actor, cycle, action="create")
+        except PermissionDenied:
+            continue
+        cycles.append(cycle)
+    return cycles
 
 
 def can_refer(actor, source, field):
@@ -482,7 +543,10 @@ def refer_source(actor, kind, pk):
     if existing:
         return existing
     if m.PlanningDemand.objects.filter(**{field: source}).exclude(**closed).exists():
-        raise PermissionDenied(_("This source already has a restricted demand. Contact its owner."))
+        raise PermissionDenied(
+            _("This source already has a demand you cannot see. Ask the planning managers of %(unit)s.")
+            % {"unit": unit}
+        )
     justification = getattr(source, "analysis", "") or getattr(subject, "rationale", "") or title
     if kind == "contract":
         from core.localization import format_date, format_money
@@ -510,12 +574,16 @@ def refer_source(actor, kind, pk):
         expected_outcome=getattr(subject, "expected_result", "")
         or getattr(subject, "recommendation", "")
         or title,
-        visibility="RESTRICTED",
+        # Triage needs the unit's planning managers to see it; only a restricted subject stays restricted.
+        visibility=PlanningVisibility.RESTRICTED
+        if getattr(subject, "visibility", "") == PlanningVisibility.RESTRICTED
+        else PlanningVisibility.INTERNAL,
         **{field: source},
     )
     require(actor, demand, "create")
     demand.save()
     record_transition(demand, actor, "SOURCE_REFERRED", metadata={"source": str(source.pk), "kind": kind})
+    notify_triage(demand, actor)
     return demand
 
 

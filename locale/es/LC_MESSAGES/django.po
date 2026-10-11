@@ -55226,3 +55226,35 @@ msgstr ""
 
 msgid "Changed since the IT plan approval — will be updated in the next revision."
 msgstr "Modificado desde la aprobación del Plan de TI — se actualizará en la próxima revisión."
+
+#, python-format
+msgid "This source already has a demand you cannot see. Ask the planning managers of %(unit)s."
+msgstr "Este origen ya tiene una demanda que usted no puede ver. Solicite a los gestores de planificación de %(unit)s."
+
+#, python-brace-format
+msgid "Project linked to the IT plan: {value0}"
+msgstr "Proyecto vinculado al Plan de TI: {value0}"
+
+#, python-brace-format
+msgid "Plan action {value0} now covers the project."
+msgstr "La acción del plan {value0} ahora cubre el proyecto."
+
+#, python-brace-format
+msgid "Demand awaiting triage: {value0}"
+msgstr "Demanda pendiente de clasificación: {value0}"
+
+#, python-brace-format
+msgid "{value0} registered a demand of {value1}."
+msgstr "{value0} registró una demanda de {value1}."
+
+#, python-format
+msgid "Awaiting triage since %(date)s"
+msgstr "Pendiente de clasificación desde %(date)s"
+
+#, python-format
+msgid "Coordination of cycle %(cycle)s"
+msgstr "Coordinación del ciclo %(cycle)s"
+
+#, python-format
+msgid "No needs collection is open. Ask the coordination of cycle %(cycle)s."
+msgstr "No hay ninguna recolección abierta — solicite a la coordinación del ciclo %(cycle)s."

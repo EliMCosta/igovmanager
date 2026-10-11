@@ -417,7 +417,7 @@ def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_proje
 def test_planning_gate_shows_a_link_for_each_specific_reason(setup_project, client):
     # PL3: a linked-but-unauthorized action gets a precise, per-cause hint with a
     # link to where it is fixed, instead of the same fixed "Link the project…" text.
-    from governance.models import ICTPlanRevision, PlanningAction
+    from governance.models import ICTPlanRevision, PlanningAction, PlanningTeamMember
 
     actor, project = setup_project
     project = update_project(actor=actor, project=project, services=[service_for(project, owner=actor)])
@@ -436,7 +436,15 @@ def test_planning_gate_shows_a_link_for_each_specific_reason(setup_project, clie
     )
     assert body.count('id="project-activation-issues"') == 1
     assert "Fix" not in body and body.count("Ask: ") == len(issues)
+    # The capability alone does not link: the fix takes a manager of the action's cycle (PLAN-06).
     RoleAssignment.objects.create(user=actor, role=Role.GOVERNANCE_MANAGER, unit=None)
+    body = without_analysis_html(
+        client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    )
+    assert "Fix" not in body
+    PlanningTeamMember.objects.bulk_create(
+        [PlanningTeamMember(cycle=action.plan_revision.plan.cycle, user=actor, role="MEMBER")]
+    )
     body = without_analysis_html(
         client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
     )

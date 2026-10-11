@@ -173,14 +173,12 @@ def planning_issues(project, actor=None):
             for error in exc.error_list
         ]
         if actor is not None:
-            from governance.services.planning_access import cycle_unit_ids
-
+            # The linked actions' cycles fix a linked project; an unlinked one, those covering its unit.
             cycles = {
                 link.action.plan_revision.plan.cycle
                 for link in project.planning_action_links.select_related("action__plan_revision__plan__cycle")
             }
-            units = set().union(*map(cycle_unit_ids, cycles)) if cycles else {project.unit_id}
-            contacts = planning_contacts(actor, units)
+            contacts = planning_contacts(actor, {project.unit_id}, cycles or None)
             if contacts is not None:
                 # The fix needs planning management: name who has it instead of linking to a 403.
                 ask = gettext("Ask: %(names)s.") % {"names": ", ".join(contacts)} if contacts else ""
@@ -247,22 +245,34 @@ def planning_gate(record, actor):
     return None
 
 
-def planning_contacts(actor, unit_ids):
-    """None when the actor may link plan actions in the units, else who may (an empty set: globally)."""
+def planning_contacts(actor, unit_ids, cycles=None):
+    """None when the actor may link plan actions in the units, else who may (an empty list: nobody).
+
+    Linking takes a cycle manager (owner or team, with planning management): those of ``cycles``,
+    by default the active cycles covering the units. With no such cycle, the units' planning
+    managers, who may start one.
+    """
     from core.forms import person_label
     from core.models import CapabilityCode
     from core.permissions import has_action_capability
+    from governance.services.planning_access import covering_cycles, cycle_managers
     from work.permissions import eligible_users
 
     units = {str(unit) for unit in unit_ids if unit}
-    if all(
+    cycles = list(covering_cycles(units) if cycles is None else cycles)
+    if cycles:
+        managers = cycle_managers(cycles)
+        if actor in managers:
+            return None
+    elif all(
         has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, "update", unit_id=unit)
         for unit in units or {""}
     ):
         return None
+    else:
+        managers = eligible_users(units, capability=CapabilityCode.PLANNING_MANAGE, action="update")
     # ponytail: the first five managers; a long list helps nobody pick whom to ask.
-    managers = eligible_users(units, capability=CapabilityCode.PLANNING_MANAGE, action="update")[:5]
-    return [person_label(user) for user in managers]
+    return [person_label(user) for user in managers[:5]]
 
 
 def require_portfolio_ready(project, actor):

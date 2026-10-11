@@ -298,6 +298,41 @@ def ensure_cycle_manager(user, cycle: PlanningCycle, *, action: str = "update") 
         raise PermissionDenied(gettext("You're not part of the team of this cycle."))
 
 
+def covering_cycles(unit_ids):
+    """Active cycles that cover any of the units; organization-wide cycles cover every unit."""
+    return (
+        PlanningCycle.objects.filter(active=True)
+        .filter(
+            Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__in=[unit for unit in unit_ids if unit])
+        )
+        .distinct()
+        .order_by("code")
+    )
+
+
+def cycle_managers(cycles, *, action: str = "update") -> list:
+    """Active people who pass ``ensure_cycle_manager`` for one of the cycles, by name."""
+    from django.contrib.auth import get_user_model
+
+    from core.people import people
+
+    users = {}
+    for cycle in cycles:
+        candidates = people(
+            get_user_model().objects.filter(
+                Q(pk=cycle.owner_id)
+                | Q(planning_team_memberships__cycle=cycle, planning_team_memberships__active=True),
+                is_active=True,
+            )
+        ).distinct()
+        for user in candidates:
+            if user.pk not in users and _has_cycle_capability(
+                user, cycle, CapabilityCode.PLANNING_MANAGE, action=action
+            ):
+                users[user.pk] = user
+    return sorted(users.values(), key=lambda user: (user.get_full_name() or user.get_username()).lower())
+
+
 def ensure_need_contributor(user, campaign: PlanningNeedCampaign, unit: OrganizationUnit) -> None:
     cycle = campaign.foundation.cycle
     if cycle.scope == PlanningScope.SELECTED_UNITS and not cycle.covered_units.filter(pk=unit.pk).exists():
