@@ -987,6 +987,10 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
         for candidate in reviewer_queryset(
             roles=[CAP], unit_id=cycle.unit_id, exclude_user_ids={cycle.owner_id, cycle.created_by_id}
         ):
+            try:
+                require(candidate, cycle, "review")
+            except PermissionDenied:
+                continue
             notify(
                 candidate,
                 key=f"bpm-verify:{cycle.pk}:{candidate.pk}",

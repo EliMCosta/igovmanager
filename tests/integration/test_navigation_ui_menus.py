@@ -231,7 +231,7 @@ def test_every_internal_list_keeps_combinable_filter_controls_visible(client, us
         if route_name in CONTEXTUAL_LISTS:
             continue  # These lists select their scope in the URL, checked below.
         # The workflow reference list redirects catalog readers to the managed processes screen.
-        response = client.get(reverse(route_name), follow=True)
+        response = client.get(reverse(route_name), follow=route_name == "management:process-reference-list")
         assert response.status_code == 200, route_name
         body = response.content.decode()
         get_forms = re.findall(
@@ -521,7 +521,7 @@ def test_every_list_destination_is_reachable_from_the_section_overviews(client, 
 
     while pending:
         url = pending.pop()
-        response = client.get(url, follow=True)
+        response = client.get(url, follow=url == reverse("management:process-reference-list"))
         assert response.status_code == 200, url
         for href in re.findall(r'href="([^"#]*)', response.content.decode()):
             parts = urlsplit(unescape(href))

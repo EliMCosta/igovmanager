@@ -239,11 +239,11 @@
     "work/ppm_services.py#publish_report": "5480f068fc0d5a930e67be1146720801c706bcb52a9740389d0acd4ea407112e"
   },
   "process-improvement": {
-    "governance/services/bpm.py": "6111734ff6bed33c49c7920941e0820c8219f1834b2b1f3d9423fd79661d2483",
+    "governance/services/bpm.py": "b4868a307ae78ae03f92232fef056f901e6b3f239c54735e37c20948bb7c5023",
     "governance/services/bpm.py#model_decision": "f2f77ade1f2b1ed44175e8a221f4827e9c4724cfe898c86aa2a0d930ce377ae3",
     "governance/services/bpm.py#readiness": "1b4ce107f711d12660229115b1a32b82c501274c0ad90115a554e9a896ecc81f",
     "governance/services/bpm.py#start": "d9b3df4281c5a7c3a738f38be4db342e524f4922b514af70337e530042b1b266",
-    "governance/services/bpm.py#transition": "8c8f01ea40bf43751683699d30bba3410500ab38ecb39240296b0080435d1154"
+    "governance/services/bpm.py#transition": "52f8c7a3d74fa525d66e8d73990e40b7c30261a02271e5aaa0f689c6d9f56494"
   },
   "procurement-flow": {
     "governance/services/planning_value.py#award_lot": "39cf6ddf3e5dbef005a2c28dfd2cdc7731349c1c5bcedada240b0e1bc9f06a78",

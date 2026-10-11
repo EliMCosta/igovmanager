@@ -45649,8 +45649,8 @@ msgid "Diagram drawing does not execute a workflow. Required deliveries retain a
 msgstr "Dibujar un diagrama no ejecuta un flujo de trabajo. Las entregas requeridas conservan la autoridad en sus módulos de origen."
 
 msgctxt "process reference"
-msgid "Model approval is independent of the creator, last editor and submitter. Adoption is owner-only; effectiveness verification excludes both owner and cycle creator and closes the cycle for every recorded outcome."
-msgstr "La aprobación del modelo es independiente de quien lo creó, de quien lo editó por última vez y de quien lo envió. La adopción es exclusiva del responsable; la verificación de efectividad excluye tanto al responsable como a quien creó el ciclo y cierra el ciclo para cualquier resultado registrado."
+msgid "Model approval excludes every co-author, meaning anyone who saved the model or linked context. Adoption is owner-only; effectiveness verification excludes both owner and cycle creator and closes the cycle for every recorded outcome."
+msgstr "La aprobación del modelo excluye a todos los coautores, es decir, a quien guardó el modelo o vinculó contexto. La adopción es exclusiva del responsable; la verificación de efectividad excluye tanto al responsable como a quien creó el ciclo y cierra el ciclo para cualquier resultado registrado."
 
 msgctxt "process reference"
 msgid "Operational baseline exists?: Yes → Design TO BE and delivery scope; No → Review AS IS baseline."
