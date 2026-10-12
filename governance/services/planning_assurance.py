@@ -217,6 +217,8 @@ def delivery_issues(demand):
 @transaction.atomic
 def configure_authority(actor, plan, body):
     arch.lock()
+    # Graph before the plan row: a cycle edit holds the graph when it saves the plan (I1).
+    lock_graph()
     plan = m.ICTPlan.objects.select_for_update().get(pk=plan.pk)
     planning_access.ensure_cycle_manager(actor, plan.cycle)
     if plan.revisions.filter(state__in=["APPRAISAL", "REVIEW"]).exists():

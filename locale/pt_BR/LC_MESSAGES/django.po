@@ -57025,3 +57025,6 @@ msgstr "A entrega deixa de bloquear a adoção. O motivo fica registrado no hist
 
 msgid "Waive this delivery"
 msgstr "Dispensar esta entrega"
+
+msgid "A stage belongs to a release of the change's unit, and %(unit)s has none yet."
+msgstr "Uma etapa pertence a uma implantação da unidade da mudança, e %(unit)s ainda não tem nenhuma."

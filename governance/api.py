@@ -279,6 +279,7 @@ from governance.services.planning import (
     ensure_need_alignment_editor,
     ensure_need_contributor,
     initialize_cycle,
+    lock_cycle_for_edit,
     need_contributor_units,
     open_need_campaign,
     override_need_rank,
@@ -1103,7 +1104,7 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_update(self, serializer):
-        locked = PlanningCycle.objects.select_for_update(of=("self",)).get(pk=serializer.instance.pk)
+        locked = lock_cycle_for_edit(serializer.instance.pk)
         requested_scope = serializer.validated_data.get("scope", locked.scope)
         requested_units = serializer.validated_data.get("covered_units", list(locked.covered_units.all()))
         requested_owner = serializer.validated_data.get("owner", locked.owner)

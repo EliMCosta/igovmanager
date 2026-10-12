@@ -755,6 +755,49 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
+def test_an_approved_revision_that_keeps_the_window_still_answers_the_earlier_start_request(
+    planning_case, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Notification
+    from governance.models import PlanningAction
+    from governance.services.planning import create_plan_revision
+
+    manager, approver, _, _, _, revision, action = planning_case
+    today = timezone.localdate()
+    PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=3))
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-KEEP"))
+    project_manager = user_factory(superuser=True)
+    _grant_work_management(project_manager)
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="KEEPS",
+        title=action.title,
+        description=action.description,
+        manager=project_manager,
+        planned_start=today,
+        planned_end=action.planned_end,
+    )
+    link_project(actor=manager, action=action, project=project)
+    request_earlier_start(actor=project_manager, project=project, action=action, reason="Ready.")
+    request = Notification.objects.get(recipient=manager, about=f"governance.planningaction:{action.pk}")
+
+    # The coordination approves a revision that keeps the start: that is its answer (M2).
+    draft = create_plan_revision(revision.plan, manager)
+    submit_plan_revision(draft, manager, approver)
+    _approve_plan(draft, approver, **_decision("ATA-KEPT"))
+
+    request.refresh_from_db()
+    assert request.read_at is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
 def test_the_coordinator_of_the_cycle_is_sent_to_the_plan_instead_of_asking_themself(client, planning_case):
     from datetime import timedelta
 

@@ -304,6 +304,22 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
         )
         if isinstance(field.widget, forms.Textarea):
             field.widget.attrs["rows"] = 3
+    if model is ReleaseStage and not instance and (initial or {}).get("change") and "release" in form.fields:
+        # Sent by a change to plan its stages: a stage needs a release of the change's unit first.
+        try:
+            change = (
+                form.fields["change"].queryset.filter(pk=initial["change"]).select_related("unit").first()
+            )
+        except (ValidationError, ValueError):
+            change = None
+        if change and not form.fields["release"].queryset.filter(unit_id=change.unit_id).exists():
+            form.fields["release"].help_text = format_html(
+                '{} <a href="{}">{}</a>',
+                gettext("A stage belongs to a release of the change's unit, and %(unit)s has none yet.")
+                % {"unit": change.unit},
+                reverse("management:release-create", args=["releases"]) + f"?unit={change.unit_id}",
+                gettext("New release"),
+            )
     from core.forms import picker_label
     from core.people import people
     from work.permissions import eligible_users

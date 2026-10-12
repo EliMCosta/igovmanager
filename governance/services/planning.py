@@ -601,6 +601,15 @@ def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
         raise ValidationError(gettext("The cycle has types of plan incompatible with the modality."))
 
 
+def lock_cycle_for_edit(pk) -> PlanningCycle:
+    """The cycle row of an edit, after the canonical locks: the edit can save its plans (I1)."""
+    from governance.services import architecture
+
+    architecture.lock()
+    lock_graph()
+    return PlanningCycle.objects.select_for_update(of=("self",)).get(pk=pk)
+
+
 def apply_cycle_edit(cycle: PlanningCycle, previous: PlanningCycle) -> None:
     """What a saved cycle edit changes beyond the cycle row, from the screen and the API alike."""
     for plan in cycle.plans.filter(approval_body_customized=False):
@@ -3908,10 +3917,10 @@ def _announce_action_windows(revision: ICTPlanRevision) -> None:
         "predecessor_action"
     ):
         before = action.predecessor_action
+        # A request to bring the start forward is answered by the approved revision, moved or not.
+        settle_requests(request_subject(before))
         if (before.planned_start, before.planned_end) == (action.planned_start, action.planned_end):
             continue
-        # A request to bring the start forward is answered by the approved window.
-        settle_requests(request_subject(before))
         projects = {
             link.project
             for link in PlanningActionProjectLink.objects.filter(action__in=[action, before]).select_related(

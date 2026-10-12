@@ -637,6 +637,22 @@ def test_change_guides_stage_planning_and_its_reauthorization_names_the_added_st
     ]
 
 
+def test_planning_stages_for_a_unit_without_release_links_to_creating_one(
+    release_setup, unit, other_unit, client
+):
+    s = release_setup
+    RoleAssignment.objects.create(user=s["actor"], role_id="RELEASE_TEST", unit=other_unit)
+    client.force_login(s["actor"])
+    stages = reverse("management:release-create", args=["stages"])
+
+    page = client.get(f"{stages}?change={make_change(s, other_unit).pk}").content.decode()
+    hint = f"A stage belongs to a release of the change&#x27;s unit, and {other_unit} has none yet."
+    new_release = reverse("management:release-create", args=["releases"]) + f"?unit={other_unit.pk}"
+    assert f'{hint} <a href="{new_release}">New release</a>' in page
+    # A unit that has a release offers it without the hint.
+    assert hint.split(",")[0] not in client.get(f"{stages}?change={make_change(s, unit).pk}").content.decode()
+
+
 def test_stage_readiness_checks_the_window_and_completed_waits_for_the_mandatory_stages(
     release_setup, unit, client
 ):

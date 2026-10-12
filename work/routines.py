@@ -17,6 +17,7 @@ from core.permissions import has_action_capability, scope_queryset
 from core.review import record_transition
 
 from .models import Routine, RoutineOccurrence, RoutinePause, RoutineSchedule, Task
+from .project_services import lock_graph
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +134,7 @@ def preview(routine):
 def save_routine(actor, values, *, routine=None, schedule_values=None):
     values = dict(values)
     services, processes = values.pop("services", None), values.pop("processes", None)
+    lock_graph()  # graph -> routine row, as linking it to a plan action does
     if routine:
         routine = Routine.objects.select_for_update().get(pk=routine.pk)
         require(actor, routine)
@@ -175,6 +177,7 @@ def save_routine(actor, values, *, routine=None, schedule_values=None):
 
 @transaction.atomic
 def change_state(actor, routine, operation, *, reason=""):
+    lock_graph()  # graph -> routine row, as linking it to a plan action does
     routine = Routine.objects.select_for_update().get(pk=routine.pk)
     require(actor, routine, "execute")
     today = today_for(routine)
@@ -217,6 +220,8 @@ def change_state(actor, routine, operation, *, reason=""):
 def generate(routine_id, *, limit=100):
     from .services import create_task
 
+    # Graph -> routine row, as linking it to a plan action does: its tasks take the graph anyway.
+    lock_graph()
     routine = (
         Routine.objects.select_for_update(of=("self",))
         .select_related("owner", "unit", "assignee")

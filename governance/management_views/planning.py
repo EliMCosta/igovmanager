@@ -171,6 +171,7 @@ from governance.services.planning import (
     final_body_message,
     final_stage_recorder,
     initialize_cycle,
+    lock_cycle_for_edit,
     need_contributor_units,
     next_tactical_defaults,
     open_need_campaign,
@@ -455,7 +456,7 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
         try:
             with transaction.atomic():
                 if cycle is not None:
-                    locked_cycle = PlanningCycle.objects.select_for_update(of=("self",)).get(pk=cycle.pk)
+                    locked_cycle = lock_cycle_for_edit(cycle.pk)
                     ensure_cycle_update_scope(
                         request.user,
                         locked_cycle,

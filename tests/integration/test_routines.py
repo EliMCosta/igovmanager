@@ -202,6 +202,20 @@ def test_concurrent_generation_serializes(routine_setup):
     assert routine.occurrences.count() == 6
 
 
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_routine_commands_lock_the_task_graph_before_the_routine(routine_setup):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    actor, routine = routine_setup
+    # Linking a routine to a plan action takes graph -> routine row: the routine's own commands
+    # follow that order, or a link and a generation each hold what the other waits for.
+    with advisory_lock_before_rows("work_routine", GRAPH_LOCK):
+        routines.save_routine(actor, {"title": "Daily check"}, routine=routine)
+        routines.change_state(actor, routine, "activate")
+        assert routines.generate(routine.pk)["generated"] == 6
+
+
 def test_closing_a_draft_never_activates_generation(routine_setup):
     actor, routine = routine_setup
     routine = routines.change_state(actor, routine, "close", reason="Not adopted")

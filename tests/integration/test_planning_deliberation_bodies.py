@@ -211,3 +211,27 @@ def test_the_overview_names_the_committee_recorder_during_appraisal(client, plan
 
     assert "Awaiting decision of" in html
     assert "Open submitted draft" in html
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_cycle_edits_and_the_plan_authority_lock_the_graph_before_the_plan(
+    client, planning_case, user_factory
+):
+    from governance.services.planning_assurance import configure_authority
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, architecture_before_graph
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    screen, api, chosen = (_body(code, _approver(user_factory)) for code in ("FINAL-A", "FINAL-B", "CHOSEN"))
+    client.force_login(manager)
+    form = _cycle_form(client, cycle, final_body=screen.pk)
+    # A cycle edit moves its plans' body while "Final approving authority" locks the plan row: both
+    # take architecture -> graph before the plan row, or each holds what the other waits for (I1).
+    with architecture_before_graph(), advisory_lock_before_rows("governance_ictplan", GRAPH_LOCK):
+        assert (
+            client.post(reverse("management:planning-cycle-edit", args=[cycle.pk]), form).status_code == 302
+        )
+        _patch_final_body(manager, cycle, api)
+        configure_authority(manager, revision.plan, chosen)
+    revision.plan.refresh_from_db()
+    assert revision.plan.approval_body == chosen
