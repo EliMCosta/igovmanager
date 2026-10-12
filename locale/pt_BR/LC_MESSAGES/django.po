@@ -14947,7 +14947,7 @@ msgid "Accepted by"
 msgstr "Aceito por"
 
 msgid "Accepted at"
-msgstr "Aceitado em"
+msgstr "Aceito em"
 
 msgid "Acceptance notes"
 msgstr "Notas de aceitação"

@@ -409,18 +409,27 @@ def _treatment_snapshot(value) -> str:
     actions = [item for item in value.get("actions") or [] if isinstance(item, dict)]
     tasks = {
         str(task.pk): task
-        for task in Task.objects.select_related("assignee").filter(
-            pk__in=[item["task_id"] for item in actions if item.get("task_id")]
+        for task in Task.objects.filter(pk__in=[item["task_id"] for item in actions if item.get("task_id")])
+    }
+    people = {
+        str(user.pk): user
+        for user in get_user_model().objects.filter(
+            pk__in=[item["task__assignee_id"] for item in actions if item.get("task__assignee_id")]
         )
     }
     for item in actions:
-        # The task as it reads now, in the reader's language; the stored title if it is gone.
+        # What was sent: the stored title and assignee, not the task as it reads now. The title is
+        # told in the reader's language only while the task still carries it.
         task = tasks.get(str(item.get("task_id")))
+        title = item.get("task__title", "")
+        if task and task.title == title:
+            title = task.display_title
+        assignee = people.get(str(item.get("task__assignee_id")))
         lines.append(
             f"{gettext('Action')}: "
             + gettext("{value0} — {value1}, due {value2}").format(
-                value0=task.display_title if task else item.get("task__title", ""),
-                value1=person_label(task.assignee) if task and task.assignee_id else "—",
+                value0=title,
+                value1=person_label(assignee) if assignee else "—",
                 value2=format_date(item.get("task__due_date")),
             )
         )

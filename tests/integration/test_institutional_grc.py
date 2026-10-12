@@ -656,6 +656,18 @@ def test_referral_trail_reads_the_sent_treatment_as_fields(grc_case, client, use
     # The return document is named as such, apart from the sent one, and keeps its acronym.
     assert "Return document SHA-256" in detail
 
+    # The trail tells what was sent: a later retitle or reassignment does not rewrite it.
+    from html import escape
+
+    from core.forms import person_label
+    from work.models import Task
+
+    other = user_factory(role=None)
+    Task.objects.filter(risk_treatment_action__risk=risk).update(title="Renamed backup task", assignee=other)
+    detail = client.get(reverse("management:audit-detail", args=[created.pk])).text
+    assert f"Encrypt the backup copies — {escape(person_label(owner))}, due" in detail
+    assert "Renamed backup task" not in detail and escape(person_label(other)) not in detail
+
 
 def test_risk_history_includes_its_mitigation_and_its_completion(grc_case, client, user_factory):
     from work.services import transition_task
@@ -870,6 +882,38 @@ def test_mitigation_finish_is_a_primary_action_with_a_required_note_and_optional
     task.refresh_from_db()
     assert task.status == "DONE"
     assert TaskAttachment.objects.filter(task=task, original_name="decision.pdf").exists()
+
+
+def test_a_refused_finish_leaves_neither_the_evidence_row_nor_its_file(
+    grc_case, unit, user_factory, client, settings, tmp_path, monkeypatch
+):
+    from django.core.exceptions import PermissionDenied
+
+    from work.models import TaskAttachment
+    from work.services import transition_task
+
+    settings.MEDIA_ROOT = tmp_path
+    _owner, assignee, _risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
+    transition_task(task=task, actor=assignee, action="start")
+    client.force_login(assignee)
+    finish = reverse("management:task-transition", args=[task.pk, "done"])
+
+    def stored_files():
+        return [path for path in tmp_path.rglob("*") if path.is_file()]
+
+    # Refused for the missing note after the evidence was stored.
+    client.post(finish, {"justification": "", "evidence": pdf_upload()})
+    task.refresh_from_db()
+    assert task.status != "DONE"
+    assert not TaskAttachment.objects.filter(task=task).exists() and not stored_files()
+
+    # Any other refusal after the evidence is stored cleans up the same way.
+    def refuse(**_):
+        raise PermissionDenied
+
+    monkeypatch.setattr("work.views.transition_task", refuse)
+    assert client.post(finish, {"justification": "Done.", "evidence": pdf_upload()}).status_code == 403
+    assert not TaskAttachment.objects.filter(task=task).exists() and not stored_files()
 
 
 def test_mitigation_start_waiting_for_the_external_decision_names_the_risk_owner(

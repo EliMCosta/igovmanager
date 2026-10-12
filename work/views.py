@@ -1284,10 +1284,12 @@ def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
                 target_status=request.POST.get("target_status") or None,
                 justification=request.POST.get("justification", ""),
             )
-    except ValidationError as exc:
+    except Exception as exc:
         if attachment:
-            # The rollback drops the row; the stored file is gone with it.
+            # The rollback drops the row, whatever refused the finish; delete the stored file too.
             attachment.file.storage.delete(attachment.file.name)
+        if not isinstance(exc, ValidationError):
+            raise
         messages.error(request, _validation_text(exc))
     else:
         # One message: a success beside warnings reads as if the warnings had blocked it (PLAN2-06).
