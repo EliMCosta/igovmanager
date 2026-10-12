@@ -13493,13 +13493,13 @@ msgid "The current revision must belong to the document."
 msgstr "La revisión actual debe pertenecer al documento."
 
 msgid "Organizational plan mission."
-msgstr "Misión del plan institucional."
+msgstr "Misión del plan de organización."
 
 msgid "Mission"
 msgstr "Misión"
 
 msgid "Organizational plan vision."
-msgstr "Visión de futuro del plan institucional."
+msgstr "Visión de futuro del plan de organización."
 
 msgid "Vision"
 msgstr "Visión"
@@ -13813,8 +13813,7 @@ msgstr "Riesgo (KRI)"
 msgid ""
 "Organizational objective for which this indicator measures a key result."
 msgstr ""
-"Objetivo organizativo del plan institucional al que el indicador sirve de "
-"resultado clave."
+"Objetivo organizativo del plan de organización al que el indicador sirve de resultado clave."
 
 msgid "Suggested calculation"
 msgstr "Cálculo sugerido"
@@ -17559,7 +17558,7 @@ msgid "All controls must belong to the selected SCF catalog."
 msgstr "Todos los controles deben pertenecer al catálogo seleccionado de SCF."
 
 msgid "The revisions shall belong to the same organizational plan."
-msgstr "Las revisiones pertenecen al mismo plan organizativo."
+msgstr "Las revisiones pertenecen al mismo plan de organización."
 
 msgid "Organizational content can only be cloned for a draft review."
 msgstr ""
@@ -28823,7 +28822,7 @@ msgstr ""
 
 msgid ""
 "Organizational plan, organizational objective and strategic IT objective"
-msgstr "Plan institucional, objetivo organizativo y objetivo estratégico de TI"
+msgstr "Plan de organización, objetivo organizativo y objetivo estratégico de TI"
 
 msgid ""
 "Strategic Organizational Plan, Strategic Organizational Objective and "
@@ -38116,7 +38115,7 @@ msgstr "Actividad"
 
 msgctxt "process reference"
 msgid "Register the official address or upload a validated PDF and record validity. For institutional plans, maintain institutional objectives; for normative documents, map applicable controls."
-msgstr "Registre la dirección oficial o cargue un PDF validado y registre la vigencia. Para planes institucionales, mantenga los objetivos institucionales; para documentos normativos, mapee los controles aplicables."
+msgstr "Registre la dirección oficial o cargue un PDF validado y registre la vigencia. Para planes de organización, mantenga los objetivos institucionales; para documentos normativos, mapee los controles aplicables."
 
 msgctxt "process reference"
 msgid "Official document and validity dates"
@@ -38180,7 +38179,7 @@ msgstr "Mantener objetivos o mapeos de controles"
 
 msgctxt "process reference"
 msgid "For institutional plans, maintain institutional objectives; for normative documents, map applicable controls."
-msgstr "Para planes institucionales, mantenga los objetivos institucionales; para documentos normativos, mapee los controles aplicables."
+msgstr "Para planes de organización, mantenga los objetivos institucionales; para documentos normativos, mapee los controles aplicables."
 
 msgctxt "process reference"
 msgid "Document type and normative content"
@@ -52492,10 +52491,10 @@ msgid "Give the reason for removing the relationship."
 msgstr "Indique el motivo para eliminar la relación."
 
 msgid "Enter the full validity period of the organizational plan."
-msgstr "Indique el período completo de vigencia del plan organizacional."
+msgstr "Indique el período completo de vigencia del plan de organización."
 
 msgid "Enter the body that approves the organizational plan."
-msgstr "Indique el órgano que aprueba el plan organizacional."
+msgstr "Indique el órgano que aprueba el plan de organización."
 
 msgid "Enter the policy version."
 msgstr "Indique la versión de la política."
@@ -56619,7 +56618,7 @@ msgid "This referral was already handled."
 msgstr "Esta derivación ya fue atendida."
 
 msgid "Approved organizational plans in force or starting later; expired plans are not offered."
-msgstr "Planes organizacionales aprobados, vigentes o que comienzan más adelante; los planes vencidos no se ofrecen."
+msgstr "Planes de organización aprobados, vigentes o que comienzan más adelante; los planes vencidos no se ofrecen."
 
 msgid "Only tactical and operational objectives of this revision are offered, and it has none yet."
 msgstr "Solo se ofrecen objetivos tácticos y operativos de esta revisión, y todavía no tiene ninguno."
@@ -56667,3 +56666,10 @@ msgstr "Elija una solución seleccionada en el plan estratégico que este plan t
 #, python-format
 msgid "The tactical plan already details solution %(code)s."
 msgstr "El plan táctico ya detalla la solución %(code)s."
+
+msgctxt "audit action"
+msgid "Solution detailed from the strategic plan"
+msgstr "Solución detallada a partir del plan estratégico"
+
+msgid "Submitting the plan sends the draft to this committee for appraisal."
+msgstr "Al enviar el plan, el borrador se remite a este comité para su apreciación."

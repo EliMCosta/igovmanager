@@ -9222,7 +9222,7 @@ msgstr ""
 "Presidência e membros devem possuir atuação global ou no escopo da instância."
 
 msgid "Organizational plans have organizational scope."
-msgstr "Planos institucionais abrangem toda a organização."
+msgstr "Planos organizacionais abrangem toda a organização."
 
 msgid "The person responsible shall act within the scope of the document."
 msgstr "O responsável deve atuar no escopo do documento."
@@ -13258,7 +13258,7 @@ msgstr ""
 "Vincule o risco material {value0} ao registro central no acompanhamento."
 
 msgid "Organizational plan"
-msgstr "Plano institucional"
+msgstr "Plano organizacional"
 
 msgid "Policy"
 msgstr "Política"
@@ -13288,7 +13288,7 @@ msgid "Official link"
 msgstr "Link oficial"
 
 msgid "Organizational plans should have organizational scope."
-msgstr "Planos institucionais devem abranger toda a organização."
+msgstr "Planos organizacionais devem abranger toda a organização."
 
 msgid ""
 "The type and scope of the document cannot change after creating a revision."
@@ -13301,13 +13301,13 @@ msgid "The current revision must belong to the document."
 msgstr "A revisão atual deve pertencer ao documento."
 
 msgid "Organizational plan mission."
-msgstr "Missão do plano institucional."
+msgstr "Missão do plano organizacional."
 
 msgid "Mission"
 msgstr "Missão"
 
 msgid "Organizational plan vision."
-msgstr "Visão de futuro do plano institucional."
+msgstr "Visão de futuro do plano organizacional."
 
 msgid "Vision"
 msgstr "Visão"
@@ -28509,7 +28509,7 @@ msgstr ""
 msgid ""
 "Organizational plan, organizational objective and strategic IT objective"
 msgstr ""
-"Plano institucional, objetivo organizacional e objetivo estratégico de TI"
+"Plano organizacional, objetivo organizacional e objetivo estratégico de TI"
 
 msgid ""
 "Strategic Organizational Plan, Strategic Organizational Objective and "
@@ -37737,7 +37737,7 @@ msgstr "Atividade"
 
 msgctxt "process reference"
 msgid "Register the official address or upload a validated PDF and record validity. For institutional plans, maintain institutional objectives; for normative documents, map applicable controls."
-msgstr "Registre o endereço oficial ou envie um PDF validado e registre a vigência. Para planos institucionais, mantenha os objetivos institucionais; para documentos normativos, mapeie os controles aplicáveis."
+msgstr "Registre o endereço oficial ou envie um PDF validado e registre a vigência. Para planos organizacionais, mantenha os objetivos institucionais; para documentos normativos, mapeie os controles aplicáveis."
 
 msgctxt "process reference"
 msgid "Official document and validity dates"
@@ -37801,7 +37801,7 @@ msgstr "Manter objetivos ou mapeamentos de controles"
 
 msgctxt "process reference"
 msgid "For institutional plans, maintain institutional objectives; for normative documents, map applicable controls."
-msgstr "Para planos institucionais, mantenha os objetivos institucionais; para documentos normativos, mapeie os controles aplicáveis."
+msgstr "Para planos organizacionais, mantenha os objetivos institucionais; para documentos normativos, mapeie os controles aplicáveis."
 
 msgctxt "process reference"
 msgid "Document type and normative content"
@@ -56361,3 +56361,10 @@ msgstr "Escolha uma solução selecionada no plano estratégico que este plano t
 #, python-format
 msgid "The tactical plan already details solution %(code)s."
 msgstr "O plano tático já detalha a solução %(code)s."
+
+msgctxt "audit action"
+msgid "Solution detailed from the strategic plan"
+msgstr "Solução detalhada a partir do plano estratégico"
+
+msgid "Submitting the plan sends the draft to this committee for appraisal."
+msgstr "Ao submeter o plano, a minuta é enviada a este comitê para apreciação."

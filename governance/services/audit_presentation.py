@@ -19,6 +19,7 @@ ACTION_LABELS = {
     "WORKFLOW_SOLUTION_SELECTION_INHERITED": pgettext_lazy(
         "audit action", "Solution choice inherited unchanged from the previous version"
     ),
+    "WORKFLOW_SOLUTION_DERIVED": pgettext_lazy("audit action", "Solution detailed from the strategic plan"),
     "AUTH_LOGIN": pgettext_lazy("audit action", "Signed in"),
     "LOGIN": pgettext_lazy("audit action", "Signed in"),
     "AUTH_LOGOUT": pgettext_lazy("audit action", "Signed out"),

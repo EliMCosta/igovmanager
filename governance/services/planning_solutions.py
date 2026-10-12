@@ -371,7 +371,7 @@ def derive_from_strategic(actor, solution, tactical_revision):
         derived,
         actor,
         "SOLUTION_DERIVED",
-        metadata={"from_solution": str(solution.pk), "from_revision": str(solution.plan_revision_id)},
+        metadata={"from_solution": str(solution.pk), "from_revision": solution.plan_revision.revision},
     )
     return m.PlanningSolution.objects.get(pk=derived.pk)
 

@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -140,17 +141,15 @@ def test_action_form_lists_what_the_plan_submission_still_requires(client, plann
     manager, *_, revision, action = planning_case
     PlanningAction.objects.filter(pk=action.pk).update(monitoring_method="")
     client.force_login(manager)
-    page = client.get(reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]))
-    html = page.content.decode()
+    edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    html = client.get(edit).content.decode()
     assert "Pending items for submission" in html
-    assert f"Define monitoring and evaluation for action {action.code}." in html
+    issue = f"Define monitoring and evaluation for action {action.code}."
+    assert re.search(rf'<a href="{re.escape(edit)}[^"]*">{re.escape(issue)}</a>', html)
 
 
-@pytest.mark.django_db
-def test_solution_form_requires_complete_analysis_for_a_build_alternative(client, planning_case):
-    manager, *_, action = planning_case
-    solution = action.solution
-    PlanningSolutionOption.objects.create(
+def _build_alternative(solution):
+    return PlanningSolutionOption.objects.create(
         solution=solution,
         title="Build in house",
         approach="BUILD",
@@ -160,28 +159,47 @@ def test_solution_form_requires_complete_analysis_for_a_build_alternative(client
         person_days=5,
         assumptions="Team available",
     )
-    PlanningSolution.objects.filter(pk=solution.pk).update(analysis_level="SIMPLIFIED")
+
+
+@pytest.mark.django_db
+def test_solution_form_requires_complete_analysis_when_lowering_the_depth(client, planning_case):
+    manager, *_, action = planning_case
+    solution = action.solution
+    _build_alternative(solution)
+    PlanningSolution.objects.filter(pk=solution.pk).update(
+        analysis_level="COMPLETE", state="DRAFT", selected_option=None
+    )
     client.force_login(manager)
     url = reverse("management:planning-value-edit", args=["solutions", solution.pk])
-    response = client.post(url, _payload(client.get(url).context["form"]))
+    payload = _payload(client.get(url).context["form"]) | {"analysis_level": "SIMPLIFIED"}
+    response = client.post(url, payload)
     assert response.status_code == 200
     assert "require complete analysis" in " ".join(response.context["form"].errors["analysis_level"])
+
+
+@pytest.mark.django_db
+def test_selected_simplified_solution_that_compared_a_build_alternative_still_saves(client, planning_case):
+    manager, *_, action = planning_case
+    solution = action.solution
+    _build_alternative(solution)
+    assert (solution.state, solution.analysis_level, solution.selected_option.approach) == (
+        "SELECTED",
+        "SIMPLIFIED",
+        "NO_CHANGE",
+    )
+    client.force_login(manager)
+    url = reverse("management:planning-value-edit", args=["solutions", solution.pk])
+    payload = _payload(client.get(url).context["form"]) | {"reconciliation": "Budgets now include support."}
+    assert client.post(url, payload).status_code == 302
+    solution.refresh_from_db()
+    assert (solution.reconciliation, solution.state) == ("Budgets now include support.", "SELECTED")
 
 
 @pytest.mark.django_db
 def test_consolidation_refusal_links_to_creating_the_target_scenario(client, planning_case):
     manager, *_, action = planning_case
     solution = action.solution
-    option = PlanningSolutionOption.objects.create(
-        solution=solution,
-        title="Build in house",
-        approach="BUILD",
-        description="New component",
-        expected_benefit="Availability",
-        risks="Delivery risk",
-        person_days=5,
-        assumptions="Team available",
-    )
+    option = _build_alternative(solution)
     PlanningSolution.objects.filter(pk=solution.pk).update(analysis_level="COMPLETE")
     assessment = PlanningSolutionAssessment.objects.get(solution=solution)
     PlanningSolutionAssessment.objects.filter(pk=assessment.pk).update(option=option, state="DRAFT")
@@ -192,8 +210,10 @@ def test_consolidation_refusal_links_to_creating_the_target_scenario(client, pla
     )
     html = response.content.decode()
     assert "Describe the target architecture and transition for the proposed change." in html
-    assert reverse("management:architecture-create", args=["scenarios"]) in html
-    assert "Create the target scenario" in html
+    scenario = reverse("management:architecture-create", args=["scenarios"])
+    assert re.search(
+        rf'<a href="{re.escape(scenario)}\?plan_revision=[^"]+">Create the target scenario</a>', html
+    )
 
 
 @pytest.mark.django_db
@@ -205,12 +225,17 @@ def test_empty_goal_and_indicator_pickers_explain_the_filter(client, tactical_ca
     goal = client.get(reverse("management:planning-content-create", args=["goal", tactical.pk]))
     html = goal.content.decode()
     assert "Only tactical and operational objectives of this revision are offered" in html
-    assert reverse("management:planning-content-create", args=["tactical-objective", tactical.pk]) in html
+    create = reverse("management:planning-content-create", args=["tactical-objective", tactical.pk])
+    assert f'<a href="{create}">Add tactical objective</a>' in html
     indicator = client.get(reverse("management:planning-content-create", args=["indicator", tactical.pk]))
     html = indicator.content.decode()
     assert "No catalog indicator fits this plan" in html
-    assert f"Create a tactical indicator for {unit.name}" in html
-    assert reverse("management:indicator-create") in html
+    create = reverse("management:indicator-create")
+    assert re.search(
+        rf'<a href="{re.escape(create)}\?unit={unit.pk}&amp;management_level=TACTICAL">'
+        rf"Create a tactical indicator for {re.escape(unit.name)}</a>",
+        html,
+    )
 
 
 @pytest.mark.django_db
@@ -355,6 +380,7 @@ def test_organizational_plan_draft_says_it_needs_an_objective(client, user_facto
 def test_tactical_plan_details_the_solution_chosen_in_the_strategic_plan(client, tactical_case):
     from core.models import AuditEvent
     from governance.services import planning_solutions
+    from governance.services.audit_presentation import action_label
 
     manager, strategic, tactical = tactical_case
     chosen = PlanningSolution.objects.get(plan_revision=strategic)
@@ -375,7 +401,8 @@ def test_tactical_plan_details_the_solution_chosen_in_the_strategic_plan(client,
     assert set(derived.needs.all()) == set(chosen.needs.all())
     assert PlanningSolutionAssessment.objects.get(solution=derived).state == "COMPLETE"
     event = AuditEvent.objects.get(object_id=str(derived.pk), action="WORKFLOW_SOLUTION_DERIVED")
-    assert event.metadata["from_solution"] == str(chosen.pk)
+    assert event.metadata == {"from_solution": str(chosen.pk), "from_revision": strategic.revision}
+    assert action_label(event.action) == "Solution detailed from the strategic plan"
     with pytest.raises(ValidationError):
         planning_solutions.derive_from_strategic(manager, chosen, tactical)
 
@@ -390,3 +417,13 @@ def test_detailing_a_strategic_solution_takes_its_locks_in_canonical_order(tacti
     chosen = PlanningSolution.objects.get(plan_revision=strategic)
     derived = planning_solutions.derive_from_strategic(manager, chosen, tactical)
     assert derived.state == "SELECTED"
+
+
+@pytest.mark.django_db
+def test_cycle_form_asks_for_the_appraisal_committee_when_the_cycle_is_created(planning_case):
+    from governance.forms import PlanningCycleForm
+
+    cycle = planning_case[2]
+    assert PlanningCycleForm().fields["appraisal_body"].required
+    # Editing an older cycle does not force it: the plan submission says when it is missing.
+    assert not PlanningCycleForm(instance=cycle).fields["appraisal_body"].required

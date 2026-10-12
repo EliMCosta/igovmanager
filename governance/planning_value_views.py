@@ -375,11 +375,17 @@ def edit(request, kind, pk=None):
         kind == "solutions"
         and request.method == "POST"
         and form.is_valid()
+        and {"analysis_level", "high_risk", "significant_change"} & set(form.changed_data)
         and form.cleaned_data.get("analysis_level") != "COMPLETE"
         and (
             form.cleaned_data.get("high_risk")
             or form.cleaned_data.get("significant_change")
-            or (pk and instance.options.filter(approach__in=COMPLETE_ANALYSIS_APPROACHES).exists())
+            # choice_issues judges the chosen alternative; before a choice, any that would need it.
+            or (
+                instance.selected_option.approach in COMPLETE_ANALYSIS_APPROACHES
+                if instance.selected_option_id
+                else pk and instance.options.filter(approach__in=COMPLETE_ANALYSIS_APPROACHES).exists()
+            )
         )
     ):
         # Say it while the depth is being chosen, not only when the alternative is selected.

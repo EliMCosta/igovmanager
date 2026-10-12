@@ -3563,8 +3563,12 @@ class PlanningCycleForm(StyledModelForm):
         if self.instance.template_id:
             template_queryset |= PlanningTemplate.objects.filter(pk=self.instance.template_id)
         template_field.queryset = template_queryset.order_by("name")
-        # Plan submission sends the draft to this committee (planning_assurance asks for it).
-        self.fields["appraisal_body"].required = True
+        # Plan submission sends the draft to this committee (planning_assurance asks for it): ask for it
+        # when the cycle is created; an older cycle without one is told so at submission.
+        self.fields["appraisal_body"].required = self.instance._state.adding
+        self.fields["appraisal_body"].help_text = gettext_lazy(
+            "Submitting the plan sends the draft to this committee for appraisal."
+        )
         from governance.services.planning_access import cycle_unit_ids
         from work.permissions import eligible_users
 
