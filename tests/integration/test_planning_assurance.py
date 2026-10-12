@@ -385,6 +385,13 @@ def test_accepted_handover_names_who_accepted_it(planning_case, client):
     client.force_login(manager)
     page = client.get(reverse("management:planning-handover", args=[action.pk])).content.decode()
     assert " · Marta Planner</p>" in page and f" · {manager.username}</p>" not in page
+    # The transition realized above shows who confirmed it by name, and nothing when nobody is recorded.
+    url = reverse("management:architecture-detail", args=["transitions", transition.pk])
+    realized = client.get(url).content.decode()
+    assert " · Marta Planner</p>" in realized and f" · {manager.username}</p>" not in realized
+    m.ArchitectureTransition.objects.filter(pk=transition.pk).update(realized_by=None)
+    anonymous = client.get(url).content.decode()
+    assert "None" not in anonymous.split("Realization evidence")[1].split("</section>")[0]
 
 
 def test_save_handover_creates_owner_task_and_notification_then_accept_closes_it(planning_case):

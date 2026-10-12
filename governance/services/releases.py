@@ -419,10 +419,17 @@ def refusal_recipe(exc):
 
     Messages made lazy keep their values; a plain one is looked up by its text (the msgid, in the source language).
     """
-    errors = exc.error_list if isinstance(exc, ValidationError) else [ValidationError(str(exc))]
+    if not isinstance(exc, ValidationError):
+        errors = [ValidationError(str(exc))]
+    elif hasattr(exc, "error_list"):
+        errors = exc.error_list
+    else:
+        # full_clean() raises errors by field, which hold no error_list: take their messages.
+        errors = [ValidationError(message) for message in exc.messages]
     parts = []
     for error in errors:
         message = error.message % error.params if error.params else error.message
+        # An Issue keeps the lazy text it was made from, so its values stay apart from its words.
         lazy = getattr(message, "lazy", None) or message
         parts.append(freeze_text(lazy) if not isinstance(lazy, str) else {"fn": "gettext", "args": [lazy]})
     if len(parts) == 1:

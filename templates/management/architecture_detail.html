@@ -36,7 +36,7 @@
 {% if item.realized_at %}
 <section class="panel mb-4">
   <h2>{% translate "Realization evidence" %}</h2>
-  <p>{{ item.realized_at|localized_date }} · {{ item.realized_by }}</p>
+  <p>{{ item.realized_at|localized_date }}{% if item.realized_by %} · {{ item.realized_by|person_label }}{% endif %}</p>
   <p class="detail-prose">{{ item.realization_evidence }}</p>
 </section>
 {% endif %}

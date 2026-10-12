@@ -5,6 +5,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext
@@ -359,3 +360,18 @@ def test_an_executor_refusal_notice_reads_in_each_recipients_language(release_se
         assert (
             notice.display_message == "Executor respondeu HTTP 502; confirme o resultado antes de prosseguir."
         )
+
+
+def test_the_scheduler_blocks_a_stage_whose_refusal_is_by_field(release_setup):
+    # A save that fails full_clean() raises a ValidationError by field (no error_list).
+    s = release_setup
+    release_services.approve_release(actor=s["actor"], release=s["release"])
+    refusal = ValidationError({"__all__": ["The stage could not be saved."]})
+    with (
+        patch("work.release_services.reconcile_release_tasks"),
+        patch.object(release_services, "start_execution", side_effect=refusal),
+    ):
+        release_services.schedule_releases()
+    stage = ReleaseStage.objects.get(pk=s["stage"].pk)
+    assert (stage.state, stage.blocker) == ("BLOCKED", "The stage could not be saved.")
+    assert stage.blocker_i18n == {"fn": "gettext", "args": ["The stage could not be saved."]}

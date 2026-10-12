@@ -330,10 +330,13 @@ def test_revoked_source_document_makes_principle_stale(architect, unit, user_fac
         arch.capture(architect, unit, "Baseline on a revoked policy")
 
 
-def test_architecture_list_names_the_owner(architect, unit, client):
+def test_architecture_pages_name_the_owner(architect, unit, client):
     architect.first_name, architect.last_name = "Aline", "Architect"
     architect.save()
-    element(architect, unit)
+    item = element(architect, unit)
     client.force_login(architect)
     html = client.get(reverse("management:architecture-list", args=["elements"])).content.decode()
     assert " · Aline Architect</td>" in html and f" · {architect.username}</td>" not in html
+    detail = client.get(reverse("management:architecture-detail", args=["elements", item.pk]))
+    assert ("Owner", "Aline Architect") in [(str(label), value) for label, value in detail.context["fields"]]
+    assert f">{architect.username}<" not in detail.content.decode()

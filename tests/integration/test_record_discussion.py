@@ -114,3 +114,16 @@ def test_contracts_decisions_and_findings_carry_the_discussion(client, user_fact
     assert f'action="{reverse("compliance:finding-comment", args=[finding.pk])}"' in page
     client.post(reverse("compliance:finding-comment", args=[finding.pk]), {"body": "Evidence requested."})
     assert RecordComment.objects.filter(kind="finding", record_id=finding.pk).exists()
+
+
+def test_comment_notifications_name_the_commenter(client, user_factory, unit):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    owner.first_name, owner.last_name = "Diego", "Architect"
+    owner.save()
+    risk = create_risk(unit, owner)
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    RecordFollower.objects.create(kind="risk", record_id=risk.pk, user=reader)
+    client.force_login(owner)
+    client.post(reverse("management:risk-comment", args=[risk.pk]), {"body": "Check the fallback."})
+    message = Notification.objects.get(recipient=reader).message
+    assert " · Diego Architect: Check the fallback." in message and owner.username not in message

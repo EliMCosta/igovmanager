@@ -288,7 +288,7 @@ def detail(request, kind, pk):
             value = (
                 ", ".join(str(row) for row in value.filter(pk__in=allowed))
                 if field.many_to_many
-                else str(value)
+                else str(display_value(field, value))  # a person reads as a name, not a login
                 if value and allowed.filter(pk=value.pk).exists()
                 else _("Unavailable")
             )
