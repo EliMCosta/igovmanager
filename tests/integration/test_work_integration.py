@@ -728,6 +728,19 @@ def test_comment_attachment_is_private_audited_and_immutable_after_close(
         remove_attachment(actor=actor, attachment=attachment)
 
 
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_comment_locks_the_task_graph_before_the_task(unit, user_factory):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(actor, unit=unit)
+    task = create_task(actor=actor, title="Commented task", unit=unit, assignee=actor)
+
+    with advisory_lock_before_rows("work_task", GRAPH_LOCK):
+        add_comment(actor=actor, task=task, body="Noted.")
+
+
 @pytest.mark.django_db
 def test_api_supports_comment_attachments_and_rejects_source_managed_patch(
     client,

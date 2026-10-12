@@ -184,7 +184,9 @@ def source_tasks(instance):
 @transaction.atomic
 def require_source_execution(instance):
     from work.execution import require_task_start
+    from work.project_services import lock_graph
 
+    lock_graph()
     ids = source_tasks(instance).values("pk")
     for task in Task.objects.select_for_update().filter(pk__in=ids):
         if source_policy(task) != "EXECUTION":
@@ -246,8 +248,10 @@ def _prepare_source_start(instance, source):
         return
     # Validation happens before persistence. The start marker is written by post_save only.
     from work.execution import require_task_start
+    from work.project_services import lock_graph
 
     with transaction.atomic():
+        lock_graph()
         instance._planning_source_starts = []
         for task in Task.objects.select_for_update().filter(pk__in=source_tasks(source).values("pk")):
             if source_policy(task) != "EXECUTION":

@@ -492,56 +492,14 @@ def test_ldap_conflicting_auditor_and_compliance_roles_are_rejected(settings, us
 
 
 def _race_with_audit_lock_holder(user, contender, holder_then=lambda: None):
-    """Run contender while another transaction holds the audit lock with an event naming user.
+    """Run contender while another transaction holds the audit lock with an event naming user."""
+    from tests.support.lock_order import race_with_lock_holder
 
-    The holder commits (after holder_then) only once contender waits for the audit lock, so a
-    contender that locked the user row first deadlocks with the holder's writes on that row.
-    """
-    import time
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-
-    from django.db import close_old_connections, connection, transaction
-
-    if connection.vendor != "postgresql":
-        pytest.skip("The audit trail serializes appends with a PostgreSQL advisory lock.")
-    audit_locked = Event()
-
-    def run(work):
-        close_old_connections()
-        try:
-            work()
-            return "ok"
-        finally:
-            close_old_connections()
-
-    def holder():
-        with transaction.atomic():
-            AuditEvent.append(action="WORKFLOW", object_type="test.workflow", actor=user)
-            audit_locked.set()
-            deadline = time.monotonic() + 10
-            with connection.cursor() as cursor:
-                while time.monotonic() < deadline:
-                    cursor.execute(
-                        "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
-                        " AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
-                        " AND classid = 0 AND objid = 734821047 AND objsubid = 1"
-                    )
-                    if cursor.fetchone():
-                        break
-                    time.sleep(0.05)
-                else:
-                    pytest.fail("The contender never waited for the audit lock.")
-            holder_then()
-
-    def waiting_contender():
-        assert audit_locked.wait(10)
-        with transaction.atomic():
-            contender()
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        results = [executor.submit(run, holder), executor.submit(run, waiting_contender)]
-        assert [result.result(timeout=30) for result in results] == ["ok", "ok"]
+    race_with_lock_holder(
+        lambda: AuditEvent.append(action="WORKFLOW", object_type="test.workflow", actor=user),
+        contender,
+        holder_then,
+    )
 
 
 @pytest.mark.postgres

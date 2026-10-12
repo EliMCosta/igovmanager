@@ -841,14 +841,14 @@ class ProgramControl(TimeStampedUUIDModel):
 
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
+        # Graph and audit before the rows: approvals and removals move next_due on draft rows
+        # while already holding the audit lock.
+        AuditEvent.lock_trail()
         baseline_state = (
             BaselineRevision.objects.select_for_update()
             .values_list("state", flat=True)
             .get(pk=self.baseline_id)
         )
-        # Audit before the row: approvals and removals move next_due on draft rows while
-        # already holding the audit lock.
-        AuditEvent.lock_trail()
         if baseline_state == BaselineState.DRAFT:
             self.clean()
         if self._state.adding and baseline_state != BaselineState.DRAFT:

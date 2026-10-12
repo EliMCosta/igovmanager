@@ -23,7 +23,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import localized_choice_label
-from core.models import CapabilityCode
+from core.models import TASK_GRAPH_LOCK, CapabilityCode
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
@@ -72,7 +72,7 @@ def lock_graph():
     # audit chain stops serializing writes.
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_057])
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [TASK_GRAPH_LOCK])
 
 
 def require_manager(actor, project):

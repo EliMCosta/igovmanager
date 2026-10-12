@@ -96,9 +96,13 @@ def lock_scope(model, scope, using):
     with transaction.atomic(using=using):
         connection = connections[using]
         if connection.vendor == "postgresql":
+            from core.models import TASK_GRAPH_LOCK
+
             identity = f"{model._meta.label_lower}:{sorted((k, str(v)) for k, v in scope.items())}"
             key = int.from_bytes(blake2b(identity.encode(), digest_size=8).digest(), "big", signed=True)
             with connection.cursor() as cursor:
+                # Graph first: a version save audits under the graph lock (AuditEvent.lock_trail).
+                cursor.execute("SELECT pg_advisory_xact_lock(%s)", [TASK_GRAPH_LOCK])
                 cursor.execute("SELECT pg_advisory_xact_lock(%s)", [key])
         yield
 

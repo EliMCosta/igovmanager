@@ -77,6 +77,10 @@ class LDAPBackend(BaseBackend):
 
         try:
             with transaction.atomic():
+                # The role sync below takes the access lock; it precedes the audited user save.
+                from .sod import lock_access_changes
+
+                lock_access_changes()
                 user, created = self._resolve_directory_user(
                     attributes,
                     provider=settings.LDAP_PROVIDER_ID,

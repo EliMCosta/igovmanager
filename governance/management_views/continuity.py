@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import (
     Q,
 )
@@ -204,10 +205,13 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             item.approved_by = None
             item.approved_at = None
         item.full_clean()
-        item.save()
-        if was_approved and item.status == ContinuityPlanStatus.REVIEW_REQUIRED:
-            # The detail names what was edited as the reason for the new review.
-            record_transition(item, request.user, "REVIEW_REQUIRED", metadata={"fields": form.changed_data})
+        with transaction.atomic():
+            item.save()
+            if was_approved and item.status == ContinuityPlanStatus.REVIEW_REQUIRED:
+                # The detail names what was edited as the reason for the new review.
+                record_transition(
+                    item, request.user, "REVIEW_REQUIRED", metadata={"fields": form.changed_data}
+                )
         messages.success(request, gettext("Continuity plan saved."))
         return redirect("management:continuity-detail", pk=item.pk)
     return render(

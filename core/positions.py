@@ -57,6 +57,7 @@ def save_position(position: Position, roles=None) -> Position:
             Position.objects.filter(pk=position.pk).values_list("occupant_id", flat=True).first()
         )
     with transaction.atomic():
+        lock_access_changes()
         position.full_clean()
         position.save()
         if roles is not None:

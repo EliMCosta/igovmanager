@@ -17,6 +17,7 @@ from governance.services.planning_access import (
 )
 from work.models import ManagementPortfolio, PlanningActionProjectLink, Project
 from work.permissions import can_view_project_summary, project_queryset_for_user
+from work.project_services import lock_graph
 from work.services import _project_activity, create_project
 
 
@@ -54,6 +55,7 @@ def eligible_projects(action, user):
 
 @transaction.atomic
 def link_project(*, actor, action, project, remove=False):
+    lock_graph()
     action = PlanningAction.objects.select_for_update().get(pk=action.pk)
     action = action_for_user(actor, action.pk, edit=True)
     project = Project.objects.select_for_update().get(pk=project.pk)

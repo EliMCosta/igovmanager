@@ -107,6 +107,18 @@ def default_ui_language(request):
         yield
 
 
+@pytest.fixture(autouse=True)
+def canonical_lock_order(request):
+    """PostgreSQL tests fail on an advisory lock taken out of the canonical order."""
+    if request.node.get_closest_marker("postgres") is None:
+        yield
+        return
+    from tests.support import lock_order
+
+    with lock_order.canonical_lock_order():
+        yield
+
+
 def pytest_addoption(parser):
     parser.addoption("--run-browser", action="store_true", help="Run browser scenarios")
     parser.addoption("--run-external", action="store_true", help="Run external-service scenarios")

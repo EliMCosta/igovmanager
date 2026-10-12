@@ -63,6 +63,7 @@ from .permissions import (
     project_objective_queryset,
     user_meets_task_requirement,
 )
+from .project_services import lock_graph
 
 # A handle never ends with a dot, so "@ana.silva." at the end of a sentence mentions "ana.silva".
 MENTION_RE = re.compile(r"(?<![\w@])@([\w.@+-]{0,149}[\w@+-])", re.UNICODE)
@@ -738,6 +739,7 @@ def _activation_baseline(actor, project) -> None:
 
 @transaction.atomic
 def add_project_member(*, actor, project: Project, user, unit, allocation_percent=100) -> ProjectMember:
+    lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="assign"):
         raise PermissionDenied(gettext("You cannot manage the team of this project."))
@@ -762,6 +764,7 @@ def add_project_member(*, actor, project: Project, user, unit, allocation_percen
 
 @transaction.atomic
 def remove_project_member(*, actor, member: ProjectMember) -> None:
+    lock_graph()
     member = (
         ProjectMember.objects.select_for_update(of=("self", "project"))
         .select_related("project", "user")
@@ -1504,6 +1507,7 @@ def transition_task(
 @transaction.atomic
 def log_time(*, actor, task: Task, spent_on, hours, note: str = "") -> TaskTimeEntry:
     """Record the actor's own time spent on a task."""
+    lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.status == TaskStatus.CANCELLED:
         raise ValidationError(gettext("Time cannot be logged on a cancelled task."))
@@ -1539,6 +1543,7 @@ def log_time(*, actor, task: Task, spent_on, hours, note: str = "") -> TaskTimeE
 
 @transaction.atomic
 def add_checklist_item(*, actor, task: Task, title: str) -> TaskChecklistItem:
+    lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
     _require_task_editor(actor, task, action="create")
     position = (task.checklist.order_by("-position").values_list("position", flat=True).first() or 0) + 1
@@ -1555,6 +1560,7 @@ def add_checklist_item(*, actor, task: Task, title: str) -> TaskChecklistItem:
 
 @transaction.atomic
 def toggle_checklist_item(*, actor, item: TaskChecklistItem) -> TaskChecklistItem:
+    lock_graph()
     item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
     _require_task_editor(actor, item.task)
     if item.completed_at:
@@ -1573,6 +1579,7 @@ def toggle_checklist_item(*, actor, item: TaskChecklistItem) -> TaskChecklistIte
 
 @transaction.atomic
 def edit_checklist_item(*, actor, item: TaskChecklistItem, title: str) -> TaskChecklistItem:
+    lock_graph()
     item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
     _require_task_editor(actor, item.task)
     title = title.strip()
@@ -1592,6 +1599,7 @@ def edit_checklist_item(*, actor, item: TaskChecklistItem, title: str) -> TaskCh
 
 @transaction.atomic
 def remove_checklist_item(*, actor, item: TaskChecklistItem) -> None:
+    lock_graph()
     item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
     _require_task_editor(actor, item.task, action="delete")
     task, title = item.task, item.title
@@ -1605,6 +1613,7 @@ def remove_checklist_item(*, actor, item: TaskChecklistItem) -> None:
 def move_checklist_item(*, actor, item: TaskChecklistItem, direction: str) -> TaskChecklistItem:
     if direction not in {"up", "down"}:
         raise ValidationError(gettext("Invalid move direction."))
+    lock_graph()
     item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
     _require_task_editor(actor, item.task)
     siblings = list(item.task.checklist.select_for_update().order_by("position"))
@@ -1632,6 +1641,7 @@ def move_checklist_item(*, actor, item: TaskChecklistItem, direction: str) -> Ta
 def set_checklist_item_not_applicable(
     *, actor, item: TaskChecklistItem, not_applicable: bool, reason: str = ""
 ) -> TaskChecklistItem:
+    lock_graph()
     item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
     _require_task_editor(actor, item.task)
     if not_applicable:
@@ -1653,6 +1663,7 @@ def set_checklist_item_not_applicable(
 
 @transaction.atomic
 def follow_task(*, actor, task: Task, enabled: bool = True) -> None:
+    lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
     _require_task_access(actor, task)
     if enabled:
@@ -1663,6 +1674,7 @@ def follow_task(*, actor, task: Task, enabled: bool = True) -> None:
 
 @transaction.atomic
 def add_comment(*, actor, task: Task, body: str) -> TaskComment:
+    lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
     _require_task_access(actor, task)
     if not has_action_capability(
@@ -1722,6 +1734,7 @@ def notify_comment(
 
 @transaction.atomic
 def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = None) -> TaskAttachment:
+    lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
     if task.is_terminal:
         raise ValidationError(gettext("Closed task attachments are immutable."))

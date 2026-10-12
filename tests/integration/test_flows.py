@@ -619,3 +619,21 @@ def test_pages_name_pending_predecessors_before_the_attempt(client, manager, tem
     Task.objects.filter(pk=steps["1"].task_id).update(status=TaskStatus.IN_PROGRESS)
     flow_page = client.get(reverse("management:flow-run-detail", args=[run.pk])).content.decode()
     assert "Ready to start" not in flow_page
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_flow_start_does_not_deadlock_with_a_graph_holder(manager, template, renewal):
+    # A responsibility-source save (e.g. a continuity plan edit) takes the graph lock in pre_save,
+    # then the audit lock; starting a flow audits its run before it creates the step tasks.
+    from core.models import AuditEvent
+    from tests.support.lock_order import race_with_lock_holder
+    from work.project_services import lock_graph
+
+    race_with_lock_holder(
+        lock_graph,
+        lambda: start(manager, renewal),
+        holder_then=lambda: AuditEvent.append(action="WORKFLOW", object_type="test.workflow"),
+    )
+
+    assert flows.running_run("contract-renewal", renewal.pk)

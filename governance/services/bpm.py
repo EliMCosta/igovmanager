@@ -114,8 +114,8 @@ def locked(actor, cycle, action="update", version=None):
     # Reuse the existing cross-module lock order before row locks.
     from work.catalog_links import lock_catalog_links
 
-    lock_catalog_links()
     architecture.lock()
+    lock_catalog_links()
     cycle = (
         ProcessCycle.objects.select_for_update(of=("self",))
         .select_related("process", "baseline", "selected", "owner")
@@ -295,8 +295,8 @@ def start(
 ):
     from work.catalog_links import lock_catalog_links
 
-    lock_catalog_links()
     architecture.lock()
+    lock_catalog_links()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     cycle = ProcessCycle(
         process=process,

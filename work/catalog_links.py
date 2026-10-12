@@ -77,9 +77,7 @@ def snapshot(project):
 
 def lock_catalog_links():
     from governance.services.releases import lock_releases
-    from work.project_services import lock_graph
 
-    lock_graph()
     lock_releases()
 
 

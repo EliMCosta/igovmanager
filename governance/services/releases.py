@@ -147,6 +147,9 @@ def require_version(actor, version, action="read"):
 
 def lock_releases():
     # One graph lock also serializes competing releases for the same destination.
+    from work.project_services import lock_graph
+
+    lock_graph()
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_060])

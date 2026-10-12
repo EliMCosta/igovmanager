@@ -22,6 +22,8 @@ from .localization import default_time_zone
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
+# Lock order: 049 access -> 061 architecture -> 057 task graph -> {060 releases, 047 audit, rows}.
+TASK_GRAPH_LOCK = 734_821_057
 
 
 class ModuleConfiguration(ImmutableIdentityModel):
@@ -1270,9 +1272,13 @@ class AuditEvent(ImmutableIdentityModel):
 
     @classmethod
     def lock_trail(cls) -> None:
-        """Serialize appends to the hash chain; held until the transaction ends."""
+        """Serialize appends to the hash chain; held until the transaction ends.
+
+        The task graph comes first: audited saves of task sources take it before their audit event.
+        """
         if connection.vendor == "postgresql":
             with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(%s)", [TASK_GRAPH_LOCK])
                 cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_047])
 
     @classmethod

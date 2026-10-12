@@ -596,3 +596,42 @@ def test_supplier_evaluator_picker_offers_who_may_evaluate(client, unit, user_fa
     form = client.get(reverse("management:supplier-evaluation-create")).context["form"]
     people = set(form.fields["evaluator"].queryset)
     assert manager in people and reader not in people
+
+
+@pytest.mark.django_db
+def test_failed_transition_rolls_back_the_plan_edit(client, unit, user_factory, monkeypatch):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Authentication", service_type=ServiceType.TECHNICAL, description="Technical service", unit=unit
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-ATOMIC",
+        title="Authentication recovery",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Unavailability longer than 30 minutes.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, approver)
+    approve_continuity_plan(plan, approver)
+    client.force_login(owner)
+    edit = reverse("management:continuity-edit", args=[plan.pk])
+    form = client.get(edit).context["form"]
+    data = {name: value for name, value in form.initial.items() if value is not None and name in form.fields}
+    data |= {"recovery_procedure": "Restore from the secondary site.", "strategy": plan.strategy_id}
+    data |= {"owner": owner.pk, "service": service.pk}
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("transition failed")
+
+    monkeypatch.setattr("governance.management_views.continuity.record_transition", fail)
+    with pytest.raises(RuntimeError, match="transition failed"):
+        client.post(edit, data)
+
+    plan.refresh_from_db()
+    assert (plan.status, plan.recovery_procedure) == ("APPROVED", "Restore and validate.")
