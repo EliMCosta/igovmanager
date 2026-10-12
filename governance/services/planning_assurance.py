@@ -582,7 +582,9 @@ def plan_issues(revision):
         issues.append(
             Issue(
                 _("Configure the committee responsible for appraising this plan."),
-                url=reverse("management:planning-cycle-edit", args=[revision.plan.cycle_id]),
+                url=reverse("management:planning-cycle-edit", args=[revision.plan.cycle_id])
+                + "?"
+                + urlencode({"next": _plan_url(revision, "approvals")}),
             )
         )
     if not revision.plan.approval_body_id:

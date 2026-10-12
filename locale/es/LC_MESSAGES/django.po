@@ -56850,3 +56850,31 @@ msgstr "Todavía no hay una acción del plan vigente que cubra esta unidad."
 #, python-brace-format
 msgid "Fulfil process referral ({kind}): {cycle}"
 msgstr "Atender derivación de proceso ({kind}): {cycle}"
+
+#, python-format
+msgid "No one in %(body)s can record this decision: it needs an active member or chair with approval permission in the cycle's units, other than the coordinator. Choose another body or ask the access administrators to update its members."
+msgstr "Nadie en %(body)s puede registrar esta decisión: se necesita un miembro o presidente activo con permiso de aprobación en las unidades del ciclo, distinto de la coordinación. Elija otra instancia o pida a los administradores de acceso que actualicen sus miembros."
+
+#, python-format
+msgid "No one in %(body)s can record the plan's final approval: it needs an active member or chair with approval permission in the cycle's units, other than the submitter. Change the final approving authority or the body's members."
+msgstr "Nadie en %(body)s puede registrar la aprobación final del plan: se necesita un miembro o presidente activo con permiso de aprobación en las unidades del ciclo, distinto de quien lo envía. Cambie la autoridad de aprobación final o los miembros de la instancia."
+
+#, python-format
+msgid "No one in %(body)s can record the next decision: it needs an active member or chair with approval permission in the cycle's units, other than the submitter."
+msgstr "Nadie en %(body)s puede registrar la próxima decisión: se necesita un miembro o presidente activo con permiso de aprobación en las unidades del ciclo, distinto de quien lo envía."
+
+#, python-format
+msgid "No one in %(body)s can record the decision (%(stage)s): it needs an active member or chair with approval permission in the cycle's units, other than the submitter."
+msgstr "Nadie en %(body)s puede registrar la decisión (%(stage)s): se necesita un miembro o presidente activo con permiso de aprobación en las unidades del ciclo, distinto de quien lo envía."
+
+#, python-format
+msgid "Members of %(body)s"
+msgstr "Miembros de %(body)s"
+
+#, python-format
+msgid "Return the draft so that the coordination (%(owner)s) changes it before resubmitting."
+msgstr "Devuelva el borrador para que la coordinación (%(owner)s) lo cambie antes de reenviarlo."
+
+msgctxt "process reference"
+msgid "Plans take the cycle's final-draft body as approving authority and follow it while none of their revisions is in deliberation. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder."
+msgstr "Los planes adoptan como autoridad aprobadora la instancia del borrador final del ciclo y la siguen mientras ninguna de sus revisiones esté en deliberación. El envío exige a alguien apto para registrar tanto la apreciación como la aprobación final. Cada etapa de deliberación notifica a su registrador."

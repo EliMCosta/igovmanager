@@ -263,6 +263,7 @@ from governance.services.oversight import (
     visible_contract_reviews,
 )
 from governance.services.planning import (
+    apply_cycle_edit,
     clone_annual_cycle,
     close_need_campaign,
     configure_plan_organization,
@@ -277,7 +278,6 @@ from governance.services.planning import (
     ensure_monitor_contributor,
     ensure_need_alignment_editor,
     ensure_need_contributor,
-    hand_over_coordination,
     initialize_cycle,
     need_contributor_units,
     open_need_campaign,
@@ -1117,7 +1117,7 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
         serializer.instance = locked
         mode = serializer.validated_data.pop("mode", locked.mode)
         serializer.instance = configure_plan_organization(locked, self.request.user, mode)
-        hand_over_coordination(serializer.save(), locked.owner_id)
+        apply_cycle_edit(serializer.save(), locked)
 
     def perform_destroy(self, instance):
         raise PermissionDenied(gettext("Planning cycles preserve history and cannot be deleted."))

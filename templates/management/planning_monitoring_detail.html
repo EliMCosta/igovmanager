@@ -161,7 +161,7 @@
     id="lessons-learned"
     name="lessons_learned"
     rows="5"
-    required>{{ period.lessons_learned }}</textarea>{% endif %}{% include "management/_planning_recorder.html" with gate="monitoring" button_label=_("Close period and submit") %}</form>{% endmodule_link %}{% elif period.state == 'REVIEW' and can_approve and period.decision_recorder_id == request.user.pk %}{% module_link "management:planning-monitoring-decide" hide %}<a class="ui-button ui-button-primary"
+    required>{{ period.lessons_learned }}</textarea>{% endif %}{% include "management/_planning_recorder.html" with gate="monitoring" body=period.plan_revision.plan.cycle.final_body cycle=period.plan_revision.plan.cycle stage=_("Monitoring report") button_label=_("Close period and submit") %}</form>{% endmodule_link %}{% elif period.state == 'REVIEW' and can_approve and period.decision_recorder_id == request.user.pk %}{% module_link "management:planning-monitoring-decide" hide %}<a class="ui-button ui-button-primary"
     href="{% scope_link %}{% url 'management:planning-monitoring-decide' period.pk %}?{{ monitoring_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% include "management/_planning_decisions.html" with decisions=period.decisions.all %}
 </section>
 {% endblock %}

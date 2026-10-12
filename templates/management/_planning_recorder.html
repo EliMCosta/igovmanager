@@ -1,8 +1,13 @@
-{% load i18n %}
+{% load i18n govtic %}
 {% if recorders %}
 <label class="ui-label" for="recorder-{{ gate }}">{% translate "Responsible for registering the decision" %}</label>
 <select class="ui-select mb-2" id="recorder-{{ gate }}" name="recorder" required><option value="">{% translate "Select" %}</option>{% for person in recorders %}<option value="{{ person.pk }}">{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
 <button class="ui-button ui-button-primary">{{ button_label }}</button>
+{% elif body and not cycle.external_decisions %}
+<div class="ui-alert ui-alert-warning" role="status">
+  <p>{% blocktranslate with body=body stage=stage %}No one in {{ body }} can record the decision ({{ stage }}): it needs an active member or chair with approval permission in the cycle's units, other than the submitter.{% endblocktranslate %}</p>
+  <p class="flex gap-2 mb-0">{% if can_manage %}{% if change_url %}<a href="{% scope_link %}{{ change_url }}{% endscope_link %}">{{ change_label }}</a>{% else %}{% module_link "management:planning-cycle-edit" hide %}<a href="{% scope_link %}{% url 'management:planning-cycle-edit' cycle.pk %}?next={{ request.get_full_path|urlencode }}{% endscope_link %}">{% translate "Configure cycle" %}</a>{% endmodule_link %}{% endif %}{% endif %}{% module_link "management:governance-body-edit" hide %}<a href="{% scope_link %}{% url 'management:governance-body-edit' body.pk %}{% endscope_link %}">{% blocktranslate with body=body %}Members of {{ body }}{% endblocktranslate %}</a>{% endmodule_link %}</p>
+</div>
 {% else %}
 <p class="ui-alert ui-alert-warning">{% translate "No eligible decision recorder. The coordinator must check governance body membership and approval permissions. For internal decisions, the recorder must differ from the submitter." %}</p>
 {% endif %}

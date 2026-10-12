@@ -22,7 +22,7 @@
 
 {% include "management/_risk_planning.html" with risk_planning_form=True %}
 {% include "management/_planning_gate.html" %}
-{% if form_warning %}<div class="ui-alert ui-alert-warning mb-4" role="status" id="form-warning">{{ form_warning }}</div>{% endif %}
+{% if form_warning %}<div class="ui-alert ui-alert-warning mb-4" role="status" id="form-warning">{{ form_warning }}{% if form_warning_link %} {% module_link form_warning_link.url hide %}<a href="{% scope_link %}{{ form_warning_link.url }}{% endscope_link %}">{{ form_warning_link.label }}</a>{% endmodule_link %}{% endif %}</div>{% endif %}
 {% include "management/_decision_summary.html" %}
 {% if submission_issues %}<div class="ui-alert ui-alert-info mb-4" role="status" id="submission-issues">
   <strong>{% translate "Pending items for submission" %}</strong>

@@ -601,12 +601,68 @@ def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
         raise ValidationError(gettext("The cycle has types of plan incompatible with the modality."))
 
 
-def hand_over_coordination(cycle: PlanningCycle, previous_owner_id) -> None:
-    """Only the cycle owner holds the coordination tasks: a new owner takes them once the save commits."""
-    if cycle.owner_id != previous_owner_id:
+def apply_cycle_edit(cycle: PlanningCycle, previous: PlanningCycle) -> None:
+    """What a saved cycle edit changes beyond the cycle row, from the screen and the API alike."""
+    # Plans approved by the cycle's final-draft body follow it, except while a revision is in
+    # deliberation: that decision stays with the body the draft was submitted to.
+    if cycle.final_body_id != previous.final_body_id:
+        for plan in cycle.plans.filter(approval_body_id=previous.final_body_id).exclude(
+            revisions__state__in=[ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW]
+        ):
+            plan.approval_body_id = cycle.final_body_id
+            plan.save(update_fields=["approval_body", "updated_at"])
+    # Only the cycle owner holds the coordination tasks: a new owner takes them once the save commits.
+    if cycle.owner_id != previous.owner_id:
         from work.reconciliation import reconcile_after_commit
 
-        reconcile_after_commit({previous_owner_id, cycle.owner_id})
+        reconcile_after_commit({previous.owner_id, cycle.owner_id})
+
+
+CYCLE_BODY_FIELDS = ("preparation_body", "inventory_body", "appraisal_body", "final_body")
+
+
+def unstaffed_cycle_bodies(cycle: PlanningCycle, names=CYCLE_BODY_FIELDS) -> dict:
+    """The cycle's bodies in which no one could record their stage's decision, by field (R3-PLAN-02)."""
+    from governance.services.planning_workspace import recorders
+
+    if cycle.external_decisions:
+        # External acts are recorded by planning managers, whatever the body.
+        return {}
+    return {
+        name: gettext(
+            "No one in %(body)s can record this decision: it needs an active member or chair with "
+            "approval permission in the cycle's units, other than the coordinator. Choose another body "
+            "or ask the access administrators to update its members."
+        )
+        % {"body": body}
+        for name in names
+        if (body := getattr(cycle, name)) is not None and not recorders(cycle.owner, cycle, body)
+    }
+
+
+def final_stage_recorder(revision: ICTPlanRevision, submitter, appraisal_recorder):
+    """Who records a plan's final approval once the committee appraised it, or None if no one can.
+
+    The appraisal's recorder when the same body takes both decisions or the acts are external;
+    otherwise the final body's chair, or else one of its eligible members.
+    """
+    from governance.services.planning_workspace import recorders
+
+    plan, cycle = revision.plan, revision.plan.cycle
+    if cycle.external_decisions or plan.approval_body_id == cycle.appraisal_body_id:
+        return appraisal_recorder
+    if not plan.approval_body_id:
+        return None
+    eligible = recorders(submitter, cycle, plan.approval_body)
+    return next((p for p in eligible if p.pk == plan.approval_body.chair_id), next(iter(eligible), None))
+
+
+def final_body_message(plan: ICTPlan) -> str:
+    return gettext(
+        "No one in %(body)s can record the plan's final approval: it needs an active member or chair with "
+        "approval permission in the cycle's units, other than the submitter. Change the final approving "
+        "authority or the body's members."
+    ) % {"body": plan.approval_body}
 
 
 @transaction.atomic
@@ -3779,6 +3835,9 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     ):
         return _carry_plan_approval(revision, actor)
     _validate_decision_recorder(recorder, actor, revision.plan.cycle, revision.plan.cycle.appraisal_body)
+    # Both stages need someone to decide: refuse now rather than after the committee appraised it.
+    if final_stage_recorder(revision, actor, recorder) is None:
+        raise ValidationError(final_body_message(revision.plan))
     revision.snapshot = _json_ready(
         {
             "restricted": plan_payload(revision),
@@ -3909,11 +3968,9 @@ def decide_plan_revision(
         revision.save(update_fields=["state", "updated_at"])
     elif appraisal:
         if not revision.plan.cycle.external_decisions:
-            final_recorder = (
-                revision.decision_recorder
-                if body.pk == revision.plan.approval_body_id
-                else revision.plan.approval_body.chair
-            )
+            final_recorder = final_stage_recorder(revision, revision.submitted_by, revision.decision_recorder)
+            if final_recorder is None:
+                raise ValidationError(final_body_message(revision.plan))
             _validate_decision_recorder(
                 final_recorder, revision.submitted_by, revision.plan.cycle, revision.plan.approval_body
             )

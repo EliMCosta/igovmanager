@@ -23,7 +23,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
-from django.utils.http import content_disposition_header
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
@@ -147,6 +147,8 @@ from governance.models import (
 from governance.planning_value_models import PlanningResourceEnvelope, PlanningStrategicReference
 from governance.services.objectives import objective_catalog
 from governance.services.planning import (
+    CYCLE_BODY_FIELDS,
+    apply_cycle_edit,
     cadence_months,
     carry_over_action_updates,
     clone_annual_cycle,
@@ -165,7 +167,8 @@ from governance.services.planning import (
     ensure_monitor_contributor,
     ensure_need_alignment_editor,
     ensure_need_contributor,
-    hand_over_coordination,
+    final_body_message,
+    final_stage_recorder,
     initialize_cycle,
     need_contributor_units,
     next_tactical_defaults,
@@ -185,6 +188,7 @@ from governance.services.planning import (
     submit_work_plan,
     sync_indicator_commitment,
     triage_need,
+    unstaffed_cycle_bodies,
     upload_signed_artifact,
     withdraw_artifact,
     withdraw_plan_revision,
@@ -436,6 +440,14 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
     elif not _can_create_cycle(request.user):
         raise PermissionDenied
     return_url = planning_form_return_url(request, cycle=cycle)
+    # Opened from a page that asked to change a body: save returns there.
+    next_url = request.GET.get("next", "")
+    if (
+        cycle
+        and next_url.startswith("/")
+        and url_has_allowed_host_and_scheme(next_url, {request.get_host()}, require_https=request.is_secure())
+    ):
+        return_url = next_url
     previous_mode = cycle.mode if cycle else None
     form = PlanningCycleForm(request.POST or None, instance=cycle)
     if request.method == "POST" and form.is_valid():
@@ -462,10 +474,16 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     item.created_by = request.user
                 item.save()
                 form.save_m2m()
+                # A body in which no one can record its decision is a dead end found only at its gate.
+                unstaffed = unstaffed_cycle_bodies(
+                    item, [name for name in CYCLE_BODY_FIELDS if cycle is None or name in form.changed_data]
+                )
+                if unstaffed:
+                    raise ValidationError(unstaffed)
                 if cycle is None:
                     initialize_cycle(item, request.user)
                 else:
-                    hand_over_coordination(item, locked_cycle.owner_id)
+                    apply_cycle_edit(item, locked_cycle)
             messages.success(request, gettext("Planning cycle saved."))
             if cycle is None or (
                 item.mode != previous_mode and (request.GET.get("plan") or request.GET.get("revision"))
@@ -482,7 +500,8 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 return_url = cycle_url(item, plan=plan, filters=request.GET)
             return redirect(return_url)
         except ValidationError as exc:
-            form.add_error(None, _error_message(exc))
+            fields = set(getattr(exc, "error_dict", {}))
+            form.add_error(None, exc if fields and fields <= set(form.fields) else _error_message(exc))
     return render(
         request,
         "management/form.html",
@@ -2030,7 +2049,9 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
+    from core.forms import person_label
     from governance.services.pdca import deliberation_stage
+    from governance.services.planning_workspace import managers
 
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
     if not _planning_has_scope(
@@ -2074,6 +2095,25 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         widget=forms.HiddenInput,
         initial=revision.state,
     )
+    # Appraising passes the draft to the final approval: say before deciding when no one can record it.
+    warning, warning_link = "", None
+    if (
+        revision.state == ICTPlanRevisionState.APPRAISAL
+        and not revision.plan.cycle.external_decisions
+        and final_stage_recorder(revision, revision.submitted_by, revision.decision_recorder) is None
+    ):
+        warning = final_body_message(revision.plan)
+        if managers(request.user, revision.plan.cycle):
+            warning_link = {
+                "url": reverse("management:planning-authority", args=[revision.plan_id])
+                + "?"
+                + urlencode({"revision": revision.pk, "next": request.get_full_path()}),
+                "label": gettext("Final approving authority"),
+            }
+        else:
+            warning += " " + gettext(
+                "Return the draft so that the coordination (%(owner)s) changes it before resubmitting."
+            ) % {"owner": person_label(revision.plan.cycle.owner)}
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data
         try:
@@ -2112,6 +2152,8 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
             "decision_summary": summary,
+            "form_warning": warning,
+            "form_warning_link": warning_link,
             "description": gettext(
                 "Approving this strategy revision reassesses these tactical plans: {plans}"
             ).format(

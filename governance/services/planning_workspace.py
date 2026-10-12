@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, pgettext
 
+from core.issues import Issue
 from core.localization import display_value
 from core.models import CapabilityCode
 from core.permissions import scope_queryset
@@ -960,6 +961,24 @@ def workspace(request, cycle):
     final_recorders = (
         recorders(user, cycle, cycle.appraisal_body) if can_manage and cycle.appraisal_body_id else []
     )
+    # The final approval needs someone too: say so before submitting, where its authority is changed.
+    final_authority_url = (
+        reverse("management:planning-authority", args=[revision.plan_id])
+        + "?"
+        + urlencode({"revision": revision.pk, "next": url("plan", "approvals")})
+        if revision
+        else ""
+    )
+    unstaffed_final_body = (
+        revision.plan.approval_body
+        if editable
+        and final_recorders
+        and revision.plan.approval_body_id
+        and domain.final_stage_recorder(revision, user, final_recorders[0]) is None
+        else None
+    )
+    if unstaffed_final_body:
+        issues = [*issues, Issue(domain.final_body_message(revision.plan), url=final_authority_url)]
     from governance.services.publication import scoped_publications
 
     publications = scoped_publications(user).filter(
@@ -1011,9 +1030,22 @@ def workspace(request, cycle):
         else None
     )
     if can_manage and gate_recorders is not None and not gate_recorders:
+        gate_body = (
+            cycle.preparation_body
+            if preparation_editable
+            else cycle.inventory_body
+            if diagnosis_editable
+            else cycle.appraisal_body
+        )
         overview_pending.append(
             {
-                "message": gettext_lazy(
+                "message": gettext(
+                    "No one in %(body)s can record the next decision: it needs an active member or chair with "
+                    "approval permission in the cycle's units, other than the submitter."
+                )
+                % {"body": gate_body}
+                if gate_body and not cycle.external_decisions
+                else gettext_lazy(
                     "Select an eligible decision recorder; internal decisions require a recorder other than the submitter."
                 ),
                 "owner": gettext("Access and governing bodies administration"),
@@ -1234,6 +1266,8 @@ def workspace(request, cycle):
         "prep_recorders": prep_recorders,
         "inventory_recorders": inventory_recorders,
         "final_recorders": final_recorders,
+        "unstaffed_final_body": unstaffed_final_body,
+        "final_authority_url": final_authority_url,
         "can_approve": planning_access._has_cycle_capability(
             user,
             cycle,
@@ -1456,6 +1490,7 @@ def monitoring_workspace(period, user, *, mine=False):
             CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE,
         ),
         "recorders": recorders(user, cycle, cycle.final_body) if can_monitor else [],
+        "can_manage": managers(user, cycle),
         "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
         "back_url": cycle_url(cycle, "execution", revision=period.plan_revision),
         "monitoring_context": context,
