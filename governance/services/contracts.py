@@ -59,6 +59,7 @@ from governance.models import (
     net_financial_amount,
     successor_action_ids,
 )
+from governance.services import planning_tactical
 from governance.services.attention import RECENT_EXPIRY_DAYS, _with_contract_renewal_state
 from work.project_services import lock_graph
 
@@ -230,6 +231,13 @@ def notify_assignment(assignment, actor) -> None:
         message=contract.object,
         link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
         actor=actor,
+    )
+
+
+def open_renewal_demands(contract):
+    """Demands for the contract's current renewal, for any reader: renewals repeat, a settled one is an earlier one."""
+    return PlanningDemand.objects.filter(source_contract=contract).exclude(
+        state__in=["SATISFIED", "WITHDRAWN"]
     )
 
 
@@ -659,11 +667,11 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         }
     if (
         state == RenewalState.NEW_PROCUREMENT
-        and not PlanningDemand.objects.filter(source_contract=contract)
-        .exclude(state__in=["SATISFIED", "WITHDRAWN"])
-        .exists()
+        and not open_renewal_demands(contract).exists()
+        and not planning_tactical.contract_is_planned(contract)
     ):
-        # The replacement is planned before it is procured: the missing step is the renewal demand.
+        # The replacement is planned before it is procured: the missing step is the renewal demand,
+        # unless the plan already lists the contract (a "covered" contract in the tactical plan).
         from core.forms import person_label
         from governance.services.planning_value import can_refer
 
@@ -681,6 +689,8 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         return {
             "action": gettext("Register the renewal demand"),
             **renewal,
+            # A planner who takes the step is the one in charge of it, not the contract manager.
+            "responsible": person_label(user) if can_register else manager,
             "can_act": can_act,
             "pending": [Issue(hint)] if can_act else [],
         }

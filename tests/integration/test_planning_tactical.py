@@ -736,3 +736,44 @@ def test_renewal_schedule_needs_no_coverage_for_an_expired_contract_not_renewed(
     [row] = planning_tactical.renewal_schedule(revision, m.Contract.objects.all())
     # Expired, so it still needs closing, but no planned coverage.
     assert row["state"] == m.RenewalState.EXPIRED and not row["uncovered"]
+
+
+def test_a_new_procurement_already_planned_asks_for_no_demand(planning_case):
+    from governance.services.contracts import contract_next_action
+
+    manager, *_, need, _, action = planning_case
+    supplier = m.Supplier.objects.create(legal_name="Supplier", tax_id="11222333000181", tax_country="BR")
+    ending = m.Contract.objects.create(
+        number="79",
+        year=2026,
+        object="License support",
+        supplier=supplier,
+        unit=need.unit,
+        renewal_decision="NEW_PROCUREMENT",
+    )
+    m.ContractAssignment.objects.create(
+        contract=ending, role=m.ContractAssignmentRole.MANAGER, name="Manager", user=manager
+    )
+    m.ContractInstrument.objects.create(
+        contract=ending,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        end_date=timezone.localdate() + timedelta(days=60),
+        value=Decimal("100.00"),
+    )
+    ending.refresh_from_db()
+
+    def asks_for_the_demand():
+        return str(contract_next_action(ending, manager)["action"]) == "Register the renewal demand"
+
+    assert asks_for_the_demand()
+    # A plan action that lists the contract covers it, as the plan's own renewal listing says.
+    action.contracts.add(ending)
+    assert planning_tactical.contract_is_planned(ending) and not asks_for_the_demand()
+    action.contracts.remove(ending)
+    assert asks_for_the_demand()
+    # So does a need of the plan's foundation, unless it was rejected.
+    m.PlanningNeed.contracts.through.objects.create(planningneed=need, contract=ending)  # submitted: no .add
+    assert not asks_for_the_demand()
+    m.PlanningNeed.objects.filter(pk=need.pk).update(state="REJECTED")
+    assert asks_for_the_demand()

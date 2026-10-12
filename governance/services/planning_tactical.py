@@ -343,6 +343,29 @@ def _expense_nature(item):
     return natures.pop() if len(natures) == 1 else ""
 
 
+def planned_contract_ids(revision, ids):
+    """Contracts among ``ids`` that a plan action, or a need not rejected, of the revision lists."""
+    return {
+        *m.PlanningAction.objects.filter(plan_revision=revision, contracts__in=ids).values_list(
+            "contracts", flat=True
+        ),
+        *m.PlanningNeed.objects.filter(campaign__foundation=revision.foundation, contracts__in=ids)
+        .exclude(state="REJECTED")
+        .values_list("contracts", flat=True),
+    }
+
+
+def contract_is_planned(contract):
+    """Whether a live tactical plan revision spanning the contract's term end lists it: covered, as the renewal listing counts."""
+    end = contract.current_end_date
+    revisions = (
+        m.ICTPlanRevision.objects.filter(start_date__lte=end, end_date__gte=end)
+        .exclude(plan__kind=m.ICTPlanKind.STRATEGIC)
+        .exclude(state__in=[m.ICTPlanRevisionState.SUPERSEDED, m.ICTPlanRevisionState.DISCARDED])
+    )
+    return any(contract.pk in planned_contract_ids(revision, [contract.pk]) for revision in revisions)
+
+
 def renewal_schedule(revision, contracts):
     """Contracts of the cycle scope ending within the plan horizon, with renewal state and plan coverage."""
     from core.models import GovernanceSettings
@@ -362,12 +385,7 @@ def renewal_schedule(revision, contracts):
     )
     ids = [contract.pk for contract in contracts]
     covered = {
-        *m.PlanningAction.objects.filter(plan_revision=revision, contracts__in=ids).values_list(
-            "contracts", flat=True
-        ),
-        *m.PlanningNeed.objects.filter(campaign__foundation=revision.foundation, contracts__in=ids)
-        .exclude(state="REJECTED")
-        .values_list("contracts", flat=True),
+        *planned_contract_ids(revision, ids),
         # Only open demands: a satisfied one covered an earlier renewal, not the next.
         *m.PlanningDemand.objects.filter(source_contract__in=ids)
         .exclude(state__in=["SATISFIED", "WITHDRAWN"])

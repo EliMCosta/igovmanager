@@ -84,8 +84,8 @@
     "governance/services/oversight.py#submit_continuity_plan": "6d47795a5728a31e500882906fae18896e4469a2ef2dc984b2b258049a24a696"
   },
   "contract-administration": {
-    "governance/management_views/contracts.py": "a4116c060bb3f173a6360cb0deb91a404e2fd1500c18ef449044fffd7ef8a736",
-    "governance/services/contracts.py": "a51d2fe0362b1e7906a1e50b0045bee9c66a607b484755e5cc3d4b5bd0cdd7dc",
+    "governance/management_views/contracts.py": "297230f4904f539b68c5b3a0c2879d1dbeb99fd224b6a8780479bbbd3b433b4e",
+    "governance/services/contracts.py": "9ed1290c4c2add90903ace4b0a16b7067d55e29d32152d377f98e2a551bfe069",
     "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
     "governance/services/contracts.py#reopen_contract": "67507aa75ca3519a545cb6e3c7283df5c5dccf218051734ceee52e4c19eb0a47"
   },

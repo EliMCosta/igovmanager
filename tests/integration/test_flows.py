@@ -1043,6 +1043,7 @@ def test_the_demand_stays_the_next_step_after_a_new_procurement_decision(
     # Without planning access the manager asks the planners, who are named, and the button stays.
     action = contract_next_action(contract, manager)
     assert str(action["action"]) == "Register the renewal demand" and action["can_act"]
+    assert action["responsible"] == "Manager"
     assert [str(item) for item in action["pending"]] == [
         f"Use “Request renewal planning” at the top of the page: it notifies {person_label(planning_manager)}."
     ]
@@ -1055,7 +1056,10 @@ def test_the_demand_stays_the_next_step_after_a_new_procurement_decision(
         "Use “Register renewal demand” at the top of the page."
     ]
     client.force_login(planning_manager)
-    assert refer in client.get(url).content.decode()
+    page = client.get(url)
+    assert refer in page.content.decode()
+    # The planner who takes the step is the one in charge of it, not the contract manager.
+    assert page.context["next_action"]["responsible"] == person_label(planning_manager)
     # A reader who cannot take the step is told whom it waits for, with nothing to click.
     reader = contract_next_action(contract, user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit))
     assert reader["can_act"] is False and reader["pending"] == []
@@ -1065,7 +1069,10 @@ def test_the_demand_stays_the_next_step_after_a_new_procurement_decision(
     assert str(contract_next_action(contract, manager)["action"]) == (
         "Monitor obligations, measurements and payments"
     )
-    assert request not in client.get(url).content.decode()
+    # The manager without planning access cannot see the demand, yet no longer asks for it.
+    client.force_login(manager)
+    page = client.get(url)
+    assert page.context["renewal_demand"] is None and request not in page.content.decode()
 
 
 def test_the_demand_actions_survive_a_renew_decision_and_end_with_a_refusal(

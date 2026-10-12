@@ -87,6 +87,7 @@ from governance.services.contracts import (
     filter_contracts,
     financial_warnings,
     notify_assignment,
+    open_renewal_demands,
     recognized_by_review,
     renewal_planners,
     reopen_contract,
@@ -434,6 +435,8 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             and has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
             )
+            # The demand may exist where this reader cannot see it: asking for it again is moot.
+            and not open_renewal_demands(contract).exists()
             else [],
             # The lots awarded to this contract belong to its record, with or without planning access.
             "procurement_lots": ProcurementLot.objects.filter(contract=contract).select_related(
