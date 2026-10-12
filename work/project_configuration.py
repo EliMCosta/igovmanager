@@ -293,8 +293,15 @@ def plan_action_links(actor, unit_ids, task=None):
     today = timezone.localdate()
     actions = (
         PlanningAction.objects.filter(
-            plan_revision__plan__cycle__in=cycles, planned_start__lte=today, planned_end__gte=today
+            plan_revision__plan__cycle__in=cycles,
+            # The execution-links page edits only these states (work.planning.planning_action).
+            plan_revision__state__in=("DRAFT", "RETURNED", "APPROVED"),
+            planned_start__lte=today,
+            planned_end__gte=today,
         )
+        # Drafts authorize only through an approved urgent start: skip the costly check otherwise.
+        .filter(Q(plan_revision__state="APPROVED") | Q(execution_authorizations__decision="APPROVED"))
+        .distinct()
         .filter(Q(execution_unit__isnull=True) | Q(execution_unit__in=units))
         .exclude(plan_revision__plan__kind=ICTPlanKind.STRATEGIC)
         .select_related("plan_revision__plan", "solution")
