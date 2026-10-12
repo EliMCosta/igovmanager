@@ -212,6 +212,13 @@ urlpatterns = [
         label=gettext_lazy("Process improvement"),
     ),
     nav_path(
+        "portfolio/process-referrals/<uuid:pk>/waive/",
+        bpm_views.referral_waive,
+        name="bpm-referral-waive",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
         "portfolio/process-models/<uuid:pk>/",
         bpm_views.model,
         name="bpm-model",

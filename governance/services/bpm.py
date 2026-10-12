@@ -707,7 +707,16 @@ def refer(
             about=row,
         )
     _associate(actor, cycle, kind)
-    changed(cycle, actor, "BPM_REFERRED", referral=str(row.pk), kind=kind)
+    # Who or what it went to names the step in the cycle history (R4-PROC-02).
+    changed(
+        cycle,
+        actor,
+        "BPM_REFERRED",
+        referral=str(row.pk),
+        kind=kind,
+        assignee=str(row.assignee_id or ""),
+        target=str(target.pk) if target else "",
+    )
     return row
 
 
@@ -839,6 +848,68 @@ def decline_referral(actor, row, reason):
         about=row,
     )
     changed(cycle, actor, "BPM_REFERRAL_DECLINED", referral=str(row.pk), reason=reason)
+    return row
+
+
+WAIVED = "WORKFLOW_BPM_REFERRAL_WAIVED"
+
+
+def referral_events(cycle):
+    """The latest routing event of each referral of the cycle (asked, fulfilled, declined or waived), by referral id."""
+    events = (
+        AuditEvent.objects.filter(
+            object_type="governance.processcycle",
+            object_id=str(cycle.pk),
+            action__in=[
+                "WORKFLOW_BPM_REFERRED",
+                "WORKFLOW_BPM_REFERRAL_FULFILLED",
+                "WORKFLOW_BPM_REFERRAL_DECLINED",
+                WAIVED,
+            ],
+        )
+        .select_related("actor")
+        .order_by("pk")
+    )
+    return {(event.metadata or {}).get("referral"): event for event in events}
+
+
+def standing(row, events, action):
+    """The routing event the referral still stands on (a decline or a waiver): not routed again since."""
+    event = events.get(str(row.pk))
+    if row.target or row.assignee_id or not event or event.action != action:
+        return None
+    return event
+
+
+def waivers(cycle):
+    """Declined deliveries the cycle accepted not to carry out, by row id: they no longer block adoption."""
+    rows = cycle.deliveries.filter(assignee=None, **{f"{kind}__isnull": True for kind in BPM_TARGETS})
+    if not rows.exists():
+        return {}
+    events = referral_events(cycle)
+    return {row.pk: event for row in rows if (event := standing(row, events, WAIVED))}
+
+
+@transaction.atomic
+def waive_referral(actor, row, reason):
+    """Whoever routes the cycle accepts a decline: the delivery stops blocking adoption, the trail says why.
+
+    The approved requirements stay as they were (no return to design); the waiver lasts until the
+    delivery is routed again.
+    """
+    cycle = locked(actor, row.cycle)
+    row = ProcessDelivery.objects.select_for_update().get(pk=row.pk, cycle=cycle)
+    if cycle.state not in ROUTING or not standing(
+        row, referral_events(cycle), "WORKFLOW_BPM_REFERRAL_DECLINED"
+    ):
+        raise ValidationError(_("Only a declined referral can be waived."))
+    if not reason.strip():
+        raise ValidationError(_("Explain why this delivery is waived."))
+    # The decline asked the owner to route it again; accepting it settles that request.
+    settle_requests(request_subject(row), recipient_id=cycle.owner_id)
+    if cycle.state == "DESIGN":
+        _reset_reviews(cycle)
+    changed(cycle, actor, "BPM_REFERRAL_WAIVED", referral=str(row.pk), kind=row.kind, reason=reason)
     return row
 
 
@@ -1019,9 +1090,10 @@ def readiness(cycle, viewer=None):
     from core.issues import Issue
 
     rows = list(cycle.deliveries.select_related(*BPM_TARGETS))
+    waived = waivers(cycle)
     issues = []
     for r in rows:
-        if not r.required or delivery_ready(r):
+        if not r.required or r.pk in waived or delivery_ready(r):
             continue
         target = r.target
         if target is None:
@@ -1048,7 +1120,9 @@ def readiness(cycle, viewer=None):
             text = _("Complete %(kind)s: %(title)s") % {"kind": LABELS[r.kind], "title": target}
             issues.append(Issue(text, url=target_url(r)))
     if not any(
-        r.required and r.kind in {"task", "project", "change", "stage", "transition", "handover"}
+        r.required
+        and r.pk not in waived
+        and r.kind in {"task", "project", "change", "stage", "transition", "handover"}
         for r in rows
     ):
         issues.append(

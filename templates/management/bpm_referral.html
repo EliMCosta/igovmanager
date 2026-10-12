@@ -17,6 +17,7 @@
   {% elif deferred %}<p>{% translate "On hold until the improvement cycle resumes." %}</p>
   {% elif closed %}<p>{% translate "Not carried out: the improvement cycle is no longer open." %}</p>
   {% elif row.assignee %}<p>{% blocktranslate with person=row.assignee|person_label %}Waiting for {{ person }}{% endblocktranslate %}</p>
+  {% elif waived %}<p>{% blocktranslate with person=waived.actor|person_label reason=waived.metadata.reason %}Waived by {{ person }}: {{ reason }}{% endblocktranslate %}</p>
   {% elif declined %}<p>{% blocktranslate with person=declined.actor|person_label reason=declined.metadata.reason %}Declined by {{ person }}: {{ reason }}{% endblocktranslate %}</p>
   {% else %}<p>{% translate "Awaiting referral" %}</p>{% endif %}
   <dl class="detail-grid mt-4">

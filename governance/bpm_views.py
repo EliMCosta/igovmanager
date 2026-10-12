@@ -108,30 +108,9 @@ def target_field(actor, kind, **kwargs):
     return field
 
 
-def referral_events(cycle):
-    """The latest routing event of each referral of the cycle (asked, fulfilled or declined), by referral id."""
-    events = (
-        AuditEvent.objects.filter(
-            object_type="governance.processcycle",
-            object_id=str(cycle.pk),
-            action__in=[
-                "WORKFLOW_BPM_REFERRED",
-                "WORKFLOW_BPM_REFERRAL_FULFILLED",
-                "WORKFLOW_BPM_REFERRAL_DECLINED",
-            ],
-        )
-        .select_related("actor")
-        .order_by("pk")
-    )
-    return {(event.metadata or {}).get("referral"): event for event in events}
-
-
 def standing_decline(row, events):
     """The decline the referral still stands on: handed back and not routed again since."""
-    event = events.get(str(row.pk))
-    if row.target or row.assignee_id or not event or event.action != "WORKFLOW_BPM_REFERRAL_DECLINED":
-        return None
-    return event
+    return bpm.standing(row, events, "WORKFLOW_BPM_REFERRAL_DECLINED")
 
 
 def cycle_history(cycle, limit=20):
@@ -151,6 +130,38 @@ def cycle_history(cycle, limit=20):
             named = (event.request_id,) if event.request_id and event.action.startswith("WORKFLOW_") else None
         rows.append(event)
     return rows[:limit]
+
+
+def name_referral_steps(history, items):
+    """Each referral step of the history names its kind and who or what it went to (R4-PROC-02).
+
+    ``items`` are the cycle page's delivery rows by referral id: their names and links already
+    hide the records the reader cannot see.
+    """
+    from django.contrib.auth import get_user_model
+
+    ids = {(e.metadata or {}).get("assignee") for e in history if e.action == "WORKFLOW_BPM_REFERRED"}
+    people = {str(pk): user for pk, user in get_user_model().objects.in_bulk(ids - {None, ""}).items()}
+    for event in history:
+        # Only the routing events (asked, fulfilled, declined, waived) name a referral.
+        item = items.get((event.metadata or {}).get("referral"))
+        if item is None:
+            continue
+        metadata = event.metadata
+        routed = event.action == "WORKFLOW_BPM_REFERRED"
+        # The record it went to: fulfilled, or linked or created at the cycle.
+        record = item["row"].target and (event.action.endswith("FULFILLED") or metadata.get("target"))
+        event.referral = {
+            "kind": item["label"],
+            "routed": routed,
+            "person": person_label(people[metadata["assignee"]])
+            if metadata.get("assignee") in people
+            else "",
+            "record": item["name"] if record else "",
+            "url": item["url"] if record else "",
+            "reason": "" if routed else metadata.get("reason", ""),
+        }
+    return history
 
 
 def cycle_url(cycle):
@@ -521,12 +532,18 @@ def cycle_guidance(user, cycle, revisions, labels):
         )
         return result | {"action": action, "pending": [open_model, *pending]}
     if cycle.state == "IMPLEMENT":
+        # The decider sees what was waived, and why, beside what still blocks (R4-PROC-01).
+        waived = [
+            _("Waived: %(kind)s — %(reason)s")
+            % {"kind": bpm.LABELS[event.metadata["kind"]], "reason": event.metadata["reason"]}
+            for event in bpm.waivers(cycle).values()
+        ]
         if issues := bpm.readiness(cycle, viewer=user):
             return result | {
                 "action": _("Complete the delivery work required before adoption"),
                 "responsible": None,
                 "can_act": None,
-                "pending": issues,
+                "pending": issues + waived,
             }
         decides = bpm.may_adopt(user, cycle)
         return result | {
@@ -535,6 +552,7 @@ def cycle_guidance(user, cycle, revisions, labels):
             "viewer_decides": decides,
             "decide_url": url + "#decision-adopt",
             "operation": "adopt",
+            "pending": waived,
         }
     if cycle.state == "MEASURE":
         decides = bpm.may_verify(user, cycle)
@@ -588,12 +606,13 @@ def detail(request, pk):
     # Past implementation (and not merely deferred), a referral still unresolved will not be done.
     finished = cycle.state not in bpm.ROUTING and cycle.state != "DEFERRED"
     rows = []
-    events = referral_events(cycle)
+    events = bpm.referral_events(cycle)
     for row in cycle.deliveries.select_related("assignee", *bpm.BPM_TARGETS):
         allowed = (
             not row.target or bpm.related(request.user, type(row.target)).filter(pk=row.target.pk).exists()
         )
         declined = standing_decline(row, events)
+        waived = bpm.standing(row, events, bpm.WAIVED)
         rows.append(
             {
                 "row": row,
@@ -602,6 +621,9 @@ def detail(request, pk):
                 if row.target and allowed
                 else _("Restricted record")
                 if row.target
+                else _("Waived by %(person)s: %(reason)s")
+                % {"person": person_label(waived.actor), "reason": waived.metadata.get("reason", "")}
+                if waived
                 else _("Not carried out")
                 if finished
                 else _("On hold until the improvement cycle resumes.")
@@ -613,6 +635,7 @@ def detail(request, pk):
                 if declined
                 else _("Awaiting referral"),
                 "declined": bool(declined),
+                "waived": bool(waived),
                 "url": bpm.target_url(row)
                 if row.target and allowed
                 else reverse("management:bpm-referral-detail", args=[row.pk])
@@ -716,7 +739,9 @@ def detail(request, pk):
                 for kind, label in bpm.LABELS.items()
                 if kind not in {"improvement", "task", "project", "change"}
             },
-            "history": cycle_history(cycle),
+            "history": name_referral_steps(
+                cycle_history(cycle), {str(item["row"].pk): item for item in rows}
+            ),
         },
     )
 
@@ -994,7 +1019,7 @@ def referral_detail(request, pk):
             return redirect(bpm.target_url(row) or reverse("management:bpm-referral-detail", args=[row.pk]))
     target = row.target
     allowed = target is not None and bpm.related(request.user, type(target)).filter(pk=target.pk).exists()
-    events = referral_events(cycle)
+    events = bpm.referral_events(cycle)
     handled = events.get(str(row.pk))
     return render(
         request,
@@ -1009,6 +1034,7 @@ def referral_detail(request, pk):
                 and handled.actor_id == request.user.pk
             ),
             "declined": standing_decline(row, events),
+            "waived": bpm.standing(row, events, bpm.WAIVED),
             "title": _("Process referral: %(kind)s") % {"kind": bpm.LABELS[row.kind]},
             "cycle_visible": cycle_visible,
             "closed": cycle.state not in bpm.ROUTING,
@@ -1020,6 +1046,20 @@ def referral_detail(request, pk):
             "decline_form": choices.get("decline"),
         },
     )
+
+
+@login_required
+@require_http_methods(["POST"])
+def referral_waive(request, pk):
+    """The cycle accepts a decline: the delivery stops blocking adoption (R4-PROC-01)."""
+    row = get_object_or_404(ProcessDelivery.objects.filter(cycle__in=bpm.visible(request.user)), pk=pk)
+    try:
+        bpm.waive_referral(request.user, row, request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, _("Delivery waived. It no longer blocks adoption."))
+    return redirect(cycle_url(row.cycle) + "#delivery")
 
 
 @login_required

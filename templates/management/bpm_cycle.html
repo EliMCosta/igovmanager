@@ -54,7 +54,15 @@
     {% endif %}
   </div>
   <div>
-    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% elif item.restricted %}<span class="text-muted">{% translate "Restricted record" %}</span>{% elif finished %}<span class="text-muted">{% translate "Not carried out" %}</span>{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit and can_route %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% if item.declined %}{% translate "Choose another route" %}{% else %}{% translate "Resolve referral" %}{% endif %}</a>{% endif %}
+    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% elif item.restricted %}<span class="text-muted">{% translate "Restricted record" %}</span>{% elif item.waived %}<span class="text-muted">{% translate "Waived" %}</span>{% elif finished %}<span class="text-muted">{% translate "Not carried out" %}</span>{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit and can_route %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% if item.declined or item.waived %}{% translate "Choose another route" %}{% else %}{% translate "Resolve referral" %}{% endif %}</a>{% endif %}
+    {% if item.declined and can_edit and can_route %}
+    <details class="mt-2">
+      <summary>{% translate "Waive this delivery (accept the decline)" %}</summary>
+      <form method="post" action="{% scope_link %}{% url 'management:bpm-referral-waive' item.row.pk %}{% endscope_link %}" class="mt-2">{% csrf_token %}<label for="waive-{{ item.row.pk }}">{% translate "Justification" %}</label><textarea class="ui-input mb-2" id="waive-{{ item.row.pk }}" name="reason" rows="2" required></textarea>
+        <p class="text-sm text-muted">{% translate "The delivery stops blocking adoption. The reason is recorded in the cycle history." %}</p><button class="ui-button ui-button-secondary">{% translate "Waive this delivery" %}</button>
+      </form>
+    </details>
+    {% endif %}
   </div>
 </div>
 {% empty %}
@@ -84,7 +92,7 @@
 <div class="person-row">
   <div>{{ item.row.get_readiness_area_display }} · {% if item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}
   </div>
-  <span>{% if not item.row.required %}{% translate "Context" %}{% elif item.ready %}{% translate "Ready" %}{% elif item.restricted %}{% translate "Restricted record" %}{% elif finished %}{% translate "Not carried out" %}{% else %}{% translate "Required before adoption" %}{% endif %}</span>
+  <span>{% if not item.row.required %}{% translate "Context" %}{% elif item.ready %}{% translate "Ready" %}{% elif item.restricted %}{% translate "Restricted record" %}{% elif item.waived %}{% translate "Waived" %}{% elif finished %}{% translate "Not carried out" %}{% else %}{% translate "Required before adoption" %}{% endif %}</span>
 </div>
 {% endfor %}
 </section>{% endif %}
@@ -148,7 +156,7 @@
     </div>
   </dl>
   <ul>
-    {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|person_label|default:"—" }} · {{ event|audit_action }}{% if event.action == "WORKFLOW_BPM_REFERRAL_DECLINED" and event.metadata.reason %}: {{ event.metadata.reason }}{% endif %}</li>{% endfor %}
+    {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|person_label|default:"—" }} · {{ event|audit_action }}{% with step=event.referral %}{% if step %}: {{ step.kind }}{% if step.person or step.record %}{% if step.routed %} →{% endif %} {% if step.person %}{{ step.person }}{% elif step.url %}<a href="{% scope_link %}{{ step.url }}{% endscope_link %}">{{ step.record }}</a>{% else %}{{ step.record }}{% endif %}{% endif %}{% if step.reason %} — {{ step.reason }}{% endif %}{% endif %}{% endwith %}</li>{% endfor %}
   </ul>
 </details>
 {% endblock %}

@@ -56992,3 +56992,36 @@ msgstr "Objetivos institucionais"
 
 msgid "Source file (SHA-256)"
 msgstr "Arquivo de origem (SHA-256)"
+
+msgid "Only a declined referral can be waived."
+msgstr "Só um encaminhamento recusado pode ser dispensado."
+
+msgid "Explain why this delivery is waived."
+msgstr "Explique por que esta entrega é dispensada."
+
+#, python-format
+msgid "Waived: %(kind)s — %(reason)s"
+msgstr "Dispensada: %(kind)s — %(reason)s"
+
+#, python-format
+msgid "Waived by %(person)s: %(reason)s"
+msgstr "Dispensada por %(person)s: %(reason)s"
+
+msgid "Delivery waived. It no longer blocks adoption."
+msgstr "Entrega dispensada. Ela não bloqueia mais a adoção."
+
+msgctxt "audit action"
+msgid "Delivery waived"
+msgstr "Entrega dispensada"
+
+msgid "Waived"
+msgstr "Dispensada"
+
+msgid "Waive this delivery (accept the decline)"
+msgstr "Dispensar esta entrega (aceitar a recusa)"
+
+msgid "The delivery stops blocking adoption. The reason is recorded in the cycle history."
+msgstr "A entrega deixa de bloquear a adoção. O motivo fica registrado no histórico do ciclo."
+
+msgid "Waive this delivery"
+msgstr "Dispensar esta entrega"

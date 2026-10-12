@@ -8,6 +8,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.html import escape
 from django.utils.translation import gettext
 
 from compliance.models import ComplianceProgram, ProgramControl
@@ -1574,8 +1575,9 @@ def test_the_cycle_history_has_one_line_per_step_and_the_decline_reason(
     assert "CREATE" not in actions and actions[-1] == "WORKFLOW_BPM_STARTED"
     assert AuditEvent.objects.filter(object_id=str(cycle.pk), action="UPDATE").count() > 5
     page = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).text
-    assert f"{person_label(maker)} · Referral declined: No capacity this quarter</li>" in page
-    assert page.count("Delivery routed</li>") == 1
+    # R4-PROC-02: each referral step names its kind, and a routing whom it went to.
+    assert f"{person_label(maker)} · Referral declined: Project — No capacity this quarter</li>" in page
+    assert page.count(f"Delivery routed: Project → {person_label(maker)}</li>") == 1
 
 
 def test_routing_shows_each_route_its_fields_and_offers_open_tasks_with_status(actors, process, client):
@@ -1602,3 +1604,82 @@ def test_routing_shows_each_route_its_fields_and_offers_open_tasks_with_status(a
     page = client.get(reverse("management:bpm-referral", args=[cycle.pk, "project"])).text
     assert 'data-hides-fields="link:assignee link:title create:target create:assignee pending:target"' in page
     assert 'data-field-name="assignee" data-required-when="mode=pending"' in page
+
+
+def _process_reader(user_factory, unit):
+    role = AccessRole.objects.create(code="BPM_READER", name="Process reader")
+    role.capabilities.add(Capability.objects.get(code="portfolio.processes.read"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    return reader
+
+
+def test_the_cycle_history_names_the_fulfilled_record_for_who_can_read_it(
+    actors, process, user_factory, unit, client
+):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    reader = _process_reader(user_factory, unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(
+        author,
+        cycle,
+        kind="project",
+        reason="Build a triage queue",
+        assignee=maker,
+        values={"title": "Triage"},
+    )
+    row = bpm.fulfil_referral(maker, row)
+    url = reverse("management:bpm-cycle", args=[cycle.pk])
+    client.force_login(author)
+    page = client.get(url).text
+    link = reverse("management:project-detail", args=[row.project.pk])
+    assert (
+        f'Referral fulfilled: Project <a href="{link}?' in page and f">{escape(row.project)}</a></li>" in page
+    )
+    client.force_login(reader)
+    assert "Referral fulfilled: Project Restricted record</li>" in client.get(url).text
+
+
+def test_owner_waives_a_declined_change_and_adopts_without_returning_to_design(
+    actors, process, user_factory, unit, client
+):
+    from core.models import AuditEvent
+
+    author, reviewer = actors
+    reason = "The directory project already covers recertification"
+    cycle = _designing(actors, process)
+    delivery = bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    cycle.refresh_from_db()
+    change = bpm.refer(author, cycle, kind="change", reason="Configure recertification", assignee=reviewer)
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    bpm.decline_referral(reviewer, change, "Not a separate change")
+    plan_execution(task=delivery.task)
+    work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=delivery.task, target_status="DONE")
+    cycle.refresh_from_db()
+    assert cycle.state == "IMPLEMENT" and bpm.readiness(cycle) == ["Waiting for referral: Change"]
+    waive = reverse("management:bpm-referral-waive", args=[change.pk])
+    # Only who may route the cycle waives it, and only a declined referral.
+    client.force_login(_process_reader(user_factory, unit))
+    assert client.post(waive, {"reason": reason}).status_code == 302 and bpm.waivers(cycle) == {}
+    with pytest.raises(ValidationError):
+        bpm.waive_referral(author, delivery, reason)
+    url = reverse("management:bpm-cycle", args=[cycle.pk])
+    client.force_login(author)
+    assert client.get(url).text.count("Waive this delivery (accept the decline)") == 1
+    client.post(waive, {"reason": reason})
+    cycle.refresh_from_db()
+    assert bpm.readiness(cycle) == []
+    assert not author.notifications.filter(
+        about=f"governance.processdelivery:{change.pk}", read_at=None
+    ).exists()
+    page = client.get(url)
+    assert f"Waived by {person_label(author)}: {reason}" in page.text
+    assert "Waive this delivery (accept the decline)" not in page.text
+    assert page.context["next_action"]["viewer_decides"]
+    assert page.context["next_action"]["pending"] == [f"Waived: Change — {reason}"]
+    assert page.text.count(f"Delivery waived: Change — {reason}</li>") == 1
+    assert AuditEvent.objects.filter(object_id=str(cycle.pk), action=bpm.WAIVED).count() == 1
+    cycle = bpm.transition(author, cycle, "adopt", evidence="Procedure in use", version=cycle.version)
+    assert cycle.state == "MEASURE"
