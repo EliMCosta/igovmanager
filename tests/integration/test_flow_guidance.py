@@ -146,3 +146,7 @@ def test_closing_the_last_step_points_to_the_contract_addendum(client, manager, 
     addendum = reverse("management:instrument-create", args=[renewal.pk]) + "?instrument_type=ADDENDUM"
     assert 'id="flow-completed-next"' in page
     assert addendum in page and "Add an addendum that extends the term" in page
+    # R4-PROC-03: who comes back through Flows reads the same next step on the completed run.
+    run_page = client.get(reverse("management:flow-run-detail", args=[run.pk])).text
+    assert 'id="flow-completed-next"' in run_page
+    assert addendum in run_page and "Add an addendum that extends the term" in run_page

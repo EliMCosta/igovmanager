@@ -282,15 +282,20 @@ def next_flow_steps(task: Task) -> list[FlowRunStep]:
 
 
 def completed_flow_next(task: Task, user) -> dict | None:
-    """Once the flow of this closed step completed: what its record needs next, for a reader who sees it.
+    """Once the flow of this closed step completed: what its record needs next, for a reader who sees it."""
+    if task.source_type != SOURCE_TYPE or task.status not in TERMINAL_TASK_STATUSES:
+        return None
+    run = FlowRun.objects.filter(pk=task.source_object_id).first()
+    return completed_run_next(run, user) if run else None
+
+
+def completed_run_next(run: FlowRun, user) -> dict | None:
+    """What the record of a completed flow needs next, for a reader who sees it.
 
     A flow type may say it (``next_action(subject, user)``: an action with pending items carrying urls);
     otherwise the record itself is the next stop.
     """
-    if task.source_type != SOURCE_TYPE or task.status not in TERMINAL_TASK_STATUSES:
-        return None
-    run = FlowRun.objects.filter(pk=task.source_object_id, state=FlowRunState.COMPLETED).first()
-    flow_type = run.flow if run else None
+    flow_type = run.flow if run.state == FlowRunState.COMPLETED else None
     subject = flow_type.model.objects.filter(pk=run.subject_id).first() if flow_type else None
     if subject is None or not flow_type.can_view(user=user, subject=subject):
         return None

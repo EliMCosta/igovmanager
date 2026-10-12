@@ -12,6 +12,7 @@
   </div>
 </header>
 {% if run.last_error %}<p class="panel" role="alert">{{ run.last_error }}</p>{% endif %}
+{% if flow_completed_next %}<div class="ui-alert ui-alert-info mb-4" role="status" id="flow-completed-next"><strong>{% translate "Flow completed." %}</strong> {% blocktranslate with subject=flow_completed_next.subject %}Next for {{ subject }}:{% endblocktranslate %} <a href="{% scope_link %}{{ flow_completed_next.url }}{% endscope_link %}">{{ flow_completed_next.action|default:_("Open the record") }}</a></div>{% endif %}
 <section class="panel"><dl class="grid grid-cols-2 md:grid-cols-5 gap-4">
 <div><dt>{% translate "Schedule" %}</dt><dd>{% include "management/_flow_status_badge.html" %}</dd></div>
 <div><dt>{% translate "Target date" %}</dt><dd>{{ run.target_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div>

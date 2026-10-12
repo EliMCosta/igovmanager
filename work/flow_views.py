@@ -334,6 +334,8 @@ def flow_run_detail(request, pk):
             "subject_url": flow_type.url(subject) if subject else "",
             "can_operate": can_operate,
             "slack": _slack(run, calendar),
+            # Who comes back through Flows reads what the record needs next (R4-PROC-03).
+            "flow_completed_next": flows.completed_run_next(run, request.user),
         },
     )
 
