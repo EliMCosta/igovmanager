@@ -750,7 +750,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
                 GuidingDocument.objects.filter(
                     kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
                     current_revision__state=GuidingDocumentRevisionState.APPROVED,
-                    current_revision__effective_from__lte=today,
+                    current_revision__effective_from__isnull=False,
                 )
                 .filter(
                     Q(current_revision__effective_to__isnull=True)

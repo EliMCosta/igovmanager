@@ -1926,7 +1926,6 @@ def _validate_current_guiding_documents(
         if source.document_revision.state != GuidingDocumentRevisionState.APPROVED
         or source.document_revision.document.current_revision_id != source.document_revision_id
         or not source.document_revision.effective_from
-        or source.document_revision.effective_from > today
         or (source.document_revision.effective_to and source.document_revision.effective_to < today)
     ]
     if stale:

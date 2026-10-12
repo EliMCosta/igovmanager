@@ -56310,3 +56310,6 @@ msgstr "Em espera até a retomada do ciclo de melhoria."
 
 msgid "This referral was already handled."
 msgstr "Este encaminhamento já foi tratado."
+
+msgid "Approved organizational plans in force or starting later; expired plans are not offered."
+msgstr "Planos organizacionais aprovados, vigentes ou com início futuro; planos vencidos não são oferecidos."

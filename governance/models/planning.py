@@ -752,11 +752,9 @@ class PlanningGuidingDocument(PlanningFoundationContent):
             current_revision_id=revision.pk,
         ).exists():
             raise ValidationError({"document_revision": gettext("Select the current organizational review.")})
-        today = timezone.localdate()
-        if (
-            not revision.effective_from
-            or revision.effective_from > today
-            or (revision.effective_to and revision.effective_to < today)
+        # A plan approved for a later validity may ground the cycle; an expired one may not.
+        if not revision.effective_from or (
+            revision.effective_to and revision.effective_to < timezone.localdate()
         ):
             raise ValidationError({"document_revision": gettext("The organizational plan must be in place.")})
 

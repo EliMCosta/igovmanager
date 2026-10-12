@@ -2487,7 +2487,7 @@ class PlanningGuidingDocumentForm(StyledModelForm):
     field_descriptions = {
         "document_revision": (
             gettext_lazy(
-                "Select an existing and approved organizational plan review to substantiate the cycle."
+                "Approved organizational plans in force or starting later; expired plans are not offered."
             )
         )
     }
