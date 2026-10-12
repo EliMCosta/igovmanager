@@ -675,7 +675,7 @@ def _financial_saved(contract, entry) -> list[str]:
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
     initial = None if child_pk else _settlement_initial(request, pk)
     if initial and request.method == "GET":
-        # Warn before the form opens, once the person is known to be allowed to record in this unit.
+        # Checked first: a message queued for someone refused by _contract_child would still leak the amounts.
         _check_action_unit(
             request.user,
             get_object_or_404(Contract, pk=pk).unit_id,

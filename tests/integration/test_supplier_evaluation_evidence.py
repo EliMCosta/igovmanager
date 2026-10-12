@@ -493,3 +493,68 @@ def test_api_evaluation_of_a_contract_needs_write_rights_in_the_contracts_unit(
     assert moved.status_code == 403, moved.content
     draft.refresh_from_db()
     assert (draft.contract, draft.unit) == (mine, unit)
+
+
+def _legacy_mismatch(unit, other_unit, evaluator):
+    """An evaluation recorded before the unit followed the contract: its unit is not the contract's."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(
+        number="5", year=2026, object="Obj", supplier=supplier, unit=other_unit
+    )
+    return _evaluation(
+        unit,
+        evaluator,
+        supplier,
+        contract=contract,
+        action_plan="Fix",
+        action_due=timezone.localdate() + timedelta(days=10),
+    )
+
+
+def test_evaluation_with_a_stored_unit_other_than_its_contracts_keeps_going_through_its_workflow(
+    unit, other_unit, user_factory
+):
+    from governance.services.oversight import (
+        approve_supplier_evaluation,
+        complete_supplier_action,
+        submit_supplier_evaluation,
+    )
+
+    # Both people work in the stored unit only; the contract's unit would refuse them.
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    evaluation = _legacy_mismatch(unit, other_unit, evaluator)
+    evaluation.full_clean()
+    assert evaluation.unit == unit  # a stored evaluation keeps the unit it was recorded with
+    submit_supplier_evaluation(evaluation, evaluator, reviewer)
+    approve_supplier_evaluation(evaluation, reviewer)
+    completed = complete_supplier_action(
+        evaluation,
+        reviewer,
+        responsible=reviewer,
+        notes="Done.",
+        evidence_url="https://evidence.example.gov.br/1",
+    )
+    assert completed.action_completed_at is not None
+    completed.refresh_from_db()
+    assert completed.unit == unit
+
+
+def test_moving_a_stored_evaluation_to_another_contract_derives_the_new_unit(unit, other_unit, user_factory):
+    evaluator = _evaluator_in(user_factory, unit, other_unit)
+    evaluation = _legacy_mismatch(unit, other_unit, evaluator)
+    own = Contract.objects.create(
+        number="6", year=2026, object="Obj", supplier=evaluation.supplier, unit=other_unit
+    )
+    other = Contract.objects.create(
+        number="7", year=2026, object="Obj", supplier=evaluation.supplier, unit=unit
+    )
+    evaluation.contract = other
+    evaluation.unit = other_unit
+    evaluation.clean()
+    assert evaluation.unit == unit
+    assert own.unit == other_unit

@@ -1236,8 +1236,13 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             )
         if self.contract_id and self.supplier_id and self.contract.supplier_id != self.supplier_id:
             raise ValidationError({"contract": gettext("Select a contract of this supplier.")})
-        if self.contract_id:
+        if self.contract_id and (
+            self._state.adding
+            or self.contract_id
+            != type(self).objects.filter(pk=self.pk).values_list("contract_id", flat=True).first()
+        ):
             # A contract is evaluated in its own unit, derived before the evaluator and uniqueness checks.
+            # A stored evaluation keeps the unit it was recorded with (rows older than this rule may differ).
             self.unit_id = self.contract.unit_id
         validate_evaluator = bool(self.evaluator_id)
         if validate_evaluator and self.pk and self.state == EvaluationState.APPROVED:
