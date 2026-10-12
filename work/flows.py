@@ -265,8 +265,10 @@ def pending_flow_steps(task: Task):
 
 def next_flow_steps(task: Task) -> list[FlowRunStep]:
     """Open steps the closed ``task`` made ready: every step they wait for is closed."""
+    if task.status not in TERMINAL_TASK_STATUSES or task.source_type != SOURCE_TYPE:
+        return []
     step = FlowRunStep.objects.filter(task=task).first()
-    if step is None or task.status not in TERMINAL_TASK_STATUSES:
+    if step is None:
         return []
     steps = list(step.run.steps.select_related("task").order_by("position"))
     closed = {item.code for item in steps if item.task.status in TERMINAL_TASK_STATUSES}
