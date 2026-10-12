@@ -436,6 +436,45 @@ def test_readiness_links_conflicts_only_for_readable_items(release_setup, user_f
     assert stage_issue.url is None
 
 
+def stage_change_values(s):
+    """The change form as posted from a release stage (change-create?stage=)."""
+    reference = ReferenceValue.objects.get_or_create(
+        kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+    )[0]
+    return dict(
+        title=s["stage"].title,
+        description="Change planned from the stage",
+        unit=str(s["stage"].unit_id),
+        owner=s["actor"].pk,
+        requester=s["actor"].pk,
+        change_type=str(reference.pk),
+        planned_start=s["stage"].planned_start.strftime("%Y-%m-%dT%H:%M"),
+        planned_end=s["stage"].planned_end.strftime("%Y-%m-%dT%H:%M"),
+        likelihood=1,
+        operational_class="NORMAL",
+        target_nodes=[str(pk) for pk in impacted_nodes(stage_versions(s["stage"]))],
+    )
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_change_from_stage_locks_the_task_graph_before_the_stage(client, release_setup):
+    from django.urls import reverse
+
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    # The stage and the change are task sources: their saves take the graph lock, so it comes first.
+    s = release_setup
+    client.force_login(s["actor"])
+    with advisory_lock_before_rows("governance_releasestage", GRAPH_LOCK):
+        response = client.post(
+            reverse("management:change-create") + f"?stage={s['stage'].pk}", stage_change_values(s)
+        )
+    assert response.status_code == 302
+    s["stage"].refresh_from_db()
+    assert s["stage"].change_id is not None
+
+
 def test_create_change_from_stage_prefills_links_the_stage_and_is_authorized(
     client, release_setup, user_factory, other_unit
 ):
@@ -462,23 +501,7 @@ def test_create_change_from_stage_prefills_links_the_stage_and_is_authorized(
     nodes = impacted_nodes(stage_versions(s["stage"]))
     assert set(initial["target_nodes"]) == nodes
 
-    reference = ReferenceValue.objects.get_or_create(
-        kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
-    )[0]
-    values = dict(
-        title=s["stage"].title,
-        description="Change planned from the stage",
-        unit=str(s["stage"].unit_id),
-        owner=s["actor"].pk,
-        requester=s["actor"].pk,
-        change_type=str(reference.pk),
-        planned_start=s["stage"].planned_start.strftime("%Y-%m-%dT%H:%M"),
-        planned_end=s["stage"].planned_end.strftime("%Y-%m-%dT%H:%M"),
-        likelihood=1,
-        operational_class="NORMAL",
-        target_nodes=[str(pk) for pk in nodes],
-    )
-    response = client.post(url, values)
+    response = client.post(url, stage_change_values(s))
     if response.status_code != 302:
         assert response.status_code == 200, response.status_code
         pytest.fail(response.context["form"].errors)

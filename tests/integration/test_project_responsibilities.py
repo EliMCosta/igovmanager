@@ -324,33 +324,66 @@ def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(p
 
 
 def test_returned_plan_draft_is_the_cycle_owners_task(planning_case, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
     from core.models import Role, RoleAssignment
-    from governance.models import ICTPlanRevisionState
+    from governance.models import ICTPlanRevisionState, PlanningDecisionOutcome, PlanningMonitoringPeriod
+    from governance.services.planning import decide_plan_revision, submit_plan_revision
+    from tests.support.planning import _decision
     from tests.support.planning_workspace import add_team_member
     from work.models import Task
-    from work.reconciliation import reconcile_responsibilities
     from work.source_adapters import ResponsibilitySourceAdapter
 
-    manager, _, cycle, _, _, revision, _ = planning_case
+    manager, approver, cycle, _, _, revision, _ = planning_case
     member = user_factory(superuser=True)
     RoleAssignment.objects.create(user=member, role_id=Role.GOVERNANCE_MANAGER, unit=None)
     add_team_member(cycle, member)
-    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.RETURNED)
+    # The draft is a team member's: the cycle owner is no user of the revision record itself.
+    type(revision).objects.filter(pk=revision.pk).update(created_by=member)
 
-    assert reconcile_responsibilities({manager.pk, member.pk})["failures"] == 0
+    def open_task(source):
+        return (
+            Task.objects.filter(source_type="governance", source_object_id=str(source.pk))
+            .exclude(status__in=["DONE", "CANCELLED"])
+            .get()
+        )
 
-    task = (
-        Task.objects.filter(source_type="governance", source_object_id=str(revision.pk))
-        .exclude(status__in=["DONE", "CANCELLED"])
-        .get()
+    submit_plan_revision(revision, member, approver)
+    decide_plan_revision(
+        revision,
+        approver,
+        **{**_decision("RET-1"), "outcome": PlanningDecisionOutcome.RETURNED},
+        expected_state="APPRAISAL",
     )
-    # Not a closed planning pool: the coordinator owns the draft.
+
+    # Right after the return, with no other sync: not a closed planning pool, the coordinator's task.
+    task = open_task(revision)
     assert (task.assignee, task.required_capability_id) == (manager, None)
     assert task.source_snapshot["assignment_field"] == "cycle_owner"
     assert member.pk not in task.source_snapshot["participant_ids"]
     # "cycle_owner" names who holds it; the task is not handed on from the inbox.
     with pytest.raises(ValidationError):
         ResponsibilitySourceAdapter("governance").apply_assignment(task=task, assignee=member, actor=manager)
+
+    # A returned period is the coordinator's too, once saved.
+    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)
+    revision.refresh_from_db()
+    today = timezone.localdate()
+    period = PlanningMonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=today,
+        period_end=today + timedelta(days=60),
+        due_date=today + timedelta(days=75),
+    )
+    PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(
+        state="RETURNED", submitted_by=member, decision_recorder=approver
+    )
+    period.refresh_from_db()
+    period.lessons_learned = "Track supplier lead times."
+    period.save()
+    assert open_task(period).assignee == manager
 
 
 def test_each_owner_with_missing_updates_gets_a_period_task(planning_case, user_factory):
@@ -420,3 +453,51 @@ def test_each_owner_with_missing_updates_gets_a_period_task(planning_case, user_
     assert open_tasks.exclude(pk__in=owner_tasks).get().assignee == manager
     stale.refresh_from_db()
     assert stale.status == "DONE"
+
+
+def test_period_owner_task_closes_with_their_last_update(
+    planning_case, user_factory, django_capture_on_commit_callbacks
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Role, RoleAssignment
+    from governance.models import (
+        ICTPlanRevisionState,
+        PlanningAction,
+        PlanningActionUpdate,
+        PlanningMonitoringPeriod,
+    )
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    manager, _, _, _, _, revision, action = planning_case
+    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)
+    revision.refresh_from_db()
+    owner = user_factory(superuser=True)
+    RoleAssignment.objects.create(user=owner, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    PlanningAction.objects.filter(pk=action.pk).update(owner=owner)
+    today = timezone.localdate()
+    period = PlanningMonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=today,
+        period_end=today + timedelta(days=10),
+        due_date=today + timedelta(days=25),
+    )
+    assert reconcile_responsibilities({owner.pk})["failures"] == 0
+    tasks = Task.objects.filter(source_object_id=str(period.pk), assignee=owner)
+    task = tasks.exclude(status__in=["DONE", "CANCELLED"]).get()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        PlanningActionUpdate(
+            period=period,
+            action=action,
+            status="ACTIVE",
+            progress_percent=40,
+            narrative="On schedule.",
+            updated_by=owner,
+        ).save()
+
+    task.refresh_from_db()
+    assert task.status == "DONE"

@@ -171,6 +171,13 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
         if label == "governance.releasestage":
             # Without a named acceptance owner, the release owner accepts the deployed stage.
             user_ids.add(instance.release.owner_id)
+        # Only the cycle owner executes the foundation, revision and period steps (responsibilities.py).
+        if label == "governance.planningfoundationrevision":
+            user_ids.add(instance.cycle.owner_id)
+        elif label == "governance.ictplanrevision":
+            user_ids.add(instance.plan.cycle.owner_id)
+        elif label == "governance.planningmonitoringperiod":
+            user_ids.add(instance.plan_revision.plan.cycle.owner_id)
         # The cycle's monitors verify done improvements: open their review task once the improvement
         # is done in an approved period, and settle it on verification.
         cycle = None
@@ -197,6 +204,37 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
 
         if reconcile_operational_tasks()["failures"]:
             _retry_reconciliation(label)
+
+
+# Monitoring updates and who owns the item each one updates.
+MONITORING_UPDATE_OWNERS = {
+    "governance.planningobjectiveupdate": "objective_version__owner_id",
+    "governance.planningactionupdate": "action__owner_id",
+    "governance.planningindicatormeasurement": "commitment__indicator__owner_id",
+}
+
+
+@receiver(post_save)
+def settle_period_owner_task(sender, instance, raw=False, **kwargs):
+    """An owner's last missing update answers their period task (planning-period-owner) at once."""
+    path = MONITORING_UPDATE_OWNERS.get(instance._meta.label_lower)
+    if raw or path is None:
+        return
+    owner_id = sender.objects.filter(pk=instance.pk).values_list(path, flat=True).first()
+    if (
+        not owner_id
+        or not _open_tasks()
+        .filter(source_type="governance", source_object_id=str(instance.period_id), assignee_id=owner_id)
+        .exists()
+    ):
+        return
+    from governance.services.planning import owners_with_missing_updates
+
+    # Earlier updates leave the task open; carrying several over reconciles the owner once.
+    if owner_id not in owners_with_missing_updates(instance.period):
+        from .reconciliation import reconcile_after_commit
+
+        reconcile_after_commit({owner_id})
 
 
 @receiver(post_save, sender=Task)

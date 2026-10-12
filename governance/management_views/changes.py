@@ -55,6 +55,7 @@ from governance.services.topology import (
     scoped_topology_nodes,
 )
 from work.project_configuration import planning_gate
+from work.project_services import lock_graph
 
 CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 
@@ -271,6 +272,8 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
+                # The change and the stage are task sources whose saves take the graph lock: before rows.
+                lock_graph()
                 if source:
                     source = type(source).objects.select_for_update().get(pk=source.pk)
                     if source.change_id:
