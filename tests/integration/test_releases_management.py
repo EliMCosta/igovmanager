@@ -832,6 +832,11 @@ def test_new_release_leads_to_items_and_versions_inside_releases(release_setup, 
     assert response.url.startswith(
         reverse("management:release-create", args=["items"]) + f"?release={release.pk}&version={version.pk}"
     )
+    html = client.get(response.url).content.decode()  # the item form opens with both chosen (XCUT-11)
+    assert (
+        f'<option value="{release.pk}" selected>' in html
+        and f'<option value="{version.pk}" selected>' in html
+    )
 
 
 def test_release_list_offers_a_new_release(release_setup, client):
@@ -1165,7 +1170,7 @@ def test_release_pages_show_stored_texts_and_values_for_people(release_setup, us
     response = client.get(reverse("management:release-record", args=["executors", s["executor"].pk]))
     assert (gettext("Unit"), str(unit)) in response.context["fields"]
     form = client.get(reverse("management:release-create", args=["executors"])).content.decode()
-    assert 'data-hides-fields="endpoint secret"' in form
+    assert 'data-hides-fields="endpoint secret protocol_version supports_activation"' in form
 
 
 def test_approved_change_shows_stale_authorization(release_setup, unit, client):
@@ -1357,3 +1362,85 @@ def test_change_shows_its_plan_coverage_from_the_draft_on(release_setup, unit, c
     assert 'id="planning-gate"' in response.content.decode()
     plan_execution(task=source_tasks(change).get())
     assert client.get(url).context["planning_gate"] is None
+
+
+def test_stage_pickers_offer_usable_changes_and_the_stage_release_items(release_setup, unit, client):
+    from django.urls import reverse
+
+    from tests.support.releases import make_change
+
+    s = release_setup
+    changes = {
+        status: make_change(s, unit) for status in ("DRAFT", "REJECTED", "CANCELLED", "ASSESSED", "APPROVED")
+    }
+    for status, change in changes.items():
+        ChangeAssessment.objects.filter(pk=change.pk).update(status=status)
+    client.force_login(s["actor"])
+    url = reverse("management:release-create", args=["stages"]) + f"?release={s['release'].pk}"
+    offered = client.get(url).context["form"].fields["change"].queryset
+    assert set(offered) == {changes["ASSESSED"], changes["APPROVED"]}
+    s["stage"].change = changes["DRAFT"]  # created from the stage: its own change stays offered
+    s["stage"].save()
+    offered = client.get(reverse("management:release-edit", args=["stages", s["stage"].pk])).context["form"]
+    assert changes["DRAFT"] in offered.fields["change"].queryset
+
+    other = Release.objects.create(
+        code="R9",
+        title="Other",
+        unit=unit,
+        owner=s["actor"],
+        justification="J",
+        acceptance_criteria="A",
+        communication="C",
+        deployment_plan="D",
+        rollback_plan="R",
+    )
+    ReleaseItem.objects.create(release=other, version=s["old"])
+    url = reverse("management:release-create", args=["stage-items"]) + f"?stage={s['stage'].pk}"
+    items = client.get(url).context["form"].fields["item"].queryset
+    assert set(items) == set(ReleaseItem.objects.filter(release=s["release"]))
+
+
+@pytest.mark.locale("pt-br")
+def test_new_target_offers_the_general_audience_in_the_reader_language(release_setup, unit, client):
+    from django.urls import reverse
+    from django.utils.translation import gettext
+
+    client.force_login(release_setup["actor"])
+    url = reverse("management:release-create", args=["targets"])
+    assert client.get(url).context["form"]["audience"].value() == gettext("General") == "Geral"
+    response = client.post(url, {"unit": unit.pk, "environment": "PRODUCTION", "audience": "Geral"})
+    assert response.status_code == 302, response.context["form"].errors
+    target = DeploymentTarget.objects.get(environment="PRODUCTION")
+    assert target.audience == "General"  # the stored identifier the catalog projection reads
+    assert str(target) == f"{target.get_environment_display()} / Geral"
+
+
+def test_administrator_reaches_release_executors_from_settings(release_setup, user_factory, client):
+    from django.urls import reverse
+    from django.utils.translation import gettext
+
+    s = release_setup
+    executors = reverse("management:release-workspace", args=["executors"])
+    client.force_login(user_factory(role="ADMIN"))
+    assert f'href="{executors}' in client.get(reverse("management:settings-overview")).content.decode()
+    form = client.get(reverse("management:release-create", args=["executors"])).content.decode()
+    assert 'data-hides-fields="endpoint secret protocol_version supports_activation"' in form
+    response = client.post(  # hidden for a manual executor, the protocol fields are not posted
+        reverse("management:release-create", args=["executors"]),
+        {
+            "name": "By hand",
+            "unit": str(s["target"].unit_id),
+            "manual": "on",
+            "enabled": "on",
+            "timeout_minutes": 60,
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert ReleaseExecutor.objects.get(name="By hand").protocol_version == 1
+
+    client.force_login(user_factory(role="GOVERNANCE_MANAGER", unit=s["target"].unit))
+    response = client.get(executors)
+    assert not response.context["can_create"]
+    assert gettext("Ask the Administrator") in response.content.decode()
+    assert f'href="{executors}' not in client.get(reverse("management:settings-overview")).content.decode()

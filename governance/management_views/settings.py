@@ -186,6 +186,8 @@ def _setup_steps(user) -> list[dict]:
 
 @login_required
 def settings_overview(request: HttpRequest) -> HttpResponse:
+    from governance.services.releases import can_configure_executors
+
     settings_capabilities = (
         CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW,
         CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
@@ -237,6 +239,8 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
             "can_view_reference_data": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "read", unit_id=""
             ),
+            # Integration configuration maintains release executors too: reach them here (XCUT-05).
+            "can_configure_executors": can_configure_executors(request.user),
         },
     )
 

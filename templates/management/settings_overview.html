@@ -90,7 +90,7 @@
     </div>
   </section>
 {% endif %}
-{% if can_view_units or can_view_integrations or can_view_reference_data %}
+{% if can_view_units or can_view_integrations or can_view_reference_data or can_configure_executors %}
   <section class="settings-section" aria-labelledby="settings-data-title">
     <div class="settings-section-heading">
       <h2 id="settings-data-title">{% translate "Organization and data" %}</h2>
@@ -118,6 +118,13 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>
+      {% endif %}
+      {% if can_configure_executors %}{% url 'management:release-workspace' 'executors' as executors_url %}{% module_link executors_url hide %}
+      <a class="settings-card" href="{% scope_link %}{{ executors_url }}{% endscope_link %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#integration"></use></svg></span>
+        <h3>{% translate "Release executors" %}</h3>
+        <p>{% translate "Register the manual or automatic executors that deploy releases." %}</p>
+      </a>{% endmodule_link %}
       {% endif %}
       {% if can_manage_flows %}
       <a class="settings-card" href="{% scope_link %}{% url 'management:flow-template-list' %}{% endscope_link %}">

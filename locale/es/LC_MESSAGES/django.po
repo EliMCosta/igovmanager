@@ -56215,3 +56215,9 @@ msgstr "Confirmar el resultado de la etapa %(stage)s"
 #, python-format
 msgid "The window starts at %(start)s."
 msgstr "La ventana comienza el %(start)s."
+
+msgid "Register the manual or automatic executors that deploy releases."
+msgstr "Registre los ejecutores manuales o automáticos que despliegan los lanzamientos."
+
+msgid "Ask the Administrator"
+msgstr "Pida al Administrador"

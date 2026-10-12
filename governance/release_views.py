@@ -246,7 +246,28 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
         if isinstance(field, forms.DateTimeField):
             field.widget = forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
         if model is ReleaseExecutor and name == "manual":
-            field.widget.attrs["data-hides-fields"] = "endpoint secret"
+            field.widget.attrs["data-hides-fields"] = "endpoint secret protocol_version supports_activation"
+        if model is ReleaseExecutor and name == "protocol_version":
+            # Hidden, so not posted, for a manual executor, which no protocol reaches (XCUT-05).
+            field.required, field.empty_value = False, getattr(instance, "protocol_version", 1)
+        if model is ReleaseStage and name == "change":
+            # A stage carries out a change still to decide or approved; its own change stays (XCUT-11).
+            field.queryset = field.queryset.filter(
+                ~Q(status__in=["DRAFT", "REJECTED", "CANCELLED"]) | Q(pk=getattr(instance, "change_id", None))
+            )
+        if model is StageItem and name == "item":
+            stage = (
+                (data or {}).get("stage")
+                or (initial or {}).get("stage")
+                or getattr(instance, "stage_id", None)
+            )
+            try:  # only the items of the stage's own release
+                field.queryset = field.queryset.filter(release__stages=stage) if stage else field.queryset
+            except (ValidationError, ValueError):
+                field.queryset = field.queryset.none()
+        if model is DeploymentTarget and name == "audience" and field.initial == "General":
+            # The model default, offered in the reader's language; clean() stores it back.
+            field.initial = gettext("General")
         if model is ReleaseExecutor and name == "endpoint":
             field.help_text = gettext(
                 "Required for automatic delivery. Without an endpoint, check “Manual execution”: people "
@@ -1096,6 +1117,8 @@ def record_detail(request, kind="releases", pk=None):
             value = str(value)  # whoever reads the record may read the name of the unit that owns it
         elif field.name == "blocker":
             value = _stored_text(value)
+        elif kind == "targets" and field.name == "audience":
+            value = obj.audience_label
         elif field.is_relation and value:
             value = (
                 str(value)

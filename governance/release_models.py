@@ -366,10 +366,17 @@ class DeploymentTarget(ValidatedRecord):
         ]
 
     def __str__(self):
-        return f"{self.get_environment_display()} / {self.audience}"
+        return f"{self.get_environment_display()} / {self.audience_label}"
+
+    @property
+    def audience_label(self):
+        """The general audience is stored by its identifier and read in the reader's language (XCUT-11)."""
+        return gettext("General") if self.audience in self.GENERAL_AUDIENCES else self.audience
 
     def clean(self):
         self.audience = self.audience.strip()
+        if self._state.adding and self.audience == gettext("General"):
+            self.audience = "General"  # typed as offered, in the reader's language
         old = type(self).objects.filter(pk=self.pk).first()
         if old and any(
             getattr(old, field) != getattr(self, field) for field in ("unit_id", "environment", "audience")
