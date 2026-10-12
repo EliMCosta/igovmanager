@@ -40,6 +40,7 @@
 {% if show_return %}
 <div class="ui-alert ui-alert-warning">
   <strong>{% translate "Last return:" %}</strong> {{ publication.return_reason }}{% if publication.returned_by %} · {{ publication.returned_by.get_full_name|default:publication.returned_by.username }}{% endif %}
+  {% if publication.state == 'RETURNED' and source_url %}<p class="mb-0">{% translate "To fix the text, edit the source record, then choose Update draft." %}</p>{% endif %}
 </div>
 {% endif %}
 {% if publication.withdraw_reason %}
@@ -61,6 +62,35 @@
     </section>
   </div>
   <div class="col-span-12 xl:col-span-5">
+    {% if since_return %}
+    <section class="panel mb-4">
+      <h2>{% translate "Changes since the return" %}</h2>
+      {% if changes_since_return %}
+      <div data-scroll-region class="ui-table-scroll comparison-matrix">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Field" %}</th>
+              <th>{% translate "Returned" %}</th>
+              <th>{% translate "Draft" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in changes_since_return %}
+            <tr>
+              <th>{{ item.field }}</th>
+              <td>{{ item.before|default:"—" }}</td>
+              <td>{{ item.after|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted">{% translate "No change in the public fields since the return." %}</p>
+      {% endif %}
+    </section>
+    {% endif %}
     <section class="panel mb-4">
       <h2>{% translate "Differences to the current version" %}</h2>
       {% if not current_snapshot %}

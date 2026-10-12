@@ -56387,3 +56387,26 @@ msgstr[1] "%(count)s tarefas aguardam em filas sem política de autoatribuição
 #, python-format
 msgid "You meet this requirement, but no task pool policy allows taking on tasks in the pool %(pool)s. A task manager of the unit can assign this task or enable the pool, and so can an administrator under Settings → Task pool policies."
 msgstr "Você atende a este requisito, mas nenhuma política de fila permite assumir tarefas na fila %(pool)s. Um gestor de tarefas da unidade pode atribuir esta tarefa ou habilitar a fila, e um administrador também pode, em Configurações → Políticas de filas de tarefas."
+
+msgid "Enter the short, unique text that becomes part of the page address. Leave it blank to generate it from the title."
+msgstr "Informe o trecho curto e único que fará parte do endereço da página. Deixe em branco para gerá-lo a partir do título."
+
+#, python-brace-format
+msgid "Organizational page saved. <a href=\"{}\">Prepare its publication</a> to send it to the portal."
+msgstr "Página organizacional salva. <a href=\"{}\">Prepare a publicação</a> para enviá-la ao portal."
+
+#, python-brace-format
+msgid "{value0} — to fix the text, edit the source record, then choose Update draft."
+msgstr "{value0} — para corrigir o texto, edite o registro de origem e depois escolha Atualizar rascunho."
+
+msgid "To fix the text, edit the source record, then choose Update draft."
+msgstr "Para corrigir o texto, edite o registro de origem e depois escolha Atualizar rascunho."
+
+msgid "Changes since the return"
+msgstr "Alterações desde a devolução"
+
+msgid "No change in the public fields since the return."
+msgstr "Nenhuma alteração nos campos públicos desde a devolução."
+
+msgid "Payload when returned"
+msgstr "Carga útil na devolução"

@@ -1019,3 +1019,75 @@ def test_prepare_content_tab_is_only_for_people_who_prepare_drafts(client, unit,
     client.force_login(user_factory(role=Role.EDITOR, unit=unit))
     assert picker in client.get(reverse("management:publication-list")).content.decode()
     assert client.get(picker).status_code == 200
+
+
+@pytest.mark.django_db
+def test_page_url_identifier_comes_from_the_title_and_publication_is_suggested(client, user_factory):
+    client.force_login(user_factory(role=Role.EDITOR))
+    url = reverse("management:page-create")
+    values = {
+        "title": "How to request access",
+        "summary": "Steps",
+        "body": "Open the portal.",
+        "navigation_order": 100,
+        "active": "on",
+    }
+    saved = client.post(url, values, follow=True)
+    assert InstitutionalPage.objects.filter(slug="how-to-request-access").count() == 1
+    [message] = [str(message) for message in saved.context["messages"]]
+    assert "Prepare" in message and reverse("management:publication-source-list") in message
+    # The same title keeps the identifier unique; one typed by hand is kept.
+    client.post(url, values)
+    client.post(url, {**values, "title": "Another page", "slug": "custom-id"})
+    assert set(InstitutionalPage.objects.values_list("slug", flat=True)) == {
+        "how-to-request-access",
+        "how-to-request-access-2",
+        "custom-id",
+    }
+
+
+@pytest.mark.django_db
+def test_returned_publication_says_where_to_fix_keeps_the_reviewer_and_shows_the_changes(
+    client, user_factory
+):
+    editor, publisher = user_factory(role=Role.EDITOR), user_factory(role=Role.PUBLISHER)
+    page = InstitutionalPage.objects.create(title="Guide", slug="guide", summary="Steps", body="Old text.")
+    publication = prepare_draft(page, editor)
+    submit_for_review(publication, editor, publisher)
+    return_for_revision(publication, publisher, reason="Fix the text.")
+    notice = Notification.objects.get(recipient=editor, dedup_key__startswith="publication-returned")
+    assert "Fix the text." in notice.message
+    assert "edit the source record, then choose Update draft" in notice.message
+    detail_url = reverse("management:publication-detail", args=[publication.pk])
+    client.force_login(editor)
+    assert "edit the source record" in client.get(detail_url).content.decode()
+    # Fixing the text at its source and updating the draft keeps who reviewed it.
+    InstitutionalPage.objects.filter(pk=page.pk).update(body="New text with https://example.org/guide")
+    client.post(reverse("management:publication-prepare", args=[PublicationResource.PAGE, page.pk]))
+    draft = client.get(detail_url).content.decode()
+    assert f'<option value="{publisher.pk}" selected>' in draft
+    client.post(reverse("management:publication-submit", args=[publication.pk]), {"reviewer": publisher.pk})
+    # The reviewer sees what changed since the return.
+    client.force_login(publisher)
+    review = client.get(detail_url)
+    assert [(item["before"], item["after"]) for item in review.context["changes_since_return"]] == [
+        ("Old text.", "New text with https://example.org/guide")
+    ]
+    assert "Changes since the return" in review.content.decode()
+
+
+@pytest.mark.django_db
+def test_public_page_links_addresses_and_shows_the_publication_date(client, user_factory):
+    editor, publisher = user_factory(role=Role.EDITOR), user_factory(role=Role.PUBLISHER)
+    page = InstitutionalPage.objects.create(
+        title="Contacts",
+        slug="contacts",
+        summary="Where to reach us.",
+        body="Visit https://example.org/help <b>today</b>.",
+    )
+    publication = prepare_draft(page, editor)
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    html = client.get("/governance/contacts/").content.decode()
+    assert 'href="https://example.org/help"' in html and "&lt;b&gt;today&lt;/b&gt;" in html
+    assert "Published in" in html and snapshot.published_at.strftime("%Y") in html

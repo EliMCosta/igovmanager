@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format, number_format
 from django.utils.html import format_html
+from django.utils.text import slugify
 from django.utils.translation import get_language, gettext, gettext_lazy
 
 from compliance.models import ProgramControl, SCFControl
@@ -1112,13 +1113,36 @@ class InstitutionalPageForm(StyledModelForm):
     )
 
     field_descriptions = {
-        "summary": gettext_lazy("Write a short page presentation for listings and search results.")
+        "summary": gettext_lazy("Write a short page presentation for listings and search results."),
+        "slug": gettext_lazy(
+            "Enter the short, unique text that becomes part of the page address. Leave it blank to generate it from the title."
+        ),
     }
 
     class Meta:
         model = InstitutionalPage
         fields = ["title", "slug", "summary", "body", "navigation_order", "active"]
         widgets = {"body": forms.Textarea(attrs={"rows": 14}), "summary": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["slug"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("title") and not cleaned.get("slug"):
+            base = slugify(cleaned["title"])[:200] or "page"
+            taken = set(
+                InstitutionalPage.objects.exclude(pk=self.instance.pk)
+                .filter(slug__startswith=base)
+                .values_list("slug", flat=True)
+            )
+            cleaned["slug"] = next(
+                slug
+                for slug in (base, *(f"{base}-{n}" for n in range(2, len(taken) + 3)))
+                if slug not in taken
+            )
+        return cleaned
 
 
 class SupplierForm(StyledModelForm):

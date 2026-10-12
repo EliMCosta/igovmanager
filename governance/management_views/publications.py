@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -12,6 +14,7 @@ from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -117,8 +120,21 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
     page = get_object_or_404(InstitutionalPage, pk=pk) if pk else None
     form = InstitutionalPageForm(request.POST or None, instance=page)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, gettext("Organizational page saved."))
+        page = form.save()
+        if any(can_prepare_resource(request.user, page, action=action) for action in ("create", "update")):
+            # Saving the page does not publish it: say what comes next.
+            messages.success(
+                request,
+                format_html(
+                    gettext(
+                        'Organizational page saved. <a href="{}">Prepare its publication</a> to send it to the portal.'
+                    ),
+                    f"{reverse('management:publication-source-list')}?"
+                    + urlencode({"type": PublicationResource.PAGE, "q": page.title}),
+                ),
+            )
+        else:
+            messages.success(request, gettext("Organizational page saved."))
         return redirect("management:page-list")
     return render(
         request,
@@ -401,6 +417,14 @@ def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
     return response
 
 
+def _payload_diff(before: dict, after: dict) -> list[dict]:
+    return [
+        {"field": key, "before": before.get(key), "after": after.get(key)}
+        for key in sorted(set(before) | set(after))
+        if before.get(key) != after.get(key)
+    ]
+
+
 @login_required
 def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     publication = get_object_or_404(
@@ -491,15 +515,16 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     current_payload = current_snapshot.payload if current_snapshot else {}
     source, source_url, source_changed = _publication_source(publication)
     latest = publication.snapshots.order_by("-published_at").first()
-    payload_diff = [
-        {
-            "field": key,
-            "before": current_payload.get(key),
-            "after": publication.draft_payload.get(key),
-        }
-        for key in sorted(set(current_payload) | set(publication.draft_payload))
-        if current_payload.get(key) != publication.draft_payload.get(key)
-    ]
+    payload_diff = _payload_diff(current_payload, publication.draft_payload)
+    # A return belongs to the review cycle it interrupted, not to a later publication.
+    show_return = bool(
+        publication.return_reason
+        and publication.state not in {PublicationState.PUBLISHED, PublicationState.WITHDRAWN}
+        and (latest is None or not publication.returned_at or publication.returned_at > latest.published_at)
+    )
+    # The reviewer of a resubmission sees what the editor changed since the return.
+    since_return = show_return and bool(publication.returned_payload)
+    workflow["preselected_reviewer_id"] = publication.reviewer_id
     return render(
         request,
         "management/publication_detail.html",
@@ -515,16 +540,11 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_update_draft": source_changed
             and publication.state != PublicationState.REVIEW
             and can_prepare_resource(request.user, source),
-            # A return belongs to the review cycle it interrupted, not to a later publication.
-            "show_return": bool(
-                publication.return_reason
-                and publication.state not in {PublicationState.PUBLISHED, PublicationState.WITHDRAWN}
-                and (
-                    latest is None
-                    or not publication.returned_at
-                    or publication.returned_at > latest.published_at
-                )
-            ),
+            "show_return": show_return,
+            "since_return": since_return,
+            "changes_since_return": _payload_diff(publication.returned_payload, publication.draft_payload)
+            if since_return
+            else [],
         },
     )
 

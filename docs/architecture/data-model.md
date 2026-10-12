@@ -225,7 +225,7 @@ erDiagram
 
 | Entity | Data and guarantees |
 | --- | --- |
-| Publication | Resource/source identifier, slug, draft, and editorial status; source linkage is logical. |
+| Publication | Resource/source identifier, slug, draft, the draft as last returned by the reviewer (so the resubmission shows what changed), and editorial status; source linkage is logical. |
 | PublishedSnapshot | Unique revision per publication, slug, title, JSON payload, checksum, approver, and timestamps. Only withdrawal is mutable; no routine deletion. |
 | ExternalMapping | Connection, external type/ID, local identity, hashes/baselines, and conflict state. Constraints prevent duplicate mappings and conflicting external owners within defined scopes. |
 | WebhookEvent | Received body and state; unique connection/delivery ID. |

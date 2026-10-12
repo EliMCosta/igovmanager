@@ -547,11 +547,13 @@ def prepare_draft(
         publication.draft_semver = automatic(publication.snapshots.values_list("semver", flat=True))
         publication.title = str(resource)
         publication.draft_payload = payload
+        # A returned draft goes back to the reviewer who returned it, unless the editor picks another.
+        if publication.state != PublicationState.RETURNED:
+            publication.reviewer = None
         publication.state = PublicationState.DRAFT
         publication.updated_by = editor
         publication.submitted_by = None
         publication.submitted_at = None
-        publication.reviewer = None
         publication.withdrawn_by = None
         publication.withdrawn_at = None
         publication.withdraw_reason = ""
@@ -628,12 +630,25 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
     publication.returned_by = publisher
     publication.returned_at = timezone.now()
     publication.return_reason = reason
-    publication.save(update_fields=["state", "returned_by", "returned_at", "return_reason", "updated_at"])
+    publication.returned_payload = publication.draft_payload
+    publication.save(
+        update_fields=[
+            "state",
+            "returned_by",
+            "returned_at",
+            "return_reason",
+            "returned_payload",
+            "updated_at",
+        ]
+    )
     notify(
         publication.submitted_by,
         key=f"publication-returned:{publication.pk}:{publication.returned_at.isoformat()}",
         title=format_lazy(gettext_lazy("Publication returned: {value0}"), value0=f"{publication.title}"),
-        message=reason,
+        message=format_lazy(
+            gettext_lazy("{value0} — to fix the text, edit the source record, then choose Update draft."),
+            value0=reason,
+        ),
         link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
         about=publication,
         severity=NotificationSeverity.WARNING,

@@ -3062,11 +3062,12 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   color: var(--gov-on-solid);
 }
 
+/* Top-aligned: an open popover grows its own button only, so the others keep their place. */
 .workflow-controls,
 .workflow-controls-actions {
   display: flex;
   gap: .6rem;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
 }
 

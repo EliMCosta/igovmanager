@@ -111,6 +111,10 @@ class Publication(TimeStampedUUIDModel):
     )
     returned_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Returned at"))
     return_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Return reason"))
+    # The draft as the reviewer returned it: the reviewer of the resubmission sees what changed since.
+    returned_payload = models.JSONField(
+        default=dict, blank=True, verbose_name=gettext_lazy("Payload when returned")
+    )
     withdrawn_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

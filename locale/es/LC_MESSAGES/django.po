@@ -31699,7 +31699,7 @@ msgid "Open review: %(value0)s"
 msgstr "Revisión abierta: %(value0)s"
 
 msgid "Update draft"
-msgstr "Proyecto de actualización"
+msgstr "Actualizar borrador"
 
 msgid "No eligible source matches the selected filters."
 msgstr "Ninguna fuente elegible coincide con los filtros seleccionados."
@@ -56692,3 +56692,26 @@ msgstr[1] "%(count)s tareas esperan en bolsas sin política de autoasignación (
 #, python-format
 msgid "You meet this requirement, but no task pool policy allows taking on tasks in the pool %(pool)s. A task manager of the unit can assign this task or enable the pool, and so can an administrator under Settings → Task pool policies."
 msgstr "Usted cumple este requisito, pero ninguna política de bolsa permite asumir tareas en la bolsa %(pool)s. Un gestor de tareas de la unidad puede asignar esta tarea o habilitar la bolsa, y un administrador también puede hacerlo en Configuración → Políticas de bolsas de tareas."
+
+msgid "Enter the short, unique text that becomes part of the page address. Leave it blank to generate it from the title."
+msgstr "Indique el texto breve y único que formará parte de la dirección de la página. Déjelo en blanco para generarlo a partir del título."
+
+#, python-brace-format
+msgid "Organizational page saved. <a href=\"{}\">Prepare its publication</a> to send it to the portal."
+msgstr "Página de organización guardada. <a href=\"{}\">Prepare su publicación</a> para enviarla al portal."
+
+#, python-brace-format
+msgid "{value0} — to fix the text, edit the source record, then choose Update draft."
+msgstr "{value0} — para corregir el texto, edite el registro de origen y luego elija Actualizar borrador."
+
+msgid "To fix the text, edit the source record, then choose Update draft."
+msgstr "Para corregir el texto, edite el registro de origen y luego elija Actualizar borrador."
+
+msgid "Changes since the return"
+msgstr "Cambios desde la devolución"
+
+msgid "No change in the public fields since the return."
+msgstr "Ningún cambio en los campos públicos desde la devolución."
+
+msgid "Payload when returned"
+msgstr "Carga en la devolución"

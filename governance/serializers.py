@@ -1234,6 +1234,7 @@ class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
             "returned_by",
             "returned_at",
             "return_reason",
+            "returned_payload",
             "withdrawn_by",
             "withdrawn_at",
             "withdraw_reason",
