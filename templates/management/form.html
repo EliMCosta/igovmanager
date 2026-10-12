@@ -57,7 +57,7 @@
       {% if layout.sections|length > 1 %}
       <nav class="form-section-nav" aria-label="{% translate "Form sections" %}" data-form-sections-nav>
         <ol class="form-section-nav-list">
-          {% for group in layout.sections %}<li><a class="form-section-nav-link" href="#{{ group.fields.0.auto_id }}_section">{{ group.title }}{% if group.errors %} <span class="ui-badge ui-tone-danger">{% translate "Error" %}</span>{% elif group.required %} <span class="field-required" aria-label="{% translate "contains mandatory fields" %}">*</span>{% endif %}</a></li>
+          {% for group in layout.sections %}<li><a class="form-section-nav-link" href="#{{ group.fields.0.auto_id }}_section">{{ group.title }}{% if group.errors %} <span class="ui-badge ui-tone-danger">{% translate "Error" %}</span>{% elif group.required %} <span class="field-required" aria-label="{% translate "contains mandatory fields" %}">*</span>{% elif group.required_when %} <span class="field-required" data-required-mark aria-label="{% translate "contains mandatory fields" %}" hidden>*</span>{% endif %}</a></li>
           {% endfor %}
         </ol>
       </nav>

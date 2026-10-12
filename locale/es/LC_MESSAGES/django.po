@@ -57132,3 +57132,10 @@ msgstr "Use “Registrar demanda de renovación” en la parte superior de la p�
 #, python-brace-format
 msgid "Use “Request renewal planning” at the top of the page: it notifies {value0}."
 msgstr "Use “Solicitar planificación de la renovación” en la parte superior de la página: avisa a {value0}."
+
+#, python-brace-format
+msgid "Review on or before the acceptance validity ({date})"
+msgstr "Revisar hasta la fecha de validez de la aceptación ({date})"
+
+msgid "When the risk is accepted, review it on or before the acceptance validity"
+msgstr "Cuando se acepte el riesgo, revíselo hasta la fecha de validez de la aceptación"

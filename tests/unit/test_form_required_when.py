@@ -27,6 +27,14 @@ def test_form_layout_flags_the_sections_with_mandatory_fields_and_errors() -> No
     assert [(s["required"], s["errors"]) for s in layout["sections"]] == [(True, True), (False, False)]
 
 
+def test_a_section_mandatory_only_by_rule_gets_a_live_mark_and_a_refused_form_keeps_its_baseline() -> None:
+    layout = form_layout(_Form())
+    assert [s["required_when"] for s in layout["sections"]] == [False, True]
+    assert field_presentation(_Form(initial={"flag": True})["note"])["required_initial"] == ""
+    bound = _Form(data={"name": "x"}, initial={"flag": True}, prefix="p")
+    assert field_presentation(bound["note"])["required_initial"] == '{"p-flag": "on"}'
+
+
 def test_required_when_follows_the_form_prefix() -> None:
     assert field_presentation(_Form()["note"])["required_when"] == "name=x flag~ other"
     assert field_presentation(_Form(prefix="p")["note"])["required_when"] == "p-name=x p-flag~ p-other"

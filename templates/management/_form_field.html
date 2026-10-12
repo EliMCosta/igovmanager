@@ -3,7 +3,7 @@
 {% static 'img/icons.svg' as guidance_sprite %}
 {% if field.is_hidden %}{{ field }}{% else %}
 {% with form=field.form presentation=field|field_presentation %}
-<div class="{{ field|form_field_classes }}{% if field_class %} {{ field_class }}{% endif %}" data-field-name="{{ field.name }}"{% if presentation.required_when %} data-required-when="{{ presentation.required_when }}"{% endif %}>
+<div class="{{ field|form_field_classes }}{% if field_class %} {{ field_class }}{% endif %}" data-field-name="{{ field.name }}"{% if presentation.required_when %} data-required-when="{{ presentation.required_when }}"{% endif %}{% if presentation.required_initial %} data-required-initial="{{ presentation.required_initial }}"{% endif %}>
   {% if form.control_picker and field.name == form.control_picker.field_name %}
     {% include "management/_control_picker.html" %}
   {% elif field.field.widget.use_fieldset %}

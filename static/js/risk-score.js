@@ -1,6 +1,25 @@
 (() => {
   "use strict";
 
+  // An acceptance bounds the next review (the server refuses a later one): the picker and its hint follow
+  // the response and the validity as they change; the texts come from the field's data attributes.
+  const review = document.querySelector("input[data-review-limit]");
+  if (review?.form) {
+    const fields = review.form.elements;
+    const hint = document.getElementById(`${review.id}_helptext`);
+    const follow = () => {
+      const limit = fields.response?.value === "ACCEPT" ? fields.accepted_until?.value : "";
+      if (limit) review.max = limit;
+      else review.removeAttribute("max");
+      if (!hint) return;
+      const date = limit && new Date(`${limit}T00:00`).toLocaleDateString(document.documentElement.lang || undefined);
+      hint.textContent = date ? review.dataset.reviewLimit.replace("{date}", date) : review.dataset.reviewHint;
+    };
+    review.form.addEventListener("input", follow);
+    review.form.addEventListener("change", follow);
+    follow();
+  }
+
   // Score = probability x impact, as the server computes it; every text comes from the output's data attributes.
   const out = document.querySelector("output[data-risk-score]");
   if (!out) return;

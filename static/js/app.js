@@ -785,13 +785,19 @@
       return !field ? "" : field.type === "checkbox" ? (field.checked ? field.value : "") : field.value;
     };
     const tokens = box.dataset.requiredWhen.trim().split(/\s+/).map((token) => token.match(/^([^=~]+)(~|=(.*))?$/));
-    const initial = Object.fromEntries(tokens.map(([, name]) => [name, read(name)]));
+    // A refused form reloads with the posted values; the server then sends the record's own values.
+    const baseline = JSON.parse(box.dataset.requiredInitial || "{}");
+    const initial = Object.fromEntries(tokens.map(([, name]) => [name, name in baseline ? baseline[name] : read(name)]));
+    // The section menu entry of a tab whose only mandatory fields are conditional carries its own mark.
+    const heading = box.closest(".form-section")?.querySelector(":scope > h2[id], :scope > summary[id]");
+    const tab = heading && form.querySelector(`[data-form-sections-nav] a[href="#${CSS.escape(heading.id)}"] [data-required-mark]`);
     const update = () => {
       const required = tokens.some(([, name, rule, value]) =>
         rule === "~" ? read(name) !== initial[name] : rule ? read(name) === value : read(name) !== "");
       // A field the server just refused stays marked, even when its rule compares with the reloaded values.
       mark.hidden = !(required || box.querySelector(".ui-error"));
       control?.setAttribute("aria-required", String(required));
+      if (tab) tab.hidden = ![...heading.closest(".form-section").querySelectorAll("[data-required-mark]")].some((item) => !item.hidden);
     };
     form.addEventListener("input", update);
     form.addEventListener("change", update);

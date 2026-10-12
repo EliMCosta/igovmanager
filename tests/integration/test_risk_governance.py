@@ -291,6 +291,48 @@ def test_risk_closure_without_justification_points_at_the_justification_field(cl
 
 
 @pytest.mark.django_db
+def test_risk_form_shows_the_acceptance_review_limit_and_keeps_the_justification_rule(
+    client, unit, user_factory
+):
+    import json
+
+    from core.form_presentation import field_presentation, form_layout
+    from core.localization import format_date
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=1, residual_impact=2)
+    until = timezone.localdate() + timedelta(days=60)
+    record_risk_snapshot(risk, owner, rationale="Within appetite.", accepted_until=until)
+    url = reverse("management:risk-edit", args=[risk.pk])
+    client.force_login(owner)
+
+    # The review limit shows before saving: the date picker stops at the validity, the hint names it.
+    form = client.get(url).context["form"]
+    review = form.fields["next_review"]
+    assert review.widget.attrs["max"] == until.isoformat()
+    assert format_date(until) in review.help_text and "{date}" in review.widget.attrs["data-review-limit"]
+    # The status change and its justification share a tab, one under the other.
+    names = next(
+        [field.name for field in section["fields"]]
+        for section in form_layout(form)["sections"]
+        if any(field.name == "rationale" for field in section["fields"])
+    )
+    assert names[names.index("status") + 1] == "rationale"
+
+    shorter = until - timedelta(days=10)
+    response = client.post(
+        url, risk_payload(risk, accepted_until=shorter.isoformat(), next_review=until.isoformat())
+    )
+    assert response.status_code == 200
+    form = response.context["form"]
+    assert form.fields["next_review"].widget.attrs["max"] == shorter.isoformat()
+    # Reloaded with the posted values, "changed" still compares with the stored acceptance.
+    assert json.loads(field_presentation(form["rationale"])["required_initial"])["accepted_until"] == (
+        until.isoformat()
+    )
+
+
+@pytest.mark.django_db
 def test_editing_only_the_notes_of_a_risk_records_no_assessment(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     risk = create_risk(unit, owner)

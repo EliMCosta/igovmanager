@@ -22,7 +22,7 @@ from django.utils.translation import get_language, gettext, gettext_lazy
 from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
 from core.forms import label_blank_choice, picker_label
-from core.localization import format_money, format_number, validate_money
+from core.localization import format_date, format_money, format_number, validate_money
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
@@ -2628,7 +2628,7 @@ class GovernanceRiskForm(StyledModelForm):
             "title": gettext_lazy("Identification"),
             "fields": ("code", "title", "description", "risk_factors", "category"),
         },
-        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "owner", "status")},
+        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "owner")},
         {
             "title": gettext_lazy("Risk assessment"),
             "fields": ("probability", "impact", "residual_probability", "residual_impact"),
@@ -2642,6 +2642,8 @@ class GovernanceRiskForm(StyledModelForm):
                 "due_date",
                 "next_review",
                 "accepted_until",
+                # A status change is justified: the justification sits right under the status.
+                "status",
                 "rationale",
                 "external_decision_required",
                 "requested_resources",
@@ -2748,6 +2750,25 @@ class GovernanceRiskForm(StyledModelForm):
             )
             if accepted_until:
                 self.fields["accepted_until"].initial = accepted_until
+
+        # An acceptance bounds the next review (GovernanceRiskAssessment.clean): shown before saving,
+        # and risk-score.js follows the response and validity as they change.
+        review = self.fields["next_review"]
+        review.widget.attrs["data-review-limit"] = gettext(
+            "Review on or before the acceptance validity ({date})"
+        )
+        review.widget.attrs["data-review-hint"] = review.help_text = gettext(
+            "When the risk is accepted, review it on or before the acceptance validity"
+        )
+        try:
+            limit = self["response"].value() == "ACCEPT" and self.fields["accepted_until"].to_python(
+                self["accepted_until"].value()
+            )
+        except forms.ValidationError:
+            limit = None
+        if limit:
+            review.widget.attrs["max"] = limit.isoformat()
+            review.help_text = review.widget.attrs["data-review-limit"].format(date=format_date(limit))
 
     def clean(self):
         cleaned = super().clean()
