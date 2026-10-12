@@ -1133,6 +1133,29 @@ def test_publication_diff_labels_keys_that_are_not_fields_and_leaves_out_identif
 
 
 @pytest.mark.django_db
+def test_publication_diff_names_linked_services_and_a_replaced_source_file(unit):
+    from governance.management_views.publications import _payload_diff
+    from governance.models import ITProcess
+
+    kept, added = (
+        Service.objects.create(
+            name=name, service_type=ServiceType.TECHNICAL, description="Technical service", unit=unit
+        )
+        for name in ("Directory", "Mail")
+    )
+    rows = _payload_diff(
+        {"service_ids": [str(kept.pk)], "source_sha256": "a" * 64},
+        {"service_ids": [str(kept.pk), str(added.pk)], "source_sha256": "b" * 64},
+        ITProcess,
+    )
+    # Only these keys changed, yet the public page changes: the reviewer must see them.
+    assert {row["field"]: (row["before"], row["after"]) for row in rows} == {
+        "Linked services": ("Directory", "Directory, Mail"),
+        "Source file (SHA-256)": ("a" * 64, "b" * 64),
+    }
+
+
+@pytest.mark.django_db
 def test_public_page_links_addresses_and_shows_the_publication_date(client, user_factory):
     editor, publisher = user_factory(role=Role.EDITOR), user_factory(role=Role.PUBLISHER)
     page = InstitutionalPage.objects.create(

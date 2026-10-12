@@ -56995,3 +56995,6 @@ msgstr "Temas institucionais"
 
 msgid "Institutional objectives"
 msgstr "Objetivos institucionais"
+
+msgid "Source file (SHA-256)"
+msgstr "Arquivo de origem (SHA-256)"

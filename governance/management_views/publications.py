@@ -463,6 +463,8 @@ PAYLOAD_LABELS = {
     "institutional_themes": gettext_lazy("Institutional themes"),
     "institutional_objectives": gettext_lazy("Institutional objectives"),
     "content": gettext_lazy("Content"),
+    "service_ids": gettext_lazy("Linked services"),
+    "source_sha256": gettext_lazy("Source file (SHA-256)"),
 }
 
 # Identifiers and hashes the reviewer cannot read as content: the fields they stand for are shown.
@@ -474,9 +476,7 @@ PAYLOAD_HIDDEN = {
     "artifact_sha256",
     "content_hash",
     "snapshot_sha256",
-    "source_sha256",
     "kind_code",
-    "service_ids",
 }
 
 
@@ -492,8 +492,16 @@ def _payload_diff(before: dict, after: dict, *models) -> list[dict]:
                 continue
         return capfirst(PAYLOAD_LABELS.get(key) or key.replace("_", " "))
 
+    def value(key, raw):
+        # Linked services travel as ids: the reviewer reads their names.
+        if key == "service_ids" and raw:
+            from governance.models import Service
+
+            return ", ".join(sorted(str(service) for service in Service.objects.filter(pk__in=raw)))
+        return raw
+
     return [
-        {"field": label(key), "before": before.get(key), "after": after.get(key)}
+        {"field": label(key), "before": value(key, before.get(key)), "after": value(key, after.get(key))}
         for key in sorted((set(before) | set(after)) - PAYLOAD_HIDDEN)
         if before.get(key) != after.get(key)
     ]
