@@ -21,6 +21,8 @@
 {% endif %}
 {% if can_start %}<a class="ui-button {% if has_target %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:flow-run-start' flow_type.code subject.pk %}{% endscope_link %}">{% translate "Start flow" %}</a>{% else %}{% if not run %}
 <p class="text-sm text-muted">{% translate "No flow started." %}</p>
+{% endif %}{% if start_blocker %}
+<p class="text-sm text-muted">{{ start_blocker }}</p>
 {% endif %}{% if is_open and not has_templates %}
 <p class="text-sm">{% translate "No active template exists for this flow type, so it cannot be started yet." %} {% if can_configure %}<a href="{% scope_link %}{% url 'management:flow-template-create' %}?flow_type={{ flow_type.code }}{% endscope_link %}">{% translate "Create a template" %}</a>{% else %}{% translate "Ask an administrator to create one in Settings → Configurable flows." %}{% endif %}
 </p>

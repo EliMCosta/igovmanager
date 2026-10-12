@@ -45,6 +45,7 @@ from governance.models import (
     ObligationStatus,
     PlanningAction,
     PlanningBudgetItem,
+    PlanningDemand,
     PlanningProcurementAllocation,
     ProcurementLot,
     RenewalState,
@@ -611,6 +612,7 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         return {"action": gettext("Record the renewal decision"), **renewal, "pending": pending}
     if state == RenewalState.RENEWING:
         from work.flow_models import FlowRun, FlowRunState
+        from work.flow_types import get_flow_type
         from work.flows import default_template, running_run
 
         run = running_run("contract-renewal", contract.pk)
@@ -622,9 +624,11 @@ def contract_next_action(contract: Contract, user=None) -> dict:
                     Issue(gettext("Open flow"), url=reverse("management:flow-run-detail", args=[run.pk]))
                 ],
             }
-        # The configured flow (price research, legal opinion…) comes before the addendum it prepares.
+        # The configured flow (price research, legal opinion…) comes before the addendum it prepares,
+        # as long as starting it is allowed: a hand-typed term outside the window falls through.
         if (
             default_template("contract-renewal") is not None
+            and get_flow_type("contract-renewal").startable(contract)
             and not FlowRun.objects.filter(
                 flow_type="contract-renewal",
                 subject_id=str(contract.pk),
@@ -652,6 +656,33 @@ def contract_next_action(contract: Contract, user=None) -> dict:
                     + "?instrument_type=ADDENDUM",
                 )
             ],
+        }
+    if (
+        state == RenewalState.NEW_PROCUREMENT
+        and not PlanningDemand.objects.filter(source_contract=contract)
+        .exclude(state__in=["SATISFIED", "WITHDRAWN"])
+        .exists()
+    ):
+        # The replacement is planned before it is procured: the missing step is the renewal demand.
+        from core.forms import person_label
+        from governance.services.planning_value import can_refer
+
+        can_register = user is not None and can_refer(user, contract, "source_contract")
+        planners = [] if can_register else renewal_planners(contract)
+        if can_register:
+            hint = gettext("Use “Register renewal demand” at the top of the page.")
+        elif planners:
+            hint = gettext(
+                "Use “Request renewal planning” at the top of the page: it notifies {value0}."
+            ).format(value0=", ".join(person_label(planner) for planner in planners))
+        else:
+            hint = gettext("No planning manager of this unit can register the renewal demand.")
+        can_act = can_register or renewal["can_act"]
+        return {
+            "action": gettext("Register the renewal demand"),
+            **renewal,
+            "can_act": can_act,
+            "pending": [Issue(hint)] if can_act else [],
         }
     return {
         "action": gettext("Monitor obligations, measurements and payments"),

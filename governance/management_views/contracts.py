@@ -109,6 +109,7 @@ from governance.services.oversight import (
     visible_contract_reviews,
 )
 from governance.services.planning_access import visible_indicator_measurements_for_units
+from work.flow_models import FlowRun
 from work.project_services import lock_graph
 
 CONTRACT_SORT_FIELDS = {"end": "current_end_date", "value": "current_value"}
@@ -414,8 +415,15 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "more_supplier_evaluations": len(supplier_evaluations) > 10,
             "performance_reviews": performance_reviews,
             "next_action": contract_next_action(contract, request.user),
-            # Renewal actions belong to the decision window, until the decision is recorded.
+            # The decision belongs to its window, until it is recorded.
             "renewal_decision_due": contract.renewal_state in {RenewalState.START, RenewalState.URGENT},
+            # The demand for the renewal (or the new procurement) stays open after the decision.
+            "renewal_demand_due": contract.renewal_state
+            in {RenewalState.START, RenewalState.URGENT, RenewalState.RENEWING, RenewalState.NEW_PROCUREMENT},
+            # The flow card sits by the next action only when the flow is a live matter.
+            "renewal_flow_first": contract.renewal_state
+            in {RenewalState.START, RenewalState.URGENT, RenewalState.RENEWING}
+            or FlowRun.objects.filter(flow_type="contract-renewal", subject_id=str(contract.pk)).exists(),
             "workflow_steps": CONTRACT_STEPS,
             "can_view_supplier": can_view_supplier,
             "can_propose_need": can_propose_need,

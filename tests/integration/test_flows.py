@@ -1014,3 +1014,120 @@ def test_flow_start_locks_the_task_graph_before_the_contract(manager, template, 
     # renewal flow locks the contract in the same order.
     with advisory_lock_before_rows("governance_contract", GRAPH_LOCK):
         start(manager, renewal)
+
+
+@pytest.fixture
+def planning_manager(user_factory, unit):
+    from core.models import RoleAssignment
+
+    user = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=user, role=Role.GOVERNANCE_MANAGER, unit=unit)
+    return user
+
+
+def test_the_demand_stays_the_next_step_after_a_new_procurement_decision(
+    client, manager, planning_manager, contract, user_factory, unit
+):
+    from core.forms import person_label
+    from governance.models import PlanningDemand
+    from governance.services.contracts import contract_next_action
+    from governance.services.planning_value import refer_source
+
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=30))
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="NEW_PROCUREMENT")
+    contract.refresh_from_db()
+    url = reverse("management:contract-detail", args=[contract.pk])
+    refer = reverse("management:planning-value-refer", args=["contract", contract.pk])
+    request = reverse("management:contract-renewal-request", args=[contract.pk])
+    # Without planning access the manager asks the planners, who are named, and the button stays.
+    action = contract_next_action(contract, manager)
+    assert str(action["action"]) == "Register the renewal demand" and action["can_act"]
+    assert [str(item) for item in action["pending"]] == [
+        f"Use “Request renewal planning” at the top of the page: it notifies {person_label(planning_manager)}."
+    ]
+    client.force_login(manager)
+    html = client.get(url).content.decode()
+    assert request in html and "Record renewal decision" not in html
+    # With planning access the manager registers the demand directly.
+    action = contract_next_action(contract, planning_manager)
+    assert [str(item) for item in action["pending"]] == [
+        "Use “Register renewal demand” at the top of the page."
+    ]
+    client.force_login(planning_manager)
+    assert refer in client.get(url).content.decode()
+    # A reader who cannot take the step is told whom it waits for, with nothing to click.
+    reader = contract_next_action(contract, user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit))
+    assert reader["can_act"] is False and reader["pending"] == []
+    # Once the demand exists the step is done: the page leads to it and monitoring follows.
+    refer_source(planning_manager, "contract", contract.pk)
+    assert PlanningDemand.objects.filter(source_contract=contract).exists()
+    assert str(contract_next_action(contract, manager)["action"]) == (
+        "Monitor obligations, measurements and payments"
+    )
+    assert request not in client.get(url).content.decode()
+
+
+def test_the_demand_actions_survive_a_renew_decision_and_end_with_a_refusal(
+    client, manager, planning_manager, template, contract
+):
+    from governance.services.contracts import contract_next_action
+
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=30))
+    url = reverse("management:contract-detail", args=[contract.pk])
+    refer = reverse("management:planning-value-refer", args=["contract", contract.pk])
+    request = reverse("management:contract-renewal-request", args=[contract.pk])
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
+    contract.refresh_from_db()
+    # The renewal's own steps lead the next action; the demand buttons stay available.
+    assert str(contract_next_action(contract, manager)["action"]) == "Start the renewal flow"
+    client.force_login(manager)
+    assert request in client.get(url).content.decode()
+    client.force_login(planning_manager)
+    assert refer in client.get(url).content.decode()
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="WILL_NOT_RENEW")
+    html = client.get(url).content.decode()
+    assert refer not in html and request not in html
+
+
+def test_the_flow_panel_leads_the_page_only_while_the_renewal_is_live(client, manager, template, contract):
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=400))
+    url = reverse("management:contract-detail", args=[contract.pk])
+    client.force_login(manager)
+
+    def panel_before_the_metrics():
+        html = client.get(url).content.decode()
+        return html.index('id="flow-panel-contract-renewal"') < html.index("Uncommitted balance")
+
+    # Far from the window the card keeps its place after the record and says why it cannot start.
+    assert not panel_before_the_metrics()
+    html = client.get(url).content.decode()
+    assert "can only start from" in html and "Start flow" not in html
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=30))
+    assert panel_before_the_metrics()
+    flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract, today=today)
+    Contract.objects.filter(pk=contract.pk).update(
+        renewal_started_at=None, current_end_date=today + timedelta(days=400)
+    )
+    assert panel_before_the_metrics()  # a flow run exists for it
+
+
+def test_the_next_action_never_links_to_a_flow_start_the_window_refuses(client, manager, template, contract):
+    from governance.services.contracts import contract_next_action
+
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=400))
+    # A hand-typed start of renewal makes the contract renewing outside the window.
+    Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
+    contract.refresh_from_db()
+    action = contract_next_action(contract, manager)
+    addendum = reverse("management:instrument-create", args=[contract.pk]) + "?instrument_type=ADDENDUM"
+    assert [item.url for item in action["pending"]] == [addendum]
+    client.force_login(manager)
+    html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert reverse("management:flow-run-start", args=["contract-renewal", contract.pk]) not in html
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=30))
+    contract.refresh_from_db()
+    assert str(contract_next_action(contract, manager)["action"]) == "Start the renewal flow"

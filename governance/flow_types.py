@@ -93,6 +93,17 @@ class ContractRenewalFlow:
         end = subject.current_end_date
         return bool(end) and end >= timezone.localdate() and renewal_window_open(end)
 
+    def start_blocker(self, subject):
+        """Why a dated term cannot start now (shown where the start would be); empty when it can."""
+        from governance.models.contracts import renewal_window_message
+
+        end = subject.current_end_date
+        if not end or self.startable(subject):
+            return ""
+        if end < timezone.localdate():
+            return gettext("The term has ended; an expired contract cannot be renewed.")
+        return renewal_window_message(start=True)
+
     def on_start(self, run, *, actor):
         from governance.models.contracts import renewal_window_message, renewal_window_open
 

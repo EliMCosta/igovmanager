@@ -56817,3 +56817,13 @@ msgstr "O acompanhamento aprovado de {value0} ainda tem {value1} a reconhecer. S
 
 msgid "Evidence (optional)"
 msgstr "Evidências (opcional)"
+
+msgid "Register the renewal demand"
+msgstr "Registrar a demanda de renovação"
+
+msgid "Use “Register renewal demand” at the top of the page."
+msgstr "Use “Registrar demanda de renovação” no alto da página."
+
+#, python-brace-format
+msgid "Use “Request renewal planning” at the top of the page: it notifies {value0}."
+msgstr "Use “Solicitar planejamento da renovação” no alto da página: isso avisa {value0}."
