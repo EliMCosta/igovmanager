@@ -5308,7 +5308,6 @@ def _clone_plan_contents(
         )
     for item in PlanningPlanSection.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)
-    from governance import architecture_models as architecture_models
 
     scenario_map = {}
     for scenario in source.architecture_scenarios.all():
@@ -5333,38 +5332,14 @@ def _clone_plan_contents(
             completed_by_id=None,
             completed_at=None,
         )
-        for field in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
+        for field in ASSESSMENT_RELATIONS:
             getattr(cloned_assessment, field).set(getattr(assessment, field).all())
-        original = assessment.solution
-        if (
-            original is not None
-            and assessment.state == "COMPLETE"
-            and original.state == "SELECTED"
-            and original.selected_option_id == assessment.option_id
-            and assessment.snapshot == assessment_definition(assessment)
-            and _same_content(assessment.snapshot, definition := assessment_definition(cloned_assessment))
-        ):
-            # A solution reused unchanged keeps its consolidated assessment and its choice instead of
-            # asking for both again (PLAN2-01); any later edit makes the snapshot stale as usual.
-            architecture_models.PlanningSolutionAssessment.objects.filter(pk=cloned_assessment.pk).update(
-                state="COMPLETE",
-                snapshot=definition,
-                completed_by_id=assessment.completed_by_id,
-                completed_at=assessment.completed_at,
-            )
-            PlanningSolution.objects.filter(pk=cloned_assessment.solution_id).update(
-                selected_option_id=cloned_assessment.option_id,
-                state="SELECTED",
-                decided_by_id=original.decided_by_id,
-                decided_at=original.decided_at,
-                decision_reason=original.decision_reason,
-            )
-            record_transition(
-                PlanningSolution.objects.get(pk=cloned_assessment.solution_id),
-                actor,
-                "SOLUTION_SELECTION_INHERITED",
-                metadata={"from_solution": str(original.pk), "from_revision": source.revision},
-            )
+        _inherit_selection(
+            assessment,
+            cloned_assessment,
+            actor,
+            metadata={"from_solution": str(assessment.solution_id), "from_revision": source.revision},
+        )
     pending_improvements = (
         pdca.m.PlanningImprovement.objects.filter(
             Q(review__period__plan_revision=source)
@@ -5390,6 +5365,49 @@ def _clone_plan_contents(
             description=improvement.description,
             visibility="RESTRICTED" if restricted else "INTERNAL",
         )
+
+
+ASSESSMENT_RELATIONS = ("elements", "contracts", "risks", "controls", "continuity_plans", "projects")
+
+
+def _inherit_selection(assessment, copy, actor, *, metadata):
+    """Keep the consolidated assessment and the choice of a solution copied unchanged.
+
+    A revision copy (PLAN2-01) and a tactical detail of a strategic choice (PLAN-03) then need neither
+    again; any later edit makes the copy's snapshot stale as usual.
+    """
+    from governance import architecture_models
+
+    original = assessment.solution
+    if not (
+        original is not None
+        and assessment.state == "COMPLETE"
+        and original.state == "SELECTED"
+        and original.selected_option_id == assessment.option_id
+        and assessment.snapshot == assessment_definition(assessment)
+        and _same_content(assessment.snapshot, definition := assessment_definition(copy))
+    ):
+        return False
+    architecture_models.PlanningSolutionAssessment.objects.filter(pk=copy.pk).update(
+        state="COMPLETE",
+        snapshot=definition,
+        completed_by_id=assessment.completed_by_id,
+        completed_at=assessment.completed_at,
+    )
+    PlanningSolution.objects.filter(pk=copy.solution_id).update(
+        selected_option_id=copy.option_id,
+        state="SELECTED",
+        decided_by_id=original.decided_by_id,
+        decided_at=original.decided_at,
+        decision_reason=original.decision_reason,
+    )
+    record_transition(
+        PlanningSolution.objects.get(pk=copy.solution_id),
+        actor,
+        "SOLUTION_SELECTION_INHERITED",
+        metadata=metadata,
+    )
+    return True
 
 
 def _same_content(first, second):

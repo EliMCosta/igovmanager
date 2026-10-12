@@ -56348,3 +56348,16 @@ msgstr "Minuta aguardando deliberação: {value0}"
 #, python-format
 msgid "to be sent by %(person)s"
 msgstr "a ser enviada por %(person)s"
+
+msgid "Detail in the tactical plan"
+msgstr "Detalhar no plano tático"
+
+msgid "Solution detailed in the tactical plan."
+msgstr "Solução detalhada no plano tático."
+
+msgid "Choose a solution selected in the strategic plan this tactical plan details."
+msgstr "Escolha uma solução selecionada no plano estratégico que este plano tático detalha."
+
+#, python-format
+msgid "The tactical plan already details solution %(code)s."
+msgstr "O plano tático já detalha a solução %(code)s."

@@ -58,6 +58,13 @@ urlpatterns = [
         local_item="planning-cycles",
     ),
     nav_path(
+        "management/planning/solutions/<uuid:pk>/detail-in-tactical-plan/",
+        solution_views.derive,
+        name="planning-solution-derive",
+        item="planning",
+        local_item="planning-cycles",
+    ),
+    nav_path(
         "tasks/flows/",
         flow_views.flow_run_list,
         name="flow-run-list",

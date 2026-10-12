@@ -349,3 +349,44 @@ def test_organizational_plan_draft_says_it_needs_an_objective(client, user_facto
     html = client.get(reverse("management:guiding-document-detail", args=[document.pk])).content.decode()
     assert "List at least one organizational goal before submitting the organizational plan." in html
     assert reverse("management:institutional-objective-create", args=[revision.pk]) in html
+
+
+@pytest.mark.django_db
+def test_tactical_plan_details_the_solution_chosen_in_the_strategic_plan(client, tactical_case):
+    from core.models import AuditEvent
+    from governance.services import planning_solutions
+
+    manager, strategic, tactical = tactical_case
+    chosen = PlanningSolution.objects.get(plan_revision=strategic)
+    _login(client, manager)
+    page = client.get(reverse("management:planning-value-detail", args=["solutions", chosen.pk]))
+    assert "Detail in the tactical plan" in page.content.decode()
+
+    response = client.post(
+        reverse("management:planning-solution-derive", args=[chosen.pk]), {"revision": str(tactical.pk)}
+    )
+    derived = PlanningSolution.objects.get(plan_revision=tactical)
+    assert response["Location"].startswith(
+        reverse("management:planning-value-detail", args=["solutions", derived.pk])
+    )
+    # Unchanged content keeps the consolidated assessment and the choice, as a revision copy does.
+    assert (derived.plan_revision_id, derived.state) == (tactical.pk, "SELECTED")
+    assert derived.selected_option.title == chosen.selected_option.title
+    assert set(derived.needs.all()) == set(chosen.needs.all())
+    assert PlanningSolutionAssessment.objects.get(solution=derived).state == "COMPLETE"
+    event = AuditEvent.objects.get(object_id=str(derived.pk), action="WORKFLOW_SOLUTION_DERIVED")
+    assert event.metadata["from_solution"] == str(chosen.pk)
+    with pytest.raises(ValidationError):
+        planning_solutions.derive_from_strategic(manager, chosen, tactical)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_detailing_a_strategic_solution_takes_its_locks_in_canonical_order(tactical_case):
+    from governance.services import planning_solutions
+
+    # The autouse canonical_lock_order guard fails on an advisory lock taken out of order.
+    manager, strategic, tactical = tactical_case
+    chosen = PlanningSolution.objects.get(plan_revision=strategic)
+    derived = planning_solutions.derive_from_strategic(manager, chosen, tactical)
+    assert derived.state == "SELECTED"

@@ -2,13 +2,15 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
 from governance import models as m
 from governance.planning_value_views import CommandForm
-from governance.services import planning_assurance, planning_solutions
+from governance.services import planning_access, planning_assurance, planning_solutions
 from governance.services.planning_workspace import cycle_url
 
 
@@ -22,6 +24,23 @@ def detail(request, pk):
         editable = False
     assessment = planning_assurance.visible_assessments(request.user).filter(solution=solution).first()
     revision = solution.plan_revision
+    # Tactical drafts that may detail this strategic choice (derive_from_strategic's checks).
+    detail_targets = []
+    if solution.state == "SELECTED" and revision.plan.kind == m.ICTPlanKind.STRATEGIC:
+        try:
+            planning_access.ensure_cycle_manager(request.user, revision.plan.cycle, action="create")
+        except PermissionDenied:
+            pass
+        else:
+            detail_targets = (
+                m.ICTPlanRevision.objects.filter(
+                    strategic_plan_revision=revision,
+                    plan__kind=m.ICTPlanKind.TACTICAL,
+                    state__in=["DRAFT", "RETURNED"],
+                )
+                .exclude(planningsolutions__code=solution.code)
+                .select_related("plan")
+            )
     needs = list(solution.needs.select_related("campaign"))
     for need in needs:
         need.workspace_url = (
@@ -35,6 +54,7 @@ def detail(request, pk):
             "solution": solution,
             "record": solution,
             "kind": "solutions",
+            "detail_targets": detail_targets,
             "editable": editable,
             "assessment": assessment,
             "issues": planning_assurance.assessment_issues(assessment, current=True) if assessment else [],
@@ -45,6 +65,23 @@ def detail(request, pk):
             "actions": planning_solutions.related(request.user, m.PlanningAction).filter(solution=solution),
         },
     )
+
+
+@login_required
+@require_POST
+def derive(request, pk):
+    solution = get_object_or_404(planning_solutions.visible(request.user), pk=pk)
+    try:
+        target = get_object_or_404(m.ICTPlanRevision, pk=request.POST.get("revision"))
+    except ValidationError as exc:
+        raise Http404 from exc
+    try:
+        derived = planning_solutions.derive_from_strategic(request.user, solution, target)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("management:planning-value-detail", kind="solutions", pk=pk)
+    messages.success(request, _("Solution detailed in the tactical plan."))
+    return redirect("management:planning-value-detail", kind="solutions", pk=derived.pk)
 
 
 @login_required

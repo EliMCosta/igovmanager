@@ -20,7 +20,7 @@ Simplified analysis covers capacity, cost, risk and outcomes for bounded reuse a
 
 Each need has at most one solution in a revision. The solution can combine delivery components through multiple actions. Each action covers explicit needs of that solution and contributes to its goals. The decomposition form carries context but does not generate estimates, dates or delivery claims. Personnel details belong to a plan action. Budget items are counted once per action and fiscal year; alternative lifecycle estimates are comparison evidence and must be reconciled, not added to the budget again. Restrictive declared capacity and budget envelopes block overcommitment.
 
-Strategic macroactions establish direction. Tactical actions supply executable detail and retain their strategic origin. Consolidated plans carry both in the same revision. A revision copy retains origin and evidence, but resets solution decisions and assessments for review. Frozen approved snapshots remain historical evidence.
+Strategic macroactions establish direction. Tactical actions supply executable detail and retain their strategic origin. Consolidated plans carry both in the same revision. A revision copy retains origin and evidence; a solution whose consolidated assessment is unchanged keeps its choice, and any other returns to draft for review. A tactical plan can detail a solution chosen in its strategic plan: the copy keeps alternatives, assessment and target scenario (without the strategic transitions) and records its origin, keeping the choice under the same rule. Frozen approved snapshots remain historical evidence.
 
 ## Execution and results
 

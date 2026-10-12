@@ -285,6 +285,97 @@ def save_action(actor, instance, values):
     return instance
 
 
+@transaction.atomic
+def derive_from_strategic(actor, solution, tactical_revision):
+    """Detail in a tactical revision the solution chosen in the strategic revision it details (PLAN-03).
+
+    The copy keeps the needs, goals, alternatives, assessment and target scenario (without its
+    transitions, which name strategic actions). The choice carries over when the copied assessment says
+    the same, as in a revision copy; otherwise the team consolidates and chooses it here.
+    """
+    from governance import architecture_models
+    from governance.services import architecture
+    from governance.services.planning import ASSESSMENT_RELATIONS, _clone_row, _inherit_selection
+
+    architecture.lock()
+    tactical_revision = (
+        m.ICTPlanRevision.objects.select_for_update(of=("self",))
+        .select_related("plan__cycle")
+        .get(pk=tactical_revision.pk)
+    )
+    planning_access.ensure_cycle_manager(actor, tactical_revision.plan.cycle, action="create")
+    planning_access.editable(tactical_revision)
+    solution = visible(actor).filter(pk=solution.pk).first()
+    if solution is None:
+        raise PermissionDenied
+    if (
+        tactical_revision.plan.kind != ICTPlanKind.TACTICAL
+        or solution.plan_revision_id != tactical_revision.strategic_plan_revision_id
+        or solution.state != "SELECTED"
+    ):
+        raise ValidationError(
+            _("Choose a solution selected in the strategic plan this tactical plan details.")
+        )
+    if m.PlanningSolution.objects.filter(plan_revision=tactical_revision, code=solution.code).exists():
+        raise ValidationError(
+            _("The tactical plan already details solution %(code)s.") % {"code": solution.code}
+        )
+    # The same needs, or those of the tactical plan's inventory with the same unit and code.
+    accepted = {
+        (need.unit_id, need.code): need
+        for need in m.PlanningNeed.objects.filter(
+            campaign__foundation=tactical_revision.foundation_id, state="ACCEPTED"
+        )
+    }
+    needs = [accepted[key] for need in solution.needs.all() if (key := (need.unit_id, need.code)) in accepted]
+    derived = _clone_row(
+        solution,
+        plan_revision_id=tactical_revision.pk,
+        predecessor_id=None,
+        selected_option_id=None,
+        state="DRAFT",
+        decided_by_id=None,
+        decided_at=None,
+        decision_reason="",
+    )
+    validate_links(derived, needs, solution.goals.all())
+    derived.needs.set(needs)
+    derived.goals.set(solution.goals.all())
+    options = {option.pk: _clone_row(option, solution_id=derived.pk) for option in solution.options.all()}
+    assessment = architecture_models.PlanningSolutionAssessment.objects.filter(solution=solution).first()
+    if assessment:
+        scenario = (
+            _clone_row(assessment.scenario, plan_revision_id=tactical_revision.pk)
+            if assessment.scenario_id
+            else None
+        )
+        copy = _clone_row(
+            assessment,
+            plan_revision_id=tactical_revision.pk,
+            solution_id=derived.pk,
+            option_id=options[assessment.option_id].pk,
+            scenario_id=scenario.pk if scenario else None,
+            state="DRAFT",
+            completed_by_id=None,
+            completed_at=None,
+        )
+        for field in ASSESSMENT_RELATIONS:
+            getattr(copy, field).set(getattr(assessment, field).all())
+        _inherit_selection(
+            assessment,
+            copy,
+            actor,
+            metadata={"from_solution": str(solution.pk), "from_revision": solution.plan_revision.revision},
+        )
+    record_transition(
+        derived,
+        actor,
+        "SOLUTION_DERIVED",
+        metadata={"from_solution": str(solution.pk), "from_revision": str(solution.plan_revision_id)},
+    )
+    return m.PlanningSolution.objects.get(pk=derived.pk)
+
+
 def plan_issues(revision):
     issues = []
     for solution in m.PlanningSolution.objects.filter(plan_revision=revision):

@@ -56654,3 +56654,16 @@ msgstr "Borrador en espera de deliberación: {value0}"
 #, python-format
 msgid "to be sent by %(person)s"
 msgstr "a enviar por %(person)s"
+
+msgid "Detail in the tactical plan"
+msgstr "Detallar en el plan táctico"
+
+msgid "Solution detailed in the tactical plan."
+msgstr "Solución detallada en el plan táctico."
+
+msgid "Choose a solution selected in the strategic plan this tactical plan details."
+msgstr "Elija una solución seleccionada en el plan estratégico que este plan táctico detalla."
+
+#, python-format
+msgid "The tactical plan already details solution %(code)s."
+msgstr "El plan táctico ya detalla la solución %(code)s."
