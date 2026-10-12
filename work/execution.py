@@ -184,8 +184,10 @@ def _start_gated(task):
 def _lacks_plan_action(task, actions):
     from governance.services.pdca import planning_enforced
 
+    # Independent work (manual, routine, BPM-created) runs free; linked work is gated by its action.
     return (
-        not task.project_id
+        task.source_managed
+        and not task.project_id
         and task.kind in {TaskKind.EXECUTE, TaskKind.ALERT}
         and planning_enforced()
         and not actions.exists()

@@ -560,20 +560,84 @@ def test_direct_action_goal_follows_new_strategy_by_objective_and_code(unit, use
     validate_action_alignment(action)
 
 
-def test_unlinked_manual_task_explains_planning_requirement(project_setup, unit, client):
-    actor, project = project_setup
-    action = PlanningActionProjectLink.objects.get(project=project).action
+def test_unlinked_manual_task_runs_free_without_a_plan_action(project_setup, unit, client):
+    actor, _project = project_setup
     task = create_task(actor=actor, title="Unlinked", assignee=actor, unit=unit)
     client.force_login(actor)
-    url = reverse("management:task-detail", args=[task.pk])
-    content = client.get(url).content
-    assert b"Plan action required to start" in content
-    # Start and Finish would be refused, so they are shown disabled and point to the explanation.
-    assert content.count(b'disabled aria-describedby="planning-link-required"') == 2
-    with pytest.raises(ValidationError, match="authorized plan action"):
-        transition_task(actor=actor, task=task, action="start")
+    content = client.get(reverse("management:task-detail", args=[task.pk])).content
+    assert b"Plan action required" not in content
+    assert b"planning-link-required" not in content
+    assert transition_task(actor=actor, task=task, action="start").status == "IN_PROGRESS"
+    assert transition_task(actor=actor, task=task, action="done").status == "DONE"
+
+
+def test_linked_manual_task_stays_gated_by_its_action(project_setup, unit):
+    actor, project = project_setup
+    action = PlanningActionProjectLink.objects.get(project=project).action
+    task = create_task(actor=actor, title="Linked", assignee=actor, unit=unit)
     grant_work_management(action.owner)
     link_execution(actor=action.owner, action=action, target=task, kind="tasks")
-    content = client.get(url).content
-    assert b"Plan action required to start" not in content
-    assert b'aria-describedby="planning-link-required"' not in content
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    with pytest.raises(ValidationError, match="current plan|authorized plan action"):
+        transition_task(actor=actor, task=task, action="start")
+
+
+def test_unlinked_routine_occurrence_completes(project_setup, unit):
+    from work import routines
+
+    actor, _project = project_setup
+    today = timezone.localdate()
+    routine = routines.save_routine(
+        actor,
+        {"title": "Free routine", "unit": unit, "owner": actor, "assignee": actor},
+        schedule_values={"start_date": today, "effective_from": today, "frequency": "DAILY"},
+    )
+    routine = routines.change_state(actor, routine, "activate")
+    routines.generate(routine.pk)
+    occurrence = routine.occurrences.get()
+    assert transition_task(actor=actor, task=occurrence.task, action="done").status == "DONE"
+
+
+def test_module_task_without_a_plan_action_explains_what_stays_blocked(unit, user_factory, client):
+    from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
+    from work.adapters import SourceTaskSpec
+    from work.services import upsert_source_task
+
+    actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(actor, unit=unit)
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="MODULE-GATE",
+        title="Module change",
+        description="Module work keeps its gate",
+        unit=unit,
+        change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
+        owner=actor,
+        requester=actor,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    task, _ = upsert_source_task(
+        SourceTaskSpec(
+            source_type="governance",
+            source_object_id=str(change.pk),
+            responsibility_key="change-correction-test",
+            title="Correct the change",
+            unit_id=str(unit.pk),
+            assignee_id=actor.pk,
+            snapshot={"model_label": "governance.changeassessment", "domain_key": "mudancas"},
+        )
+    )
+    client.force_login(actor)
+    content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    assert "Plan action required" in content
+    assert "Plan action required to start" not in content
+    assert (
+        "its execution step (such as completing a change or running a release stage) stays blocked" in content
+    )
+    assert "the start stays blocked until then" not in content
+    # The source module completes the task, so the page offers no Start or Finish to disable.
+    assert "Start/resume" not in content
+    with pytest.raises(ValidationError, match="authorized plan action"):
+        transition_task(actor=actor, task=task, action="start")

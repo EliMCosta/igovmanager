@@ -36,7 +36,7 @@ The `work.routines` durable job is enqueued on activation/resumption and periodi
 
 ## Execution authority
 
-The first start or direct completion of linked work requires a current authorized action or an urgent authorization. Reopened work is reevaluated before starting again. Independent work and evidenced ongoing work keep their current behavior.
+The first start or direct completion of linked work requires a current authorized action or an urgent authorization. Reopened work is reevaluated before starting again. Independent work runs without a plan action: routine occurrences, manual tasks and plain tasks created from a process cycle are never blocked for lacking one, and are gated by their action only once linked. Module work (changes, releases, continuity, indicators, risks) keeps its module gate, which the task page explains: until a planning manager links the work, its execution step stays blocked. Evidenced ongoing work keeps its current behavior.
 
 Source adapters identify the source object and stable responsibility key, distinguish execution from context, and recognize existing execution. Source-state guards run inside the audited save boundary; release start and operational reconciliation commands also call the authority service before dispatch. Completion, cancellation and formal decisions remain in their source modules. Approval, authorization and follow-up responsibilities do not impose a circular prerequisite on their own decisions. External observations are applied faithfully and missing coverage is recorded as `WORKFLOW_EXTERNAL_EXECUTION_WITHOUT_PLANNING`; an imported fact is not rejected retroactively.
 

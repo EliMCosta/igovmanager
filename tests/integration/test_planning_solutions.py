@@ -309,14 +309,13 @@ def test_api_decomposition_preserves_shared_solution_and_goals(planning_case):
     assert list(created.needs.all()) == [need]
 
 
-def test_new_unplanned_work_is_blocked_and_macroaction_cannot_authorize(planning_case):
+def test_new_unplanned_work_runs_free_and_macroaction_cannot_authorize(planning_case):
     from governance.services import pdca
     from work.services import create_task, transition_task
 
     actor, _, _, _, need, revision, action = planning_case
     task = create_task(actor=actor, title="Uncovered work", assignee=actor, unit=need.unit)
-    with pytest.raises(ValidationError, match="authorized plan action"):
-        transition_task(actor=actor, task=task, action="start")
+    assert transition_task(actor=actor, task=task, action="start").status == "IN_PROGRESS"
     m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")
     action.refresh_from_db()
     assert not pdca.action_authorized(action)
