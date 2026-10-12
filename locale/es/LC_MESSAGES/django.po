@@ -56673,3 +56673,22 @@ msgstr "Solución detallada a partir del plan estratégico"
 
 msgid "Submitting the plan sends the draft to this committee for appraisal."
 msgstr "Al enviar el plan, el borrador se remite a este comité para su apreciación."
+
+msgid "Decide which task pools people may take tasks from by themselves."
+msgstr "Defina de qué bolsas pueden las personas asumir tareas por su cuenta."
+
+#, python-format
+msgid "%(count)s task is waiting in a pool without a self-claim policy (%(pools)s). Decisions you can take are in the lists above; for other tasks, ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pool."
+msgid_plural "%(count)s tasks are waiting in pools without a self-claim policy (%(pools)s). Decisions you can take are in the lists above; for other tasks, ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pools."
+msgstr[0] "%(count)s tarea espera en una bolsa sin política de autoasignación (%(pools)s). Las decisiones que puede tomar están en las listas de arriba; para las demás tareas, pida a un gestor de tareas de la unidad o a un administrador (Configuración → Políticas de bolsas de tareas) que habilite la bolsa."
+msgstr[1] "%(count)s tareas esperan en bolsas sin política de autoasignación (%(pools)s). Las decisiones que puede tomar están en las listas de arriba; para las demás tareas, pida a un gestor de tareas de la unidad o a un administrador (Configuración → Políticas de bolsas de tareas) que habilite las bolsas."
+
+#, python-format
+msgid "%(count)s task is waiting in a pool without a self-claim policy (%(pools)s). Ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pool."
+msgid_plural "%(count)s tasks are waiting in pools without a self-claim policy (%(pools)s). Ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pools."
+msgstr[0] "%(count)s tarea espera en una bolsa sin política de autoasignación (%(pools)s). Pida a un gestor de tareas de la unidad o a un administrador (Configuración → Políticas de bolsas de tareas) que habilite la bolsa."
+msgstr[1] "%(count)s tareas esperan en bolsas sin política de autoasignación (%(pools)s). Pida a un gestor de tareas de la unidad o a un administrador (Configuración → Políticas de bolsas de tareas) que habilite las bolsas."
+
+#, python-format
+msgid "You meet this requirement, but no task pool policy allows taking on tasks in the pool %(pool)s. A task manager of the unit can assign this task or enable the pool, and so can an administrator under Settings → Task pool policies."
+msgstr "Usted cumple este requisito, pero ninguna política de bolsa permite asumir tareas en la bolsa %(pool)s. Un gestor de tareas de la unidad puede asignar esta tarea o habilitar la bolsa, y un administrador también puede hacerlo en Configuración → Políticas de bolsas de tareas."

@@ -24,6 +24,7 @@ from .models import (
     with_schedule_rollups,
 )
 from .permissions import (
+    can_configure_pools,
     can_manage_project,
     project_queryset_for_user,
     task_queryset_for_user,
@@ -553,12 +554,7 @@ class TaskPoolPolicyViewSet(viewsets.ModelViewSet):
         allowed = [
             policy.pk
             for policy in policies
-            if has_action_capability(
-                self.request.user,
-                CapabilityCode.TASKS_MANAGE,
-                "update",
-                unit_id=str(policy.unit_id) if policy.unit_id else "",
-            )
+            if can_configure_pools(self.request.user, str(policy.unit_id) if policy.unit_id else "")
         ]
         return policies.filter(pk__in=allowed)
 

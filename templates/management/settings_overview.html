@@ -137,6 +137,13 @@
         </div>
       </a>
       {% endif %}
+      {% if can_manage_flows %}{% module_link "management:pool-policy-list" hide %}
+      <a class="settings-card" href="{% scope_link %}{% url 'management:pool-policy-list' %}{% endscope_link %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#users"></use></svg></span>
+        <h3>{% translate "Task pool policies" %}</h3>
+        <p>{% translate "Decide which task pools people may take tasks from by themselves." %}</p>
+      </a>{% endmodule_link %}
+      {% endif %}
       {% if can_view_reference_data %}
       <a class="settings-card" href="{% scope_link %}{% url 'management:reference-value-list' %}{% endscope_link %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg></span>

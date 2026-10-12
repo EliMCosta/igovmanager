@@ -75,6 +75,7 @@ from .models import (
 )
 from .permissions import (
     can_claim_task,
+    can_configure_pools,
     can_configure_project,
     can_execute_task,
     can_log_time,
@@ -765,7 +766,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
             .distinct()
         ],
         "kinds": TaskKind.choices,
-        "can_manage_pools": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"),
+        "can_manage_pools": can_configure_pools(request.user),
         "can_create_task": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
         "can_export": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "export"),
         # Platform tasks belong to who reads jobs, synchronized data or contract imports.
@@ -802,7 +803,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
         context["urgent_decisions"] = urgent_decisions(request.user)
     if tab == "pools":
-        context["closed_pool_count"] = _closed_pool_count(request.user)
+        context["closed_pool_count"], pools = _closed_pools(request.user)
+        context["closed_pools"] = ", ".join(pools)
     if board_view:
         from .board_views import task_columns
 
@@ -824,8 +826,17 @@ def task_list(request: HttpRequest) -> HttpResponse:
     return render(request, "management/task_list.html", context)
 
 
-def _closed_pool_count(user) -> int:
-    """Open pool tasks the user qualifies for whose pool no self-claim policy opens."""
+def _requirement_label(role, capability) -> str:
+    return role.display_name if role else f"{capability.display_name} ({capability.code})"
+
+
+def _pool_label(unit, role, capability) -> str:
+    """Names a pool the way people refer to it: "unit · requirement"."""
+    return f"{unit.code if unit else gettext('All units')} · {_requirement_label(role, capability)}"
+
+
+def _closed_pools(user) -> tuple[int, list[str]]:
+    """Open pool tasks the user qualifies for whose pool no self-claim policy opens: their count and pools."""
     groups = (
         Task.objects.filter(structure_type="ACTIVITY", assignee__isnull=True)
         .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
@@ -836,7 +847,7 @@ def _closed_pool_count(user) -> int:
         .annotate(total=Count("pk"))
         .order_by()
     )
-    count = 0
+    count, closed = 0, set()
     for group in groups:
         total = group.pop("total")
         pool = Task(**group)
@@ -844,7 +855,14 @@ def _closed_pool_count(user) -> int:
             task_pool_policy(pool), "self_claim_enabled", False
         ):
             count += total
-    return count
+            closed.add((group["unit_id"], group["required_role_id"], group["required_capability_id"]))
+    units = OrganizationUnit.objects.in_bulk({unit for unit, _, _ in closed} - {None})
+    roles = AccessRole.objects.in_bulk({role for _, role, _ in closed} - {None})
+    capabilities = Capability.objects.in_bulk({capability for _, _, capability in closed} - {None})
+    return count, sorted(
+        _pool_label(units.get(unit), roles.get(role), capabilities.get(capability))
+        for unit, role, capability in closed
+    )
 
 
 @login_required
@@ -1035,12 +1053,15 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_cancel": can_manage_task(request.user, task, action="delete"),
         "can_claim": (can_claim := can_claim_task(request.user, task)),
         # An eligible person who still cannot claim needs to know the pool is closed.
-        "pool_closed": not can_claim
-        and not task.assignee_id
-        and task.status not in TERMINAL_TASK_STATUSES
-        and bool(task.required_role_id or task.required_capability_id)
-        and user_meets_task_requirement(request.user, task)
-        and not getattr(task_pool_policy(task), "self_claim_enabled", False),
+        "pool_closed": (
+            pool_closed := not can_claim
+            and not task.assignee_id
+            and task.status not in TERMINAL_TASK_STATUSES
+            and bool(task.required_role_id or task.required_capability_id)
+            and user_meets_task_requirement(request.user, task)
+            and not getattr(task_pool_policy(task), "self_claim_enabled", False)
+        ),
+        "pool_label": pool_closed and _pool_label(task.unit, task.required_role, task.required_capability),
         "can_execute": can_execute_task(request.user, task),
         # Starting or finishing would be refused: the reason stands in for the buttons.
         "mitigation_wait": None if task.is_terminal else mitigation_wait(task),
@@ -1619,7 +1640,7 @@ def task_attachment_remove(request: HttpRequest, pk, attachment_pk) -> HttpRespo
 
 @login_required
 def pool_policy_list(request: HttpRequest) -> HttpResponse:
-    if not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"):
+    if not can_configure_pools(request.user):
         raise PermissionDenied
     query = request.GET.get("q", "").strip()
     claim = request.GET.get("claim", "").strip()
@@ -1629,12 +1650,7 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
     allowed_ids = [
         policy.pk
         for policy in policies
-        if has_action_capability(
-            request.user,
-            CapabilityCode.TASKS_MANAGE,
-            "update",
-            unit_id=str(policy.unit_id) if policy.unit_id else "",
-        )
+        if can_configure_pools(request.user, str(policy.unit_id) if policy.unit_id else "")
     ]
     policies = policies.filter(pk__in=allowed_ids)
     if query:
@@ -1660,10 +1676,17 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
 
 
 def _unconfigured_pools(user) -> list[dict]:
-    """Open unassigned module tasks, by unit and requirement, that no pool policy covers yet."""
-    configured = set(
-        TaskPoolPolicy.objects.values_list("unit_id", "required_role_id", "required_capability_id")
-    )
+    """Open unassigned module tasks, by unit and requirement, whose pool no policy has opened yet."""
+    policies = {
+        (unit, role, capability): (pk, open_)
+        for pk, unit, role, capability, open_ in TaskPoolPolicy.objects.values_list(
+            "pk", "unit_id", "required_role_id", "required_capability_id", "self_claim_enabled"
+        )
+    }
+
+    def pool_key(group):
+        return group["unit_id"], group["required_role_id"], group["required_capability_id"]
+
     groups = (
         Task.objects.filter(source_managed=True, origin=TaskOrigin.MODULE, assignee__isnull=True)
         .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
@@ -1672,32 +1695,32 @@ def _unconfigured_pools(user) -> list[dict]:
         .annotate(total=Count("pk"))
         .order_by("required_capability_id", "required_role_id", "unit__code")
     )
+    # A policy that keeps self-claim off leaves the pool closed: its row stays, to be edited.
     groups = [
         group
         for group in groups
-        if (group["unit_id"], group["required_role_id"], group["required_capability_id"]) not in configured
-        and has_action_capability(
-            user, CapabilityCode.TASKS_MANAGE, "update", unit_id=str(group["unit_id"] or "")
-        )
+        if not policies.get(pool_key(group), (None, False))[1]
+        and can_configure_pools(user, str(group["unit_id"] or ""))
     ]
     roles = AccessRole.objects.in_bulk({group["required_role_id"] for group in groups} - {None})
     capabilities = Capability.objects.in_bulk({group["required_capability_id"] for group in groups} - {None})
     pools = []
     for group in groups:
         prefill = {"unit": group["unit_id"] or ""}
-        if group["required_role_id"]:
-            role = roles[group["required_role_id"]]
-            requirement, prefill["required_role"] = role.display_name, role.pk
+        role = roles.get(group["required_role_id"])
+        capability = capabilities.get(group["required_capability_id"])
+        if role:
+            prefill["required_role"] = role.pk
         else:
-            capability = capabilities[group["required_capability_id"]]
-            requirement = f"{capability.display_name} ({capability.code})"
             prefill["required_capability"] = capability.pk
+        policy = policies.get(pool_key(group))
         pools.append(
             {
-                "requirement": requirement,
+                "requirement": _requirement_label(role, capability),
                 "unit": group["unit__code"],
                 "total": group["total"],
                 "create_url": f"{reverse('management:pool-policy-create')}?{urlencode(prefill)}",
+                "edit_url": reverse("management:pool-policy-edit", args=[policy[0]]) if policy else "",
             }
         )
     return pools
@@ -1706,16 +1729,11 @@ def _unconfigured_pools(user) -> list[dict]:
 @login_required
 def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
     policy = get_object_or_404(TaskPoolPolicy, pk=pk) if pk else None
-    if policy is not None and not has_action_capability(
-        request.user,
-        CapabilityCode.TASKS_MANAGE,
-        "update",
-        unit_id=str(policy.unit_id) if policy.unit_id else "",
+    if not can_configure_pools(
+        request.user, (str(policy.unit_id) if policy.unit_id else "") if policy else None
     ):
         raise PermissionDenied
-    if policy is None and not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
-        raise PermissionDenied
-    # The waiting-pools notice links here with the unit and requirement to cover.
+    # The waiting-pools notice links here with the unit and requirement to cover: it exists to open the pool.
     initial = (
         {}
         if policy
@@ -1725,6 +1743,8 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
             if request.GET.get(field)
         }
     )
+    if initial:
+        initial["self_claim_enabled"] = True
     form = TaskPoolPolicyForm(request.POST or None, instance=policy, actor=request.user, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:

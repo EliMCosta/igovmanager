@@ -56368,3 +56368,22 @@ msgstr "Solução detalhada a partir do plano estratégico"
 
 msgid "Submitting the plan sends the draft to this committee for appraisal."
 msgstr "Ao submeter o plano, a minuta é enviada a este comitê para apreciação."
+
+msgid "Decide which task pools people may take tasks from by themselves."
+msgstr "Defina de quais filas as pessoas podem assumir tarefas por conta própria."
+
+#, python-format
+msgid "%(count)s task is waiting in a pool without a self-claim policy (%(pools)s). Decisions you can take are in the lists above; for other tasks, ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pool."
+msgid_plural "%(count)s tasks are waiting in pools without a self-claim policy (%(pools)s). Decisions you can take are in the lists above; for other tasks, ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pools."
+msgstr[0] "%(count)s tarefa aguarda em uma fila sem política de autoatribuição (%(pools)s). As decisões que você pode tomar estão nas listas acima; para as demais tarefas, peça a um gestor de tarefas da unidade ou a um administrador (Configurações → Políticas de filas de tarefas) que habilite a fila."
+msgstr[1] "%(count)s tarefas aguardam em filas sem política de autoatribuição (%(pools)s). As decisões que você pode tomar estão nas listas acima; para as demais tarefas, peça a um gestor de tarefas da unidade ou a um administrador (Configurações → Políticas de filas de tarefas) que habilite as filas."
+
+#, python-format
+msgid "%(count)s task is waiting in a pool without a self-claim policy (%(pools)s). Ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pool."
+msgid_plural "%(count)s tasks are waiting in pools without a self-claim policy (%(pools)s). Ask a task manager of the unit or an administrator (Settings → Task pool policies) to enable the pools."
+msgstr[0] "%(count)s tarefa aguarda em uma fila sem política de autoatribuição (%(pools)s). Peça a um gestor de tarefas da unidade ou a um administrador (Configurações → Políticas de filas de tarefas) que habilite a fila."
+msgstr[1] "%(count)s tarefas aguardam em filas sem política de autoatribuição (%(pools)s). Peça a um gestor de tarefas da unidade ou a um administrador (Configurações → Políticas de filas de tarefas) que habilite as filas."
+
+#, python-format
+msgid "You meet this requirement, but no task pool policy allows taking on tasks in the pool %(pool)s. A task manager of the unit can assign this task or enable the pool, and so can an administrator under Settings → Task pool policies."
+msgstr "Você atende a este requisito, mas nenhuma política de fila permite assumir tarefas na fila %(pool)s. Um gestor de tarefas da unidade pode atribuir esta tarefa ou habilitar a fila, e um administrador também pode, em Configurações → Políticas de filas de tarefas."

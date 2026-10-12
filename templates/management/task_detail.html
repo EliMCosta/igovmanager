@@ -116,7 +116,7 @@
           <dt>{% translate "Assignment requirement" %}</dt>
           <dd>
             {% if task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Direct assignment" %}{% endif %}{% if pool_closed %}
-            <p class="ui-help">{% translate "You meet this requirement, but no task pool policy allows taking on tasks in this scope. Ask a task manager to assign it or to enable a policy in Task pool policies." %}</p>
+            <p class="ui-help">{% blocktranslate with pool=pool_label %}You meet this requirement, but no task pool policy allows taking on tasks in the pool {{ pool }}. A task manager of the unit can assign this task or enable the pool, and so can an administrator under Settings → Task pool policies.{% endblocktranslate %}</p>
             {% endif %}
           </dd>
         </div>

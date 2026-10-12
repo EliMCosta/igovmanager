@@ -44,7 +44,7 @@ A fresh installation has no users. After `bootstrap.sh`, create the first admini
 
 Until these first steps are done, the Settings page lists them under Getting started for the people who can do them: the organization profile (name, currency and time zone), units, modules, role assignments, and the optional directory sign-in.
 
-Tasks created without an assignee (reconciliation pools, GRC decisions, failed jobs) can be claimed only after an administrator of tasks configures a pool policy for the unit and role or permission under Tasks → Pool policies; that page lists the module tasks still waiting for a policy, each with a link that prefills it. `ADMIN` manages access configuration only and holds no business capability; through the integration settings it follows the integration jobs (not the rest) in the processing queue.
+Tasks created without an assignee (reconciliation pools, GRC decisions, failed jobs) can be claimed only after a task manager of the unit, or an administrator under Settings → Task pool policies, configures a pool policy for the unit and role or permission; that page (also at Tasks → Pool policies) lists the module tasks still waiting for a policy, each with a link that prefills it with self-claim enabled, and keeps a pool listed while its policy leaves self-claim off. `ADMIN` manages access configuration and the task pool policies (the `settings.flows.manage` permission) and holds no other business capability; through the integration settings it follows the integration jobs (not the rest) in the processing queue.
 
 ## Production ingress and proxy trust
 

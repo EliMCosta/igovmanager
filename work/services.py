@@ -53,6 +53,7 @@ from .models import (
 from .permissions import (
     can_be_assigned,
     can_claim_task,
+    can_configure_pools,
     can_execute_task,
     can_log_time,
     can_manage_project,
@@ -1808,12 +1809,7 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
 def configure_pool_policy(
     *, actor, unit=None, required_role=None, required_capability=None, self_claim_enabled=False
 ) -> TaskPoolPolicy:
-    if not has_action_capability(
-        actor,
-        CapabilityCode.TASKS_MANAGE,
-        "update",
-        unit_id=_scope_value(getattr(unit, "pk", unit)),
-    ):
+    if not can_configure_pools(actor, _scope_value(getattr(unit, "pk", unit))):
         raise PermissionDenied(gettext("You cannot configure task pools in this scope."))
     lookup = {"unit": unit}
     if required_role:

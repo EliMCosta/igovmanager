@@ -21,6 +21,7 @@ from work.project_models import TaskFieldType
 from .catalog_forms import CatalogLinksField, configure_catalog_field
 from .models import WIP_STATUSES, Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy, TaskStatus
 from .permissions import (
+    can_configure_pools,
     project_objective_queryset,
     project_queryset_for_user,
     task_assignee_queryset,
@@ -848,9 +849,10 @@ class TaskPoolPolicyForm(StyledModelForm):
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
-        # Policies are configured with update rights in the unit (configure_pool_policy).
+        # Policies are configured with update rights in the unit or by the settings permission
+        # (configure_pool_policy), which reaches every unit.
         capabilities = action_capability_candidates(CapabilityCode.TASKS_MANAGE, "update")
-        if actor is not None and not globally_scoped(actor, capabilities):
+        if actor is not None and not (can_configure_pools(actor, "") or globally_scoped(actor, capabilities)):
             self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
                 pk__in=permitted_unit_ids(actor, capabilities)
             )

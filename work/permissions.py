@@ -231,6 +231,16 @@ def pool_eligible_user_ids(
     return eligible
 
 
+def can_configure_pools(user, unit_id=None) -> bool:
+    """Task managers configure the pools of their units; the Administrator does so through Settings.
+
+    ``unit_id`` None asks about any scope, "" about the global one (as ``has_action_capability``).
+    """
+    return has_action_capability(
+        user, CapabilityCode.TASKS_MANAGE, "update", unit_id=unit_id
+    ) or has_action_capability(user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update", unit_id="")
+
+
 def task_pool_policy(task: Task) -> TaskPoolPolicy | None:
     filters = {"unit_id": task.unit_id}
     if task.required_role_id:

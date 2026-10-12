@@ -476,3 +476,98 @@ def test_new_task_action_only_shows_to_people_who_can_create(client, user_factor
     manager = user_factory(role=Role.PROJECT_MANAGER)
     client.force_login(manager)
     assert reverse("management:task-create") in client.get(reverse("management:task-list")).content.decode()
+
+
+def _module_pool_task(unit, role=None, capability=None):
+    from work.models import Task, TaskOrigin
+
+    return Task.objects.create(
+        title="Module work",
+        unit=unit,
+        required_role=role,
+        required_capability_id=capability,
+        origin=TaskOrigin.MODULE,
+        source_managed=True,
+        source_key=f"test:pool:{capability or role.pk}",
+    )
+
+
+def test_administrator_lists_and_edits_pool_policies(client, unit, other_unit, user_factory):
+    from core.models import AccessRole
+    from work.models import TaskPoolPolicy
+    from work.services import configure_pool_policy
+
+    manager = user_factory(role=Role.VIEWER)
+    grant_work_management(manager, unit=unit)
+    role = AccessRole.objects.get(code=Role.SERVICE_ARCHITECT)
+    policy = configure_pool_policy(actor=manager, unit=unit, required_role=role)
+    _module_pool_task(other_unit, capability="governance.planning.update")
+    # The Administrator holds configuration only: the settings permission opens the pools.
+    administrator = user_factory(role=Role.ADMIN)
+    client.force_login(administrator)
+    assert reverse("management:pool-policy-list") in client.get(reverse("management:settings-overview")).text
+    listing = client.get(reverse("management:pool-policy-list"))
+    assert listing.status_code == 200 and policy in listing.context["page"]
+    assert [pool["unit"] for pool in listing.context["unconfigured_pools"]] == [other_unit.code]
+    page = client.get(reverse("management:pool-policy-create"))
+    assert set(page.context["form"].fields["unit"].queryset) >= {unit, other_unit}
+    edit = reverse("management:pool-policy-edit", args=[policy.pk])
+    assert client.get(edit).status_code == 200
+    assert client.post(edit, {"self_claim_enabled": "on"}).status_code == 302
+    policy.refresh_from_db()
+    assert policy.self_claim_enabled and policy.configured_by == administrator
+    created = client.post(
+        reverse("management:pool-policy-create"),
+        {"unit": other_unit.pk, "required_role": role.pk, "self_claim_enabled": "on"},
+    )
+    assert created.status_code == 302 and TaskPoolPolicy.objects.filter(unit=other_unit).exists()
+    # Neither a reader nor an unrelated task holder gets in.
+    client.force_login(user_factory(role=Role.VIEWER))
+    assert client.get(reverse("management:pool-policy-list")).status_code == 403
+    assert client.get(edit).status_code == 403
+
+
+def test_pool_policy_shortcut_prechecks_self_claim_and_the_row_waits_while_closed(client, unit, user_factory):
+    from core.models import AccessRole
+    from work.models import TaskPoolPolicy
+
+    manager = user_factory(role=Role.VIEWER)
+    grant_work_management(manager, unit=unit)
+    role = AccessRole.objects.get(code=Role.SERVICE_ARCHITECT)
+    _module_pool_task(unit, role=role)
+    client.force_login(manager)
+    listing = reverse("management:pool-policy-list")
+    [pool] = client.get(listing).context["unconfigured_pools"]
+    shortcut = client.get(pool["create_url"])
+    assert shortcut.context["form"]["self_claim_enabled"].value() is True
+    assert "checked" in str(shortcut.context["form"]["self_claim_enabled"])
+    # The manager's plain "new policy" form stays closed by default.
+    plain = client.get(reverse("management:pool-policy-create"))
+    assert not plain.context["form"]["self_claim_enabled"].value()
+    # A policy that leaves the pool closed does not settle it: the row stays, now editing that policy.
+    client.post(pool["create_url"], {"unit": unit.pk, "required_role": role.pk})
+    assert not TaskPoolPolicy.objects.get(unit=unit, required_role=role).self_claim_enabled
+    [waiting] = client.get(listing).context["unconfigured_pools"]
+    policy = TaskPoolPolicy.objects.get(unit=unit, required_role=role)
+    assert waiting["edit_url"] == reverse("management:pool-policy-edit", args=[policy.pk])
+    client.post(waiting["edit_url"], {"self_claim_enabled": "on"})
+    assert not client.get(listing).context["unconfigured_pools"]
+
+
+def test_closed_pool_messages_name_the_pool_and_who_configures_it(client, unit, user_factory):
+    from core.models import AccessRole
+
+    admin = user_factory(role=Role.ADMIN)
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(architect, unit=unit)
+    role = architect.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
+    task = create_task(actor=admin, title="Pool review", unit=unit, required_role=role)
+    client.force_login(architect)
+    label = f"{unit.code} · {AccessRole.objects.get(code=Role.SERVICE_ARCHITECT).display_name}"
+    listing = " ".join(client.get(reverse("management:task-list"), {"tab": "pools"}).content.decode().split())
+    assert f"({label})" in listing
+    assert "a task manager of the unit or an administrator (Settings → Task pool policies)" in listing
+    detail = " ".join(client.get(reverse("management:task-detail", args=[task.pk])).content.decode().split())
+    assert f"in the pool {label}" in detail
+    assert "an administrator under Settings → Task pool policies" in detail
