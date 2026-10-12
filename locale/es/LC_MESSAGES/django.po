@@ -56715,3 +56715,6 @@ msgstr "Ningún cambio en los campos públicos desde la devolución."
 
 msgid "Payload when returned"
 msgstr "Carga en la devolución"
+
+msgid "A verified improvement needs no demand."
+msgstr "Una mejora verificada no necesita una demanda."

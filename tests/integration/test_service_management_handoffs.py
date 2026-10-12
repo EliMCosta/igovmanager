@@ -357,3 +357,107 @@ def test_release_approval_task_follows_the_owner_and_closes_on_cancel(
     with django_capture_on_commit_callbacks(execute=True):
         cancel_release(actor=s["reviewer"], release=release, notes="Dropped")
     assert not synced(release).exclude(status__in=TERMINAL_TASK_STATUSES).exists()
+
+
+@pytest.mark.locale("en")
+def test_improvement_owner_picker_offers_people_who_execute_tasks_in_the_unit(
+    client, release_setup, unit, other_unit, user_factory
+):
+    from core.models import Role, UserIdentity
+
+    s = release_setup
+    executor = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    reader, auditor = user_factory(role=Role.VIEWER, unit=unit), user_factory(role=Role.AUDITOR, unit=unit)
+    bot = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    UserIdentity.objects.filter(user=bot).update(technical_account=True)
+    elsewhere = user_factory(role=Role.PROJECT_MANAGER, unit=other_unit)
+    client.force_login(s["actor"])
+    offered = set(
+        client.get(reverse("management:service-management-create", args=["improvements"]))
+        .context["form"]
+        .fields["owner"]
+        .queryset
+    )
+    assert {s["actor"], executor} <= offered
+    assert not {reader, auditor, bot, elsewhere} & offered
+    # Whoever owns an existing improvement stays selectable.
+    item = ServiceImprovement.objects.create(
+        title="Kept owner",
+        owner=reader,
+        unit=unit,
+        source_key="kept-owner",
+        expected_result="Stable service",
+        due_date=timezone.localdate(),
+    )
+    edit = client.get(reverse("management:service-management-edit", args=["improvements", item.pk]))
+    assert reader in edit.context["form"].fields["owner"].queryset
+
+
+@pytest.mark.locale("en")
+def test_improvement_task_inherits_the_priority(release_setup, unit):
+    s = release_setup
+    item = ServiceImprovement.objects.create(
+        title="Urgent fix",
+        owner=s["actor"],
+        unit=unit,
+        source_key="priority",
+        expected_result="Stable service",
+        priority="HIGH",
+        due_date=timezone.localdate() + timedelta(days=30),
+    )
+    # The task made on request and the one the owner finds among their responsibilities both carry it.
+    assert services.create_improvement_task(actor=s["actor"], record=item).task.priority == "HIGH"
+    from work.reconciliation import reconcile_responsibilities
+
+    reconcile_responsibilities({s["actor"].pk})
+    assert synced(item).get().priority == "HIGH"
+
+
+@pytest.mark.locale("en")
+def test_exercise_picker_names_the_exercise_type_and_demand_stops_after_an_effective_verification(
+    client, release_setup, unit, django_capture_on_commit_callbacks
+):
+    from governance.models import ContinuityExercise, ContinuityPlan, ReferenceValueKind
+    from tests.support.governance_oversight import reference
+
+    s = release_setup
+    plan = ContinuityPlan.objects.create(
+        code="PC-PICK",
+        title="Portal continuity",
+        service=s["service"].service,
+        unit=unit,
+        owner=s["actor"],
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Critical interruption.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    for kind in ("TECHNICAL", "TABLETOP"):
+        ContinuityExercise.objects.create(
+            plan=plan,
+            exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, kind),
+            scheduled_for=timezone.localdate(),
+            led_by=s["actor"],
+        )
+    client.force_login(s["actor"])
+    form = client.get(reverse("management:service-management-create", args=["improvements"])).context["form"]
+    labels = [label for _, label in form.fields["continuity_exercise"].choices if _]
+    assert len(labels) == len(set(labels)) == 2
+    assert all(label.startswith("PC-PICK — ") and " · " in label for label in labels)
+    item = ServiceImprovement.objects.create(
+        title="Verified fix",
+        owner=s["actor"],
+        unit=unit,
+        source_key="verified",
+        expected_result="Stable service",
+        due_date=timezone.localdate(),
+    )
+    url = reverse("management:service-management-detail", args=["improvements", item.pk])
+    refer = reverse("management:planning-value-refer", args=["improvement", item.pk])
+    assert refer in client.get(url).content.decode()
+    services.start_treatment(actor=s["actor"], record=item)
+    services.record_improvement_action(actor=s["actor"], record=item, notes="Fixed")
+    with django_capture_on_commit_callbacks(execute=True):
+        services.verify_record(actor=s["reviewer"], record=item, notes="Works", effective=True)
+    assert refer not in client.get(url).content.decode()

@@ -589,6 +589,8 @@ def can_refer(actor, source, field):
         return True
     if m.PlanningDemand.objects.filter(**{field: source}).exists():
         return False
+    if field == "source_improvement" and source.effective is True:
+        return False  # a verified improvement has nothing left to ask planning for
     return any(
         has_action_capability(actor, capability, "create", unit_id=str(source.unit_id))
         for capability in (CapabilityCode.PLANNING_MANAGE, CapabilityCode.PLANNING_CONTRIBUTE)
@@ -631,6 +633,8 @@ def refer_source(actor, kind, pk):
     existing = visible_demands(actor).filter(**{field: source}).exclude(**closed).first()
     if existing:
         return existing
+    if kind == "improvement" and source.effective is True:
+        raise ValidationError(_("A verified improvement needs no demand."))
     if m.PlanningDemand.objects.filter(**{field: source}).exclude(**closed).exists():
         raise PermissionDenied(
             _("This source already has a demand you cannot see. Ask the planning managers of %(unit)s.")

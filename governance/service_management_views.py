@@ -226,8 +226,30 @@ def edit(request, kind, pk=None):
                 current = current if isinstance(current, (list, tuple)) else [current]
                 field.queryset = people(field.queryset, [getattr(user, "pk", user) for user in current])
                 field.label_from_instance = picker_label
+            elif field.queryset.model._meta.label_lower == "governance.continuityexercise":
+                # Two exercises of a plan can fall on the same day: the type tells them apart.
+                field.queryset = field.queryset.select_related("plan", "exercise_type")
+                field.label_from_instance = lambda exercise: (
+                    f"{exercise} · {exercise.exercise_type.display_label}"
+                )
     # The unit owns the record, so offer only units where the action is allowed.
     _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
+    if kind == "improvements" and "owner" in form.fields:
+        from work.forms import selected_pk
+        from work.permissions import eligible_users
+
+        # The owner treats the improvement as a task: offer who can execute tasks in the unit (every
+        # unit the form allows until one is picked) and keep the current owner of an existing record.
+        units = form.fields["unit"].queryset
+        chosen = obj.unit_id if obj else form.data.get("unit") if form.is_bound else form.initial.get("unit")
+        if chosen := selected_pk(units, chosen):
+            units = units.filter(pk=chosen)
+        form.fields["owner"].queryset = eligible_users(
+            units,
+            capability=CapabilityCode.TASKS_MANAGE,
+            action="execute",
+            include=[obj.owner_id] if obj else [],
+        )
     # Prefill only records the user may pick here, or the form would refuse its own defaults.
     for name, value in initial.items():
         queryset = getattr(form.fields[name], "queryset", None)

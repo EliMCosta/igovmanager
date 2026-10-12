@@ -1464,7 +1464,8 @@ def _workflow_task_candidates(
             else gettext_lazy("Start treatment"),
             url=reverse("management:service-management-detail", args=["improvements", item.pk]),
             group="execute",
-            urgency=0 if item.due_date < timezone.localdate() else 2,
+            # Overdue first; a high-priority improvement stays above the ordinary ones.
+            urgency=0 if item.due_date < timezone.localdate() else 1 if item.priority == "HIGH" else 2,
             due_date=item.due_date,
         )
         # The owner treats their improvement even without reading service management.

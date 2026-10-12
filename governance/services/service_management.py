@@ -860,6 +860,7 @@ def create_improvement_task(*, actor, record):
             project=record.project,
             unit=record.unit,
             description=record.expected_result,
+            priority=record.priority,
             due_date=record.due_date,
         )
         record.save()
