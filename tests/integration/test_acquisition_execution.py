@@ -757,3 +757,102 @@ def test_execution_history_names_its_author(actor, manager, item, instrument, cl
     ).content.decode()
     assert 'data-label="Author">Elena Contracts</td>' in page
     assert f'data-label="Author">{actor.username}</td>' not in page
+
+
+def test_receipt_waits_for_the_contract_ceiling_and_names_who_declares_it(
+    client, actor, reviewer, manager, item, instrument
+):
+    RoleAssignment.objects.filter(user=actor).delete()
+    bounds = {"unit": "unit", "minimum_state": "NONE", "maximum_state": "NONE", "amount_state": "NONE"}
+    service.supply_terms(manager, item, command(instrument=instrument, **bounds))
+    detail = reverse("management:acquisition-item-detail", args=[item.pk])
+    ceiling = reverse("management:acquisition-execution-command", args=[item.pk, "contract-ceiling"])
+    receive = reverse("management:acquisition-execution-command", args=[item.pk, "consumptions"])
+    client.force_login(reviewer)
+    page = client.get(detail).content.decode()
+    assert "Pending before receipt: declare the contract ceiling — marco.manager" in page
+    assert ceiling not in page and receive not in page and "disabled" in page
+    client.force_login(manager)
+    page = client.get(detail).content.decode()
+    assert re.search(rf'<a href="{ceiling}[^"]*">Pending before receipt: declare the contract ceiling', page)
+    service.contract_ceiling(manager, item, command(instrument=instrument, amount_state="NONE"))
+    client.force_login(reviewer)
+    page = client.get(detail).content.decode()
+    assert "Pending before receipt" not in page and receive in page
+
+
+def test_currency_is_prefilled_and_hidden_while_the_installation_uses_one(client, manager, item, instrument):
+    from core.models import GovernanceSettings
+
+    GovernanceSettings.objects.update(currency="BRL")
+    url = reverse("management:acquisition-execution-command", args=[item.pk, "contract-ceiling"])
+    client.force_login(manager)
+    form = client.get(url).context["form"]
+    assert form["currency"].is_hidden and form["currency"].value() == "BRL"
+    values = command(instrument=instrument.pk, amount_state="DEFINED", maximum_amount="1000.00")
+    response = client.post(url, {**values, "effective_on": DAY.isoformat()}, follow=True)
+    assert "Contract ceiling recorded." in response.content.decode()
+    assert item.contract.acquisition_ceilings.get().currency == "BRL"
+    AcquisitionItem.objects.filter(pk=item.pk).update(currency="USD")
+    form = client.get(url).context["form"]
+    assert not form["currency"].is_hidden and form["currency"].label == "Currency"
+
+
+def test_a_receipt_asks_the_contract_manager_to_accept_it(reviewer, manager, item, instrument):
+    from core.models import Notification, NotificationSeverity
+    from governance.models import ContractAssignment
+    from work.models import Task, TaskStatus
+
+    ContractAssignment.objects.create(contract=item.contract, role="MANAGER", name="Marco", user=manager)
+    formalize(manager, item, instrument)
+
+    def task(entry):
+        return Task.objects.get(source_snapshot__responsibility_key=f"contratos:{entry.pk}:accept")
+
+    first = receipt(reviewer, item)
+    opened = task(first)
+    assert opened.assignee == manager and opened.status not in (TaskStatus.DONE, TaskStatus.CANCELLED)
+    assert str(opened.title) == f"Accept receipt · {item.original_item.code} · {item.contract.display_number}"
+    notice = Notification.objects.get(recipient=manager, dedup_key__startswith="contract-receipt:")
+    assert notice.severity == NotificationSeverity.ACTION and notice.read_at is None
+    service.accept(manager, item, first, command(evidence="Acceptance term"))
+    assert task(first).status == TaskStatus.DONE
+    notice.refresh_from_db()
+    assert notice.read_at is not None
+    second = receipt(reviewer, item)
+    assert task(second).status not in (TaskStatus.DONE, TaskStatus.CANCELLED)
+    service.reverse(manager, item, second, command())
+    assert task(second).status == TaskStatus.DONE
+
+
+def test_acceptance_form_shows_the_receipt_and_commands_confirm(client, reviewer, manager, item, instrument):
+    formalize(manager, item, instrument)
+    entry = receipt(reviewer, item, amount=None)
+    url = reverse("management:acquisition-execution-command", args=[item.pk, "acceptances"])
+    client.force_login(manager)
+    page = client.get(f"{url}?receipt={entry.pk}")
+    html = page.content.decode()
+    assert "Provisional receipt of 01/10/2026 by rita.reviewer: 2 unit. Evidence: Acceptance 123." in html
+    assert page.context["form"]["effective_on"].label == "Acceptance date"
+    response = client.post(
+        f"{url}?receipt={entry.pk}",
+        {**command(evidence="Term"), "effective_on": DAY.isoformat()},
+        follow=True,
+    )
+    assert "Acceptance recorded." in response.content.decode()
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_the_acceptance_task_opens_and_closes_in_the_canonical_lock_order(
+    reviewer, manager, item, instrument
+):
+    from governance.models import ContractAssignment
+    from work.models import Task, TaskStatus
+
+    ContractAssignment.objects.create(contract=item.contract, role="MANAGER", name="Marco", user=manager)
+    formalize(manager, item, instrument)
+    entry = receipt(reviewer, item)
+    service.accept(manager, item, entry, command(evidence="Acceptance term"))
+    task = Task.objects.get(source_snapshot__responsibility_key=f"contratos:{entry.pk}:accept")
+    assert task.assignee == manager and task.status == TaskStatus.DONE

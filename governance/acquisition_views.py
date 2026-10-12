@@ -15,7 +15,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from core.forms import person_label
+from core.issues import Issue
 from core.list_filters import PAGE_SIZE
+from core.localization import format_date, format_money, format_number
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
 from governance.acquisition_forms import (
@@ -66,8 +69,12 @@ def catalog_view(fn):
     return wrapped
 
 
-def _form(request, form, title, cancel):
-    return render(request, "management/form.html", {"form": form, "title": title, "cancel_url": cancel})
+def _form(request, form, title, cancel, description=""):
+    return render(
+        request,
+        "management/form.html",
+        {"form": form, "title": title, "cancel_url": cancel, "description": description},
+    )
 
 
 def _permissions(request):
@@ -546,6 +553,46 @@ def resolve(request, pk):
     )
 
 
+def _item_pending(request, item, who_acts, commands, allowed):
+    """What the contract item waits for, and from whom; linked for whoever can do it."""
+    if not item.contract_id:
+        return []
+
+    def names(users):
+        return ", ".join(person_label(user) for user in users) or _("No one yet")
+
+    def command_url(path):
+        return reverse("management:acquisition-execution-command", args=[item.pk, path])
+
+    (_terms, managers), _receivers, (_acceptance, acceptors) = who_acts
+    pending = [
+        Issue(
+            _("Pending before receipt: {value0} — {value1}").format(value0=text, value1=names(managers)),
+            url=command_url(path) if path in commands else None,
+            section="receipt",
+        )
+        for path, text in execution.receipt_blockers(item)
+    ]
+    waiting = item.consumptions.filter(
+        reversal_of__isnull=True, reversal__isnull=True, acceptance__isnull=True
+    ).order_by("effective_on", "created_at")
+    for receipt in waiting[:10]:
+        pending.append(
+            Issue(
+                _("Awaiting acceptance: receipt of {value0} · {value1} {value2} — {value3}").format(
+                    value0=format_date(receipt.effective_on),
+                    value1=format_number(receipt.quantity),
+                    value2=receipt.unit,
+                    value3=names(acceptors),
+                ),
+                url=f"{command_url('acceptances')}?receipt={receipt.pk}"
+                if "accept" in allowed and receipt.created_by_id != request.user.pk
+                else None,
+            )
+        )
+    return pending
+
+
 @catalog_view
 def item_detail(request, pk):
     item = get_object_or_404(service.scoped_items(request.user), pk=pk)
@@ -574,6 +621,13 @@ def item_detail(request, pk):
                 allowed.add(capability)
             except (PermissionDenied, ValidationError):
                 pass
+    who_acts = execution.contract_actors(item) if item.contract_id else []
+    pending = _item_pending(request, item, who_acts, {path for path, _label in actions}, allowed)
+    # A receipt that the ledger would refuse is not offered: the pending block says what it waits for.
+    blockers = [issue for issue in pending if issue.section == "receipt"]
+    actions = [
+        (path, label, blockers[0] if path == "consumptions" and blockers else "") for path, label in actions
+    ]
     history = request.GET.get("history", "consumptions")
     sources = {
         "consumptions": item.consumptions.select_related("acceptance"),
@@ -630,7 +684,8 @@ def item_detail(request, pk):
             if item.contract_id
             else None,
             "commands": actions,
-            "who_acts": execution.contract_actors(item) if item.contract_id else [],
+            "pending": pending,
+            "who_acts": who_acts,
             "can_reverse": "reverse" in allowed,
             "can_accept": "accept" in allowed,
             "history": history,
@@ -696,6 +751,7 @@ def execution_command(request, pk, operation):
         if request.method == "POST" and form.is_valid():
             try:
                 execution.reverse(request.user, item, original, form.cleaned_data)
+                messages.success(request, _("Reversal recorded."))
                 return redirect(cancel)
             except ValidationError as exc:
                 form.add_error(None, exc)
@@ -710,19 +766,40 @@ def execution_command(request, pk, operation):
         if request.method == "POST" and form.is_valid():
             try:
                 execution.accept(request.user, item, receipt, form.cleaned_data)
+                messages.success(request, _("Acceptance recorded."))
                 return redirect(cancel + "?history=acceptances")
             except ValidationError as exc:
                 form.add_error(None, exc)
-        return _form(request, form, _("Record definitive acceptance"), cancel)
+        # The acceptance covers this whole receipt: say which one it is.
+        received = _(
+            "Provisional receipt of {value0} by {value1}: {value2} {value3}{value4}. Evidence: {value5}."
+        ).format(
+            value0=format_date(receipt.effective_on),
+            value1=person_label(receipt.created_by),
+            value2=format_number(receipt.quantity),
+            value3=receipt.unit,
+            value4=f" · {format_money(receipt.amount, receipt.currency)}"
+            if receipt.amount is not None
+            else "",
+            value5=receipt.evidence,
+        )
+        return _form(request, form, _("Record definitive acceptance"), cancel, description=received)
     if operation not in configs or (operation != "operations" and not item.contract_id):
         raise Http404
     form_type, instance, command, capability, title = configs[operation]
+    done = {
+        "supply-terms": _("Supply conditions recorded."),
+        "operations": _("Operational event recorded."),
+        "consumptions": _("Receipt recorded."),
+        "contract-ceiling": _("Contract ceiling recorded."),
+    }[operation]
     with transaction.atomic():
         execution.authorize(request.user, item, capability)
     form = form_type(request.POST or None, instance=instance)
     if request.method == "POST" and form.is_valid():
         try:
             command(request.user, item, form.cleaned_data)
+            messages.success(request, done)
             return redirect(cancel)
         except ValidationError as exc:
             form.add_error(None, exc)

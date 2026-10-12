@@ -39,6 +39,8 @@ RESPONSIBILITY_SOURCE_MODELS = {
     "governance.contractassignment",
     "governance.contractobligation",
     "governance.contractperformancereview",
+    "governance.acquisitionconsumption",
+    "governance.acquisitionacceptance",
     "governance.itprocess",
     "governance.continuityplan",
     "governance.continuityexercise",
@@ -168,6 +170,12 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
                     people_only=False,
                 ).values_list("pk", flat=True)
             )
+        if label in {"governance.acquisitionconsumption", "governance.acquisitionacceptance"}:
+            # The contract's managers accept a receipt: open their task on it, close it on acceptance or reversal.
+            from governance.services.acquisition_execution import acceptance_managers
+
+            receipt = instance.receipt if label == "governance.acquisitionacceptance" else instance
+            user_ids.update(user.pk for user in acceptance_managers(receipt.item.contract))
         if label == "governance.releasestage":
             # Without a named acceptance owner, the release owner accepts the deployed stage.
             user_ids.add(instance.release.owner_id)

@@ -1,8 +1,10 @@
 import uuid
 
 from django import forms
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core.localization import organization_settings
 from governance.acquisition_models import (
     BOUND_FIELDS,
     QUALIFICATION_FIELDS,
@@ -16,6 +18,7 @@ from governance.acquisition_models import (
     AcquisitionSupplyTerms,
 )
 from governance.forms import StyledModelForm
+from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
 
 
@@ -32,7 +35,45 @@ class AcquisitionModelForm(StyledModelForm):
         "quantity": _("Quantity"),
         "evidence": _("Evidence"),
         "effective_on": _("Effective date"),
+        "currency": _("Currency"),
     }
+    # The shared description speaks of the installation setting, not of this record's amounts.
+    field_descriptions = {"currency": ""}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "currency" not in self.fields:
+            return
+        default = self.default_currency()
+        if not self.initial.get("currency"):
+            self.initial["currency"] = default
+        if default and default == single_currency():
+            self.fields["currency"].widget = forms.HiddenInput()
+
+    def default_currency(self):
+        return organization_settings().currency
+
+    def clean(self):
+        values = super().clean()
+        # An amount is in the installation currency unless another one is typed.
+        if "currency" in self.fields and not values.get("currency"):
+            values["currency"] = self.default_currency()
+        return values
+
+
+def single_currency():
+    """The installation currency when no acquisition record uses another one; otherwise ''."""
+    currency = organization_settings().currency
+    others = (
+        model.objects.exclude(currency__in=["", currency]).exists()
+        for model in (
+            AcquisitionItem,
+            AcquisitionSupplyTerms,
+            AcquisitionContractCeiling,
+            AcquisitionConsumption,
+        )
+    )
+    return "" if not currency or any(others) else currency
 
 
 class CatalogForm(AcquisitionModelForm):
@@ -240,12 +281,22 @@ class OperationForm(ExecutionForm):
 
 
 class ConsumptionForm(ExecutionForm):
+    field_labels = {**ExecutionForm.field_labels, "effective_on": _("Receipt date")}
+
+    def default_currency(self):
+        # Receipts are checked against the limits in force, so they take their currency.
+        item, day = self.instance.item, timezone.localdate()
+        limits = (execution.at(item.supply_terms, day), execution.at(item.contract.acquisition_ceilings, day))
+        return next((row.currency for row in limits if row and row.currency), super().default_currency())
+
     class Meta:
         model = AcquisitionConsumption
         fields = ["quantity", "amount", "currency", "evidence", "effective_on", "reason", "request_key"]
 
 
 class AcceptanceForm(ExecutionForm):
+    field_labels = {**ExecutionForm.field_labels, "effective_on": _("Acceptance date")}
+
     class Meta:
         model = AcquisitionAcceptance
         fields = ["evidence", "effective_on", "reason", "request_key"]

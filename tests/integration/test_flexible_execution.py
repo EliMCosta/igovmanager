@@ -689,6 +689,7 @@ def _source_tasks_of_every_module(unit, assignee):
                 "governance.serviceagreement",
                 "governance.itemversion",
                 "governance.planningimprovement",
+                "governance.acquisitionitem",
             }
         ),
         *(("operation", label) for label in OPERATION_SOURCE_MODELS),

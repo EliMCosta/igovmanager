@@ -148,7 +148,8 @@ class ResponsibilitySourceAdapter:
             return
         model_label = task.source_snapshot.get("model_label", "").casefold()
         field = task.source_snapshot.get("assignment_field", "")
-        if (model_label, field) == ("governance.contract", "assignments"):
+        # Contract tasks (and the acceptance of a contract item's receipt) follow its designated people.
+        if field == "assignments" and model_label in {"governance.contract", "governance.acquisitionitem"}:
             raise ValidationError(
                 gettext(
                     "This task follows the contract's designated people: change the contract's manager or "

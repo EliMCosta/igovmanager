@@ -57025,3 +57025,57 @@ msgstr "Primer borrador de {value0}"
 
 msgid "Draft in progress"
 msgstr "Borrador en elaboración"
+
+msgid "complete the supply conditions"
+msgstr "completar las condiciones de suministro"
+
+msgid "declare the contract ceiling"
+msgstr "declarar el tope del contrato"
+
+#, python-brace-format
+msgid "Accept receipt · {value0} · {value1}"
+msgstr "Aceptar recepción · {value0} · {value1}"
+
+#, python-brace-format
+msgid "Provisional receipt of {value0} {value1} awaits your definitive acceptance."
+msgstr "La recepción provisional de {value0} {value1} espera su aceptación definitiva."
+
+#, python-brace-format
+msgid "Received {value0} {value1} on {value2}"
+msgstr "Recibidos {value0} {value1} el {value2}"
+
+#, python-brace-format
+msgid "Pending before receipt: {value0} — {value1}"
+msgstr "Pendiente antes de la recepción: {value0} — {value1}"
+
+#, python-brace-format
+msgid "Awaiting acceptance: receipt of {value0} · {value1} {value2} — {value3}"
+msgstr "Pendiente de aceptación: recepción del {value0} · {value1} {value2} — {value3}"
+
+msgid "Reversal recorded."
+msgstr "Reversión registrada."
+
+msgid "Acceptance recorded."
+msgstr "Aceptación registrada."
+
+#, python-brace-format
+msgid "Provisional receipt of {value0} by {value1}: {value2} {value3}{value4}. Evidence: {value5}."
+msgstr "Recepción provisional del {value0} por {value1}: {value2} {value3}{value4}. Evidencia: {value5}."
+
+msgid "Supply conditions recorded."
+msgstr "Condiciones de suministro registradas."
+
+msgid "Operational event recorded."
+msgstr "Evento operativo registrado."
+
+msgid "Receipt recorded."
+msgstr "Recepción registrada."
+
+msgid "Contract ceiling recorded."
+msgstr "Tope del contrato registrado."
+
+msgid "Receipt date"
+msgstr "Fecha de recepción"
+
+msgid "Acceptance date"
+msgstr "Fecha de aceptación"

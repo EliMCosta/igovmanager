@@ -105,13 +105,14 @@ def validate_money(value):
         ) from exc
 
 
-def format_money(value):
+def format_money(value, currency=None):
+    """An amount in ``currency`` (acquisition records keep their own), else the installation's."""
     if value in (None, ""):
         return "—"
     number = Decimal(str(value))
     return format_currency(
         number,
-        organization_settings().currency,
+        currency or organization_settings().currency,
         locale=(translation.get_language() or "en").replace("-", "_"),
     )
 

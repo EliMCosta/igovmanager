@@ -7,12 +7,16 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
+from django.urls import reverse as reverse_url
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
+from core.localization import localized_number
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
-from core.review import record_transition
+from core.review import notify, record_transition
 from governance.acquisition_models import (
     AcquisitionAcceptance,
     AcquisitionConsumption,
@@ -23,7 +27,7 @@ from governance.acquisition_models import (
     AcquisitionSupplyTerms,
     LimitState,
 )
-from governance.models import Contract
+from governance.models import Contract, ContractAssignment, ContractAssignmentRole
 from governance.services import acquisitions as catalog
 from governance.services.planning_access import ensure_need_contributor
 from work.permissions import eligible_users
@@ -86,6 +90,68 @@ def contract_actors(item):
         (_("Provisional receipt"), holders("consume", CapabilityCode.CONTRACTS_INSPECT, "create")),
         (_("Definitive acceptance"), holders("accept", *manage)),
     ]
+
+
+def receipt_blockers(item, day=None):
+    """What a receipt on this contract item still waits for; validate_ledger refuses it until then."""
+    day = day or timezone.localdate()
+    term = at(item.supply_terms, day)
+    ceiling = at(item.contract.acquisition_ceilings, day)
+    blockers = []
+    if not term or LimitState.UNKNOWN in (term.minimum_state, term.maximum_state, term.amount_state):
+        blockers.append(("supply-terms", _("complete the supply conditions")))
+    if not ceiling or ceiling.amount_state == LimitState.UNKNOWN:
+        blockers.append(("contract-ceiling", _("declare the contract ceiling")))
+    return blockers
+
+
+def can_accept(user, unit_id):
+    unit_id = str(unit_id)
+    return has_action_capability(user, CAPABILITIES["accept"], "approve", unit_id=unit_id) and (
+        has_action_capability(user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=unit_id)
+    )
+
+
+def acceptance_managers(contract):
+    """The contract's designated managers who may accept its receipts: the acceptance is theirs to record."""
+    assignments = contract.assignments.current().filter(
+        role=ContractAssignmentRole.MANAGER, user__is_active=True
+    )
+    return [row.user for row in assignments.select_related("user") if can_accept(row.user, contract.unit_id)]
+
+
+def receipts_to_accept(user, contracts):
+    """Standing receipts awaiting acceptance on the ``contracts`` the user manages and may accept."""
+    managed = contracts.filter(
+        assignments__in=ContractAssignment.objects.current().filter(
+            user=user, role=ContractAssignmentRole.MANAGER
+        )
+    )
+    receipts = (
+        AcquisitionConsumption.objects.filter(
+            item__contract__in=managed.values("pk"),
+            reversal_of__isnull=True,
+            reversal__isnull=True,
+            acceptance__isnull=True,
+        )
+        .exclude(created_by=user)
+        .select_related("item__contract__unit", "item__original_item")
+        .order_by("effective_on", "created_at")
+    )
+    allowed = {}
+    return [
+        row
+        for row in receipts
+        if allowed.setdefault(row.item.contract.unit_id, can_accept(user, row.item.contract.unit_id))
+    ]
+
+
+def acceptance_title(item):
+    return format_lazy(
+        gettext_lazy("Accept receipt · {value0} · {value1}"),
+        value0=item.original_item.code,
+        value1=item.contract.display_number,
+    )
 
 
 def at(queryset, day):
@@ -280,6 +346,21 @@ def consume(actor, item, values):
     save_record(receipt)
     validate_ledger(contract)
     record_transition(receipt, actor, "ACQUISITION_RECEIPT")
+    # Their acceptance task opens with the receipt (responsibilities.py); this tells them at once.
+    for manager in acceptance_managers(contract):
+        notify(
+            manager,
+            key=f"contract-receipt:{receipt.pk}:{manager.pk}",
+            title=acceptance_title(item),
+            message=format_lazy(
+                gettext_lazy("Provisional receipt of {value0} {value1} awaits your definitive acceptance."),
+                value0=localized_number(receipt.quantity),
+                value1=receipt.unit,
+            ),
+            link=reverse_url("management:acquisition-item-detail", args=[item.pk]),
+            actor=actor,
+            about=item,
+        )
     return receipt
 
 

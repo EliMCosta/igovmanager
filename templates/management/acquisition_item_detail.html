@@ -10,6 +10,10 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ list_url }}{% endscope_link %}">{% translate 'Back to items' %}</a>
   </div>
 </header>
+{% if pending %}<div class="ui-alert ui-alert-info mb-4" role="status" id="item-pending">
+  <strong>{% translate "Pending items" %}</strong>
+  <ul class="mb-0">{% for issue in pending %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}</ul>
+</div>{% endif %}
 <section class="panel mb-4">
   <h2>{% translate 'Classification and provenance' %}</h2>
   <p>{% translate 'Original classification' %}: {{ item.original_item }}</p>
@@ -18,7 +22,7 @@
   <p>{{ item.need|default:'' }} {{ item.action|default:'' }} {{ item.contract|default:'' }}{% if item.lot %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' item.lot.pk %}{% endscope_link %}">{{ item.lot.procurement }} · {{ item.lot }}</a>{% endif %}
   </p>
   {% for row in sources %}
-  <p>{% translate 'Consolidated planned item' %}: <a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code }} — {{ row.source.action }}</a> · {{ row.quantity|floatformat:'-6' }} {{ item.unit }}</p>
+  <p>{% translate 'Consolidated planned item' %}: <a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code }} — {{ row.source.action }}</a> · {{ row.quantity|localized_number }} {{ item.unit }}</p>
   {% endfor %}{% for source in provenance %}
   <details>
     <summary>{% translate 'Source acquisition' %}: {{ source.original_item.code }} — {{ source.description }}</summary>
@@ -48,23 +52,23 @@
   {% include 'management/_acquisition_bounds.html' with bounds=term %}{% else %}
   <p>{% translate 'Supply conditions have not been formalized.' %}</p>
   {% endif %}
-  <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }} {{ ceiling.maximum_amount|default_if_none:'' }} {{ ceiling.currency }}{% else %}{% translate 'Not provided' %}{% endif %}
+  <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }}{% if ceiling.maximum_amount != None %} {{ ceiling.maximum_amount|money_in:ceiling.currency }}{% endif %}{% else %}{% translate 'Not provided' %}{% endif %}
   </p>
-  <p>{% translate 'Received quantity (provisional)' %}: {{ summary.quantity }} {{ summary.unit }}</p>
-  <p>{% translate 'Accepted quantity' %}: {{ summary.accepted_quantity }} {{ summary.unit }} · {% translate 'Pending acceptance' %}: {{ summary.pending_acceptance }}</p>
-  <p>{% translate 'Available quantity' %}: {{ summary.available_quantity|default_if_none:'—' }}</p>
+  <p>{% translate 'Received quantity (provisional)' %}: {{ summary.quantity|localized_number }} {{ summary.unit }}</p>
+  <p>{% translate 'Accepted quantity' %}: {{ summary.accepted_quantity|localized_number }} {{ summary.unit }} · {% translate 'Pending acceptance' %}: {{ summary.pending_acceptance|localized_number }}</p>
+  <p>{% translate 'Available quantity' %}: {{ summary.available_quantity|localized_number }}</p>
   {% if summary.available_amount != None %}
-  <p>{% translate 'Available item amount' %}: {{ summary.available_amount }} {{ summary.currency }}</p>
+  <p>{% translate 'Available item amount' %}: {{ summary.available_amount|money_in:summary.currency }}</p>
   {% endif %}{% if summary.shared_available_amount != None %}
-  <p>{% translate 'Available shared contract amount' %}: {{ summary.shared_available_amount }} {{ summary.shared_currency }}</p>
+  <p>{% translate 'Available shared contract amount' %}: {{ summary.shared_available_amount|money_in:summary.shared_currency }}</p>
   {% endif %}{% for currency,amount in summary.amounts.items %}
-  <p>{% translate 'Consumed amount' %}: {{ amount }} {{ currency }}</p>
+  <p>{% translate 'Consumed amount' %}: {{ amount|money_in:currency }}</p>
   {% endfor %}{% if summary.minimum_unmet %}
   <p role="status">{% translate 'The stipulated total minimum has not been reached. Closing requires a justification.' %}</p>
   {% endif %}{% else %}
   <p>{% translate 'Planning estimates — not a supply commitment.' %}</p>
   {% include 'management/_acquisition_bounds.html' with bounds=item %}{% endif %}{% if coverage %}
-  <p>{% translate 'Maximum supply coverage (not consumption)' %}: {{ coverage.maximum|default_if_none:'—' }} {{ coverage.unit }} · {{ coverage.count }} {% translate 'formalized items' %}{% if coverage.partial %} · {% translate 'Partial coverage' %}{% endif %}{% if coverage.not_comparable %} · {% translate 'Some quantities cannot be compared.' %}{% endif %}
+  <p>{% translate 'Maximum supply coverage (not consumption)' %}: {{ coverage.maximum|localized_number }} {{ coverage.unit }} · {{ coverage.count }} {% translate 'formalized items' %}{% if coverage.partial %} · {% translate 'Partial coverage' %}{% endif %}{% if coverage.not_comparable %} · {% translate 'Some quantities cannot be compared.' %}{% endif %}
   </p>
   {% endif %}
   {% if item.contract_id %}
@@ -74,7 +78,7 @@
   </ul>
   {% endif %}
   <div class="flex flex-wrap gap-2">
-    {% for path,label in commands %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk path %}{% endscope_link %}">{{ label }}</a>{% endfor %}
+    {% for path,label,blocked in commands %}{% if blocked %}<button type="button" class="ui-button ui-button-secondary" disabled aria-describedby="item-pending">{{ label }}</button><span class="text-sm text-muted">{{ blocked }}</span>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk path %}{% endscope_link %}">{{ label }}</a>{% endif %}{% endfor %}
   </div>
 </section>
 {% if related %}
@@ -105,11 +109,11 @@
         <tr>
           <td data-label="{% translate 'Effective date' %}">{{ record.effective_on|localized_date }}</td>
           <td data-label="{% translate 'Record' %}">
-            {% if history == 'consumptions' %}{% if record.reversal_of_id %}{% translate 'Reversal' %}{% elif record.reversal %}{% translate 'Reversed' %}{% else %}{% translate 'Provisional receipt' %}{% if record.acceptance %} · {% translate 'Accepted' %} {{ record.acceptance.effective_on|localized_date }}{% endif %}{% endif %} · {{ record.quantity }} {{ record.unit }} · {{ record.amount|default_if_none:'—' }} {{ record.currency }}
-            {% elif history == 'acceptances' %}{% translate 'Definitive acceptance' %} · {{ record.receipt.quantity }} {{ record.receipt.unit }} · {% translate 'Provisional receipt' %} {{ record.receipt.effective_on|localized_date }}{% if record.receipt.reversal %} · {% translate 'Reversed' %}{% endif %}
+            {% if history == 'consumptions' %}{% if record.reversal_of_id %}{% translate 'Reversal' %}{% elif record.reversal %}{% translate 'Reversed' %}{% else %}{% translate 'Provisional receipt' %}{% if record.acceptance %} · {% translate 'Accepted' %} {{ record.acceptance.effective_on|localized_date }}{% endif %}{% endif %} · {{ record.quantity|localized_number }} {{ record.unit }} · {{ record.amount|money_in:record.currency }}
+            {% elif history == 'acceptances' %}{% translate 'Definitive acceptance' %} · {{ record.receipt.quantity|localized_number }} {{ record.receipt.unit }} · {% translate 'Provisional receipt' %} {{ record.receipt.effective_on|localized_date }}{% if record.receipt.reversal %} · {% translate 'Reversed' %}{% endif %}
             {% elif history == 'operations' %}{{ record.get_status_display }}
             {% elif history == 'supply-terms' %}{% include 'management/_acquisition_bounds.html' with bounds=record %}
-            {% else %}{{ record.get_amount_state_display }} {{ record.maximum_amount|default_if_none:'' }} {{ record.currency }}
+            {% else %}{{ record.get_amount_state_display }}{% if record.maximum_amount != None %} {{ record.maximum_amount|money_in:record.currency }}{% endif %}
             {% endif %}
           </td>
           <td data-label="{% translate 'Reason / evidence' %}">{{ record.reason }}<p>{{ record.evidence }}</p>

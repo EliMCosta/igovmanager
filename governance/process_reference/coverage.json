@@ -420,7 +420,8 @@
     "findings": "finding-response-correct-1",
     "actions": "finding-response-verify-1",
     "evaluations": "supplier-evaluation-review-1",
-    "commitment_gaps": "financial-ledger-commit-commit"
+    "commitment_gaps": "financial-ledger-commit-commit",
+    "receipts_to_accept": "acquisition-execution-record-accept"
   },
   "pending_task_families": {
     "compliance.findingdisposition": "finding-dispositions-decide-decide",

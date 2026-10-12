@@ -331,6 +331,13 @@ def money(value) -> str:
 
 
 @register.filter
+def money_in(value, currency) -> str:
+    from core.localization import format_money
+
+    return format_money(value, currency)
+
+
+@register.filter
 def entry_amount(entry) -> str:
     """A ledger amount as it moves the balance: a reversal reads as the negative it is."""
     from core.localization import format_money

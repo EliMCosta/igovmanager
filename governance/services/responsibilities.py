@@ -41,7 +41,7 @@ from compliance.permissions import (
 from compliance.permissions import (
     scoped_findings as scoped_compliance_findings,
 )
-from core.localization import localized_choice_label, localized_date, localized_money
+from core.localization import localized_choice_label, localized_date, localized_money, localized_number
 from core.models import CapabilityCode, OrganizationUnit, RoleAssignment
 from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
@@ -92,6 +92,7 @@ from governance.models import (
     RiskStatus,
     SupplierEvaluation,
 )
+from governance.services.acquisition_execution import acceptance_title, receipts_to_accept
 from governance.services.attention import (
     ATTENTION_HORIZON_DAYS,
     PERSONAL_TASK_DOMAINS,
@@ -365,6 +366,29 @@ def _personal_task_candidates(
                 url=reverse("management:contract-detail", args=[item.pk]),
                 urgency=1,
                 due_date=uncovered_from,
+                assignees=[user.pk],
+            )
+        )
+    for receipt in records.get("receipts_to_accept", []):
+        item = receipt.item
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                # The contract's designated managers hold it: an empty field would make it a closed pool task.
+                assignment_field="assignments",
+                identity=f"{receipt.pk}:accept",
+                domain="contratos",
+                title=acceptance_title(item),
+                unit=item.contract.unit,
+                state=format_lazy(
+                    gettext_lazy("Received {value0} {value1} on {value2}"),
+                    value0=localized_number(receipt.quantity),
+                    value1=receipt.unit,
+                    value2=localized_date(receipt.effective_on),
+                ),
+                url=reverse("management:acquisition-execution-command", args=[item.pk, "acceptances"])
+                + f"?receipt={receipt.pk}",
+                urgency=2,
                 assignees=[user.pk],
             )
         )
@@ -1774,6 +1798,8 @@ def collect_open_responsibilities(
                     uncovered_from = cell["month"]
                     break
             records["commitment_gaps"].append((contract, expected, committed, uncovered_from))
+    # The contract's managers accept what its reviewers received (user decision FIN-01).
+    records["receipts_to_accept"] = receipts_to_accept(user, contract_queryset)
     records["obligations"] = list(
         ContractObligation.objects.filter(
             contract_id__in=contract_queryset.order_by().values("pk"),
