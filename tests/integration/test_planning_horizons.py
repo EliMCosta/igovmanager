@@ -657,3 +657,20 @@ def test_cycle_list_keeps_organization_cycles_and_follows_the_selected_unit(
     shown = {(plan.kind, plan.unit_id) for plan in row.plan_rows}
     assert {("STRATEGIC", None), ("TACTICAL", unit.pk)} <= shown
     assert ("TACTICAL", other_unit.pk) not in shown
+
+
+def test_list_shows_and_filters_the_version_in_force_beside_its_draft(client, separate_case):
+    manager, cycle, _ = separate_case
+    approved = strategy_for(separate_case)
+    draft = create_plan_revision(approved.plan, manager, presentation="Next", introduction="Direction")
+    assert draft.state == "DRAFT"
+    client.force_login(manager)
+    for state in ("APPROVED", "DRAFT"):
+        result = client.get(reverse("management:planning-list"), {"state": state})
+        plans = [plan for cycle in result.context["cycles"] for plan in cycle.plan_rows]
+        strategy = next(plan for plan in plans if plan.kind == "STRATEGIC")
+        assert f"revision={approved.pk}" in strategy.current_url
+        assert f"revision={draft.pk}" in strategy.working_url
+    page = result.content.decode()
+    assert f"In force: approved · Version {approved.revision}" in page
+    assert f"In preparation: draft · Version {draft.revision}" in page

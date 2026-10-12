@@ -51,15 +51,15 @@
 <tr>
   <td>{{ step.position }}</td>
   <td>
-    <a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ step.title }}</a>{% if step.predecessor_codes %}
-    <div class="text-sm text-muted">{% translate "After" %} {{ step.predecessor_codes|join:", " }}</div>
+    <a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ step.title }}</a>{% if row.predecessors %}
+    <div class="text-sm text-muted">{% translate "After" %}: {% for predecessor in row.predecessors %}<a href="{% scope_link %}{% url 'management:task-detail' predecessor.task_id %}{% endscope_link %}" title="{{ predecessor.code }}">{{ predecessor.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
     {% endif %}
   </td>
   <td>
     {% firstof task.assignee.get_full_name task.assignee.username task.required_role task.required_capability "—" %}
     <div class="text-sm text-muted">{{ task.unit|default:"" }}</div>
   </td>
-  <td>{{ task.get_status_display }}{% if row.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}
+  <td>{{ task.get_status_display }}{% if row.ready and run.state == "RUNNING" %} <span class="ui-badge ui-tone-info">{% translate "Ready to start" %}</span>{% endif %}{% if row.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}
   </td>
   <td>{{ step.baseline_start|date:"SHORT_DATE_FORMAT" }} – {{ step.baseline_end|date:"SHORT_DATE_FORMAT" }}</td>
   <td>{{ step.projected_start|date:"SHORT_DATE_FORMAT" }} – {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}</td>

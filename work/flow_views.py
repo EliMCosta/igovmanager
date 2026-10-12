@@ -23,6 +23,7 @@ from .flow_diagrams import template_graph
 from .flow_forms import CalendarDayForm, FlowTemplateForm, StartFlowForm, StepFormSet
 from .flow_models import CalendarDay, FlowRun, FlowRunState, FlowTemplate, FlowTemplateStep, ScheduleStatus
 from .flow_types import flow_types, get_flow_type
+from .models import TaskStatus
 from .project_services import WorkCalendar
 
 settings_required = global_capabilities_required(CapabilityCode.SETTINGS_FLOWS_MANAGE, action="update")
@@ -283,11 +284,16 @@ def flow_run_detail(request, pk):
         )
     )
     calendar = WorkCalendar.institutional()
+    by_code = {step.code: step for step in steps}
     rows = []
     for step in steps:
+        predecessors = [by_code[code] for code in step.predecessor_codes if code in by_code]
         rows.append(
             {
                 "step": step,
+                "predecessors": predecessors,
+                "ready": step.task.status == TaskStatus.TODO
+                and all(p.task.status in flows.TERMINAL_TASK_STATUSES for p in predecessors),
                 "deviation": calendar.duration(step.baseline_end, step.projected_end) - 1
                 if step.projected_end > step.baseline_end
                 else 0,

@@ -4141,6 +4141,7 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("Export compliance results"),
+            "submit_label": gettext_lazy("Generate report"),
             "cancel_url": reverse("compliance:report-list"),
             "program": program,
         },

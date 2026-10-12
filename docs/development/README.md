@@ -12,3 +12,5 @@ Read these guides in order when joining the project:
 6. [Acceptance fixtures](acceptance.md): the complete disposable LDAP/GLPI/mail/storage environment.
 
 Use the project virtual environment and a dedicated database. Production configuration belongs in [Operations](../operations/README.md). See [Troubleshooting](../operations/troubleshooting.md) when startup or test infrastructure fails.
+
+See the [user journey and UI simulation report — 2026-10-11](workflow-usability-report-2026-10-11.md) for observed workflows, usability findings, evidence, and coverage limits.

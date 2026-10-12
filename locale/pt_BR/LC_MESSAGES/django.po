@@ -36717,8 +36717,8 @@ msgstr "Nenhum plano neste escopo."
 msgid "No planning cycle matches the filters."
 msgstr "Nenhum ciclo de planejamento corresponde aos filtros."
 
-msgid "Plan status"
-msgstr "Situação do plano"
+msgid "Status in force or in preparation"
+msgstr "Situação vigente ou em elaboração"
 
 msgid "No approved revision"
 msgstr "Sem revisão aprovada"
@@ -55755,3 +55755,15 @@ msgstr "Falha"
 #: management release confirmation
 msgid "Confirm result"
 msgstr "Confirmar resultado"
+
+msgid "In force"
+msgstr "Vigente"
+
+msgid "Previous flow steps pending"
+msgstr "Etapas anteriores do fluxo pendentes"
+
+msgid "This step starts after:"
+msgstr "Esta etapa começa depois de:"
+
+msgid "Ready to start"
+msgstr "Pronta para iniciar"

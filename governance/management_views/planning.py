@@ -276,6 +276,8 @@ def planning_list(request: HttpRequest) -> HttpResponse:
         display_state=Subquery(latest.values("state")[:1]),
         display_start=Subquery(latest.values("start_date")[:1]),
         display_end=Subquery(latest.values("end_date")[:1]),
+        working_pk=Subquery(latest.values("pk")[:1]),
+        working_number=Subquery(latest.values("revision")[:1]),
     )
     query = request.GET.get("q", "").strip()
     if query:
@@ -287,7 +289,10 @@ def planning_list(request: HttpRequest) -> HttpResponse:
         )
     state = request.GET.get("state", "")
     if state in ICTPlanRevisionState.values:
-        cycles = cycles.filter(pk__in=plans.filter(display_state=state).values("cycle_id"))
+        # A plan answers for its version in force and for the one in preparation, as listed.
+        cycles = cycles.filter(
+            pk__in=plans.filter(Q(display_state=state) | Q(current_revision__state=state)).values("cycle_id")
+        )
     elif state == "UNAPPROVED":
         cycles = cycles.filter(plans__current_revision__isnull=True)
     else:
@@ -322,7 +327,11 @@ def planning_list(request: HttpRequest) -> HttpResponse:
         )
     page = _page(request, cycles.distinct().order_by("-active", "-created_at", "code"))
     scope = active_unit_scope(request.user)
-    rows = plans.filter(cycle__in=list(page)).select_related("unit").order_by("kind", "unit__name", "code")
+    rows = (
+        plans.filter(cycle__in=list(page))
+        .select_related("unit", "current_revision")
+        .order_by("kind", "unit__name", "code")
+    )
     if scope is not None and scope.unit_ids is not None:
         # Unit tactical plans follow the selected units; the cycle's strategy frames them all.
         rows = rows.exclude(Q(kind=ICTPlanKind.TACTICAL) & ~Q(unit_id__in=scope.unit_ids))
@@ -339,6 +348,14 @@ def planning_list(request: HttpRequest) -> HttpResponse:
         cycle.plan_rows = by_cycle.get(cycle.pk, [])
         for plan in cycle.plan_rows:
             plan.workspace_url = cycle_url(cycle, plan=plan, filters=request.GET)
+            if plan.current_revision_id:
+                plan.current_url = cycle_url(
+                    cycle, plan=plan, revision=plan.current_revision_id, filters=request.GET
+                )
+                if plan.working_pk != plan.current_revision_id:
+                    plan.working_url = cycle_url(
+                        cycle, plan=plan, revision=plan.working_pk, filters=request.GET
+                    )
     focus_labels = {
         "approved-plans": gettext("cycles with an approved plan"),
         "attention-cycles": gettext("cycles needing attention"),
@@ -362,7 +379,9 @@ def planning_list(request: HttpRequest) -> HttpResponse:
                 controls=[
                     search_filter("q", gettext("Code or title"), query),
                     {**search_filter("year", gettext("Year"), year, wide=False), "type": "number"},
-                    choice_filter("state", gettext("Plan status"), state, state_choices),
+                    choice_filter(
+                        "state", gettext("Status in force or in preparation"), state, state_choices
+                    ),
                 ],
                 active_labels=[
                     gettext("search: “{value0}”").format(value0=query) if query else None,

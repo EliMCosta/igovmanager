@@ -603,3 +603,19 @@ def test_template_diagram_changes_preserve_existing_run_steps(manager, template,
     assert next(n for n in graph["nodes"] if n["id"] == "step_2")["name"] == "Changed future work"
     flows.reproject(run, today=MONDAY)
     assert list(run.steps.values("code", "title", "duration_days", "predecessor_codes", "task_id")) == frozen
+
+
+def test_pages_name_pending_predecessors_before_the_attempt(client, manager, template, renewal):
+    run = start(manager, renewal)
+    steps = {step.code: step for step in run.steps.select_related("task")}
+    client.force_login(manager)
+    page = client.get(reverse("management:task-detail", args=[steps["2"].task_id])).content.decode()
+    assert 'id="flow-order-required"' in page
+    assert 'disabled aria-describedby="flow-order-required"' in page
+    assert reverse("management:task-detail", args=[steps["1"].task_id]) in page
+    flow_page = client.get(reverse("management:flow-run-detail", args=[run.pk])).content.decode()
+    assert f'title="{steps["1"].code}">{steps["1"].title}</a>' in flow_page
+    assert flow_page.count("Ready to start") == 1
+    Task.objects.filter(pk=steps["1"].task_id).update(status=TaskStatus.IN_PROGRESS)
+    flow_page = client.get(reverse("management:flow-run-detail", args=[run.pk])).content.decode()
+    assert "Ready to start" not in flow_page

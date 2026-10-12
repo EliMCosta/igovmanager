@@ -980,11 +980,23 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from work.execution import mark_awaiting_project, planning_link_required, task_planning_context
 
+    from .flows import pending_flow_steps
     from .project_services import pending_dependencies
 
     checklist_items = list(task.checklist.all())
     mark_awaiting_project([task])
     link_required = planning_link_required(task)
+    flow_prerequisites = (
+        []
+        if task.is_terminal
+        else list(
+            pending_flow_steps(task).select_related(
+                "task__assignee", "task__required_role", "task__required_capability"
+            )
+        )
+    )
+    for step in flow_prerequisites:
+        step.can_open = can_view_task(request.user, step.task)
     context = {
         "task": task,
         "planning_context": task_planning_context(request.user, task),
@@ -1011,6 +1023,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_execute": can_execute_task(request.user, task),
         # Starting or finishing would be refused: the reason stands in for the buttons.
         "mitigation_wait": None if task.is_terminal else mitigation_wait(task),
+        "flow_prerequisites": flow_prerequisites,
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
         "transitions": transition_options(request.user, task),
