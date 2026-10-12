@@ -1,9 +1,10 @@
-"""Plans whose authority already differs from their cycle's final-draft body keep it after the upgrade."""
+"""After the upgrade, only plans whose authority was chosen (audit trail) keep a body other than their cycle's."""
 
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
+from core.models import AuditEvent
 from governance import models as m
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -11,7 +12,7 @@ planning_case = _planning_case
 pytestmark = [pytest.mark.migration, pytest.mark.slow, pytest.mark.django_db(transaction=True)]
 
 
-def test_upgrade_marks_only_plans_with_another_authority(planning_case):
+def test_upgrade_marks_only_plans_whose_other_authority_was_chosen(planning_case):
     revision = planning_case[5]
     cycle = revision.plan.cycle
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
@@ -26,7 +27,36 @@ def test_upgrade_marks_only_plans_with_another_authority(planning_case):
     try:
         Plan = migrate("0072_release_stage_blocker_i18n").get_model("governance", "ICTPlan")
         other = m.GovernanceBody.objects.create(code="OTHER", name="Other", mandate="Approve.")
+        # Chosen on the authority page.
         Plan.objects.filter(pk=revision.plan_id).update(approval_body_id=other.pk)
+        AuditEvent.append(
+            action="WORKFLOW_PLANNING_AUTHORITY",
+            object_type="governance.ictplan",
+            object_id=str(revision.plan_id),
+        )
+        # Created with a chosen authority.
+        created = Plan.objects.create(
+            cycle_id=cycle.pk,
+            kind="TACTICAL",
+            code="CREATED",
+            title="Created",
+            slug="created",
+            approval_body_id=other.pk,
+        )
+        AuditEvent.append(
+            action="WORKFLOW_TACTICAL_PLAN_CREATE",
+            object_type="governance.ictplan",
+            object_id=str(created.pk),
+        )
+        # Left behind by a cycle edit: no one chose it.
+        stale = Plan.objects.create(
+            cycle_id=cycle.pk,
+            kind="TACTICAL",
+            code="STALE",
+            title="Stale",
+            slug="stale",
+            approval_body_id=other.pk,
+        )
         follows = Plan.objects.create(
             cycle_id=cycle.pk,
             kind="STRATEGIC",
@@ -42,6 +72,12 @@ def test_upgrade_marks_only_plans_with_another_authority(planning_case):
         Plan = migrate("0073_plan_approval_body_customized").get_model("governance", "ICTPlan")
 
         flags = dict(Plan.objects.filter(cycle_id=cycle.pk).values_list("code", "approval_body_customized"))
-        assert flags == {revision.plan.code: True, follows.code: False, unset.code: False}
+        assert flags == {
+            revision.plan.code: True,
+            created.code: True,
+            stale.code: False,
+            follows.code: False,
+            unset.code: False,
+        }
     finally:
         migrate(dict(leaves)["governance"])

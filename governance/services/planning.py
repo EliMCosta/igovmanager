@@ -616,7 +616,7 @@ def follow_cycle_final_body(plan: ICTPlan) -> None:
     """A plan approves with its cycle's final-draft body unless its authority page chose another one.
 
     While a revision is in deliberation the plan keeps the body the draft was submitted to; it catches
-    up when the cycle is edited again or when that deliberation closes.
+    up when the cycle is edited again, when that deliberation closes or when the next draft is submitted.
     """
     if (
         plan.approval_body_customized
@@ -3835,6 +3835,9 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     ensure_cycle_manager(actor, revision.plan.cycle, action="publish")
     if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
         raise ValidationError(gettext("The revision of the plan is not editable."))
+    # Nothing of this plan is in deliberation: a plan a race left on an old body catches up before
+    # the draft is asked to be decided by it.
+    follow_cycle_final_body(revision.plan)
     pdca.lock_management_definitions(revision)
     lock_plan_demands(revision)
     _validate_plan_content(revision, lock_objectives=True)
@@ -4200,7 +4203,6 @@ def discard_plan_revision(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
         state=ICTPlanRevisionState.DISCARDED, updated_at=now
     )
     revision.state, revision.updated_at = ICTPlanRevisionState.DISCARDED, now
-    follow_cycle_final_body(revision.plan)
     # A dropped draft's elaboration tasks are cancelled, not done; reconciliation then finds nothing
     # left to close (the bulk update skips signals).
     from work.models import TERMINAL_TASK_STATUSES, Task

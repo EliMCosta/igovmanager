@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from core.models import Role, RoleAssignment
 from governance.models import GovernanceBody
-from governance.services.planning import decide_plan_revision, submit_plan_revision
+from governance.services.planning import decide_plan_revision, submit_plan_revision, withdraw_plan_revision
 from governance.services.planning_workspace import cycle_url
 from tests.support.planning import _approve_plan, _decision
 from tests.support.planning_workspace import planning_case as _fixture_planning_case
@@ -73,7 +73,7 @@ def _patch_final_body(user, cycle, body):
     return body
 
 
-@pytest.mark.parametrize("outcome", ["RETURNED", "APPROVED"])
+@pytest.mark.parametrize("outcome", ["RETURNED", "APPROVED", "WITHDRAWN"])
 def test_a_plan_skipped_during_deliberation_follows_the_cycle_once_it_closes(
     planning_case, user_factory, outcome
 ):
@@ -84,7 +84,9 @@ def test_a_plan_skipped_during_deliberation_follows_the_cycle_once_it_closes(
     revision.plan.refresh_from_db()
     assert revision.plan.approval_body == submitted_to
 
-    if outcome == "RETURNED":
+    if outcome == "WITHDRAWN":
+        withdraw_plan_revision(revision, manager, reason="The scope changed.")
+    elif outcome == "RETURNED":
         decision = _decision("ATA-RETURN") | {"outcome": "RETURNED"}
         decide_plan_revision(revision, approver, **decision, expected_state="APPRAISAL")
     else:
@@ -92,6 +94,19 @@ def test_a_plan_skipped_during_deliberation_follows_the_cycle_once_it_closes(
 
     revision.plan.refresh_from_db()
     assert revision.plan.approval_body == other
+
+
+def test_a_stale_plan_catches_up_when_its_draft_is_submitted(planning_case, user_factory):
+    manager, approver, cycle, _, _, revision, _ = planning_case
+    stale = _body("STALE", _approver(user_factory))
+    type(revision.plan).objects.filter(pk=revision.plan_id).update(approval_body=stale)
+    revision.refresh_from_db()
+
+    submitted = submit_plan_revision(revision, manager, approver)
+
+    revision.plan.refresh_from_db()
+    assert submitted.state == "APPRAISAL"
+    assert revision.plan.approval_body == cycle.final_body
 
 
 def test_a_plan_whose_authority_page_chose_another_body_keeps_it(client, planning_case, user_factory):
@@ -120,7 +135,10 @@ def test_a_final_body_without_recorder_is_refused_before_submission(client, plan
     manager, approver, cycle, _, _, revision, _ = planning_case
     # Its chair is the submitter, who cannot decide on their own draft.
     unstaffed = _body("FINAL-X", manager)
-    type(revision.plan).objects.filter(pk=revision.plan_id).update(approval_body=unstaffed)
+    # The authority page chose it for this plan, so the plan keeps it.
+    type(revision.plan).objects.filter(pk=revision.plan_id).update(
+        approval_body=unstaffed, approval_body_customized=True
+    )
     revision.refresh_from_db()
 
     with pytest.raises(ValidationError) as refused:
@@ -144,7 +162,9 @@ def test_the_appraisal_hands_over_to_an_eligible_member_or_says_who_changes_the_
     manager, approver, _, _, _, revision, _ = planning_case
     member = _approver(user_factory)
     final = _body("FINAL-M", manager, member)
-    type(revision.plan).objects.filter(pk=revision.plan_id).update(approval_body=final)
+    type(revision.plan).objects.filter(pk=revision.plan_id).update(
+        approval_body=final, approval_body_customized=True
+    )
     revision.refresh_from_db()
     submit_plan_revision(revision, manager, approver)
     final.members.remove(member)

@@ -710,7 +710,9 @@ def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning
     final_body = GovernanceBody.objects.create(
         code="CGD-FINAL", name="Digital governance committee", mandate="Approve the plan.", chair=final_chair
     )
-    type(revision.plan).objects.filter(pk=revision.plan_id).update(approval_body=final_body)
+    type(revision.plan).objects.filter(pk=revision.plan_id).update(
+        approval_body=final_body, approval_body_customized=True
+    )
     submit_plan_revision(revision, manager, approver)
 
     task = Task.objects.get(source_type="governance", source_object_id=str(revision.pk))
