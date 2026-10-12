@@ -15,7 +15,7 @@ from governance.services.contracts import close_contract
 from tests.support.contracts import contract as _fixture_contract
 from tests.support.contracts import supplier as supplier
 from work import flows
-from work.flow_models import FlowRunState, FlowTemplate, FlowTemplateStep, ScheduleStatus
+from work.flow_models import FlowRun, FlowRunState, FlowTemplate, FlowTemplateStep, ScheduleStatus
 from work.flow_types import get_flow_type
 from work.models import Task, TaskChecklistItem, TaskStatus
 from work.services import transition_task
@@ -116,7 +116,8 @@ def test_task_save_reprojects_after_commit(manager, template, renewal, django_ca
     run.refresh_from_db()
     assert run.state == FlowRunState.COMPLETED
     renewal.refresh_from_db()
-    assert renewal.renewal_started_at is None
+    # The contract stays "renewing" until an addendum extends the term (FIN-02).
+    assert renewal.renewal_started_at == run.started_on
 
 
 def test_flow_finishes_through_task_pages(
@@ -139,7 +140,7 @@ def test_flow_finishes_through_task_pages(
     renewal.refresh_from_db()
     assert run.state == FlowRunState.COMPLETED
     assert run.completed_on == timezone.localdate()
-    assert renewal.renewal_started_at is None
+    assert renewal.renewal_started_at == run.started_on
 
 
 def test_flow_completion_preserves_executor_and_checklist_guards(manager, template, renewal, user_factory):
@@ -637,3 +638,274 @@ def test_flow_start_does_not_deadlock_with_a_graph_holder(manager, template, ren
     )
 
     assert flows.running_run("contract-renewal", renewal.pk)
+
+
+# --- renewal journey (FIN-02, PROC-05) ------------------------------------------------------------
+
+
+def finish(run, day=MONDAY):
+    for step in run.steps.select_related("task"):
+        close(step.task, day)
+    return flows.reproject(run, today=day)
+
+
+def ready_contract(contract, manager, *, ends):
+    from decimal import Decimal
+
+    from governance.models import (
+        ContractAssignment,
+        ContractAssignmentRole,
+        ContractInstrument,
+        InstrumentType,
+    )
+
+    ContractAssignment.objects.create(
+        contract=contract, role=ContractAssignmentRole.MANAGER, name="Manager", user=manager
+    )
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=ends - timedelta(days=365),
+        end_date=ends,
+        value=Decimal("100.00"),
+    )
+    contract.refresh_from_db()
+    assert not contract.quality_issues()
+    return contract
+
+
+def test_completed_renewal_flow_keeps_the_contract_renewing_until_an_addendum(manager, template, renewal):
+    from governance.models import ContractInstrument, ContractRenewalDecision, InstrumentType
+
+    run = finish(start(manager, renewal))
+    assert run.state == FlowRunState.COMPLETED
+    renewal.refresh_from_db()
+    assert renewal.renewal_started_at == MONDAY
+    ContractInstrument.objects.create(
+        contract=renewal,
+        instrument_type=InstrumentType.ADDENDUM,
+        sequence=1,
+        start_date=date(2026, 10, 24),
+        end_date=date(2027, 10, 23),
+        value=None,
+    )
+    renewal.refresh_from_db()
+    assert renewal.current_end_date == date(2027, 10, 23)
+    assert renewal.renewal_started_at is None
+    assert renewal.renewal_decision == ContractRenewalDecision.UNDECIDED
+
+
+def test_renewal_next_action_points_to_the_decision_the_addendum_and_the_running_flow(
+    manager, template, contract
+):
+    from governance.services.contracts import contract_next_action
+
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=30))
+    action = contract_next_action(contract)
+    decision = reverse("management:contract-edit", args=[contract.pk]) + "#id_renewal_decision_section"
+    assert [(str(item), item.url) for item in action["pending"]] == [("Record renewal decision", decision)]
+    Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
+    contract.refresh_from_db()
+    addendum = reverse("management:instrument-create", args=[contract.pk]) + "?instrument_type=ADDENDUM"
+    action = contract_next_action(contract)
+    assert [(str(item), item.url) for item in action["pending"]] == [
+        ("Add an addendum that extends the term", addendum)
+    ]
+    run = flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract, today=today)
+    action = contract_next_action(contract)
+    assert str(action["action"]) == "Carry out the renewal flow"
+    assert [item.url for item in action["pending"]] == [reverse("management:flow-run-detail", args=[run.pk])]
+
+
+def test_contract_page_offers_the_addendum_instead_of_a_new_flow_once_the_run_completed(
+    client, manager, template, contract
+):
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=20))
+    client.force_login(manager)
+    url = reverse("management:contract-detail", args=[contract.pk])
+    assert "Start flow" in client.get(url).content.decode()
+    run = flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract, today=today)
+    run = finish(run, today)
+    html = client.get(url).content.decode()
+    assert run.state == FlowRunState.COMPLETED
+    assert "Start flow" not in html and "Latest start to finish before the target date" not in html
+    assert "?instrument_type=ADDENDUM" in html
+    # A new term date makes the previous run history, not the current renewal.
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=385))
+    assert "Start flow" in client.get(url).content.decode()
+
+
+def test_instrument_form_honours_the_requested_type(client, manager, contract):
+    client.force_login(manager)
+    url = reverse("management:instrument-create", args=[contract.pk])
+    form = client.get(url, {"instrument_type": "ADDENDUM"}).context["form"]
+    assert form.initial["instrument_type"] == "ADDENDUM"
+    assert client.get(url, {"instrument_type": "NOPE"}).context["form"].initial["instrument_type"] != "NOPE"
+
+
+def test_a_completed_run_outranks_a_cancelled_one_started_the_same_day(client, manager, template, renewal):
+    from django.template import Context
+    from django.test import RequestFactory
+
+    from governance.templatetags.flows import flow_panel
+
+    cancelled = start(manager, renewal)
+    flows.cancel_run(cancelled, actor=manager, reason="Wrong template")
+    completed = finish(start(manager, renewal))
+    request = RequestFactory().get("/")
+    request.user = manager
+    panel = flow_panel(Context({"request": request}), "contract-renewal", renewal)
+    assert panel["run"].pk == completed.pk
+
+
+# --- step responsibility (PROC-02) -----------------------------------------------------------------
+
+
+def test_template_step_assignee_must_carry_out_tasks_in_the_step_unit(
+    manager, unit, other_unit, user_factory
+):
+    from work.flow_forms import FlowStepForm
+
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    elsewhere = user_factory(role=Role.CONTRACT_MANAGER, unit=other_unit)
+
+    def validate(assignee):
+        form = FlowStepForm(
+            data={
+                "position": "1",
+                "title": "Legal opinion",
+                "unit": str(unit.pk),
+                "assignee": str(assignee.pk),
+                "duration_days": "1",
+            }
+        )
+        form.is_valid()
+        return form
+
+    assert "assignee" not in validate(manager).errors
+    assert "cannot carry out tasks" in " ".join(validate(elsewhere).errors["assignee"])
+    # The picker offers people who can carry out tasks somewhere, not everyone with a login.
+    offered = set(FlowStepForm().fields["assignee"].queryset)
+    assert {manager, elsewhere} <= offered and viewer not in offered
+    assert "assignee" in validate(viewer).errors
+
+
+def test_start_refuses_a_step_whose_assignee_cannot_carry_it_out(manager, template, renewal, user_factory):
+    viewer = user_factory(role=Role.VIEWER, unit=renewal.unit)
+    step = template.steps.get(code="2")
+    step.assignee = viewer
+    step.save()
+    with pytest.raises(ValidationError, match='Step "Report".*cannot carry out tasks'):
+        start(manager, renewal)
+    assert not flows.running_run("contract-renewal", renewal.pk)
+    viewer.is_active = False
+    viewer.save()
+    with pytest.raises(ValidationError, match='Step "Report"'):
+        start(manager, renewal)
+
+
+def test_flow_owner_sees_and_reassigns_a_stuck_step(client, manager, template, renewal, user_factory):
+    from core.models import RoleAssignment
+    from work.permissions import (
+        can_reassign_task,
+        can_view_task,
+        task_assignee_queryset,
+        task_queryset_for_user,
+    )
+    from work.services import assign_task
+
+    colleague = user_factory(role=Role.CONTRACT_MANAGER, unit=renewal.unit)
+    template.steps.filter(code="1").update(assignee=colleague)
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=renewal.unit)
+    run = start(owner, renewal)
+    task = run.steps.get(code="1").task
+    outsider = user_factory(role=Role.CONTRACT_MANAGER, unit=renewal.unit)
+    assert not can_view_task(outsider, task) and not can_reassign_task(outsider, task)
+    # The colleague loses the permission to work in the unit: the step is stuck.
+    RoleAssignment.objects.filter(user=colleague).delete()
+    assert can_view_task(owner, task) and can_reassign_task(owner, task)
+    assert task_queryset_for_user(owner).filter(pk=task.pk).exists()
+    assert not task_queryset_for_user(outsider).filter(pk=task.pk).exists()
+    client.force_login(owner)
+    assert client.get(reverse("management:task-detail", args=[task.pk])).status_code == 200
+    assert manager in task_assignee_queryset(task)
+    assign_task(actor=owner, task=task, assignee=manager, reason="Colleague left the unit")
+    task.refresh_from_db()
+    assert task.assignee == manager
+
+
+# --- default template (PROC-06) --------------------------------------------------------------------
+
+
+def test_new_default_template_names_the_one_it_replaces(client, user_factory, manager, template):
+    from django.contrib.messages import get_messages
+
+    admin = user_factory(role=Role.ADMIN)
+    client.force_login(admin)
+    page = client.get(reverse("management:flow-template-create")).content.decode()
+    # The checkbox says what it will replace before it is ticked.
+    assert "Renewal" in page[page.index('name="is_default"') :][:600]
+    data = {
+        "flow_type": "contract-renewal",
+        "name": "Fast renewal",
+        "safety_margin_days": "1",
+        "is_default": "on",
+        "active": "on",
+        "steps-TOTAL_FORMS": "1",
+        "steps-INITIAL_FORMS": "0",
+        "steps-MIN_NUM_FORMS": "1",
+        "steps-MAX_NUM_FORMS": "1000",
+        "steps-0-position": "1",
+        "steps-0-title": "Decide",
+        "steps-0-duration_days": "1",
+        "steps-0-assignee": str(manager.pk),
+        "steps-0-predecessors": "-",
+    }
+    response = client.post(reverse("management:flow-template-create"), data)
+    assert response.status_code == 302
+    text = " ".join(str(message) for message in get_messages(response.wsgi_request))
+    assert 'replaces "Renewal"' in text
+    assert not FlowTemplate.objects.get(pk=template.pk).is_default
+
+
+# --- step tasks (FIN-10) ---------------------------------------------------------------------------
+
+
+def test_step_tasks_carry_instructions_open_at_the_record_and_point_to_the_next_step(
+    client, manager, template, renewal, django_capture_on_commit_callbacks
+):
+    template.steps.filter(code="1").update(description="Ask the contractor for a written position.")
+    run = start(manager, renewal)
+    steps = {step.code: step for step in run.steps.select_related("task")}
+    assert steps["1"].task.description == "Ask the contractor for a written position."
+    # A step without instructions still says where it sits in the flow and for which record.
+    fallback = steps["2"].task.display_description
+    assert "Step 2 of 3" in fallback and str(renewal) in fallback
+    assert steps["1"].task.source_url == reverse("management:contract-detail", args=[renewal.pk])
+    client.force_login(manager)
+    first = reverse("management:task-detail", args=[steps["1"].task_id])
+    assert "Next step:" not in client.get(first).content.decode()
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(reverse("management:task-transition", args=[steps["1"].task_id, "done"]))
+    html = client.get(first).content.decode()
+    # Step 2 became ready; step 3 still waits for it and is not offered yet.
+    note = html[html.index("Next step:") :][:600]
+    assert reverse("management:task-detail", args=[steps["2"].task_id]) in note
+    assert reverse("management:task-detail", args=[steps["3"].task_id]) not in note
+
+
+def test_run_page_stacks_the_steps_and_explains_the_dates_and_the_risk(client, manager, template, renewal):
+    run = start(manager, renewal)
+    FlowRun.objects.filter(pk=run.pk).update(
+        schedule_status=ScheduleStatus.AT_RISK, target_date=date(2026, 10, 13)
+    )
+    client.force_login(manager)
+    html = client.get(reverse("management:flow-run-detail", args=[run.pk])).content.decode()
+    table = html[html.index("operational-table") :]
+    for label in ("Step", "Responsible", "Status", "Planned", "Projected / actual", "Delay (working days)"):
+        assert f'data-label="{label}"' in table, label
+    assert "baseline set when the flow started" in html
+    assert 'title="The projected end leaves less than 2 working days of slack' in html

@@ -28,12 +28,13 @@
     {% if slack is None %}—{% else %}{{ slack }}{% endif %}
   </dd>
 </div>
-</dl></section>
+</dl>
+<p class="text-sm text-muted mb-0 mt-4">{% translate "The planned end is the baseline set when the flow started; the projected end is recalculated from the progress of the steps." %}</p></section>
 <section class="panel mt-4">
   <div class="panel-heading">
     <h2>{% translate "Steps" %}</h2>
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -49,21 +50,21 @@
       <tbody>
 {% for row in rows %}{% with step=row.step task=row.step.task %}
 <tr>
-  <td>{{ step.position }}</td>
-  <td>
+  <td data-label="#">{{ step.position }}</td>
+  <td data-label="{% translate "Step" %}">
     <a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ step.title }}</a>{% if row.predecessors %}
     <div class="text-sm text-muted">{% translate "After" %}: {% for predecessor in row.predecessors %}<a href="{% scope_link %}{% url 'management:task-detail' predecessor.task_id %}{% endscope_link %}" title="{{ predecessor.code }}">{{ predecessor.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
     {% endif %}
   </td>
-  <td>
+  <td data-label="{% translate "Responsible" %}">
     {% firstof task.assignee.get_full_name task.assignee.username task.required_role task.required_capability "—" %}
     <div class="text-sm text-muted">{{ task.unit|default:"" }}</div>
   </td>
-  <td>{{ task.get_status_display }}{% if row.ready and run.state == "RUNNING" %} <span class="ui-badge ui-tone-info">{% translate "Ready to start" %}</span>{% endif %}{% if row.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}
+  <td data-label="{% translate "Status" %}">{{ task.get_status_display }}{% if row.ready and run.state == "RUNNING" %} <span class="ui-badge ui-tone-info">{% translate "Ready to start" %}</span>{% endif %}{% if row.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}
   </td>
-  <td>{{ step.baseline_start|date:"SHORT_DATE_FORMAT" }} – {{ step.baseline_end|date:"SHORT_DATE_FORMAT" }}</td>
-  <td>{{ step.projected_start|date:"SHORT_DATE_FORMAT" }} – {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}</td>
-  <td class="text-end">
+  <td data-label="{% translate "Planned" %}">{{ step.baseline_start|date:"SHORT_DATE_FORMAT" }} – {{ step.baseline_end|date:"SHORT_DATE_FORMAT" }}</td>
+  <td data-label="{% translate "Projected / actual" %}">{{ step.projected_start|date:"SHORT_DATE_FORMAT" }} – {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}</td>
+  <td class="text-end" data-label="{% translate "Delay (working days)" %}">
     {% if row.deviation %}<span class="text-danger">+{{ row.deviation }}</span>{% else %}0{% endif %}
   </td>
 </tr>

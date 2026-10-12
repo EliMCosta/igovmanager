@@ -470,9 +470,43 @@ def contract_next_action(contract: Contract) -> dict:
     if state == RenewalState.EXPIRED:
         return {"action": gettext("Close the expired contract"), "responsible": manager, "step": 4}
     if state in {RenewalState.START, RenewalState.URGENT}:
-        return {"action": gettext("Record the renewal decision"), "responsible": manager, "step": 3}
+        return {
+            "action": gettext("Record the renewal decision"),
+            "responsible": manager,
+            "step": 3,
+            "pending": [
+                Issue(
+                    gettext("Record renewal decision"),
+                    url=reverse("management:contract-edit", args=[contract.pk])
+                    + "#id_renewal_decision_section",
+                )
+            ],
+        }
     if state == RenewalState.RENEWING:
-        return {"action": gettext("Formalize the renewal instrument"), "responsible": manager, "step": 3}
+        from work.flows import running_run
+
+        run = running_run("contract-renewal", contract.pk)
+        if run is not None:
+            return {
+                "action": gettext("Carry out the renewal flow"),
+                "responsible": manager,
+                "step": 3,
+                "pending": [
+                    Issue(gettext("Open flow"), url=reverse("management:flow-run-detail", args=[run.pk]))
+                ],
+            }
+        return {
+            "action": gettext("Formalize the renewal instrument"),
+            "responsible": manager,
+            "step": 3,
+            "pending": [
+                Issue(
+                    gettext("Add an addendum that extends the term"),
+                    url=reverse("management:instrument-create", args=[contract.pk])
+                    + "?instrument_type=ADDENDUM",
+                )
+            ],
+        }
     return {
         "action": gettext("Monitor obligations, measurements and payments"),
         "responsible": manager,

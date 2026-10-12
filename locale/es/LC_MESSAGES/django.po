@@ -56262,3 +56262,44 @@ msgstr "Confirmar conclusión"
 
 msgid "This acceptance was already returned to the owner."
 msgstr "Esta aceptación ya fue devuelta al responsable."
+
+msgid "Carry out the renewal flow"
+msgstr "Ejecutar el flujo de renovación"
+
+msgid "Add an addendum that extends the term"
+msgstr "Agregar una adenda que prorrogue la vigencia"
+
+#, python-brace-format
+msgid "{person} cannot carry out tasks in {unit}."
+msgstr "{person} no puede ejecutar tareas en {unit}."
+
+#, python-brace-format
+msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Change the assignee in the flow template."
+msgstr "El paso \"{step}\" está asignado a {person}, que está inactivo o no puede ejecutar tareas en esta dependencia. Cambie al responsable en la plantilla de flujo."
+
+#, python-brace-format
+msgid "Replaces the current default of its flow type, used in start alerts and when a flow starts. Current defaults: {defaults}."
+msgstr "Reemplaza el predeterminado actual de su tipo de flujo, usado en las alertas de inicio y al iniciar un flujo. Predeterminados actuales: {defaults}."
+
+#, python-brace-format
+msgid "This template replaces \"{name}\" as the default: start alerts and new flows use it now."
+msgstr "Esta plantilla reemplaza a \"{name}\" como predeterminada: las alertas de inicio y los nuevos flujos pasan a usarla."
+
+#, python-brace-format
+msgid "Step {value0} of {value1} of the flow {value2} for {value3}."
+msgstr "Paso {value0} de {value1} del flujo {value2} para {value3}."
+
+msgid "Next step:"
+msgstr "Siguiente paso:"
+
+msgid "The planned end is the baseline set when the flow started; the projected end is recalculated from the progress of the steps."
+msgstr "El fin previsto es la línea base fijada al iniciar el flujo; el fin proyectado se recalcula según el avance de los pasos."
+
+#, python-format
+msgid "The projected end leaves less than %(days)s working day of slack before the target date."
+msgid_plural "The projected end leaves less than %(days)s working days of slack before the target date."
+msgstr[0] "El fin proyectado deja menos de %(days)s día hábil de holgura antes de la fecha objetivo."
+msgstr[1] "El fin proyectado deja menos de %(days)s días hábiles de holgura antes de la fecha objetivo."
+
+msgid "The projected end is after the target date."
+msgstr "El fin proyectado es posterior a la fecha objetivo."

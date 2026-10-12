@@ -24,11 +24,18 @@ def flow_panel(context, flow_type_code, subject):
             Case(
                 When(state=FlowRunState.RUNNING, then=Value(0)), default=Value(1), output_field=IntegerField()
             ),
+            # Same-day runs: the latest created wins, so a completed run outranks the cancelled one before it.
             "-started_on",
+            "-created_at",
         )
         .first()
     )
     running = run is not None and run.state == FlowRunState.RUNNING
+    # A finished run for this very term answers the start alert; a new term date reopens it.
+    target = flow_type.target_date(subject)
+    renewed = bool(
+        run is not None and run.state == FlowRunState.COMPLETED and target and run.target_date == target
+    )
     steps, done = [], 0
     if run is not None:
         steps = list(run.steps.select_related("task").order_by("projected_start", "position"))
@@ -36,6 +43,7 @@ def flow_panel(context, flow_type_code, subject):
     templates = FlowTemplate.objects.filter(flow_type=flow_type_code, active=True)
     can_start = bool(
         not running
+        and not renewed
         and flow_type.is_open(subject)
         and templates.exists()
         and has_action_capability(
@@ -44,7 +52,7 @@ def flow_panel(context, flow_type_code, subject):
     )
     deadline = None
     default = flows.default_template(flow_type_code)
-    if not running and default is not None and flow_type.is_open(subject):
+    if not running and not renewed and default is not None and flow_type.is_open(subject):
         deadline = flows.start_deadline(flow_type, default, subject, WorkCalendar.institutional())
     return {
         "flow_type": flow_type,
@@ -61,6 +69,7 @@ def flow_panel(context, flow_type_code, subject):
         "is_open": flow_type.is_open(subject),
         "deadline": deadline,
         # Without a target date (e.g. a contract with no term yet) starting is not the next step.
-        "has_target": flow_type.target_date(subject) is not None,
+        "has_target": target is not None,
+        "renewed": renewed,
         "today": flows.timezone.localdate(),
     }

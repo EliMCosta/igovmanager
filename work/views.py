@@ -971,7 +971,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from work.execution import mark_awaiting_project, planning_link_required, task_planning_context
 
-    from .flows import pending_flow_steps
+    from .flows import next_flow_steps, pending_flow_steps
     from .project_services import pending_dependencies
 
     checklist_items = list(task.checklist.all())
@@ -988,6 +988,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     for step in flow_prerequisites:
         step.can_open = can_view_task(request.user, step.task)
+    flow_next_steps = [step for step in next_flow_steps(task) if can_view_task(request.user, step.task)]
     context = {
         "task": task,
         "planning_context": task_planning_context(request.user, task),
@@ -1016,6 +1017,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "mitigation_wait": None if task.is_terminal else mitigation_wait(task),
         "completion_note_required": completion_note_required(task),
         "flow_prerequisites": flow_prerequisites,
+        "flow_next_steps": flow_next_steps,
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
         "transitions": transition_options(request.user, task),

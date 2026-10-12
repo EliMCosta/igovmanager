@@ -1,7 +1,10 @@
 from django import forms
 from django.forms import inlineformset_factory
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext, gettext_lazy
 
+from core.forms import person_label
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
 from governance.forms import StyledModelForm
 
 from .flow_models import CalendarDay, FlowTemplate, FlowTemplateStep
@@ -22,6 +25,14 @@ class FlowTemplateForm(StyledModelForm):
         )
         if not self.instance._state.adding and self.instance.runs.exists():
             self.fields["flow_type"].disabled = True
+        # Ticking "default" demotes the current one: say which, before it happens.
+        defaults = dict(FlowTemplate.objects.filter(is_default=True).values_list("flow_type", "name"))
+        self.fields["is_default"].help_text = gettext(
+            "Replaces the current default of its flow type, used in start alerts and when a flow starts. "
+            "Current defaults: {defaults}."
+        ).format(
+            defaults="; ".join(f"{label}: {defaults.get(code, '—')}" for code, label in flow_type_choices())
+        )
 
     def _get_validation_exclusions(self):
         exclude = super()._get_validation_exclusions()
@@ -58,11 +69,39 @@ class FlowStepForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from work.permissions import eligible_users
+
         self.fields["code"].required = False
+        # The unit may come from the record at start time: offer people who carry out tasks somewhere.
+        self.fields["assignee"].queryset = eligible_users(
+            None,
+            capability=CapabilityCode.TASKS_MANAGE,
+            action="execute",
+            include=[self.instance.assignee_id],
+        )
         if not self.instance._state.adding:
             codes = sorted(step.code for step in self.instance.predecessors.all())
             # "-" even at position 1: blank would add a dependency if the step is moved later.
             self.fields["predecessors"].initial = ", ".join(codes) or "-"
+
+    def clean(self):
+        cleaned = super().clean()
+        assignee, unit = cleaned.get("assignee"), cleaned.get("unit")
+        # Without a unit the record's unit applies; start_run checks the assignee against it.
+        if (
+            assignee
+            and unit
+            and not has_action_capability(
+                assignee, CapabilityCode.TASKS_MANAGE, "execute", unit_id=str(unit.pk)
+            )
+        ):
+            self.add_error(
+                "assignee",
+                gettext("{person} cannot carry out tasks in {unit}.").format(
+                    person=person_label(assignee), unit=unit
+                ),
+            )
+        return cleaned
 
     def validate_unique(self):
         # Reordering swaps positions; save_template checks uniqueness after renumbering.

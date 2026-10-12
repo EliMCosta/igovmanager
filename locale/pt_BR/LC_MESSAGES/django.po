@@ -55956,3 +55956,44 @@ msgstr "Confirmar conclusão"
 
 msgid "This acceptance was already returned to the owner."
 msgstr "Esta aceitação já foi devolvida ao responsável."
+
+msgid "Carry out the renewal flow"
+msgstr "Executar o fluxo de renovação"
+
+msgid "Add an addendum that extends the term"
+msgstr "Adicionar um aditivo que prorrogue a vigência"
+
+#, python-brace-format
+msgid "{person} cannot carry out tasks in {unit}."
+msgstr "{person} não pode executar tarefas em {unit}."
+
+#, python-brace-format
+msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Change the assignee in the flow template."
+msgstr "A etapa \"{step}\" está atribuída a {person}, que está inativo ou não pode executar tarefas nesta unidade. Altere o responsável no modelo de fluxo."
+
+#, python-brace-format
+msgid "Replaces the current default of its flow type, used in start alerts and when a flow starts. Current defaults: {defaults}."
+msgstr "Substitui o padrão atual do seu tipo de fluxo, usado nos alertas de início e ao iniciar um fluxo. Padrões atuais: {defaults}."
+
+#, python-brace-format
+msgid "This template replaces \"{name}\" as the default: start alerts and new flows use it now."
+msgstr "Este modelo substitui \"{name}\" como padrão: os alertas de início e os novos fluxos passam a usá-lo."
+
+#, python-brace-format
+msgid "Step {value0} of {value1} of the flow {value2} for {value3}."
+msgstr "Etapa {value0} de {value1} do fluxo {value2} para {value3}."
+
+msgid "Next step:"
+msgstr "Próxima etapa:"
+
+msgid "The planned end is the baseline set when the flow started; the projected end is recalculated from the progress of the steps."
+msgstr "O término previsto é a linha de base definida ao iniciar o fluxo; o término projetado é recalculado conforme o andamento das etapas."
+
+#, python-format
+msgid "The projected end leaves less than %(days)s working day of slack before the target date."
+msgid_plural "The projected end leaves less than %(days)s working days of slack before the target date."
+msgstr[0] "O término projetado deixa menos de %(days)s dia útil de folga antes da data-alvo."
+msgstr[1] "O término projetado deixa menos de %(days)s dias úteis de folga antes da data-alvo."
+
+msgid "The projected end is after the target date."
+msgstr "O término projetado é posterior à data-alvo."

@@ -16,6 +16,7 @@ from core.permissions import (
 from work.models import TaskStructure
 
 from .adapters import source_can_view, source_visibility_q
+from .flow_models import FlowRunStep
 from .models import (
     TERMINAL_TASK_STATUSES,
     Project,
@@ -26,6 +27,8 @@ from .models import (
     TaskStatus,
 )
 from .project_configuration import is_portfolio_participant
+
+FLOW_SOURCE = "work.flowrun"
 
 
 def _scope_value(unit_id) -> str:
@@ -303,8 +306,16 @@ def can_log_time(user, task: Task) -> bool:
 
 
 def _assignee_action(task: Task) -> str:
-    # Project work is done by its assignee; elsewhere the assignee only has to open the task.
-    return "execute" if task.project_id else "read"
+    # Project and flow-step work is done by its assignee; elsewhere the assignee only has to open the task.
+    return "execute" if task.project_id or task.source_type == FLOW_SOURCE else "read"
+
+
+def _runs_flow(user, task: Task) -> bool:
+    """The person who started a flow answers for its steps: sees them and moves a stuck one."""
+    return bool(
+        task.source_type == FLOW_SOURCE
+        and FlowRunStep.objects.filter(task_id=task.pk, run__owner_id=user.pk).exists()
+    )
 
 
 def can_be_assigned(user, task: Task) -> bool:
@@ -378,11 +389,14 @@ def can_reassign_task(user, task: Task) -> bool:
     if not user.is_authenticated or not user.is_active:
         return False
     return bool(
-        has_action_capability(
-            user,
-            CapabilityCode.TASKS_MANAGE,
-            "reassign",
-            unit_id=_scope_value(task.unit_id),
+        (
+            has_action_capability(
+                user,
+                CapabilityCode.TASKS_MANAGE,
+                "reassign",
+                unit_id=_scope_value(task.unit_id),
+            )
+            or _runs_flow(user, task)
         )
         and source_can_view(user=user, task=task)
     )
@@ -403,7 +417,7 @@ def can_view_task(user, task: Task) -> bool:
         return True
     if task.assignee_id == user.pk:
         return True
-    if can_manage_task(user, task):
+    if can_manage_task(user, task) or _runs_flow(user, task):
         return True
     if task.followers.filter(user=user).exists():
         return True
@@ -537,6 +551,7 @@ def task_queryset_for_user(
             | Q(assignee=user)
             | manageable
             | Exists(TaskFollower.objects.filter(task_id=OuterRef("pk"), user=user))
+            | Exists(FlowRunStep.objects.filter(task_id=OuterRef("pk"), run__owner=user))
             | Q(project__manager=user)
             | Exists(ProjectMember.objects.filter(project_id=OuterRef("project_id"), user=user))
             | Exists(

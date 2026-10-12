@@ -154,6 +154,14 @@ def flow_template_edit(request, pk=None):
                         "predecessors": step_form.cleaned_data.get("predecessors", ""),
                     }
                 )
+        replaced = (
+            FlowTemplate.objects.filter(flow_type=form.cleaned_data["flow_type"], is_default=True)
+            .exclude(pk=template.pk)
+            .values_list("name", flat=True)
+            .first()
+            if form.cleaned_data["is_default"]
+            else None
+        )
         try:
             with transaction.atomic():
                 saved = flows.save_template(form.save(commit=False), rows, deleted=deleted)
@@ -161,6 +169,13 @@ def flow_template_edit(request, pk=None):
             form.add_error(None, " ".join(exc.messages))
         else:
             messages.success(request, _("Flow template saved."))
+            if replaced:
+                messages.info(
+                    request,
+                    _(
+                        'This template replaces "{name}" as the default: start alerts and new flows use it now.'
+                    ).format(name=replaced),
+                )
             return redirect("management:flow-template-detail", pk=saved.pk)
     return render(
         request,

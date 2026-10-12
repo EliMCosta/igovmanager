@@ -23,8 +23,9 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from core.forms import person_label
 from core.localization import localized_date
-from core.models import Notification, NotificationSeverity
+from core.models import CapabilityCode, Notification, NotificationSeverity
 from core.permissions import authorized_queryset, has_action_capability
 
 from .adapters import SourceTaskSpec
@@ -262,6 +263,22 @@ def pending_flow_steps(task: Task):
     )
 
 
+def next_flow_steps(task: Task) -> list[FlowRunStep]:
+    """Open steps the closed ``task`` made ready: every step they wait for is closed."""
+    step = FlowRunStep.objects.filter(task=task).first()
+    if step is None or task.status not in TERMINAL_TASK_STATUSES:
+        return []
+    steps = list(step.run.steps.select_related("task").order_by("position"))
+    closed = {item.code for item in steps if item.task.status in TERMINAL_TASK_STATUSES}
+    return [
+        item
+        for item in steps
+        if item.code not in closed
+        and step.code in item.predecessor_codes
+        and set(item.predecessor_codes) <= closed
+    ]
+
+
 def require_flow_order(task: Task) -> None:
     """A flow step starts or finishes only after the steps it depends on are closed."""
     if pending := list(pending_flow_steps(task).values_list("title", flat=True)):
@@ -324,6 +341,23 @@ def _record(run, actor, action, **metadata):
     record_transition(run, actor, action, metadata=metadata)
 
 
+def _require_executors(steps, unit_id) -> None:
+    """A step assigned to someone who cannot carry it out would stall the flow without a message."""
+    for step in steps:
+        person, unit = step.assignee, step.unit_id or unit_id
+        if person is None or not unit:
+            continue
+        if not person.is_active or not has_action_capability(
+            person, CapabilityCode.TASKS_MANAGE, "execute", unit_id=str(unit)
+        ):
+            raise ValidationError(
+                gettext(
+                    'Step "{step}" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. '
+                    "Change the assignee in the flow template."
+                ).format(step=step.title, person=person_label(person))
+            )
+
+
 @transaction.atomic
 def start_run(*, actor, flow_type_code, subject, template=None, target_date=None, today=None) -> FlowRun:
     flow_type = get_flow_type(flow_type_code)
@@ -339,13 +373,14 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
     if template is None or not template.active or template.flow_type != flow_type.code:
         raise ValidationError(gettext("Select an active template of this flow type."))
     definitions = template_definitions(template)
-    steps = list(template.steps.all())
+    steps = list(template.steps.select_related("assignee"))
     today = today or timezone.localdate()
     calendar = WorkCalendar.institutional()
     dates = plan(definitions, start=today, today=today, calendar=calendar)
     target_date = target_date or flow_type.target_date(subject)
     projected_end = max(end for _start, end in dates.values())
     unit_id = flow_type.unit_id(subject)
+    _require_executors(steps, unit_id)
     try:
         with transaction.atomic():
             run = FlowRun.objects.create(
@@ -369,9 +404,10 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
         raise ValidationError(gettext("A flow is already running for this record.")) from exc
     from .services import upsert_source_task
 
-    url = reverse("management:flow-run-detail", args=[run.pk])
+    # Tasks open at the record (the flow run is reachable from its panel there).
+    url = flow_type.url(subject)
     rows = []
-    for step, definition in zip(steps, definitions, strict=True):
+    for number, (step, definition) in enumerate(zip(steps, definitions, strict=True), 1):
         begin, finish = dates[step.code]
         task, _ = upsert_source_task(
             SourceTaskSpec(
@@ -379,7 +415,14 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
                 source_object_id=str(run.pk),
                 responsibility_key=step.code,
                 title=f"{step.title} · {run.subject_label}",
-                description=step.description,
+                description=step.description
+                or format_lazy(
+                    gettext_lazy("Step {value0} of {value1} of the flow {value2} for {value3}."),
+                    value0=number,
+                    value1=len(steps),
+                    value2=template.name,
+                    value3=run.subject_label,
+                ),
                 unit_id=str(step.unit_id or unit_id) if (step.unit_id or unit_id) else None,
                 assignee_id=step.assignee_id,
                 required_role_id=step.required_role_id,

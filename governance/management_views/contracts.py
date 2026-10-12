@@ -65,6 +65,7 @@ from governance.models import (
     GovernanceRisk,
     GovernanceSettings,
     IndicatorMeasurement,
+    InstrumentType,
     MeasurementState,
     ProcurementLot,
     RenewalState,
@@ -566,7 +567,12 @@ def _contract_child(
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def instrument_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, ContractInstrumentForm, gettext("Instrument"), child_pk)
+    # The next action links here with ?instrument_type=ADDENDUM; anything that is not a type is ignored.
+    requested = request.GET.get("instrument_type", "")
+    initial = {"instrument_type": requested} if requested in InstrumentType.values else None
+    return _contract_child(
+        request, pk, ContractInstrumentForm, gettext("Instrument"), child_pk, initial=initial
+    )
 
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
