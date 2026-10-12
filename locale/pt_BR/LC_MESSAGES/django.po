@@ -37737,7 +37737,7 @@ msgstr "Atividade"
 
 msgctxt "process reference"
 msgid "Register the official address or upload a validated PDF and record validity. For institutional plans, maintain institutional objectives; for normative documents, map applicable controls."
-msgstr "Registre o endereço oficial ou envie um PDF validado e registre a vigência. Para planos organizacionais, mantenha os objetivos institucionais; para documentos normativos, mapeie os controles aplicáveis."
+msgstr "Registre o endereço oficial ou envie um PDF validado e registre a vigência. Para planos organizacionais, mantenha os objetivos organizacionais; para documentos normativos, mapeie os controles aplicáveis."
 
 msgctxt "process reference"
 msgid "Official document and validity dates"
@@ -37801,7 +37801,7 @@ msgstr "Manter objetivos ou mapeamentos de controles"
 
 msgctxt "process reference"
 msgid "For institutional plans, maintain institutional objectives; for normative documents, map applicable controls."
-msgstr "Para planos organizacionais, mantenha os objetivos institucionais; para documentos normativos, mapeie os controles aplicáveis."
+msgstr "Para planos organizacionais, mantenha os objetivos organizacionais; para documentos normativos, mapeie os controles aplicáveis."
 
 msgctxt "process reference"
 msgid "Document type and normative content"
@@ -55013,6 +55013,7 @@ msgstr "Executado informado no acompanhamento, %(year)s"
 msgid "Committed in the ledger: %(amount)s"
 msgstr "Empenhado no razão: %(amount)s"
 
+msgctxt "process reference"
 msgid "Proposing a demand to a needs collection records its triage as plan investment."
 msgstr "Propor uma demanda a uma coleta de necessidades registra a triagem como planejar investimento."
 
@@ -55788,6 +55789,7 @@ msgid "Someone other than the person who recorded the receipt must accept it."
 msgstr ""
 "Outra pessoa, que não a que registrou o recebimento, deve aceitá-lo."
 
+msgctxt "process reference"
 msgid "On contract items the contract reviewer records the provisional receipt; the contract manager records supply conditions, reversals, operations and the definitive acceptance. Nobody accepts a receipt they recorded."
 msgstr ""
 "Nos itens de contrato, o fiscal de contrato registra o recebimento "
@@ -55804,7 +55806,7 @@ msgstr "Aceitação reenviada após devolução: válida até {value0}."
 
 #, python-brace-format
 msgid "Residual risk {value0} ≥ escalation threshold {value1}: an external decision is required."
-msgstr "Risco residual {value0} ≥ limiar de escalada {value1}: a decisão externa é exigida."
+msgstr "Risco residual {value0} ≥ limiar de escalada {value1}: uma decisão externa é exigida."
 
 msgid "Response submitted to the 2nd line."
 msgstr "Resposta submetida à 2ª linha."
@@ -55892,6 +55894,7 @@ msgstr "Realize a mudança e registre o resultado"
 msgid "This stage belongs to approved change %(change)s. Moving its window inside %(start)s – %(end)s keeps the authorization; changing the environment, executor, items or the mandatory/activation flags sends the change back for decision."
 msgstr "Esta etapa pertence à mudança aprovada %(change)s. Mover a janela dentro de %(start)s – %(end)s mantém a autorização; alterar o ambiente, o executor, os itens ou as marcações de obrigatória/ativação exige reenviar a mudança para decisão."
 
+msgctxt "process reference"
 msgid "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
 msgstr "A aprovação cobre o escopo, não o cronograma: uma etapa de implantação movida dentro da janela da mudança a mantém. Uma edição de escopo posterior a desatualiza, e o responsável reenvia a mudança para decisão sem devolução."
 
@@ -56513,3 +56516,18 @@ msgstr "Tarefa de execução criada"
 #, python-format
 msgid "This opens a draft of the plan %(plan)s. While it is open no other revision of the plan can be started: approve it, or discard it. Urgent starts authorized on it must be regularized by their dates."
 msgstr "Isto abre um rascunho do plano %(plan)s. Enquanto ele estiver aberto, nenhuma outra revisão do plano pode ser iniciada: aprove-o ou descarte-o. Os inícios urgentes autorizados nele precisam ser regularizados até as respectivas datas."
+
+msgctxt "process reference"
+msgid "Activate the ready baseline through the authorized program action; its approved exceptions then remove their controls' open assessments from running campaigns."
+msgstr "Ative a linha de base pronta por meio da ação autorizada do programa; suas exceções aprovadas então retiram as avaliações abertas dos controles das campanhas em andamento."
+
+msgctxt "process reference"
+msgid "Once a later assessment verifies the correction, the finding's risk links and action deadline no longer change; its owner and severity can still be set, and an unsent audit reply keeps its deadline and extensions."
+msgstr "Depois que uma avaliação posterior verifica a correção, os vínculos de risco e o prazo das providências do achado não mudam mais; seu responsável e sua severidade ainda podem ser definidos, e uma resposta à auditoria não enviada mantém seu prazo e suas prorrogações."
+
+msgctxt "process reference"
+msgid "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated."
+msgstr "Aprovar ou rejeitar a exceção por meio de sua ação de decisão no escopo; a aprovação retira as avaliações abertas do controle das campanhas em andamento, citando a exceção; em uma linha de base em rascunho, isso acontece quando ela é ativada."
+
+msgid "Process improvements to verify"
+msgstr "Melhorias de processo a verificar"

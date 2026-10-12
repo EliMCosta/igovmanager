@@ -55320,6 +55320,7 @@ msgstr "Ejecutado informado en el seguimiento, %(year)s"
 msgid "Committed in the ledger: %(amount)s"
 msgstr "Comprometido en el libro mayor: %(amount)s"
 
+msgctxt "process reference"
 msgid "Proposing a demand to a needs collection records its triage as plan investment."
 msgstr "Proponer una demanda a una recolección de necesidades registra su clasificación como planificar inversión."
 
@@ -56093,6 +56094,7 @@ msgid "Someone other than the person who recorded the receipt must accept it."
 msgstr ""
 "Una persona distinta de quien registró la recepción debe aceptarla."
 
+msgctxt "process reference"
 msgid "On contract items the contract reviewer records the provisional receipt; the contract manager records supply conditions, reversals, operations and the definitive acceptance. Nobody accepts a receipt they recorded."
 msgstr ""
 "En los artículos de contrato, el fiscal de contrato registra la recepción "
@@ -56197,6 +56199,7 @@ msgstr "Realice el cambio y registre su resultado"
 msgid "This stage belongs to approved change %(change)s. Moving its window inside %(start)s – %(end)s keeps the authorization; changing the environment, executor, items or the mandatory/activation flags sends the change back for decision."
 msgstr "Esta etapa pertenece al cambio aprobado %(change)s. Mover su ventana dentro de %(start)s – %(end)s mantiene la autorización; cambiar el entorno, el ejecutor, los ítems o las marcas de obligatoria/activación exige reenviar el cambio a decisión."
 
+msgctxt "process reference"
 msgid "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
 msgstr "La aprobación cubre el alcance, no el cronograma: una etapa de lanzamiento movida dentro de la ventana del cambio la mantiene. Una edición de alcance posterior la desactualiza, y el responsable reenvía el cambio a decisión sin devolución."
 
@@ -56818,3 +56821,18 @@ msgstr "Tarea de ejecución creada"
 #, python-format
 msgid "This opens a draft of the plan %(plan)s. While it is open no other revision of the plan can be started: approve it, or discard it. Urgent starts authorized on it must be regularized by their dates."
 msgstr "Esto abre un borrador del plan %(plan)s. Mientras esté abierto, no se puede iniciar ninguna otra revisión del plan: apruébelo o descártelo. Los inicios urgentes autorizados en él deben regularizarse en sus fechas."
+
+msgctxt "process reference"
+msgid "Activate the ready baseline through the authorized program action; its approved exceptions then remove their controls' open assessments from running campaigns."
+msgstr "Active la línea base lista mediante la acción autorizada del programa; sus excepciones aprobadas retiran entonces las evaluaciones abiertas de sus controles de las campañas en curso."
+
+msgctxt "process reference"
+msgid "Once a later assessment verifies the correction, the finding's risk links and action deadline no longer change; its owner and severity can still be set, and an unsent audit reply keeps its deadline and extensions."
+msgstr "Una vez que una evaluación posterior verifica la corrección, los vínculos de riesgo y el plazo de las acciones del hallazgo ya no cambian; su responsable y su severidad aún pueden definirse, y una respuesta a la auditoría no enviada conserva su plazo y sus prórrogas."
+
+msgctxt "process reference"
+msgid "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated."
+msgstr "Aprobar o rechazar la excepción mediante su acción de decisión con alcance; la aprobación retira las evaluaciones abiertas del control de las campañas en curso, citando la excepción; en una línea base en borrador, esto ocurre cuando se activa."
+
+msgid "Process improvements to verify"
+msgstr "Mejoras de proceso por verificar"

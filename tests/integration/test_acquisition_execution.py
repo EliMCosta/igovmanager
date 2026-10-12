@@ -597,6 +597,20 @@ def test_reviewer_receives_and_manager_accepts_and_reverses(reviewer, manager, i
     assert Decimal(service.summary(item)["accepted_quantity"]) == 0
 
 
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_contract_item_commands_lock_the_task_graph_before_the_contract(reviewer, manager, item, instrument):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    # Editing the contract takes the graph lock in pre_save, then updates its row: same order here.
+    with advisory_lock_before_rows("governance_contract", GRAPH_LOCK):
+        formalize(manager, item, instrument)
+        entry = receipt(reviewer, item)
+        service.accept(manager, item, entry, command(evidence="Acceptance term"))
+        service.reverse(manager, item, entry, command())
+        service.operate(manager, item, command(status="SUSPENDED", effective_on=date(2026, 1, 11)))
+
+
 def test_reviewer_is_limited_to_the_provisional_receipt(reviewer, actor, item, instrument):
     formalize(actor, item, instrument)
     entry = receipt(reviewer, item)

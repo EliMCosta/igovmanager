@@ -27,6 +27,7 @@ from governance.models import Contract
 from governance.services import acquisitions as catalog
 from governance.services.planning_access import ensure_need_contributor
 from work.permissions import eligible_users
+from work.project_services import lock_graph
 
 CAPABILITIES = {
     "terms": "management.acquisition-conditions.update",
@@ -203,6 +204,9 @@ def save_record(record):
 
 @transaction.atomic
 def supply_terms(actor, item, values):
+    # Commands here take the task graph before the contract row, as contract edits do (pre_save),
+    # since their audit event needs the graph lock: the reverse order deadlocks with an edit.
+    lock_graph()
     item = authorize(actor, item, "terms")
     if not item.contract_id:
         raise ValidationError(_("Supply conditions require a contract."))
@@ -226,6 +230,7 @@ def supply_terms(actor, item, values):
 
 @transaction.atomic
 def contract_ceiling(actor, item, values):
+    lock_graph()
     item = authorize(actor, item, "terms")
     if not item.contract_id:
         raise ValidationError(_("A contract is required."))
@@ -245,6 +250,7 @@ def contract_ceiling(actor, item, values):
 
 @transaction.atomic
 def consume(actor, item, values):
+    lock_graph()
     values = dict(values)
     if values.pop("accept", False):
         raise ValidationError(
@@ -279,6 +285,7 @@ def consume(actor, item, values):
 
 @transaction.atomic
 def accept(actor, item, receipt, values):
+    lock_graph()
     item = authorize(actor, item, "accept")
     Contract.objects.select_for_update().get(pk=item.contract_id)
     values = {**values, "receipt": receipt}
@@ -301,6 +308,7 @@ def accept(actor, item, receipt, values):
 
 @transaction.atomic
 def reverse(actor, item, original, values):
+    lock_graph()
     item = authorize(actor, item, "reverse")
     if original.item_id != item.pk or original.reversal_of_id:
         raise ValidationError(_("Invalid consumption reference."))
@@ -328,6 +336,7 @@ def reverse(actor, item, original, values):
 
 @transaction.atomic
 def operate(actor, item, values):
+    lock_graph()
     item = authorize(actor, item, "operate")
     if item.contract_id:
         Contract.objects.select_for_update().get(pk=item.contract_id)

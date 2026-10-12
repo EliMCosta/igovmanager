@@ -411,11 +411,14 @@ def test_tactical_plan_details_the_solution_chosen_in_the_strategic_plan(client,
 @pytest.mark.django_db(transaction=True)
 def test_detailing_a_strategic_solution_takes_its_locks_in_canonical_order(tactical_case):
     from governance.services import planning_solutions
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
 
-    # The autouse canonical_lock_order guard fails on an advisory lock taken out of order.
+    # The autouse canonical_lock_order guard fails on an advisory lock taken out of order; the
+    # revision row comes after the graph lock its audit event needs, as plan decisions take them.
     manager, strategic, tactical = tactical_case
     chosen = PlanningSolution.objects.get(plan_revision=strategic)
-    derived = planning_solutions.derive_from_strategic(manager, chosen, tactical)
+    with advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK):
+        derived = planning_solutions.derive_from_strategic(manager, chosen, tactical)
     assert derived.state == "SELECTED"
 
 

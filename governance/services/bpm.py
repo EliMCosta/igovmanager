@@ -153,24 +153,31 @@ def reviews_waiting(user):
     Their tasks wait in closed capability pools; the decision strip (grc_work.waiting_decisions)
     shows them to whoever model_decision and transition("verify") would accept.
     """
+    models, measuring = [], []
+    # The strip renders on every Tasks/home page: skip the per-row checks without the grant anywhere.
+    approve, review = has_action_capability(user, CAP, "approve"), has_action_capability(user, CAP, "review")
+    if not (approve or review):
+        return models, measuring
     cycles = visible(user)
-    models = [
-        revision
-        for revision in ProcessModelRevision.objects.filter(
-            state="REVIEW", cycle__in=cycles, cycle__state__in=["ANALYZE", "DESIGN"]
-        )
-        .select_related("cycle")
-        .order_by("updated_at")
-        if may_approve_model(user, revision)
-    ]
-    measuring = [
-        cycle
-        for cycle in cycles.filter(state="MEASURE")
-        .exclude(owner=user)
-        .exclude(created_by=user)
-        .order_by("updated_at")
-        if may_verify(user, cycle)
-    ]
+    if approve:
+        models = [
+            revision
+            for revision in ProcessModelRevision.objects.filter(
+                state="REVIEW", cycle__in=cycles, cycle__state__in=["ANALYZE", "DESIGN"]
+            )
+            .select_related("cycle")
+            .order_by("updated_at")
+            if may_approve_model(user, revision)
+        ]
+    if review:
+        measuring = [
+            cycle
+            for cycle in cycles.filter(state="MEASURE")
+            .exclude(owner=user)
+            .exclude(created_by=user)
+            .order_by("updated_at")
+            if may_verify(user, cycle)
+        ]
     return models, measuring
 
 

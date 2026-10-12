@@ -600,6 +600,14 @@ def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
         raise ValidationError(gettext("The cycle has types of plan incompatible with the modality."))
 
 
+def hand_over_coordination(cycle: PlanningCycle, previous_owner_id) -> None:
+    """Only the cycle owner holds the coordination tasks: a new owner takes them once the save commits."""
+    if cycle.owner_id != previous_owner_id:
+        from work.reconciliation import reconcile_after_commit
+
+        reconcile_after_commit({previous_owner_id, cycle.owner_id})
+
+
 @transaction.atomic
 def configure_plan_organization(cycle: PlanningCycle, actor, mode: str) -> PlanningCycle:
     cycle = PlanningCycle.objects.select_for_update(of=("self",)).get(pk=cycle.pk)

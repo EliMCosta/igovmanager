@@ -296,8 +296,11 @@ def derive_from_strategic(actor, solution, tactical_revision):
     from governance import architecture_models
     from governance.services import architecture
     from governance.services.planning import ASSESSMENT_RELATIONS, _clone_row, _inherit_selection
+    from work.project_services import lock_graph
 
     architecture.lock()
+    # The audit event below needs the graph lock: take it before the revision row, as plan decisions do.
+    lock_graph()
     tactical_revision = (
         m.ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan__cycle")

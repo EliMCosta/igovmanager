@@ -477,6 +477,16 @@ def test_reference_diagram_labels_are_translated():
     assert 'name="Prepare source and content"' in reference.diagram("guiding-documents")
 
 
+@pytest.mark.locale("pt-br")
+def test_every_reference_text_reads_in_the_reader_language():
+    # Pages read rules, tasks and labels with the "process reference" context; a catalog text
+    # translated only without that context still shows in English.
+    untranslated = {
+        text for text in reference.display_strings() if pgettext(reference.TRANSLATION_CONTEXT, text) == text
+    }
+    assert untranslated <= {"GovTIC", "Editor", "Executor"}
+
+
 def test_process_adopted_from_a_dropped_reference_keeps_its_snapshot_without_a_dead_link(
     client, actors, unit
 ):

@@ -13,7 +13,7 @@
     <div class="flex flex-wrap justify-between items-start gap-4">
       <div>
         <h2 class="text-lg">{% translate "Approved public version" %}</h2>
-        <p class="mb-0">{% translate "Published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}.</p>
+        <p class="mb-0">{% translate "Published on" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}.</p>
       </div>
       <a class="ui-button ui-button-primary" href="{% url 'public:planning-download' snapshot.slug %}" title="{% translate "Download public PDF" %}" aria-label="{% translate "Download public PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download public PDF") %}</a>
     </div>

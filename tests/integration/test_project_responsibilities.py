@@ -536,3 +536,28 @@ def test_new_cycle_owner_takes_the_coordination_task_on_save(
     assert response.status_code == 302, response.context["form"].errors
 
     assert coordinator() == successor
+
+
+def test_new_cycle_owner_takes_the_coordination_task_through_the_api(
+    client, planning_case, user_factory, django_capture_on_commit_callbacks
+):
+    from core.models import Role
+    from work.models import Task
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    successor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    client.force_login(manager)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.patch(
+            f"/api/v1/management/planning/{cycle.pk}/",
+            {"owner": successor.pk},
+            content_type="application/json",
+        )
+    assert response.status_code == 200, response.content
+
+    task = (
+        Task.objects.filter(source_type="governance", source_object_id=str(revision.pk))
+        .exclude(status__in=["DONE", "CANCELLED"])
+        .get()
+    )
+    assert task.assignee == successor

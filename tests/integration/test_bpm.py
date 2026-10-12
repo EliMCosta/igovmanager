@@ -4,6 +4,8 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -880,8 +882,22 @@ def test_bpm_reviews_reach_the_decision_strip(actors, process, user_factory, uni
     work.transition_task(actor=author, task=task, target_status="DONE")
     cycle.refresh_from_db()
     bpm.transition(author, cycle, "adopt", evidence="Procedure and training accepted", version=cycle.version)
-    assert strip(reviewer)["Improvements to verify"] == (1, reverse("management:bpm-cycle", args=[cycle.pk]))
-    assert "Improvements to verify" not in strip(author)
+    assert strip(reviewer)["Process improvements to verify"] == (
+        1,
+        reverse("management:bpm-cycle", args=[cycle.pk]),
+    )
+    assert "Process improvements to verify" not in strip(author)
+    # Who can neither approve models nor verify improvements skips the per-row checks on every render.
+    editor_role = AccessRole.objects.create(code="PROCESS_EDIT_ONLY", name="Edit processes")
+    editor_role.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.update"])
+    )
+    editor = user_factory(role=None)
+    RoleAssignment.objects.create(user=editor, role=editor_role, unit=unit)
+    assert bpm.visible(editor).filter(pk=cycle.pk).exists()
+    with CaptureQueriesContext(connection) as queries:
+        assert bpm.reviews_waiting(editor) == ([], [])
+    assert not [query for query in queries if "governance_processcycle" in query["sql"]]
 
 
 def test_cancelling_a_cycle_closes_pending_model_reviews(actors, process):

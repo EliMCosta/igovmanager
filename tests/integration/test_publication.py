@@ -1096,7 +1096,7 @@ def test_public_page_links_addresses_and_shows_the_publication_date(client, user
     from django.utils.formats import date_format
 
     published = date_format(timezone.localtime(snapshot.published_at), "SHORT_DATE_FORMAT")
-    assert f"Published in {published}" in html
+    assert f"Published on {published}" in html
 
 
 @pytest.mark.django_db

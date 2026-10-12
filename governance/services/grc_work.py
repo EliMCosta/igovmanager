@@ -201,7 +201,7 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
     models, measuring = reviews_waiting(user)
     for label, rows, route in (
         (gettext_lazy("Process models to review"), models, "management:bpm-model"),
-        (gettext_lazy("Improvements to verify"), measuring, "management:bpm-cycle"),
+        (gettext_lazy("Process improvements to verify"), measuring, "management:bpm-cycle"),
     ):
         if rows:
             entries.append(
