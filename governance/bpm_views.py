@@ -79,6 +79,61 @@ def record_label(record):
     return getattr(record, "display_title", None) or str(record)
 
 
+def target_field(actor, kind, **kwargs):
+    """The existing-record picker, searchable; a task is offered while open, with its status and assignee."""
+    from work.models import TERMINAL_TASK_STATUSES
+
+    queryset = bpm.related(actor, bpm.target_model(kind))
+    if kind == "task":
+        queryset = queryset.exclude(status__in=TERMINAL_TASK_STATUSES).select_related("assignee")
+    field = forms.ModelChoiceField(
+        label=_("Existing record"),
+        queryset=queryset,
+        widget=forms.Select(attrs={"data-searchable": "true"}),
+        **kwargs,
+    )
+    field.label_from_instance = (
+        (
+            lambda task: " · ".join(
+                [
+                    record_label(task),
+                    task.get_status_display(),
+                    person_label(task.assignee) or _("Unassigned"),
+                ]
+            )
+        )
+        if kind == "task"
+        else record_label
+    )
+    return field
+
+
+def referral_events(cycle):
+    """The latest routing event of each referral of the cycle (asked, fulfilled or declined), by referral id."""
+    events = (
+        AuditEvent.objects.filter(
+            object_type="governance.processcycle",
+            object_id=str(cycle.pk),
+            action__in=[
+                "WORKFLOW_BPM_REFERRED",
+                "WORKFLOW_BPM_REFERRAL_FULFILLED",
+                "WORKFLOW_BPM_REFERRAL_DECLINED",
+            ],
+        )
+        .select_related("actor")
+        .order_by("pk")
+    )
+    return {(event.metadata or {}).get("referral"): event for event in events}
+
+
+def standing_decline(row, events):
+    """The decline the referral still stands on: handed back and not routed again since."""
+    event = events.get(str(row.pk))
+    if row.target or row.assignee_id or not event or event.action != "WORKFLOW_BPM_REFERRAL_DECLINED":
+        return None
+    return event
+
+
 def cycle_url(cycle):
     return reverse("management:bpm-cycle", args=[cycle.pk])
 
@@ -514,10 +569,12 @@ def detail(request, pk):
     # Past implementation (and not merely deferred), a referral still unresolved will not be done.
     finished = cycle.state not in bpm.ROUTING and cycle.state != "DEFERRED"
     rows = []
+    events = referral_events(cycle)
     for row in cycle.deliveries.select_related("assignee", *bpm.BPM_TARGETS):
         allowed = (
             not row.target or bpm.related(request.user, type(row.target)).filter(pk=row.target.pk).exists()
         )
+        declined = standing_decline(row, events)
         rows.append(
             {
                 "row": row,
@@ -532,7 +589,11 @@ def detail(request, pk):
                 if cycle.state == "DEFERRED"
                 else _("Waiting for %(person)s") % {"person": person_label(row.assignee)}
                 if row.assignee_id
+                else _("Declined by %(person)s: %(reason)s")
+                % {"person": person_label(declined.actor), "reason": declined.metadata.get("reason", "")}
+                if declined
                 else _("Awaiting referral"),
+                "declined": bool(declined),
                 "url": bpm.target_url(row)
                 if row.target and allowed
                 else reverse("management:bpm-referral-detail", args=[row.pk])
@@ -661,11 +722,7 @@ def referral(request, pk, kind):
                 ("pending", _("Request referral to the manager in charge")),
             ],
         ),
-        "target": forms.ModelChoiceField(
-            label=_("Existing record"),
-            queryset=bpm.related(request.user, bpm.target_model(kind)),
-            required=False,
-        ),
+        "target": target_field(request.user, kind, required=False),
         "reason": forms.CharField(
             label=_("Expected contribution"),
             initial=pending.reason if pending else cycle.expected_outcome,
@@ -732,7 +789,23 @@ def referral(request, pk, kind):
             fields[field].disabled = True
     if kind == "change":
         fields.update(change_fields(required=False))
-    fields["target"].label_from_instance = record_label
+    # Each route shows only what it uses (app.js data-hides-fields, "value:name" entries).
+    change = [
+        name for name in ("change_type", "planned_start", "planned_end", "likelihood") if name in fields
+    ]
+    hidden = {
+        "link": ["assignee", "title", *change],
+        "create": ["target", "assignee"],
+        "pending": ["target", *change],
+    }
+    fields["mode"].widget.attrs["data-hides-fields"] = " ".join(
+        f"{mode}:{name}" for mode, names in hidden.items() for name in names if name in fields
+    )
+    fields["field_presentation"] = {
+        "target": {"required_when": "mode=link"},
+        "assignee": {"required_when": "mode=pending"},
+        **{name: {"required_when": "mode=create"} for name in change},
+    }
     form = type("BPMReferral", (CommandForm,), fields)(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
@@ -810,11 +883,7 @@ def referral_forms(actor, row, data=None, operation=None):
                 max_length=220,
             )
         },
-        "link": {
-            "target": forms.ModelChoiceField(
-                label=_("Existing record"), queryset=bpm.related(actor, bpm.target_model(kind))
-            )
-        },
+        "link": {"target": target_field(actor, kind)},
         "decline": {
             "reason": forms.CharField(
                 label=_("Why you decline it"),
@@ -823,7 +892,6 @@ def referral_forms(actor, row, data=None, operation=None):
             )
         },
     }
-    fields["link"]["target"].label_from_instance = record_label
     if not bpm.waits_for(actor, row):
         fields = {}
     elif not bpm.can_fulfil(actor, row):
@@ -876,8 +944,9 @@ def referral_detail(request, pk):
         and was_referred_to(request.user, row)
     ):
         return stale_submit(request, row)  # e.g. a second submit after the first one handled it
-    # Its destination manager reads the referral without managing (or seeing) the cycle.
-    if row.assignee_id != request.user.pk and not cycle_visible:
+    # Its destination manager reads the referral without managing (or seeing) the cycle,
+    # and still does once they fulfilled or declined it (R3-PROC-06).
+    if row.assignee_id != request.user.pk and not cycle_visible and not was_referred_to(request.user, row):
         raise Http404
     if form is not None and form.is_valid():
         try:
@@ -906,12 +975,21 @@ def referral_detail(request, pk):
             return redirect(bpm.target_url(row) or reverse("management:bpm-referral-detail", args=[row.pk]))
     target = row.target
     allowed = target is not None and bpm.related(request.user, type(target)).filter(pk=target.pk).exists()
+    events = referral_events(cycle)
+    handled = events.get(str(row.pk))
     return render(
         request,
         "management/bpm_referral.html",
         {
             "row": row,
             "cycle": cycle,
+            "fulfilled_by_you": bool(
+                target
+                and handled
+                and handled.action == "WORKFLOW_BPM_REFERRAL_FULFILLED"
+                and handled.actor_id == request.user.pk
+            ),
+            "declined": standing_decline(row, events),
             "title": _("Process referral: %(kind)s") % {"kind": bpm.LABELS[row.kind]},
             "cycle_visible": cycle_visible,
             "closed": cycle.state not in bpm.ROUTING,

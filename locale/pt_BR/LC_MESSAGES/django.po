@@ -56845,3 +56845,13 @@ msgstr "Nome do documento de retorno"
 
 msgid "Return document SHA-256"
 msgstr "SHA-256 do documento de retorno"
+
+#, python-format
+msgid "Declined by %(person)s: %(reason)s"
+msgstr "Recusado por %(person)s: %(reason)s"
+
+msgid "Choose another route"
+msgstr "Escolher outra rota"
+
+msgid "Fulfilled by you:"
+msgstr "Atendido por você:"

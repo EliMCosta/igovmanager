@@ -744,7 +744,7 @@ def contribution_title(reason):
     return reason.strip().splitlines()[0][:220]
 
 
-def _create(actor, cycle, kind, key, values, reason):
+def _create(actor, cycle, kind, key, values, reason, manager=None):
     values = dict(values or {})
     if kind == "task":
         values.setdefault("title", contribution_title(reason))
@@ -752,7 +752,7 @@ def _create(actor, cycle, kind, key, values, reason):
         values.setdefault(
             "code", f"BPM-{cycle.pk.hex[:8]}-{hashlib.sha256(key.encode()).hexdigest()[:6]}".upper()
         )
-    return create_destination(actor, cycle, kind, values)
+    return create_destination(actor, cycle, kind, values, manager=manager, contribution=reason)
 
 
 def _check_target(actor, cycle, kind, target):
@@ -793,7 +793,8 @@ def fulfil_referral(actor, row, *, target=None, values=None):
         values = dict(values or {})
         if row.title and row.kind != "change":
             values.setdefault("title", row.title)
-        target = _create(actor, cycle, row.kind, row.key, values, row.reason)
+        # The destination manager who creates it manages it (R3-PROC-01).
+        target = _create(actor, cycle, row.kind, row.key, values, row.reason, manager=actor)
     _check_target(actor, cycle, row.kind, target)
     setattr(row, row.kind, target)
     row.assignee = None
@@ -841,7 +842,8 @@ def decline_referral(actor, row, reason):
     return row
 
 
-def create_destination(actor, cycle, kind, values):
+def create_destination(actor, cycle, kind, values, *, manager=None, contribution=""):
+    """``manager`` leads a created project or program (default: the cycle owner); ``contribution`` says what it delivers."""
     today = timezone.localdate()
     if kind in {"project", "program", "improvement", "task"} and cycle.due_date < today:
         raise ValidationError(_("Update the cycle target date before creating delivery work."))
@@ -898,8 +900,10 @@ def create_destination(actor, cycle, kind, values):
             actor=actor,
             code=values.get("code") or f"BPM-{cycle.pk.hex[:10].upper()}",
             title=common["title"],
-            description=cycle.problem + "\n\n" + cycle.expected_outcome,
-            manager=cycle.owner,
+            description="\n\n".join(
+                dict.fromkeys(filter(None, (cycle.problem, contribution, cycle.expected_outcome)))
+            ),
+            manager=manager or cycle.owner,
             unit=cycle.unit,
             planned_start=today,
             planned_end=cycle.due_date,
@@ -914,10 +918,10 @@ def create_destination(actor, cycle, kind, values):
             kind="program",
             values=dict(
                 title=common["title"],
-                description=cycle.problem,
+                description="\n\n".join(dict.fromkeys(filter(None, (cycle.problem, contribution)))),
                 objective=cycle.expected_outcome,
                 unit=cycle.unit,
-                manager=cycle.owner,
+                manager=manager or cycle.owner,
                 planned_start=today,
                 planned_end=cycle.due_date,
             ),

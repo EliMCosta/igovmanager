@@ -54,7 +54,7 @@
     {% endif %}
   </div>
   <div>
-    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% elif item.restricted %}<span class="text-muted">{% translate "Restricted record" %}</span>{% elif finished %}<span class="text-muted">{% translate "Not carried out" %}</span>{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit and can_route %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% translate "Resolve referral" %}</a>{% endif %}
+    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% elif item.restricted %}<span class="text-muted">{% translate "Restricted record" %}</span>{% elif finished %}<span class="text-muted">{% translate "Not carried out" %}</span>{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit and can_route %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% if item.declined %}{% translate "Choose another route" %}{% else %}{% translate "Resolve referral" %}{% endif %}</a>{% endif %}
   </div>
 </div>
 {% empty %}
@@ -62,7 +62,7 @@
 {% endfor %}
 {% if designing and can_edit %}
 <div class="flex flex-wrap gap-2 mt-4">
-  <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'improvement' %}{% endscope_link %}">{% translate "Small improvement and task" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'task' %}{% endscope_link %}">{% translate "Task" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'project' %}{% endscope_link %}">{% translate "Project" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'change' %}{% endscope_link %}">{% translate "Change" %}</a>
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'improvement' %}{% endscope_link %}">{% translate "Service improvement" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'task' %}{% endscope_link %}">{% translate "Task" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'project' %}{% endscope_link %}">{% translate "Project" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'change' %}{% endscope_link %}">{% translate "Change" %}</a>
 </div>
 <details class="mt-4">
   <summary>{% translate "Planning, releases and assurance" %}</summary>

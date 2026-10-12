@@ -756,13 +756,17 @@
   });
 
   // A checkbox that makes other fields irrelevant hides them (a manual executor has no endpoint or secret);
-  // a select does so for the value in data-hides-when (an organizational plan has no unit).
+  // a select does so for the value in data-hides-when (an organizational plan has no unit),
+  // or per value with "value:name" entries (a referral route shows only the fields it uses).
   document.querySelectorAll("[data-hides-fields]").forEach((box) => {
-    const names = box.dataset.hidesFields.split(" ");
+    const rules = box.dataset.hidesFields.split(" ").map((entry) => entry.split(":"));
+    const names = rules.map((rule) => rule.at(-1));
     const update = () => {
-      const hide = "hidesWhen" in box.dataset ? box.value === box.dataset.hidesWhen : box.checked;
+      const all = "hidesWhen" in box.dataset ? box.value === box.dataset.hidesWhen : box.checked;
+      const hidden = rules.filter((rule) => (rule.length > 1 ? box.value === rule[0] : all)).map((rule) => rule.at(-1));
       box.form?.querySelectorAll("[data-field-name]").forEach((wrapper) => {
         if (!names.includes(wrapper.dataset.fieldName)) return;
+        const hide = hidden.includes(wrapper.dataset.fieldName);
         wrapper.hidden = hide;
         wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
           input.disabled = hide;

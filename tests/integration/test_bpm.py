@@ -1349,7 +1349,7 @@ def test_editor_texts_and_record_dates_follow_the_reader_language(actors, proces
         .context["form"]
         .fields["target"]
     )
-    assert field.label_from_instance(task) == "Check · 30/06/2026"
+    assert field.label_from_instance(task) == f"Check · 30/06/2026 · A fazer · {person_label(author)}"
     page = client.get(reverse("management:bpm-model", args=[cycle.revisions.get(purpose="TO_BE").pk]))
     assert page.context["editor_texts"]["General"] == "Geral"
     assert 'id="bpm-translations"' in page.text
@@ -1483,3 +1483,79 @@ def test_submit_after_the_cycle_was_deferred_says_it_is_on_hold(actors, process,
     assert response.redirect_chain[-1][0].startswith(url)
     assert "On hold until the improvement cycle resumes." in response.text
     assert "This referral was already handled." not in response.text
+
+
+def test_the_destination_manager_leads_what_they_create_and_keeps_reading_the_referral(
+    actors, process, user_factory, unit, client
+):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(
+        author,
+        cycle,
+        kind="project",
+        reason="Integrate the HR system with the directory",
+        assignee=maker,
+        values={"title": "Triage"},
+    )
+    row = bpm.fulfil_referral(maker, row)
+    # R3-PROC-01: the maker manages the project, which says what the cycle expects of it.
+    assert row.project.manager == maker
+    assert "Integrate the HR system with the directory" in row.project.description
+    # R3-PROC-06: the referral page stays readable for who fulfilled it, without the cycle.
+    assert not bpm.visible(maker).filter(pk=cycle.pk).exists()
+    client.force_login(maker)
+    page = client.get(reverse("management:bpm-referral-detail", args=[row.pk]))
+    assert page.status_code == 200 and "Fulfilled by you:" in page.text and "Triage" in page.text
+
+
+def test_a_declined_referral_tells_the_cycle_who_declined_and_why(
+    actors, process, user_factory, unit, client
+):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(author, cycle, kind="project", reason="Build a triage queue", assignee=maker)
+    bpm.decline_referral(maker, row, "No capacity this quarter")
+    cycle_url = reverse("management:bpm-cycle", args=[cycle.pk])
+    client.force_login(author)
+    page = client.get(cycle_url).text
+    assert f"Declined by {person_label(maker)}: No capacity this quarter" in page
+    assert "Choose another route" in page
+    # Who declined still reads the referral and the reason they gave.
+    client.force_login(maker)
+    detail = client.get(reverse("management:bpm-referral-detail", args=[row.pk]))
+    assert detail.status_code == 200 and "No capacity this quarter" in detail.text
+    # Routed again, the decline no longer stands.
+    cycle.refresh_from_db()
+    bpm.refer(author, cycle, kind="project", reason=row.reason, assignee=maker, key=row.key)
+    client.force_login(author)
+    page = client.get(cycle_url).text
+    assert "Declined by" not in page and f"Waiting for {person_label(maker)}" in page
+
+
+def test_routing_shows_each_route_its_fields_and_offers_open_tasks_with_status(actors, process, client):
+    from work.models import Task
+
+    author, _reviewer = actors
+    cycle = _designing(actors, process)
+    open_task = work.create_task(actor=author, title="Open work", unit=process.unit, assignee=author)
+    closed = work.create_task(actor=author, title="Dropped work", unit=process.unit, assignee=author)
+    Task.objects.filter(pk=closed.pk).update(status="CANCELLED")
+    client.force_login(author)
+    # R3-PROC-09: every route is secondary; the primary button is the next action's.
+    page = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).text
+    improvement = reverse("management:bpm-referral", args=[cycle.pk, "improvement"])
+    assert ">Service improvement</a>" in page and f'ui-button-primary" href="{improvement}"' not in page
+    # R3-PROC-11: terminal tasks are not offered; each option tells its status and assignee.
+    response = client.get(reverse("management:bpm-referral", args=[cycle.pk, "task"]))
+    target = response.context["form"].fields["target"]
+    labels = [label for value, label in target.choices if value]
+    assert f"Open work · {open_task.get_status_display()} · {person_label(author)}" in labels
+    assert not any("Dropped work" in label for label in labels)
+    assert target.widget.attrs["data-searchable"]
+    # R3-PROC-05: each route hides what it does not use; the destination manager is marked for a request.
+    page = client.get(reverse("management:bpm-referral", args=[cycle.pk, "project"])).text
+    assert 'data-hides-fields="link:assignee link:title create:target create:assignee pending:target"' in page
+    assert 'data-field-name="assignee" data-required-when="mode=pending"' in page
