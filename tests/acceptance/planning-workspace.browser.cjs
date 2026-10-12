@@ -141,7 +141,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         }
         await area('Overview');
         const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'STRATEGIC' ? data.code+'-STRAT' : kind === 'TACTICAL' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
-        await card.getByRole('link',{name:'Draft a new revision',exact:true}).click();
+        // A plan never approved is drafted from the next action; its card offers no "Draft a new revision".
+        await expect(card.getByText('No version approved.',{exact:true})).toBeVisible();
+        await expect(card.getByRole('link',{name:'Draft a new revision',exact:true})).toHaveCount(0);
+        await link('Draft the plan');
         if (kind === 'TACTICAL') await pick('strategic_plan_revision',{index:1});
         await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Results-oriented plan',introduction:'Integrated strategy and execution',narrative_visibility:'PUBLIC',no_personnel_reason:'',no_budget_reason:''});
         const returnUrl = page.url();
@@ -238,7 +241,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await area('Plan');await section('Actions and delivery');await page.locator('#group-action summary').first().click();await link('Action execution');await link('Create project from action');await save({code:data.code+'-PROJ'});
     await expect(page.getByRole('heading',{name:'Links with IT planning'})).toBeVisible();
     await page.getByRole('link',{name:'ACAO-BROWSER — Deploy redundancy',exact:true}).click();
-    await area('Monitoring');await page.locator('a.version-row').last().click();
+    // Periods are listed earliest due first; the first one ends today (the Python test shortened it).
+    await area('Monitoring');await page.locator('a.version-row').first().click();
     const periodUrl = page.url();
     // Budget execution comes from the finance ledger; periods no longer take manual budget reports.
     for(const name of ['Indicators','Objectives','Actions','Staff']) {
