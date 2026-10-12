@@ -615,16 +615,23 @@ def assess_risk(
     )
 
 
+def acceptance_expired(risk: GovernanceRisk) -> bool:
+    """The recorded acceptance ended before today: it is renewed by a new assessment, not carried on."""
+    latest = risk.assessments.first()
+    return bool(latest and latest.accepted_until and latest.accepted_until < timezone.localdate())
+
+
 def awaits_monitoring(risk: GovernanceRisk) -> bool:
     """An open accepted risk that waits for no second-line decision: the owner moves it to monitoring.
 
-    That is an acceptance the second line approved, or one that needed no approval.
+    That is a still valid acceptance the second line approved, or one that needed no approval.
     Whatever the external decision gate lacks is refused by the assessment itself.
     """
     return bool(
         risk.response == RiskResponse.ACCEPT
         and risk.status == RiskStatus.OPEN
         and not acceptance_awaits_decision(risk)
+        and not acceptance_expired(risk)
     )
 
 
@@ -643,6 +650,8 @@ def start_monitoring(risk: GovernanceRisk, actor) -> GovernanceRiskAssessment:
     if actor.pk != risk.owner_id:
         # Only the owner is offered the button: anything else is a forged request.
         raise PermissionDenied
+    if risk.response == RiskResponse.ACCEPT and acceptance_expired(risk):
+        raise ValidationError(gettext("The acceptance has expired: record a new assessment."))
     if not awaits_monitoring(risk):
         raise ValidationError(
             gettext("Only an open, accepted risk that awaits no approval can start monitoring.")
@@ -892,6 +901,23 @@ def risk_next_action(
                     gettext("Start monitoring"),
                     url=reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-start-monitoring",
                 )
+            ]
+            if can_act
+            else [],
+        }
+    if (
+        risk.response == RiskResponse.ACCEPT
+        and risk.status == RiskStatus.OPEN
+        and not acceptance_awaits_decision(risk)
+        and acceptance_expired(risk)
+    ):
+        # The page says so too: the owner records a new assessment instead of carrying the old terms on.
+        return {
+            **result,
+            "action": gettext("The acceptance has expired: record a new assessment."),
+            "step": 3,
+            "pending": [
+                Issue(gettext("Edit the risk"), url=reverse("management:risk-edit", kwargs={"pk": risk.pk}))
             ]
             if can_act
             else [],

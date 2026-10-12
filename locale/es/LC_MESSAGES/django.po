@@ -56168,3 +56168,6 @@ msgstr "La aceptación no necesita aprobación de la segunda línea. Pase el rie
 
 msgid "Acceptance recorded: move the risk to monitoring"
 msgstr "Aceptación registrada: pase el riesgo a seguimiento"
+
+msgid "The acceptance has expired: record a new assessment."
+msgstr "La aceptación ha vencido: registre una nueva evaluación."

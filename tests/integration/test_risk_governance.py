@@ -579,6 +579,36 @@ def test_owner_starts_monitoring_an_acceptance_that_needed_no_approval(client, u
 
 
 @pytest.mark.django_db
+def test_an_expired_acceptance_is_renewed_not_moved_to_monitoring(client, unit, user_factory):
+    from governance.services.risks import awaits_monitoring, risk_next_action, start_monitoring
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=2, residual_impact=3)
+    record_risk_snapshot(
+        risk,
+        owner,
+        rationale="Cheaper to live with.",
+        accepted_until=timezone.localdate() + timedelta(days=90),
+    )
+    # Time passes: the model only records a future validity, so the lapse is set directly.
+    GovernanceRiskAssessment.objects.filter(risk=risk).update(
+        accepted_until=timezone.localdate() - timedelta(days=1)
+    )
+
+    assert not awaits_monitoring(risk)
+    with pytest.raises(ValidationError, match="acceptance has expired"):
+        start_monitoring(risk, owner)
+    action = risk_next_action(risk, can_act=True)
+    assert action["action"] == "The acceptance has expired: record a new assessment."
+    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk])
+    client.force_login(owner)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    assert reverse("management:risk-start-monitoring", args=[risk.pk]) not in page
+    risk.refresh_from_db()
+    assert risk.status == RiskStatus.OPEN
+
+
+@pytest.mark.django_db
 def test_risk_owner_cannot_approve_their_own_acceptance_above_appetite(client, unit, user_factory):
     from governance.services.risks import approve_risk_acceptance
 
