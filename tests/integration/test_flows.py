@@ -696,27 +696,104 @@ def test_completed_renewal_flow_keeps_the_contract_renewing_until_an_addendum(ma
     assert renewal.renewal_decision == ContractRenewalDecision.UNDECIDED
 
 
-def test_renewal_next_action_points_to_the_decision_the_addendum_and_the_running_flow(
+def approved_evaluation(contract, evaluator, today):
+    from governance.models import EvaluationState, SupplierEvaluation
+
+    return SupplierEvaluation.objects.create(
+        supplier=contract.supplier,
+        unit=contract.unit,
+        contract=contract,
+        period_start=today - timedelta(days=90),
+        period_end=today,
+        evaluator=evaluator,
+        quality_score=3,
+        timeliness_score=3,
+        support_score=3,
+        compliance_score=4,
+        findings="On time.",
+        state=EvaluationState.APPROVED,
+    )
+
+
+def test_renewal_next_action_asks_for_the_evaluation_then_the_flow_then_the_addendum(
     manager, template, contract
 ):
+    from governance.forms import ContractForm
     from governance.services.contracts import contract_next_action
 
     today = timezone.localdate()
     ready_contract(contract, manager, ends=today + timedelta(days=30))
-    action = contract_next_action(contract)
     decision = reverse("management:contract-edit", args=[contract.pk]) + "#id_renewal_decision_section"
+    evaluation, record = contract_next_action(contract, manager)["pending"]
+    assert str(evaluation) == "An approved performance evaluation from the last 12 months"
+    assert evaluation.url.startswith(
+        f"{reverse('management:supplier-evaluation-create')}?contract={contract.pk}"
+    )
+    assert (str(record), record.url) == ("Record renewal decision", decision)
+    approved = approved_evaluation(contract, manager, today)
+    action = contract_next_action(contract, manager)
     assert [(str(item), item.url) for item in action["pending"]] == [("Record renewal decision", decision)]
-    Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
+    picker = ContractForm(instance=contract).fields["renewal_evaluation"]
+    assert picker.label_from_instance(approved).endswith("average 3.25")
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW", renewal_evaluation=approved)
     contract.refresh_from_db()
+    action = contract_next_action(contract)
+    assert str(action["action"]) == "Start the renewal flow"
+    start_url = reverse("management:flow-run-start", args=["contract-renewal", contract.pk])
+    assert [item.url for item in action["pending"]] == [start_url]
+    run = flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract, today=today)
+    action = contract_next_action(contract)
+    assert str(action["action"]) == "Carry out the renewal flow"
+    assert [item.url for item in action["pending"]] == [reverse("management:flow-run-detail", args=[run.pk])]
+    finish(run, today)
     addendum = reverse("management:instrument-create", args=[contract.pk]) + "?instrument_type=ADDENDUM"
     action = contract_next_action(contract)
     assert [(str(item), item.url) for item in action["pending"]] == [
         ("Add an addendum that extends the term", addendum)
     ]
-    run = flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract, today=today)
-    action = contract_next_action(contract)
-    assert str(action["action"]) == "Carry out the renewal flow"
-    assert [item.url for item in action["pending"]] == [reverse("management:flow-run-detail", args=[run.pk])]
+
+
+def test_renewal_actions_wait_for_the_decision_window_and_spare_who_cannot_open_them(
+    client, manager, template, contract, user_factory, unit
+):
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=400))
+    url = reverse("management:contract-detail", args=[contract.pk])
+    edit = reverse("management:contract-edit", args=[contract.pk])
+    client.force_login(manager)
+    html = client.get(url).content.decode()
+    assert "Record renewal decision" not in html and "Start flow" not in html
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=30))
+    html = client.get(url).content.decode()
+    assert html.count("#id_renewal_decision_section") == 2 and "Start flow" in html  # header and next action
+    # The reviewer cannot edit the contract: the decision waits for the manager, without a link to it.
+    client.force_login(user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit))
+    html = client.get(url).content.decode()
+    assert "Waiting for Manager" in html and edit not in html
+    client.force_login(manager)
+    Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
+    assert "#id_renewal_decision_section" not in client.get(url).content.decode()
+
+
+def test_an_addendum_suggests_its_sequence_and_needs_an_end_date_while_renewing(client, manager, contract):
+    from governance.models import ContractInstrument
+
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=30))
+    Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
+    client.force_login(manager)
+    url = reverse("management:instrument-create", args=[contract.pk])
+    form = client.get(url, {"instrument_type": "ADDENDUM"}).context["form"]
+    assert form.initial["sequence"] == 1
+    values = {"instrument_type": "ADDENDUM", "sequence": 1, "start_date": today.isoformat()}
+    response = client.post(f"{url}?instrument_type=ADDENDUM", values)
+    assert "end_date" in response.context["form"].errors
+    ends = today + timedelta(days=395)
+    response = client.post(f"{url}?instrument_type=ADDENDUM", {**values, "end_date": ends.isoformat()})
+    assert response.status_code == 302
+    assert ContractInstrument.objects.get(contract=contract, sequence=1).end_date == ends
+    form = client.get(url, {"instrument_type": "ADDENDUM"}).context["form"]
+    assert form.initial["sequence"] == 2
 
 
 def test_contract_page_offers_the_addendum_instead_of_a_new_flow_once_the_run_completed(
@@ -734,7 +811,7 @@ def test_contract_page_offers_the_addendum_instead_of_a_new_flow_once_the_run_co
     assert "Start flow" not in html and "Latest start to finish before the target date" not in html
     assert "?instrument_type=ADDENDUM" in html
     # A new term date makes the previous run history, not the current renewal.
-    Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=385))
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=350))
     assert "Start flow" in client.get(url).content.decode()
 
 

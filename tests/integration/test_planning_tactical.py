@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.localization import format_date
@@ -194,6 +195,10 @@ def test_contract_manager_without_planning_asks_the_planners_for_the_renewal(
     supplier = m.Supplier.objects.create(legal_name="Supplier", tax_id="11222333000181", tax_country="BR")
     ending = m.Contract.objects.create(
         number="78", year=2026, object="License support", supplier=supplier, unit=need.unit
+    )
+    # Renewal planning is asked for in the renewal window.
+    m.ContractInstrument.objects.create(
+        contract=ending, instrument_type="ORIGINAL", end_date=timezone.localdate() + timedelta(days=60)
     )
     role = AccessRole.objects.create(code="RENEWAL_CONTRACTS", name="Contracts")
     role.capabilities.set(Capability.objects.filter(code__startswith="contracts."))

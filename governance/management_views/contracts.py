@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
+    Max,
     Prefetch,
     Q,
     Sum,
@@ -411,7 +412,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "supplier_evaluations": supplier_evaluations[:10],
             "more_supplier_evaluations": len(supplier_evaluations) > 10,
             "performance_reviews": performance_reviews,
-            "next_action": contract_next_action(contract),
+            "next_action": contract_next_action(contract, request.user),
+            # Renewal actions belong to the decision window, until the decision is recorded.
+            "renewal_decision_due": contract.renewal_state in {RenewalState.START, RenewalState.URGENT},
             "workflow_steps": CONTRACT_STEPS,
             "can_view_supplier": can_view_supplier,
             "can_propose_need": can_propose_need,
@@ -588,6 +591,12 @@ def instrument_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
         ).exists()
         requested = "" if has_original else InstrumentType.ORIGINAL
     initial = {"instrument_type": requested} if requested else None
+    if requested and not child_pk:
+        # The next free sequence of that type (the original is always zero).
+        latest = ContractInstrument.objects.filter(contract_id=pk, instrument_type=requested).aggregate(
+            latest=Max("sequence")
+        )["latest"]
+        initial["sequence"] = 0 if requested == InstrumentType.ORIGINAL else (latest or 0) + 1
     return _contract_child(
         request, pk, ContractInstrumentForm, gettext("Instrument"), child_pk, initial=initial
     )

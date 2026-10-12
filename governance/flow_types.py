@@ -86,6 +86,13 @@ class ContractRenewalFlow:
 
         return subject.active and subject.renewal_decision != ContractRenewalDecision.WILL_NOT_RENEW
 
+    def startable(self, subject):
+        """Offered only when on_start would accept it: a running term inside its renewal window."""
+        from governance.models.contracts import renewal_window_open
+
+        end = subject.current_end_date
+        return bool(end) and end >= timezone.localdate() and renewal_window_open(end)
+
     def on_start(self, run, *, actor):
         from governance.models.contracts import renewal_window_message, renewal_window_open
 

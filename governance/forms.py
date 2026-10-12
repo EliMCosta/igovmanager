@@ -105,6 +105,7 @@ from governance.models import (
     Product,
     Publication,
     ReferenceValue,
+    RenewalState,
     RiskPolicy,
     Service,
     Supplier,
@@ -1470,7 +1471,13 @@ class ReferenceValueForm(StyledModelForm):
 
 
 class ContractForm(StyledModelForm):
-    field_descriptions = {"number": gettext_lazy("Report the official contract number.")}
+    field_descriptions = {
+        "number": gettext_lazy("Report the official contract number."),
+        "renewal_decision": gettext_lazy(
+            "Recorded in the renewal window. Any decision other than “Not decided” rests on an approved "
+            "performance evaluation of this contract from the last 12 months."
+        ),
+    }
     layout_sections = (
         {"title": gettext_lazy("Identification"), "fields": ("number", "year", "unit", "supplier", "object")},
         {"title": gettext_lazy("Status"), "fields": ("status", "phase")},
@@ -1524,10 +1531,13 @@ class ContractForm(StyledModelForm):
                 contract=self.instance, state=EvaluationState.APPROVED
             ).order_by("-period_end")
         )
-        evaluation.label_from_instance = lambda item: gettext("{value0} to {value1} · score {value2}").format(
+        # The evaluation page shows the same average, to two decimals.
+        evaluation.label_from_instance = lambda item: gettext(
+            "{value0} to {value1} · average {value2}"
+        ).format(
             value0=date_format(item.period_start, "SHORT_DATE_FORMAT"),
             value1=date_format(item.period_end, "SHORT_DATE_FORMAT"),
-            value2=number_format(item.overall_score, 1),
+            value2=number_format(item.overall_score, 2),
         )
         if not self.instance._state.adding:
             # The decision rests on an approved evaluation: offer the way to start one.
@@ -1606,12 +1616,35 @@ class ContractInstrumentForm(StyledModelForm):
         model = ContractInstrument
         exclude = ["contract"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A contract being renewed is extended by an addendum: it must say up to when.
+        self.renewing = bool(
+            self.instance._state.adding
+            and self.instance.contract_id
+            and self.instance.contract.renewal_state == RenewalState.RENEWING
+        )
+        if self.renewing:
+            self.field_presentation = {
+                **self.field_presentation,
+                "end_date": {"required_when": "instrument_type=ORIGINAL instrument_type=ADDENDUM"},
+            }
+
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("instrument_type") == InstrumentType.ORIGINAL:
             for name in ("start_date", "end_date", "value"):
                 if cleaned.get(name) is None and name not in self.errors:
                     self.add_error(name, gettext("Required for the original instrument."))
+        elif (
+            self.renewing
+            and cleaned.get("instrument_type") == InstrumentType.ADDENDUM
+            and cleaned.get("end_date") is None
+            and "end_date" not in self.errors
+        ):
+            self.add_error(
+                "end_date", gettext("The contract is being renewed: enter the new end of the term.")
+            )
         return cleaned
 
 

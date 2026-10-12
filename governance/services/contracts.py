@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -26,6 +27,7 @@ from governance.models import (
     ContractPhase,
     ContractRenewalDecision,
     ContractStatus,
+    EvaluationState,
     FinancialEntry,
     FinancialEntryType,
     GovernanceSettings,
@@ -460,8 +462,11 @@ CONTRACT_STEPS = (
 )
 
 
-def contract_next_action(contract: Contract) -> dict:
-    """What the contract needs next; an incomplete record lists each gap with where to fill it."""
+def contract_next_action(contract: Contract, user=None) -> dict:
+    """What the contract needs next; an incomplete record lists each gap with where to fill it.
+
+    With ``user``, a gap links only where that reader can act, and the renewal steps say whom they wait for.
+    """
     manager = next(
         (
             item.name
@@ -470,27 +475,42 @@ def contract_next_action(contract: Contract) -> dict:
         ),
         None,
     ) or gettext("Contract managers of {value0}").format(value0=contract.unit)
+    unit_id = str(contract.unit_id)
+
+    def can(capability, action, unit=unit_id):
+        return user is None or has_action_capability(user, capability, action, unit_id=unit)
+
+    def link(url, capability, action=None, unit=unit_id):
+        return url if can(capability, action or "update", unit) else None
+
     if contract.is_closed:
         # Nobody acts on a closed contract until it is reopened.
         return {"action": gettext("Contract closed"), "responsible": "", "step": 5}
     issues = contract.quality_issues()
     if issues:
+        inspect = (CapabilityCode.CONTRACTS_INSPECT, "create")
         targets = {
             "instrument": (
                 gettext("Add the original instrument: {value0}"),
-                reverse("management:instrument-create", args=[contract.pk]),
+                link(reverse("management:instrument-create", args=[contract.pk]), *inspect),
             ),
             "assignment": (
                 gettext("Designate the people responsible: {value0}"),
-                reverse("management:assignment-create", args=[contract.pk]),
+                link(reverse("management:assignment-create", args=[contract.pk]), *inspect),
             ),
             "record": (
                 gettext("Complete the contract data: {value0}"),
-                reverse("management:contract-edit", args=[contract.pk]),
+                link(
+                    reverse("management:contract-edit", args=[contract.pk]), CapabilityCode.CONTRACTS_MANAGE
+                ),
             ),
             "supplier": (
                 gettext("Complete the supplier data: {value0}"),
-                reverse("management:supplier-edit", args=[contract.supplier_id])
+                link(
+                    reverse("management:supplier-edit", args=[contract.supplier_id]),
+                    CapabilityCode.SUPPLIERS_MANAGE,
+                    unit="",
+                )
                 if contract.supplier_id
                 else "",
             ),
@@ -507,38 +527,78 @@ def contract_next_action(contract: Contract) -> dict:
             "pending": items,
         }
     state = contract.renewal_state
+    # Every renewal step is the manager's: whoever cannot take it is told whom it waits for (no dead links).
+    renewal = {"responsible": manager, "step": 3, "can_act": can(CapabilityCode.CONTRACTS_MANAGE, "update")}
     if state == RenewalState.EXPIRED:
-        return {"action": gettext("Close the expired contract"), "responsible": manager, "step": 4}
+        return {"action": gettext("Close the expired contract"), **renewal, "step": 4}
     if state in {RenewalState.START, RenewalState.URGENT}:
-        return {
-            "action": gettext("Record the renewal decision"),
-            "responsible": manager,
-            "step": 3,
-            "pending": [
+        pending = []
+        if not contract.supplier_evaluations.filter(
+            state=EvaluationState.APPROVED,
+            period_end__gte=timezone.localdate() - timedelta(days=365),
+        ).exists():
+            # Contract.clean() refuses a decision without it: ask for it before the decision form.
+            pending.append(
                 Issue(
-                    gettext("Record renewal decision"),
-                    url=reverse("management:contract-edit", args=[contract.pk])
-                    + "#id_renewal_decision_section",
+                    gettext("An approved performance evaluation from the last 12 months"),
+                    url=link(
+                        reverse("management:supplier-evaluation-create")
+                        + "?"
+                        + urlencode(
+                            {
+                                "contract": contract.pk,
+                                "supplier": contract.supplier_id,
+                                "unit": contract.unit_id,
+                            }
+                        ),
+                        CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+                        "create",
+                    ),
                 )
-            ],
-        }
+            )
+        pending.append(
+            Issue(
+                gettext("Record renewal decision"),
+                url=reverse("management:contract-edit", args=[contract.pk]) + "#id_renewal_decision_section",
+            )
+        )
+        return {"action": gettext("Record the renewal decision"), **renewal, "pending": pending}
     if state == RenewalState.RENEWING:
-        from work.flows import running_run
+        from work.flow_models import FlowRun, FlowRunState
+        from work.flows import default_template, running_run
 
         run = running_run("contract-renewal", contract.pk)
         if run is not None:
             return {
                 "action": gettext("Carry out the renewal flow"),
-                "responsible": manager,
-                "step": 3,
+                **renewal,
                 "pending": [
                     Issue(gettext("Open flow"), url=reverse("management:flow-run-detail", args=[run.pk]))
                 ],
             }
+        # The configured flow (price research, legal opinion…) comes before the addendum it prepares.
+        if (
+            default_template("contract-renewal") is not None
+            and not FlowRun.objects.filter(
+                flow_type="contract-renewal",
+                subject_id=str(contract.pk),
+                state=FlowRunState.COMPLETED,
+                target_date=contract.current_end_date,
+            ).exists()
+        ):
+            return {
+                "action": gettext("Start the renewal flow"),
+                **renewal,
+                "pending": [
+                    Issue(
+                        gettext("Start flow"),
+                        url=reverse("management:flow-run-start", args=["contract-renewal", contract.pk]),
+                    )
+                ],
+            }
         return {
             "action": gettext("Formalize the renewal instrument"),
-            "responsible": manager,
-            "step": 3,
+            **renewal,
             "pending": [
                 Issue(
                     gettext("Add an addendum that extends the term"),

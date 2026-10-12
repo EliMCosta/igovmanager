@@ -45,6 +45,8 @@ def flow_panel(context, flow_type_code, subject):
         not running
         and not renewed
         and flow_type.is_open(subject)
+        # A flow type may offer the start only when it would accept it (a contract: its renewal window).
+        and getattr(flow_type, "startable", lambda subject: True)(subject)
         and templates.exists()
         and has_action_capability(
             user, flow_type.operate_capability, "update", unit_id=str(flow_type.unit_id(subject) or "")

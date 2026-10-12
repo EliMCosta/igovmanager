@@ -57099,3 +57099,19 @@ msgstr "Fecha de recepción"
 
 msgid "Acceptance date"
 msgstr "Fecha de aceptación"
+
+msgid "Recorded in the renewal window. Any decision other than “Not decided” rests on an approved performance evaluation of this contract from the last 12 months."
+msgstr "Se registra en la ventana de renovación. Toda decisión distinta de “Sin decisión” se apoya en una evaluación de desempeño aprobada de este contrato de los últimos 12 meses."
+
+#, python-brace-format
+msgid "{value0} to {value1} · average {value2}"
+msgstr "{value0} a {value1} · promedio {value2}"
+
+msgid "The contract is being renewed: enter the new end of the term."
+msgstr "El contrato está en renovación: indique el nuevo fin de la vigencia."
+
+msgid "An approved performance evaluation from the last 12 months"
+msgstr "Una evaluación de desempeño aprobada de los últimos 12 meses"
+
+msgid "Start the renewal flow"
+msgstr "Iniciar el flujo de renovación"
