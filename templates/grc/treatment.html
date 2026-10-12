@@ -37,8 +37,9 @@
 {% if can_record %}
 <details class="panel mb-4" id="treatment-send"{% if referral_form.errors or send_open %} open{% endif %}>
   <summary class="text-base">{% translate "Send for external decision" %}</summary>
+  {% if awaiting_return %}<p>{% translate "A referral is already awaiting external return" %}</p>{% else %}
   <p>{% translate "The document will be formalized externally. Register here the treatment protocol sent." %} {% translate "Another risk manager records the return when it arrives." %}</p>
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register submission" %}</button></form>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register submission" %}</button></form>{% endif %}
 </details>
 {% endif %}
 {% if not assignee_view %}

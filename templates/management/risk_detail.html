@@ -14,7 +14,7 @@
     </div>
   </div>
   <div class="page-header-actions">
-    {% module_link "management:risk-treatment" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:risk-treatment' risk.pk %}{% endscope_link %}">{% translate "Follow treatment" %}</a>{% endmodule_link %}
+    {% if risk.status != 'CLOSED' %}{% module_link "management:risk-treatment" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:risk-treatment' risk.pk %}{% endscope_link %}">{% translate "Follow treatment" %}</a>{% endmodule_link %}{% endif %}
     {% if can_manage_risk %}{% module_link "management:risk-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:risk-edit' risk.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     <div data-action-menu="{% translate "More actions" %}">{% audit_history_link risk %}
     {% if planning_demand %}{% module_link "management:planning-value-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' planning_demand.pk %}{% endscope_link %}">{% translate "View demand" %}</a>{% endmodule_link %}{% elif can_propose_need and risk.status != 'CLOSED' %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'risk' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
@@ -27,6 +27,12 @@
 <section class="panel mb-4" id="risk-acceptance-decision">
   <h2>{% translate "Acceptance above appetite" %}</h2>
   <p>{% translate "The owner accepted this risk above the risk appetite. Approve the acceptance, or return it so the owner treats the risk instead." %}</p>
+  {% if acceptance_terms %}<dl class="detail-grid mb-3">
+    <div><dt>{% translate "Residual risk" %}</dt><dd>{{ risk.residual_score }} ({{ risk.residual_probability }} {% translate "×" %} {{ risk.residual_impact }})</dd></div>
+    <div><dt>{% translate "Accepted until" %}</dt><dd>{{ acceptance_terms.accepted_until|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div>
+    <div><dt>{% translate "Reason" %}</dt><dd>{{ acceptance_terms.rationale|default:"—" }}</dd></div>
+    <div><dt>{% translate "Assessed by" %}</dt><dd>{{ acceptance_terms.assessed_by|person_label }}</dd></div>
+  </dl>{% endif %}
   {% module_link "management:risk-acceptance-approve" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-acceptance-approve' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Approve this acceptance above the risk appetite? The owner can then move the risk to monitoring." %}">{% translate "Approve acceptance" %}</button></form>{% endmodule_link %}
   {% module_link "management:risk-acceptance-return" hide %}<details class="mt-3">
     <summary>{% translate "Return to the owner" %}</summary>
@@ -75,9 +81,11 @@
     </article>
   </div>
   <div>
-    <article class="metric-card compact">
+    {% if risk.status == 'CLOSED' %}{% if risk_closure %}<article class="metric-card compact">
+      <span>{% blocktranslate with date=risk_closure.created_at|date:"SHORT_DATE_FORMAT" person=risk_closure.assessed_by|person_label %}Closed on {{ date }} by {{ person }}{% endblocktranslate %}</span><small>{{ risk_closure.rationale|default:"—" }}</small>
+    </article>{% endif %}{% else %}<article class="metric-card compact">
       <span>{% translate "Next revision" %}</span><strong class="metric-date">{{ risk.next_review|date:"SHORT_DATE_FORMAT" }}</strong>{% if risk.review_overdue %}<small class="text-danger">{% translate "Review overdue" %}</small>{% endif %}
-    </article>
+    </article>{% endif %}
   </div>
 </div>
 {% if source_findings %}
@@ -111,7 +119,7 @@
       </dl>
       {% if risk.program_id %}
       <p class="mb-0">{% translate "Treatment in the organizational program ·" %} {{ risk.code }}</p>
-      {% elif central_manager %}{% module_link "management:risk-admit" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-admit' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet" aria-describedby="risk-admit-help">{% translate "Include in organizational management" %}</button><p class="ui-hint mb-0" id="risk-admit-help">{% translate "Only risks included in organizational management enter the organizational program and its periodic reports." %}</p></form>{% endmodule_link %}{% endif %}
+      {% elif central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-admit" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-admit' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet" aria-describedby="risk-admit-help">{% translate "Include in organizational management" %}</button><p class="ui-hint mb-0" id="risk-admit-help">{% translate "Only risks included in organizational management enter the organizational program and its periodic reports." %}</p></form>{% endmodule_link %}{% endif %}
     </section>
     <details class="panel">
       <summary>{% translate "Control posture" %} · {% translate "Directly linked controls" %}</summary>
@@ -266,6 +274,7 @@
               <th>{% translate "Decision" %}</th>
               <th>{% translate "Policy" %}</th>
               <th>{% translate "Residual" %}</th>
+              <th>{% translate "Accepted until" %}</th>
               <th>{% translate "Assessed by" %}</th>
               <th>{% translate "Reason" %}</th>
             </tr>
@@ -277,12 +286,13 @@
               <td data-label="{% translate "Decision" %}">{{ item.get_decision_display }} · {{ item.get_status_display }}</td>
               <td data-label="{% translate "Policy" %}">v{{ item.policy.version }}</td>
               <td data-label="{% translate "Residual" %}">{{ item.residual_probability }} {% translate "×" %} {{ item.residual_impact }}</td>
+              <td data-label="{% translate "Accepted until" %}">{{ item.accepted_until|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
               <td data-label="{% translate "Assessed by" %}">{{ item.assessed_by.get_full_name|default:item.assessed_by.username }}</td>
               <td data-label="{% translate "Reason" %}">{{ item.rationale|default:"—" }}</td>
             </tr>
             {% empty %}
             <tr>
-              <td colspan="6">{% translate "No reviews recorded." %}</td>
+              <td colspan="7">{% translate "No reviews recorded." %}</td>
             </tr>
             {% endfor %}
           </tbody>

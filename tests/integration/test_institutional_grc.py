@@ -534,6 +534,37 @@ def test_treatment_gate_names_the_missing_step_on_the_risk_and_treatment_pages(
     assert planning.url.endswith("#risk-planning")
 
 
+def test_treatment_page_offers_no_send_form_while_the_same_treatment_awaits_its_return(grc_case, client):
+    owner, _, _, _, risk = grc_case
+    grant_work_management(owner)
+    risk.external_decision_required = True
+    risk.save()
+    client.force_login(owner)
+    treatment = reverse("management:risk-treatment", args=[risk.pk])
+    send_form = 'name="action" value="send"'
+    assert send_form in client.get(treatment).text
+
+    risks.send_treatment(
+        risk, owner, authority="Governance committee", reference="P-9", expected_on=timezone.localdate()
+    )
+    page = client.get(treatment).text
+    assert send_form not in page
+    assert "A referral is already awaiting external return" in page
+
+    # A treatment that changed after sending is not what the pending referral decides: send it again.
+    risks.add_treatment_task(
+        risk,
+        owner,
+        title="Mitigate",
+        description="Fix configuration",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    page = client.get(treatment).text
+    assert send_form in page
+    assert "A referral is already awaiting external return" not in page
+
+
 def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case, client):
     from work.services import transition_task
 

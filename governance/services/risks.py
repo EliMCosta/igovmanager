@@ -342,6 +342,11 @@ def acceptance_awaits_decision(risk: GovernanceRisk) -> bool:
     )
 
 
+def acceptance_pending(risk: GovernanceRisk) -> bool:
+    """The second line may decide now: an acceptance awaiting it that the owner has not been sent back."""
+    return acceptance_awaits_decision(risk) and not acceptance_return(risk)
+
+
 def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened_by) -> None:
     """Keep the second-line decision task open while the acceptance awaits it.
 
@@ -411,7 +416,7 @@ def risk_managers(risk: GovernanceRisk, *, exclude=()) -> list:
 
 
 def reconcile_acceptance_task(risk: GovernanceRisk) -> None:
-    """Daily: an accepted risk keeps its second-line task exactly while acceptance_awaits_decision.
+    """Daily: an accepted risk keeps its second-line task exactly while acceptance_pending.
 
     Covers acceptances recorded before the rule, which no snapshot opened a task for, and tasks
     stranded once the appetite was raised or the external decision took over.
@@ -425,7 +430,7 @@ def reconcile_acceptance_task(risk: GovernanceRisk) -> None:
         .exclude(status__in=TERMINAL_TASK_STATUSES)
         .exists()
     )
-    if acceptance_awaits_decision(risk) != is_open:
+    if acceptance_pending(risk) != is_open:
         if is_open:
             finish_task(risk, cancelled=True)
         else:
@@ -445,9 +450,7 @@ def _accepted_by(risk: GovernanceRisk) -> set:
 
 def can_approve_acceptance(user, risk: GovernanceRisk) -> bool:
     """The second line: a risk manager who neither owns nor recorded the pending acceptance."""
-    return (
-        can_manage_risk(user, risk) and user.pk not in _accepted_by(risk) and acceptance_awaits_decision(risk)
-    )
+    return can_manage_risk(user, risk) and user.pk not in _accepted_by(risk) and acceptance_pending(risk)
 
 
 def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
@@ -464,7 +467,12 @@ def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
         .order_by("-created_at")
         .values("assessed_by_id")[:1]
     )
-    return (
+    assessed = (
+        GovernanceRiskAssessment.objects.filter(risk=OuterRef("pk"))
+        .order_by("-created_at")
+        .values("created_at")[:1]
+    )
+    waiting = (
         GovernanceRisk.objects.filter(
             CapabilityGrants(user).scope_q(CapabilityCode.GOVERNANCE_MANAGE, "update"),
             response=RiskResponse.ACCEPT,
@@ -473,11 +481,30 @@ def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
         )
         .exclude(status=RiskStatus.CLOSED)
         .exclude(owner=user)
-        .annotate(_residual=F("residual_probability") * F("residual_impact"), _recorder=Subquery(recorder))
+        .annotate(
+            _residual=F("residual_probability") * F("residual_impact"),
+            _recorder=Subquery(recorder),
+            _assessed=Subquery(assessed),
+        )
         .filter(_residual__gt=policy.appetite_limit, _residual__lt=policy.escalation_threshold)
         # Spelled out: excluding a NULL subquery value would also drop risks without a recorder.
         .filter(Q(_recorder__isnull=True) | ~Q(_recorder=user.pk))
     )
+    # A returned acceptance waits for its owner (acceptance_return), not for the second line.
+    # ponytail: matched in Python: object_id is text and SQLite stores UUID pks without hyphens, so
+    # no portable SQL join (as in responsibilities.py); it holds only the acceptances waiting now.
+    last_assessed = {str(pk): at for pk, at in waiting.values_list("pk", "_assessed")}
+    returned = AuditEvent.objects.filter(
+        object_type=GovernanceRisk._meta.label_lower,
+        object_id__in=list(last_assessed),
+        action="WORKFLOW_RISK_ACCEPTANCE_RETURNED",
+    ).values_list("object_id", "occurred_at")
+    sent_back = {
+        object_id
+        for object_id, at in returned
+        if last_assessed[object_id] is None or at > last_assessed[object_id]
+    }
+    return waiting.exclude(pk__in=sent_back)
 
 
 def acceptance_return(risk: GovernanceRisk):
@@ -514,7 +541,11 @@ def return_risk_acceptance(risk: GovernanceRisk, actor, *, reason: str) -> Gover
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Provide a reason for returning this item."))
+    from governance.services.grc_work import finish_task
+
     record_transition(risk, actor, "RISK_ACCEPTANCE_RETURNED", metadata={"reason": reason})
+    # The task of the second line is done until the owner resubmits (_sync_acceptance_decision).
+    finish_task(risk, actor=actor)
     settle_notifications(f"risk-acceptance:{risk.pk}:")
     notify(
         risk.owner,
@@ -856,6 +887,29 @@ def risk_next_action(
                 )
             )
     review = format_date(risk.next_review)
+    if returned := acceptance_return(risk):
+        # The second line is done: the owner answers by changing the response or the acceptance terms.
+        return {
+            **result,
+            "action": gettext("Review the returned acceptance (returned on {value0} by {value1})").format(
+                value0=format_date(timezone.localtime(returned.occurred_at).date()),
+                value1=person_label(returned.actor) if returned.actor_id else returned.actor_identifier,
+            ),
+            "step": 3,
+            "pending": [
+                Issue(returned.metadata.get("reason", "")),
+                *(
+                    [
+                        Issue(
+                            gettext("Edit the risk"),
+                            url=reverse("management:risk-edit", kwargs={"pk": risk.pk}),
+                        )
+                    ]
+                    if can_act
+                    else []
+                ),
+            ],
+        }
     if risk.response == RiskResponse.ACCEPT and acceptance_awaits_decision(risk):
         pending = [
             Issue(
@@ -865,19 +919,6 @@ def risk_next_action(
                 url=reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-acceptance-decision",
             )
         ]
-        if returned := acceptance_return(risk):
-            # The owner answers by changing the response or the acceptance terms.
-            pending.append(
-                Issue(
-                    gettext("Returned by {value0} on {value1}: {value2}").format(
-                        value0=person_label(returned.actor)
-                        if returned.actor_id
-                        else returned.actor_identifier,
-                        value1=format_date(timezone.localtime(returned.occurred_at).date()),
-                        value2=returned.metadata.get("reason", ""),
-                    )
-                )
-            )
         deciders = [person_label(user) for user in risk_managers(risk, exclude=_accepted_by(risk))]
         return {
             "responsible": ", ".join(deciders[:3]) + ("…" if len(deciders) > 3 else "")

@@ -58,6 +58,7 @@ from governance.models import (
     Contract,
     GovernanceRisk,
     ITProcess,
+    RiskAssessmentDecision,
     RiskPolicy,
     RiskPolicyState,
     RiskStatus,
@@ -594,6 +595,12 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_manage_risk": can_manage,
             "central_manager": central_manager(request.user),
             "risk_history": risk.assessments.all(),
+            # What the deciders are approving, and how the risk was closed: the latest of each.
+            "acceptance_terms": next(iter(risk.assessments.all()), None),
+            "risk_closure": next(
+                (item for item in risk.assessments.all() if item.decision == RiskAssessmentDecision.CLOSURE),
+                None,
+            ),
             "risk_posture": risk_control_posture(risk, request.user),
             "source_findings": findings,
             "can_propose_need": can_refer(request.user, risk, "source_risk"),

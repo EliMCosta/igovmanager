@@ -441,3 +441,95 @@ def test_acceptance_above_appetite_names_its_deciders_then_asks_to_move_to_monit
         action["pending"][0].url
         == reverse("management:risk-detail", args=[risk.pk]) + "#risk-start-monitoring"
     )
+
+
+def _accepted_for_approval(unit, owner, **values):
+    # Residual 9: above the appetite (6) and below the escalation threshold (12).
+    risk = create_risk(unit, owner, response="ACCEPT", residual_probability=3, residual_impact=3, **values)
+    record_risk_snapshot(
+        risk,
+        owner,
+        rationale="Treating costs more.",
+        accepted_until=timezone.localdate() + timedelta(days=90),
+    )
+    return risk
+
+
+def test_returned_acceptance_leaves_the_decider_queue_and_names_the_owner(client, unit, user_factory):
+    from governance.services.risks import (
+        can_approve_acceptance,
+        return_risk_acceptance,
+        schedule_risk_reviews,
+    )
+    from work.models import Task
+
+    owner, decider = _manager(user_factory, unit), _manager(user_factory, unit)
+    risk = _accepted_for_approval(unit, owner)
+    tasks = reverse("management:task-list")
+    detail = reverse("management:risk-detail", args=[risk.pk])
+    client.force_login(decider)
+    assert "Risk acceptances to approve (1)" in client.get(tasks).text
+    assert 'id="risk-acceptance-decision"' in client.get(detail).text
+
+    return_risk_acceptance(risk, decider, reason="Shorten the validity.")
+
+    assert "Risk acceptances to approve" not in client.get(tasks).text
+    assert not client.get(reverse("management:risk-list"), {"focus": "acceptance_pending"}).context["page"]
+    assert 'id="risk-acceptance-decision"' not in client.get(detail).text
+    assert not can_approve_acceptance(decider, risk)
+    task = Task.objects.get(source_key=f"governance.governancerisk:{risk.pk}:grc-pending")
+    assert task.is_terminal
+    # The daily review must not reopen what the owner has yet to answer.
+    schedule_risk_reviews()
+    task.refresh_from_db()
+    assert task.is_terminal
+
+    client.force_login(owner)
+    page = client.get(detail).text
+    assert 'id="risk-start-monitoring"' not in page
+    action = risk_next_action(risk, can_act=True, viewer=owner)
+    returned_on = format_date(timezone.localdate())
+    assert action["responsible"] == person_label(owner)
+    assert action["action"] == (
+        f"Review the returned acceptance (returned on {returned_on} by {person_label(decider)})"
+    )
+    assert "Review the returned acceptance" in page and "Shorten the validity." in page
+    assert "Approve the acceptance above the risk appetite" not in page
+
+    # The owner answers with a new acceptance: it is back in the second line's queue.
+    record_risk_snapshot(
+        risk, owner, rationale="Shorter.", accepted_until=timezone.localdate() + timedelta(days=30)
+    )
+    client.force_login(decider)
+    assert "Risk acceptances to approve (1)" in client.get(tasks).text
+    task.refresh_from_db()
+    assert not task.is_terminal
+
+
+def test_decision_panel_shows_what_is_being_accepted(client, unit, user_factory):
+    owner, decider = _manager(user_factory, unit), _manager(user_factory, unit)
+    risk = _accepted_for_approval(unit, owner)
+    until = format_date(timezone.localdate() + timedelta(days=90))
+    client.force_login(decider)
+
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    panel = page[page.index('id="risk-acceptance-decision"') :]
+    panel = panel[: panel.index("</section>")]
+    assert until in panel and "Treating costs more." in panel and person_label(owner) in panel
+    # The history keeps the validity beside each assessment.
+    assert page.count(until) >= 2
+
+
+def test_closed_risk_hides_next_review(client, unit, user_factory):
+    owner = _manager(user_factory, unit)
+    risk = create_risk(unit, owner)
+    risk.status = "CLOSED"
+    risk.save()
+    record_risk_snapshot(risk, owner, rationale="Redundancy delivered.")
+    client.force_login(owner)
+
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    assert "Next revision" not in page
+    assert f"Closed on {format_date(timezone.localdate())} by {person_label(owner)}" in page
+    assert "Redundancy delivered." in page
+    assert "Follow treatment" not in page and "Include in organizational management" not in page

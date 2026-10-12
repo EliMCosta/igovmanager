@@ -169,6 +169,11 @@ def risk_treatment(request, pk):
             # Readers see that each referral exists and how it ended; protocol and documents stay restricted.
             "referrals": referrals,
             "referral_pending": any(referral.outcome == "PENDING" for referral in referrals),
+            # Sending is refused while this very treatment awaits its return (send_treatment).
+            "awaiting_return": any(
+                referral.outcome == "PENDING" and referral.treatment_hash == risks.treatment_hash(risk)
+                for referral in referrals
+            ),
             # A refused return reopens the form of the referral it was for.
             "return_open": request.POST.get("referral", "") if action == "return" else "",
             "actions": actions,

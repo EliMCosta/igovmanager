@@ -55915,3 +55915,14 @@ msgstr "Cadastre os executores manuais ou automáticos que fazem as implantaçõ
 
 msgid "Ask the Administrator"
 msgstr "Peça ao Administrador"
+
+#, python-brace-format
+msgid "Review the returned acceptance (returned on {value0} by {value1})"
+msgstr "Rever a aceitação devolvida (devolvida em {value0} por {value1})"
+
+#, python-format
+msgid "Closed on %(date)s by %(person)s"
+msgstr "Encerrado em %(date)s por %(person)s"
+
+msgid "A referral is already awaiting external return"
+msgstr "Já existe um encaminhamento aguardando retorno externo"

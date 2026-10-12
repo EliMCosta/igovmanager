@@ -56221,3 +56221,14 @@ msgstr "Registre los ejecutores manuales o automáticos que despliegan los lanza
 
 msgid "Ask the Administrator"
 msgstr "Pida al Administrador"
+
+#, python-brace-format
+msgid "Review the returned acceptance (returned on {value0} by {value1})"
+msgstr "Revisar la aceptación devuelta (devuelta el {value0} por {value1})"
+
+#, python-format
+msgid "Closed on %(date)s by %(person)s"
+msgstr "Cerrado el %(date)s por %(person)s"
+
+msgid "A referral is already awaiting external return"
+msgstr "Ya hay una remisión a la espera de retorno externo"
