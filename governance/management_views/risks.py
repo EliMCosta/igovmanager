@@ -69,6 +69,7 @@ from governance.services.risks import (
     announce_risk_policy_draft,
     approve_risk_acceptance,
     approve_risk_policy,
+    awaits_monitoring,
     can_approve_acceptance,
     can_manage_risk,
     ensure_risk_treatment_owner,
@@ -77,6 +78,7 @@ from governance.services.risks import (
     risk_control_posture,
     risk_next_action,
     set_risk_controls,
+    start_monitoring,
 )
 
 
@@ -606,6 +608,10 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
                 viewer=request.user,
             ),
             "can_decide_acceptance": can_decide,
+            # The owner moves an approved acceptance on to monitoring in one step.
+            "can_start_monitoring": can_manage
+            and request.user.pk == risk.owner_id
+            and awaits_monitoring(risk),
             "workflow_steps": RISK_STEPS,
         },
     )
@@ -638,6 +644,21 @@ def risk_acceptance_return(request: HttpRequest, pk) -> HttpResponse:
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, gettext("Risk acceptance returned to the owner."))
+    return redirect("management:risk-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def risk_start_monitoring(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.institutional_risks import visible_risks
+
+    risk = get_object_or_404(visible_risks(request.user), pk=pk)
+    try:
+        start_monitoring(risk, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("The risk is now in monitoring."))
     return redirect("management:risk-detail", pk=pk)
 
 

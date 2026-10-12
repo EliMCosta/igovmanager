@@ -38,6 +38,13 @@
   </details>{% endmodule_link %}
 </section>
 {% endif %}
+{% if can_start_monitoring %}
+<section class="panel mb-4" id="risk-start-monitoring">
+  <h2>{% translate "Acceptance approved" %}</h2>
+  <p>{% translate "The second line approved the acceptance above the risk appetite. Move the risk to monitoring: the approved terms and justification are kept." %}</p>
+  {% module_link "management:risk-start-monitoring" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-start-monitoring' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Start monitoring" %}</button></form>{% endmodule_link %}
+</section>
+{% endif %}
 {% include "management/_risk_planning.html" %}
 
 {% if risk.response == 'ACCEPT' and not risk_posture.exposure.acceptance_valid %}

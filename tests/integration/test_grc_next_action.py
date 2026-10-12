@@ -437,4 +437,7 @@ def test_acceptance_above_appetite_names_its_deciders_then_asks_to_move_to_monit
     risk.refresh_from_db()
     action = risk_next_action(risk, can_act=True)
     assert action["action"] == "Acceptance approved: move the risk to monitoring"
-    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk]) + "#id_status"
+    assert (
+        action["pending"][0].url
+        == reverse("management:risk-detail", args=[risk.pk]) + "#risk-start-monitoring"
+    )

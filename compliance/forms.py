@@ -793,13 +793,20 @@ class ReviewForm(forms.Form):
 
 
 class AssessmentReviewForm(ReviewForm):
+    # Any action field filled in (or the box ticked) asks for the whole action; the owner is preselected.
+    ACTION_INTENT = ("create_action", "action_title", "action_description", "action_due_date")
+    field_presentation = dict.fromkeys(
+        ("action_title", "action_description", "action_owner", "action_due_date"),
+        {"required_when": " ".join(ACTION_INTENT)},
+    )
+
     severity = forms.ChoiceField(
         label=gettext_lazy("Finding severity"),
         choices=[("", gettext_lazy("Set later")), *FindingSeverity.choices],
         required=False,
     )
     remediation_due_date = forms.DateField(
-        label=gettext_lazy("Deadline for action"),
+        label=gettext_lazy("Finding deadline"),
         widget=forms.DateInput(attrs={"type": "date"}),
         required=False,
     )
@@ -816,7 +823,7 @@ class AssessmentReviewForm(ReviewForm):
         required=False,
     )
     action_due_date = forms.DateField(
-        label=gettext_lazy("Deadline for action"),
+        label=gettext_lazy("Deadline of this action"),
         widget=forms.DateInput(attrs={"type": "date"}),
         required=False,
     )
@@ -856,11 +863,8 @@ class AssessmentReviewForm(ReviewForm):
                     "The referral requires permission to coordinate findings and an assessment with deficiencies."
                 )
             )
-        if not data.get("create_action") and any(
-            data.get(name) for name in ("action_title", "action_description", "action_due_date")
-        ):
-            self.add_error("create_action", gettext("Check this option to save the filled action."))
-        if data.get("create_action"):
+        if any(data.get(name) for name in self.ACTION_INTENT):
+            data["create_action"] = True
             for name in ("action_title", "action_description", "action_owner", "action_due_date"):
                 if not data.get(name):
                     self.add_error(name, gettext("Fill in this field to record the action."))

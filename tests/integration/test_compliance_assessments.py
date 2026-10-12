@@ -48,10 +48,15 @@ from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import complete_control_test as complete_control_test
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance_assessment_tests import assessment_setup as _fixture_assessment_setup
+from tests.support.compliance_streamlined import execution as _fixture_execution
+from tests.support.compliance_streamlined import submit_deficiency as submit_deficiency
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
 
 catalog_factory = _fixture_catalog_factory
+assessment_setup = _fixture_assessment_setup
+execution = _fixture_execution
 
 
 @pytest.mark.django_db
@@ -1254,3 +1259,30 @@ def test_deleting_assessment_evidence_does_not_take_the_graph_lock_first(
     with connection.execute_wrapper(watch):
         delete_evidence(actor=executor, evidence=evidence)
     assert not EvidenceArtifact.objects.filter(pk=evidence.pk).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_filled_action_reports_all_missing_fields_at_once(client, execution, unit):
+    assessment, _, _, reviewer = execution
+    submit_deficiency(client, execution, unit)
+    client.force_login(reviewer)
+    url = reverse("compliance:assessment-review", args=[assessment.pk, "approve"])
+
+    # A filled action field is the intent: no checkbox error, and every other missing field is named.
+    response = client.post(url, {"action_title": "Filled correction"})
+
+    assert response.status_code == 200
+    errors = response.context["review_form"].errors
+    assert set(errors) == {"action_description", "action_owner", "action_due_date"}
+    assert response.context["review_form"]["action_title"].value() == "Filled correction"
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+    assert not assessment.findings.exists()
+
+    # The action fields carry their rule before the submit, and the two deadlines tell apart.
+    page = response.content.decode()
+    assert (
+        page.count('data-required-when="create_action action_title action_description action_due_date"') == 4
+    )
+    assert "Finding deadline" in page and "Deadline of this action" in page

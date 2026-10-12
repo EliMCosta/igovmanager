@@ -1,5 +1,7 @@
 """Presentation of bound Django fields, independent of their validation and data."""
 
+import re
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
@@ -7,6 +9,10 @@ FIELD_SIZES = {"compact", "medium", "standard", "wide", "full"}
 
 
 def field_presentation(field):
+    """How a bound field is shown; ``required_when`` lists what makes it mandatory (tokens as in app.js).
+
+    Tokens, space separated and any one enough: ``name=value``, ``name`` (set) and ``name~`` (changed).
+    """
     widget = field.field.widget
     input_type = getattr(widget, "input_type", "")
     if isinstance(widget, (forms.Textarea, forms.FileInput, forms.URLInput, forms.SelectMultiple)) or getattr(
@@ -31,7 +37,11 @@ def field_presentation(field):
     description = getattr(field.field, "description", "")
     if guidance == "none" or description == field.help_text:
         description = ""
-    return {"size": size, "guidance": guidance, "description": description}
+    # Prefixed like the rendered controls, so the page script finds them by name.
+    required_when = re.sub(
+        r"(^|\s)([^\s=~]+)", lambda m: m[1] + field.form.add_prefix(m[2]), options.get("required_when", "")
+    )
+    return {"size": size, "guidance": guidance, "description": description, "required_when": required_when}
 
 
 def field_describedby(field):
@@ -66,11 +76,15 @@ def form_layout(form, supplied_sections=None):
             used.add(name)
             fields.append(form[name])
         if fields:
-            secondary = definition.get("secondary", False) and not any(f.field.required for f in fields)
+            required = any(f.field.required for f in fields)
+            secondary = definition.get("secondary", False) and not required
             sections.append(
                 {
                     "title": definition["title"],
                     "fields": fields,
+                    # The section menu points at what is mandatory and what failed, hidden or not.
+                    "required": required,
+                    "errors": any(f.errors for f in fields),
                     "secondary": secondary,
                     "include": definition.get("include"),
                     "open": not secondary
@@ -84,6 +98,8 @@ def form_layout(form, supplied_sections=None):
             {
                 "title": _("Additional information") if sections else _("Main data"),
                 "fields": remaining,
+                "required": any(f.field.required for f in remaining),
+                "errors": any(f.errors for f in remaining),
                 "secondary": False,
             }
         )

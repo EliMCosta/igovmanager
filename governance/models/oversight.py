@@ -634,35 +634,41 @@ class ChangeAssessment(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         self.external_reference = self.external_reference.strip().upper()
+        # Every failing rule is reported together, so one submit shows all that is left to fix.
+        errors: dict[str, str | list[str]] = {}
         if self.policy_id and self.policy.unit_id != self.unit_id:
-            raise ValidationError({"policy": gettext("The policy belongs to another unit.")})
-        if self.operational_class == "STANDARD" and not self.policy_id:
-            raise ValidationError({"policy": gettext("Select a standard change and its policy.")})
+            errors["policy"] = gettext("The policy belongs to another unit.")
+        elif self.operational_class == "STANDARD" and not self.policy_id:
+            errors["policy"] = gettext("Select a standard change and its policy.")
         if self.operational_class == "EMERGENCY":
-            errors = {}
             if not self.emergency_reason.strip():
                 errors["emergency_reason"] = gettext("Emergency changes require a justification.")
             if not self.review_due:
                 errors["review_due"] = gettext("Emergency changes require a post-change review deadline.")
-            if errors:
-                raise ValidationError(errors)
         classes = {code for code, _label in self._meta.get_field("operational_class").choices}
         if not self.change_type_id:
             # The built-in change types mirror the operational classes, so the class can fill the type.
-            self.change_type = ReferenceValue.objects.filter(
+            derived = ReferenceValue.objects.filter(
                 kind=ReferenceValueKind.CHANGE_TYPE, code=self.operational_class, active=True
             ).first()
-            if self.change_type is None:
-                raise ValidationError({"change_type": gettext("This field is required.")})
+            if derived is None:
+                errors["change_type"] = gettext("This field is required.")
+            else:
+                self.change_type = derived
         elif self.change_type.code in classes and self.change_type.code != self.operational_class:
-            raise ValidationError(
-                {"change_type": gettext("The type of change must match the operational classification.")}
+            errors["change_type"] = gettext("The type of change must match the operational classification.")
+        try:
+            _validate_reference(
+                self.change_type if self.change_type_id else None,
+                ReferenceValueKind.CHANGE_TYPE,
+                "change_type",
             )
-        _validate_reference(
-            self.change_type if self.change_type_id else None, ReferenceValueKind.CHANGE_TYPE, "change_type"
-        )
+        except ValidationError as exc:
+            errors.setdefault("change_type", exc.message_dict["change_type"])
         if self.planned_end and self.planned_start and self.planned_end <= self.planned_start:
-            raise ValidationError({"planned_end": gettext("The planned end must be after the beginning.")})
+            errors["planned_end"] = gettext("The planned end must be after the beginning.")
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.external_reference = self.external_reference.strip().upper()

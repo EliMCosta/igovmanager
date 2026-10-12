@@ -3,18 +3,18 @@
 {% static 'img/icons.svg' as guidance_sprite %}
 {% if field.is_hidden %}{{ field }}{% else %}
 {% with form=field.form presentation=field|field_presentation %}
-<div class="{{ field|form_field_classes }}{% if field_class %} {{ field_class }}{% endif %}" data-field-name="{{ field.name }}">
+<div class="{{ field|form_field_classes }}{% if field_class %} {{ field_class }}{% endif %}" data-field-name="{{ field.name }}"{% if presentation.required_when %} data-required-when="{{ presentation.required_when }}"{% endif %}>
   {% if form.control_picker and field.name == form.control_picker.field_name %}
     {% include "management/_control_picker.html" %}
   {% elif field.field.widget.use_fieldset %}
     <fieldset class="form-choice-group" id="{{ field.auto_id }}_group"{% if field|field_describedby %} aria-describedby="{{ field|field_describedby }}"{% endif %}>
-      <legend class="ui-label">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% endif %}</legend>
+      <legend class="ui-label">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% elif presentation.required_when %} <span class="field-required" data-required-mark aria-label="{% translate "mandatory" %}" hidden>*</span>{% endif %}</legend>
       {{ field|render_field }}
     </fieldset>
   {% elif field.field.widget.input_type == 'checkbox' %}
     {{ field|render_field }} <label class="ui-choice-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {% else %}
-    <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label>
+    <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% elif presentation.required_when %} <span class="field-required" data-required-mark aria-label="{% translate "mandatory" %}" hidden>*</span>{% endif %}</label>
     {% if field|is_searchable_select %}
     <div data-searchable-search hidden>
       <label class="ui-label" for="{{ field.auto_id }}_search">{% if field.name == 'required_capability' %}{% translate "Search permissions" %}{% else %}{% blocktranslate with label=field.label %}Search {{ label }}{% endblocktranslate %}{% endif %}</label><input type="search" class="ui-input" id="{{ field.auto_id }}_search" data-searchable-query aria-controls="{{ field.auto_id }}" autocomplete="off">

@@ -56135,3 +56135,27 @@ msgstr "Elija una tarea asignada al responsable de la mejora o deje el campo vac
 msgctxt "process reference"
 msgid "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence."
 msgstr "El responsable del ejercicio, que tiene una tarea hasta que el ejercicio termina, registra los resultados reales de recuperación y de pérdida de datos y la evidencia de ejecución que los respalda."
+
+msgid "contains mandatory fields"
+msgstr "contiene campos obligatorios"
+
+msgid "Finding deadline"
+msgstr "Plazo del hallazgo"
+
+msgid "Deadline of this action"
+msgstr "Plazo de esta acción"
+
+msgid "Acceptance approved"
+msgstr "Aceptación aprobada"
+
+msgid "The second line approved the acceptance above the risk appetite. Move the risk to monitoring: the approved terms and justification are kept."
+msgstr "La segunda línea aprobó la aceptación por encima del apetito de riesgo. Pase el riesgo a seguimiento: se conservan los términos aprobados y la justificación."
+
+msgid "Start monitoring"
+msgstr "Iniciar seguimiento"
+
+msgid "The risk is now in monitoring."
+msgstr "El riesgo está ahora en seguimiento."
+
+msgid "Only an open risk with an approved acceptance can start monitoring."
+msgstr "Solo un riesgo abierto con aceptación aprobada puede iniciar el seguimiento."

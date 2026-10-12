@@ -484,6 +484,72 @@ def test_acceptance_above_appetite_waits_for_another_risk_manager(client, unit, 
 
 
 @pytest.mark.django_db
+def test_risk_form_marks_the_justification_and_validity_rules_before_submit(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    client.force_login(owner)
+
+    created = client.get(reverse("management:risk-create")).text
+    assert 'data-required-when="response=ACCEPT"' in created
+    assert 'data-required-when="response=ACCEPT status=CLOSED"' in created
+    assert created.count("data-required-mark") == 2
+
+    # An edit asks for the justification as soon as an assessed field changes, not before.
+    edited = client.get(reverse("management:risk-edit", args=[risk.pk])).text
+    assert 'data-required-when="response=ACCEPT"' in edited
+    assert re.search(r'data-required-when="(?=[^"]*\bresponse~)(?=[^"]*\bstatus~)', edited)
+    assert "response=ACCEPT status=CLOSED" not in edited
+
+
+@pytest.mark.django_db
+def test_owner_starts_monitoring_an_approved_acceptance_without_justifying_again(client, unit, user_factory):
+    from governance.services.risks import approve_risk_acceptance, risk_next_action
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    approve_risk_acceptance(risk, manager)
+    risk.refresh_from_db()
+    detail = reverse("management:risk-detail", args=[risk.pk])
+    url = reverse("management:risk-start-monitoring", args=[risk.pk])
+    action = risk_next_action(risk, can_act=True)
+    assert action["pending"][0].url == f"{detail}#risk-start-monitoring"
+
+    client.force_login(manager)
+    assert url not in client.get(detail).text
+    client.post(url)
+    risk.refresh_from_db()
+    assert risk.status == RiskStatus.OPEN
+    client.force_login(owner)
+    assert url in client.get(detail).text
+
+    assert client.post(url).status_code == 302
+    risk.refresh_from_db()
+    latest = risk.assessments.first()
+    assert risk.status == RiskStatus.MONITORING and risk.acceptance_approved_by == manager
+    assert latest.rationale == "Treating costs more." and latest.accepted_until is not None
+    assert latest.decision == RiskAssessmentDecision.TREATMENT
+    assert url not in client.get(detail).text
+    # Once monitoring, the move is done: a second post is refused with a message and records nothing.
+    count = risk.assessments.count()
+    assert client.post(url).status_code == 302
+    assert risk.assessments.count() == count
+
+
+@pytest.mark.django_db
+def test_monitoring_starts_only_from_an_open_approved_acceptance(unit, user_factory):
+    from governance.services.risks import start_monitoring
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    pending = _accepted_above_appetite(unit, owner)
+    with pytest.raises(ValidationError, match="approved acceptance"):
+        start_monitoring(pending, owner)
+    treated = create_risk(unit, owner, code="R-TREAT")
+    with pytest.raises(ValidationError, match="approved acceptance"):
+        start_monitoring(treated, owner)
+
+
+@pytest.mark.django_db
 def test_risk_owner_cannot_approve_their_own_acceptance_above_appetite(client, unit, user_factory):
     from governance.services.risks import approve_risk_acceptance
 

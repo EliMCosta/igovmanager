@@ -759,6 +759,31 @@
     update();
   });
 
+  // A field mandatory only in some cases carries its rule (see field_presentation): any one token is enough.
+  // "name=value" | "name" (set) | "name~" (changed since the page loaded). The server still validates.
+  document.querySelectorAll("[data-required-when]").forEach((box) => {
+    const form = box.closest("form");
+    const mark = box.querySelector("[data-required-mark]");
+    if (!form || !mark) return;
+    const control = box.querySelector("input:not([type=hidden]), select, textarea");
+    const read = (name) => {
+      const field = form.elements[name];
+      return !field ? "" : field.type === "checkbox" ? (field.checked ? field.value : "") : field.value;
+    };
+    const tokens = box.dataset.requiredWhen.split(/\s+/).map((token) => token.match(/^([^=~]+)(~|=(.*))?$/));
+    const initial = Object.fromEntries(tokens.map(([, name]) => [name, read(name)]));
+    const update = () => {
+      const required = tokens.some(([, name, rule, value]) =>
+        rule === "~" ? read(name) !== initial[name] : rule ? read(name) === value : read(name) !== "");
+      // A field the server just refused stays marked, even when its rule compares with the reloaded values.
+      mark.hidden = !(required || box.querySelector(".ui-error"));
+      control?.setAttribute("aria-required", String(required));
+    };
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    update();
+  });
+
   // Toast notifications. Server responses can trigger one via the HTMX
   // header HX-Trigger: {"govticToast": {"message": "…", "tone": "success"}}
   // and client code can call window.govticToast(message, tone).

@@ -87,6 +87,50 @@ def test_change_type_must_agree_with_operational_class_or_is_derived(unit, user_
     assert change.change_type.code == "EMERGENCY"
 
 
+@pytest.mark.django_db
+def test_change_validation_reports_every_problem_at_once(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    change = _change(unit, owner)
+    change.operational_class = "STANDARD"
+    change.planned_end = change.planned_start - timedelta(hours=1)
+    with pytest.raises(ValidationError) as error:
+        change.clean()
+    assert {"policy", "change_type", "planned_end"} == set(error.value.message_dict)
+
+    change.operational_class = "EMERGENCY"
+    with pytest.raises(ValidationError) as error:
+        change.clean()
+    assert {"emergency_reason", "review_due", "change_type", "planned_end"} == set(error.value.message_dict)
+
+
+@pytest.mark.django_db
+def test_reclassifying_a_change_in_its_form_derives_the_type_again(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    change = _change(unit, owner)
+    RoleAssignment.objects.create(user=owner, role=Role.SERVICE_ARCHITECT, unit=unit)
+    client.force_login(owner)
+    url = reverse("management:change-edit", args=[change.pk])
+    form = client.get(url).context["form"]
+    assert "change_type" not in form.fields
+    data = {}
+    for name in form.fields:
+        value = form[name].value()
+        if hasattr(value, "strftime"):
+            value = value.strftime("%Y-%m-%dT%H:%M")
+        data[name] = "" if value is None else value
+    data |= {
+        "operational_class": "EMERGENCY",
+        "emergency_reason": "Outage.",
+        "review_due": (timezone.localdate() + timedelta(days=3)).isoformat(),
+    }
+
+    response = client.post(url, data)
+
+    assert response.status_code == 302, response.context["form"].errors
+    change.refresh_from_db()
+    assert change.operational_class == "EMERGENCY" and change.change_type.code == "EMERGENCY"
+
+
 def test_standard_change_class_is_not_the_document_kind():
     field = ChangeAssessment._meta.get_field("operational_class")
     with translation.override("pt-br"):
@@ -228,6 +272,36 @@ def test_change_form_derives_a_blank_type_from_the_operational_class(client, uni
 
     assert response.status_code == 302, response.context["form"].errors
     assert ChangeAssessment.objects.get(title="Patch the bus").change_type.code == "EMERGENCY"
+
+
+@pytest.mark.django_db
+def test_a_class_without_an_active_type_is_refused_on_the_classification(client, unit, user_factory):
+    from governance.models import ReferenceValue
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    target = Application.objects.create(name="Message bus", description="Bus", unit=unit)
+    ReferenceValue.objects.filter(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL").update(active=False)
+    start = timezone.localtime() + timedelta(days=1)
+    client.force_login(owner)
+
+    response = client.post(
+        reverse("management:change-create"),
+        {
+            "title": "Patch the bus",
+            "description": "Security patch.",
+            "operational_class": "NORMAL",
+            "unit": unit.pk,
+            "owner": owner.pk,
+            "target_nodes": [target.topology_node.pk],
+            "planned_start": start.strftime("%Y-%m-%dT%H:%M"),
+            "planned_end": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+            "likelihood": 2,
+        },
+    )
+
+    assert response.status_code == 200
+    assert "operational_class" in response.context["form"].errors
+    assert not ChangeAssessment.objects.exists()
 
 
 @pytest.mark.django_db

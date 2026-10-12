@@ -2597,6 +2597,19 @@ class GovernanceRiskForm(StyledModelForm):
         self.fields["rationale"].help_text = gettext_lazy(
             "Required when you change the status or reassess the risk."
         )
+        from governance.services.risks import RISK_ASSESSMENT_FIELDS
+
+        # Mirrors missing_justification: a new risk is justified to accept or close it, an edit once it reassesses.
+        reassessed = " ".join(f"{name}~" for name in sorted({*RISK_ASSESSMENT_FIELDS, "accepted_until"}))
+        self.field_presentation = {
+            **type(self).field_presentation,
+            "accepted_until": {"required_when": "response=ACCEPT"},
+            "rationale": {
+                "required_when": reassessed
+                if not self.instance._state.adding
+                else "response=ACCEPT status=CLOSED"
+            },
+        }
         # What the page shows while the form is filled; without a policy the fallback scale applies.
         policy = RiskPolicy.current()
         self.risk_scale = {
@@ -2981,6 +2994,9 @@ class ChangeAssessmentForm(StyledModelForm):
         "external_reference": {"size": "medium", "guidance": "none"},
         "title": {"size": "wide"},
         "change_type": {"guidance": "none"},
+        "policy": {"required_when": "operational_class=STANDARD"},
+        "emergency_reason": {"required_when": "operational_class=EMERGENCY"},
+        "review_due": {"required_when": "operational_class=EMERGENCY"},
     }
     field_descriptions = {
         "planned_end": gettext_lazy("Please provide the date and time for the completion of the change."),
@@ -3019,9 +3035,28 @@ class ChangeAssessmentForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["change_type"].required = False
+        # The built-in types mirror the operational classes: only the organization's own types are a choice.
+        classes = {code for code, _label in ChangeAssessment._meta.get_field("operational_class").choices}
+        custom = self.fields["change_type"].queryset.exclude(code__in=classes)
+        if custom.exists():
+            self.fields["change_type"].queryset = custom
+        else:
+            del self.fields["change_type"]
         self.fields["planned_start"].input_formats = ["%Y-%m-%dT%H:%M"]
         self.fields["planned_end"].input_formats = ["%Y-%m-%dT%H:%M"]
         _limit_people(self, CapabilityCode.CHANGES_MANAGE, owner="update", requester="create")
+
+    def clean(self):
+        if "change_type" not in self.fields:
+            # Its stored class-mirror type must not veto a new classification: the model derives it again.
+            self.instance.change_type = None
+        return super().clean()
+
+    def _update_errors(self, errors):
+        # Without the type field, a type the classification cannot derive is the classification's problem.
+        if "change_type" not in self.fields and "change_type" in getattr(errors, "error_dict", {}):
+            errors.error_dict.setdefault("operational_class", []).extend(errors.error_dict.pop("change_type"))
+        super()._update_errors(errors)
 
 
 class ContinuityPlanForm(StyledModelForm):

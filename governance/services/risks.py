@@ -615,6 +615,39 @@ def assess_risk(
     )
 
 
+def awaits_monitoring(risk: GovernanceRisk) -> bool:
+    """An open risk whose acceptance the second line approved: the owner moves it to monitoring."""
+    return bool(
+        risk.response == RiskResponse.ACCEPT
+        and risk.status == RiskStatus.OPEN
+        and risk.acceptance_approved_at
+    )
+
+
+@transaction.atomic
+def start_monitoring(risk: GovernanceRisk, actor) -> GovernanceRiskAssessment:
+    """The owner moves an open risk, whose acceptance the second line approved, on to monitoring.
+
+    The approved terms and justification carry over: nothing is reassessed, so the approval stands.
+    """
+    from work.project_services import lock_graph
+
+    # Graph before risk, as approve_risk_acceptance does on the same row.
+    lock_graph()
+    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+    _ensure_risk_manager(actor, risk)
+    if actor.pk != risk.owner_id:
+        raise PermissionDenied(
+            gettext("The assessment shall be recorded by the person responsible for the risk.")
+        )
+    if not awaits_monitoring(risk):
+        raise ValidationError(gettext("Only an open risk with an approved acceptance can start monitoring."))
+    latest = risk.assessments.first()
+    return assess_risk(
+        risk, actor, status=RiskStatus.MONITORING, rationale=latest.rationale if latest else ""
+    )
+
+
 @transaction.atomic
 def set_risk_controls(risk: GovernanceRisk, actor, controls) -> GovernanceRisk:
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
@@ -841,20 +874,16 @@ def risk_next_action(
             "step": 3,
             "pending": pending,
         }
-    if (
-        risk.response == RiskResponse.ACCEPT
-        and risk.status == RiskStatus.OPEN
-        and risk.acceptance_approved_at
-    ):
-        # The second line approved it; the owner records the move to monitoring.
+    if awaits_monitoring(risk):
+        # The second line approved it; the owner moves the risk to monitoring in one step.
         return {
             **result,
             "action": gettext("Acceptance approved: move the risk to monitoring"),
             "step": 3,
             "pending": [
                 Issue(
-                    gettext("Edit the risk"),
-                    url=reverse("management:risk-edit", kwargs={"pk": risk.pk}) + "#id_status",
+                    gettext("Start monitoring"),
+                    url=reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-start-monitoring",
                 )
             ]
             if can_act

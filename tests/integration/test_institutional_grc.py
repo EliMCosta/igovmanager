@@ -769,7 +769,12 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
-    from governance.services.risks import approve_risk_acceptance, assess_risk, return_risk_acceptance
+    from governance.services.risks import (
+        approve_risk_acceptance,
+        assess_risk,
+        return_risk_acceptance,
+        start_monitoring,
+    )
     from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
 
     # transition_task locks the graph, then the task, then its risk: any other order deadlocks.
@@ -817,6 +822,10 @@ def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
 
     with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK), transaction.atomic():
         risks.institutionalize(risk, owner)
+    # The approved acceptance moves to monitoring on the same order: graph, then the risk row and the trail.
+    risk.refresh_from_db()
+    with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK), graph_before_audit():
+        start_monitoring(risk, owner)
 
 
 def test_shared_origin_grants_risk_visibility_without_foreign_documents(

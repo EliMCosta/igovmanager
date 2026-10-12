@@ -11,6 +11,7 @@ from django.test import RequestFactory
 from core.translation_catalog import JavaScriptCatalog
 from governance.forms import (
     AccessRoleForm,
+    ChangeAssessmentForm,
     ContractForm,
     GLPIConnectionForm,
     GovernanceDecisionForm,
@@ -50,8 +51,10 @@ def test_form_section_navigation_in_all_browsers(tmp_path):
         ProjectForm,
         TaskForm,
         GroupForm,
+        ChangeAssessmentForm,
     ):
         render(form_class.__name__, form_class())
+    render("prefixed-change", ChangeAssessmentForm(prefix="chg"))
 
     # Use real server-side validation errors, including one outside Identification.
     invalid = GovernanceDecisionForm(data={"evidence_url": "invalid"})
@@ -64,6 +67,12 @@ def test_form_section_navigation_in_all_browsers(tmp_path):
             del later_error.errors[field]
     render("later-error", later_error)
     render("prefixed", GovernanceDecisionForm(prefix="decision"))
+    # A refused change: Identification is complete, Scope and Implementation fail.
+    refused = ChangeAssessmentForm(
+        data={"title": "Patch", "description": "Patch the bus", "operational_class": "NORMAL"}
+    )
+    assert not refused.is_valid()
+    render("change-errors", refused)
     (tmp_path / "screenshots").mkdir()
     result = subprocess.run(
         [

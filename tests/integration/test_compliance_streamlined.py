@@ -565,7 +565,8 @@ def test_review_does_not_discard_an_unconfirmed_correction(client, execution, un
         {"action_title": "Filled correction"},
     )
     assert response.status_code == 200
-    assert "create_action" in response.context["review_form"].errors
+    assert "create_action" not in response.context["review_form"].errors
+    assert "action_description" in response.context["review_form"].errors
     assert response.context["review_form"]["action_title"].value() == "Filled correction"
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED

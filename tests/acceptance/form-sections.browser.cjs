@@ -28,7 +28,8 @@ const AxeBuilder = require('@axe-core/playwright').default;
       for (const width of [320, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         for (const fixture of ['GovernanceDecisionForm', 'ServiceForm', 'ITProcessForm', 'ContractForm',
-          'PlanningCycleForm', 'AccessRoleForm', 'GLPIConnectionForm', 'ProjectForm', 'TaskForm', 'GroupForm', 'prefixed']) {
+          'PlanningCycleForm', 'AccessRoleForm', 'GLPIConnectionForm', 'ProjectForm', 'TaskForm', 'GroupForm', 'ChangeAssessmentForm',
+          'prefixed']) {
           await go(fixture);
           const before = await data();
           const count = await links.count();
@@ -98,6 +99,41 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await expect(page.locator('#id_reference')).toBeFocused();
       await expect(visibleSections).toHaveCount(1);
 
+      // The menu marks the tabs holding mandatory fields, and the rules that depend on a choice show when chosen.
+      for (const [fixture, prefix] of [['ChangeAssessmentForm', ''], ['prefixed-change', 'chg-']]) {
+        await go(fixture);
+        const mandatory = links.locator('.field-required[aria-label="contains mandatory fields"]');
+        await expect(mandatory).toHaveCount(await links.count());
+        await expect(links.locator('.ui-badge')).toHaveCount(0);
+        const mark = (name) => page.locator(`[data-field-name="${name}"] [data-required-mark]`);
+        const choose = (value) => page.locator(`#id_${prefix}operational_class`).selectOption(value);
+        await links.nth(1).click();
+        for (const name of ['emergency_reason', 'review_due', 'policy']) await expect(mark(name)).toBeHidden();
+        await choose('EMERGENCY');
+        for (const name of ['emergency_reason', 'review_due']) await expect(mark(name)).toBeVisible();
+        await expect(mark('policy')).toBeHidden();
+        await expect(page.locator(`#id_${prefix}emergency_reason`)).toHaveAttribute('aria-required', 'true');
+        await choose('STANDARD');
+        await expect(mark('policy')).toBeVisible();
+        await expect(mark('emergency_reason')).toBeHidden();
+        await expect(page.locator(`#id_${prefix}emergency_reason`)).toHaveAttribute('aria-required', 'false');
+        await choose('NORMAL');
+        await expect(mark('policy')).toBeHidden();
+      }
+      // A refused submit names the tabs with failures, in the menu, before the user opens any.
+      await go('change-errors');
+      await expect(links.filter({ hasText: 'Scope and responsibility' }).locator('.ui-badge')).toHaveText('Error');
+      await expect(links.filter({ hasText: 'Identification' }).locator('.ui-badge')).toHaveCount(0);
+      await expect(page.locator('.form-sections-layout-main > .form-section:visible .ui-error').first()).toBeVisible();
+      if (name === 'chromium') {
+        for (const fixture of ['ChangeAssessmentForm', 'change-errors']) {
+          await go(fixture);
+          const accessibility = await new AxeBuilder({ page }).include('.form-panel')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+          expect(accessibility.violations, fixture).toEqual([]);
+        }
+      }
+
       // Replacing a form through HTMX initializes the new menu without stale handlers.
       await go('GovernanceDecisionForm');
       await page.locator('.form-sections-layout').evaluate(layout => {
@@ -138,7 +174,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await page.locator('details.form-section > summary').click();
       await expect(page.locator('#id_evidence_url')).toBeVisible();
       expect(errors).toEqual([]);
-      console.log(`${name}: 11 forms, section visibility, keyboard, validation, payload, fragments, HTMX and responsive checks passed`);
+      console.log(`${name}: 12 forms, section visibility, mandatory marks, keyboard, validation, payload, fragments, HTMX and responsive checks passed`);
     } finally {
       await browser.close();
     }
