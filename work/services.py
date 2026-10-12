@@ -1954,7 +1954,9 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
 
     task.planning_action_links.update(kind=task_link_kind(task))
     if was_terminal:
-        _task_activity(task, actor, "SOURCE_REOPENED", gettext_lazy("Liability reopened at source."))
+        _task_activity(
+            task, actor, "SOURCE_REOPENED", gettext_lazy("Reopened: its source record needs this task again.")
+        )
         return task, "reopened"
     if responsibility_changed:
         previous = previous_responsibility[0]

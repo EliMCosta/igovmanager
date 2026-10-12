@@ -1005,6 +1005,11 @@ def test_improvement_refuses_a_task_assigned_to_someone_else(planning_case, unit
     offered = set(form.fields["task"].queryset)
     assert others in offered
     assert unrelated not in offered
+    # Each option names its origin and assignee; leaving it empty creates the owner's task.
+    from core.forms import picker_label
+
+    assert picker_label(approver) in form.fields["task"].label_from_instance(others)
+    assert "Leave it empty to create one" in str(form.fields["task"].description)
 
 
 def test_authorization_history_names_the_applicant_and_the_recorder(planning_case, client):

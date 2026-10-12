@@ -266,6 +266,11 @@ def edit(request, kind, pk=None):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            if kind == "scenarios" and not pk:
+                messages.success(request, _("Scenario saved."))
+                # The assessment that asked for it comes back with it chosen (R3-PLAN-10).
+                if back:
+                    back += ("&" if "?" in back else "?") + f"scenario={item.pk}"
             return redirect(back or url(kind, item.pk))
     return render(
         request,

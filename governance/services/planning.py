@@ -1985,7 +1985,9 @@ def _validate_current_guiding_documents(
         )
     )
     if not sources:
-        raise ValidationError(gettext("Select at least one current and approved organizational plan."))
+        raise ValidationError(
+            gettext("Select at least one approved organizational plan, in force or starting later.")
+        )
     today = timezone.localdate()
     stale = [
         source
@@ -4183,7 +4185,17 @@ def discard_plan_revision(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
         state=ICTPlanRevisionState.DISCARDED, updated_at=now
     )
     revision.state, revision.updated_at = ICTPlanRevisionState.DISCARDED, now
-    # The bulk update skips signals: let reconciliation close the draft's elaboration tasks.
+    # A dropped draft's elaboration tasks are cancelled, not done; reconciliation then finds nothing
+    # left to close (the bulk update skips signals).
+    from work.models import TERMINAL_TASK_STATUSES, Task
+    from work.services import close_source_task
+
+    for source_key in (
+        Task.objects.filter(source_type="governance", source_object_id=str(revision.pk))
+        .exclude(status__in=TERMINAL_TASK_STATUSES)
+        .values_list("source_key", flat=True)
+    ):
+        close_source_task(source_key=source_key, cancelled=True, actor=actor)
     BackgroundJob.enqueue("work.reconcile", unique_key=f"work-reconcile:discard:{revision.pk}", priority=44)
     record_transition(
         revision,

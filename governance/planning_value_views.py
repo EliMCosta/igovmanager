@@ -298,6 +298,20 @@ def edit(request, kind, pk=None):
                 and not field.queryset.filter(pk=previous_id).exists()
             ):
                 form.fields.pop(name)
+    if "institutional_objective" in form.fields:
+        # A bare code tells the requester nothing: show the title of the objective's latest version.
+        titles = {}
+        for objective_id, title in (
+            m.InstitutionalObjectiveVersion.objects.filter(
+                objective__in=form.fields["institutional_objective"].queryset
+            )
+            .order_by("-document_revision__created_at")
+            .values_list("objective_id", "title")
+        ):
+            titles.setdefault(objective_id, title)
+        form.fields["institutional_objective"].label_from_instance = lambda objective: (
+            f"{objective.code} — {titles[objective.pk]}" if objective.pk in titles else objective.code
+        )
     if "owner" in form.fields:
         from work.permissions import eligible_users
 
@@ -363,7 +377,9 @@ def edit(request, kind, pk=None):
             state__in=["DRAFT", "RETURNED"]
         )
     if kind == "solutions":
-        form.fields["needs"].help_text = _("Select the accepted needs this solution answers.")
+        # One help: the generic description speaks of an action.
+        form.fields["needs"].description = _("Select the accepted needs this solution answers.")
+        form.fields["needs"].help_text = ""
         form.fields["reconciliation"].help_text = _(
             "Required to submit the plan when the chosen alternative's estimate differs from its actions' budgets."
         )

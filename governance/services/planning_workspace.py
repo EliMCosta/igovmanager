@@ -1195,6 +1195,14 @@ def workspace(request, cycle):
             and focused_plan.current_revision_id
             and not any(p.kind == ICTPlanKind.TACTICAL for p in plans)
         ),
+        # Once the strategy is approved, its overview leads to the tactical plans still to be approved.
+        "tactical_pending": [p for p in plans if p.kind == ICTPlanKind.TACTICAL and not p.current_revision_id]
+        if can_manage
+        and focused_plan
+        and focused_plan.kind == ICTPlanKind.STRATEGIC
+        and revision
+        and revision.state == "APPROVED"
+        else [],
         "focused_plan": focused_plan,
         "related_plans": related_plans,
         "planning_list_url": reverse("management:planning-list")

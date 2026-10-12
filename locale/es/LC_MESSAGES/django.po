@@ -13336,7 +13336,7 @@ msgid "The report submitted shall be unchanged during the decision."
 msgstr "El informe presentado no se modificará durante la decisión."
 
 msgid "Objective version"
-msgstr "Versión objetiva"
+msgstr "Versión del objetivo"
 
 msgid "Progress calculated from key results (%)"
 msgstr "Progreso calculado por los resultados clave (%)"
@@ -53539,7 +53539,7 @@ msgid "In attention"
 msgstr "En atención"
 
 msgid "Organizational strategic goal saved."
-msgstr "Objetivo Estratégico Organizacional salvado."
+msgstr "Objetivo estratégico organizacional guardado."
 
 msgid "Strategic organizational objective removed."
 msgstr "Objetivo estratégico de organización eliminado."
@@ -56954,3 +56954,74 @@ msgid "%(count)s earlier revision"
 msgid_plural "%(count)s earlier revisions"
 msgstr[0] "%(count)s revisión anterior"
 msgstr[1] "%(count)s revisiones anteriores"
+
+#, python-brace-format
+msgid "Complete and submit the work plan: {value0}"
+msgstr "Completar y enviar el plan de trabajo: {value0}"
+
+#, python-brace-format
+msgid "Complete and submit the needs inventory: {value0}"
+msgstr "Completar y enviar el inventario de necesidades: {value0}"
+
+msgid "Address the reason for the return, then submit the draft again."
+msgstr "Atienda el motivo de la devolución y envíe el borrador de nuevo."
+
+msgid "Complete the content, resolve the pending items and submit the draft."
+msgstr "Complete el contenido, resuelva los pendientes y envíe el borrador."
+
+#, python-brace-format
+msgid "Fix and resubmit the returned draft: {value0} · revision {value1}"
+msgstr "Corregir y reenviar el borrador devuelto: {value0} · revisión {value1}"
+
+#, python-brace-format
+msgid "Prepare and submit the draft: {value0} · revision {value1}"
+msgstr "Elaborar y enviar el borrador: {value0} · revisión {value1}"
+
+#, python-brace-format
+msgid "Close and submit the monitoring report: {value0}"
+msgstr "Cerrar y enviar el informe de seguimiento: {value0}"
+
+msgid "Reopened: its source record needs this task again."
+msgstr "Reabierta: el registro de origen volvió a necesitar esta tarea."
+
+msgid "Select at least one approved organizational plan, in force or starting later."
+msgstr "Seleccione al menos un plan organizacional aprobado, vigente o con inicio futuro."
+
+msgid "Existing organizational objective"
+msgstr "Objetivo organizacional existente"
+
+msgctxt "decision outcome"
+msgid "Returned"
+msgstr "Devolución"
+
+msgctxt "decision outcome"
+msgid "Approved"
+msgstr "Aprobación"
+
+msgid "Scenario saved."
+msgstr "Escenario guardado."
+
+msgid "The strategic plan is approved: continue with the tactical plans that detail it."
+msgstr "El plan estratégico está aprobado: continúe con los planes tácticos que lo detallan."
+
+#, python-format
+msgid "Open the draft of %(plan)s"
+msgstr "Abrir el borrador de %(plan)s"
+
+#, python-format
+msgid "Draft %(plan)s"
+msgstr "Elaborar el borrador de %(plan)s"
+
+msgid "A task of the action assigned to the owner. Leave it empty to create one for the owner, due on the deadline."
+msgstr "Una tarea de la acción asignada al responsable. Déjelo vacío para crear una para el responsable, con vencimiento en el plazo."
+
+#, python-brace-format
+msgid "Correction or improvement: {value0} — {value1}"
+msgstr "Corrección o mejora: {value0} — {value1}"
+
+#, python-brace-format
+msgid "First draft of {value0}"
+msgstr "Primer borrador de {value0}"
+
+msgid "Draft in progress"
+msgstr "Borrador en elaboración"

@@ -213,7 +213,9 @@ def test_solution_and_assessment_forms_offer_only_the_draft_revision(planning_ca
 
     assert revision not in solution_form.fields["plan_revision"].queryset
     assert successor in solution_form.fields["plan_revision"].queryset
-    assert solution_form.fields["needs"].help_text == "Select the accepted needs this solution answers."
+    # One help, about the solution (the generic one speaks of an action).
+    assert solution_form.fields["needs"].description == "Select the accepted needs this solution answers."
+    assert not solution_form.fields["needs"].help_text
     assert list(blank.fields["solution"].queryset) == [solution]
     assert assessment.context["cancel_url"] == reverse(
         "management:planning-value-detail", args=["solutions", solution.pk]

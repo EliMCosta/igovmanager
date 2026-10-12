@@ -100,6 +100,13 @@ def test_create_improvement_creates_owner_task_with_due_date(planning_case, cata
     assert improvement.task_id is not None
     assert improvement.task.assignee_id == manager.pk
     assert improvement.task.due_date == due_date
+    # The title says what to do, not only for which action (R3-PLAN-10).
+    from django.utils import translation
+
+    with translation.override("en"):
+        assert improvement.task.display_title == (
+            f"Correction or improvement: {action.code} — Fix configuration and test"
+        )
     # Born as the action's execution: the owner starts it without anyone linking it first.
     from work.models import TaskStatus
     from work.services import transition_task

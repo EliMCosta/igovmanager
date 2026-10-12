@@ -2424,7 +2424,7 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
         ),
     }
     existing_objective = forms.ModelChoiceField(
-        label=gettext_lazy("existing organizational objective"),
+        label=gettext_lazy("Existing organizational objective"),
         queryset=InstitutionalObjective.objects.none(),
         required=False,
     )

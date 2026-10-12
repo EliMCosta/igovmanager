@@ -91,6 +91,9 @@
 {% elif tactical_missing %}
 <p>{% translate "The strategic plan is approved: create the tactical plans that detail it." %}</p>
 {% module_link "management:planning-tactical-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-tactical-create' cycle.pk %}{% endscope_link %}">{% translate "Create the tactical plans" %}</a>{% endmodule_link %}
+{% elif tactical_pending %}
+<p>{% translate "The strategic plan is approved: continue with the tactical plans that detail it." %}</p>
+<p class="flex gap-2">{% for plan in tactical_pending %}{% module_link "management:planning-tactical-detail" hide %}<a class="ui-button{% if forloop.first %} ui-button-primary{% else %} ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:planning-tactical-detail' plan.pk %}{% endscope_link %}">{% if plan.has_open_revision %}{% blocktranslate with plan=plan.code %}Open the draft of {{ plan }}{% endblocktranslate %}{% else %}{% blocktranslate with plan=plan.code %}Draft {{ plan }}{% endblocktranslate %}{% endif %}</a>{% endmodule_link %}{% endfor %}</p>
 {% else %}
 {% if overdue_periods %}
 <p class="text-danger">{% blocktranslate count count=overdue_periods|length %}{{ count }} monitoring report is late:{% plural %}{{ count }} monitoring reports are late:{% endblocktranslate %}</p>
@@ -200,7 +203,7 @@
     {% endfor %}{% endif %}{% if preparation_editable %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'guiding-document' foundation.pk source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit selection" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-content-delete' 'guiding-document' source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove this document from the cycle context?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
   </article>
   {% empty %}
-  <p>{% translate "Select at least one current and approved organizational plan." %}</p>
+  <p>{% translate "Select at least one approved organizational plan, in force or starting later." %}</p>
   {% endfor %}
 </section>
 {% include "management/_planning_content_groups.html" %}

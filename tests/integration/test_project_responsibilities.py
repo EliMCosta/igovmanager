@@ -366,6 +366,16 @@ def test_returned_plan_draft_is_the_cycle_owners_task(planning_case, user_factor
     # "cycle_owner" names who holds it; the task is not handed on from the inbox.
     with pytest.raises(ValidationError):
         ResponsibilitySourceAdapter("governance").apply_assignment(task=task, assignee=member, actor=manager)
+    # Its title says what to do, and its description reads in the reader's language (journey 4).
+    from django.utils import translation
+
+    with translation.override("en"):
+        assert task.display_title == (
+            f"Fix and resubmit the returned draft: {revision.plan.code} · revision {revision.revision}"
+        )
+        assert task.display_description == "Address the reason for the return, then submit the draft again."
+    with translation.override("pt-br"):
+        assert task.display_description.startswith("Trate o motivo da devolução")
 
     # A returned period is the coordinator's too, once saved.
     type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)

@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models import Count, Min, Q
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.text import format_lazy
+from django.utils.text import Truncator, format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from core.issues import Issue
@@ -961,8 +961,11 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
         with transaction.atomic():
             item.task = create_task(
                 actor=actor,
+                # The title says what to do, not only for which action.
                 title=format_lazy(
-                    gettext_lazy("Correction or improvement: {value0}"), value0=f"{review.action.code}"
+                    gettext_lazy("Correction or improvement: {value0} — {value1}"),
+                    value0=f"{review.action.code}",
+                    value1=Truncator(" ".join(description.split())).chars(150),
                 ),
                 assignee=owner,
                 unit=review.action.execution_unit,

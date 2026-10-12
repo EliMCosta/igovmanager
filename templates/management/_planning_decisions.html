@@ -1,7 +1,7 @@
 {% load i18n govtic %}
 {% for decision in decisions %}{% if not decision_gate or decision.gate == decision_gate %}
 <article class="version-row">
-  <strong>{{ decision.get_gate_display }} · {{ decision.get_outcome_display }}</strong>
+  <strong>{{ decision.get_gate_display }} · {% if decision.outcome == 'RETURNED' %}{% translate "Returned" context "decision outcome" %}{% else %}{% translate "Approved" context "decision outcome" %}{% endif %}</strong>
   <p>{{ decision.reference }} · {{ decision.decided_on|date:"SHORT_DATE_FORMAT" }} · {{ decision.body }}</p>
   <p class="preline">{{ decision.opinion }}</p>
   <p class="text-sm">{% translate "Submitted by" %} {{ decision.submitted_by|person_label }} {% translate "· registered by" %} {{ decision.recorded_by|person_label }}</p>

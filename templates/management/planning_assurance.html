@@ -50,7 +50,7 @@
 {% for row in rows %}
 <section class="panel mb-4">
   <div class="panel-heading">
-    <h2>{{ row.item.demand }}</h2>
+    <h2>{{ row.item }}</h2>
     <span>{{ row.item.get_state_display }}</span>
   </div>
   <p>{{ row.item.option }} · {{ row.item.get_conclusion_display }}</p>

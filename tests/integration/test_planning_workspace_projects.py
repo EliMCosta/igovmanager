@@ -165,8 +165,16 @@ def test_opening_or_discarding_a_plan_revision_keeps_linked_projects_startable(p
     draft_action = PlanningAction.objects.get(plan_revision=draft, predecessor_action=action)
     draft_action.execution_scope = "A scope that was never approved"
     draft_action.save()
+    from work.models import Task
+
+    assert Task.objects.filter(
+        source_type="governance", source_object_id=str(draft.pk), status="TODO"
+    ).exists()
     discard_plan_revision(draft, manager)
     assert pdca.require_project(project).pk == action.pk
+    # The coordinator's task for the dropped draft is cancelled, not done (R3-PLAN-10).
+    statuses = Task.objects.filter(source_type="governance", source_object_id=str(draft.pk))
+    assert set(statuses.values_list("status", flat=True)) == {"CANCELLED"}
 
 
 @pytest.mark.postgres

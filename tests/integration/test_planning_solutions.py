@@ -620,4 +620,8 @@ def test_complete_assessment_leads_to_its_target_scenario_and_back(planning_case
     )
     assert response.status_code == 302 and response.url.startswith(assess)  # Back to the assessment.
     scenario = m.ArchitectureScenario.objects.get(title="Target for the assessment")
+    # Back with the new scenario chosen, and told it was saved (R3-PLAN-10).
+    back = client.get(response.url)
+    assert back.context["form"].initial["scenario"] == str(scenario.pk)
+    assert "Scenario saved." in back.content.decode()
     assert list(client.get(assess).context["form"].fields["scenario"].queryset) == [scenario]

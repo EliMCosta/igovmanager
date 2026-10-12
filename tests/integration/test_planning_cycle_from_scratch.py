@@ -267,6 +267,20 @@ def test_analysis_waits_for_an_open_period_and_the_closing_says_so(client, plann
     page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).content.decode()
     assert "Record the PDCA analysis before submitting; it cannot be changed afterwards." in page
     assert reverse("management:planning-pdca", args=[revision.pk]) + f"?period={period.pk}" in page
+    # Once the analysis is recorded, the reminder goes (R3-PLAN-10).
+    from governance.models import PlanningManagementReview
+
+    PlanningManagementReview.objects.create(
+        period=period,
+        action=_action,
+        analysis="On track",
+        has_deviation=False,
+        disposition="KEEP",
+        rationale="Results as planned",
+        updated_by=manager,
+    )
+    page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).content.decode()
+    assert "Record the PDCA analysis before submitting" not in page
 
     PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
     response = client.get(reverse("management:planning-review-create", args=[revision.pk, period.pk]))
@@ -435,14 +449,22 @@ def test_cycle_form_asks_for_the_appraisal_committee_when_the_cycle_is_created(p
 
 
 @pytest.mark.django_db
-def test_first_draft_asks_for_confirmation_without_claiming_a_copy(client, planning_case):
-    manager, *_, revision, _action = planning_case
+def test_first_draft_is_no_revision_and_a_later_one_asks_for_confirmation(client, planning_case):
+    manager, approver, *_, revision, _action = planning_case
     plan = revision.plan
     client.force_login(manager)
-    page = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).text
-    assert f'data-confirm="Open a new revision of {plan.code}?"' in page
-    assert "While it is open no other revision of the plan can be started" in page
-    assert "with a copy of all of its content" not in page
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.DISCARDED)
+    later = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).text
+    assert f'data-confirm="Open a new revision of {plan.code}?"' in later
+    assert "While it is open no other revision of the plan can be started" in later
+    assert "with a copy of all of its content" not in later
+
+    # The plan's first draft (PLAN-12): no revision wording, no confirmation.
+    plan = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver, suffix="FD").plans.get()
+    first = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).text
+    assert f"First draft of {plan.code}" in first
+    assert "data-confirm" not in first.split('class="panel form-panel"')[1].split("</form>")[0]
+    assert "no other revision of the plan" not in first
 
 
 @pytest.mark.postgres
@@ -516,3 +538,31 @@ def test_forms_mark_what_the_plan_submission_requires_before_saving(client, plan
         "Required to submit the plan: commit at least one indicator to the objective "
         "(New indicator in Strategy, once saved).",
     ]
+
+
+@pytest.mark.django_db
+def test_approved_strategy_leads_to_its_tactical_drafts(client, tactical_case):
+    from governance.models import ICTPlan
+
+    manager, strategic, tactical = tactical_case
+    ICTPlan.objects.filter(pk=strategic.plan_id).update(current_revision=strategic)
+    _login(client, manager)
+    overview = client.get(
+        reverse("management:planning-strategy-detail", args=[strategic.plan_id]),
+        {"tab": "overview", "revision": str(strategic.pk)},
+    ).content.decode()
+    assert "The strategic plan is approved: continue with the tactical plans that detail it." in overview
+    target = reverse("management:planning-tactical-detail", args=[tactical.plan_id])
+    assert re.search(rf'href="{re.escape(target)}[^"]*">Open the draft of {tactical.plan.code}</a>', overview)
+
+
+@pytest.mark.django_db
+def test_demand_form_names_organizational_objectives_by_title(client, planning_case):
+    from governance.models import InstitutionalObjectiveVersion
+
+    manager, *_ = planning_case
+    client.force_login(manager)
+    form = client.get(reverse("management:planning-value-create", args=["needs"])).context["form"]
+    field = form.fields["institutional_objective"]
+    version = InstitutionalObjectiveVersion.objects.filter(objective__in=field.queryset).first()
+    assert field.label_from_instance(version.objective) == f"{version.objective.code} — {version.title}"

@@ -124,6 +124,13 @@ class ReviewForm(StyledModelForm):
 
 
 class ImprovementForm(StyledModelForm):
+    field_descriptions = {
+        "task": gettext_lazy(
+            "A task of the action assigned to the owner. Leave it empty to create one for the owner, due on "
+            "the deadline."
+        )
+    }
+
     class Meta:
         model = m.PlanningImprovement
         fields = ["description", "owner", "due_date", "task"]
@@ -176,7 +183,8 @@ def workspace(request, pk):
         ).select_related("action__owner", "baseline__program", "continuity_plan"),
         restricted=restricted,
     )
-    periods = revision.monitoring_periods.all()
+    # Oldest first, as in the monitoring tab.
+    periods = revision.monitoring_periods.order_by("period_end")
     if request.GET.get("period"):
         try:
             period = get_object_or_404(periods, pk=request.GET["period"])
@@ -489,6 +497,12 @@ def improvement_create(request, pk, review_pk):
             | Q(project__planning_action_links__action=review.action)
         )
         .distinct()
+    )
+    # Every project has a "Main delivery": name the project, the assignee and the status too.
+    from work.execution_forms import ActivityChoiceField
+
+    form.fields["task"].label_from_instance = lambda task: ActivityChoiceField.label_from_instance(
+        form.fields["task"], task
     )
     if request.method == "POST" and form.is_valid():
         try:

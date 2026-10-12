@@ -264,6 +264,14 @@ def edit(request, revision_pk, pk=None):
     # The target scenario belongs to this revision; offer to create it when a complete analysis lacks one.
     scenarios = form.fields["scenario"].queryset.filter(plan_revision=revision)
     form.fields["scenario"].queryset = scenarios
+    # Back from "Create the target scenario": the new scenario comes chosen.
+    created = request.GET.get("scenario")
+    if created and not form.is_bound:
+        try:
+            if scenarios.filter(pk=created).exists():
+                form.initial["scenario"] = created
+        except ValidationError:
+            pass
     heading_links, description = [], ""
     if not scenarios.exists() and not (item.solution_id and item.solution.analysis_level == "SIMPLIFIED"):
         description = _(

@@ -2006,7 +2006,13 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
         "management/form.html",
         {
             "form": form,
-            "title": format_lazy(gettext_lazy("Revision of {value0}"), value0=f"{plan.code}"),
+            # The plan's first draft is no revision of anything: no copy, no other revision to block.
+            "title": format_lazy(
+                gettext_lazy("First draft of {value0}")
+                if revision is None and draft.revision == 1
+                else gettext_lazy("Revision of {value0}"),
+                value0=f"{plan.code}",
+            ),
             "cancel_url": _planning_cycle_tab_url(
                 request, plan.cycle_id, section, revision=revision, plan=plan
             ),
@@ -2031,7 +2037,7 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
                     % {"plan": plan.code},
                     "submit_confirmation": gettext("Open a new revision of %(plan)s?") % {"plan": plan.code},
                 }
-                if revision is None
+                if revision is None and draft.revision > 1
                 else {}
             ),
         },

@@ -41,7 +41,7 @@ from compliance.permissions import (
 from compliance.permissions import (
     scoped_findings as scoped_compliance_findings,
 )
-from core.localization import localized_date, localized_money
+from core.localization import localized_choice_label, localized_date, localized_money
 from core.models import CapabilityCode, OrganizationUnit, RoleAssignment
 from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
@@ -1039,21 +1039,27 @@ def _workflow_task_candidates(
                     2,
                 )
         elif item.cycle.owner_id == user.pk:
-            group, state, urgency = "execute", item.get_state_display(), 1
+            group, state, urgency = "execute", localized_choice_label(item, "state"), 1
         else:
             continue
+        preparation = item.state.startswith("PREPARATION")
         append(
             source=item,
             assignment_field=COORDINATION_FIELDS[group],
             identity=f"planning-foundation:{item.pk}",
             domain="planejamento",
-            # "<cycle> · <gate>" says which deliberation the base is heading to.
+            # The coordinator's task says what to do; a deliberation's, which one the base is heading to.
             title=format_lazy(
+                gettext_lazy("Complete and submit the work plan: {value0}")
+                if preparation
+                else gettext_lazy("Complete and submit the needs inventory: {value0}"),
+                value0=item.cycle.code,
+            )
+            if group == "execute"
+            else format_lazy(
                 "{} · {}",
                 item.cycle.code,
-                PlanningGate.WORK_PLAN.label
-                if item.state.startswith("PREPARATION")
-                else PlanningGate.NEEDS_INVENTORY.label,
+                PlanningGate.WORK_PLAN.label if preparation else PlanningGate.NEEDS_INVENTORY.label,
             ),
             unit=selected_unit,
             state=state,
@@ -1093,7 +1099,12 @@ def _workflow_task_candidates(
                     2,
                 )
         elif item.plan.cycle.owner_id == user.pk:
-            group, state, urgency = "execute", item.get_state_display(), 1
+            group, urgency = "execute", 1
+            state = (
+                gettext_lazy("Address the reason for the return, then submit the draft again.")
+                if item.state == ICTPlanRevisionState.RETURNED
+                else gettext_lazy("Complete the content, resolve the pending items and submit the draft.")
+            )
         else:
             continue
         append(
@@ -1110,7 +1121,9 @@ def _workflow_task_candidates(
             )
             if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
             else format_lazy(
-                gettext_lazy("{value0} · revision {value1}"),
+                gettext_lazy("Fix and resubmit the returned draft: {value0} · revision {value1}")
+                if item.state == ICTPlanRevisionState.RETURNED
+                else gettext_lazy("Prepare and submit the draft: {value0} · revision {value1}"),
                 value0=f"{item.plan.code}",
                 value1=f"{item.revision}",
             ),
@@ -1145,15 +1158,18 @@ def _workflow_task_candidates(
                     2,
                 )
         elif item.plan_revision.plan.cycle.owner_id == user.pk:
-            group, state, urgency = "execute", item.get_state_display(), 1
+            group, state, urgency = "execute", localized_choice_label(item, "state"), 1
         else:
             continue
+        period = f"{item.plan_revision.plan.code} · {item.period_end:%m/%Y}"
         append(
             source=item,
             assignment_field=COORDINATION_FIELDS[group],
             identity=f"planning-period:{item.pk}",
             domain="planejamento",
-            title=f"{item.plan_revision.plan.code} · {item.period_end:%m/%Y}",
+            title=format_lazy(gettext_lazy("Close and submit the monitoring report: {value0}"), value0=period)
+            if group == "execute"
+            else period,
             unit=selected_unit,
             state=state,
             url=reverse("management:planning-monitoring-detail", args=[item.pk]),
