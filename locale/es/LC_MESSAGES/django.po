@@ -56438,3 +56438,12 @@ msgstr "Derivación rechazada"
 msgctxt "process reference"
 msgid "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle."
 msgstr "Una derivación pendiente se convierte en tarea del gestor del destino elegido por el solicitante, que crea, vincula o rechaza el registro en la página de la derivación sin gestionar el ciclo."
+
+msgid "For a referral request: they get a task to create, link or decline the record."
+msgstr "Para una solicitud de derivación: la persona recibe una tarea para crear, vincular o rechazar el registro."
+
+msgid "No one in the cycle unit can create this record: link an existing one or create it yourself."
+msgstr "Nadie en la unidad del ciclo puede crear este registro: vincule uno existente o créelo usted mismo."
+
+msgid "Choose who receives the referral."
+msgstr "Elija quién recibe la derivación."

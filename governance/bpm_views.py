@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
+from core.forms import person_label, picker_label
 from core.models import AuditEvent
 from core.permissions import has_action_capability
 from governance import models as m
@@ -418,7 +419,7 @@ def detail(request, pk):
             return redirect(cycle_url(cycle))
     followup = bpm.visible(request.user).filter(previous_cycle=cycle).first()
     rows = []
-    for row in cycle.deliveries.select_related(*bpm.BPM_TARGETS):
+    for row in cycle.deliveries.select_related("assignee", *bpm.BPM_TARGETS):
         allowed = (
             not row.target or bpm.related(request.user, type(row.target)).filter(pk=row.target.pk).exists()
         )
@@ -430,8 +431,14 @@ def detail(request, pk):
                 if row.target and allowed
                 else _("Restricted record")
                 if row.target
+                else _("Waiting for %(person)s") % {"person": person_label(row.assignee)}
+                if row.assignee_id
                 else _("Awaiting referral"),
-                "url": target_url(row) if allowed else "",
+                "url": target_url(row)
+                if row.target and allowed
+                else reverse("management:bpm-referral-detail", args=[row.pk])
+                if row.assignee_id
+                else "",
                 "ready": bpm.delivery_ready(row) if allowed else None,
                 "pending": not row.target,
                 "restricted": bool(row.target) and not allowed,
@@ -587,6 +594,22 @@ def referral(request, pk, kind):
             ("link", _("Link existing")),
             ("pending", _("Request referral to the manager in charge")),
         ]
+    if kind in bpm.REFERRAL_CAPABILITIES and kind != "improvement":
+        candidates = bpm.referral_candidates(cycle, kind)
+        if candidates.exists():
+            fields["assignee"] = forms.ModelChoiceField(
+                label=_("Destination manager"),
+                queryset=candidates,
+                required=False,
+                initial=pending.assignee_id if pending else None,
+                help_text=_("For a referral request: they get a task to create, link or decline the record."),
+            )
+            fields["assignee"].label_from_instance = picker_label
+        else:
+            fields["mode"].choices = [choice for choice in fields["mode"].choices if choice[0] != "pending"]
+            fields["mode"].help_text = _(
+                "No one in the cycle unit can create this record: link an existing one or create it yourself."
+            )
     initial = {"mode": "create" if can_create else "link"}
     if pending and cycle.state == "IMPLEMENT":
         for field in ("reason", "required"):
@@ -607,11 +630,15 @@ def referral(request, pk, kind):
             values["title"] = data.pop("title") or cycle.title
         if mode == "link" and not data["target"]:
             form.add_error("target", _("Select an existing record."))
+        elif mode == "pending" and "assignee" in data and not data["assignee"]:
+            form.add_error("assignee", _("Choose who receives the referral."))
         elif mode == "create" and kind == "change" and any(value is None for value in values.values()):
             form.add_error(None, _("Provide the change type, probability and execution window."))
         else:
             if mode != "link":
                 data["target"] = None
+            if mode != "pending":
+                data.pop("assignee", None)
             from django.db import transaction
 
             try:

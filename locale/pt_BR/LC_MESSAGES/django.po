@@ -56132,3 +56132,12 @@ msgstr "Encaminhamento recusado"
 msgctxt "process reference"
 msgid "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle."
 msgstr "Um encaminhamento pendente vira tarefa do gestor do destino escolhido pelo solicitante, que cria, vincula ou recusa o registro na página do encaminhamento sem gerir o ciclo."
+
+msgid "For a referral request: they get a task to create, link or decline the record."
+msgstr "Para uma solicitação de encaminhamento: a pessoa recebe uma tarefa para criar, vincular ou recusar o registro."
+
+msgid "No one in the cycle unit can create this record: link an existing one or create it yourself."
+msgstr "Ninguém na unidade do ciclo pode criar este registro: vincule um existente ou crie-o você mesmo."
+
+msgid "Choose who receives the referral."
+msgstr "Escolha quem recebe o encaminhamento."

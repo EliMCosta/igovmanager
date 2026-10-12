@@ -1008,6 +1008,41 @@ def test_destination_manager_handles_the_referral_on_its_page(actors, process, u
     assert client.get(url).status_code == 200
 
 
+def test_requester_picks_the_destination_manager_on_the_referral_form(
+    actors, process, user_factory, unit, client
+):
+    from core.models import CapabilityCode
+    from core.permissions import action_capability_candidates
+
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    client.force_login(author)
+    url = reverse("management:bpm-referral", args=[cycle.pk, "project"])
+    form = client.get(url).context["form"]
+    assert maker in form.fields["assignee"].queryset and "pending" in dict(form.fields["mode"].choices)
+    data = {"mode": "pending", "reason": "Build a triage queue", "required": "on", "title": "Triage"}
+    data["referral_key"] = form.fields["referral_key"].initial
+    assert client.post(url, data).status_code == 200
+    assert not cycle.deliveries.filter(kind="project").exists()
+    assert client.post(url, data | {"assignee": maker.pk}).status_code == 302
+    row = cycle.deliveries.get(kind="project")
+    assert (row.assignee, row.title) == (maker, "Triage")
+    page = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).text
+    assert f"Waiting for {person_label(maker)}" in page
+    assert reverse("management:bpm-referral-detail", args=[row.pk]) in page
+
+    # Nobody in the unit can create a planning need: no one to ask, so no pending route.
+    AccessRole.objects.get(code="BPM_TEST").capabilities.remove(
+        *Capability.objects.filter(
+            code__in=action_capability_candidates(CapabilityCode.PLANNING_MANAGE, "create")
+        )
+    )
+    form = client.get(reverse("management:bpm-referral", args=[cycle.pk, "demand"])).context["form"]
+    assert "pending" not in dict(form.fields["mode"].choices) and "assignee" not in form.fields
+    assert "No one in the cycle unit can create this record" in str(form.fields["mode"].help_text)
+
+
 def test_closed_or_deferred_cycle_cancels_the_destination_manager_task(actors, process, user_factory, unit):
     author, _reviewer = actors
     maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
