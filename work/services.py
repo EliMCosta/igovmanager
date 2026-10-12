@@ -30,7 +30,7 @@ from core.models import (
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
 from work.models import SchedulingMode, TaskStructure
 
-from .adapters import SourceTaskSpec, apply_source_assignment
+from .adapters import SourceTaskSpec, apply_source_assignment, require_completion_note
 from .models import (
     PROJECT_TRANSITIONS,
     TERMINAL_PROJECT_STATUSES,
@@ -1272,6 +1272,8 @@ def prepare_task_transition(
         )
         if target in {"IN_PROGRESS", "DONE"}:
             _require_mitigation_decision(task)
+        if target == "DONE":
+            require_completion_note(task, justification)
         task._gantt_execution_start = cycle_start or (
             timezone.localdate() if unstarted and target in {"IN_PROGRESS", "DONE"} else None
         )
@@ -1313,6 +1315,9 @@ def prepare_task_transition(
     cycle_unstarted = execution_not_started(task)
     if action in {"start", "done"}:
         _require_mitigation_decision(task)
+    if action == "done":
+        # The source asks what was done (a mitigation action): the note reaches its owner.
+        require_completion_note(task, justification)
 
     if action == "start":
         _require_task_executor(actor, task)

@@ -627,7 +627,7 @@ def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case
     assert task.source_url == reverse("management:risk-treatment", kwargs={"pk": risk.pk})
     # No plan action link: the risk treatment is the context of the action.
     transition_task(task=task, actor=owner, action="start")
-    transition_task(task=task, actor=owner, action="done")
+    transition_task(task=task, actor=owner, action="done", justification="Done and checked.")
     client.force_login(owner)
     page = client.get(reverse("management:risk-detail", args=[risk.pk])).content.decode()
     assert "Encrypt the backup copies" in page and reverse("management:task-detail", args=[task.pk]) in page
@@ -671,11 +671,14 @@ def test_mitigation_outcome_quotes_the_action_in_the_reader_language(grc_case, u
 
     owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
     transition_task(task=task, actor=assignee, action="start")
-    transition_task(task=task, actor=assignee, action="done")
+    transition_task(task=task, actor=assignee, action="done", justification="Done and checked.")
 
     notice = Notification.objects.get(recipient=owner, dedup_key__contains=":DONE:")
     with translation.override("pt-br"):
-        assert notice.display_message == f"Mitigação do risco {risk.code}: Replicate the database"
+        # The title quotes the action in the reader's language; the note follows as written.
+        assert notice.display_message == (
+            f"Mitigação do risco {risk.code}: Replicate the database: Done and checked."
+        )
 
 
 def test_mitigation_assignee_is_told_and_reads_the_treatment_without_its_documents(
@@ -716,7 +719,7 @@ def test_risk_owner_hears_when_a_mitigation_action_is_completed(grc_case, unit, 
 
     owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
     transition_task(task=task, actor=assignee, action="start")
-    transition_task(task=task, actor=assignee, action="done")
+    transition_task(task=task, actor=assignee, action="done", justification="Done and checked.")
     assert Notification.objects.filter(
         recipient=owner,
         dedup_key__startswith=f"governance:risk:{risk.pk}:action:{task.risk_treatment_action.pk}:DONE:",
@@ -725,7 +728,15 @@ def test_risk_owner_hears_when_a_mitigation_action_is_completed(grc_case, unit, 
 
 
 def test_mitigation_completion_needs_a_note_that_reaches_the_risk_owner(grc_case, unit, user_factory, client):
+    from django.contrib.messages import get_messages
+
     from work.services import transition_task
+
+    def refused(response):
+        return any(
+            "Describe what was done to finish this action." in str(message)
+            for message in get_messages(response.wsgi_request)
+        )
 
     owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
     transition_task(task=task, actor=assignee, action="start")
@@ -734,14 +745,25 @@ def test_mitigation_completion_needs_a_note_that_reaches_the_risk_owner(grc_case
     detail = client.get(reverse("management:task-detail", args=[task.pk])).text
     assert f'action="{finish}?' in detail and "Completion note" in detail
 
-    client.post(finish)
-    # The API holds to the same rule.
+    # Every way to finish the task meets the same rule: the page, the bulk action, the board, the API.
+    assert refused(client.post(finish))
+    assert refused(
+        client.post(reverse("management:task-bulk"), {"action": "complete", "ids": [str(task.pk)]})
+    )
+    board = client.post(
+        reverse("management:task-board-move", args=[task.pk]),
+        {"action": "done", "version": task.updated_at.isoformat()},
+    )
+    assert refused(board)
     assert client.post(f"/api/v1/tasks/{task.pk}/done/").status_code == 400
     task.refresh_from_db()
     assert task.status == "IN_PROGRESS"
 
     note = "Replicated to the second site; failover tested."
-    assert client.post(finish, {"justification": note}).status_code == 302
+    response = client.post(
+        f"/api/v1/tasks/{task.pk}/done/", {"justification": note}, content_type="application/json"
+    )
+    assert response.status_code == 200
     task.refresh_from_db()
     assert task.status == "DONE" and task.status_note == note
     notice = Notification.objects.get(
@@ -844,7 +866,7 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
         record_risk_snapshot(risk, owner, rationale="Risk mitigated.")
 
     plan_execution(task=pending_task)
-    transition_task(task=pending_task, actor=owner, action="done")
+    transition_task(task=pending_task, actor=owner, action="done", justification="Done and checked.")
     risk.status = "CLOSED"
     closure = record_risk_snapshot(
         risk,

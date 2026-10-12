@@ -37,7 +37,7 @@ from core.unit_scope import available_management_units, personal_task_tab
 from governance.models import PlanningScope
 from work.models import TaskStructure
 
-from .adapters import completion_note_required, require_completion_note
+from .adapters import completion_note_required
 from .flow_types import flow_types
 from .forms import (
     AttachmentForm,
@@ -1187,12 +1187,6 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
 def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     try:
-        require_completion_note(
-            task,
-            action=action,
-            target_status=request.POST.get("target_status"),
-            justification=request.POST.get("justification", ""),
-        )
         changed = transition_task(
             actor=request.user,
             task=task,
