@@ -1899,16 +1899,24 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
             "navigation_plan": plan,
             **(
                 {
-                    "description": gettext(
-                        "This opens a draft revision of the whole plan %(plan)s with a copy of all of its "
-                        "content. While it is open no other revision of the plan can be started: approve it, "
-                        "or discard it. Urgent starts authorized on it must be regularized by their dates."
+                    "description": (
+                        gettext(
+                            "This opens a draft revision of the whole plan %(plan)s with a copy of all of its "
+                            "content. While it is open no other revision of the plan can be started: approve "
+                            "it, or discard it. Urgent starts authorized on it must be regularized by their dates."
+                        )
+                        if draft.predecessor_id
+                        # Nothing approved to copy (PLAN-12): the copy claim would be false, the rest holds.
+                        else gettext(
+                            "This opens a draft of the plan %(plan)s. While it is open no other revision of the "
+                            "plan can be started: approve it, or discard it. Urgent starts authorized on it must "
+                            "be regularized by their dates."
+                        )
                     )
                     % {"plan": plan.code},
                     "submit_confirmation": gettext("Open a new revision of %(plan)s?") % {"plan": plan.code},
                 }
-                # A first draft copies nothing, so it needs neither the copy notice nor its confirmation.
-                if revision is None and draft.predecessor_id
+                if revision is None
                 else {}
             ),
         },

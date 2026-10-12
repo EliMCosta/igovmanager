@@ -427,3 +427,14 @@ def test_cycle_form_asks_for_the_appraisal_committee_when_the_cycle_is_created(p
     assert PlanningCycleForm().fields["appraisal_body"].required
     # Editing an older cycle does not force it: the plan submission says when it is missing.
     assert not PlanningCycleForm(instance=cycle).fields["appraisal_body"].required
+
+
+@pytest.mark.django_db
+def test_first_draft_asks_for_confirmation_without_claiming_a_copy(client, planning_case):
+    manager, *_, revision, _action = planning_case
+    plan = revision.plan
+    client.force_login(manager)
+    page = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).text
+    assert f'data-confirm="Open a new revision of {plan.code}?"' in page
+    assert "While it is open no other revision of the plan can be started" in page
+    assert "with a copy of all of its content" not in page

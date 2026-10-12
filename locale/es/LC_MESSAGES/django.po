@@ -56814,3 +56814,7 @@ msgstr "Acción registrada"
 msgctxt "audit action"
 msgid "Execution task created"
 msgstr "Tarea de ejecución creada"
+
+#, python-format
+msgid "This opens a draft of the plan %(plan)s. While it is open no other revision of the plan can be started: approve it, or discard it. Urgent starts authorized on it must be regularized by their dates."
+msgstr "Esto abre un borrador del plan %(plan)s. Mientras esté abierto, no se puede iniciar ninguna otra revisión del plan: apruébelo o descártelo. Los inicios urgentes autorizados en él deben regularizarse en sus fechas."
