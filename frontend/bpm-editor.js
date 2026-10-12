@@ -45,7 +45,7 @@ if (root) {
     const scale = Math.max(minimum, Math.min(1, Math.max(1, outer.width - 64) / Math.max(1, inner.width), Math.max(1, outer.height - 64) / Math.max(1, inner.height)));
     const width = outer.width / scale, height = outer.height / scale;
     const start = (low, size, view, center) => (view >= size ? low + (size - view) / 2
-      : center === undefined ? low - 32 / scale : Math.min(Math.max(center - view / 2, low - 32 / scale), low + size - view + 32 / scale));
+      : center == null ? low - 32 / scale : Math.min(Math.max(center - view / 2, low - 32 / scale), low + size - view + 32 / scale));
     canvas.viewbox({ x: start(inner.x, inner.width, width, focus && focus.x + focus.width / 2),
       y: start(inner.y, inner.height, height, focus && focus.y + focus.height / 2), width, height });
   };

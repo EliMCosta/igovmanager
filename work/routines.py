@@ -5,9 +5,10 @@ from calendar import monthrange
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -307,9 +308,10 @@ def generate_all(routine_id=None):
                     gettext_lazy("Generation failed. Review permissions and the processing log.")
                 )
             )
-            Routine.objects.filter(pk=pk).update(
-                last_error=render_text(recipe, str(exc)), last_error_i18n=recipe
-            )
+            # ``last_error`` is the worker's text, whoever triggers the run (the API exposes it).
+            with translation.override(settings.LANGUAGE_CODE):
+                text = render_text(recipe, str(exc))
+            Routine.objects.filter(pk=pk).update(last_error=text, last_error_i18n=recipe)
             result["failures"] += 1
     return result
 

@@ -148,7 +148,7 @@
     </div>
   </dl>
   <ul>
-    {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|person_label|default:"—" }} · {{ event|audit_action }}</li>{% endfor %}
+    {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|person_label|default:"—" }} · {{ event|audit_action }}{% if event.action == "WORKFLOW_BPM_REFERRAL_DECLINED" and event.metadata.reason %}: {{ event.metadata.reason }}{% endif %}</li>{% endfor %}
   </ul>
 </details>
 {% endblock %}

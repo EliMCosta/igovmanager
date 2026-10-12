@@ -76,6 +76,36 @@ def test_a_step_without_unit_warns_where_its_assignee_carries_out_tasks(manager,
     assert warning(user_factory(role=Role.CONTRACT_MANAGER)) == ""  # a global grant works everywhere
 
 
+def test_saving_a_template_warns_per_kept_step_and_not_for_a_deleted_one(client, manager, unit, user_factory):
+    client.force_login(user_factory(role=Role.ADMIN))
+    data = {
+        "flow_type": "contract-renewal",
+        "name": "Warned",
+        "safety_margin_days": "2",
+        "active": "on",
+        "steps-TOTAL_FORMS": "2",
+        "steps-INITIAL_FORMS": "0",
+        "steps-MIN_NUM_FORMS": "1",
+        "steps-MAX_NUM_FORMS": "1000",
+    }
+    for index, title in enumerate(["Legal opinion", "Dropped step"]):
+        data.update(
+            {
+                f"steps-{index}-position": str(index + 1),
+                f"steps-{index}-title": title,
+                f"steps-{index}-assignee": str(manager.pk),
+                f"steps-{index}-duration_days": "1",
+                f"steps-{index}-predecessors": "-",
+            }
+        )
+    data["steps-1-DELETE"] = "on"
+    response = client.post(reverse("management:flow-template-create"), data, follow=True)
+    warnings = [m.message for m in response.context["messages"] if m.level_tag == "warning"]
+    assert FlowTemplate.objects.filter(name="Warned").exists()
+    assert len(warnings) == 1 and warnings[0].startswith('Step "Legal opinion": ')
+    assert f"carries out tasks only in {unit}" in warnings[0] and "Dropped step" not in warnings[0]
+
+
 def test_the_start_refusal_names_who_can_change_the_template(manager, renewal, user_factory):
     admin = user_factory(role=Role.ADMIN)
     viewer = user_factory(role=Role.VIEWER, unit=renewal.unit)

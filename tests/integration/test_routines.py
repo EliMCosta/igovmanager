@@ -309,6 +309,12 @@ def test_a_generation_error_reads_in_the_reader_language_and_its_owner_generates
     page = client.get(url).text
     assert "Falha na geração. Revise as permissões e o registro de processamento." in page
     assert 'class="ui-alert ui-alert-danger' in page and 'value="generate"' in page
+    # A retry made in the owner's language still stores the worker's text (the API shows it).
+    with patch("work.routines.generate", side_effect=RuntimeError("crash")):
+        response = client.post(url, {"operation": "generate"}, follow=True)
+    routine.refresh_from_db()
+    assert routine.last_error == "Generation failed. Review permissions and the processing log."
+    assert "Falha na geração" in response.text
     response = client.post(url, {"operation": "generate"}, follow=True)
     routine.refresh_from_db()
     assert routine.last_error == "" and routine.occurrences.count() == 6

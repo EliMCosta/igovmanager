@@ -134,6 +134,24 @@ def standing_decline(row, events):
     return event
 
 
+def cycle_history(cycle, limit=20):
+    """The cycle's latest audit events, newest first, one line per step.
+
+    Saving the cycle for a workflow step audits it twice: a generic CREATE/UPDATE row and the named
+    ``WORKFLOW_`` event. The generic row of the same request, right before the named event, is the
+    same step and folds into it; an edit made on its own stays.
+    """
+    events = AuditEvent.objects.filter(object_id=str(cycle.pk)).select_related("actor").order_by("-id")
+    rows, named = [], None
+    for event in events[: 2 * limit]:
+        if event.action in {"CREATE", "UPDATE"} and named == (event.request_id,):
+            continue
+        if not event.action.startswith("M2M_"):
+            named = (event.request_id,) if event.action.startswith("WORKFLOW_") else None
+        rows.append(event)
+    return rows[:limit]
+
+
 def cycle_url(cycle):
     return reverse("management:bpm-cycle", args=[cycle.pk])
 
@@ -697,7 +715,7 @@ def detail(request, pk):
                 for kind, label in bpm.LABELS.items()
                 if kind not in {"improvement", "task", "project", "change"}
             },
-            "history": AuditEvent.objects.filter(object_id=str(cycle.pk)).order_by("-occurred_at")[:20],
+            "history": cycle_history(cycle),
         },
     )
 
