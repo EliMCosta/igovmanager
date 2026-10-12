@@ -9891,7 +9891,7 @@ msgid "Recorded by"
 msgstr "Grabado por"
 
 msgid "Treatment snapshot"
-msgstr "instantánea del tratamiento"
+msgstr "Instantánea del tratamiento enviado"
 
 msgid "Treatment hash"
 msgstr "Tratamiento hah"
@@ -56232,3 +56232,13 @@ msgstr "Cerrado el %(date)s por %(person)s"
 
 msgid "A referral is already awaiting external return"
 msgstr "Ya hay una remisión a la espera de retorno externo"
+
+#, python-brace-format
+msgid "Status: {value0} → {value1}"
+msgstr "Estado: {value0} → {value1}"
+
+#, python-brace-format
+msgid "Linked risk: {value0}"
+msgid_plural "Linked risks: {value0}"
+msgstr[0] "Riesgo vinculado: {value0}"
+msgstr[1] "Riesgos vinculados: {value0}"

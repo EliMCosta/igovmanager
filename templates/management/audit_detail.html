@@ -71,6 +71,7 @@
     </dd>
     {% endfor %}
   </dl>
+  {% if referral %}<p class="text-sm"><a href="{% scope_link %}{{ referral.url }}{% endscope_link %}">{{ referral.label }}</a></p>{% endif %}
 </section>
 {% endif %}
 {% endblock %}

@@ -690,6 +690,80 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
 
 
 @pytest.mark.django_db
+def test_report_names_people_and_labels_the_execution_and_risk_columns_alike(
+    tmp_path, catalog_factory, user_factory, unit, monkeypatch
+):
+    from tests.support.risk_governance import create_risk
+
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    executor.first_name, executor.last_name = "Ana", "Souza"
+    executor.save()
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    second_line.first_name, second_line.last_name = "Carla", "Lima"
+    second_line.save()
+    program = ComplianceProgram.objects.create(code="INST", name="Institutional")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Report",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate(),
+        actor=executor,
+        reviewer=second_line,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 1
+    assessment.justification = "Control not yet implemented"
+    assessment.save()
+    submit_assessment(assessment, executor)
+    approve_assessment(assessment, second_line)
+    finding = assessment.findings.get()
+    finding.owner = executor
+    finding.save()
+    ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
+    )
+    finding.risks.add(create_risk(unit, executor, code="ACE-RISK-02"))
+
+    def build(format):
+        report = ComplianceReport.objects.create(
+            program=program, campaign=campaign, format=format, requested_by=executor
+        )
+        with override_settings(MEDIA_ROOT=tmp_path):
+            return generate_report(report).file.read()
+
+    rows = list(csv.reader(io.StringIO(build(ReportFormat.CSV).decode("utf-8-sig")), delimiter=";"))
+    result = rows[1]
+    assert (result[11], result[12]) == ("Ana Souza", "Carla Lima")
+    # The same words as the PDF for who executed the control.
+    assert result[7] == "Local control"
+    finding_row = rows[rows.index(next(row for row in rows if row[:1] == ["Origin"])) + 1]
+    assert finding_row[7] == "Ana Souza" and finding_row[6] == "Linked risk: ACE-RISK-02"
+
+    rendered = {}
+
+    class CapturingHTML:
+        def __init__(self, *, string):
+            rendered["html"] = string
+
+        def write_pdf(self):
+            return b"%PDF-test"
+
+    monkeypatch.setattr(report_service, "HTML", CapturingHTML)
+    build(ReportFormat.PDF)
+    assert "<td>Local control</td>" in " ".join(rendered["html"].split()).replace("<td> ", "<td>").replace(
+        " </td>", "</td>"
+    )
+    assert "Carla Lima" in rendered["html"] and "Linked risk: ACE-RISK-02" in rendered["html"]
+
+
+@pytest.mark.django_db
 def test_report_exports_preserve_program_scope(client, user_factory, unit, other_unit):
     manager = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
     local = ComplianceProgram.objects.create(code="LOCAL-EXPORT", name="Local", unit=unit)

@@ -621,10 +621,10 @@ def snapshot_status(value, resource_type):
 @register.filter
 def audit_action(value):
     """Words for an audit event's action; given the event, its metadata adds an outcome."""
-    from governance.services.audit_presentation import action_label
+    from governance.services.audit_presentation import action_label, event_action_label
 
     if hasattr(value, "action"):
-        return action_label(value.action, value.metadata)
+        return event_action_label(value)
     return action_label(value)
 
 

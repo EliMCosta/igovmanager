@@ -127,6 +127,9 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Risk treatment referrals")
         ordering = ["-created_at"]
 
+    def __str__(self):
+        return f"{self.authority} · {self.reference}"
+
     def save(self, *args, **kwargs):
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)

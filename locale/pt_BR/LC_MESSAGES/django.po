@@ -8022,7 +8022,7 @@ msgid "Results of the previous plan"
 msgstr "Resultados do plano anterior"
 
 msgid "Risk of the plan"
-msgstr "Risco do plano"
+msgstr "Risco"
 
 msgid "General justification of alignment"
 msgstr "Justificativa geral do alinhamento"
@@ -9737,13 +9737,13 @@ msgid "Sent document name"
 msgstr "Nome do documento enviado"
 
 msgid "Sent sha256"
-msgstr "Enviado sha256"
+msgstr "SHA-256 do documento enviado"
 
 msgid "Recorded by"
 msgstr "Gravado por"
 
 msgid "Treatment snapshot"
-msgstr "Retirada do tratamento"
+msgstr "Retrato do tratamento enviado"
 
 msgid "Treatment hash"
 msgstr "Hash do tratamento"
@@ -55926,3 +55926,13 @@ msgstr "Encerrado em %(date)s por %(person)s"
 
 msgid "A referral is already awaiting external return"
 msgstr "Já existe um encaminhamento aguardando retorno externo"
+
+#, python-brace-format
+msgid "Status: {value0} → {value1}"
+msgstr "Situação: {value0} → {value1}"
+
+#, python-brace-format
+msgid "Linked risk: {value0}"
+msgid_plural "Linked risks: {value0}"
+msgstr[0] "Risco vinculado: {value0}"
+msgstr[1] "Riscos vinculados: {value0}"

@@ -71,13 +71,14 @@ from governance.models import (
     ImportStatus,
 )
 from governance.services.audit_presentation import (
-    action_label,
+    event_action_label,
     event_changes,
     metadata_rows,
     named_records,
     object_label,
     object_names,
     record_url,
+    referral_link,
 )
 from governance.services.imports import (
     TEMPLATE_EXAMPLE_ROW,
@@ -756,7 +757,8 @@ def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
         "management/audit_detail.html",
         {
             "event": event,
-            "action_label": action_label(event.action, event.metadata),
+            "action_label": event_action_label(event),
+            "referral": referral_link(event),
             "object_label": object_label(event.object_type),
             "object_name": object_names([event]).get((event.object_type, event.object_id), ""),
             "changes": event_changes(event),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import urlencode
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -11,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
-from django.utils.translation import gettext_lazy, pgettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 # Whole codes whose last word alone would mislead.
 ACTION_LABELS = {
@@ -174,6 +175,33 @@ def action_label(action: str, metadata=None) -> str:
     return words[:1].upper() + words[1:]
 
 
+def event_action_label(event) -> str:
+    """The event's action in words; a change of status names the states it moved between."""
+    if event.action.upper() == "UPDATE" and isinstance(event.before, dict) and isinstance(event.after, dict):
+        old, new = event.before.get("status"), event.after.get("status")
+        if old and new and old != new:
+            field = _field(object_model(event.object_type), "status")
+            return gettext("Status: {value0} → {value1}").format(
+                value0=_field_display(field, old), value1=_field_display(field, new)
+            )
+    return action_label(event.action, event.metadata)
+
+
+def referral_link(event) -> dict | None:
+    """The referral a treatment event of a risk is about: how it reads and where its own events are."""
+    from governance.models import RiskTreatmentReferral
+
+    pk = event.metadata.get("referral") if isinstance(event.metadata, dict) else None
+    try:
+        referral = RiskTreatmentReferral.objects.filter(pk=pk).first() if pk else None
+    except (ValueError, ValidationError):
+        return None
+    if referral is None:
+        return None
+    query = urlencode({"object": referral.pk, "type": referral._meta.label_lower})
+    return {"label": str(referral), "url": f"{reverse('management:audit-list')}?{query}"}
+
+
 def object_model(object_type: str):
     try:
         return apps.get_model(object_type)
@@ -209,6 +237,7 @@ RECORD_ROUTES = {
     "governance.contract": "management:contract-detail",
     "governance.governancerisk": "management:risk-detail",
     "governance.planningcycle": "management:planning-cycle-detail",
+    "governance.risktreatmentreferral": ("management:risk-treatment", "risk_id"),
     "governance.service": "management:service-detail",
     "governance.supplier": "management:supplier-detail",
     "work.project": "management:project-detail",
@@ -220,6 +249,8 @@ RECORD_ROUTES = {
 NAMED_RECORDS = {
     "governance.governancerisk": ("code", "title"),
     "governance.guidingdocument": ("code",),
+    # The protocol of a treatment sent for decision: its events, and the risk's event that sent it.
+    "governance.risktreatmentreferral": ("reference",),
     "compliance.complianceprogram": ("code", "name"),
     "compliance.assessmentcampaign": ("name",),
     "compliance.compliancefinding": ("reference", "title"),
@@ -252,6 +283,8 @@ def named_records(query: str) -> Q:
         ]
         if ids:
             condition |= Q(object_type=label, object_id__in=ids)
+            if label == "governance.risktreatmentreferral":
+                condition |= Q(object_type="governance.governancerisk", metadata__referral__in=ids)
             left -= len(ids)
     return condition
 

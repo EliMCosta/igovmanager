@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import prefetch_related_objects
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from weasyprint import HTML
 
 from compliance.models import (
@@ -23,7 +23,18 @@ from compliance.models import (
     ReportFormat,
     ReportStatus,
 )
+from core.forms import person_label
 from core.spreadsheets import safe_csv_writer
+
+
+def _risk_link(finding: ComplianceFinding) -> str:
+    """The finding's risk register state, naming the risks it is linked to."""
+    codes = [risk.code for risk in finding.risks.all()]
+    if not codes:
+        return finding.risk_link_label
+    return ngettext("Linked risk: {value0}", "Linked risks: {value0}", len(codes)).format(
+        value0=", ".join(codes)
+    )
 
 
 def build_report_snapshot(report: ComplianceReport) -> dict:
@@ -89,8 +100,8 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 "result_label": assessment.get_result_display(),
                 "maturity": assessment.actual_maturity,
                 "target_maturity": effective_control.target_maturity,
-                "executor": assessment.executor.get_username(),
-                "approver": assessment.approved_by.get_username() if assessment.approved_by else "",
+                "executor": person_label(assessment.executor),
+                "approver": person_label(assessment.approved_by) if assessment.approved_by else "",
                 "approved_at": assessment.approved_at.isoformat() if assessment.approved_at else "",
                 "justification": assessment.justification,
             }
@@ -143,8 +154,8 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "title": finding.display_title,
             "severity": finding.severity,
             "severity_label": finding.get_severity_display(),
-            "risk_link": finding.risk_link_label,
-            "owner": finding.owner.get_username() if finding.owner else "",
+            "risk_link": _risk_link(finding),
+            "owner": person_label(finding.owner) if finding.owner else "",
             "response_due_date": (finding.response_due_date.isoformat() if finding.response_due_date else ""),
             "remediation_due_date": (
                 finding.remediation_due_date.isoformat() if finding.remediation_due_date else ""
@@ -226,7 +237,7 @@ def _csv_content(snapshot: dict) -> bytes:
                 item["control"],
                 item["title"],
                 item["classification"],
-                gettext("Central inherited") if item["inherited"] else gettext("Own"),
+                gettext("Inherited central control") if item["inherited"] else gettext("Local control"),
                 item["result_label"],
                 item["maturity"],
                 item["target_maturity"],
@@ -411,7 +422,7 @@ def create_rta(a, actor):
         "period_end": a.due_date.isoformat(),
         "as_of": a.approved_at.date().isoformat(),
         "recipients": gettext("Assessor: {value0}; reviewer: {value1}").format(
-            value0=f"{a.executor}", value1=f"{a.approved_by}"
+            value0=person_label(a.executor), value1=person_label(a.approved_by)
         ),
         "version": 1,
         "consolidated_at": a.approved_at.isoformat(),

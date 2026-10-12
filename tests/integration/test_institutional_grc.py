@@ -565,6 +565,51 @@ def test_treatment_page_offers_no_send_form_while_the_same_treatment_awaits_its_
     assert "A referral is already awaiting external return" not in page
 
 
+def test_referral_reads_by_instance_and_protocol_and_is_found_in_the_trail(grc_case, client, user_factory):
+    from core.models import AuditEvent
+
+    owner, _, _, _, risk = grc_case
+    risk.external_decision_required = True
+    risk.save()
+    referral = risks.send_treatment(
+        risk, owner, authority="Governance committee", reference="P-77", expected_on=timezone.localdate()
+    )
+    assert str(referral) == "Governance committee · P-77"
+    sent = AuditEvent.objects.get(action="WORKFLOW_TREATMENT_SENT", object_id=str(risk.pk))
+    client.force_login(user_factory(role=Role.AUDITOR))
+
+    # The protocol finds the referral's own events and the risk's event that sent it.
+    found = client.get(reverse("management:audit-list"), {"q": "p-77"}).context["page"]
+    assert {event.object_id for event in found} >= {str(referral.pk), str(risk.pk)}
+    assert sent in found
+    # The risk's event names the referral and leads to the events of the referral.
+    detail = client.get(reverse("management:audit-detail", args=[sent.pk])).text
+    assert "Governance committee · P-77" in detail
+    assert f"object={referral.pk}" in detail.replace("&amp;", "&")
+    # The referral is part of the history opened from the risk.
+    risk_page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    assert f"object={referral.pk}" in risk_page.replace("&amp;", "&")
+
+
+def test_risk_status_change_is_named_by_its_states_in_the_trail(grc_case, client, user_factory):
+    from core.models import AuditEvent
+
+    *_, risk = grc_case
+    # An accepted risk is not treated, so the planning gate does not hold its status back.
+    risk.response = "ACCEPT"
+    risk.save()
+    risk.status = "MONITORING"
+    risk.save()
+    event = AuditEvent.objects.filter(
+        action="UPDATE", object_type="governance.governancerisk", object_id=str(risk.pk)
+    ).latest("occurred_at")
+    client.force_login(user_factory(role=Role.AUDITOR))
+
+    label = "Status: Open → In monitoring"
+    assert label in client.get(reverse("management:audit-list"), {"object": str(risk.pk)}).text
+    assert label in client.get(reverse("management:audit-detail", args=[event.pk])).text
+
+
 def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case, client):
     from work.services import transition_task
 

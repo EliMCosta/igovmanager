@@ -60,7 +60,7 @@
   },
   "compliance-reports": {
     "compliance/jobs.py#report_generate": "0f5e4c1132e250e750a2005da6755354ea6a060740aa370639366be46ec2f46e",
-    "compliance/services/reports.py": "79c6024ac6d1ae57c879b3766d0e4b43ffb0d852def6b12ec2aed41f01df0dad",
+    "compliance/services/reports.py": "b527a55d6a348da5eeccbe47e060196ff1f974c12b33a70c738b8e594ced28e4",
     "governance/jobs.py#grc_report_generate": "e53740851c938c75d048895899a19d600ac7b32097d14f30190321f5462485ec",
     "governance/jobs.py#grc_report_schedule": "1313c05402d9bc799a3811ed561edceef296d7494b02fc3f80ea4574357b8f3a",
     "governance/services/grc_reports.py": "9d59a0798669fded4f323a1ad84e079f73943aa6c0f7ad36120d5b32e35064cf",
