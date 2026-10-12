@@ -281,6 +281,30 @@ def next_flow_steps(task: Task) -> list[FlowRunStep]:
     ]
 
 
+def completed_flow_next(task: Task, user) -> dict | None:
+    """Once the flow of this closed step completed: what its record needs next, for a reader who sees it.
+
+    A flow type may say it (``next_action(subject, user)``: an action with pending items carrying urls);
+    otherwise the record itself is the next stop.
+    """
+    if task.source_type != SOURCE_TYPE or task.status not in TERMINAL_TASK_STATUSES:
+        return None
+    run = FlowRun.objects.filter(pk=task.source_object_id, state=FlowRunState.COMPLETED).first()
+    flow_type = run.flow if run else None
+    subject = flow_type.model.objects.filter(pk=run.subject_id).first() if flow_type else None
+    if subject is None or not flow_type.can_view(user=user, subject=subject):
+        return None
+    action = getattr(flow_type, "next_action", lambda *_args: None)(subject, user) or {}
+    item = next((item for item in action.get("pending", ()) if getattr(item, "url", None)), None)
+    if action.get("can_act") is False:
+        item = None  # someone else's step: name it, but link to the record rather than a refused form
+    return {
+        "subject": run.subject_label,
+        "action": item or action.get("action", ""),
+        "url": item.url if item else flow_type.url(subject),
+    }
+
+
 def require_flow_order(task: Task) -> None:
     """A flow step starts or finishes only after the steps it depends on are closed."""
     if pending := list(pending_flow_steps(task).values_list("title", flat=True)):
@@ -343,6 +367,15 @@ def _record(run, actor, action, **metadata):
     record_transition(run, actor, action, metadata=metadata)
 
 
+def template_administrators() -> list[str]:
+    """Who can change flow templates (Settings → Configurable flows), by name."""
+    from .permissions import eligible_users
+
+    # ponytail: the first five; a long list helps nobody pick whom to ask.
+    people = eligible_users(set(), capability=CapabilityCode.SETTINGS_FLOWS_MANAGE, action="update")[:5]
+    return [person_label(user) for user in people]
+
+
 def _require_executors(steps, unit_id) -> None:
     """A step assigned to someone who cannot carry it out would stall the flow without a message."""
     for step in steps:
@@ -352,12 +385,20 @@ def _require_executors(steps, unit_id) -> None:
         if not person.is_active or not has_action_capability(
             person, CapabilityCode.TASKS_MANAGE, "execute", unit_id=str(unit)
         ):
-            raise ValidationError(
+            # The starter rarely edits templates: name who can (R3-PROC-02).
+            names = ", ".join(template_administrators())
+            message = (
                 gettext(
                     'Step "{step}" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. '
-                    "Change the assignee in the flow template."
-                ).format(step=step.title, person=person_label(person))
+                    "Ask an administrator (Settings → Configurable flows): {names}."
+                )
+                if names
+                else gettext(
+                    'Step "{step}" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. '
+                    "Ask an administrator to change it in Settings → Configurable flows."
+                )
             )
+            raise ValidationError(message.format(step=step.title, person=person_label(person), names=names))
 
 
 @transaction.atomic
@@ -424,7 +465,8 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
                     value0=number,
                     value1=len(steps),
                     value2=template.name,
-                    value3=run.subject_label,
+                    # The sentence ends with its own period: "… Ltd." must not read "Ltd.." (FIN-10).
+                    value3=run.subject_label.rstrip("."),
                 ),
                 unit_id=str(step.unit_id or unit_id) if (step.unit_id or unit_id) else None,
                 assignee_id=step.assignee_id,

@@ -741,19 +741,65 @@ FLOW_TEMPLATES = {
     "contract-renewal": (
         "Standard contract renewal",
         (
-            ("ASSESS", "Assess the renewal need and supplier performance", 5),
-            ("PRICES", "Collect price research", 10),
-            ("LEGAL", "Obtain the legal opinion", 5),
-            ("SIGN", "Sign the addendum", 3),
+            (
+                "ASSESS",
+                "Assess the renewal need and supplier performance",
+                5,
+                "Check that the need remains, review the supplier's performance evaluations and open "
+                "obligations, and record whether renewing still serves the unit.",
+            ),
+            (
+                "PRICES",
+                "Collect price research",
+                10,
+                "Gather current prices for the same scope and compare them with the contract's, "
+                "showing that the renewal stays advantageous.",
+            ),
+            (
+                "LEGAL",
+                "Obtain the legal opinion",
+                5,
+                "Send the renewal file to the legal area, attach its opinion and settle any condition it "
+                "sets before signing.",
+            ),
+            (
+                "SIGN",
+                "Sign the addendum",
+                3,
+                "Collect the signatures, then add the addendum that extends the term on the contract page.",
+            ),
         ),
     ),
     "procurement": (
         "Standard procurement",
         (
-            ("STUDY", "Prepare the preliminary technical study", 10),
-            ("TERMS", "Approve the terms of reference", 5),
-            ("NOTICE", "Publish the notice and receive bids", 15),
-            ("AWARD", "Award and sign the contract", 10),
+            (
+                "STUDY",
+                "Prepare the preliminary technical study",
+                10,
+                "Describe the need, the alternatives considered and the chosen solution, with estimated "
+                "quantities and costs.",
+            ),
+            (
+                "TERMS",
+                "Approve the terms of reference",
+                5,
+                "Write the object, requirements, acceptance criteria and obligations, and have the "
+                "requesting area approve them.",
+            ),
+            (
+                "NOTICE",
+                "Publish the notice and receive bids",
+                15,
+                "Publish the notice through the procurement channel and collect the bids within the "
+                "announced period.",
+            ),
+            (
+                "AWARD",
+                "Award and sign the contract",
+                10,
+                "Judge the bids, award the winner and sign the contract, then register it in Contracts.",
+            ),
         ),
     ),
 }
@@ -779,10 +825,12 @@ def _seed_flows_and_pools(context: SyntheticContext) -> None:
                     title=title,
                     required_role=contract_manager,
                     duration_days=days,
+                    # Each step task says what to do (FIN-10), not "Step 1 of 4 of the flow…".
+                    description=description,
                 ),
                 "predecessors": "",
             }
-            for position, (code, title, days) in enumerate(steps, start=1)
+            for position, (code, title, days, description) in enumerate(steps, start=1)
         ]
         save_template(template, rows)
     # Unassigned work with a functional requirement can be claimed from the task pools.

@@ -1048,7 +1048,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from work.execution import mark_awaiting_project, planning_link_required, task_planning_context
 
-    from .flows import next_flow_steps, pending_flow_steps
+    from .flows import completed_flow_next, next_flow_steps, pending_flow_steps
     from .project_services import pending_dependencies
 
     checklist_items = list(task.checklist.all())
@@ -1100,6 +1100,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "completion_note_required": completion_note_required(task),
         "flow_prerequisites": flow_prerequisites,
         "flow_next_steps": flow_next_steps,
+        "flow_completed_next": None if flow_next_steps else completed_flow_next(task, request.user),
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
         "transitions": transition_options(request.user, task),

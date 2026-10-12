@@ -57160,3 +57160,29 @@ msgstr "Elegir otra ruta"
 
 msgid "Fulfilled by you:"
 msgstr "Atendida por usted:"
+
+#, python-brace-format
+msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Ask an administrator (Settings → Configurable flows): {names}."
+msgstr "El paso \"{step}\" está asignado a {person}, que está inactivo o no puede ejecutar tareas en esta dependencia. Pida a un administrador (Configuración → Flujos configurables): {names}."
+
+#, python-brace-format
+msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Ask an administrator to change it in Settings → Configurable flows."
+msgstr "El paso \"{step}\" está asignado a {person}, que está inactivo o no puede ejecutar tareas en esta dependencia. Pida a un administrador que lo cambie en Configuración → Flujos configurables."
+
+#, python-brace-format
+msgid "Step \"{step}\": {person} carries out tasks only in {units}; flows for records of other units will be refused at start."
+msgstr "Paso \"{step}\": {person} solo ejecuta tareas en {units}; los flujos de registros de otras dependencias se rechazarán al iniciar."
+
+#, python-brace-format
+msgid "Step \"{step}\": {person} cannot carry out tasks in any unit; the flow will be refused at start."
+msgstr "Paso \"{step}\": {person} no puede ejecutar tareas en ninguna dependencia; el flujo se rechazará al iniciar."
+
+msgid "Flow completed."
+msgstr "Flujo completado."
+
+#, python-format
+msgid "Next for %(subject)s:"
+msgstr "Siguiente paso en %(subject)s:"
+
+msgid "Open the record"
+msgstr "Abrir el registro"

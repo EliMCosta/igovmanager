@@ -10,6 +10,7 @@ from core.permissions import (
     action_capability_candidates,
     authorized_queryset,
     has_action_capability,
+    is_configuration_capability,
     read_capability_snapshot,
     unit_tree,
 )
@@ -364,9 +365,11 @@ def eligible_users(
             }
         assignments = assignments.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
     if capability is not None:
-        assignments = assignments.filter(
-            role__capabilities__code__in=action_capability_candidates(capability, action)
-        ).exclude(role_id=Role.ADMIN)
+        candidates = action_capability_candidates(capability, action)
+        assignments = assignments.filter(role__capabilities__code__in=candidates)
+        # As in has_action_capability: the administrator role grants configuration, never business work.
+        if not all(is_configuration_capability(code) for code in candidates):
+            assignments = assignments.exclude(role_id=Role.ADMIN)
     include = [pk for pk in include if pk]
     users = get_user_model().objects.filter(
         Q(is_active=True, pk__in=Subquery(assignments.values("user_id"))) | Q(pk__in=include)

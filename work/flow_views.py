@@ -171,6 +171,9 @@ def flow_template_edit(request, pk=None):
             form.add_error(None, " ".join(exc.messages))
         else:
             messages.success(request, _("Flow template saved."))
+            for step_form in formset.forms:
+                if getattr(step_form, "warning", "") and step_form not in formset.deleted_forms:
+                    messages.warning(request, step_form.warning)
             if replaced:
                 messages.info(
                     request,

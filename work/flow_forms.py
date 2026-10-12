@@ -101,6 +101,24 @@ class FlowStepForm(StyledModelForm):
                     person=person_label(assignee), unit=unit
                 ),
             )
+        elif assignee and not unit:
+            # Not blocking: the record's unit is known only at start, but where they can work is known now.
+            from core.models import OrganizationUnit
+            from core.permissions import CapabilityGrants
+
+            units = CapabilityGrants(assignee).units(CapabilityCode.TASKS_MANAGE, "execute")
+            if units is not None:
+                names = ", ".join(map(str, OrganizationUnit.objects.filter(pk__in=units).order_by("code")))
+                self.warning = (
+                    gettext(
+                        'Step "{step}": {person} carries out tasks only in {units}; flows for records of '
+                        "other units will be refused at start."
+                    )
+                    if names
+                    else gettext(
+                        'Step "{step}": {person} cannot carry out tasks in any unit; the flow will be refused at start.'
+                    )
+                ).format(step=cleaned.get("title", ""), person=person_label(assignee), units=names)
         return cleaned
 
     def validate_unique(self):

@@ -56855,3 +56855,29 @@ msgstr "Escolher outra rota"
 
 msgid "Fulfilled by you:"
 msgstr "Atendido por você:"
+
+#, python-brace-format
+msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Ask an administrator (Settings → Configurable flows): {names}."
+msgstr "A etapa \"{step}\" está atribuída a {person}, que está inativo ou não pode executar tarefas nesta unidade. Peça a um administrador (Configurações → Fluxos configuráveis): {names}."
+
+#, python-brace-format
+msgid "Step \"{step}\" is assigned to {person}, who is inactive or cannot carry out tasks in this unit. Ask an administrator to change it in Settings → Configurable flows."
+msgstr "A etapa \"{step}\" está atribuída a {person}, que está inativo ou não pode executar tarefas nesta unidade. Peça a um administrador que a altere em Configurações → Fluxos configuráveis."
+
+#, python-brace-format
+msgid "Step \"{step}\": {person} carries out tasks only in {units}; flows for records of other units will be refused at start."
+msgstr "Etapa \"{step}\": {person} só executa tarefas em {units}; fluxos de registros de outras unidades serão recusados ao iniciar."
+
+#, python-brace-format
+msgid "Step \"{step}\": {person} cannot carry out tasks in any unit; the flow will be refused at start."
+msgstr "Etapa \"{step}\": {person} não pode executar tarefas em nenhuma unidade; o fluxo será recusado ao iniciar."
+
+msgid "Flow completed."
+msgstr "Fluxo concluído."
+
+#, python-format
+msgid "Next for %(subject)s:"
+msgstr "Próximo passo em %(subject)s:"
+
+msgid "Open the record"
+msgstr "Abrir o registro"

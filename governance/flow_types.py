@@ -127,6 +127,12 @@ class ContractRenewalFlow:
         Contract.recalculate then starts the next cycle; clearing the date here reopened the start alert.
         """
 
+    def next_action(self, subject, user):
+        """After the flow, the contract's own next action (the addendum that extends the term)."""
+        from governance.services.contracts import contract_next_action
+
+        return contract_next_action(subject, user)
+
     def _clear_renewal_start(self, run):
         # Only clear the date this run set; an earlier manual date stays.
         contract = self.model.objects.filter(pk=run.subject_id, renewal_started_at=run.started_on).first()
