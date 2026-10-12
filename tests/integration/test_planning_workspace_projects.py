@@ -660,3 +660,71 @@ def test_reader_of_action_execution_is_told_who_links_and_how_to_ask(client, pla
 
     assert person_label(manager) in response.context["link_contacts"]
     assert "The cycle coordination links projects" in response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start(
+    client, planning_case, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone, translation
+
+    from core.models import Notification, NotificationSeverity
+    from governance.models import PlanningAction
+    from governance.services.planning import create_plan_revision
+    from governance.services.planning_value import traceability
+
+    manager, approver, _, _, need, revision, action = planning_case
+    today = timezone.localdate()
+    PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=3))
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-LATER"))
+    project_manager = user_factory(superuser=True)
+    project_manager.set_unusable_password()  # an SSO account: no local MFA enrollment
+    project_manager.save(update_fields=["password"])
+    _grant_work_management(project_manager)
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="WAITS",
+        title=action.title,
+        description=action.description,
+        manager=project_manager,
+        planned_start=today,
+        planned_end=action.planned_end,
+    )
+    link_project(actor=manager, action=action, project=project)
+
+    client.force_login(project_manager)
+    page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
+    assert f"Request an earlier start of {action.code}" in page
+    client.post(
+        reverse("management:project-request-earlier-start", args=[project.pk, action.pk]),
+        {"reason": "The supplier is ready.", "return_to": "detail"},
+    )
+    request = Notification.objects.get(recipient=manager, about=f"governance.planningaction:{action.pk}")
+    assert request.severity == NotificationSeverity.ACTION
+    assert "The supplier is ready." in request.message
+
+    # The coordination brings the start forward through a revision of the plan.
+    draft = create_plan_revision(revision.plan, manager)
+    moved = PlanningAction.objects.get(plan_revision=draft, predecessor_action=action)
+    PlanningAction.objects.filter(pk=moved.pk).update(planned_start=today)
+    # The demand shows the action once, with its open draft beside the version in force.
+    (row,) = traceability(manager, need.inventory_item)
+    assert (row["action"], row["draft"], row["history"]) == (action, moved, [])
+    submit_plan_revision(draft, manager, approver)
+    _approve_plan(draft, approver, **_decision("ATA-EARLIER"))
+
+    notice = Notification.objects.get(
+        recipient=project_manager, dedup_key__startswith="planning-action-window:"
+    )
+    assert notice.severity == NotificationSeverity.INFO
+    with translation.override("en"):
+        assert notice.display_title.endswith(f"— you can start {project.code}")
+    request.refresh_from_db()
+    assert request.read_at is not None
+    (row,) = traceability(manager, need.inventory_item)
+    assert (row["action"], row["draft"], row["history"]) == (moved, None, [action])

@@ -4,6 +4,10 @@
         <ul>
           {% for issue in portfolio_issues %}<li>{{ issue }}</li>{% endfor %}{% for issue in planning_issues %}<li>{{ issue }}{% if issue.url %} {% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% translate "Fix" %}</a>{% endmodule_link %}{% endif %}</li>{% endfor %}
         </ul>
+        {% for action in earlier_start_actions %}{% module_link "management:project-request-earlier-start" hide %}<details class="workflow-action">
+          <summary class="ui-button ui-button-small ui-button-secondary">{% blocktranslate with action=action.code %}Request an earlier start of {{ action }}{% endblocktranslate %}</summary>
+          <form method="post" action="{% scope_link %}{% url 'management:project-request-earlier-start' project.pk action.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}<label class="ui-label" for="earlier-start-{{ action.pk }}">{% translate "Reason (optional)" %}</label><textarea class="ui-input" id="earlier-start-{{ action.pk }}" name="reason" rows="3" maxlength="500"></textarea><button class="ui-button ui-button-small ui-button-primary">{% blocktranslate with person=action.plan_revision.plan.cycle.owner|person_label %}Send to {{ person }}{% endblocktranslate %}</button></form>
+        </details>{% endmodule_link %}{% endfor %}
       </div>
       {% endif %}
       {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'activate' %}{% endscope_link %}">

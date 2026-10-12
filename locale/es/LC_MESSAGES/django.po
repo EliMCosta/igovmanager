@@ -56910,3 +56910,47 @@ msgstr "Obligatorio para enviar el plan: derive el objetivo de al menos un objet
 
 msgid "Required to submit the plan: commit at least one indicator to the objective (New indicator in Strategy, once saved)."
 msgstr "Obligatorio para enviar el plan: comprometa al menos un indicador con el objetivo (Nuevo indicador en Estrategia, después de guardar)."
+
+#, python-brace-format
+msgid "Earlier start requested: {action} for {project}"
+msgstr "Adelanto de inicio solicitado: {action} para {project}"
+
+#, python-brace-format
+msgid "{person} asks to bring the planned start ({start}) forward. {reason}"
+msgstr "{person} pide adelantar el inicio planificado ({start}). {reason}"
+
+msgid "This project does not wait for that action's start."
+msgstr "Este proyecto no espera el inicio de esa acción."
+
+#, python-format
+msgid "Earlier start requested from %(person)s."
+msgstr "Adelanto del inicio solicitado a %(person)s."
+
+#, python-format
+msgid "Request an earlier start of %(action)s"
+msgstr "Solicitar el adelanto del inicio de %(action)s"
+
+msgid "Reason (optional)"
+msgstr "Motivo (opcional)"
+
+#, python-format
+msgid "Send to %(person)s"
+msgstr "Enviar a %(person)s"
+
+#, python-brace-format
+msgid "{action} now runs from {start} to {end} — you can start {project}"
+msgstr "{action} ahora va de {start} a {end} — ya puede iniciar {project}"
+
+#, python-brace-format
+msgid "{action} now runs from {start} to {end}"
+msgstr "{action} ahora va de {start} a {end}"
+
+#, python-brace-format
+msgid "Revision {revision} of {plan} changed the window of the action {project} executes."
+msgstr "La revisión {revision} de {plan} cambió el período de la acción que ejecuta {project}."
+
+#, python-format
+msgid "%(count)s earlier revision"
+msgid_plural "%(count)s earlier revisions"
+msgstr[0] "%(count)s revisión anterior"
+msgstr[1] "%(count)s revisiones anteriores"

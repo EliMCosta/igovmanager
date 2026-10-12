@@ -76,6 +76,8 @@
   <p>{{ row.goal|default:"—" }} → <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.action }}</a>
   </p>
   <p>{{ row.action.plan_revision.plan }} · {% translate "Revision" %} {{ row.action.plan_revision.revision }} · {{ row.action.plan_revision.get_state_display }} · {% translate "Executing unit" %}: {{ row.action.execution_unit|default:'—' }}</p>
+  {% if row.draft %}<p>{% translate "Open draft revision" %}: {% translate "Revision" %} {{ row.draft.plan_revision.revision }} · {{ row.draft.plan_revision.get_state_display }}</p>{% endif %}
+  {% if row.history %}<details><summary>{% blocktranslate count count=row.history|length %}{{ count }} earlier revision{% plural %}{{ count }} earlier revisions{% endblocktranslate %}</summary><ul>{% for item in row.history %}<li>{% translate "Revision" %} {{ item.plan_revision.revision }} · {{ item.plan_revision.get_state_display }}</li>{% endfor %}</ul></details>{% endif %}
   <p>{% translate "Official action progress" %}: {% if row.official %}{{ row.official.progress_percent }}% · {{ row.official.get_status_display }}{% else %}{% translate "Awaiting approved monitoring" %}{% endif %}
   </p>
   {% for project in row.projects %}

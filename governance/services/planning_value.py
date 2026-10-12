@@ -886,12 +886,27 @@ def traceability(actor, demand):
     def shown(item, restricted):
         return item if item and (restricted or item.visibility != "RESTRICTED") else None
 
+    # One row per action of a plan (R3-PLAN-07): its version in force, else its open draft; the
+    # superseded and discarded copies go to the row's history.
+    lineages = {}
     for action in actions:
+        lineages.setdefault((action.plan_revision.plan_id, action.code), []).append(action)
+    open_states = {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+    for copies in lineages.values():
+        copies.sort(key=lambda item: item.plan_revision.revision)
+        current = next(
+            (item for item in copies if item.plan_revision_id == item.plan_revision.plan.current_revision_id),
+            None,
+        )
+        draft = next((item for item in copies if item.plan_revision.state in open_states), None)
+        action = current or draft or copies[-1]
         links = projects.filter(planning_action_links__action=action).distinct()
         updates = action.progress_updates.filter(period__state="APPROVED").order_by("-period__period_end")
         restricted = planning_access.can_view_cycle(actor, action.plan_revision.plan.cycle, restricted=True)
         rows.append(
             {
+                "draft": draft if draft is not action else None,
+                "history": [item for item in copies if item not in {action, draft}],
                 "action": action,
                 "goal": shown(action.goal, restricted),
                 "operational_objective": shown(action.operational_objective, restricted),

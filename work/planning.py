@@ -174,6 +174,61 @@ def supported_key_results(project, user):
     return list(rows.values())
 
 
+def earlier_start_actions(project, user):
+    """In-force actions linked to a planned project that only wait for their planned start (R3-PLAN-06).
+
+    Whoever may start the project can ask the cycle coordination to bring such a start forward.
+    """
+    from django.utils import timezone
+
+    from governance.services.pdca import action_authorized
+    from work.models import ProjectStatus
+    from work.permissions import can_manage_project
+
+    if project.status != ProjectStatus.PLANNED or not can_manage_project(user, project, action="execute"):
+        return []
+    today = timezone.localdate()
+    return [
+        link.action
+        for link in _current_action_links(project).select_related("action__plan_revision__plan__cycle__owner")
+        if today < link.action.planned_start
+        and action_authorized(link.action, on_date=link.action.planned_start)
+    ]
+
+
+def request_earlier_start(*, actor, project, action, reason=""):
+    """Ask the cycle coordination to bring forward the start of an action a project waits for."""
+    from django.utils.text import format_lazy
+
+    from core.forms import person_label
+    from core.localization import localized_date
+    from core.review import notify
+    from governance.services.planning_workspace import cycle_url
+
+    if action not in earlier_start_actions(project, actor):
+        raise PermissionDenied(gettext("This project does not wait for that action's start."))
+    cycle = action.plan_revision.plan.cycle
+    reason = reason.strip()[:500]
+    notify(
+        cycle.owner,
+        key=f"planning-earlier-start:{action.pk}:{project.pk}",
+        title=format_lazy(
+            gettext_lazy("Earlier start requested: {action} for {project}"),
+            action=action.code,
+            project=project.code,
+        ),
+        message=format_lazy(
+            gettext_lazy("{person} asks to bring the planned start ({start}) forward. {reason}"),
+            person=person_label(actor),
+            start=localized_date(action.planned_start),
+            reason=reason,
+        ),
+        link=cycle_url(cycle, "plan", revision=action.plan_revision, section="actions"),
+        actor=actor,
+        about=action,
+    )
+
+
 def _current_action_links(project):
     """Links to actions of each plan's current revision; draft copies do not commit the project."""
     return project.planning_action_links.filter(

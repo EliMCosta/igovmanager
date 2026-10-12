@@ -1147,6 +1147,12 @@ urlpatterns = [
         item="projects",
     ),
     nav_path(
+        "portfolio/projects/<uuid:pk>/earlier-start/<uuid:action_pk>/",
+        work_views.project_request_earlier_start,
+        name="project-request-earlier-start",
+        item="projects",
+    ),
+    nav_path(
         "portfolio/projects/<uuid:pk>/team/add/",
         work_views.project_member_add,
         name="project-member-add",

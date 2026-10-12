@@ -3882,6 +3882,53 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     return revision
 
 
+def _announce_action_windows(revision: ICTPlanRevision) -> None:
+    """The managers of projects linked to an action whose window this approval moved hear it (R3-PLAN-06)."""
+    from work.models import PlanningActionProjectLink, ProjectStatus
+
+    today = timezone.localdate()
+    for action in revision.planningactions.filter(predecessor_action__isnull=False).select_related(
+        "predecessor_action"
+    ):
+        before = action.predecessor_action
+        if (before.planned_start, before.planned_end) == (action.planned_start, action.planned_end):
+            continue
+        # A request to bring the start forward is answered by the approved window.
+        settle_requests(request_subject(before))
+        projects = {
+            link.project
+            for link in PlanningActionProjectLink.objects.filter(action__in=[action, before]).select_related(
+                "project__manager"
+            )
+        }
+        for project in projects:
+            startable = project.status == ProjectStatus.PLANNED and (
+                action.planned_start <= today <= action.planned_end
+            )
+            notify(
+                project.manager,
+                key=f"planning-action-window:{action.pk}:{project.pk}",
+                title=format_lazy(
+                    gettext_lazy("{action} now runs from {start} to {end} — you can start {project}")
+                    if startable
+                    else gettext_lazy("{action} now runs from {start} to {end}"),
+                    action=action.code,
+                    start=localized_date(action.planned_start),
+                    end=localized_date(action.planned_end),
+                    project=project.code,
+                ),
+                message=format_lazy(
+                    gettext_lazy(
+                        "Revision {revision} of {plan} changed the window of the action {project} executes."
+                    ),
+                    revision=revision.revision,
+                    plan=revision.plan.code,
+                    project=project.code,
+                ),
+                link=reverse("management:project-detail", args=[project.pk]),
+            )
+
+
 @transaction.atomic
 def decide_plan_revision(
     revision: ICTPlanRevision,
@@ -4026,6 +4073,7 @@ def decide_plan_revision(
         _queue_plan_artifacts(revision)
         create_monitoring_periods(revision)
         mark_plan_demands(revision)
+        _announce_action_windows(revision)
         _retarget_dependent_tactical(revision, actor)
         from governance.services.risk_planning import settle_coverage_requests
 

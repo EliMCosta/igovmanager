@@ -445,7 +445,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     detailed = can_view_project_detail(request.user, project)
     from governance.services import bpm
 
-    from .planning import linked_actions, supported_key_results
+    from .planning import earlier_start_actions, linked_actions, supported_key_results
     from .project_queries import project_scope_rows, workspace_data
 
     scope_rows = (
@@ -458,6 +458,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "portfolio_rows": portfolio_rows(project, request.user) if detailed else [],
         "portfolio_issues": portfolio_issues(project, request.user) if detailed else [],
         "planning_issues": planning_issues(project, request.user) if detailed else [],
+        "earlier_start_actions": earlier_start_actions(project, request.user) if detailed else [],
         # The overview offers the start where its conditions are listed, as the settings page does.
         "show_activation": detailed
         and project.status in {ProjectStatus.PLANNED, ProjectStatus.PAUSED}
@@ -481,6 +482,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST" and not can_manage:
         raise PermissionDenied
     from .forms import ProjectTaskWorkflowForm
+    from .planning import earlier_start_actions
 
     workflow_post = request.method == "POST" and request.POST.get("settings_section") == "task_workflow"
     workflow_form = ProjectTaskWorkflowForm(
@@ -534,6 +536,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
             "portfolio_rows": portfolio_rows(project, request.user),
             "portfolio_issues": portfolio_issues(project, request.user),
             "planning_issues": planning_issues(project, request.user),
+            "earlier_start_actions": earlier_start_actions(project, request.user),
             "close_issues": project_close_issues(project) if project.status == ProjectStatus.ACTIVE else [],
             "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{project.code}"),
             "eyebrow": gettext("Project"),
@@ -541,6 +544,32 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         },
         status=response_status,
     )
+
+
+@login_required
+@require_POST
+def project_request_earlier_start(request: HttpRequest, pk, action_pk) -> HttpResponse:
+    from core.forms import person_label
+
+    from .planning import earlier_start_actions, request_earlier_start
+
+    project = get_object_or_404(Project, pk=pk)
+    action = next(
+        (item for item in earlier_start_actions(project, request.user) if item.pk == action_pk), None
+    )
+    if action is None:
+        raise PermissionDenied
+    request_earlier_start(
+        actor=request.user, project=project, action=action, reason=request.POST.get("reason", "")
+    )
+    messages.success(
+        request,
+        gettext("Earlier start requested from %(person)s.")
+        % {"person": person_label(action.plan_revision.plan.cycle.owner)},
+    )
+    if request.POST.get("return_to") == "detail":
+        return redirect("management:project-detail", pk=project.pk)
+    return redirect("management:project-edit", pk=project.pk)
 
 
 @login_required
