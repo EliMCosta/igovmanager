@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4  # runtime-only uses; never in parametrize (breaks xdist collection)
@@ -7,7 +8,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import translation
 
-from governance.acquisition_models import AcquisitionConsumption, AcquisitionItem
+from core.models import Role, RoleAssignment
+from governance.acquisition_models import AcquisitionAcceptance, AcquisitionConsumption, AcquisitionItem
 from governance.models import ContractInstrument
 from governance.services import acquisition_execution as service
 from governance.services import acquisitions as catalog_service
@@ -36,6 +38,21 @@ def item(actor, catalog, contract):
             "reference_date": DAY,
         },
     )
+
+
+@pytest.fixture
+def reviewer(user_factory, unit):
+    return user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit, username="rita.reviewer")
+
+
+@pytest.fixture
+def manager(user_factory, unit):
+    return user_factory(role=Role.CONTRACT_MANAGER, unit=unit, username="marco.manager")
+
+
+@pytest.fixture
+def governance_manager(user_factory, unit):
+    return user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="gina.governance")
 
 
 @pytest.fixture
@@ -522,28 +539,31 @@ def test_contract_items_keep_planned_qualification(actor, item):
     assert "currency" in missing_currency.value.message_dict
 
 
-def test_definitive_acceptance_of_provisional_receipts(actor, item, instrument, client):
+def test_definitive_acceptance_of_provisional_receipts(actor, manager, item, instrument, client):
     from core.models import AccessRole, Capability
 
     formalize(actor, item, instrument)
     first = receipt(actor, item)
     assert Decimal(service.summary(item)["pending_acceptance"]) == 2
     values = command(evidence="Acceptance term 1")
-    acceptance = service.accept(actor, item, first, values)
-    assert service.accept(actor, item, first, values) == acceptance
+    acceptance = service.accept(manager, item, first, values)
+    assert service.accept(manager, item, first, values) == acceptance
     with translation.override("en"), pytest.raises(ValidationError, match="already accepted"):
-        service.accept(actor, item, first, command(evidence="Again"))
+        service.accept(manager, item, first, command(evidence="Again"))
     scope = AcquisitionItem.objects.all()
     assert list(service.portfolio(scope, "accepted")) == [item]
     assert not service.portfolio(scope, "supplied").exists()
-    second = service.consume(actor, item, command(quantity=Decimal("8"), evidence="Receipt 2", accept=True))
+    with translation.override("en"), pytest.raises(ValidationError, match="separately"):
+        receipt(actor, item, accept=True)
+    second = service.consume(actor, item, command(quantity=Decimal("8"), evidence="Receipt 2"))
+    service.accept(manager, item, second, command(evidence="Acceptance term 2"))
     assert second.acceptance.effective_on == DAY
     assert list(service.portfolio(scope, "supplied")) == [item]
     service.reverse(actor, item, first, command())
     assert Decimal(service.summary(item)["accepted_quantity"]) == 8
     with translation.override("en"), pytest.raises(ValidationError, match="standing receipt"):
-        service.accept(actor, item, first.reversal, command(evidence="Reversal"))
-    client.force_login(actor)
+        service.accept(manager, item, first.reversal, command(evidence="Reversal"))
+    client.force_login(manager)
     detail = reverse("management:acquisition-item-detail", args=[item.pk])
     assert client.get(detail + "?history=acceptances").status_code == 200
     third = receipt(actor, item)
@@ -553,8 +573,112 @@ def test_definitive_acceptance_of_provisional_receipts(actor, item, instrument, 
         content_type="application/json",
     )
     assert result.status_code == 201, result.content
-    AccessRole.objects.get(code="ACQUISITION_TEST").capabilities.remove(
+    AccessRole.objects.get(code="CONTRACT_MANAGER").capabilities.remove(
         Capability.objects.get(code="management.acquisition-consumption.approve")
     )
     with pytest.raises(PermissionDenied):
-        receipt(actor, item, accept=True)
+        service.accept(manager, item, third, command(evidence="Term 4"))
+
+
+def test_contract_manager_formalizes_terms_and_operates(manager, item, instrument):
+    formalize(manager, item, instrument)
+    service.operate(manager, item, command(status="SUSPENDED", effective_on=date(2026, 1, 11)))
+    assert service.state_at(item, date(2026, 1, 11)) == "SUSPENDED"
+
+
+def test_reviewer_receives_and_manager_accepts_and_reverses(reviewer, manager, item, instrument):
+    formalize(manager, item, instrument)
+    entry = receipt(reviewer, item)
+    assert entry.created_by == reviewer
+    acceptance = service.accept(manager, item, entry, command(evidence="Acceptance term"))
+    assert acceptance.created_by == manager
+    assert Decimal(service.summary(item)["accepted_quantity"]) == 2
+    service.reverse(manager, item, entry, command())
+    assert Decimal(service.summary(item)["accepted_quantity"]) == 0
+
+
+def test_reviewer_is_limited_to_the_provisional_receipt(reviewer, actor, item, instrument):
+    formalize(actor, item, instrument)
+    entry = receipt(reviewer, item)
+    bounds = {"unit": "unit", "minimum_state": "NONE", "maximum_state": "NONE", "amount_state": "NONE"}
+    refused = (
+        lambda: service.supply_terms(reviewer, item, command(instrument=instrument, **bounds)),
+        lambda: service.contract_ceiling(reviewer, item, command(instrument=instrument, amount_state="NONE")),
+        lambda: service.operate(reviewer, item, command(status="SUSPENDED")),
+        lambda: service.reverse(reviewer, item, entry, command()),
+        lambda: service.accept(reviewer, item, entry, command(evidence="Acceptance term")),
+    )
+    for attempt in refused:
+        with pytest.raises(PermissionDenied):
+            attempt()
+    assert item.consumptions.count() == 1 and not item.supply_terms.filter(created_by=reviewer).exists()
+
+
+def test_neither_the_contract_manager_nor_the_governance_manager_receives(
+    manager, governance_manager, item, instrument
+):
+    formalize(manager, item, instrument)
+    for user in (manager, governance_manager):
+        # The governance manager has no contract scope, so the item is not even in its scope.
+        with pytest.raises((PermissionDenied, AcquisitionItem.DoesNotExist)):
+            receipt(user, item)
+    assert not AcquisitionConsumption.objects.exists()
+
+
+def test_the_person_who_recorded_a_receipt_cannot_accept_it(actor, item, instrument):
+    formalize(actor, item, instrument)
+    entry = receipt(actor, item)
+    with translation.override("en"), pytest.raises(ValidationError, match="Someone other than"):
+        service.accept(actor, item, entry, command(evidence="Acceptance term"))
+    assert not AcquisitionAcceptance.objects.exists()
+
+
+def test_item_page_names_who_can_act(client, actor, manager, user_factory, unit, item):
+    RoleAssignment.objects.filter(user=actor).delete()
+    client.force_login(manager)
+    url = reverse("management:acquisition-item-detail", args=[item.pk])
+
+    def names(label):
+        return re.search(rf"{label}: ([^<]*)<", client.get(url).content.decode()).group(1).strip()
+
+    assert names("Provisional receipt") == "No one yet"
+    user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit, username="rita.reviewer")
+    assert names("Provisional receipt") == "rita.reviewer"
+    assert names("Supply conditions") == names("Definitive acceptance") == "marco.manager"
+
+
+def test_each_role_sees_its_own_commands_on_the_item_page(client, actor, reviewer, manager, item, instrument):
+    formalize(manager, item, instrument)
+    theirs, own = receipt(reviewer, item), receipt(actor, item)
+    detail = reverse("management:acquisition-item-detail", args=[item.pk])
+
+    def command_url(operation):
+        return reverse("management:acquisition-execution-command", args=[item.pk, operation])
+
+    client.force_login(reviewer)
+    page = client.get(f"{reverse('management:acquisition-items')}?contract={item.contract_id}")
+    assert page.status_code == 200 and detail in page.content.decode()
+    page = client.get(detail).content.decode()
+    assert command_url("consumptions") in page
+    assert not any(command_url(path) in page for path in ("supply-terms", "contract-ceiling", "operations"))
+    assert "?receipt=" not in page and "?original=" not in page
+    client.force_login(manager)
+    page = client.get(detail).content.decode()
+    assert command_url("supply-terms") in page and command_url("consumptions") not in page
+    assert f"?receipt={theirs.pk}" in page and f"?receipt={own.pk}" in page
+    client.force_login(actor)
+    page = client.get(detail).content.decode()
+    assert f"?receipt={theirs.pk}" in page and f"?receipt={own.pk}" not in page
+
+
+def test_users_who_cannot_publish_are_told_who_does(client, actor, manager, contract):
+    catalogs, items = (
+        reverse("management:acquisition-catalog-list"),
+        f"{reverse('management:acquisition-item-edit')}?contract={contract.pk}",
+    )
+    client.force_login(manager)
+    for url in (catalogs, items):
+        assert "Ask a governance manager to publish a catalog" in client.get(url).content.decode()
+    client.force_login(actor)
+    assert "Create a catalog and upload its first version" in client.get(catalogs).content.decode()
+    assert "Publish a catalog version first" in client.get(items).content.decode()

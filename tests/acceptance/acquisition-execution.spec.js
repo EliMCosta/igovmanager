@@ -84,6 +84,8 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
     await page.keyboard.press('Tab');
     expect(await page.evaluate(()=>document.activeElement.tagName)).not.toBe('BODY');
   }
+  await page.context().addCookies([{name:'sessionid',value:fixture.acceptor_session,url:process.env.ACCEPTANCE_BASE_URL}]);
+  await page.goto(detail);
   await page.getByRole('link',{name:'Record acceptance',exact:true}).click();
   await page.locator('#id_evidence').fill('Acceptance term 001');
   await common('Conforming delivery');

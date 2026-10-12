@@ -238,8 +238,6 @@ class OperationForm(ExecutionForm):
 
 
 class ConsumptionForm(ExecutionForm):
-    accept = forms.BooleanField(required=False, label=_("Also record the definitive acceptance"))
-
     class Meta:
         model = AcquisitionConsumption
         fields = ["quantity", "amount", "currency", "evidence", "effective_on", "reason", "request_key"]

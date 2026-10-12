@@ -80,6 +80,17 @@ if os.environ.get("ACQUISITION_EXECUTION_FIXTURE"):
         start_date="2026-01-01",
         end_date="2027-12-31",
     )
+    # Whoever recorded a receipt cannot accept it, so acceptance runs in a second session.
+    acceptor = get_user_model().objects.create_user(username=f"acquisition-acceptor-{suffix}")
+    UserIdentity.objects.filter(user=acceptor).update(preferred_language="en")
+    RoleAssignment.objects.create(user=acceptor, role=role, unit=None)
+    acceptor_client = Client()
+    acceptor_client.force_login(acceptor)
     payload = json.loads(output.read_text())
-    payload.update(need=str(need.pk), action=str(action.pk), instrument=str(instrument.pk))
+    payload.update(
+        need=str(need.pk),
+        action=str(action.pk),
+        instrument=str(instrument.pk),
+        acceptor_session=acceptor_client.cookies["sessionid"].value,
+    )
     output.write_text(json.dumps(payload))

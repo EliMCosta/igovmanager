@@ -607,7 +607,7 @@ def scoped_items(actor):
     require(actor)
     if not current_availability().allows(("acquisition-items",)):
         return AcquisitionItem.objects.none()
-    contracts = scope_queryset(Contract.objects.all(), actor, capability=CapabilityCode.CONTRACTS_MANAGE)
+    contracts = scope_queryset(Contract.objects.all(), actor)
     actions = scoped_actions(actor)
     needs = scoped_needs(actor)
     lots = planning_value.visible(actor, ProcurementLot)
@@ -644,9 +644,7 @@ def parent_for(actor, kind, pk, *, write=False):
     if kind == "contract":
         if not current_availability().allows(("contracts-register",)):
             raise PermissionDenied
-        parent = scope_queryset(
-            Contract.objects.all(), actor, capability=CapabilityCode.CONTRACTS_MANAGE
-        ).get(pk=pk)
+        parent = scope_queryset(Contract.objects.all(), actor).get(pk=pk)
         if write:
             parent = Contract.objects.select_for_update().get(pk=parent.pk)
         if write and not has_action_capability(

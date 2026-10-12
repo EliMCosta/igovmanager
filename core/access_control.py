@@ -289,6 +289,11 @@ PROTECTED_ROLE_DEFINITIONS = {
         {
             # Awarded lots bring their classified items onto the contract.
             CapabilityCode.ACQUISITION_CATALOG_READ,
+            # The manager formalizes supply, reverses, operates and accepts what the reviewer received.
+            CapabilityCode.ACQUISITION_CONDITIONS,
+            CapabilityCode.ACQUISITION_REVERSALS,
+            CapabilityCode.ACQUISITION_OPERATIONS,
+            "management.acquisition-consumption.approve",
             CapabilityCode.SUPPLIERS_MANAGE,
             CapabilityCode.CONTRACTS_MANAGE,
             CapabilityCode.CONTRACTS_INSPECT,
@@ -306,6 +311,9 @@ PROTECTED_ROLE_DEFINITIONS = {
         gettext_lazy("Contract reviewer"),
         gettext_lazy("Registers monitoring records, instruments and contractual measurements."),
         {
+            # The reviewer records the provisional receipt of contract items; accepting stays with the manager.
+            CapabilityCode.ACQUISITION_CATALOG_READ,
+            CapabilityCode.ACQUISITION_CONSUMPTION,
             CapabilityCode.CONTRACTS_INSPECT,
             CapabilityCode.CONTRACTS_INSPECT_REVIEW,
             CapabilityCode.INDICATORS_MANAGE,

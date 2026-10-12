@@ -451,6 +451,7 @@ def item_edit(request, pk=None):
             "planned_q": planned_query,
             "selected_planned": selected_planned,
             "candidates": candidates,
+            **_permissions(request),
         },
     )
 
@@ -618,6 +619,7 @@ def item_detail(request, pk):
             if item.contract_id
             else None,
             "commands": actions,
+            "who_acts": execution.contract_actors(item) if item.contract_id else [],
             "can_reverse": "reverse" in allowed,
             "can_accept": "accept" in allowed,
             "history": history,

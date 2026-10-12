@@ -55767,3 +55767,35 @@ msgstr "Esta etapa começa depois de:"
 
 msgid "Ready to start"
 msgstr "Pronta para iniciar"
+
+msgid "Who can act"
+msgstr "Quem pode agir"
+
+msgid "No one yet"
+msgstr "Ninguém ainda"
+
+msgid "No catalogs found. Ask a governance manager to publish a catalog."
+msgstr ""
+"Nenhum catálogo encontrado. Peça a um gestor de governança que publique um "
+"catálogo."
+
+msgid "No eligible items found. Ask a governance manager to publish a catalog."
+msgstr ""
+"Nenhum item elegível encontrado. Peça a um gestor de governança que publique "
+"um catálogo."
+
+msgid "Record the definitive acceptance separately: it must come from someone other than the person who recorded the receipt."
+msgstr ""
+"Registre o recebimento definitivo separadamente: ele deve ser feito por "
+"alguém diferente de quem registrou o recebimento."
+
+msgid "Someone other than the person who recorded the receipt must accept it."
+msgstr ""
+"Outra pessoa, que não a que registrou o recebimento, deve aceitá-lo."
+
+msgid "On contract items the contract reviewer records the provisional receipt; the contract manager records supply conditions, reversals, operations and the definitive acceptance. Nobody accepts a receipt they recorded."
+msgstr ""
+"Nos itens de contrato, o fiscal de contrato registra o recebimento "
+"provisório; o gestor de contrato registra as condições de fornecimento, os "
+"estornos, as operações e o recebimento definitivo. Ninguém aceita um "
+"recebimento que registrou."

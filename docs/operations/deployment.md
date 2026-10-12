@@ -39,7 +39,7 @@ A fresh installation has no users. After `bootstrap.sh`, create the first admini
 
 - `PROJECT_MANAGER` creates and manages projects, programs, management portfolios and tasks.
 - `SERVICE_ARCHITECT` maintains services and products; `VIEWER` reads them.
-- `GOVERNANCE_MANAGER` organizes procurement lots and records acquisition receipts and their definitive acceptance. `CONTRACT_MANAGER` awards the lots under supplier selection of the units where it manages contracts (listed on the contracts page) and reads the acquisition catalogs the awarded items use; a governance manager awarding a lot also needs contract management on the contract's unit.
+- `GOVERNANCE_MANAGER` organizes procurement lots and publishes the acquisition catalogs. `CONTRACT_MANAGER` awards the lots under supplier selection of the units where it manages contracts (listed on the contracts page), and on contract items formalizes supply conditions and the shared ceiling, records reversals and operational events, and records the definitive acceptance. `CONTRACT_INSPECTOR` (the contract reviewer) records the provisional receipt; nobody can accept a receipt they recorded. A governance manager awarding a lot also needs contract management on the contract's unit.
 - Other business roles participate in tasks assigned to them or claimed from pools.
 
 Until these first steps are done, the Settings page lists them under Getting started for the people who can do them: the organization profile (name, currency and time zone), units, modules, role assignments, and the optional directory sign-in.

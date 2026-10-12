@@ -124,7 +124,7 @@ def test_withdrawn_signed_public_pdf_is_no_longer_served(planning_case, client, 
         planning.withdraw_artifact(withdrawn, manager, reason="Again")
 
 
-def test_awarded_lot_receipt_is_accepted_on_the_contract_item(planning_case, unit):
+def test_awarded_lot_receipt_is_accepted_on_the_contract_item(planning_case, unit, user_factory):
     manager, *_, action = planning_case
     today = timezone.localdate()
     catalog = items.save_catalog(
@@ -192,8 +192,11 @@ def test_awarded_lot_receipt_is_accepted_on_the_contract_item(planning_case, uni
     with pytest.raises(PermissionDenied):
         execution.consume(manager, lot_item, {**receipt, "request_key": uuid4()})
     entry = execution.consume(manager, awarded, {**receipt, "request_key": uuid4()})
+    # Whoever recorded the receipt cannot also accept it.
+    acceptor = user_factory(role=None)
+    RoleAssignment.objects.create(user=acceptor, role=role)
     acceptance = execution.accept(
-        manager,
+        acceptor,
         awarded,
         entry,
         {

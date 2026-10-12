@@ -140,8 +140,9 @@ def _acquisition(context):
             "evidence": "Relatório mensal fictício e memória de cálculo da disponibilidade.",
         },
     )
+    # Receiver and acceptor differ: the contract manager accepts what the operator recorded.
     acquisition_execution.accept(
-        actor,
+        context.users["elena.contratos"],
         item,
         receipt,
         {

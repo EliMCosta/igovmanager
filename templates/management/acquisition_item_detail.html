@@ -67,6 +67,12 @@
   <p>{% translate 'Maximum supply coverage (not consumption)' %}: {{ coverage.maximum|default_if_none:'—' }} {{ coverage.unit }} · {{ coverage.count }} {% translate 'formalized items' %}{% if coverage.partial %} · {% translate 'Partial coverage' %}{% endif %}{% if coverage.not_comparable %} · {% translate 'Some quantities cannot be compared.' %}{% endif %}
   </p>
   {% endif %}
+  {% if item.contract_id %}
+  <h3>{% translate 'Who can act' %}</h3>
+  <ul>
+    {% for label,users in who_acts %}<li>{{ label }}: {% for person in users %}{{ person|person_label }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate 'No one yet' %}{% endfor %}</li>{% endfor %}
+  </ul>
+  {% endif %}
   <div class="flex flex-wrap gap-2">
     {% for path,label in commands %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk path %}{% endscope_link %}">{{ label }}</a>{% endfor %}
   </div>
@@ -110,7 +116,7 @@
           </td>
           <td data-label="{% translate 'Author' %}">{{ record.created_by }}</td>
           <td data-label="{% translate 'Actions' %}">
-            {% if history == 'consumptions' and not record.reversal_of_id and not record.reversal %}{% if can_accept and not record.acceptance %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'acceptances' %}?receipt={{ record.pk }}{% endscope_link %}">{% translate 'Record acceptance' %}</a> {% endif %}{% if can_reverse %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'reversals' %}?original={{ record.pk }}{% endscope_link %}">{% translate 'Reverse' %}</a>{% endif %}{% endif %}
+            {% if history == 'consumptions' and not record.reversal_of_id and not record.reversal %}{% if can_accept and not record.acceptance and record.created_by_id != request.user.pk %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'acceptances' %}?receipt={{ record.pk }}{% endscope_link %}">{% translate 'Record acceptance' %}</a> {% endif %}{% if can_reverse %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'reversals' %}?original={{ record.pk }}{% endscope_link %}">{% translate 'Reverse' %}</a>{% endif %}{% endif %}
           </td>
         </tr>
         {% empty %}

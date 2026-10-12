@@ -2,7 +2,6 @@
 
 from datetime import date
 from decimal import Decimal
-from uuid import NAMESPACE_URL, uuid5
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
@@ -11,7 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import BackgroundJob
+from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.review import record_transition
 from governance.acquisition_models import (
@@ -27,6 +26,7 @@ from governance.acquisition_models import (
 from governance.models import Contract
 from governance.services import acquisitions as catalog
 from governance.services.planning_access import ensure_need_contributor
+from work.permissions import eligible_users
 
 CAPABILITIES = {
     "terms": "management.acquisition-conditions.update",
@@ -35,7 +35,6 @@ CAPABILITIES = {
     "operate": "management.acquisition-operations.update",
     "accept": "management.acquisition-consumption.approve",
 }
-ACCEPTANCE_KEYS = uuid5(NAMESPACE_URL, "govtic:acquisition-acceptance")
 
 
 def authorize(actor, item, operation):
@@ -44,8 +43,14 @@ def authorize(actor, item, operation):
         # Lot items are executed through the contract items created on award.
         raise PermissionDenied
     if item.contract_id:
-        parent = catalog.parent_for(actor, "contract", item.contract_id, write=True)
+        # The contract reviewer receives; the contract manager does everything else.
+        receiving = operation == "consume"
+        parent = catalog.parent_for(actor, "contract", item.contract_id, write=not receiving)
         unit_id = str(parent.unit_id)
+        if receiving and not has_action_capability(
+            actor, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=unit_id
+        ):
+            raise PermissionDenied
     elif item.action_id:
         cycle = item.action.plan_revision.plan.cycle
         catalog.ensure_cycle_manager(actor, cycle)
@@ -63,6 +68,23 @@ def authorize(actor, item, operation):
     ):
         raise PermissionDenied
     return item
+
+
+def contract_actors(item):
+    """Who may formalize supply, record the receipt and accept it on a contract item, as (label, users) rows."""
+    units = {item.contract.unit_id}
+
+    def holders(operation, scope, scope_action):
+        capability = CAPABILITIES[operation]
+        users = eligible_users(units, capability=capability, action=capability.rsplit(".", 1)[1])
+        return users.filter(pk__in=eligible_users(units, capability=scope, action=scope_action).values("pk"))
+
+    manage = (CapabilityCode.CONTRACTS_MANAGE, "update")
+    return [
+        (_("Supply conditions"), holders("terms", *manage)),
+        (_("Provisional receipt"), holders("consume", CapabilityCode.CONTRACTS_INSPECT, "create")),
+        (_("Definitive acceptance"), holders("accept", *manage)),
+    ]
 
 
 def at(queryset, day):
@@ -224,10 +246,14 @@ def contract_ceiling(actor, item, values):
 @transaction.atomic
 def consume(actor, item, values):
     values = dict(values)
-    also_accept = values.pop("accept", False)
+    if values.pop("accept", False):
+        raise ValidationError(
+            _(
+                "Record the definitive acceptance separately: it must come from someone "
+                "other than the person who recorded the receipt."
+            )
+        )
     item = authorize(actor, item, "consume")
-    if also_accept:
-        authorize(actor, item, "accept")
     if not item.contract_id:
         raise ValidationError(_("Consumption requires a contractual item."))
     contract = Contract.objects.select_for_update().get(pk=item.contract_id)
@@ -248,18 +274,6 @@ def consume(actor, item, values):
     save_record(receipt)
     validate_ledger(contract)
     record_transition(receipt, actor, "ACQUISITION_RECEIPT")
-    if also_accept:
-        accept(
-            actor,
-            item,
-            receipt,
-            {
-                "request_key": uuid5(ACCEPTANCE_KEYS, str(receipt.pk)),
-                "effective_on": receipt.effective_on,
-                "reason": receipt.reason,
-                "evidence": receipt.evidence,
-            },
-        )
     return receipt
 
 
@@ -273,6 +287,8 @@ def accept(actor, item, receipt, values):
         return previous
     if receipt.item_id != item.pk or receipt.reversal_of_id or hasattr(receipt, "reversal"):
         raise ValidationError(_("Only a standing receipt of this item can be accepted."))
+    if receipt.created_by_id == actor.pk:
+        raise ValidationError(_("Someone other than the person who recorded the receipt must accept it."))
     if AcquisitionAcceptance.objects.filter(receipt=receipt).exists():
         raise ValidationError(_("This receipt was already accepted."))
     if values["effective_on"] > timezone.localdate():

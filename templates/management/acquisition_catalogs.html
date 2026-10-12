@@ -14,7 +14,7 @@
 <form method="get" class="panel mb-4">{% scope_fields %}<label for="catalog-search">{% translate 'Search catalogs' %}</label><input class="ui-input" id="catalog-search" name="q" value="{{ q }}"><label for="nature-filter">{% translate 'Nature' %}</label><select class="ui-select" id="nature-filter" name="nature"><option value="">{% translate 'All' %}</option><option value="GOODS" {% if request.GET.nature == 'GOODS' %}selected{% endif %}>{% translate 'Goods' %}</option><option value="SERVICES" {% if request.GET.nature == 'SERVICES' %}selected{% endif %}>{% translate 'Services' %}</option><option value="MIXED" {% if request.GET.nature == 'MIXED' %}selected{% endif %}>{% translate 'Mixed' %}</option></select><button class="ui-button ui-button-secondary">{% translate 'Search' %}</button></form>
 <section class="panel">
   <ul>
-    {% for catalog in page %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-catalog-detail' catalog.pk %}{% endscope_link %}">{{ catalog.name }}</a><span>{{ catalog.identifier }} · {{ catalog.get_nature_display }}</span></li>{% empty %}<li>{% translate 'No catalogs found. Create a catalog and upload its first version.' %}</li>{% endfor %}
+    {% for catalog in page %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-catalog-detail' catalog.pk %}{% endscope_link %}">{{ catalog.name }}</a><span>{{ catalog.identifier }} · {{ catalog.get_nature_display }}</span></li>{% empty %}<li>{% if can_import %}{% translate 'No catalogs found. Create a catalog and upload its first version.' %}{% else %}{% translate 'No catalogs found. Ask a governance manager to publish a catalog.' %}{% endif %}</li>{% endfor %}
   </ul>
   {% include "management/_pagination.html" %}
 </section>

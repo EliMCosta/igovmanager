@@ -12414,6 +12414,7 @@
       ],
       "rules": [
         "Execution operates against scoped acquisition items. Reversals preserve history rather than deleting the originating consumption.",
+        "On contract items the contract reviewer records the provisional receipt; the contract manager records supply conditions, reversals, operations and the definitive acceptance. Nobody accepts a receipt they recorded.",
         "Report positions with their effective and recorded dates; do not treat current totals as historical snapshots."
       ],
       "measures": [
