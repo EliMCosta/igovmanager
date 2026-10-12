@@ -373,9 +373,17 @@ def test_evaluation_of_a_contract_takes_its_unit_and_supplier(client, unit, othe
     assert response.status_code == 302, response.context["form"].errors
     saved = SupplierEvaluation.objects.get()
     assert (saved.supplier, saved.unit) == (supplier, unit)
-    # Whatever the entry path, a new evaluation of a contract is recorded in the contract's unit.
-    created = _evaluation(other_unit, evaluator, supplier, contract=contract, period_start=date(2026, 7, 1))
-    assert created.unit == unit
+    # Validation derives the unit before the evaluator and uniqueness checks look at it.
+    checked = SupplierEvaluation(
+        supplier=supplier,
+        contract=contract,
+        unit=other_unit,
+        evaluator=evaluator,
+        period_start=date(2026, 7, 1),
+        period_end=date(2026, 12, 31),
+    )
+    checked.clean()
+    assert checked.unit == unit
 
 
 def test_evaluation_refuses_a_contract_in_a_unit_the_evaluator_cannot_assess(
@@ -412,3 +420,76 @@ def test_evaluation_form_shows_the_evidence_for_a_contract_chosen_before_the_sup
         {"contract": contract.pk, "period_start": "2026-01-01", "period_end": "2026-06-30"},
     )
     assert page.context["evidence"]["obligations_total"] == 1
+
+
+API = "/api/v1/management/supplier-evaluations/"
+
+
+def _api_payload(evaluator, supplier, contract, unit, **overrides):
+    return {
+        "supplier": str(supplier.pk),
+        "contract": str(contract.pk),
+        "unit": str(unit.pk),
+        "evaluator": evaluator.pk,
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "quality_score": 3,
+        "timeliness_score": 3,
+        "support_score": 3,
+        "compliance_score": 3,
+        "findings": "Observed",
+        **overrides,
+    }
+
+
+def _contracts_in(unit, other_unit):
+    supplier = Supplier.objects.create(legal_name="Acme")
+    mine = Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    theirs = Contract.objects.create(number="2", year=2026, object="Obj", supplier=supplier, unit=other_unit)
+    return supplier, mine, theirs
+
+
+def _contract_reader(user, unit):
+    role = AccessRole.objects.create(code="CONTRACT_READER", name="Contract reader")
+    role.capabilities.add(Capability.objects.get(code="contracts.records.read"))
+    RoleAssignment.objects.create(user=user, role=role, unit=unit)
+
+
+def test_api_evaluation_of_a_contract_is_stored_and_scoped_in_the_contracts_unit(
+    client, unit, other_unit, user_factory
+):
+    evaluator = _evaluator_in(user_factory, unit, other_unit)
+    supplier, _mine, theirs = _contracts_in(unit, other_unit)
+    client.force_login(evaluator)
+    created = client.post(
+        API, _api_payload(evaluator, supplier, theirs, unit), content_type="application/json"
+    )
+    # Create rights in both units: the unit sent with the contract is replaced by the contract's.
+    assert created.status_code == 201, created.content
+    assert SupplierEvaluation.objects.get().unit == other_unit
+    # The same period again is a validation error on the contract's unit, not a database error.
+    again = client.post(API, _api_payload(evaluator, supplier, theirs, unit), content_type="application/json")
+    assert again.status_code == 400, again.content
+
+
+def test_api_evaluation_of_a_contract_needs_write_rights_in_the_contracts_unit(
+    client, unit, other_unit, user_factory
+):
+    evaluator = _evaluator_in(user_factory, unit)
+    _contract_reader(evaluator, other_unit)
+    supplier, mine, theirs = _contracts_in(unit, other_unit)
+    client.force_login(evaluator)
+    # Rights in the unit sent, only read access to the contract in another unit.
+    refused = client.post(
+        API, _api_payload(evaluator, supplier, theirs, unit), content_type="application/json"
+    )
+    assert refused.status_code == 403, refused.content
+    assert not SupplierEvaluation.objects.exists()
+    # Moving a draft onto that contract is refused the same way and leaves it where it was.
+    created = client.post(API, _api_payload(evaluator, supplier, mine, unit), content_type="application/json")
+    assert created.status_code == 201, created.content
+    draft = SupplierEvaluation.objects.get()
+    moved = client.patch(f"{API}{draft.pk}/", {"contract": str(theirs.pk)}, content_type="application/json")
+    assert moved.status_code == 403, moved.content
+    draft.refresh_from_db()
+    assert (draft.contract, draft.unit) == (mine, unit)

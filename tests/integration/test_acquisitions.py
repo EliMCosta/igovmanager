@@ -621,3 +621,35 @@ def test_row_errors_read_without_the_internal_field_name(client, actor, catalog)
     client.force_login(actor)
     page = client.get(reverse("management:acquisition-version", args=[version.pk])).content.decode()
     assert "Row has an incorrect number of columns." in page and "row:" not in page
+
+
+def test_a_level_missing_between_present_levels_is_reported_not_skipped(actor, catalog):
+    import csv
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=";")
+    writer.writerow(
+        [
+            "code",
+            "description",
+            "nature",
+            "active",
+            "level_1_code",
+            "level_1_name",
+            "level_3_code",
+            "level_3_name",
+        ]
+    )
+    writer.writerow(["001", "Desk", "GOODS", "true", "01", "Group 01", "03", "Group 03"])
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    version = service.upload(
+        actor, catalog, SimpleUploadedFile("c.csv", out.getvalue().encode("utf-8-sig")), profile
+    )
+    service.import_version(version.pk)
+    version.refresh_from_db()
+    assert version.state == "INVALID"
+    assert "level_2_code, level_2_name" in version.report["fatal"]
+    assert not AcquisitionCatalogItem.objects.filter(version=version).exists()

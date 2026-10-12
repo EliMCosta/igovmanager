@@ -9,20 +9,26 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema_field
-from rest_framework import serializers
+from rest_framework import exceptions, serializers
 
 from compliance.models import ProgramControl
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
     Capability,
+    CapabilityCode,
     JobPosition,
     OrganizationUnit,
     Position,
     RoleAssignment,
     SegregationRule,
 )
-from core.permissions import authorized_queryset, missing_read_capabilities
+from core.permissions import (
+    authorized_queryset,
+    has_action_capability,
+    missing_read_capabilities,
+    scope_queryset,
+)
 from core.semver_api import SemVerSerializerMixin
 from core.sod import conflicting_pairs
 from governance.models import (
@@ -2207,6 +2213,30 @@ class ContinuityExerciseSerializer(ValidatedModelSerializer):
 
 class SupplierEvaluationSerializer(ValidatedModelSerializer):
     overall_score = serializers.DecimalField(max_digits=4, decimal_places=2, read_only=True)
+
+    def validate(self, attrs):
+        contract = attrs.get("contract", getattr(self.instance, "contract", None))
+        if contract is not None and (self.instance is None or {"contract", "unit"} & set(attrs)):
+            request = self.context.get("request")
+            changed = self.instance is None or self.instance.contract_id != contract.pk
+            # A contract the caller cannot read stays a 403 that says nothing about it (not even its unit).
+            if (
+                request is not None
+                and changed
+                and not scope_queryset(Contract.objects.filter(pk=contract.pk), request.user).exists()
+            ):
+                raise exceptions.PermissionDenied(gettext("The contract is out of your scope."))
+            # A contract is evaluated in its own unit: the write scope, the evaluator check and the
+            # uniqueness check all see that one, and the scope answers before any validation does.
+            if request is not None and not has_action_capability(
+                request.user,
+                CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+                "create" if self.instance is None else "update",
+                unit_id=str(contract.unit_id),
+            ):
+                raise exceptions.PermissionDenied(gettext("The record is outside the scope of your unit."))
+            attrs["unit"] = contract.unit
+        return super().validate(attrs)
 
     class Meta:
         model = SupplierEvaluation

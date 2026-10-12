@@ -104,9 +104,10 @@ class ContractRenewalFlow:
         self._clear_renewal_start(run)
 
     def on_complete(self, run, *, actor):
-        # The contract stays "renewing" until an addendum extends the term (Contract.recalculate
-        # then starts the next cycle); clearing the date here reopened the start alert (FIN-02).
-        return None
+        """Nothing to undo: the contract stays "renewing" until an addendum extends the term.
+
+        Contract.recalculate then starts the next cycle; clearing the date here reopened the start alert.
+        """
 
     def _clear_renewal_start(self, run):
         # Only clear the date this run set; an earlier manual date stays.

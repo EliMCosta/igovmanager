@@ -435,10 +435,12 @@ def recognized_by_review(entries) -> dict:
     return totals
 
 
-def unlinked_settlement_warning(contract, period) -> str | None:
+def unlinked_settlement_warning(contract_id, period) -> str | None:
     """Obligations of the month recorded without a monitoring: the one linked to it may repeat them."""
     recorded = net_financial_amount(
-        contract.financial_entries.filter(accrual_period=period, performance_review__isnull=True),
+        FinancialEntry.objects.filter(
+            contract_id=contract_id, accrual_period=period, performance_review__isnull=True
+        ),
         FinancialEntryType.SETTLEMENT,
     )
     if recorded <= 0:

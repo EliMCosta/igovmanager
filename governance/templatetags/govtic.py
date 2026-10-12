@@ -334,8 +334,9 @@ def money(value) -> str:
 def entry_amount(entry) -> str:
     """A ledger amount as it moves the balance: a reversal reads as the negative it is."""
     from core.localization import format_money
+    from governance.models import FinancialEntryType
 
-    return format_money(-entry.amount if entry.entry_type == "REVERSAL" else entry.amount)
+    return format_money(-entry.amount if entry.entry_type == FinancialEntryType.REVERSAL else entry.amount)
 
 
 @register.filter

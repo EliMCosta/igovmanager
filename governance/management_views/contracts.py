@@ -628,8 +628,6 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
         review.pk, Decimal("0")
     )
     period = review.period_end.replace(day=1)
-    if request.method == "GET" and (warning := unlinked_settlement_warning(contract, period)):
-        messages.warning(request, warning)
     # Suggest the credit the contract is already committed to; with several, the latest commitment's.
     commitment = (
         entries.filter(entry_type=FinancialEntryType.COMMITMENT, appropriation__isnull=False)
@@ -668,20 +666,31 @@ FINANCIAL_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET
 def _financial_saved(contract, entry) -> list[str]:
     warnings = financial_consistency_warnings(contract)
     if entry.entry_type == FinancialEntryType.SETTLEMENT and entry.performance_review_id:
-        if warning := unlinked_settlement_warning(contract, entry.accrual_period):
+        if warning := unlinked_settlement_warning(contract.pk, entry.accrual_period):
             warnings.append(warning)
     return warnings
 
 
 @capabilities_required(*FINANCIAL_WRITE_ROLES)
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
+    initial = None if child_pk else _settlement_initial(request, pk)
+    if initial and request.method == "GET":
+        # Warn before the form opens, once the person is known to be allowed to record in this unit.
+        _check_action_unit(
+            request.user,
+            get_object_or_404(Contract, pk=pk).unit_id,
+            "create",
+            *FINANCIAL_WRITE_ROLES,
+        )
+        if warning := unlinked_settlement_warning(pk, initial["accrual_period"]):
+            messages.warning(request, warning)
     return _contract_child(
         request,
         pk,
         FinancialEntryForm,
         gettext("Financial entry"),
         child_pk,
-        initial=_settlement_initial(request, pk),
+        initial=initial,
         after_save=_financial_saved,
         capabilities=FINANCIAL_WRITE_ROLES,
     )

@@ -245,15 +245,20 @@ def _fatal_messages(exc):
 
 
 def _profile_for_columns(profile, headers, report):
-    """The profile without the classification levels the file leaves out altogether (they are empty)."""
+    """The profile without the trailing classification levels the file leaves out (they are empty).
+
+    A level missing between present ones is kept, so it is reported as a missing column instead of
+    moving the deeper levels up under another parent.
+    """
     present = set(headers)
-    levels = [level for level in profile["levels"] if level["code"] in present or level["name"] in present]
-    # Without any level column the first level is kept, so the missing columns are named.
-    levels = levels or profile["levels"][:1]
-    skipped = [level for level in profile["levels"] if level not in levels]
-    if skipped:
-        report["skipped_levels"] = [{"label": level["label"]} for level in skipped]
-    return {**profile, "levels": levels}
+    levels = profile["levels"]
+    last = max(
+        (n for n, level in enumerate(levels) if level["code"] in present or level["name"] in present),
+        default=0,
+    )
+    if levels[last + 1 :]:
+        report["skipped_levels"] = [{"label": level["label"]} for level in levels[last + 1 :]]
+    return {**profile, "levels": levels[: last + 1]}
 
 
 def _require_columns(profile, headers):

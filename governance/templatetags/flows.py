@@ -70,6 +70,5 @@ def flow_panel(context, flow_type_code, subject):
         "deadline": deadline,
         # Without a target date (e.g. a contract with no term yet) starting is not the next step.
         "has_target": target is not None,
-        "renewed": renewed,
         "today": flows.timezone.localdate(),
     }
