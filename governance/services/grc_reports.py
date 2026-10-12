@@ -343,6 +343,7 @@ def risk_rows(report):
 
 def performance_rows(report):
     from compliance.models import ComplianceFinding, ControlAssessment
+    from core.forms import person_label
 
     assessments = ControlAssessment.objects.filter(
         campaign__program__unit_id=report.unit_id,
@@ -354,7 +355,7 @@ def performance_rows(report):
             "type": gettext_lazy("Evaluation"),
             "id": a.program_control.control.code,
             "event": a.snapshot.get("control_title", ""),
-            "owner": a.executor.get_username(),
+            "owner": person_label(a.executor),
             "status": localized_choice_label(a, "result"),
             "due_date": localized_date(a.due_date),
             "observations": a.justification,
@@ -375,7 +376,11 @@ def performance_rows(report):
             "event": finding.display_title_lazy
             if not historical_missing
             else gettext_lazy("Not enough history"),
-            "owner": str(finding.owner) if not historical_missing else gettext_lazy("Not enough history"),
+            "owner": gettext_lazy("Not enough history")
+            if historical_missing
+            else person_label(finding.owner)
+            if finding.owner
+            else "—",
             "status": gettext_lazy("Historical finding"),
             "due_date": localized_date(finding.remediation_due_date)
             if not historical_missing
@@ -390,7 +395,7 @@ def performance_rows(report):
                 "type": gettext_lazy("Action"),
                 "id": str(action.pk),
                 "event": action.title if not missing else gettext_lazy("Not enough history"),
-                "owner": action.owner.get_username() if not missing else gettext_lazy("Not enough history"),
+                "owner": person_label(action.owner) if not missing else gettext_lazy("Not enough history"),
                 "status": localized_choice_label(action, "status")
                 if not missing
                 else gettext_lazy("Not enough history"),
@@ -445,7 +450,7 @@ def performance_rows(report):
             "event": risk.title
             if risk.updated_at.date() <= report.as_of
             else gettext_lazy("Not enough history"),
-            "owner": risk.owner.get_username()
+            "owner": person_label(risk.owner)
             if risk.updated_at.date() <= report.as_of
             else gettext_lazy("Not enough history"),
             "status": localized_choice_label(risk, "status")

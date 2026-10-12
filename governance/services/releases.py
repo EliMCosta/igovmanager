@@ -8,7 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Q
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
@@ -382,15 +382,18 @@ def protect_release_edit(release):
 
 
 def event(release, actor, action, notes="", stage=None):
+    # A lazy system note is kept in the source language (readers translate it) and sent as a recipe.
+    with translation.override("en"):
+        stored = str(notes)
     release_event = ReleaseEvent.objects.create(
-        release=release, stage=stage, actor=actor, action=action, notes=notes
+        release=release, stage=stage, actor=actor, action=action, notes=stored
     )
     AuditEvent.append(
         action=f"RELEASE_{action}",
         object_type="governance.release",
         object_id=str(release.pk),
         actor=actor,
-        metadata={"stage": str(stage.pk) if stage else "", "notes": notes},
+        metadata={"stage": str(stage.pk) if stage else "", "notes": stored},
     )
     recipients = {release.owner}
     if stage is not None and stage.acceptance_owner_id:

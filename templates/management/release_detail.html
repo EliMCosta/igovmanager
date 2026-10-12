@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% if kind != "documents" %}{% include "management/_catalog_version_heading.html" %}{% endif %}
@@ -184,7 +184,7 @@
   <h2>{% translate "History" %}</h2>
   {% for event in events %}
   <p>
-    <time>{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }}</time> · {{ event.action_label }} · {% if event.actor %}{{ event.actor }}{% else %}{% translate "System" %}{% endif %}<br>{{ event.notes }}</p>
+    <time>{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }}</time> · {{ event.action_label }} · {% if event.actor %}{{ event.actor|person_label }}{% else %}{% translate "System" %}{% endif %}<br>{{ event.notes }}</p>
   {% endfor %}
 </section>
 {% endif %}

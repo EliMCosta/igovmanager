@@ -466,7 +466,7 @@ class ServiceImprovement(ManagedRecord):
         editable=False,
         related_name="verified_service_improvements",
     )
-    verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    verified_at = models.DateTimeField(_("Verified at"), null=True, blank=True, editable=False)
 
     @property
     def awaiting_verification(self):

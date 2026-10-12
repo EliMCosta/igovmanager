@@ -164,6 +164,20 @@ def test_activity_picker_offers_only_open_unlinked_execution_work(linked_task, u
     assert 'data-origin-key="MANUAL"' in page
 
 
+def test_activity_origin_filter_names_every_origin(linked_task, unit, client):
+    actor, planner, action, _task, _project = linked_task
+    # A synced task without a module domain (a flow step) is grouped by its origin, not under "module:".
+    step = create_task(actor=actor, title="Flow step", assignee=actor, unit=unit)
+    Task.objects.filter(pk=step.pk).update(
+        source_managed=True, source_type="work.flowrun", source_key="step-1", domain=""
+    )
+    client.force_login(planner)
+    page = client.get(reverse("management:planning-action-projects", args=[action.pk])).content.decode()
+    assert "Flow step" in page
+    assert 'value="module:"' not in page
+    assert '<option value=""></option>' not in page
+
+
 def test_reuse_links_offer_only_tasks_the_picker_accepts(linked_task, unit, client):
     from tests.support.planning_helpers import plan_execution
 

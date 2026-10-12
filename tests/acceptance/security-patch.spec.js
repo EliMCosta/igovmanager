@@ -69,7 +69,7 @@ test('release review is independent and downloads contain verified bytes', async
   await login(reviewer, 'reviewer');
   await reviewer.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
   await reviewer.getByRole('button', {name:/Approve/}).first().click();
-  await expect(reviewer.getByRole('alert')).toContainText('Operation registered.');
+  await expect(reviewer.getByRole('alert')).toContainText('Version approved.');
   const download = reviewer.getByRole('link', {name:/Download/}).first();
   const response = await reviewer.request.get(await download.getAttribute('href'));
   expect(response.status()).toBe(200);

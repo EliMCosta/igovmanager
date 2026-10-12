@@ -59,6 +59,9 @@ ACTION_LABELS = {
     "WORKFLOW_BPM_CANCEL": pgettext_lazy("audit action", "Cycle cancelled"),
     "WORKFLOW_BPM_CREATED": pgettext_lazy("audit action", "Delivery record created"),
     "WORKFLOW_TREATMENT_RETURNED": pgettext_lazy("audit action", "External decision recorded"),
+    "WORKFLOW_START_TREATMENT": pgettext_lazy("audit action", "Treatment started"),
+    "WORKFLOW_RECORD_ACTION": pgettext_lazy("audit action", "Action recorded"),
+    "WORKFLOW_CREATE_TASK": pgettext_lazy("audit action", "Execution task created"),
 }
 
 # The last word of a code (PLANNING_NEEDS_CLOSE, settings.user.created...) names what happened;
@@ -98,6 +101,7 @@ VERB_LABELS = {
     "DISCARD": pgettext_lazy("audit action", "Discarded"),
     "REVOKE": pgettext_lazy("audit action", "Revoked"),
     "VALIDATE": pgettext_lazy("audit action", "Validated"),
+    "VERIFY": pgettext_lazy("audit action", "Verified"),
     "VERIFIED": pgettext_lazy("audit action", "Verified"),
     "CONFIRMED": pgettext_lazy("audit action", "Confirmed"),
     "ACCEPTED": pgettext_lazy("audit action", "Accepted"),

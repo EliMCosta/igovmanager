@@ -332,7 +332,7 @@ def apply_callback(*, execution_id, data, digest, actor=None):
         and stage.target.audience in DeploymentTarget.GENERAL_AUDIENCES
     ):
         project_catalog(restored_versions)
-    event(stage.release, actor, stage.state, gettext("Result confirmed by the executor."), stage)
+    event(stage.release, actor, stage.state, gettext_lazy("Result confirmed by the executor."), stage)
     from governance.services.service_management import queue_execution_evidence
 
     queue_execution_evidence(operation)

@@ -85,7 +85,7 @@
           </td>
           <td>{{ stage.target }}</td>
           <td>{{ stage.get_state_display }}{% if stage.blocker %}
-            <p class="text-danger">{{ stage.blocker }}</p>
+            <p class="text-danger">{{ stage.blocker|stored_text }}</p>
             {% endif %}
           </td>
         </tr>

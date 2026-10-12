@@ -5,6 +5,7 @@ from uuid import UUID
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
@@ -23,7 +24,7 @@ from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.issues import Issue
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
-from core.localization import display_value
+from core.localization import display_value, stored_text
 from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
 from core.semver_forms import SemVerField
@@ -293,8 +294,6 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
         )
         if isinstance(field.widget, forms.Textarea):
             field.widget.attrs["rows"] = 3
-    from django.contrib.auth import get_user_model
-
     from core.forms import picker_label
     from core.people import people
     from work.permissions import eligible_users
@@ -664,18 +663,6 @@ def version_edit(request, pk=None):
     )
 
 
-def _stored_text(text):
-    """Blockers the worker stored in the source language, shown in the reader's (msgids are English)."""
-    # ponytail: translates whole stored messages only; an interpolated one stays as stored.
-    if not (text or "").strip():
-        return text or ""
-    # A message may itself contain "; " (Window expired; replan the step.): try it whole before joined ones.
-    whole = gettext(text)
-    if whole != text:
-        return whole
-    return "; ".join(gettext(part) if part.strip() else part for part in text.split("; "))
-
-
 RELEASE_STEPS = (
     gettext_lazy("Plan items and stages"),
     gettext_lazy("Approve"),
@@ -734,7 +721,7 @@ def _stage_next_action(user, release):
         "action": gettext("Run stage %(stage)s") % {"stage": stage.title},
         "responsible": person_label(release.owner),
         "can_act": has_action_capability(user, services.EXECUTE_CAP, "execute", unit_id=unit_id),
-        "pending": pending + ([_stored_text(stage.blocker)] if stage.blocker else []),
+        "pending": pending + ([stored_text(stage.blocker)] if stage.blocker else []),
     }
 
 
@@ -860,7 +847,7 @@ def record_detail(request, kind="releases", pk=None):
                 )
         context["events"] = list(obj.events.select_related("actor", "stage")[:100])
         for row in context["events"]:
-            row.notes = _stored_text(row.notes)
+            row.notes = stored_text(row.notes)
         if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
             actions.append(("cancel", gettext("Cancel release"), True))
         if obj.state in {"DRAFT", "APPROVED", "RUNNING"}:
@@ -911,7 +898,7 @@ def record_detail(request, kind="releases", pk=None):
         }
         states = dict(ReleaseExecution.State.choices)
         for execution, items in results:
-            execution.error = _stored_text(execution.error)
+            execution.error = stored_text(execution.error)
             # Name each item and its result for people, not by its internal key and status code.
             execution.display_items = [
                 {
@@ -1117,12 +1104,12 @@ def record_detail(request, kind="releases", pk=None):
         if field.name == "unit" and value:
             value = str(value)  # whoever reads the record may read the name of the unit that owns it
         elif field.name == "blocker":
-            value = _stored_text(value)
+            value = stored_text(value)
         elif kind == "targets" and field.name == "audience":
             value = obj.audience_label
         elif field.is_relation and value:
             value = (
-                str(value)
+                (display_value(field, value) if field.related_model is get_user_model() else str(value))
                 if api.scoped(request.user, field.related_model).filter(pk=value.pk).exists()
                 else gettext("No log access")
             )
@@ -1146,6 +1133,24 @@ def record_detail(request, kind="releases", pk=None):
             else reverse("management:release-edit", args=[kind, obj.pk])
         )
     return render(request, "management/release_detail.html", context)
+
+
+OPERATION_DONE = {
+    ("releases", "close"): gettext_lazy("Release closed."),
+    ("releases", "cancel"): gettext_lazy("Release cancelled."),
+    ("releases", "approve-release"): gettext_lazy("Release approved."),
+    ("releases", "replan"): gettext_lazy("Release replanned."),
+    ("versions", "retire"): gettext_lazy("Version removed."),
+    ("versions", "approve-version"): gettext_lazy("Version approved."),
+    ("stages", "execute"): gettext_lazy("Deployment requested."),
+    ("stages", "rollback"): gettext_lazy("Reversion requested."),
+    ("stages", "activate"): gettext_lazy("Activation requested."),
+    ("stages", "deactivate"): gettext_lazy("Deactivation requested."),
+    ("stages", "accept-stage"): gettext_lazy("Stage accepted."),
+    ("stages", "confirm-result"): gettext_lazy("Result confirmed."),
+    ("deliveries", "accept-delivery"): gettext_lazy("Delivery accepted."),
+    ("targets", "confirm"): gettext_lazy("Initial status confirmed."),
+}
 
 
 @login_required
@@ -1195,7 +1200,10 @@ def record_action(request, kind, pk, operation):
                 if request.POST.get("performed_at"):
                     kwargs["performed_at"] = forms.DateTimeField().clean(request.POST["performed_at"])
             fn(**kwargs)
-        messages.success(request, gettext("Operation registered."))
+        done = OPERATION_DONE[kind, operation]
+        if kind == "stages" and operation == "accept-stage" and obj.activation_required:
+            done = gettext_lazy("Functional acceptance recorded.")
+        messages.success(request, done)
     except ValidationError as exc:
         messages.error(request, _linked_errors(exc))
     return redirect(detail_url(kind, obj))

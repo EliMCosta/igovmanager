@@ -7,11 +7,10 @@ from core.forms import picker_label
 
 
 def activity_origin(task):
-    return (
-        (f"module:{task.domain}", task.domain_label)
-        if task.source_managed
-        else (task.origin, task.get_origin_display())
-    )
+    # A synced task with no module domain (a flow step) is filtered by its origin instead.
+    if task.source_managed and task.domain_label:
+        return f"module:{task.domain}", task.domain_label
+    return task.origin, task.get_origin_display()
 
 
 class ActivitySelect(forms.Select):

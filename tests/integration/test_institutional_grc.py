@@ -1963,3 +1963,30 @@ def test_report_snapshot_renders_assessment_finding_titles_in_the_readers_langua
     with translation.override("pt-br"):
         cell = reports.rendered(snapshot)["rows"][0][1]
     assert cell == f"{code} — Não conforme · Confirmation"
+
+
+def test_performance_report_rows_name_people_not_logins(grc_case, unit):
+    from governance.models import GovernanceRisk
+
+    owner, _, baseline, _, risk = grc_case
+    owner.first_name, owner.last_name = "Carla", "Compliance"
+    owner.save()
+    baseline.program.unit = unit
+    baseline.program.save()
+    finding = _external_finding(baseline.program, owner)
+    finding.owner = owner
+    finding.save()
+    risks.institutionalize(risk, owner)
+    GovernanceRisk.objects.filter(pk=risk.pk).update(institutionalized_at=timezone.now() - timedelta(days=1))
+    today = timezone.localdate()
+    report = GRCReport.objects.create(
+        kind="PERFORMANCE",
+        unit=unit,
+        period_start=today,
+        period_end=today,
+        due_date=today,
+        created_by=owner,
+        columns=list(reports.PERFORMANCE_COLUMNS),
+    )
+    people = {str(row["type"]): row["owner"] for row in reports.performance_rows(report)}
+    assert people["Finding"] == people["Organizational risk"] == "Carla Compliance"

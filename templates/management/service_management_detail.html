@@ -58,7 +58,7 @@
 <section class="panel mt-4">
   <h2>{% translate "History" %}</h2>
   <ul>
-    {% for event in history %}<li class="py-2">{{ event.occurred_at|localized_date }} · {{ event.actor|default_if_none:"—" }} · {{ event.action }}</li>{% endfor %}
+    {% for event in history %}<li class="py-2">{{ event.occurred_at|localized_date }} · {% if event.actor %}{{ event.actor|person_label }}{% else %}—{% endif %} · {{ event|audit_action }}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}

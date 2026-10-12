@@ -21333,7 +21333,7 @@ msgid "Results per item are sent in the final confirmation."
 msgstr "Los resultados por tema se envían en la confirmación final."
 
 msgid "Result confirmed by the executor."
-msgstr "Resultado confirmado por el verdugo."
+msgstr "Resultado confirmado por el ejecutor."
 
 msgid "There is no execution awaiting confirmation for this step."
 msgstr "No hay ejecución en espera de confirmación para esta etapa."
@@ -56730,3 +56730,87 @@ msgstr[1] "%(total)s tareas a la espera, bolsa cerrada por su política"
 
 msgid "This URL ID is already in use. Leave it blank or type another."
 msgstr "Este ID de URL ya está en uso. Déjelo en blanco o escriba otro."
+
+msgid "Release closed."
+msgstr "Lanzamiento cerrado."
+
+msgid "Release cancelled."
+msgstr "Lanzamiento cancelado."
+
+msgid "Release approved."
+msgstr "Lanzamiento aprobado."
+
+msgid "Release replanned."
+msgstr "Lanzamiento replanificado."
+
+msgid "Version removed."
+msgstr "Versión eliminada."
+
+msgid "Version approved."
+msgstr "Versión aprobada."
+
+msgid "Deployment requested."
+msgstr "Despliegue solicitado."
+
+msgid "Reversion requested."
+msgstr "Reversión solicitada."
+
+msgid "Activation requested."
+msgstr "Activación solicitada."
+
+msgid "Deactivation requested."
+msgstr "Desactivación solicitada."
+
+msgid "Stage accepted."
+msgstr "Etapa aceptada."
+
+msgid "Functional acceptance recorded."
+msgstr "Aceptación funcional registrada."
+
+msgid "Result confirmed."
+msgstr "Resultado confirmado."
+
+msgid "Delivery accepted."
+msgstr "Entrega aceptada."
+
+msgid "Initial status confirmed."
+msgstr "Estado inicial confirmado."
+
+msgid "Execution task created."
+msgstr "Tarea de ejecución creada."
+
+msgid "Treatment started."
+msgstr "Tratamiento iniciado."
+
+msgid "Revision approved."
+msgstr "Revisión aprobada."
+
+msgid "Policy revoked."
+msgstr "Política revocada."
+
+msgid "Incident association confirmed."
+msgstr "Asociación del incidente confirmada."
+
+msgid "Review completed."
+msgstr "Revisión completada."
+
+msgid "Effectiveness verified."
+msgstr "Eficacia verificada."
+
+msgid "Verified: further improvement required."
+msgstr "Verificado: requiere mejora adicional."
+
+msgid "Verified at"
+msgstr "Verificado el"
+
+msgctxt "audit action"
+msgid "Treatment started"
+msgstr "Tratamiento iniciado"
+
+msgctxt "audit action"
+msgid "Action recorded"
+msgstr "Acción registrada"
+
+msgctxt "audit action"
+msgid "Execution task created"
+msgstr "Tarea de ejecución creada"

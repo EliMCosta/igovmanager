@@ -385,32 +385,46 @@ def detail(request, kind, pk):
                     )
                 elif action == "create-task":
                     services.create_improvement_task(actor=request.user, record=obj)
+                    done = _("Execution task created.")
                 elif action == "start":
                     services.start_treatment(actor=request.user, record=obj)
+                    done = _("Treatment started.")
                 elif action == "record-action":
                     services.record_improvement_action(
                         actor=request.user, record=obj, notes=action_form.cleaned_data["notes"]
                     )
+                    done = _("Action recorded.")
                 elif action == "approve":
                     services.approve_record(actor=request.user, record=obj)
+                    done = _("Revision approved.")
                 elif action == "revoke":
                     services.revoke_policy(
                         actor=request.user, record=obj, notes=action_form.cleaned_data["notes"]
                     )
+                    done = _("Policy revoked.")
                 elif action == "correlate":
                     from integrations.operations import confirm_correlation
 
                     confirm_correlation(
                         actor=request.user, record=obj, notes=action_form.cleaned_data["notes"]
                     )
+                    done = _("Incident association confirmed.")
                 else:
+                    effective = action_form.cleaned_data.get("effective", "true") == "true"
                     services.verify_record(
                         actor=request.user,
                         record=obj,
                         notes=action_form.cleaned_data["notes"],
-                        effective=action_form.cleaned_data.get("effective", "true") == "true",
+                        effective=effective,
                     )
-                messages.success(request, _("Action recorded."))
+                    done = (
+                        _("Review completed.")
+                        if kind == "reviews"
+                        else _("Effectiveness verified.")
+                        if effective
+                        else _("Verified: further improvement required.")
+                    )
+                messages.success(request, done)
                 return redirect(request.path)
             except ValidationError as exc:
                 action_form.add_error(None, exc)

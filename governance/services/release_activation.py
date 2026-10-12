@@ -6,6 +6,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from core.models import BackgroundJob
 from governance.release_models import Release, ReleaseStage
@@ -148,9 +149,9 @@ def finish_activation(operation, data, actor=None):
         stage.release,
         actor,
         stage.state,
-        _("Availability confirmed by the executor.")
+        gettext_lazy("Availability confirmed by the executor.")
         if success
-        else _("Activation failed; the stage's previous state was restored."),
+        else gettext_lazy("Activation failed; the stage's previous state was restored."),
         stage,
     )
 

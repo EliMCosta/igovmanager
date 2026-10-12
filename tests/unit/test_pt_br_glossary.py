@@ -55,7 +55,7 @@ GRC_TERMS = {
     ("release record", "Release"): "Implantação",
     (None, "Budget and finance"): "Orçamento e finanças",
     (None, "Failover"): "Failover (contingência)",
-    (None, "% · time limit"): "% · prazo",
+    (None, "%% · time limit"): "%% · prazo",
     ("revision state", "Replaced"): "Substituída",
 }
 

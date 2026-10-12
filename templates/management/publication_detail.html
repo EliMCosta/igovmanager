@@ -9,7 +9,7 @@
     <h1>{{ publication.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ publication.state|status_class }}">{{ publication.get_state_display }}</span>
-      <span class="ui-chip">{% translate "· last editor:" %} {{ publication.updated_by }}</span>
+      <span class="ui-chip">{% translate "· last editor:" %} {{ publication.updated_by|person_label }}</span>
       {% if source_url %}{% module_link source_url %}<a class="ui-chip" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endmodule_link %}{% endif %}
     </div>
   </div>
@@ -91,7 +91,7 @@
       <div class="mt-4">
         {% for snapshot in publication.snapshots.all|semver_order %}
         <div class="version-row">
-          <strong>{% translate "Version" %} {{ snapshot.revision }}</strong><span>{{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }} · {{ snapshot.approved_by }}</span>{% if snapshot.withdrawn_at %}<small>{% translate "Withdrawal in" %} {{ snapshot.withdrawn_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% else %}<small class="text-success">{% translate "Current public version" %}</small>{% endif %}
+          <strong>{% translate "Version" %} {{ snapshot.revision }}</strong><span>{{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }} · {{ snapshot.approved_by|person_label }}</span>{% if snapshot.withdrawn_at %}<small>{% translate "Withdrawal in" %} {{ snapshot.withdrawn_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% else %}<small class="text-success">{% translate "Current public version" %}</small>{% endif %}
         </div>
         {% empty %}
         <p>{% translate "No published version." %}</p>

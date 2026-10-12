@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from core.localization import localized_date
+from core.localization import localized_date, stored_text
 from governance.release_models import Release, ReleaseStage
 from work.adapters import SourceTaskSpec, register_adapter
 
@@ -44,7 +44,7 @@ def project_release_rows(actor, project_ids):
             "state": stage.state,
             "state_label": stage.get_state_display(),
             "destination": str(stage.target),
-            "blockers": delivery_blockers(stage) + ([stage.blocker] if stage.blocker else []),
+            "blockers": delivery_blockers(stage) + ([stored_text(stage.blocker)] if stage.blocker else []),
         }
         for stage in stages
     ]

@@ -56425,3 +56425,87 @@ msgstr[1] "%(total)s tarefas aguardando, fila fechada pela política"
 
 msgid "This URL ID is already in use. Leave it blank or type another."
 msgstr "Este identificador da URL já está em uso. Deixe em branco ou digite outro."
+
+msgid "Release closed."
+msgstr "Implantação encerrada."
+
+msgid "Release cancelled."
+msgstr "Implantação cancelada."
+
+msgid "Release approved."
+msgstr "Implantação aprovada."
+
+msgid "Release replanned."
+msgstr "Implantação replanejada."
+
+msgid "Version removed."
+msgstr "Versão retirada."
+
+msgid "Version approved."
+msgstr "Versão aprovada."
+
+msgid "Deployment requested."
+msgstr "Implantação solicitada."
+
+msgid "Reversion requested."
+msgstr "Reversão solicitada."
+
+msgid "Activation requested."
+msgstr "Ativação solicitada."
+
+msgid "Deactivation requested."
+msgstr "Desativação solicitada."
+
+msgid "Stage accepted."
+msgstr "Etapa aceita."
+
+msgid "Functional acceptance recorded."
+msgstr "Aceite funcional registrado."
+
+msgid "Result confirmed."
+msgstr "Resultado confirmado."
+
+msgid "Delivery accepted."
+msgstr "Entrega aceita."
+
+msgid "Initial status confirmed."
+msgstr "Situação inicial confirmada."
+
+msgid "Execution task created."
+msgstr "Tarefa de execução criada."
+
+msgid "Treatment started."
+msgstr "Tratamento iniciado."
+
+msgid "Revision approved."
+msgstr "Revisão aprovada."
+
+msgid "Policy revoked."
+msgstr "Política revogada."
+
+msgid "Incident association confirmed."
+msgstr "Associação do incidente confirmada."
+
+msgid "Review completed."
+msgstr "Revisão concluída."
+
+msgid "Effectiveness verified."
+msgstr "Eficácia verificada."
+
+msgid "Verified: further improvement required."
+msgstr "Verificado: exige melhoria adicional."
+
+msgid "Verified at"
+msgstr "Verificado em"
+
+msgctxt "audit action"
+msgid "Treatment started"
+msgstr "Tratamento iniciado"
+
+msgctxt "audit action"
+msgid "Action recorded"
+msgstr "Ação registrada"
+
+msgctxt "audit action"
+msgid "Execution task created"
+msgstr "Tarefa de execução criada"

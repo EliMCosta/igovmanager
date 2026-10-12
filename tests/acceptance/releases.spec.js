@@ -19,14 +19,14 @@ test("versions, projects, and releases pass through testing, pilot, and producti
   const releaseURL = `/manage/management/releases/${fixture.release}/`;
   await page.goto(releaseURL);
   await page.getByRole('button', {name:'Approve release', exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('Operation registered.');
+  await expect(page.getByRole('alert')).toContainText('Release approved.');
   for (const [index, stage] of fixture.stages.entries()) {
     execFileSync(process.env.RELEASE_PYTHON || '.venv/bin/python', ['tests/acceptance/releases.executor.py', stage], {env:process.env});
     await page.goto(`/manage/management/releases/records/stages/${stage}/`);
     await expect(page.getByText('Deployed — awaiting acceptance', {exact:true})).toBeVisible();
     await page.locator('#notes-accept-stage').fill('Functional validation completed. Rollout authorized.');
     await page.getByRole('button', {name:'Accept and make available', exact:true}).click();
-    await expect(page.getByRole('alert')).toContainText('Operation registered.');
+    await expect(page.getByRole('alert')).toContainText('Stage accepted.');
     await expect(page.getByText('Available', {exact:true})).toBeVisible();
     const response = await page.request.get('/api/v1/management/deployment-states/?all_destinations=true');
     expect(response.ok()).toBeTruthy();

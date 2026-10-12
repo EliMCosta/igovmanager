@@ -236,6 +236,18 @@ def display_value(field, value):
     return value
 
 
+def stored_text(text):
+    """A text a worker stored in the source language (msgids are English), shown in the reader's."""
+    # ponytail: translates whole stored messages only; an interpolated one stays as stored.
+    if not (text or "").strip():
+        return text or ""
+    # A message may itself contain "; " (Window expired; replan the step.): try it whole before joined ones.
+    whole = gettext(text)
+    if whole != text:
+        return whole
+    return "; ".join(gettext(part) if part.strip() else part for part in text.split("; "))
+
+
 BUILTIN_REFERENCE_LABELS = {
     ("CHANGE_TYPE", "STANDARD"): ("Padrão", pgettext_lazy("change class", "Standard")),
     ("CHANGE_TYPE", "NORMAL"): ("Normal", _("Normal")),

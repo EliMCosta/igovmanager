@@ -30,7 +30,7 @@ test('service governance preserves approval and verifies effectiveness', async (
   await page.getByLabel('Result', {exact:false}).selectOption('true');
   await page.getByRole('button', {name:'Verify effectiveness'}).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('alert')).toContainText('Action recorded.');
+  await expect(page.getByRole('alert')).toContainText('Effectiveness verified.');
   await expect(page.getByRole('button', {name:'Verify effectiveness'})).toHaveCount(0);
   await expect(page.getByRole('link', {name:'Edit', exact:true})).toHaveCount(0);
   expect(errors).toEqual([]);

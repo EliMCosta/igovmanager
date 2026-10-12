@@ -2,7 +2,7 @@ from django import template
 from django.urls import reverse
 from django.utils import timezone
 
-from core.localization import localized_date
+from core.localization import localized_date, stored_text
 
 register = template.Library()
 
@@ -26,7 +26,7 @@ def release_relations(context, obj):
                 "start": stage.planned_start,
                 "start_label": str(localized_date(timezone.localtime(stage.planned_start))),
                 "state_label": stage.get_state_display(),
-                "blockers": [stage.blocker] if stage.blocker else [],
+                "blockers": [stored_text(stage.blocker)] if stage.blocker else [],
             }
             for stage in scoped(request.user, ReleaseStage).filter(change=obj).select_related("release")
         ]
