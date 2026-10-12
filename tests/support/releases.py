@@ -157,6 +157,36 @@ def make_change(s, unit, **values):
     return record
 
 
+def conflicting_stage(s, code="R2", title="Conflicting stage"):
+    other_release = Release.objects.create(
+        code=code,
+        title=f"Other release {code}",
+        unit=s["target"].unit,
+        owner=s["actor"],
+        justification="Improvement",
+        acceptance_criteria="Test approved",
+        communication="Notify users",
+        deployment_plan="Deploy",
+        rollback_plan="Restore previous version",
+        state="DRAFT",
+    )
+    other_item = ReleaseItem.objects.create(release=other_release, version=s["new"])
+    other_stage = ReleaseStage.objects.create(
+        release=other_release,
+        position=1,
+        title=title,
+        target=s["target"],
+        executor=s["executor"],
+        planned_start=s["stage"].planned_start,
+        planned_end=s["stage"].planned_end,
+    )
+    StageItem.objects.create(stage=other_stage, item=other_item)
+    # Bypass full_clean (which forbids adding items/stages once approved): the
+    # readiness conflict check only cares about the release's state column.
+    Release.objects.filter(pk=other_release.pk).update(state="APPROVED")
+    return other_stage
+
+
 def make_policy(s, unit, **values):
     record = ChangePolicy.objects.create(
         title="Approved routine",

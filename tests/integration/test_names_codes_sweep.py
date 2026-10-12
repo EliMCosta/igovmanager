@@ -295,10 +295,8 @@ def test_functional_acceptance_says_so(client, release_setup):
 
 def blocked_by_conflict(s):
     """A stage the scheduler blocks (in English, as the worker runs) because another release holds its window."""
-    from tests.integration.test_releases_deployment import _conflicting_stage
-
     release_services.approve_release(actor=s["actor"], release=s["release"])
-    other = _conflicting_stage(s)
+    other = release_fixtures.conflicting_stage(s)
     ReleaseStage.objects.filter(pk=other.pk).update(state="DEPLOYED")
     # The release's coordination task would stop the stage at the planning gate before the conflict.
     with translation.override("en"), patch("work.release_services.reconcile_release_tasks"):

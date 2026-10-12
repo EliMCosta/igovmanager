@@ -32,6 +32,7 @@ from integrations.release_models import ReleaseExecution
 from integrations.release_transport import dispatch_release, resolve_execution, signature
 from tests.support.client import without_analysis
 from tests.support.releases import callback as callback
+from tests.support.releases import conflicting_stage as conflicting_stage
 from tests.support.releases import dispatch as dispatch
 from tests.support.releases import make_change as make_change
 from tests.support.releases import release_actor as _fixture_release_actor
@@ -356,36 +357,6 @@ def test_unapproved_version_blocker_links_it_and_names_who_approves(release_setu
     assert all(visible_versions(u).filter(pk=version.pk).exists() for u in notified_approvers(version))
 
 
-def _conflicting_stage(s, code="R2", title="Conflicting stage"):
-    other_release = Release.objects.create(
-        code=code,
-        title=f"Other release {code}",
-        unit=s["target"].unit,
-        owner=s["actor"],
-        justification="Improvement",
-        acceptance_criteria="Test approved",
-        communication="Notify users",
-        deployment_plan="Deploy",
-        rollback_plan="Restore previous version",
-        state="DRAFT",
-    )
-    other_item = ReleaseItem.objects.create(release=other_release, version=s["new"])
-    other_stage = ReleaseStage.objects.create(
-        release=other_release,
-        position=1,
-        title=title,
-        target=s["target"],
-        executor=s["executor"],
-        planned_start=s["stage"].planned_start,
-        planned_end=s["stage"].planned_end,
-    )
-    StageItem.objects.create(stage=other_stage, item=other_item)
-    # Bypass full_clean (which forbids adding items/stages once approved): the
-    # readiness conflict check only cares about the release's state column.
-    Release.objects.filter(pk=other_release.pk).update(state="APPROVED")
-    return other_stage
-
-
 def _conflicting_change(s, title="Service change"):
     change = make_change(s, s["target"].unit)
     ChangeAssessment.objects.filter(pk=change.pk).update(status="ASSESSED", title=title)
@@ -395,8 +366,8 @@ def _conflicting_change(s, title="Service change"):
 
 def test_readiness_lists_every_conflicting_stage_and_change(release_setup):
     s = release_setup
-    other_stage_1 = _conflicting_stage(s, code="R2", title="Conflicting stage 1")
-    other_stage_2 = _conflicting_stage(s, code="R3", title="Conflicting stage 2")
+    other_stage_1 = conflicting_stage(s, code="R2", title="Conflicting stage 1")
+    other_stage_2 = conflicting_stage(s, code="R3", title="Conflicting stage 2")
     change_1 = _conflicting_change(s, title="Conflicting change 1")
     change_2 = _conflicting_change(s, title="Conflicting change 2")
 
@@ -415,7 +386,7 @@ def test_readiness_links_conflicts_only_for_readable_items(release_setup, user_f
     from django.urls import reverse
 
     s = release_setup
-    other_stage = _conflicting_stage(s)
+    other_stage = conflicting_stage(s)
     change = _conflicting_change(s)
 
     report = readiness(s["stage"], viewer=s["actor"])
