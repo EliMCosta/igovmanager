@@ -55893,3 +55893,19 @@ msgstr "Esta etapa pertence à mudança aprovada %(change)s. Mover a janela dent
 
 msgid "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
 msgstr "A aprovação cobre o escopo, não o cronograma: uma etapa de implantação movida dentro da janela da mudança a mantém. Uma edição de escopo posterior a desatualiza, e o responsável reenvia a mudança para decisão sem devolução."
+
+#, python-format
+msgid "Accept stage %(stage)s"
+msgstr "Aceitar a etapa %(stage)s"
+
+#, python-format
+msgid "Run stage %(stage)s"
+msgstr "Executar a etapa %(stage)s"
+
+#, python-format
+msgid "Confirm the result of stage %(stage)s"
+msgstr "Confirmar o resultado da etapa %(stage)s"
+
+#, python-format
+msgid "The window starts at %(start)s."
+msgstr "A janela começa em %(start)s."

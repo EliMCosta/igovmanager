@@ -1207,3 +1207,80 @@ def test_approved_change_shows_stale_authorization(release_setup, unit, client):
     next_action = response.context["next_action"]
     assert next_action["action"] == gettext("Get a new authorization: resubmit for decision")
     assert next_action["can_act"] and next_action["step"] == 2
+
+
+def test_draft_next_action_lists_approval_blockers(release_setup, client):
+    from django.urls import reverse
+    from django.utils.translation import gettext
+
+    s = release_setup
+    url = reverse("management:release-record", args=["releases", s["release"].pk])
+    client.force_login(s["actor"])
+    empty = Release.objects.create(
+        code="R0",
+        title="Nothing planned",
+        unit=s["release"].unit,
+        owner=s["actor"],
+        justification="J",
+        acceptance_criteria="A",
+        communication="C",
+        deployment_plan="D",
+        rollback_plan="R",
+    )
+    response = client.get(reverse("management:release-record", args=["releases", empty.pk]))
+    assert response.context["next_action"]["step"] == 1
+    assert gettext("Plan at least one step before you approve.") in response.context["next_action"]["pending"]
+
+    s["executor"].enabled = False
+    s["executor"].save()
+    other = Product.objects.create(
+        name="Y", description="P", purpose="S", unit=s["release"].unit, owner=s["actor"], expected_results="R"
+    )
+    ReleaseItem.objects.create(
+        release=s["release"], version=create_version(actor=s["actor"], target=other, label="1.0.0")
+    )
+    pending = client.get(url).context["next_action"]["pending"]
+    expected = [
+        gettext("Executioner disabled."),
+        gettext("Distribute all items of the release in the steps."),
+    ]
+    assert all(message in pending for message in expected)
+    with pytest.raises(ValidationError) as refused:
+        approve_release(actor=s["actor"], release=s["release"])
+    assert all(message in refused.value.messages for message in expected)  # all at once
+
+
+def test_approved_release_next_action_runs_then_accepts_the_stage(release_setup, client):
+    from django.urls import reverse
+    from django.utils.translation import gettext
+
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    url = reverse("management:release-record", args=["releases", s["release"].pk])
+    client.force_login(s["actor"])
+    next_action = client.get(url).context["next_action"]
+    assert next_action["action"] == gettext("Run stage %(stage)s") % {"stage": s["stage"].title}
+    assert next_action["step"] == 3
+    callback(dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
+    next_action = client.get(url).context["next_action"]
+    assert next_action["action"] == gettext("Accept stage %(stage)s") % {"stage": s["stage"].title}
+    assert next_action["viewer_decides"]
+    assert next_action["decide_url"] == reverse("management:release-record", args=["stages", s["stage"].pk])
+    client.force_login(s["reviewer"])
+    assert not client.get(url).context["next_action"]["viewer_decides"]
+
+
+def test_stage_window_not_started_says_when_it_starts(release_setup):
+    from django.utils.translation import gettext
+
+    s = release_setup
+    stage = s["stage"]
+    stage.planned_start = timezone.now() + timedelta(minutes=10)
+    stage.save()
+    approve_release(actor=s["actor"], release=s["release"])
+    stage.refresh_from_db()
+    blockers = readiness(stage, execution=True)["blockers"]
+    assert (
+        gettext("The window starts at %(start)s.") % {"start": format_date(stage.planned_start)} in blockers
+    )
+    assert gettext("Outside the authorized window; replan the step.") not in blockers

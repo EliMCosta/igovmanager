@@ -56199,3 +56199,19 @@ msgstr "Esta etapa pertenece al cambio aprobado %(change)s. Mover su ventana den
 
 msgid "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
 msgstr "La aprobación cubre el alcance, no el cronograma: una etapa de lanzamiento movida dentro de la ventana del cambio la mantiene. Una edición de alcance posterior la desactualiza, y el responsable reenvía el cambio a decisión sin devolución."
+
+#, python-format
+msgid "Accept stage %(stage)s"
+msgstr "Aceptar la etapa %(stage)s"
+
+#, python-format
+msgid "Run stage %(stage)s"
+msgstr "Ejecutar la etapa %(stage)s"
+
+#, python-format
+msgid "Confirm the result of stage %(stage)s"
+msgstr "Confirmar el resultado de la etapa %(stage)s"
+
+#, python-format
+msgid "The window starts at %(start)s."
+msgstr "La ventana comienza el %(start)s."

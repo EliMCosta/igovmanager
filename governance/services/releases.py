@@ -725,7 +725,12 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
         ):
             errors.append(gettext("An earlier mandatory step has not yet been accepted."))
         now = timezone.now()
-        if not stage.planned_start <= now < stage.planned_end:
+        if now < stage.planned_start:
+            # Not yet: waiting is enough, nothing to replan (XCUT-12).
+            errors.append(
+                gettext("The window starts at %(start)s.") % {"start": format_date(stage.planned_start)}
+            )
+        elif now >= stage.planned_end:
             errors.append(gettext("Outside the authorized window; replan the step."))
         if release_snapshot(stage.release) != stage.release.approval_snapshot:
             errors.append(gettext("Planning changed after approval; replan release."))
@@ -778,6 +783,23 @@ def hand_off_release_approval(release, actor):
     )
 
 
+def approval_blockers(release, *, actor, viewer=None):
+    """Everything approve_release refuses, at once; the draft release's next action lists them (XCUT-03).
+
+    ``actor`` None only describes them (no permission check), for ``viewer``'s links.
+    """
+    if not release.stages.filter(required=True).exists():
+        return [gettext("Plan at least one step before you approve.")]
+    errors, covered = [], set()
+    for stage in release.stages.all():
+        if not stage.actual_start:
+            errors.extend(readiness(stage, actor=actor, viewer=viewer or actor)["blockers"])
+        covered.update(stage.items.values_list("version_id", flat=True))
+    if set(release.versions.values_list("pk", flat=True)) != covered:
+        errors.append(gettext("Distribute all items of the release in the steps."))
+    return list(dict.fromkeys(errors))
+
+
 @transaction.atomic
 def approve_release(*, actor, release):
     lock_releases()
@@ -786,17 +808,10 @@ def approve_release(*, actor, release):
     if release.owner_id != actor.pk:
         raise PermissionDenied(gettext("Only the release officer can approve it."))
     require(actor, EXECUTE_CAP, "execute", release.unit_id)
-    if release.state != Release.State.DRAFT or not release.stages.filter(required=True).exists():
+    if release.state != Release.State.DRAFT:
         raise ValidationError(gettext("Plan at least one step before you approve."))
-    covered = set()
-    for stage in release.stages.all():
-        if not stage.actual_start:
-            report = readiness(stage, actor=actor, viewer=actor)
-            if report["blockers"]:
-                raise ValidationError(report["blockers"])
-        covered.update(stage.items.values_list("version_id", flat=True))
-    if set(release.versions.values_list("pk", flat=True)) != covered:
-        raise ValidationError(gettext("Distribute all items of the release in the steps."))
+    if errors := approval_blockers(release, actor=actor):
+        raise ValidationError(errors)
     release.approval_snapshot = release_snapshot(release)
     release.approved_by, release.approved_at = actor, timezone.now()
     release.state = Release.State.APPROVED

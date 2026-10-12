@@ -654,11 +654,75 @@ def _stored_text(text):
     return "; ".join(gettext(part) if part.strip() else part for part in text.split("; "))
 
 
+RELEASE_STEPS = (
+    gettext_lazy("Plan items and stages"),
+    gettext_lazy("Approve"),
+    gettext_lazy("Run and accept stages"),
+    pgettext_lazy("workflow stage", "Close"),
+)
+
+
+def _stage_next_action(user, release):
+    """The approved release's next step: its first open mandatory stage, run or accepted, then closing."""
+    from core.forms import person_label
+    from core.permissions import has_action_capability
+
+    unit_id = str(release.unit_id or "")
+    stage = (
+        release.stages.filter(required=True)
+        .exclude(state__in=["ACCEPTED", "FAILED", "ROLLED_BACK"])
+        .select_related("acceptance_owner", "target", "executor", "change")
+        .order_by("position")
+        .first()
+    )
+    if stage is None:
+        return {
+            "step": 4,
+            "steps": RELEASE_STEPS,
+            "action": gettext("Accept results and close"),
+            "responsible": person_label(release.owner),
+            "can_act": release.state == "RUNNING"
+            and has_action_capability(user, services.RELEASE_CAP, "approve", unit_id=unit_id),
+        }
+    values = {"step": 3, "steps": RELEASE_STEPS}
+    if stage.state == ReleaseStage.State.DEPLOYED:
+        # accept_stage's rule: the stage's acceptance owner, else the release owner, with approval.
+        acceptor = stage.acceptance_owner or release.owner
+        decides = acceptor.pk == user.pk and has_action_capability(
+            user, services.RELEASE_CAP, "approve", unit_id=unit_id
+        )
+        return {
+            **values,
+            "action": gettext("Accept stage %(stage)s") % {"stage": stage.title},
+            "responsible": person_label(acceptor),
+            "can_act": decides,
+            "viewer_decides": decides,
+            "decide_url": detail_url("stages", stage),
+        }
+    if stage.state in {ReleaseStage.State.RUNNING, ReleaseStage.State.VERIFYING}:
+        return {
+            **values,
+            "action": gettext("Confirm the result of stage %(stage)s") % {"stage": stage.title},
+            "responsible": person_label(release.owner),
+            "can_act": None,
+        }
+    pending = services.readiness(stage, viewer=user)["blockers"]
+    return {
+        **values,
+        "action": gettext("Run stage %(stage)s") % {"stage": stage.title},
+        "responsible": person_label(release.owner),
+        "can_act": has_action_capability(user, services.EXECUTE_CAP, "execute", unit_id=unit_id),
+        "pending": pending + ([_stored_text(stage.blocker)] if stage.blocker else []),
+    }
+
+
 def release_next_action(user, release):
-    """Who approves the draft release: its owner, holding approval and execution (approve_release)."""
+    """Who moves the release on: its owner's approval (approve_release) and what it still refuses, then its stages."""
     from core.forms import person_label
     from work.permissions import eligible_users
 
+    if release.state in {Release.State.APPROVED, Release.State.RUNNING}:
+        return _stage_next_action(user, release)
     owner, able = release.owner, services.owner_can_approve(release)
     pending = []
     if not able:
@@ -685,14 +749,10 @@ def release_next_action(user, release):
         )
         issue.linked = True
         pending.append(issue)
+    pending.extend(services.approval_blockers(release, actor=None, viewer=user))
     return {
         "step": 2 if services.awaits_approval(release) else 1,
-        "steps": [
-            gettext("Plan items and stages"),
-            gettext("Approve"),
-            gettext("Run and accept stages"),
-            pgettext("workflow stage", "Close"),
-        ],
+        "steps": RELEASE_STEPS,
         "action": gettext("Approve the release"),
         "responsible": person_label(owner),
         # The owner who cannot approve reads what to fix, not that the work waits for them.
@@ -781,8 +841,9 @@ def record_detail(request, kind="releases", pk=None):
             row.notes = _stored_text(row.notes)
         if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
             actions.append(("cancel", gettext("Cancel release"), True))
-        if obj.state == "DRAFT":
+        if obj.state in {"DRAFT", "APPROVED", "RUNNING"}:
             context["next_action"] = release_next_action(request.user, obj)
+        if obj.state == "DRAFT":
             # The button follows approve_release: only the owner, holding approval and execution.
             if context["next_action"]["can_act"]:
                 actions.append(("approve-release", gettext("Approve release"), False))
