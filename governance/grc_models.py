@@ -54,7 +54,7 @@ class RiskInstitutionalOrigin(TimeStampedUUIDModel):
         "governance.GovernanceRisk",
         on_delete=models.PROTECT,
         related_name="institutional_origins",
-        verbose_name=gettext_lazy("Risk of the plan"),
+        verbose_name=gettext_lazy("Risk"),
     )
     finding = models.ForeignKey(
         "compliance.ComplianceFinding",
@@ -77,7 +77,7 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
         "governance.GovernanceRisk",
         on_delete=models.PROTECT,
         related_name="referrals",
-        verbose_name=gettext_lazy("Risk of the plan"),
+        verbose_name=gettext_lazy("Risk"),
     )
     authority = models.CharField(gettext_lazy("Addressee body"), max_length=220)
     reference = models.CharField(gettext_lazy("Protocol"), max_length=120)
@@ -160,7 +160,7 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
         "governance.GovernanceRisk",
         on_delete=models.PROTECT,
         related_name="treatment_actions",
-        verbose_name=gettext_lazy("Risk of the plan"),
+        verbose_name=gettext_lazy("Risk"),
     )
     task = models.OneToOneField(
         "work.Task",

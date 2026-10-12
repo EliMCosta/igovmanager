@@ -814,6 +814,34 @@ def test_second_line_returns_an_acceptance_above_appetite_with_a_reason(client, 
 
 
 @pytest.mark.django_db
+def test_a_returned_acceptance_is_neither_approved_nor_returned_again_until_the_owner_answers(
+    unit, user_factory
+):
+    from core.models import Notification
+    from governance.services.risks import approve_risk_acceptance, return_risk_acceptance
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    second = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    return_risk_acceptance(risk, first, reason="Treat it instead.")
+
+    returned = Notification.objects.filter(recipient=owner, dedup_key__startswith="risk-acceptance-returned:")
+    with pytest.raises(ValidationError, match="already returned to the owner"):
+        approve_risk_acceptance(risk, second)
+    with pytest.raises(ValidationError, match="already returned to the owner"):
+        return_risk_acceptance(risk, second, reason="Again.")
+    risk.refresh_from_db()
+    assert risk.acceptance_approved_at is None and returned.count() == 1
+
+    # The owner's new acceptance puts it back before the deciders.
+    record_risk_snapshot(
+        risk, owner, rationale="Shorter.", accepted_until=timezone.localdate() + timedelta(days=30)
+    )
+    assert approve_risk_acceptance(risk, second).acceptance_approved_at is not None
+
+
+@pytest.mark.django_db
 def test_resubmitted_acceptance_tells_the_deciders_it_follows_a_return(unit, user_factory):
     from core.localization import format_date
     from core.models import Notification

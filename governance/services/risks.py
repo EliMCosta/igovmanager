@@ -342,6 +342,14 @@ def acceptance_awaits_decision(risk: GovernanceRisk) -> bool:
     )
 
 
+def _require_acceptance_pending(risk: GovernanceRisk) -> None:
+    """Refuse to decide an acceptance that awaits nothing, or that already went back to its owner."""
+    if not acceptance_awaits_decision(risk):
+        raise ValidationError(gettext("This risk acceptance does not await approval."))
+    if acceptance_return(risk):
+        raise ValidationError(gettext("This acceptance was already returned to the owner."))
+
+
 def acceptance_pending(risk: GovernanceRisk) -> bool:
     """The second line may decide now: an acceptance awaiting it that the owner has not been sent back."""
     return acceptance_awaits_decision(risk) and not acceptance_return(risk)
@@ -454,7 +462,10 @@ def can_approve_acceptance(user, risk: GovernanceRisk) -> bool:
 
 
 def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
-    """The risks whose acceptance this user may approve, as can_approve_acceptance decides, in one query.
+    """The risks whose acceptance this user may approve, as can_approve_acceptance decides.
+
+    Two small queries find the returned acceptances (matched in Python); the result is the
+    queryset of the waiting ones without them.
 
     ``policy`` is the policy in effect (RiskPolicy.current()), passed in by callers that already read it.
     """
@@ -523,7 +534,10 @@ def acceptance_return(risk: GovernanceRisk):
 
 @transaction.atomic
 def return_risk_acceptance(risk: GovernanceRisk, actor, *, reason: str) -> GovernanceRisk:
-    """The second line sends the acceptance back to the owner, with its reason; it stays pending."""
+    """The second line sends the acceptance back to the owner, with its reason.
+
+    It leaves the second line's queue until the owner answers with a new assessment.
+    """
     from work.project_services import lock_graph
 
     # Graph before risk, as approve_risk_acceptance does on the same row.
@@ -536,8 +550,7 @@ def return_risk_acceptance(risk: GovernanceRisk, actor, *, reason: str) -> Gover
                 "The acceptance must be approved by a risk manager other than the owner and whoever recorded it."
             )
         )
-    if not acceptance_awaits_decision(risk):
-        raise ValidationError(gettext("This risk acceptance does not await approval."))
+    _require_acceptance_pending(risk)
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Provide a reason for returning this item."))
@@ -574,8 +587,7 @@ def approve_risk_acceptance(risk: GovernanceRisk, actor) -> GovernanceRisk:
                 "The acceptance must be approved by a risk manager other than the owner and whoever recorded it."
             )
         )
-    if not acceptance_awaits_decision(risk):
-        raise ValidationError(gettext("This risk acceptance does not await approval."))
+    _require_acceptance_pending(risk)
     risk.acceptance_approved_by, risk.acceptance_approved_at = actor, timezone.now()
     risk.save(update_fields=["acceptance_approved_by", "acceptance_approved_at", "updated_at"])
     finish_task(risk, actor=actor)

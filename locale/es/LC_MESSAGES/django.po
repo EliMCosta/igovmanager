@@ -56259,3 +56259,6 @@ msgstr "Nota de conclusión"
 
 msgid "Confirm finish"
 msgstr "Confirmar conclusión"
+
+msgid "This acceptance was already returned to the owner."
+msgstr "Esta aceptación ya fue devuelta al responsable."

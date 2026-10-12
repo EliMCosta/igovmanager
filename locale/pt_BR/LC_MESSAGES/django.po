@@ -8022,7 +8022,7 @@ msgid "Results of the previous plan"
 msgstr "Resultados do plano anterior"
 
 msgid "Risk of the plan"
-msgstr "Risco"
+msgstr "Risco do plano"
 
 msgid "General justification of alignment"
 msgstr "Justificativa geral do alinhamento"
@@ -55953,3 +55953,6 @@ msgstr "Nota de conclusão"
 
 msgid "Confirm finish"
 msgstr "Confirmar conclusão"
+
+msgid "This acceptance was already returned to the owner."
+msgstr "Esta aceitação já foi devolvida ao responsável."

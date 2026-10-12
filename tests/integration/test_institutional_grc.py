@@ -941,6 +941,13 @@ def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
         )
         with graph_before_audit():
             return_risk_acceptance(risk, second_manager, reason="Treat it instead.")
+        # The owner answers the return; only then is the acceptance the second line's again.
+        assess_risk(
+            risk,
+            owner,
+            rationale="Longer validity.",
+            accepted_until=today + timedelta(days=45),
+        )
         approve_risk_acceptance(risk, second_manager)
     # Including risks by hand ("Include selected" loops over several) takes the graph first too.
     from django.db import transaction

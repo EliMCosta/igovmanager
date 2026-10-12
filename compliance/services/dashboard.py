@@ -504,15 +504,13 @@ def second_line_reviewers(program, cache: dict | None = None) -> str:
 
     ``cache`` (unit id -> text) saves a lookup per row when a caller lists many records.
     """
-    from core.review import reviewer_queryset
+    from compliance.services.diligences import _reviewers
 
     key = program.unit_id
     if cache is not None and key in cache:
         return cache[key]
     # One more than shown, to know whether the list goes on.
-    reviewers = list(
-        reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)[:4]
-    )
+    reviewers = list(_reviewers(program)[:4])
     names = (
         ", ".join(person_label(user) for user in reviewers[:3]) + ("…" if len(reviewers) > 3 else "")
         if reviewers

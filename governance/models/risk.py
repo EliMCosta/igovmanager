@@ -440,7 +440,7 @@ class GovernanceRiskControl(TimeStampedUUIDModel):
         GovernanceRisk,
         on_delete=models.CASCADE,
         related_name="control_links",
-        verbose_name=gettext_lazy("Risk of the plan"),
+        verbose_name=gettext_lazy("Risk"),
     )
     program_control = models.ForeignKey(
         "compliance.ProgramControl",
@@ -499,7 +499,7 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
         GovernanceRisk,
         on_delete=models.PROTECT,
         related_name="assessments",
-        verbose_name=gettext_lazy("Risk of the plan"),
+        verbose_name=gettext_lazy("Risk"),
     )
     policy = models.ForeignKey(
         RiskPolicy,
