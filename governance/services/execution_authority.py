@@ -47,6 +47,7 @@ CONTEXT_MODELS = {
     # supplier evaluation workflow); the synced task only mirrors that record's review state.
     "governance.indicatormeasurement",
     "governance.continuityplan",
+    "governance.continuityexercise",
     "governance.supplierevaluation",
     # The indicator owner's synced task ("no measurement approved", "in attention") only asks for a
     # measurement, whose submission is gated by require_indicator.

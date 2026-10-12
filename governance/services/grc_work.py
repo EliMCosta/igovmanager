@@ -136,6 +136,7 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
     from core.models import CapabilityCode
     from core.permissions import has_action_capability
     from governance.models import RiskPolicy
+    from governance.services.bpm import reviews_waiting
     from governance.services.guiding_documents import revisions_awaiting_review
     from governance.services.institutional_risks import returns_to_record
     from governance.services.pdca import authorizations_to_deliberate
@@ -189,6 +190,21 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
                     "label": gettext_lazy("Coverage requests"),
                     "count": requests.count(),
                     "url": subject_link(oldest.risk, oldest.baseline),
+                }
+            )
+    # Process reviews have no list of their own: link the oldest, as coverage requests do.
+    models, measuring = reviews_waiting(user)
+    for label, rows, route in (
+        (gettext_lazy("Process models to review"), models, "management:bpm-model"),
+        (gettext_lazy("Improvements to verify"), measuring, "management:bpm-cycle"),
+    ):
+        if rows:
+            entries.append(
+                {
+                    "domain": "processos",
+                    "label": label,
+                    "count": len(rows),
+                    "url": reverse(route, args=[rows[0].pk]),
                 }
             )
     if pending := authorizations_to_deliberate(user):

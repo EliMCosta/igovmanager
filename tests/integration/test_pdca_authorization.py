@@ -965,3 +965,43 @@ def test_commitment_form_offers_neither_discarded_baselines_nor_archived_program
     offered = set(form.fields["baseline"].queryset)
     assert baseline in offered
     assert discarded not in offered and archived not in offered
+
+
+def test_improvement_refuses_a_task_assigned_to_someone_else(planning_case, unit, client):
+    from work.execution import link_execution
+    from work.services import create_task
+
+    manager, approver, _, _, _, revision, action = planning_case
+    approve(revision, manager, approver)
+    review = m.PlanningManagementReview.objects.create(
+        period=revision.monitoring_periods.order_by("period_start").first(),
+        action=action,
+        analysis="Insufficient effectiveness",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Fix configuration",
+        updated_by=manager,
+    )
+    others = create_task(actor=manager, title="Someone else's activity", assignee=approver, unit=unit)
+    link_execution(actor=manager, action=action, target=others, kind="tasks")
+    unrelated = create_task(actor=manager, title="Activity of another plan", assignee=manager, unit=unit)
+
+    with pytest.raises(ValidationError, match="Choose a task assigned to the improvement owner"):
+        pdca.create_improvement(
+            actor=manager,
+            review=review,
+            description="Fix configuration and test",
+            owner=manager,
+            due_date=timezone.localdate() + timedelta(days=10),
+            task=others,
+        )
+    assert not m.PlanningImprovement.objects.filter(review=review).exists()
+
+    # The picker offers only the action's own work.
+    client.force_login(manager)
+    form = client.get(
+        reverse("management:planning-improvement-create", args=[revision.pk, review.pk])
+    ).context["form"]
+    offered = set(form.fields["task"].queryset)
+    assert others in offered
+    assert unrelated not in offered

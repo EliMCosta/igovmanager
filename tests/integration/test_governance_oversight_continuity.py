@@ -200,6 +200,51 @@ def test_continuity_exercise_completion_hides_rto_rpo_for_product_plan(client, u
 
 
 @pytest.mark.django_db
+def test_exercise_lead_gets_a_task_until_the_exercise_is_done(unit, user_factory):
+    from work.models import Task
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    lead = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    plan = ContinuityPlan.objects.create(
+        code="PC-LEAD",
+        title="Product recovery led by another person",
+        product=product(unit, owner),
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Unavailability longer than 30 minutes.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, approver)
+    approve_continuity_plan(plan, approver)
+    plan_execution(continuity=plan)
+    scheduled_for = timezone.localdate() + timedelta(days=7)
+    exercise = ContinuityExercise.objects.create(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=scheduled_for,
+        led_by=lead,
+    )
+
+    task = Task.objects.get(source_object_id=str(exercise.pk))
+    assert (task.assignee, task.status, task.due_date) == (lead, "TODO", scheduled_for)
+    assert task.source_snapshot["assignment_field"] == "led_by"
+    assert task.source_url == reverse("management:continuity-exercise-complete", args=[exercise.pk])
+
+    ContinuityExercise.objects.filter(pk=exercise.pk).update(scheduled_for=timezone.localdate())
+    plan_execution(continuity=plan)
+    complete_continuity_exercise(
+        exercise, lead, outcome=ExerciseOutcome.SUCCESS, occurred_on=timezone.localdate()
+    )
+
+    task.refresh_from_db()
+    assert task.status == "DONE"
+
+
+@pytest.mark.django_db
 def test_continuity_exercise_rejects_negative_achieved_values(unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     service = Service.objects.create(
@@ -635,3 +680,42 @@ def test_failed_transition_rolls_back_the_plan_edit(client, unit, user_factory, 
 
     plan.refresh_from_db()
     assert (plan.status, plan.recovery_procedure) == ("APPROVED", "Restore and validate.")
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_exercise_services_lock_the_task_graph_first(unit, user_factory):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    # An exercise is a task source: its save takes the graph lock, so the services take it before the row.
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    plan = ContinuityPlan.objects.create(
+        code="PC-LOCK",
+        title="Product recovery",
+        product=product(unit, owner),
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Unavailability longer than 30 minutes.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, approver)
+    approve_continuity_plan(plan, approver)
+    plan_execution(continuity=plan)
+    done, cancelled = (
+        ContinuityExercise.objects.create(
+            plan=plan,
+            exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+            scheduled_for=timezone.localdate() + timedelta(days=days),
+            led_by=owner,
+        )
+        for days in (0, 1)
+    )
+    with advisory_lock_before_rows("governance_continuityexercise", GRAPH_LOCK), graph_before_audit():
+        complete_continuity_exercise(
+            done, owner, outcome=ExerciseOutcome.SUCCESS, occurred_on=timezone.localdate()
+        )
+        cancel_continuity_exercise(cancelled, owner, reason="Replaced by a joint simulation.")

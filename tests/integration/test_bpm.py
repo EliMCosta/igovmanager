@@ -807,6 +807,49 @@ def test_measure_stage_asks_independent_reviewers(actors, process):
     assert not author.notifications.filter(dedup_key__startswith="bpm-verify:").exists()
 
 
+def test_bpm_reviews_reach_the_decision_strip(actors, process, user_factory, unit):
+    from core.models import Notification
+    from governance.services.grc_work import waiting_decisions
+    from tests.support.planning_helpers import plan_execution
+
+    author, reviewer = actors
+    # Returning a model needs review; only approvers are asked to review it (as the task requires).
+    role = AccessRole.objects.create(code="PROCESS_RETURN_ONLY", name="Return process models")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.review"])
+    )
+    returner = user_factory(role=None)
+    RoleAssignment.objects.create(user=returner, role=role, unit=unit)
+
+    def strip(user):
+        return {entry["label"]: (entry["count"], entry["url"]) for entry in waiting_decisions(user)}
+
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    revision = bpm.model_decision(author, revision, "submit", "", revision.version)
+    assert strip(reviewer)["Process models to review"] == (
+        1,
+        reverse("management:bpm-model", args=[revision.pk]),
+    )
+    assert "Process models to review" not in strip(author)
+    assert not Notification.objects.filter(
+        dedup_key__startswith="bpm-model-submitted:", recipient=returner
+    ).exists()
+
+    bpm.model_decision(reviewer, revision, "approve", "Reviewed with process participants", revision.version)
+    assert "Process models to review" not in strip(reviewer)
+    cycle.refresh_from_db()
+    delivery = bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "adopt", evidence="Procedure and training accepted", version=cycle.version)
+    assert strip(reviewer)["Improvements to verify"] == (1, reverse("management:bpm-cycle", args=[cycle.pk]))
+    assert "Improvements to verify" not in strip(author)
+
+
 def test_cancelling_a_cycle_closes_pending_model_reviews(actors, process):
     author, _ = actors
     cycle = start(author, process)

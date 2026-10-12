@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record exercise evidence" processRef="Process_continuity-exercises-execute" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-exercises-execute" isExecutable="false">
-    <bpmn:documentation>Record actual recovery and data-loss results and the supporting execution evidence.</bpmn:documentation>
+    <bpmn:documentation>The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Exercise executor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_continuity_exercises_execute_1" name="Record exercise evidence">
-      <bpmn:documentation>Record actual recovery and data-loss results and the supporting execution evidence.</bpmn:documentation>
+      <bpmn:documentation>The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

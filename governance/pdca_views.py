@@ -477,7 +477,15 @@ def improvement_create(request, pk, review_pk):
         m.PlanningManagementReview, pk=review_pk, action__in=visible_actions(revision, request.user)
     )
     form = ImprovementForm(request.POST or None, instance=m.PlanningImprovement(review=review))
-    form.fields["task"].queryset = task_queryset_for_user(request.user)
+    # The action's own work: tasks it links, or of the projects executing it.
+    form.fields["task"].queryset = (
+        task_queryset_for_user(request.user)
+        .filter(
+            Q(planning_action_links__action=review.action)
+            | Q(project__planning_action_links__action=review.action)
+        )
+        .distinct()
+    )
     if request.method == "POST" and form.is_valid():
         try:
             pdca.create_improvement(

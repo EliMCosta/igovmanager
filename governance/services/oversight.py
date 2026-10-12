@@ -1558,6 +1558,10 @@ def complete_continuity_exercise(
     corrective_actions: str = "",
     action_due=None,
 ) -> ContinuityExercise:
+    from work.project_services import lock_graph
+
+    # The exercise is a task source: its save takes the task graph lock, which comes before row locks.
+    lock_graph()
     exercise = (
         ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
     )
@@ -1645,6 +1649,9 @@ def cancel_continuity_exercise(
     *,
     reason: str,
 ) -> ContinuityExercise:
+    from work.project_services import lock_graph
+
+    lock_graph()
     exercise = (
         ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
     )

@@ -56122,3 +56122,16 @@ msgstr "Respuesta presentada a la segunda línea."
 
 msgid "Waiting for the planning managers to cover the request."
 msgstr "A la espera de que los gestores de planificación cubran la solicitud."
+
+msgid "Process models to review"
+msgstr "Modelos de proceso por revisar"
+
+msgid "Improvements to verify"
+msgstr "Mejoras por verificar"
+
+msgid "Choose a task assigned to the improvement owner, or leave it empty to create one."
+msgstr "Elija una tarea asignada al responsable de la mejora o deje el campo vacío para crear una."
+
+msgctxt "process reference"
+msgid "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence."
+msgstr "El responsable del ejercicio, que tiene una tarea hasta que el ejercicio termina, registra los resultados reales de recuperación y de pérdida de datos y la evidencia de ejecución que los respalda."

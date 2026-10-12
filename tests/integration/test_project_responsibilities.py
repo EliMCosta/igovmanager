@@ -321,3 +321,102 @@ def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(p
     assert not can_execute_task(manager, task)
     with pytest.raises(PermissionDenied):
         transition_task(actor=manager, task=task, action="block", justification="No permission")
+
+
+def test_returned_plan_draft_is_the_cycle_owners_task(planning_case, user_factory):
+    from core.models import Role, RoleAssignment
+    from governance.models import ICTPlanRevisionState
+    from tests.support.planning_workspace import add_team_member
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+    from work.source_adapters import ResponsibilitySourceAdapter
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    member = user_factory(superuser=True)
+    RoleAssignment.objects.create(user=member, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    add_team_member(cycle, member)
+    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.RETURNED)
+
+    assert reconcile_responsibilities({manager.pk, member.pk})["failures"] == 0
+
+    task = (
+        Task.objects.filter(source_type="governance", source_object_id=str(revision.pk))
+        .exclude(status__in=["DONE", "CANCELLED"])
+        .get()
+    )
+    # Not a closed planning pool: the coordinator owns the draft.
+    assert (task.assignee, task.required_capability_id) == (manager, None)
+    assert task.source_snapshot["assignment_field"] == "cycle_owner"
+    assert member.pk not in task.source_snapshot["participant_ids"]
+    # "cycle_owner" names who holds it; the task is not handed on from the inbox.
+    with pytest.raises(ValidationError):
+        ResponsibilitySourceAdapter("governance").apply_assignment(task=task, assignee=member, actor=manager)
+
+
+def test_each_owner_with_missing_updates_gets_a_period_task(planning_case, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Role, RoleAssignment
+    from governance.models import (
+        ICTPlanRevisionState,
+        ICTStrategicObjectiveVersion,
+        PerformanceIndicator,
+        PlanningAction,
+        PlanningMonitoringPeriod,
+    )
+    from work.adapters import SourceTaskSpec
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+    from work.services import upsert_source_task
+
+    manager, _, _, _, _, revision, action = planning_case
+    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)
+    revision.refresh_from_db()
+    objective_owner, indicator_owner, waived_owner = (user_factory(superuser=True) for _ in range(3))
+    for user in (objective_owner, indicator_owner, waived_owner):
+        RoleAssignment.objects.create(user=user, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    today = timezone.localdate()
+    period = PlanningMonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=today,
+        period_end=today + timedelta(days=10),
+        due_date=today + timedelta(days=25),
+    )
+    ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision).update(owner=objective_owner)
+    PerformanceIndicator.objects.filter(planning_commitments__plan_revision=revision).update(
+        owner=indicator_owner
+    )
+    # An action starting after the period is waived: its owner owes no update.
+    PlanningAction.objects.filter(pk=action.pk).update(
+        owner=waived_owner, planned_start=period.period_end + timedelta(days=1)
+    )
+    # A task of the former shared key, which every item owner used to hold together.
+    stale, _ = upsert_source_task(
+        SourceTaskSpec(
+            source_type="governance",
+            source_object_id=str(period.pk),
+            responsibility_key=f"planejamento:workflow:planning-period-owner:{period.pk}",
+            title="Update your planning items",
+            unit_id=None,
+            assignee_id=waived_owner.pk,
+            domain="planejamento",
+            snapshot={"participant_ids": [waived_owner.pk], "domain_key": "planejamento"},
+        )
+    )
+
+    assert reconcile_responsibilities()["failures"] == 0
+
+    open_tasks = Task.objects.filter(source_object_id=str(period.pk)).exclude(
+        status__in=["DONE", "CANCELLED"]
+    )
+    owner_tasks = open_tasks.filter(source_key__contains="planning-period-owner")
+    assert sorted(task.assignee_id for task in owner_tasks) == sorted(
+        [objective_owner.pk, indicator_owner.pk]
+    )
+    assert len({task.source_key for task in owner_tasks}) == 2
+    # The cycle owner coordinates the period in their own task, not as an item owner.
+    assert open_tasks.exclude(pk__in=owner_tasks).get().assignee == manager
+    stale.refresh_from_db()
+    assert stale.status == "DONE"

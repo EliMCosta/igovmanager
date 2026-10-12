@@ -19766,7 +19766,7 @@
       "level_label": "Activity",
       "parent": "continuity-exercises",
       "operational_category": "GOVERNANCE",
-      "description": "Record actual recovery and data-loss results and the supporting execution evidence.",
+      "description": "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.",
       "purpose": "Record exercise evidence",
       "inputs": "Authorized exercise and recovery observations",
       "outputs": "Recovery and data-loss evidence",
@@ -19815,7 +19815,7 @@
       "level_label": "Task",
       "parent": "continuity-exercises-execute",
       "operational_category": "GOVERNANCE",
-      "description": "Record actual recovery and data-loss results and the supporting execution evidence.",
+      "description": "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.",
       "purpose": "Record exercise evidence",
       "inputs": "Authorized exercise and recovery observations",
       "outputs": "Recovery and data-loss evidence",
@@ -19824,7 +19824,7 @@
       "sources": [
         "governance/services/oversight.py"
       ],
-      "instructions": "Record actual recovery and data-loss results and the supporting execution evidence.",
+      "instructions": "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record exercise evidence: Authorized exercise and recovery observations.",

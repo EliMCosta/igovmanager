@@ -41,6 +41,7 @@ RESPONSIBILITY_SOURCE_MODELS = {
     "governance.contractperformancereview",
     "governance.itprocess",
     "governance.continuityplan",
+    "governance.continuityexercise",
     "governance.guidingdocument",
     "governance.guidingdocumentrevision",
     "governance.changeassessment",
@@ -53,6 +54,7 @@ RESPONSIBILITY_SOURCE_MODELS = {
     "governance.planningimprovement",
     "governance.publication",
     "governance.release",
+    "governance.releasestage",
     "compliance.controlassessment",
     "compliance.compliancefinding",
     "compliance.findingaction",
@@ -166,6 +168,9 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
                     people_only=False,
                 ).values_list("pk", flat=True)
             )
+        if label == "governance.releasestage":
+            # Without a named acceptance owner, the release owner accepts the deployed stage.
+            user_ids.add(instance.release.owner_id)
         # The cycle's monitors verify done improvements: open their review task once the improvement
         # is done in an approved period, and settle it on verification.
         cycle = None

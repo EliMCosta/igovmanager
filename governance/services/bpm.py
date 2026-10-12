@@ -111,6 +111,41 @@ def require(actor, cycle, action="update"):
         raise PermissionDenied(_("You cannot perform this process action in the participating units."))
 
 
+def _may(actor, cycle, action) -> bool:
+    try:
+        require(actor, cycle, action)
+    except PermissionDenied:
+        return False
+    return True
+
+
+def reviews_waiting(user):
+    """Models in review and adopted improvements to verify that this user may decide.
+
+    Their tasks wait in closed capability pools; the decision strip (grc_work.waiting_decisions)
+    shows them to whoever model_decision and transition("verify") would accept.
+    """
+    cycles = visible(user)
+    models = [
+        revision
+        for revision in ProcessModelRevision.objects.filter(
+            state="REVIEW", cycle__in=cycles, cycle__state__in=["ANALYZE", "DESIGN"]
+        )
+        .select_related("cycle")
+        .order_by("updated_at")
+        if user.pk not in model_authors(revision) and _may(user, revision.cycle, "approve")
+    ]
+    measuring = [
+        cycle
+        for cycle in cycles.filter(state="MEASURE")
+        .exclude(owner=user)
+        .exclude(created_by=user)
+        .order_by("updated_at")
+        if _may(user, cycle, "review")
+    ]
+    return models, measuring
+
+
 def locked(actor, cycle, action="update", version=None):
     # Reuse the existing cross-module lock order before row locks.
     from work.catalog_links import lock_catalog_links
@@ -871,11 +906,14 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
     from governance.services.grc_work import finish_task, pending_task
 
     if operation == "submit":
-        for candidate in reviewer_queryset(
-            roles=[CAP],
-            unit_id=cycle.unit_id,
-            exclude_user_ids=model_authors(revision),
+        from work.permissions import eligible_users
+
+        # Ask those who can approve, as the review task requires; a returner alone cannot finish it.
+        for candidate in eligible_users({cycle.unit_id}, capability=CAP, action="approve").exclude(
+            pk__in=model_authors(revision)
         ):
+            if not _may(candidate, cycle, "approve"):
+                continue
             notify(
                 candidate,
                 key=f"bpm-model-submitted:{revision.pk}:{revision.version}:{candidate.pk}",
@@ -990,9 +1028,7 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
         for candidate in reviewer_queryset(
             roles=[CAP], unit_id=cycle.unit_id, exclude_user_ids={cycle.owner_id, cycle.created_by_id}
         ):
-            try:
-                require(candidate, cycle, "review")
-            except PermissionDenied:
+            if not _may(candidate, cycle, "review"):
                 continue
             notify(
                 candidate,

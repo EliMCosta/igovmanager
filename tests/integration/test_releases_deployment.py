@@ -99,6 +99,34 @@ def test_reversing_completed_release_reopens_it_until_result(release_setup):
     assert s["stage"].state == "ROLLED_BACK"
 
 
+@pytest.mark.parametrize("named_owner", [True, False])
+def test_deployed_stage_gives_its_acceptance_owner_a_task(release_setup, named_owner):
+    from core.models import Notification
+    from work.models import Task
+
+    s = release_setup
+    # Without a named acceptance owner, the release owner accepts (accept_stage).
+    acceptor = s["reviewer"] if named_owner else s["actor"]
+    if named_owner:
+        ReleaseStage.objects.filter(pk=s["stage"].pk).update(acceptance_owner=acceptor)
+        s["stage"].refresh_from_db()
+    approve_release(actor=s["actor"], release=s["release"])
+    callback(dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
+
+    task = Task.objects.get(source_type="governance", source_object_id=str(s["stage"].pk))
+    assert (task.assignee, task.status, task.kind) == (acceptor, "TODO", "REVIEW")
+    assert task.source_snapshot["assignment_field"] == "acceptance_owner"
+    notice = Notification.objects.get(recipient=acceptor, about=f"governance.releasestage:{s['stage'].pk}")
+    assert notice.read_at is None
+
+    accept_stage(actor=acceptor, stage=s["stage"], notes="Accepted")
+
+    task.refresh_from_db()
+    notice.refresh_from_db()
+    assert task.status == "DONE"
+    assert notice.read_at is not None
+
+
 @pytest.mark.parametrize("stage_state", ["DEPLOYED", "ACCEPTED", "FAILED", "FAILED_ROLLBACK"])
 def test_cancelled_rollback_preserves_stage_and_can_retry(release_setup, stage_state):
     from governance.services.releases import schedule_releases

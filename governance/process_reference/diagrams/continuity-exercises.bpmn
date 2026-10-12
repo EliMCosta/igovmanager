@@ -36,7 +36,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_execute" name="Record exercise evidence" calledElement="Process_continuity-exercises-execute">
-      <bpmn:documentation>Record actual recovery and data-loss results and the supporting execution evidence.</bpmn:documentation>
+      <bpmn:documentation>The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>

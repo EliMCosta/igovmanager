@@ -942,6 +942,11 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
         review=review, description=description, owner=owner, due_date=due_date, task=task
     )
     if task is not None:
+        # The owner is told through their own task; someone else's would leave them unaware.
+        if task.assignee_id != owner.pk:
+            raise ValidationError(
+                gettext("Choose a task assigned to the improvement owner, or leave it empty to create one.")
+            )
         item.save()
         return item
     from work.services import create_task

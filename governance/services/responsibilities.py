@@ -48,6 +48,7 @@ from core.unit_scope import available_management_units, resolve_unit_scope, unit
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
+    ContinuityExercise,
     ContinuityPlan,
     ContinuityPlanStatus,
     Contract,
@@ -57,6 +58,7 @@ from governance.models import (
     ContractPerformanceReview,
     DecisionStatus,
     EvaluationState,
+    ExerciseOutcome,
     GovernanceDecision,
     GovernanceRisk,
     GovernanceSettings,
@@ -113,6 +115,9 @@ from governance.services.objectives import objective_catalog
 from governance.services.publication import publication_unit_ids, publications_for_units
 
 PERSONAL_TASK_DOMAIN_LABELS = dict(PERSONAL_TASK_DOMAINS)
+# Who holds a planning coordination task: the recorder deliberates; only the cycle owner executes
+# ("cycle_owner" is a label that keeps the task off the closed planning pool, not a reassignable field).
+COORDINATION_FIELDS = {"review": "decision_recorder", "execute": "cycle_owner", "follow": ""}
 # An open monitoring period becomes a task this many days before it ends.
 MONITORING_TASK_LEAD_DAYS = 15
 
@@ -894,6 +899,34 @@ def _workflow_task_candidates(
             urgency=urgency,
         )
 
+    # A planned exercise waits on its lead until it is completed or cancelled.
+    exercises = _scoped(
+        ContinuityExercise.objects.filter(led_by=user, outcome=ExerciseOutcome.PLANNED).select_related(
+            "plan__unit"
+        ),
+        selected_unit,
+        unit_ids,
+        field="plan__unit_id",
+    )
+    for item in exercises:
+        append(
+            source=item,
+            assignment_field="led_by",
+            identity=f"continuity-exercise:{item.pk}",
+            domain="continuidade",
+            title=format_lazy(
+                "{} · {}",
+                item.plan.code,
+                format_lazy(gettext_lazy("Exercise {value0}"), value0=localized_date(item.scheduled_for)),
+            ),
+            unit=item.plan.unit,
+            state=gettext_lazy("Complete exercise"),
+            url=reverse("management:continuity-exercise-complete", args=[item.pk]),
+            group="execute",
+            urgency=0 if item.scheduled_for < timezone.localdate() else 2,
+            due_date=item.scheduled_for,
+        )
+
     evaluations = _scoped(
         SupplierEvaluation.objects.filter(
             Q(reviewer=user, state=EvaluationState.REVIEW)
@@ -1005,11 +1038,13 @@ def _workflow_task_candidates(
                     format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_recorder)),
                     2,
                 )
-        else:
+        elif item.cycle.owner_id == user.pk:
             group, state, urgency = "execute", item.get_state_display(), 1
+        else:
+            continue
         append(
             source=item,
-            assignment_field="decision_recorder" if group == "review" else "",
+            assignment_field=COORDINATION_FIELDS[group],
             identity=f"planning-foundation:{item.pk}",
             domain="planejamento",
             # "<cycle> · <gate>" says which deliberation the base is heading to.
@@ -1057,11 +1092,13 @@ def _workflow_task_candidates(
                     format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_recorder)),
                     2,
                 )
-        else:
+        elif item.plan.cycle.owner_id == user.pk:
             group, state, urgency = "execute", item.get_state_display(), 1
+        else:
+            continue
         append(
             source=item,
-            assignment_field="decision_recorder" if group == "review" else "",
+            assignment_field=COORDINATION_FIELDS[group],
             identity=f"planning-revision:{item.pk}",
             domain="planejamento",
             title=format_lazy(
@@ -1107,11 +1144,13 @@ def _workflow_task_candidates(
                     format_lazy(gettext_lazy("Waiting for {value0}"), value0=_person(item.decision_recorder)),
                     2,
                 )
-        else:
+        elif item.plan_revision.plan.cycle.owner_id == user.pk:
             group, state, urgency = "execute", item.get_state_display(), 1
+        else:
+            continue
         append(
             source=item,
-            assignment_field="decision_recorder" if group == "review" else "",
+            assignment_field=COORDINATION_FIELDS[group],
             identity=f"planning-period:{item.pk}",
             domain="planejamento",
             title=f"{item.plan_revision.plan.code} · {item.period_end:%m/%Y}",
@@ -1123,17 +1162,16 @@ def _workflow_task_candidates(
             due_date=item.due_date if item.state == PlanningMonitoringState.OPEN else None,
         )
 
-    # Owners of monitored items (objectives, actions, personnel, indicators, budget, risks)
-    # get their own reminder near the period's end, separate from the cycle coordinator's
-    # task above, so they know to update their items even when off the cycle team.
-    from governance.services.planning_workspace import monitoring_owner, monitoring_targets
+    # Owners of items still missing their update (objectives, actions, due indicators) get their
+    # own reminder near the period's end, apart from the cycle owner's coordination task above.
+    from governance.services.planning import owners_with_missing_updates
 
     owner_periods = (
         PlanningMonitoringPeriod.objects.filter(
             state=PlanningMonitoringState.OPEN,
             period_end__lte=timezone.localdate() + timedelta(days=MONITORING_TASK_LEAD_DAYS),
         )
-        .exclude(pk__in=periods.values_list("pk", flat=True))
+        .exclude(plan_revision__plan__cycle__owner=user)
         .select_related("plan_revision__plan__cycle")
     )
     if selected_unit is not None:
@@ -1142,19 +1180,12 @@ def _workflow_task_candidates(
             | Q(plan_revision__plan__cycle__covered_units__in=resolve_unit_scope(selected_unit).unit_ids)
         )
     for period in owner_periods.distinct():
-        # ponytail: re-scans all 6 kinds per period to find ownership; fine at this scale,
-        # switch to per-kind owner_id filters if the period/kind count grows materially.
-        owns_item = any(
-            monitoring_owner(item, kind) == user.pk
-            for kind in ("objective", "action", "personnel", "indicator", "budget", "risk")
-            for item in monitoring_targets(period, kind, user)
-        )
-        if not owns_item:
+        if user.pk not in owners_with_missing_updates(period):
             continue
         append(
             source=period,
             assignment_field="owner",
-            identity=f"planning-period-owner:{period.pk}",
+            identity=f"planning-period-owner:{period.pk}:{user.pk}",
             domain="planejamento",
             title=format_lazy(
                 gettext_lazy("Update your planning items for period {value0}"),
@@ -1379,6 +1410,38 @@ def _workflow_task_candidates(
             unit=item.unit,
             state=gettext_lazy("Awaiting approval"),
             url=reverse("management:release-record", args=["releases", item.pk]),
+            group="review",
+            urgency=1,
+        )
+
+    # A deployed stage waits on whoever accept_stage lets accept it: its acceptance owner, else the
+    # release owner, with release approval.
+    from governance.release_models import ReleaseStage
+
+    stages = _scoped(
+        ReleaseStage.objects.filter(
+            Q(acceptance_owner=user) | Q(acceptance_owner__isnull=True, release__owner=user),
+            state=ReleaseStage.State.DEPLOYED,
+            functional_accepted_at__isnull=True,
+        ).select_related("release__unit"),
+        selected_unit,
+        unit_ids,
+        field="release__unit_id",
+    )
+    for item in stages:
+        if not can(RELEASE_CAP, "approve", item.release.unit_id):
+            continue
+        append(
+            source=item,
+            assignment_field="acceptance_owner",
+            identity=f"release-acceptance:{item.pk}",
+            domain="releases",
+            title=str(item),
+            unit=item.release.unit,
+            state=gettext_lazy("Record functional acceptance")
+            if item.activation_required
+            else gettext_lazy("Accept and make available"),
+            url=reverse("management:release-record", args=["stages", item.pk]),
             group="review",
             urgency=1,
         )

@@ -4540,6 +4540,23 @@ def missing_monitoring_actions(period: PlanningMonitoringPeriod, latest=None):
     )
 
 
+def owners_with_missing_updates(period: PlanningMonitoringPeriod) -> set[int]:
+    """Owners of the objectives, actions and due indicators the period still lacks an update for.
+
+    The items closing the period requires (_submit_monitoring_period): waived actions and indicators
+    not due this period owe nothing.
+    """
+    objectives = ICTStrategicObjectiveVersion.objects.filter(plan_revision=period.plan_revision).exclude(
+        pk__in=period.objective_updates.values("objective_version_id")
+    )
+    measured = set(period.indicator_measurements.values_list("commitment_id", flat=True))
+    return {
+        *objectives.values_list("owner_id", flat=True),
+        *missing_monitoring_actions(period).values_list("owner_id", flat=True),
+        *(item.indicator.owner_id for item in due_indicator_commitments(period) if item.pk not in measured),
+    } - {None}
+
+
 def carry_over_action_updates(period: PlanningMonitoringPeriod, actor):
     """Repeat the latest approved update of each missing action the actor may see and update.
 
