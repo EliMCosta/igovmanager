@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from core.models import Notification, RoleAssignment
 from governance.models import ChangeAssessment, ChangeStatus, ReferenceValue, TopologyNode
-from governance.release_models import DeploymentState
+from governance.release_models import DeploymentState, ReleaseStage
 from governance.service_management_models import ChangePolicy, ChangeReview, ServiceImprovement
 from governance.services import service_management as services
 from governance.services.oversight import assess_change, close_change, decide_change
@@ -538,6 +538,83 @@ def test_new_release_scope_invalidates_recorded_change_authorization(release_set
     assert services.authorization_blockers(change)
 
 
+def _approved_with_stage(s, unit):
+    change = make_change(s, unit)
+    s["stage"].change = change
+    s["stage"].planned_start, s["stage"].planned_end = change.planned_start, change.planned_end
+    s["stage"].save()
+    change = assess_change(change, s["actor"], s["reviewer"])
+    return decide_change(change, s["reviewer"], approve=True, notes="Approved scope")
+
+
+def test_moving_the_stage_inside_the_change_window_keeps_the_authorization(release_setup, unit):
+    from django.utils.translation import gettext
+
+    from governance.services.releases import readiness
+
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    stage = ReleaseStage.objects.get(pk=s["stage"].pk)
+    stage.planned_start, stage.planned_end = timezone.now(), change.planned_end - timedelta(minutes=5)
+    stage.save()
+    assert services.authorization_blockers(change) == []
+    outside = gettext("The change window does not cover the step.")
+    assert outside not in readiness(stage)["blockers"]
+    stage.planned_end = change.planned_end + timedelta(minutes=5)
+    stage.save()
+    assert services.authorization_blockers(change) == []
+    assert outside in readiness(stage)["blockers"]  # a TEST stage too, not only production
+
+
+def test_scope_edit_of_a_stage_invalidates_the_authorization(release_setup, unit):
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    s["stage"].required = False
+    s["stage"].save()
+    assert services.authorization_blockers(change)
+
+
+def test_stale_change_is_resubmitted_for_decision_without_a_return(release_setup, unit, client):
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    client.force_login(s["actor"])
+    url = reverse("management:change-detail", args=[change.pk])
+    assert 'id="change-authorization-outdated"' not in client.get(url).content.decode()
+    client.post(reverse("management:change-assess", args=[change.pk]), {"reviewer": s["reviewer"].pk})
+    change.refresh_from_db()
+    assert change.status == ChangeStatus.APPROVED  # a current authorization is not resubmitted
+
+    s["stage"].activation_required = True
+    s["stage"].save()
+    assert 'id="change-authorization-outdated"' in client.get(url).content.decode()
+    client.post(reverse("management:change-assess", args=[change.pk]), {"reviewer": s["reviewer"].pk})
+    change.refresh_from_db()
+    assert change.status == ChangeStatus.ASSESSED
+    assert change.returned_by is None and change.decision_by is None
+    change = decide_change(change, s["reviewer"], approve=True, notes="Scope re-approved")
+    assert services.authorization_blockers(change) == []
+
+
+@pytest.mark.postgres
+def test_postgresql_stale_change_resubmission_takes_the_release_lock_first(release_setup, unit):
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    s["stage"].required = False
+    s["stage"].save()
+    assert assess_change(change, s["actor"], s["reviewer"]).status == ChangeStatus.ASSESSED
+
+
+def test_stage_form_of_an_approved_change_says_what_keeps_the_authorization(release_setup, unit, client):
+    from governance.services.releases import window
+
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    client.force_login(s["actor"])
+    for kind, pk in (("stages", s["stage"].pk), ("stage-items", s["stage"].stage_items.first().pk)):
+        warning = client.get(reverse("management:release-edit", args=[kind, pk])).context["form_warning"]
+        assert str(change) in warning and window(change.planned_start, change.planned_end)["start"] in warning
+
+
 @pytest.mark.parametrize("legacy_url", [False, True])
 def test_execution_evidence_is_collected_once_with_authorized_destination(
     release_setup, local_baseline, user_factory, client, django_assert_num_queries, legacy_url
@@ -638,6 +715,7 @@ def test_authorization_context_is_internal_and_incident_association_is_rechecked
     change = make_change(s, unit)
     # The change overlaps the stage window, so it must govern the stage rather than conflict with it.
     s["stage"].change = change
+    s["stage"].planned_start, s["stage"].planned_end = change.planned_start, change.planned_end
     s["stage"].save()
     change = assess_change(change, s["actor"], s["reviewer"])
     change = decide_change(change, s["reviewer"], approve=True, notes="Authorized")

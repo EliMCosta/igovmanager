@@ -401,12 +401,19 @@ def edit_record(request, kind, pk=None):
                 form.add_error(None, _api_error_message(exc))
         else:
             form.add_error(None, _api_error_message(APIValidationError(serializer.errors)))
+    stage = instance if kind == "stages" else getattr(instance, "stage", None)
+    if kind == "stage-items" and not instance and request.GET.get("stage"):
+        try:
+            stage = api.scoped(request.user, ReleaseStage).filter(pk=request.GET["stage"]).first()
+        except ValidationError:
+            stage = None
     return render(
         request,
         "management/form.html",
         {
             "title": f"{gettext('Edit') if pk else gettext('New record')} · {capfirst(model._meta.verbose_name)}",
             "form": form,
+            "form_warning": _change_window_warning(stage),
             "cancel_url": detail_url("versions", contextual_version)
             if contextual_version
             else detail_url(kind, instance)
@@ -415,6 +422,18 @@ def edit_record(request, kind, pk=None):
             **catalog_context,
         },
     )
+
+
+def _change_window_warning(stage):
+    """What keeps the approval of the stage's change, said on its stage and stage item forms (XCUT-01)."""
+    change = stage.change if stage and stage.change_id else None
+    if not change or change.status != "APPROVED":
+        return ""
+    return gettext(
+        "This stage belongs to approved change %(change)s. Moving its window inside %(start)s – %(end)s "
+        "keeps the authorization; changing the environment, executor, items or the mandatory/activation "
+        "flags sends the change back for decision."
+    ) % {"change": str(change), **services.window(change.planned_start, change.planned_end)}
 
 
 @login_required

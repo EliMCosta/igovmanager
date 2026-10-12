@@ -549,6 +549,7 @@ def _failed_deploy_under_rollback_policy(s, unit):
         test_evidence="OK",
     )
     s["stage"].change = change
+    s["stage"].planned_start, s["stage"].planned_end = change.planned_start, change.planned_end
     s["stage"].save()
     authorize_standard(actor=s["actor"], change=change)
     approve_release(actor=s["actor"], release=s["release"])

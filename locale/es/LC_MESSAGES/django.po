@@ -56165,3 +56165,37 @@ msgstr "Aceptación registrada: pase el riesgo a seguimiento"
 
 msgid "The acceptance has expired: record a new assessment."
 msgstr "La aceptación ha vencido: registre una nueva evaluación."
+
+msgid "Authorization outdated: resubmit for decision"
+msgstr "Autorización desactualizada: reenviar a decisión"
+
+msgid "Resubmit for decision"
+msgstr "Reenviar a decisión"
+
+msgid "Approve or reject the change, or return it"
+msgstr "Apruebe o rechace el cambio, o devuélvalo"
+
+msgid "Address the return and submit the change for decision again"
+msgstr "Atienda la devolución y envíe el cambio a decisión de nuevo"
+
+msgid "Submit the change for decision"
+msgstr "Envíe el cambio a decisión"
+
+msgid "Get a new authorization: resubmit for decision"
+msgstr "Obtenga una nueva autorización: reenvíe a decisión"
+
+msgid "Get IT plan coverage to complete the change"
+msgstr "Obtenga cobertura en el plan de TI para concluir el cambio"
+
+msgid "Run its release stages: the change closes when they are accepted"
+msgstr "Ejecute sus etapas de lanzamiento: el cambio se cierra cuando sean aceptadas"
+
+msgid "Carry out the change and record its result"
+msgstr "Realice el cambio y registre su resultado"
+
+#, python-format
+msgid "This stage belongs to approved change %(change)s. Moving its window inside %(start)s – %(end)s keeps the authorization; changing the environment, executor, items or the mandatory/activation flags sends the change back for decision."
+msgstr "Esta etapa pertenece al cambio aprobado %(change)s. Mover su ventana dentro de %(start)s – %(end)s mantiene la autorización; cambiar el entorno, el ejecutor, los ítems o las marcas de obligatoria/activación exige reenviar el cambio a decisión."
+
+msgid "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
+msgstr "La aprobación cubre el alcance, no el cronograma: una etapa de lanzamiento movida dentro de la ventana del cambio la mantiene. Una edición de alcance posterior la desactualiza, y el responsable reenvía el cambio a decisión sin devolución."

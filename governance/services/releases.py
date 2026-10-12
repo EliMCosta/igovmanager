@@ -641,12 +641,13 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
         from governance.services.service_management import authorization_blockers
 
         errors.extend(authorization_blockers(stage.change))
+        # The approval covers the scope; the window keeps it while inside the change's (XCUT-01).
+        if stage.change.planned_start > stage.planned_start or stage.change.planned_end < stage.planned_end:
+            errors.append(gettext("The change window does not cover the step."))
     if stage.target.environment == DeploymentTarget.Environment.PRODUCTION:
         change = stage.change
         if not change or change.status != "APPROVED":
             errors.append(gettext("Production requires approved change."))
-        elif change.planned_start > stage.planned_start or change.planned_end < stage.planned_end:
-            errors.append(gettext("The change window does not cover the step."))
         elif not {v.target.topology_node.pk for v in versions if hasattr(v.target, "topology_node")} <= set(
             change.target_nodes.values_list("pk", flat=True)
         ):

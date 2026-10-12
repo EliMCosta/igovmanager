@@ -55859,3 +55859,37 @@ msgstr "Aceitação registrada: passe o risco para monitoramento"
 
 msgid "The acceptance has expired: record a new assessment."
 msgstr "A aceitação expirou: registre uma nova avaliação."
+
+msgid "Authorization outdated: resubmit for decision"
+msgstr "Autorização desatualizada — reenviar para decisão"
+
+msgid "Resubmit for decision"
+msgstr "Reenviar para decisão"
+
+msgid "Approve or reject the change, or return it"
+msgstr "Aprove ou rejeite a mudança, ou devolva-a"
+
+msgid "Address the return and submit the change for decision again"
+msgstr "Atenda à devolução e envie a mudança para decisão novamente"
+
+msgid "Submit the change for decision"
+msgstr "Envie a mudança para decisão"
+
+msgid "Get a new authorization: resubmit for decision"
+msgstr "Obtenha nova autorização: reenvie para decisão"
+
+msgid "Get IT plan coverage to complete the change"
+msgstr "Obtenha cobertura no plano de TI para concluir a mudança"
+
+msgid "Run its release stages: the change closes when they are accepted"
+msgstr "Execute as etapas de implantação: a mudança se encerra quando forem aceitas"
+
+msgid "Carry out the change and record its result"
+msgstr "Realize a mudança e registre o resultado"
+
+#, python-format
+msgid "This stage belongs to approved change %(change)s. Moving its window inside %(start)s – %(end)s keeps the authorization; changing the environment, executor, items or the mandatory/activation flags sends the change back for decision."
+msgstr "Esta etapa pertence à mudança aprovada %(change)s. Mover a janela dentro de %(start)s – %(end)s mantém a autorização; alterar o ambiente, o executor, os itens ou as marcações de obrigatória/ativação exige reenviar a mudança para decisão."
+
+msgid "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
+msgstr "A aprovação cobre o escopo, não o cronograma: uma etapa de implantação movida dentro da janela da mudança a mantém. Uma edição de escopo posterior a desatualiza, e o responsável reenvia a mudança para decisão sem devolução."

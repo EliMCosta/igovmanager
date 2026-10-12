@@ -185,8 +185,15 @@ def _overlapping_changes(
 
 @transaction.atomic
 def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment:
+    """Submit the change for decision; an approved one whose authorization went stale goes back too."""
+    from governance.services.releases import lock_releases
+    from governance.services.service_management import authorization_blockers
+
+    lock_releases()
     change = ChangeAssessment.objects.select_for_update(of=("self",)).get(pk=change.pk)
-    if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
+    if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED} and not (
+        change.status == ChangeStatus.APPROVED and authorization_blockers(change)
+    ):
         raise ValidationError(gettext("Only an editable change can be assessed."))
     if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
         raise ValidationError(gettext("You cannot assess changes in this scope."))
@@ -846,6 +853,81 @@ def continuity_next_action(
         "responsible": person_label(planned.led_by) if planned else owner,
         "step": 4,
         "can_act": can_operate,
+    }
+
+
+CHANGE_STEPS = (
+    gettext_lazy("Draft"),
+    gettext_lazy("Decision"),
+    gettext_lazy("Execution"),
+    gettext_lazy("Closed"),
+)
+
+
+def change_next_action(
+    change: ChangeAssessment, workflow: dict, *, can_execute: bool, gate: dict | None, stale=()
+) -> dict | None:
+    """Who moves the change on, as the continuity plan's next action does.
+
+    ``stale`` is the approved change's ``authorization_blockers``: a scope edit after approval
+    sends it back for decision. ``gate`` is its ``planning_gate``, which completing it runs.
+    """
+    from core.forms import person_label
+
+    owner = person_label(change.owner)
+    if workflow["is_in_review"]:
+        return {
+            "action": gettext("Approve or reject the change, or return it"),
+            "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
+            "step": 2,
+            "can_act": workflow["can_decide"],
+        }
+    if change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
+        return {
+            "action": gettext("Address the return and submit the change for decision again")
+            if change.status == ChangeStatus.RETURNED
+            else gettext("Submit the change for decision"),
+            "responsible": owner,
+            "step": 1,
+            "can_act": workflow["can_submit"],
+        }
+    if change.status != ChangeStatus.APPROVED:
+        return None
+    if stale:
+        return {
+            "action": gettext("Get a new authorization: resubmit for decision"),
+            "responsible": owner,
+            "step": 2,
+            "can_act": workflow["can_submit"],
+            "pending": list(stale),
+        }
+    if gate:
+        return {
+            "action": gettext("Get IT plan coverage to complete the change"),
+            "responsible": owner,
+            "step": 3,
+            "can_act": can_execute,
+            "pending": gate["issues"],
+        }
+    stages = list(
+        change.release_stages.filter(required=True)
+        .exclude(state__in=["ACCEPTED", "FAILED", "ROLLED_BACK"])
+        .select_related("release")
+    )
+    if stages:
+        # consolidate_change closes the change once its mandatory stages end.
+        return {
+            "action": gettext("Run its release stages: the change closes when they are accepted"),
+            "responsible": owner,
+            "step": 3,
+            "can_act": can_execute,
+            "pending": [str(stage) for stage in stages],
+        }
+    return {
+        "action": gettext("Carry out the change and record its result"),
+        "responsible": owner,
+        "step": 3,
+        "can_act": can_execute,
     }
 
 

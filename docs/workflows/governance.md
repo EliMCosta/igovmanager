@@ -253,7 +253,7 @@ flowchart TB
 
 Changes are registered in GovTIC with a GLPI reference, impact snapshot, designated reviewer, return path, and implemented/failed closure. Actors are change managers, the system, and independent decision-makers.
 
-GLPI Change webhooks do not create assessments. Scope is editable only in DRAFT or RETURNED. Requester, assessor, and owner cannot decide their own change.
+GLPI Change webhooks do not create assessments. Scope is editable only in DRAFT or RETURNED. Requester, assessor, and owner cannot decide their own change. The approval covers scope, not schedule: moving a linked release stage inside the change window keeps it. A scope edit after approval (the stage's environment, executor, items, mandatory or activation flags) outdates it; the change page says so, and its owner resubmits the change for decision, which is not recorded as a return.
 
 ```mermaid
 flowchart TB

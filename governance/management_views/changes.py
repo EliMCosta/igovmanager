@@ -44,7 +44,9 @@ from governance.models import (
     ChangeStatus,
 )
 from governance.services.oversight import (
+    CHANGE_STEPS,
     assess_change,
+    change_next_action,
     close_change,
     decide_change,
     own_withdrawal,
@@ -337,6 +339,15 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
+    from governance.services.service_management import authorization_blockers
+
+    # A scope edit after approval (a release stage's items, executor...) asks for a new decision (XCUT-01).
+    authorization_issues = authorization_blockers(change) if change.status == ChangeStatus.APPROVED else []
+    may_update = any(
+        has_action_capability(request.user, role, "update", unit_id=str(change.unit_id))
+        for role in CHANGE_WRITE_ROLES
+    )
+    editable = change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
     workflow = _workflow_actions(
         request.user,
         state=change.status,
@@ -344,20 +355,8 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         review_state=ChangeStatus.ASSESSED,
         roles=CHANGE_REVIEW_ROLES,
         unit_id=change.unit_id,
-        can_edit=(
-            change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
-            and any(
-                has_action_capability(request.user, role, "update", unit_id=str(change.unit_id))
-                for role in CHANGE_WRITE_ROLES
-            )
-        ),
-        can_submit=(
-            change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
-            and any(
-                has_action_capability(request.user, role, "update", unit_id=str(change.unit_id))
-                for role in CHANGE_WRITE_ROLES
-            )
-        ),
+        can_edit=editable and may_update,
+        can_submit=(editable or bool(authorization_issues)) and may_update,
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
     may_execute = any(
@@ -365,6 +364,8 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         for role in CHANGE_WRITE_ROLES
     )
     can_execute = change.status == ChangeStatus.APPROVED and may_execute
+    # Closing as completed runs the planning gate on the change's activity.
+    gate = planning_gate(change, request.user) if can_execute else None
     topology_return = None
     if request.GET.get("topology_node"):
         # A stale or unreadable node only drops the way back; the change itself stays readable.
@@ -391,8 +392,12 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_duplicate": change.status == ChangeStatus.REJECTED
             and has_action_capability(request.user, CapabilityCode.CHANGES_MANAGE, "create"),
             "window_pending": timezone.now() < change.planned_start,
-            # Closing as completed runs the planning gate on the change's activity.
-            "planning_gate": planning_gate(change, request.user) if can_execute else None,
+            "planning_gate": gate,
+            "authorization_issues": authorization_issues,
+            "next_action": change_next_action(
+                change, workflow, can_execute=can_execute, gate=gate, stale=authorization_issues
+            ),
+            "workflow_steps": CHANGE_STEPS,
         },
     )
 

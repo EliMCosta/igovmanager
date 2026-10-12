@@ -459,6 +459,19 @@ def authorize_standard(*, actor, change):
     return change
 
 
+def _scope(context):
+    """The authorized scope: the context without stage windows, which readiness bounds by the change's."""
+    return digest(
+        {
+            **context,
+            "stages": [
+                {key: value for key, value in stage.items() if key not in {"start", "end"}}
+                for stage in context["stages"]
+            ],
+        }
+    )
+
+
 def authorization_blockers(change):
     if not change.authorization_snapshot:
         if change.operational_class != "NORMAL" or change.policy_id:
@@ -472,7 +485,12 @@ def authorization_blockers(change):
             return [_("The change authority no longer has permission.")]
         return []
     errors = []
-    if change.authorization_snapshot.get("digest") != digest(change_context(change)):
+    stored, current = change.authorization_snapshot.get("context"), change_context(change)
+    if (
+        _scope(stored) != _scope(current)
+        if stored
+        else change.authorization_snapshot.get("digest") != digest(current)
+    ):
         errors.append(_("The change context changed; obtain a new authorization."))
     if change.operational_class == "STANDARD":
         errors.extend(policy_blockers(change))

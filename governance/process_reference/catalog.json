@@ -10293,7 +10293,8 @@
       "rules": [
         "Scope is editable only in DRAFT or RETURNED. Requester, assessor and owner cannot decide their own change.",
         "Automatic authorization requires an eligible approved automatic policy. OBSERVE policies only record eligibility and leave the change awaiting a decision. GLPI Change webhooks do not create local change assessments.",
-        "A completed or failed result is recorded only after the planned start. Draft or returned changes can be withdrawn; a rejected change can be copied into a new draft."
+        "A completed or failed result is recorded only after the planned start. Draft or returned changes can be withdrawn; a rejected change can be copied into a new draft.",
+        "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
       ],
       "measures": [
         {

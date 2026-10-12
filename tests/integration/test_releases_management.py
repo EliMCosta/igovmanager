@@ -1166,3 +1166,44 @@ def test_release_pages_show_stored_texts_and_values_for_people(release_setup, us
     assert (gettext("Unit"), str(unit)) in response.context["fields"]
     form = client.get(reverse("management:release-create", args=["executors"])).content.decode()
     assert 'data-hides-fields="endpoint secret"' in form
+
+
+def test_approved_change_shows_stale_authorization(release_setup, unit, client):
+    from django.urls import reverse
+    from django.utils.translation import gettext
+
+    from governance.services.oversight import assess_change, decide_change
+    from tests.support.releases import make_change
+
+    s = release_setup
+    change = make_change(s, unit)
+    s["stage"].change = change
+    s["stage"].planned_start, s["stage"].planned_end = change.planned_start, change.planned_end
+    s["stage"].save()
+    decide_change(assess_change(change, s["actor"], s["reviewer"]), s["reviewer"], approve=True, notes="Go")
+    client.force_login(s["actor"])
+    stage_url = reverse("management:release-edit", args=["stages", s["stage"].pk])
+    minute = lambda moment: timezone.localtime(moment).strftime("%Y-%m-%dT%H:%M")  # noqa: E731
+    data = {
+        "release": s["release"].pk,
+        "position": 1,
+        "title": "Staging",
+        "target": s["target"].pk,
+        "executor": s["executor"].pk,
+        "change": change.pk,
+        "planned_start": minute(timezone.now() + timedelta(minutes=2)),
+        "planned_end": minute(timezone.now() + timedelta(minutes=15)),
+        "required": "on",
+    }
+    assert client.post(stage_url, data).status_code == 302
+    change_url = reverse("management:change-detail", args=[change.pk])
+    response = client.get(change_url)
+    assert 'id="change-authorization-outdated"' not in response.content.decode()
+    assert response.context["next_action"]["step"] == 3
+
+    assert client.post(stage_url, {**data, "required": ""}).status_code == 302
+    response = client.get(change_url)
+    assert 'id="change-authorization-outdated"' in response.content.decode()
+    next_action = response.context["next_action"]
+    assert next_action["action"] == gettext("Get a new authorization: resubmit for decision")
+    assert next_action["can_act"] and next_action["step"] == 2
