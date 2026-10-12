@@ -337,6 +337,7 @@ from work.execution_serializers import (
     ExecutionRoutineSerializer,
     ExecutionTaskSerializer,
 )
+from work.project_services import lock_graph
 from work.serializers import ProjectSerializer
 
 
@@ -756,6 +757,7 @@ class ContractViewSet(ScopedModelViewSet):
 
     @transaction.atomic
     def perform_update(self, serializer):
+        lock_graph()
         serializer.instance = Contract.objects.select_for_update().get(pk=serializer.instance.pk)
         ensure_contract_open(serializer.instance)
         super().perform_update(serializer)
@@ -855,6 +857,7 @@ class FinancialEntryViewSet(ContractChildViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_graph()
         Contract.objects.select_for_update().get(pk=instance.contract_id)
         if instance.reversals.exists():
             raise serializers.ValidationError(gettext("An entry with reversals cannot be deleted."))
@@ -2250,6 +2253,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         with transaction.atomic():
+            lock_graph()
             revision = (
                 GuidingDocumentRevision.objects.select_for_update()
                 .select_related("document")

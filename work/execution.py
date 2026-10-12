@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 from core.review import record_transition
 from governance.models import PlanningAction, PlanningScope
 from work.models import TaskKind
+from work.project_services import lock_graph
 
 from .models import TERMINAL_TASK_STATUSES, PlanningActionRoutineLink, PlanningActionTaskLink, Routine, Task
 from .permissions import task_queryset_for_user
@@ -98,6 +99,7 @@ def task_link_kind(task):
 def link_execution(*, actor, action, target, kind, remove=False):
     if kind not in {"tasks", "routines"}:
         raise ValidationError(_("Invalid execution type."))
+    lock_graph()
     PlanningAction.objects.select_for_update().get(pk=action.pk)
     action = action_for_user(actor, action.pk, edit=True)
     model, field, link_model = (

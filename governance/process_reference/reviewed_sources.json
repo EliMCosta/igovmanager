@@ -3,11 +3,11 @@
     "governance/jobs.py#acquisition_compatibility": "6bd6c7d4d88beabe90d41f18f85eb2e66a0bb17734de40ae9158b5d0efa7cfc6",
     "governance/jobs.py#acquisition_import": "55df7219c3600646f2c66725e6e7f735d24a917daf214d7f25150efb2d191f5b",
     "governance/jobs.py#acquisition_item_compatibility": "8175fe4a32518313673d8ce5fb150cd58f741f5e126df99fab61dcd1612f733f",
-    "governance/services/acquisitions.py": "f1eb043c724b281fa01160c6eee477af24f044769bc557239c154fb484c34106",
+    "governance/services/acquisitions.py": "749ed25cb5e624866fea1d5183b0e9fe8ce04c4aea52eef2588f9ff1db06ea89",
     "governance/services/acquisitions.py#preview": "f02c6dc7eb99cd29f5a04508b6662fc8f41f517f8cae1ff252ef452af96331a7",
-    "governance/services/acquisitions.py#publish": "5121e1847cd3aab3732cd01ddd8aaceb4988f04479cc49609f1bfcd9e8fec3dc",
-    "governance/services/acquisitions.py#resolve": "e37662640df5e7ce2c69d9b2246b12e1ed1c9dee3ba754bbd4f0136541c864c4",
-    "governance/services/acquisitions.py#upload": "266de9216f99282f120ab20aee1fb80f5babe100f3f999d93fe7a992f15b5402"
+    "governance/services/acquisitions.py#publish": "13e481b9f7be35594010b72ea1ddc7f6e7a86f00cb5cf3454367658ebd97737f",
+    "governance/services/acquisitions.py#resolve": "ac3f3005b19cba86f80ad8a0b3d922812ebdac4cbe0add9a621a5d3a2bf7ed41",
+    "governance/services/acquisitions.py#upload": "8f1958867ee5dcebe7b6557c38f92be2711532335e949567d0edfd29a02a6328"
   },
   "acquisition-execution": {
     "governance/services/acquisition_execution.py": "c147025a78592f22914ccee95b4ab16828c8034f56b5f37d4edc4b54b8703dc7",
@@ -43,18 +43,18 @@
   "catalog-topology": {
     "governance/management_views/portfolio.py": "fadb587db08e3ed5f3713418b1bb1ba9d58103767424ef4bec151359a6d02c37",
     "governance/services/topology.py": "614fa8503596dfd6b5c3553a774cb14821d1a0d5df3cb9a7a38bd6adb207d087",
-    "governance/signals.py": "5f857198ceec2c394cc3781e1a7e54d24b69c72a01f405417601f51979a51a3f"
+    "governance/signals.py": "b7e72548ae04a73106a866fdd1f0f857914892b9dbeaf6a5cf12fa8c39cc7e21"
   },
   "change-control": {
-    "governance/services/oversight.py": "f583dfbee419f539ae2b32c92031a50eded1e72d135a7081390e74fd1543117c",
+    "governance/services/oversight.py": "a14c12f0761f583f54c5d66d5daec99549892c98b7e9e97d81a528ad861a3ed6",
     "governance/services/oversight.py#assess_change": "4cafd2c07e2c3682eca59e92bd331e0680a022d3f9d92b7b6876d30b170cb9a1",
     "governance/services/oversight.py#close_change": "aa8b2267ea386737a1033d63f1f1f1ebe728c0b4acd670335386f251a26e9119",
     "governance/services/oversight.py#decide_change": "5f01658a269726a01bd1dfa6b92de03eaf3d2ee1a2794708860ca57f40860805",
     "governance/services/service_management.py#authorize_standard": "fb48c93c8fb0939809fa170acd9da41e969999bb17950433f990d40507586606"
   },
   "compliance-baseline": {
-    "compliance/services/programs.py": "7e50f388583226bff7e500f6670eba15a8ad002825e27546797cad3bf6451f33",
-    "compliance/services/programs.py#activate_baseline": "bb53989b18301ef6e02fa76b3b29630e50cf66f467c12ae7080dd84778ed3f26",
+    "compliance/services/programs.py": "3b3d5715c815ecb508030f2e6d0eaf5ffcf09814825704580b6f52cab2d0da81",
+    "compliance/services/programs.py#activate_baseline": "53ce6c29f2e5a258395a80f9616c62b19c4ba575269cfccbf3b165cee1cd5a93",
     "compliance/services/programs.py#baseline_readiness": "187d739b1aa75ffc07e551146c8f91f897067f74919ef9092dc390e8a2ee0a81",
     "compliance/services/programs.py#create_next_baseline": "35bc6eafe5ce3a2eae77c2072bfe2f124d6fb63280088a7e3271b1807d0b8be2"
   },
@@ -72,22 +72,22 @@
     "governance/services/service_management.py#verify_record": "fb2d8634a8ee37f185ec63e65350991677b7a06dbf42c02caa1fd6d74246fc8a"
   },
   "continuity-exercises": {
-    "governance/services/oversight.py": "f583dfbee419f539ae2b32c92031a50eded1e72d135a7081390e74fd1543117c",
-    "governance/services/oversight.py#cancel_continuity_exercise": "b977bf33dcae6b5c8a40661984d129be51629635d232fc6da03454c032b6e0a4",
-    "governance/services/oversight.py#complete_continuity_exercise": "0e09205e0264dedbd38f3641e94fa9e1fac59f7a532dedd1ee6da48a91c6d2e4",
+    "governance/services/oversight.py": "a14c12f0761f583f54c5d66d5daec99549892c98b7e9e97d81a528ad861a3ed6",
+    "governance/services/oversight.py#cancel_continuity_exercise": "4322391672a5cb9c01af8191923a4fc203a6501efacbb69d9ef8d04a2ef25a6a",
+    "governance/services/oversight.py#complete_continuity_exercise": "d2413ea2e65a562667a510db71825fcedf885be003139b091683c69e39514674",
     "governance/services/service_management.py#continuity_improvement": "bcaf669b7157b621dcb1d616e55161084d947a24bdf6ddf9c0a607bb75410f2c"
   },
   "continuity-plans": {
-    "governance/services/oversight.py": "f583dfbee419f539ae2b32c92031a50eded1e72d135a7081390e74fd1543117c",
-    "governance/services/oversight.py#approve_continuity_plan": "e52c9ab142d4516cbd74f581b2982778a3693ce7ae4ac949c7b6bc533231cb78",
-    "governance/services/oversight.py#retire_continuity_plan": "98232c8e6d56ce508256169d9078534806a874734b8485511a176fab1c5f4520",
-    "governance/services/oversight.py#submit_continuity_plan": "b67eff8af061ded6402c9b3f8bb05ccf4f91d833e16cd2efb8d8a80fa8d25267"
+    "governance/services/oversight.py": "a14c12f0761f583f54c5d66d5daec99549892c98b7e9e97d81a528ad861a3ed6",
+    "governance/services/oversight.py#approve_continuity_plan": "0b3e649c4eaa81ad2bb1620691638a757f799934a7a78a079da4f122328d14dc",
+    "governance/services/oversight.py#retire_continuity_plan": "9558b1ceb3fa8a355cb3c104fd0f4f146aafe80bed8e5025a15e7e8cd315b9d1",
+    "governance/services/oversight.py#submit_continuity_plan": "6d47795a5728a31e500882906fae18896e4469a2ef2dc984b2b258049a24a696"
   },
   "contract-administration": {
-    "governance/management_views/contracts.py": "1b576208825d7f9fdae6ec55625c9df46642746b617e6743ad3cef6b4b540c39",
-    "governance/services/contracts.py": "3e4f845ead95a9958f04625083b375f13f914eeb2f30d1d8f890e4527764fd5e",
-    "governance/services/contracts.py#close_contract": "0bb1fff1ce105725b36ad6cb04b7d8a75b7f3646b2b62b698f071eea18e97a5a",
-    "governance/services/contracts.py#reopen_contract": "f616f3f653c001434df38f7d171073eb4f129f4e197f40fea95717ea58805e36"
+    "governance/management_views/contracts.py": "1a89aa1bb06eb89276167add3b75468c3dc580c8908cc55f4acc85ce34575007",
+    "governance/services/contracts.py": "9561fd35a78b9296a7e961c2eadcc596cfb823c37ec48b1f5d441ba4dc86ae9e",
+    "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
+    "governance/services/contracts.py#reopen_contract": "67507aa75ca3519a545cb6e3c7283df5c5dccf218051734ceee52e4c19eb0a47"
   },
   "contract-renewal": {
     "governance/flow_types.py#ContractRenewalFlow": "d82d8f50dc0d31b371891f6f748ef7f9b120a3665e39809a0af099fb67eba311",
@@ -95,14 +95,14 @@
     "work/flows.py#reproject": "9f123d26a528405069c2b89090f98cd867337831b9a0fcf5cdaf6b9c45d981fe",
     "work/flows.py#request_cancel": "f95e5009090071958074dde670765c56bd39f3b00498be81c862386abac9f0f2",
     "work/flows.py#start_alerts": "5084c9cd26684a5a0b9534be18c4d9fabd86e6930174d05642c576bf50c7ccd8",
-    "work/flows.py#start_run": "a727a48d5e0da1f12daa3d1fbdccd8191fdb089cca1e78c854146999d20c1601",
+    "work/flows.py#start_run": "098e96a515e14bd491e545590c66106bd5c9760950933db858bc2a08a983d326",
     "work/jobs.py#flow_projections": "e99e842b9ad456f1075bdf2acdac58b27da655adde28b02ec0202708753029c0",
     "work/services.py#transition_task": "d6f4f75c41e022e0631ec596650a13f5ed897f29045b6cd8939c8254c72e474d"
   },
   "contract-review": {
-    "governance/services/oversight.py": "f583dfbee419f539ae2b32c92031a50eded1e72d135a7081390e74fd1543117c",
-    "governance/services/oversight.py#approve_contract_review": "e179695124f7e7d2c8603e57fdb02373c73c9aed2c15caf02f788a7a4427e491",
-    "governance/services/oversight.py#submit_contract_review": "bf827771194322541eb857db02cce6e916e240215a48095e9c06f0bb683fe8be"
+    "governance/services/oversight.py": "a14c12f0761f583f54c5d66d5daec99549892c98b7e9e97d81a528ad861a3ed6",
+    "governance/services/oversight.py#approve_contract_review": "efb14a97bb57daf04b56728a2e37c940c6c0bb380227818f71bfedf8e7530683",
+    "governance/services/oversight.py#submit_contract_review": "e095c1842d33b06d96641894bc1d4547fe2e8ae6e5131c0c89c7dedab612969c"
   },
   "control-assessment": {
     "compliance/jobs.py#compliance_schedule": "365d0bc43fe51dc1ed145293f965ea896adc44930bb454d5c75fe3db7d369119",
@@ -130,15 +130,15 @@
   },
   "demand-solutions": {
     "governance/services/pdca.py#decide_authorization": "9a2e42a0f53bed56e50e146ab553984aa2bfafe9fe09f93cd89ab59fb2de479a",
-    "governance/services/planning.py#decide_plan_revision": "f17b1ef8ef75edf8f469174628635c62b49410e0027fe651ef33c9a2823f69e4",
+    "governance/services/planning.py#decide_plan_revision": "3621991a65f3ee8150273663704186bd70fb205565475738c88f453acd3443f4",
     "governance/services/planning_assurance.py#triage": "136dbbc40d4953c5c0e9ad69e67e0874114da6ccc731abd255389dc45f0d025e",
-    "governance/services/planning_solutions.py": "b165e524216e061707147b851ff478702728b319df55117dddf82e538d298b85",
-    "governance/services/planning_solutions.py#select_option": "6421813565bf58acbbf39d9fc055acaeb052de0bdf0ef9ae62a1ce08f487df0c",
+    "governance/services/planning_solutions.py": "5026ddf79f1d06c86acc78b5a517b56e0a2fd992af5eb077966560b7095221ef",
+    "governance/services/planning_solutions.py#select_option": "f5230809f1cb555cc9af1c5397350f526f57a760325a2c70baf715cc4fb7504d",
     "governance/services/planning_value.py#adopt_demand": "1d80d641a75347e3ca12e9186e7d2c44cb5fce940dae759a9714c4602ce200e4",
-    "governance/services/planning_value.py#review_result": "e6f3b1c1d84d597505748fcd853cf0d96f4f9f7c04171aacdca1ab930676b154"
+    "governance/services/planning_value.py#review_result": "bee8ed4390abfe1da1643c5fe9ec6c78bf50d4c29e1594557030ae5578f266e6"
   },
   "execution-authorization": {
-    "governance/services/pdca.py": "fcefe6f4601ef9615f6db9483dce95c70bca6a42bcd272a08386355bee0aeb58",
+    "governance/services/pdca.py": "2def52ba7aed850efa5bd4463cccbc27ccab0b35dc76b575784b1cae70bd4629",
     "governance/services/pdca.py#action_authorized": "80403be6b3d05e826dcf61e7c9840d968bf79f335cb404f0d6378b1e3833d134",
     "governance/services/pdca.py#decide_authorization": "9a2e42a0f53bed56e50e146ab553984aa2bfafe9fe09f93cd89ab59fb2de479a",
     "governance/services/pdca.py#request_authorization": "3df8ed962738d4e04968a04b988597ab1a321a936b00a5067365007351bdb342"
@@ -153,7 +153,7 @@
     "governance/services/process_execution.py#recover": "c73461be0e20a9ba806bd5643afab42612613e26b638aa7bf7dbd7df9f961dcc"
   },
   "financial-ledger": {
-    "governance/models/contracts.py#FinancialEntry": "9194559d10f0893653ac7b6d2f20bfb553657d3ce4acf6338b71a91446e16262",
+    "governance/models/contracts.py#FinancialEntry": "e558d176a520603307a99e49cae64d80f1b1202a44facbb88adab9cb6180d454",
     "governance/services/finance_imports.py#import_entries": "aa9fbd4e96469cc6b6b174d3ff6f42b89e404b390293180214ddffedb62be233"
   },
   "financial-reporting": {
@@ -179,11 +179,11 @@
   },
   "guiding-documents": {
     "governance/jobs.py#guiding_document_alerts": "fc552a9c2d6b18eff34a9d7f3df5e617d4b9727b46b001201e33e7e22d39279f",
-    "governance/services/guiding_documents.py": "0537719e3e25a86c44dce68ad7c2c2cfd9032458886b5c53f3d38a694b1d108f",
-    "governance/services/guiding_documents.py#approve_revision": "e715cbd69bc75e35c33655f46ef0a31c93fe92d22b0ebb058641c37a28565243",
-    "governance/services/guiding_documents.py#revoke_revision": "baf367963bcbcc2a239a7f8a55f7d26913a92001b5733f1174905afd861cfe12",
+    "governance/services/guiding_documents.py": "e51e7360c883fa0ca18b53dbfcbb0c19c2c9fe1a8f87ced406adfcd2a7db8e14",
+    "governance/services/guiding_documents.py#approve_revision": "9ff5626684ff84d1d83e370dd53fd7efe3ee3e019cbeb07216f40a000fccc69d",
+    "governance/services/guiding_documents.py#revoke_revision": "6184405cfcb94aa725954df155ab4614a356c81669baf599d78520f86ca60905",
     "governance/services/guiding_documents.py#schedule_guiding_document_alerts": "e72041aaeb36a158a99400768fec9872d8865fa2e0d4c97e78ca87d4550a6709",
-    "governance/services/guiding_documents.py#submit_revision": "490adfc2ed7919875cb1445d1ad5059e1a9fc088a59e26c4a185f34696a02a56"
+    "governance/services/guiding_documents.py#submit_revision": "f784712bcb2915bfbeeab90d9bfe814e1dce4fba9ce2ce91613b3d3d80aaadef"
   },
   "identity-access": {
     "core/access_control.py": "fcbabfe39ac0044fb17083e7a58979323a961d33cd583000a6dbc897743d7075",
@@ -192,44 +192,44 @@
     "governance/management_views/settings.py": "737b50b622b12a682c520772f63d8e4d5b467c488a47afefbe6355c07a8e7b3b"
   },
   "measurement-approval": {
-    "governance/services/oversight.py": "f583dfbee419f539ae2b32c92031a50eded1e72d135a7081390e74fd1543117c",
+    "governance/services/oversight.py": "a14c12f0761f583f54c5d66d5daec99549892c98b7e9e97d81a528ad861a3ed6",
     "governance/services/oversight.py#_ensure_individual_measurement": "61a33ee3583fadd7445a3ca9071c1a2a950b9e14824e4459c077f9d4a214db3f",
-    "governance/services/oversight.py#approve_measurement": "f78158c7c639762b75ebc84ebda6a6c17de0a5f181095083625764fd0934c30d",
-    "governance/services/oversight.py#submit_measurement": "199a0c82fa854750cac31cc355881d131664911eaa66f292855b0b6015240f1e",
+    "governance/services/oversight.py#approve_measurement": "02b92767e29c3c77f48dd3108cba65de68e55b48237c093e7f1517f6e9565a07",
+    "governance/services/oversight.py#submit_measurement": "f4c858422c9ffdbc6dd143ac18bb6ef22937e27026b1ce487e3422e62de6ac33",
     "governance/services/process_monitoring.py#workspace": "bf4e44f7fbdb5c2effb7542bb2b1c9beaba2418f5264f319be9873b3caf4473e"
   },
   "needs-inventory": {
-    "governance/services/planning.py": "a4a7bd5ab5018cfcd68273333b037a120416d56e3ff37026959dd68e3f58a6ff",
+    "governance/services/planning.py": "3429bdc05a1b28427196f5a6660d9b4268193fe19670efa82a272031ce388a12",
     "governance/services/planning.py#_validate_decision_recorder": "e712f1d0dcb1c32b3f01214f52d466439b24ab80b26f25e82e86094966f9fca7",
     "governance/services/planning.py#close_need_campaign": "70ec8941e4b7d189aacaa8162687b81ea9e0e47fec6127a3618c5287e3e7da3f",
     "governance/services/planning.py#consolidate_need_campaign": "30543153440065efe084e6eadf9cbbe3f1713e1e86eae41790e9ea10395e0017",
-    "governance/services/planning.py#decide_inventory": "bab400ec057c36b0418bd46f2533f5a12663271803fc2948333b0afaa51240ed",
+    "governance/services/planning.py#decide_inventory": "ea174c0aff730088abea376a3adb257f8229c660fa475998307d46ce7d182394",
     "governance/services/planning.py#score_need": "931e53ab877e3f8537f5ba593f76ed16bedd93d841341e7078cd1ca559e367dc",
-    "governance/services/planning.py#submit_inventory": "db4ac9044fe61d4e8dac0c517433cfd1f1fe5d5bbf56bef657c04b500db44a60",
+    "governance/services/planning.py#submit_inventory": "0d32099079688213e69b1bec50447a7713d1678eb8ff0bcd290ec415c866d42d",
     "governance/services/planning.py#triage_need": "c069a368530f1c00dd51dc647a38e3d41b00821e71cb9f17fc48c3360305d9e3"
   },
   "planning-assurance": {
-    "governance/services/planning_assurance.py": "466b1d9004a375654b08843425e2e11d069fc877b11fd296a1554d4a401342bb",
+    "governance/services/planning_assurance.py": "39c4fc93c2e5538799b814087bae870162d4dd5dcd57606954c0866ee97ddd51",
     "governance/services/planning_assurance.py#complete_assessment": "cc85ca43ce2a2428642fb224fea230ffe11341c89a83d06d256eaed9415a80ec",
     "governance/services/planning_assurance.py#require_procurement": "37e2f02b445ebdc1c8a92c646a529fb683e62bb01fa3fd42e5adc8e449b1ba23",
     "governance/services/planning_assurance.py#save_allocation": "88c84a0148f51c5083b91cb09c5d6ea6b4d4d89ce802a3525bab07e630bd6f21"
   },
   "planning-foundation": {
-    "governance/services/planning.py": "a4a7bd5ab5018cfcd68273333b037a120416d56e3ff37026959dd68e3f58a6ff",
+    "governance/services/planning.py": "3429bdc05a1b28427196f5a6660d9b4268193fe19670efa82a272031ce388a12",
     "governance/services/planning.py#_validate_decision_recorder": "e712f1d0dcb1c32b3f01214f52d466439b24ab80b26f25e82e86094966f9fca7",
-    "governance/services/planning.py#decide_work_plan": "d52e6cf8961c6cb150499c0725116672598a65a175f131dfc317ccb31b98f6c3",
-    "governance/services/planning.py#submit_work_plan": "02e39ec76858d9d3c52ab921987e4b40efb9df52d4f0c8bc50c42fd327413b08"
+    "governance/services/planning.py#decide_work_plan": "4796a2d70a8195fc9f58c19bac18d4a40a52be67cfe44bd528d629ac45d82d27",
+    "governance/services/planning.py#submit_work_plan": "78f525a9bafe78f1caff04823029019e6d6d81e2d4b96a47c5f824877623fc83"
   },
   "planning-monitoring": {
     "governance/jobs.py#planning_alerts": "86d0a57b68f71c0a6c2cfc06030e115cc672f5cd25d97d26338a6b87bc539254",
     "governance/services/pdca.py#validate_monitoring": "fdfc887106c07a90553fe31f2452037c520452b2aa3887760cafa735ec3baad7",
     "governance/services/pdca.py#verify_improvement": "d31b5c41be9fb19dbb78c1e063e0dfb37d1ab885283d967507be5ecc6af0f789",
-    "governance/services/planning.py": "a4a7bd5ab5018cfcd68273333b037a120416d56e3ff37026959dd68e3f58a6ff",
-    "governance/services/planning.py#_lock_open_monitoring_period": "57fdada1167e1de1b64904975998adb389a4454abbb25bf2fc7526670790c991",
+    "governance/services/planning.py": "3429bdc05a1b28427196f5a6660d9b4268193fe19670efa82a272031ce388a12",
+    "governance/services/planning.py#_lock_open_monitoring_period": "4f221a75d4f2b5ab8037c8c4b350b3f88069e309ef5ae64a3fa4615dc1ec6ddc",
     "governance/services/planning.py#_submit_monitoring_period": "b8ded9f26cc54dded9efc77e0934502cc8c98be60eb73cbd4d5a47ebda0f08de",
     "governance/services/planning.py#_validate_decision_recorder": "e712f1d0dcb1c32b3f01214f52d466439b24ab80b26f25e82e86094966f9fca7",
-    "governance/services/planning.py#decide_monitoring_period": "9e9d15f733c67108903f73dd5172294bbf4408f39e8a20c9ccafb3e4d376a6c7",
-    "governance/services/planning.py#schedule_planning_alerts": "962d9bade1d8bd7ef9d96a07a2eb75202f08a8233ff7e065b24e2ffa1a2ec10a",
+    "governance/services/planning.py#decide_monitoring_period": "d05c1ea15ca3e703620fe38423a33b75b0da9b5dd9b841e65c58ac69f313e1c5",
+    "governance/services/planning.py#schedule_planning_alerts": "a2192644654342aff9df1aa603cdb43e199c27973c66a7008f2d99b83fac8a2c",
     "governance/services/planning.py#submit_monitoring_period": "aee2511572614fd7ad7ff7a716afac2674cc88948f0180990c78dde69a718922"
   },
   "portfolio-programs": {
@@ -248,10 +248,10 @@
   "procurement-flow": {
     "governance/services/planning_value.py#award_lot": "39cf6ddf3e5dbef005a2c28dfd2cdc7731349c1c5bcedada240b0e1bc9f06a78",
     "governance/services/planning_value.py#close_lot": "7dee6c2496c1cae252b1cb2fd5ce179dd810ccbceb1a8174ede6a931194bba9b",
-    "governance/services/planning_value.py#save_record": "340ae2bf6b44221f5ce0e42a7720f63a1f66ae7d7bf31455eb31769ac9e6cc5d",
+    "governance/services/planning_value.py#save_record": "514fe1c88ab533226db7715af64d0212e017600e47a70676f99b62bf0654104c",
     "work/flows.py#reproject": "9f123d26a528405069c2b89090f98cd867337831b9a0fcf5cdaf6b9c45d981fe",
     "work/flows.py#request_cancel": "f95e5009090071958074dde670765c56bd39f3b00498be81c862386abac9f0f2",
-    "work/flows.py#start_run": "a727a48d5e0da1f12daa3d1fbdccd8191fdb089cca1e78c854146999d20c1601",
+    "work/flows.py#start_run": "098e96a515e14bd491e545590c66106bd5c9760950933db858bc2a08a983d326",
     "work/services.py#transition_task": "d6f4f75c41e022e0631ec596650a13f5ed897f29045b6cd8939c8254c72e474d"
   },
   "project-changes": {
@@ -261,7 +261,7 @@
   },
   "project-delivery": {
     "governance/services/pdca.py#require_project": "8d4bebeaf5836d657e74b72aef73f6307aa24966e1417e8f60cb1eeced543b56",
-    "work/services.py": "a72a295b20ddf9821b04fc20c058515424779a5bf50d8a6e16b051498e9f21f1",
+    "work/services.py": "6e380246695075412e121d535317d07b567749d2a508434f8bbf32b830c3f817",
     "work/services.py#create_project": "6dad1626c358a1b3b98e698851732cc354fbeb6eaf6bd4d39d59c21017758557",
     "work/services.py#transition_project": "88023ac4cece592663efa7672f24e4b47414314b9422625d35955c5933acab1e"
   },
@@ -273,10 +273,10 @@
     "work/project_services.py#simulate_schedule": "87504dbc46a983f763589d7736edf9217ae9a1cf9188f3602ab9a0aa2b7fb414"
   },
   "publication": {
-    "governance/services/publication.py#approve": "508f451272496d50d69a308f0ab11d60fbbfc02fed1545f1cb627e12be75ae8b",
-    "governance/services/publication.py#prepare_draft": "ddccb0710cf7e182aa184a7493533e49b9af89a71ccc459aaf7d7c77f2c91f1e",
-    "governance/services/publication.py#submit_for_review": "72d7a8a456046c36cb121ee2b0bec4a274777c85398c6f1a1d41c42d73324ed2",
-    "governance/services/publication.py#withdraw": "8f2dd7a6769bfe9e5b59b0eb97aa6abc87361a590efd02973c826fea1fddba9c"
+    "governance/services/publication.py#approve": "c7f13c5f79b96c11db143b05fe5e62271f3930f9cfef02427496a41f16c3f857",
+    "governance/services/publication.py#prepare_draft": "fc524b0047f179c373631dfd73425a6611b45fd35c11390db3e08d6eb6ea1be1",
+    "governance/services/publication.py#submit_for_review": "5f8227ca78c363cc962fdbd8fb63fbaffd0dbf7aafee5a41e8a8f7a039c4056a",
+    "governance/services/publication.py#withdraw": "690df7e4ae7b5f4f62c6e5c367cf836fe685af709f0cd12d06865a9938af62e5"
   },
   "release-delivery": {
     "governance/jobs.py#service_management_rollback": "0be164d8b0bc0859be033fe3e38ad5b3ae7b07b0213fd5a38b09825859fc746e",
@@ -301,7 +301,7 @@
   "risk-assessment": {
     "governance/jobs.py#risk_reviews": "044d38ed85fc004155f43c09285f95d3c4d66dadda6df6ad9c053fb0f773034b",
     "governance/management_views/risks.py#risk_policy_edit": "c85278bb6c9b36079c812383b6540bbe858f5a4e7e19e952b4476052bef0056b",
-    "governance/services/risks.py": "70ba0d6946a5920f5c313e0f10ed235406e558c8fdacb2d61d370ba8c39e9776",
+    "governance/services/risks.py": "4cd5d4af3268e9045413c1341912b49391a5f1078158dc934791091a75adbbc8",
     "governance/services/risks.py#approve_risk_policy": "ec028bacbf61e90bebc0bc4d566e85c46e3bb38ce4c3177a30895344dc3ee0c7",
     "governance/services/risks.py#assess_risk": "308c768c98e246f0eb97e22cc78f1e806919ed84fde641d22f353600fb0e9ab8",
     "governance/services/risks.py#record_risk_snapshot": "c0cf7178132fdd9fc13afd45b21b9ffe2ebc5ba57d87d4c4117ed28211f283fb"
@@ -329,70 +329,70 @@
     "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944"
   },
   "service-handover": {
-    "governance/services/planning_assurance.py": "466b1d9004a375654b08843425e2e11d069fc877b11fd296a1554d4a401342bb",
+    "governance/services/planning_assurance.py": "39c4fc93c2e5538799b814087bae870162d4dd5dcd57606954c0866ee97ddd51",
     "governance/services/planning_assurance.py#accept_handover": "1bb485771bda5e708ec94eeb7794be2f2a92caca9a68168dee3572684ab004c5",
     "governance/services/planning_assurance.py#delivery_issues": "838183e9038f17a1b3be390fef248d167258571569b4881096ed4bacfcdfe6ff",
-    "governance/services/planning_assurance.py#save_handover": "0ef4649412a1ed9e2c970c2b272b489615c2653965017ffde129c99abf8d36a7"
+    "governance/services/planning_assurance.py#save_handover": "72f40c0a408b89e0cde097f6d7874f00b10ef984f9b98199edec0ce1e1c74513"
   },
   "service-improvement": {
-    "governance/services/service_management.py": "300d3af24ae3355e697629336315ce20fb9b00a808fa088a1f1ad92093bf3b51",
-    "governance/services/service_management.py#create_improvement_task": "796500c068c858f0555c3ce3e848895a861583349bacac828c1b56e20c3246e5",
+    "governance/services/service_management.py": "53c272f44da7b1c9303d83af1b9a7baec2436eeca29cf31ea762f57b0b6e0137",
+    "governance/services/service_management.py#create_improvement_task": "03515aa4ac55d52809c940da51c212ae1d77836717e4c0e9c444b2a985bd6996",
     "governance/services/service_management.py#verify_record": "fb2d8634a8ee37f185ec63e65350991677b7a06dbf42c02caa1fd6d74246fc8a",
     "governance/services/service_outcomes.py#improvement_queue": "3af3663994af4e84dea56c164bd73055c0eb447987fc76befcd197d0361d46c2"
   },
   "service-levels": {
     "governance/jobs.py#service_management_collect_evidence": "e08ff17a3c847dac973c224448e7d455c0d535f187d3ed675e81c96ac2d3f73a",
-    "governance/services/oversight.py#approve_measurement": "f78158c7c639762b75ebc84ebda6a6c17de0a5f181095083625764fd0934c30d",
-    "governance/services/service_management.py": "300d3af24ae3355e697629336315ce20fb9b00a808fa088a1f1ad92093bf3b51",
+    "governance/services/oversight.py#approve_measurement": "02b92767e29c3c77f48dd3108cba65de68e55b48237c093e7f1517f6e9565a07",
+    "governance/services/service_management.py": "53c272f44da7b1c9303d83af1b9a7baec2436eeca29cf31ea762f57b0b6e0137",
     "governance/services/service_management.py#_observation_measurement_values": "116906c114d7ba638fd5a6dee48fa73b4a29f3543d3aa7ac8e02523aa1e774b9",
-    "governance/services/service_management.py#_project_observation": "621b36ba349abfd19399c4b238ce72a228ed112bd9cecdc7a28b2322cb539105",
+    "governance/services/service_management.py#_project_observation": "a1ac735ae0ae66bfdaa6d7e99cf63c9684c685a0a90d2710924f28c7273097ce",
     "governance/services/service_management.py#approve_record": "85f02cb2276d10c5c889ed1897d1a18734fc3da978cf5ed8cca9680066a4c3ac",
     "governance/services/service_management.py#collect_execution_evidence": "dd04dc92fca8da7318cd6333f406c674ce49a2ac0b96f7aa32bc000e52d01241",
     "governance/services/service_management.py#ingest_observation": "01422b17319739e7ac3918958d5fa239accfe7353ce698b442027cd6e0642998",
-    "governance/services/service_management.py#prepare_contract_review": "83a55ff2bcef6b8a494a47fef2c2efb558f74785ff46d3be92ff2e2f23152b17",
+    "governance/services/service_management.py#prepare_contract_review": "7fbd84afa65018e4079a6a616e9d346e1eb9349a66c8307843748f469b56edd3",
     "governance/services/service_management.py#queue_execution_evidence": "5ebb307fd46513f8749ce1f22db33975f72aa051dd1182e558cf0a52405f7a9d",
     "governance/services/service_outcomes.py#agreement_coverage": "c5bba759a60ffec6b77f3e58a51b361c5fa6030a1d96cb8460132eff586432b8",
     "integrations/operations.py#import_service_measurement": "e01fa6530b3983025527a6a3ea1a8f026752a54fb5f66a82609f1a84350aa34e"
   },
   "service-practices": {
     "governance/jobs.py#service_management_reviews": "24e8c8914fca8d58c42fa0112e22d80b9aa1c2a0e5952134f8cca54443eea465",
-    "governance/services/service_management.py": "300d3af24ae3355e697629336315ce20fb9b00a808fa088a1f1ad92093bf3b51",
+    "governance/services/service_management.py": "53c272f44da7b1c9303d83af1b9a7baec2436eeca29cf31ea762f57b0b6e0137",
     "governance/services/service_management.py#approve_record": "85f02cb2276d10c5c889ed1897d1a18734fc3da978cf5ed8cca9680066a4c3ac",
     "governance/services/service_management.py#revoke_policy": "d4b208bd0f9ca999f1976399bf1a7bfbe62a7f34f2c76089b1e7024ff076dae0",
     "governance/services/service_management.py#schedule_reviews": "0331805f149fdfb0d4af35bc9b860897753d8db22cbb5bed731ed6682f5ef600"
   },
   "strategic-plan": {
     "governance/jobs.py#planning_generate_artifacts": "5d0ae22f26753c0fb137858ac0460b36a8c0448ea4f849f10657c5d3bd19aa19",
-    "governance/services/planning.py": "a4a7bd5ab5018cfcd68273333b037a120416d56e3ff37026959dd68e3f58a6ff",
+    "governance/services/planning.py": "3429bdc05a1b28427196f5a6660d9b4268193fe19670efa82a272031ce388a12",
     "governance/services/planning.py#_approval_reuse_decisions": "c992e86c7930affd9ba17c5313edc5811f754ba981bd287a2ea281c882e2bdf0",
     "governance/services/planning.py#_carry_plan_approval": "72a73b47e78ac21f86a6677646c73e5ad1426539abb7ef9355c9638e5bd8884a",
     "governance/services/planning.py#_validate_decision_recorder": "e712f1d0dcb1c32b3f01214f52d466439b24ab80b26f25e82e86094966f9fca7",
     "governance/services/planning.py#create_next_tactical_plan": "170ca928ad2e398e4a9ada019db5232d3fa2603a4ca531263e6f66c4a529482d",
     "governance/services/planning.py#create_plan_revision": "03f406d8bec212a388a2efbd63034d754ab5d05e2b7e29e319353952cfc7c8b7",
-    "governance/services/planning.py#decide_plan_revision": "f17b1ef8ef75edf8f469174628635c62b49410e0027fe651ef33c9a2823f69e4",
-    "governance/services/planning.py#submit_plan_revision": "c7536375f9ee719ad17c8c08e9655c693faf9818ee105f71776e59cd2c780efe"
+    "governance/services/planning.py#decide_plan_revision": "3621991a65f3ee8150273663704186bd70fb205565475738c88f453acd3443f4",
+    "governance/services/planning.py#submit_plan_revision": "e828c80058fac913fd451391751d243dc5e5b78e24d0e4d4333d561121f594de"
   },
   "supplier-evaluation": {
-    "governance/services/oversight.py": "f583dfbee419f539ae2b32c92031a50eded1e72d135a7081390e74fd1543117c",
-    "governance/services/oversight.py#approve_supplier_evaluation": "454d62cb4a239eda22a0f9a96134e8611adf6d6a7564c86cd1fde00ea5a29a46",
-    "governance/services/oversight.py#complete_supplier_action": "a780311716738177419e8fffcca1bee516000ce42775633abc3cb00ddfef756b",
-    "governance/services/oversight.py#submit_supplier_evaluation": "b1379510fa4746599d91abc9439cdd4c7c33c367a2936450ba2d68ea5c3892a9"
+    "governance/services/oversight.py": "a14c12f0761f583f54c5d66d5daec99549892c98b7e9e97d81a528ad861a3ed6",
+    "governance/services/oversight.py#approve_supplier_evaluation": "0b116b872b2125ddd826eeb604a89f0fef8e84a6b04fb23726578b4f900f7a6e",
+    "governance/services/oversight.py#complete_supplier_action": "1496d8b2ec3bec6a089a084bdf1eb9558c32f9722a0fc68452458c4bf48066ee",
+    "governance/services/oversight.py#submit_supplier_evaluation": "45af25d063692bc9d2e0b19b2dd16099bc9cd480b1458b8e578c91046d68381c"
   },
   "tactical-plan": {
-    "governance/services/planning.py": "a4a7bd5ab5018cfcd68273333b037a120416d56e3ff37026959dd68e3f58a6ff",
+    "governance/services/planning.py": "3429bdc05a1b28427196f5a6660d9b4268193fe19670efa82a272031ce388a12",
     "governance/services/planning.py#_approval_reuse_decisions": "c992e86c7930affd9ba17c5313edc5811f754ba981bd287a2ea281c882e2bdf0",
     "governance/services/planning.py#_carry_plan_approval": "72a73b47e78ac21f86a6677646c73e5ad1426539abb7ef9355c9638e5bd8884a",
     "governance/services/planning.py#_validate_decision_recorder": "e712f1d0dcb1c32b3f01214f52d466439b24ab80b26f25e82e86094966f9fca7",
     "governance/services/planning.py#create_next_tactical_plan": "170ca928ad2e398e4a9ada019db5232d3fa2603a4ca531263e6f66c4a529482d",
     "governance/services/planning.py#create_plan_revision": "03f406d8bec212a388a2efbd63034d754ab5d05e2b7e29e319353952cfc7c8b7",
-    "governance/services/planning.py#decide_plan_revision": "f17b1ef8ef75edf8f469174628635c62b49410e0027fe651ef33c9a2823f69e4",
-    "governance/services/planning.py#submit_plan_revision": "c7536375f9ee719ad17c8c08e9655c693faf9818ee105f71776e59cd2c780efe"
+    "governance/services/planning.py#decide_plan_revision": "3621991a65f3ee8150273663704186bd70fb205565475738c88f453acd3443f4",
+    "governance/services/planning.py#submit_plan_revision": "e828c80058fac913fd451391751d243dc5e5b78e24d0e4d4333d561121f594de"
   },
   "task-execution": {
     "work/jobs.py#reconcile_work": "03f2d9c151651d225e3e858951e46c816e731a973e8eedecd447a6b8aaf66fa0",
     "work/jobs.py#work_deadline_alerts": "ef180904efe0124ec0c1b118c3cb9b24249b8f76e741b8213ede015541d8e443",
     "work/reconciliation.py#reconcile_all_tasks": "85fd9f1a5300d643607c0143f6f87ba169e8bb15bd441b47c35fa227fd600ec3",
-    "work/services.py": "a72a295b20ddf9821b04fc20c058515424779a5bf50d8a6e16b051498e9f21f1",
+    "work/services.py": "6e380246695075412e121d535317d07b567749d2a508434f8bbf32b830c3f817",
     "work/services.py#assign_task": "28553e74d159b18a2e34c4557e818183d4d7f10c075a2fb377a7ca9237f328d9",
     "work/services.py#claim_task": "079e9a4e2e559965065eba59d621e1fb22ffb52e5a90629823cbdabcc5872cd8",
     "work/services.py#close_source_task": "231b0c2d3d0cd99b1f297903056b84af0addcda392db9f88e3dcb82f829a731d",

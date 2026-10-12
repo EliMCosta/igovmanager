@@ -15,6 +15,7 @@ from core.review import record_transition
 from governance import models as m
 from governance.models import ICTPlanKind
 from governance.services import planning_access
+from work.project_services import lock_graph
 
 
 def visible(actor):
@@ -121,6 +122,7 @@ def _decision_basis(solution, needs, goals):
 def save_solution(actor, instance, values):
     from governance.services.scoped_records import apply_scoped_values
 
+    lock_graph()
     creating = instance._state.adding
     if not creating:
         instance = m.PlanningSolution.objects.select_for_update().get(pk=instance.pk)
@@ -150,6 +152,7 @@ def save_solution(actor, instance, values):
 def save_option(actor, instance, values):
     from governance.services.scoped_records import apply_scoped_values
 
+    lock_graph()
     creating = instance._state.adding
     if not creating:
         instance = m.PlanningSolutionOption.objects.select_for_update().get(pk=instance.pk)
@@ -199,6 +202,7 @@ def choice_issues(solution, option):
 def select_option(actor, solution, option, reason):
     from governance.services.planning_assurance import assessment_issues
 
+    lock_graph()
     solution = m.PlanningSolution.objects.select_for_update().get(pk=solution.pk)
     require(actor, solution, consolidate=True)
     option = m.PlanningSolutionOption.objects.select_for_update().get(pk=option.pk)
@@ -258,6 +262,7 @@ def save_action(actor, instance, values):
     """Save the draft decomposition through the same operation for forms and API."""
     from governance.services.scoped_records import apply_scoped_values
 
+    lock_graph()
     creating = instance._state.adding
     if not creating:
         instance = m.PlanningAction.objects.select_for_update().get(pk=instance.pk)
@@ -296,7 +301,6 @@ def derive_from_strategic(actor, solution, tactical_revision):
     from governance import architecture_models
     from governance.services import architecture
     from governance.services.planning import ASSESSMENT_RELATIONS, _clone_row, _inherit_selection
-    from work.project_services import lock_graph
 
     architecture.lock()
     # The audit event below needs the graph lock: take it before the revision row, as plan decisions do.

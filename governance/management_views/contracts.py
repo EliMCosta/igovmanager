@@ -107,6 +107,7 @@ from governance.services.oversight import (
     visible_contract_reviews,
 )
 from governance.services.planning_access import visible_indicator_measurements_for_units
+from work.project_services import lock_graph
 
 CONTRACT_SORT_FIELDS = {"end": "current_end_date", "value": "current_value"}
 
@@ -549,6 +550,7 @@ def _contract_child(
         child = form.save(commit=False)
         try:
             with transaction.atomic():
+                lock_graph()
                 Contract.objects.select_for_update().get(pk=contract.pk)
                 child.full_clean()
                 child.save()
@@ -927,6 +929,7 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
             item.prepared_by = request.user
         try:
             with transaction.atomic():
+                lock_graph()
                 Contract.objects.select_for_update().get(pk=contract.pk)
                 item.full_clean()
                 item.save()

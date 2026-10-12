@@ -229,6 +229,9 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         )
         if previous and previous.state == MeasurementState.APPROVED:
             raise ValidationError(gettext("Approved monitoring records are immutable."))
+        from work.project_services import lock_graph
+
+        lock_graph()
         if self.kind == MonitoringKind.PERIODIC:
             # Without a DB constraint for overlapping dates, records of one contract are checked one at a time.
             list(Contract.objects.select_for_update().filter(pk=self.contract_id))

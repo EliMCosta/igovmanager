@@ -439,6 +439,9 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
                 raise ValidationError(_("Acquisition provenance is immutable."))
 
     def _ensure_parent_open(self):
+        from work.project_services import lock_graph
+
+        lock_graph()
         if self.action_id:
             from governance.models import ICTPlanRevision
 

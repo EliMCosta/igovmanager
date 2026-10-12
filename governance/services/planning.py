@@ -131,6 +131,7 @@ from governance.services.planning_value import (
     plan_solution_choices,
     resource_position,
 )
+from work.project_services import lock_graph
 
 AUTOMATIC_RANK_REASON = gettext_lazy("Classification calculated automatically.")
 
@@ -2023,6 +2024,7 @@ def inventory_issues(foundation):
 
 @transaction.atomic
 def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) -> PlanningFoundationRevision:
+    lock_graph()
     foundation = (
         PlanningFoundationRevision.objects.select_for_update(of=("self",))
         .select_related("cycle__template", "cycle__preparation_body")
@@ -2102,6 +2104,7 @@ def decide_work_plan(
     upload=None,
     evidence_url: str = "",
 ) -> PlanningFoundationRevision:
+    lock_graph()
     foundation = (
         PlanningFoundationRevision.objects.select_for_update(of=("self",))
         .select_related("cycle__preparation_body", "submitted_by", "decision_recorder")
@@ -2559,6 +2562,7 @@ DEFAULT_PRIORITY_CRITERIA = (
 
 @transaction.atomic
 def add_default_priority_criteria(foundation: PlanningFoundationRevision, actor) -> list:
+    lock_graph()
     foundation = (
         PlanningFoundationRevision.objects.select_for_update(of=("self",))
         .select_related("cycle")
@@ -2728,6 +2732,7 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
 
 @transaction.atomic
 def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) -> PlanningFoundationRevision:
+    lock_graph()
     foundation = (
         PlanningFoundationRevision.objects.select_for_update(of=("self",))
         .select_related("cycle__inventory_body", "predecessor")
@@ -2808,6 +2813,7 @@ def decide_inventory(
     upload=None,
     evidence_url: str = "",
 ) -> PlanningFoundationRevision:
+    lock_graph()
     foundation = (
         PlanningFoundationRevision.objects.select_for_update(of=("self",))
         .select_related("cycle__inventory_body", "submitted_by", "decision_recorder")
@@ -3461,6 +3467,7 @@ def _retarget_dependent_tactical(
 ) -> None:
     if revision.plan.kind != ICTPlanKind.STRATEGIC or not revision.predecessor_id:
         return
+    lock_graph()
     submitted_tactical_revisions = list(
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan", "submitted_by")
@@ -3728,6 +3735,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     from governance.services import architecture
 
     architecture.lock()
+    lock_graph()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan__cycle__final_body", "foundation", "predecessor")
@@ -3804,7 +3812,6 @@ def decide_plan_revision(
     expected_state: str | None = None,
 ) -> ICTPlanRevision:
     from governance.services import architecture
-    from work.project_services import lock_graph
 
     # Architecture lock first, as in submit/withdraw (their source saves take the graph lock later);
     # an approval settles coverage requests, so the graph lock precedes every row and the audit lock.
@@ -3967,6 +3974,7 @@ def withdraw_plan_revision(revision: ICTPlanRevision, actor, *, reason: str) -> 
     from governance.services import architecture
 
     architecture.lock()
+    lock_graph()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan__cycle", "decision_recorder")
@@ -4016,7 +4024,6 @@ def discard_plan_revision(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
     """
     from governance.models import PlanningExecutionAuthorization
     from governance.services.grc_work import finish_task
-    from work.project_services import lock_graph
 
     lock_graph()
     revision = (
@@ -4123,6 +4130,7 @@ def generate_plan_artifacts(revision: ICTPlanRevision) -> dict:
 
 @transaction.atomic
 def upload_signed_artifact(revision: ICTPlanRevision, actor, *, kind: str, upload) -> PlanningArtifact:
+    lock_graph()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan__cycle")
@@ -4366,6 +4374,7 @@ def set_planning_indicator_measurement(
     notes: str = "",
     narrative: str = "",
 ) -> PlanningIndicatorMeasurement:
+    lock_graph()
     period = (
         PlanningMonitoringPeriod.objects.select_for_update(of=("self",))
         .select_related("plan_revision__plan__cycle")
@@ -4618,6 +4627,7 @@ def submit_monitoring_period(
 
 
 def _lock_open_monitoring_period(period: PlanningMonitoringPeriod, actor) -> PlanningMonitoringPeriod:
+    lock_graph()
     period = (
         PlanningMonitoringPeriod.objects.select_for_update(of=("self",))
         .select_related("plan_revision__plan__cycle__final_body")
@@ -4753,6 +4763,7 @@ def _submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder)
 @transaction.atomic
 def reassign_decision_recorder(record, actor, recorder, *, reason: str):
     """Replace the recorder of a foundation, plan revision or monitoring period in deliberation."""
+    lock_graph()
     record = type(record).objects.select_for_update().get(pk=record.pk)
     # The recorder must belong to the body deliberating the record's current stage,
     # the same body its submit/decide functions validate.
@@ -4840,6 +4851,7 @@ def decide_monitoring_period(
     upload=None,
     evidence_url: str = "",
 ) -> PlanningMonitoringPeriod:
+    lock_graph()
     period = (
         PlanningMonitoringPeriod.objects.select_for_update(of=("self",))
         .select_related("plan_revision__plan__cycle__final_body", "submitted_by", "decision_recorder")
@@ -5754,7 +5766,6 @@ def clone_annual_cycle(
 
 def schedule_planning_alerts() -> dict[str, int]:
     from governance.services.risk_planning import settle_coverage_requests
-    from work.project_services import lock_graph
 
     pdca.schedule_authorization_alerts()
     with transaction.atomic():
@@ -6064,6 +6075,7 @@ def defer_needs_below_rank(revision, actor, *, rank: int, reason: str, needs):
 
 @transaction.atomic
 def set_need_disposition(revision, need, actor, *, state, reason=""):
+    lock_graph()
     revision = ICTPlanRevision.objects.select_for_update().select_related("plan__cycle").get(pk=revision.pk)
     ensure_cycle_manager(actor, revision.plan.cycle, action="update")
     if need.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(

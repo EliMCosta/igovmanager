@@ -1153,3 +1153,21 @@ def test_a_concurrent_duplicate_identifier_becomes_a_form_error(client, user_fac
     assert response.status_code == 200
     assert "already in use" in str(response.context["form"].errors["slug"])
     assert InstitutionalPage.objects.filter(slug="taken").count() == 1
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_publication_reviews_lock_the_task_graph_before_the_publication(contract, unit, user_factory):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    # A publication is a task source whose save takes the graph lock: the reviews take it before the row.
+    with advisory_lock_before_rows("governance_publication", GRAPH_LOCK):
+        publication = prepare_draft(contract, editor)
+        submit_for_review(publication, editor, publisher)
+        return_for_revision(publication, publisher, reason="Adjust the editorial title.")
+        prepare_draft(contract, editor)
+        submit_for_review(publication, editor, publisher)
+        approve(publication, publisher)
+        withdraw(publication, publisher, reason="Outdated content")

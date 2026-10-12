@@ -1340,6 +1340,9 @@ class FinancialEntry(TimeStampedUUIDModel):
             original and original.contract_id,
         }
         # Serialize entries and reversals on the contract, including edits to their source amounts.
+        from work.project_services import lock_graph
+
+        lock_graph()
         list(Contract.objects.select_for_update().filter(pk__in=contract_ids - {None}).order_by("pk"))
         appropriation_ids = {
             self.appropriation_id,
@@ -1378,7 +1381,9 @@ class FinancialEntry(TimeStampedUUIDModel):
     @transaction.atomic
     def delete(self, *args, **kwargs):
         from governance.models import BudgetAppropriation
+        from work.project_services import lock_graph
 
+        lock_graph()
         if self.contract_id:
             list(Contract.objects.select_for_update().filter(pk=self.contract_id))
         if self.appropriation_id:

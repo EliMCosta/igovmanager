@@ -926,3 +926,14 @@ def test_template_detail_names_people_and_predecessor_steps(client, user_factory
     page = client.get(reverse("management:flow-template-detail", args=[template.pk]))
     assert page.context["steps"][2]["predecessors"] == ["Consult the contractor", "Report"]
     assert person_label(manager) in page.text and manager.username not in page.text
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_flow_start_locks_the_task_graph_before_the_contract(manager, template, renewal):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    # Editing the contract takes the graph lock in pre_save, then updates its row: starting its
+    # renewal flow locks the contract in the same order.
+    with advisory_lock_before_rows("governance_contract", GRAPH_LOCK):
+        start(manager, renewal)

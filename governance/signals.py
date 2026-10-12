@@ -235,6 +235,9 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
         if not instance.plan_revision_id:
             return
     plan_revision_id = instance.plan_revision_id
+    from work.project_services import lock_graph
+
+    lock_graph()
     plan_state = (
         ICTPlanRevision.objects.select_for_update().values_list("state", flat=True).get(pk=plan_revision_id)
     )

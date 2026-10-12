@@ -52,6 +52,7 @@ from governance.models import (
 )
 from governance.services.planning import preferred_public_artifact
 from governance.services.topology import process_services
+from work.project_services import lock_graph
 
 PUBLICATION_REVIEW_ROLES = (CapabilityCode.PUBLICATIONS_REVIEW,)
 
@@ -512,6 +513,7 @@ def prepare_draft(
     | ICTPlan,
     editor,
 ) -> Publication:
+    lock_graph()
     resource_type, slug, payload = resource_payload(resource)
     payload = json_value(payload)
     publication, created = Publication.objects.select_for_update(of=("self",)).get_or_create(
@@ -564,6 +566,7 @@ def prepare_draft(
 
 @transaction.atomic
 def submit_for_review(publication: Publication, editor, reviewer) -> Publication:
+    lock_graph()
     publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
     if not all(
         has_action_capability(
@@ -606,6 +609,7 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
 
 @transaction.atomic
 def return_for_revision(publication: Publication, publisher, *, reason: str) -> Publication:
+    lock_graph()
     publication = (
         Publication.objects.select_for_update(of=("self",))
         .select_related("reviewer", "submitted_by")
@@ -733,6 +737,7 @@ def _validate_plan_publication(publication: Publication) -> None:
 
 @transaction.atomic
 def approve(publication: Publication, publisher) -> PublishedSnapshot:
+    lock_graph()
     publication = (
         Publication.objects.select_for_update(of=("self",))
         .select_related("reviewer", "submitted_by")
@@ -785,6 +790,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
 
 @transaction.atomic
 def reassign_publication(publication: Publication, actor, reviewer, *, reason: str) -> Publication:
+    lock_graph()
     publication = (
         Publication.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=publication.pk)
     )
@@ -827,6 +833,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
 
 @transaction.atomic
 def withdraw(publication: Publication, publisher, *, reason: str) -> Publication:
+    lock_graph()
     publication = Publication.objects.select_for_update(of=("self",)).get(pk=publication.pk)
     if not all(
         has_action_capability(

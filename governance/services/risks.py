@@ -35,6 +35,7 @@ from governance.models import (
     RiskResponse,
     RiskStatus,
 )
+from work.project_services import lock_graph
 
 RISK_WRITE_ROLES = (CapabilityCode.GOVERNANCE_MANAGE,)
 RISK_TREATMENT_FIELDS = frozenset(
@@ -707,6 +708,7 @@ def start_monitoring(risk: GovernanceRisk, actor) -> GovernanceRiskAssessment:
 
 @transaction.atomic
 def set_risk_controls(risk: GovernanceRisk, actor, controls) -> GovernanceRisk:
+    lock_graph()
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
     controls = list(controls)
@@ -762,6 +764,7 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
     """Move live risk links to the current control; retain removed links for review."""
     current = {item.control.code: item for item in baseline.controls.select_related("control")}
     # Use the same risk-before-links lock order as set_risk_controls.
+    lock_graph()
     list(
         GovernanceRisk.objects.select_for_update(of=("self",))
         .filter(control_links__program_control__baseline__program=baseline.program)

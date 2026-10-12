@@ -27,6 +27,7 @@ from governance.services.planning_value import related as value_related
 from governance.services.planning_value import require, solution_snapshot, visible
 from governance.services.scoped_records import apply_scoped_values
 from work.models import TaskStatus
+from work.project_services import lock_graph
 
 DIMENSIONS = {
     "alternative_reuse": gettext_lazy("Alternative: reuse an existing catalog solution"),
@@ -122,6 +123,7 @@ def related(actor, model):
 @transaction.atomic
 def save_handover(actor, instance, values):
     arch.lock()
+    lock_graph()
     if not instance._state.adding:
         instance = m.PlanningOperationalHandover.objects.select_for_update().get(pk=instance.pk)
         if not related(actor, type(instance)).filter(pk=instance.pk).exists():
@@ -248,6 +250,7 @@ def create_tactical_plan(actor, cycle, code, title, body, unit):
 @transaction.atomic
 def save_assessment(actor, instance, values):
     arch.lock()
+    lock_graph()
     adding = instance._state.adding
     if not adding:
         instance = m.PlanningSolutionAssessment.objects.select_for_update().get(pk=instance.pk)

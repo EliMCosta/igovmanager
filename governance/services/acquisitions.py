@@ -60,6 +60,7 @@ from governance.services.planning_access import (
     ensure_need_contributor,
     scoped_planning_cycles,
 )
+from work.project_services import lock_graph
 
 CAPABILITY = "management.acquisition-catalogs.read"
 BATCH_SIZE = 1000
@@ -208,6 +209,7 @@ def upload(actor, catalog, uploaded, profile):
         if not size:
             raise ValidationError(_("The catalog file is empty."))
         with transaction.atomic():
+            lock_graph()
             catalog = AcquisitionCatalog.objects.select_for_update().get(pk=catalog.pk)
             existing = catalog.versions.filter(
                 source_hash=digest.hexdigest(),
@@ -402,6 +404,7 @@ def import_version(version_id):
                 if number > checkpoint:
                     _save_import_batch(version, checkpoint, number, batch, pending_nodes, report)
         with transaction.atomic():
+            lock_graph()
             current = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
             if current.state in ("READY", "PUBLISHED", "INVALID"):
                 return {"state": current.state}
@@ -439,6 +442,7 @@ def import_version(version_id):
 
 def _save_import_batch(version, expected, number, batch, nodes, report):
     with transaction.atomic():
+        lock_graph()
         current = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
         if current.processed_rows != expected or current.state not in ("QUEUED", "PROCESSING"):
             raise RuntimeError("Another worker advanced this import; retry from the checkpoint.")
@@ -559,6 +563,7 @@ def _with_cutoff(version):
 @transaction.atomic
 def publish(actor, version):
     require(actor, "publish", shared=True)
+    lock_graph()
     catalog = AcquisitionCatalog.objects.select_for_update().get(pk=version.catalog_id)
     version = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
     if version.state != "READY":
@@ -612,6 +617,7 @@ def reconcile(version_id):
     while True:
         with transaction.atomic():
             initial = AcquisitionCatalogVersion.objects.get(pk=version_id)
+            lock_graph()
             catalog = AcquisitionCatalog.objects.select_for_update().get(pk=initial.catalog_id)
             version = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version_id)
             if not version.compatibility_running:
@@ -773,6 +779,7 @@ def save_item(actor, item, values):
         architecture.lock()
     elif sources is not None:
         raise ValidationError(_("Only lot items consolidate planned items."))
+    lock_graph()
     catalog = AcquisitionCatalog.objects.select_for_update().get(pk=original.version.catalog_id)
     parent = values.get(kind) or getattr(item, kind)
     parent_for(actor, kind, parent.pk, write=True)
@@ -924,6 +931,7 @@ def resolve(actor, version, acquisition_ids, target, reason):
     reason = reason.strip()
     if not reason or not acquisition_ids or len(acquisition_ids) > 1000:
         raise ValidationError(_("Provide a reason and between one and 1000 acquisition items."))
+    lock_graph()
     catalog = AcquisitionCatalog.objects.select_for_update().get(pk=version.catalog_id)
     if catalog.current_version_id != version.pk:
         raise ValidationError(_("The catalog changed. Refresh before deciding."))
@@ -1136,6 +1144,7 @@ def _ensure_current_reference(item, catalog):
 @transaction.atomic
 def reconcile_item(item_id):
     item = AcquisitionItem.objects.select_related("original_item__version").get(pk=item_id)
+    lock_graph()
     catalog = AcquisitionCatalog.objects.select_for_update().get(pk=item.original_item.version.catalog_id)
     item = AcquisitionItem.objects.select_for_update().get(pk=item_id)
     _ensure_current_reference(item, catalog)

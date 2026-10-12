@@ -47,6 +47,7 @@ from governance.models import (
     successor_action_ids,
 )
 from governance.services.attention import RECENT_EXPIRY_DAYS, _with_contract_renewal_state
+from work.project_services import lock_graph
 
 
 def suppliers_for_units(unit_ids, scope):
@@ -563,6 +564,7 @@ def ensure_contract_open(contract: Contract) -> None:
 def close_contract(
     *, actor, contract: Contract, reason: str, objectives: str, lessons_learned: str, report_url: str = ""
 ) -> Contract:
+    lock_graph()
     contract = Contract.objects.select_for_update().get(pk=contract.pk)
     if not has_action_capability(
         actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
@@ -600,6 +602,7 @@ def close_contract(
 
 @transaction.atomic
 def reopen_contract(*, actor, contract: Contract, reason: str) -> Contract:
+    lock_graph()
     contract = Contract.objects.select_for_update().get(pk=contract.pk)
     if not has_action_capability(
         actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)

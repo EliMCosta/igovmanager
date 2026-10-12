@@ -44,6 +44,7 @@ from governance.services.topology import (
     impacted_it_processes,
     scoped_topology_nodes,
 )
+from work.project_services import lock_graph
 
 INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
 INDICATOR_REVIEW_ROLES = (CapabilityCode.INDICATORS_REVIEW,)
@@ -462,6 +463,7 @@ def close_change(change, actor, *, outcome, notes):
 
 @transaction.atomic
 def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAssessment:
+    lock_graph()
     change = (
         ChangeAssessment.objects.select_for_update(of=("self",))
         .select_related("decision_reviewer")
@@ -500,6 +502,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
 
 @transaction.atomic
 def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -> ChangeAssessment:
+    lock_graph()
     change = (
         ChangeAssessment.objects.select_for_update(of=("self",))
         .select_related("decision_reviewer")
@@ -547,6 +550,7 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
 
 @transaction.atomic
 def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> IndicatorMeasurement:
+    lock_graph()
     measurement = (
         IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "measured_by")
@@ -592,6 +596,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
 
 @transaction.atomic
 def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str) -> IndicatorMeasurement:
+    lock_graph()
     measurement = (
         IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "measured_by", "reviewer")
@@ -633,6 +638,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
 
 @transaction.atomic
 def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMeasurement:
+    lock_graph()
     measurement = (
         IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "measured_by", "reviewer")
@@ -739,6 +745,7 @@ def discard_measurement(measurement: IndicatorMeasurement, actor) -> None:
 
     from work.reconciliation import reconcile_responsibilities
 
+    lock_graph()
     measurement = IndicatorMeasurement.objects.select_for_update(of=("self",)).get(pk=measurement.pk)
     if measurement.source_monitoring_period_id:
         raise PermissionDenied(gettext("Planning measurements are managed by the period of origin."))
@@ -934,6 +941,7 @@ def change_next_action(
 def reassign_measurement(
     measurement: IndicatorMeasurement, actor, reviewer, *, reason: str
 ) -> IndicatorMeasurement:
+    lock_graph()
     measurement = (
         IndicatorMeasurement.objects.select_for_update(of=("self",))
         .select_related("indicator", "reviewer")
@@ -1077,6 +1085,7 @@ def review_measurement_errors(review, period_start, period_end, measurements) ->
 
 @transaction.atomic
 def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -> ContractPerformanceReview:
+    lock_graph()
     review = (
         ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "prepared_by")
@@ -1138,6 +1147,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
 def return_contract_review(
     review: ContractPerformanceReview, actor, *, reason: str
 ) -> ContractPerformanceReview:
+    lock_graph()
     review = (
         ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "prepared_by", "reviewer")
@@ -1180,6 +1190,7 @@ def return_contract_review(
 
 @transaction.atomic
 def approve_contract_review(review: ContractPerformanceReview, actor) -> ContractPerformanceReview:
+    lock_graph()
     review = (
         ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "prepared_by", "reviewer")
@@ -1259,6 +1270,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
 def reassign_contract_review(
     review: ContractPerformanceReview, actor, reviewer, *, reason: str
 ) -> ContractPerformanceReview:
+    lock_graph()
     review = (
         ContractPerformanceReview.objects.select_for_update(of=("self",))
         .select_related("contract", "reviewer")
@@ -1309,6 +1321,7 @@ def reassign_contract_review(
 
 @transaction.atomic
 def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityPlan:
+    lock_graph()
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("owner").get(pk=plan.pk)
     if plan.status not in {
         ContinuityPlanStatus.DRAFT,
@@ -1348,6 +1361,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
 
 @transaction.atomic
 def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> ContinuityPlan:
+    lock_graph()
     plan = (
         ContinuityPlan.objects.select_for_update(of=("self",))
         .select_related("owner", "reviewer")
@@ -1386,6 +1400,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
 
 @transaction.atomic
 def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
+    lock_graph()
     plan = (
         ContinuityPlan.objects.select_for_update(of=("self",))
         .select_related("owner", "reviewer")
@@ -1420,6 +1435,7 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
 
 @transaction.atomic
 def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: str) -> ContinuityPlan:
+    lock_graph()
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=plan.pk)
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError(gettext("Only a revision plan can be reassigned."))
@@ -1461,6 +1477,7 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
 
 @transaction.atomic
 def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) -> SupplierEvaluation:
+    lock_graph()
     evaluation = (
         SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "evaluator")
@@ -1503,6 +1520,7 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
 
 @transaction.atomic
 def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason: str) -> SupplierEvaluation:
+    lock_graph()
     evaluation = (
         SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "evaluator", "reviewer")
@@ -1543,6 +1561,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
 
 @transaction.atomic
 def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> SupplierEvaluation:
+    lock_graph()
     evaluation = (
         SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "evaluator", "reviewer")
@@ -1580,6 +1599,7 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
 def reassign_supplier_evaluation(
     evaluation: SupplierEvaluation, actor, reviewer, *, reason: str
 ) -> SupplierEvaluation:
+    lock_graph()
     evaluation = (
         SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier", "reviewer")
@@ -1639,8 +1659,6 @@ def complete_continuity_exercise(
     corrective_actions: str = "",
     action_due=None,
 ) -> ContinuityExercise:
-    from work.project_services import lock_graph
-
     # The exercise is a task source: its save takes the task graph lock, which comes before row locks.
     lock_graph()
     exercise = (
@@ -1730,8 +1748,6 @@ def cancel_continuity_exercise(
     *,
     reason: str,
 ) -> ContinuityExercise:
-    from work.project_services import lock_graph
-
     lock_graph()
     exercise = (
         ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
@@ -1771,6 +1787,7 @@ def retire_continuity_plan(
     *,
     reason: str,
 ) -> ContinuityPlan:
+    lock_graph()
     plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=plan.pk)
     if plan.status == ContinuityPlanStatus.RETIRED:
         raise ValidationError(gettext("The plan's already gone."))
@@ -1809,6 +1826,7 @@ def complete_supplier_action(
     notes: str,
     evidence_url: str,
 ) -> SupplierEvaluation:
+    lock_graph()
     evaluation = (
         SupplierEvaluation.objects.select_for_update(of=("self",))
         .select_related("supplier")
@@ -1885,6 +1903,7 @@ def decision_next_action(decision: GovernanceDecision, *, can_act: bool) -> dict
 
 @transaction.atomic
 def implement_decision(decision: GovernanceDecision, actor, *, evidence_url: str) -> GovernanceDecision:
+    lock_graph()
     decision = GovernanceDecision.objects.select_for_update().get(pk=decision.pk)
     if not _can_action(actor, DECISION_WRITE_ROLES, "update", decision.unit_id):
         raise ValidationError(gettext("The user cannot manage decisions in this scope."))
@@ -1903,6 +1922,7 @@ def implement_decision(decision: GovernanceDecision, actor, *, evidence_url: str
 
 @transaction.atomic
 def cancel_decision(decision: GovernanceDecision, actor, *, reason: str) -> GovernanceDecision:
+    lock_graph()
     decision = GovernanceDecision.objects.select_for_update().get(pk=decision.pk)
     if not _can_action(actor, DECISION_WRITE_ROLES, "update", decision.unit_id):
         raise ValidationError(gettext("The user cannot manage decisions in this scope."))

@@ -2031,6 +2031,9 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
 
     @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
+        from work.project_services import lock_graph
+
+        lock_graph()
         self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
         if getattr(self, "annex_id", None) and self.annex.plan_revision_id != self.plan_revision_id:
             raise ValidationError(gettext("The Annex shall be part of the same revision of the plan."))
@@ -2043,6 +2046,9 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
 
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
+        from work.project_services import lock_graph
+
+        lock_graph()
         self.plan_revision = ICTPlanRevision.objects.select_for_update().get(pk=self.plan_revision_id)
         if getattr(self, "annex_id", None) and self.annex.plan_revision_id != self.plan_revision_id:
             raise ValidationError(gettext("The Annex shall be part of the same revision of the plan."))

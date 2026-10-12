@@ -1236,6 +1236,8 @@ def mitigation_wait(task: Task, *, lock: bool = False):
     link = RiskTreatmentAction.objects.filter(task=task).first()
     if link is None:
         return None
+    if lock:
+        lock_graph()
     risks = GovernanceRisk.objects.select_for_update() if lock else GovernanceRisk.objects
     risk = risks.get(pk=link.risk_id)
     return awaiting_decision(risk) if treatment_issues(risk) else None
@@ -1809,6 +1811,7 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
 def configure_pool_policy(
     *, actor, unit=None, required_role=None, required_capability=None, self_claim_enabled=False
 ) -> TaskPoolPolicy:
+    lock_graph()
     if not can_configure_pools(actor, _scope_value(getattr(unit, "pk", unit))):
         raise PermissionDenied(gettext("You cannot configure task pools in this scope."))
     lookup = {"unit": unit}

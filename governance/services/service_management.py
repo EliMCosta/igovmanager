@@ -36,6 +36,7 @@ from governance.service_management_models import (
     ServiceObservation,
 )
 from integrations.operational_models import OperationalRecord, OperationalRule
+from work.project_services import lock_graph
 
 CAPABILITIES = {
     OperationalRecord: CapabilityCode.SERVICES_MANAGE,
@@ -206,6 +207,7 @@ def _require_owner(actor, record):
 
 @transaction.atomic
 def start_treatment(*, actor, record):
+    lock_graph()
     record = ServiceImprovement.objects.select_for_update().get(pk=record.pk)
     _require_owner(actor, record)
     if record.started_at:
@@ -221,6 +223,7 @@ def start_treatment(*, actor, record):
 
 @transaction.atomic
 def record_improvement_action(*, actor, record, notes):
+    lock_graph()
     record = ServiceImprovement.objects.select_for_update().get(pk=record.pk)
     _require_owner(actor, record)
     if not notes.strip():
@@ -541,6 +544,7 @@ def ensure_change_review(change):
 def consolidate_change(change):
     from governance.models import ChangeAssessment
 
+    lock_graph()
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
     stages = change.release_stages.filter(required=True)
     if (
@@ -617,6 +621,7 @@ def _project_observation(record, actor):
     from governance.models import IndicatorMeasurement, PerformanceIndicator
 
     # Different agreement revisions may share the same indicator and date period.
+    lock_graph()
     PerformanceIndicator.objects.select_for_update().get(pk=record.agreement.indicator_id)
     period = {
         "indicator_id": record.agreement.indicator_id,
@@ -848,6 +853,7 @@ def schedule_reviews():
 def create_improvement_task(*, actor, record):
     from work.services import create_task
 
+    lock_graph()
     record = ServiceImprovement.objects.select_for_update().get(pk=record.pk)
     require(actor, record, "update")
     if record.effective is True:
@@ -1013,6 +1019,7 @@ def prepare_contract_review(*, actor, agreement, reference_month, gross_amount, 
             )
         )
     _require_action(actor, CONTRACT_WRITE_ROLES, "create", agreement.unit_id)
+    lock_graph()
     Contract.objects.select_for_update().get(pk=agreement.contract_id)
     # Agreement-driven monitoring is periodic over the calendar month.
     period_start = reference_month.replace(day=1)

@@ -441,3 +441,20 @@ def test_first_draft_asks_for_confirmation_without_claiming_a_copy(client, plann
     assert f'data-confirm="Open a new revision of {plan.code}?"' in page
     assert "While it is open no other revision of the plan can be started" in page
     assert "with a copy of all of its content" not in page
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_plan_content_and_submission_lock_the_task_graph_before_the_revision(planning_case):
+    from governance.services.planning_solutions import save_action
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    manager, approver, *_, revision, action = planning_case
+    # The plan revision is a task source whose save takes the graph lock: content edits and the
+    # submission take it before the revision row, as plan decisions do.
+    with (
+        advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK),
+        advisory_lock_before_rows("governance_planningaction", GRAPH_LOCK),
+    ):
+        save_action(manager, action, {"execution_scope": "Deliver the service catalog to every unit."})
+        submit_plan_revision(revision, manager, approver)

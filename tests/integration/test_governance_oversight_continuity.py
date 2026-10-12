@@ -719,3 +719,29 @@ def test_exercise_services_lock_the_task_graph_first(unit, user_factory):
             done, owner, outcome=ExerciseOutcome.SUCCESS, occurred_on=timezone.localdate()
         )
         cancel_continuity_exercise(cancelled, owner, reason="Replaced by a joint simulation.")
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_continuity_plan_reviews_lock_the_task_graph_before_the_plan(unit, user_factory):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    owner, reviewer = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(2))
+    plan = ContinuityPlan.objects.create(
+        code="PC-REVIEW-LOCK",
+        title="Product recovery",
+        product=product(unit, owner),
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Unavailability longer than 30 minutes.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    # Editing a plan takes the graph lock in pre_save, then updates its row: the reviews keep that order.
+    with advisory_lock_before_rows("governance_continuityplan", GRAPH_LOCK):
+        submit_continuity_plan(plan, owner, reviewer)
+        return_continuity_plan(plan, reviewer, reason="Detail the recovery procedure.")
+        submit_continuity_plan(plan, owner, reviewer)
+        approve_continuity_plan(plan, reviewer)

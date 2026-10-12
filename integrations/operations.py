@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 
-from core.models import BackgroundJob, CapabilityCode
+from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability
 from core.review import record_transition
 from governance.service_management_models import ServiceImprovement
@@ -39,6 +39,9 @@ def source_date(value):
 def import_record(connection, external_type, item):
     from integrations.models import GLPIConnection
 
+    # Graph and audit-trail locks before any row, the order audited source saves take them
+    # (integrations may not import work's lock_graph).
+    AuditEvent.lock_trail()
     connection = GLPIConnection.objects.select_for_update().get(pk=connection.pk)
     if not connection.operational_unit_id:
         return None  # Explicit opt-in; existing inventory integrations keep their contract.
@@ -128,6 +131,7 @@ def candidate_stages(record):
 
 @transaction.atomic
 def confirm_correlation(*, actor, record, notes):
+    AuditEvent.lock_trail()
     record = OperationalRecord.objects.select_for_update().get(pk=record.pk)
     if not has_action_capability(
         actor, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(record.unit_id)
@@ -232,6 +236,7 @@ def import_service_measurement(record):
 def refer_to_change(*, actor, record, change):
     from governance.models import ChangeAssessment
 
+    AuditEvent.lock_trail()
     record = OperationalRecord.objects.select_for_update().get(pk=record.pk)
     if not has_action_capability(
         actor, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(record.unit_id)

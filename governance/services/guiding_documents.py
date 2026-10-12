@@ -47,6 +47,7 @@ from governance.models import (
 )
 from governance.services.files import MAX_SAFE_PDF_SIZE, inspect_safe_pdf
 from governance.services.scoped_records import scoped_governance_records
+from work.project_services import lock_graph
 
 MAX_GUIDING_DOCUMENT_SIZE = MAX_SAFE_PDF_SIZE
 GUIDING_DOCUMENT_REVIEW_ROLES = (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,)
@@ -243,6 +244,7 @@ def update_revision(
 ) -> GuidingDocumentRevision:
     """Save the changed fields of a draft or returned revision; controls=None keeps the mapped ones."""
     source = _source_fields(source_kind=source_kind, upload=upload, url=url)
+    lock_graph()
     state, document_id, previous_file = (
         GuidingDocumentRevision.objects.select_for_update()
         .values_list("state", "document_id", "file")
@@ -462,6 +464,7 @@ def revision_authors(revision: GuidingDocumentRevision) -> set:
 
 @transaction.atomic
 def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> GuidingDocumentRevision:
+    lock_graph()
     revision = (
         GuidingDocumentRevision.objects.select_for_update(of=("self",))
         .select_related("document", "created_by")
@@ -520,6 +523,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
 
 @transaction.atomic
 def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) -> GuidingDocumentRevision:
+    lock_graph()
     revision = (
         GuidingDocumentRevision.objects.select_for_update(of=("self",))
         .select_related("document", "reviewer", "submitted_by")
@@ -567,6 +571,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
 
 @transaction.atomic
 def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumentRevision:
+    lock_graph()
     document = GuidingDocument.objects.select_for_update().get(pk=revision.document_id)
     revision = (
         GuidingDocumentRevision.objects.select_for_update(of=("self",))
@@ -635,6 +640,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
 def reassign_revision(
     revision: GuidingDocumentRevision, actor, reviewer, *, reason: str
 ) -> GuidingDocumentRevision:
+    lock_graph()
     revision = (
         GuidingDocumentRevision.objects.select_for_update(of=("self",))
         .select_related("document", "reviewer")
@@ -683,6 +689,7 @@ def reassign_revision(
 
 @transaction.atomic
 def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) -> GuidingDocumentRevision:
+    lock_graph()
     document = GuidingDocument.objects.select_for_update().get(pk=revision.document_id)
     revision = GuidingDocumentRevision.objects.select_for_update(of=("self",)).get(pk=revision.pk)
     revision.document = document

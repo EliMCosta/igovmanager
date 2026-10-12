@@ -39,6 +39,7 @@ from governance.models import (
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
 )
+from work.project_services import lock_graph
 
 
 def _merge_requirement(target: dict, *, classification: str, origin: dict, inherited=False) -> None:
@@ -610,6 +611,7 @@ def schedule_baseline_controls(
 
 @transaction.atomic
 def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
+    lock_graph()
     baseline = (
         BaselineRevision.objects.select_for_update(of=("self",))
         .select_related("program", "parent_revision")

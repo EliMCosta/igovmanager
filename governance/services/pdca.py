@@ -17,6 +17,7 @@ from core.localization import localized_date
 from governance import models as m
 from governance.models import ICTPlanKind
 from work.models import TaskStatus
+from work.project_services import lock_graph
 
 
 def json_ready(value):
@@ -187,6 +188,7 @@ def planning_issues(revision):
 def lock_management_definitions(revision):
     from compliance.models import BaselineRevision
 
+    lock_graph()
     list(
         BaselineRevision.objects.select_for_update()
         .filter(planning_commitments__plan_revision=revision)
@@ -647,6 +649,7 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
     from core.review import record_transition
     from governance.services.planning_access import ensure_cycle_manager
 
+    lock_graph()
     revision = m.ICTPlanRevision.objects.select_for_update().get(pk=revision.pk)
     baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
     ensure_cycle_manager(actor, revision.plan.cycle)

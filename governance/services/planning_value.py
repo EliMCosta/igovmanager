@@ -32,6 +32,7 @@ from governance.services.planning_solutions import require as require_solution
 from governance.services.planning_solutions import select_option as select_solution
 from governance.services.scoped_records import apply_scoped_values
 from work.models import TaskStatus
+from work.project_services import lock_graph
 
 RESOURCES = {
     "solutions": (m.PlanningSolution, gettext_lazy("Solutions")),
@@ -153,6 +154,7 @@ def save_record(actor, instance, values):
     if isinstance(instance, m.PlanningSolutionOption):
         return save_option(actor, instance, values)
     architecture.lock()
+    lock_graph()
     adding = instance._state.adding
     if isinstance(instance, (m.PlanningSolutionOption, m.PlanningProcurement)):
         parent_id = (
@@ -608,6 +610,7 @@ def refer_source(actor, kind, pk):
     from integrations.operational_models import OperationalRecord
 
     lock()
+    lock_graph()
     from governance.services.service_management import visible as service_visible
 
     sources = {
@@ -711,6 +714,7 @@ def transition_demand(actor, demand, state, reason):
 
 @transaction.atomic
 def review_result(actor, subject, measurement, outcome, analysis, next_review=None):
+    lock_graph()
     subject = type(subject).objects.select_for_update().get(pk=subject.pk)
     if isinstance(subject, m.PlanningDemand):
         require(actor, subject)
@@ -1070,6 +1074,7 @@ def _lot_command(actor, lot, *, award=False):
     from governance.services import architecture
 
     architecture.lock()
+    lock_graph()
     lot_items = list(AcquisitionItem.objects.filter(lot_id=lot.pk).select_related("original_item__version"))
     for catalog_id in sorted({str(item.original_item.version.catalog_id) for item in lot_items}):
         AcquisitionCatalog.objects.select_for_update().get(pk=catalog_id)

@@ -242,6 +242,9 @@ class PlanningManagementReview(TimeStampedUUIDModel):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        from work.project_services import lock_graph
+
+        lock_graph()
         period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=self.period_id)
         if period.state not in {"OPEN", "RETURNED"}:
             raise ValidationError(gettext("The analysis may only be changed in open or returned time."))
@@ -250,6 +253,9 @@ class PlanningManagementReview(TimeStampedUUIDModel):
 
     @transaction.atomic
     def delete(self, *args, **kwargs):
+        from work.project_services import lock_graph
+
+        lock_graph()
         period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=self.period_id)
         if period.state not in {"OPEN", "RETURNED"}:
             raise ValidationError(gettext("The analysis of this period is unchangeable."))
@@ -308,6 +314,9 @@ class PlanningImprovement(TimeStampedUUIDModel):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        from work.project_services import lock_graph
+
+        lock_graph()
         period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=self.review.period_id)
         previous = type(self).objects.filter(pk=self.pk).first() if not self._state.adding else None
         if period.state not in {"OPEN", "RETURNED"}:

@@ -32,7 +32,7 @@ from .adapters import SourceTaskSpec
 from .flow_models import FlowRun, FlowRunState, FlowRunStep, FlowTemplate, ScheduleStatus
 from .flow_types import flow_types, get_flow_type
 from .models import TERMINAL_TASK_STATUSES, Task, TaskStatus
-from .project_services import WorkCalendar
+from .project_services import WorkCalendar, lock_graph
 
 logger = logging.getLogger(__name__)
 
@@ -362,6 +362,7 @@ def _require_executors(steps, unit_id) -> None:
 
 @transaction.atomic
 def start_run(*, actor, flow_type_code, subject, template=None, target_date=None, today=None) -> FlowRun:
+    lock_graph()
     flow_type = get_flow_type(flow_type_code)
     if flow_type is None:
         raise ValidationError(gettext("Unknown flow type."))
