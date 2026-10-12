@@ -1402,7 +1402,9 @@ def monitoring_workspace(period, user, *, mine=False):
             {
                 "kind": kind,
                 "title": label,
-                "required": kind in {"objective", "action", "indicator"},
+                # Waived items are not due this period, so they do not make their group required.
+                "required": kind in {"objective", "action", "indicator"}
+                and any(not row["exempt_reason"] for row in rows),
                 "rows": rows,
                 "can_carry_over": (
                     kind == "action"

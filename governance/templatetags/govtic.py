@@ -346,6 +346,13 @@ def break_after_slash(value) -> str:
 
 
 @register.filter
+def lowerfirst(value) -> str:
+    """A title used mid-sentence ("Add …"): lowercase its first letter, unless it opens an acronym (SWOT)."""
+    text = str(value)
+    return text if text[1:2].isupper() else text[:1].lower() + text[1:]
+
+
+@register.filter
 def localized_number(value) -> str:
     from core.localization import format_number
 

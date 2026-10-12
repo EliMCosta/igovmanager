@@ -9222,7 +9222,7 @@ msgstr ""
 "Presidência e membros devem possuir atuação global ou no escopo da instância."
 
 msgid "Organizational plans have organizational scope."
-msgstr "Planos organizacionais possuem abrangência organizacional."
+msgstr "Planos institucionais abrangem toda a organização."
 
 msgid "The person responsible shall act within the scope of the document."
 msgstr "O responsável deve atuar no escopo do documento."
@@ -13288,7 +13288,7 @@ msgid "Official link"
 msgstr "Link oficial"
 
 msgid "Organizational plans should have organizational scope."
-msgstr "Planos organizacionais devem possuir abrangência organizacional."
+msgstr "Planos institucionais devem abranger toda a organização."
 
 msgid ""
 "The type and scope of the document cannot change after creating a revision."
@@ -55383,8 +55383,9 @@ msgstr "Implantada — aguarda aceite"
 msgid "Legacy label"
 msgstr "Rótulo anterior"
 
-msgid "% · time limit"
-msgstr "% · prazo"
+#, python-format
+msgid "%% · time limit"
+msgstr "%% · prazo"
 
 msgid "Draft sent for deliberation."
 msgstr "Minuta enviada para deliberação."
@@ -56333,3 +56334,17 @@ msgstr "Devolvido para ajustes — aguardando nova submissão por %(person)s."
 
 msgid "The campaign is a draft: open the collection."
 msgstr "A campanha está em rascunho: abra a coleta."
+
+msgid "Document revision approved."
+msgstr "Revisão do documento aprovada."
+
+msgid "Document revision returned for correction."
+msgstr "Revisão do documento devolvida para correção."
+
+#, python-brace-format
+msgid "Draft awaiting deliberation: {value0}"
+msgstr "Minuta aguardando deliberação: {value0}"
+
+#, python-format
+msgid "to be sent by %(person)s"
+msgstr "a ser enviada por %(person)s"

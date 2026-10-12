@@ -56,6 +56,9 @@ FIELD_LABELS = {
     "triage_service": gettext_lazy("Responsible service"),
     "migration_cost": gettext_lazy("Migration cost"),
     "retirement_cost": gettext_lazy("Retirement cost"),
+    # Solution relations without a verbose name would show their untranslated field names.
+    "needs": gettext_lazy("Needs"),
+    "goals": gettext_lazy("Goals"),
 }
 
 

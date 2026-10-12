@@ -2198,6 +2198,12 @@ class GuidingDocumentForm(StyledModelForm):
     class Meta:
         model = GuidingDocument
         fields = ["code", "kind", "unit", "owner", "visibility"]
+        # An organizational plan covers the whole organization (clean below): no unit to choose.
+        widgets = {
+            "kind": forms.Select(
+                attrs={"data-hides-fields": "unit", "data-hides-when": GuidingDocumentKind.INSTITUTIONAL_PLAN}
+            )
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -3557,6 +3563,8 @@ class PlanningCycleForm(StyledModelForm):
         if self.instance.template_id:
             template_queryset |= PlanningTemplate.objects.filter(pk=self.instance.template_id)
         template_field.queryset = template_queryset.order_by("name")
+        # Plan submission sends the draft to this committee (planning_assurance asks for it).
+        self.fields["appraisal_body"].required = True
         from governance.services.planning_access import cycle_unit_ids
         from work.permissions import eligible_users
 

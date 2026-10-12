@@ -1817,7 +1817,7 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Deliberation registered and blocked for editing."))
+            messages.success(request, gettext("Decision recorded."))
             return redirect(parent_url)
     return render(
         request,
@@ -1907,7 +1907,8 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
                     % {"plan": plan.code},
                     "submit_confirmation": gettext("Open a new revision of %(plan)s?") % {"plan": plan.code},
                 }
-                if revision is None
+                # A first draft copies nothing, so it needs neither the copy notice nor its confirmation.
+                if revision is None and draft.predecessor_id
                 else {}
             ),
         },
@@ -2084,7 +2085,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Deliberation of the registered draft."))
+            messages.success(request, gettext("Decision recorded."))
             return redirect(
                 _planning_cycle_tab_url(request, revision.plan.cycle_id, "approvals", revision=revision)
             )

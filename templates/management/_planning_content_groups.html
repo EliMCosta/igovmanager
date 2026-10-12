@@ -1,9 +1,9 @@
-{% load i18n %}
+{% load i18n govtic %}
 {% for group in groups %}
 <section class="panel mb-4" id="group-{{ group.kind }}">
   <div class="panel-heading">
     <h2>{{ group.title }}</h2>
-    {% if group.editable and group.creatable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}{% endscope_link %}">{% translate "Add" %} {{ group.title|lower }}</a>{% endmodule_link %}{% endif %}
+    {% if group.editable and group.creatable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}{% endscope_link %}">{% translate "Add" %} {{ group.title|lowerfirst }}</a>{% endmodule_link %}{% endif %}
   </div>
   {% for row in group.rows %}
   <details class="version-row" id="item-{{ row.item.pk }}">

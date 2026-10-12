@@ -55691,8 +55691,9 @@ msgstr "Implantado — pendiente de aceptación"
 msgid "Legacy label"
 msgstr "Etiqueta anterior"
 
-msgid "% · time limit"
-msgstr "% · plazo"
+#, python-format
+msgid "%% · time limit"
+msgstr "%% · plazo"
 
 msgid "Draft sent for deliberation."
 msgstr "Borrador enviado para deliberación."
@@ -56639,3 +56640,17 @@ msgstr "Devuelto para ajustes — a la espera de un nuevo envío de %(person)s."
 
 msgid "The campaign is a draft: open the collection."
 msgstr "La campaña está en borrador: abra la recopilación."
+
+msgid "Document revision approved."
+msgstr "Revisión del documento aprobada."
+
+msgid "Document revision returned for correction."
+msgstr "Revisión del documento devuelta para corrección."
+
+#, python-brace-format
+msgid "Draft awaiting deliberation: {value0}"
+msgstr "Borrador en espera de deliberación: {value0}"
+
+#, python-format
+msgid "to be sent by %(person)s"
+msgstr "a enviar por %(person)s"

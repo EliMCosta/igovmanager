@@ -5,10 +5,16 @@ from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from core.models import Role, RoleAssignment
 from governance.models import (
+    GovernanceBody,
+    GuidingDocument,
+    GuidingDocumentKind,
     GuidingDocumentRevision,
+    GuidingDocumentSourceKind,
+    GuidingDocumentVisibility,
     ICTPlanKind,
     ICTPlanRevision,
     ICTPlanRevisionState,
@@ -193,6 +199,8 @@ def test_consolidation_refusal_links_to_creating_the_target_scenario(client, pla
 @pytest.mark.django_db
 def test_empty_goal_and_indicator_pickers_explain_the_filter(client, tactical_case, unit):
     manager, _strategic, tactical = tactical_case
+    # Other worlds of this module may hold tactical indicators: none of the catalog fits here.
+    PerformanceIndicator.objects.update(active=False)
     _login(client, manager)
     goal = client.get(reverse("management:planning-content-create", args=["goal", tactical.pk]))
     html = goal.content.decode()
@@ -298,3 +306,46 @@ def test_coordinator_proposing_to_a_draft_campaign_is_told_to_open_it(client, pl
     assert "The campaign is a draft: open the collection." in html
     assert "Ask the coordination" not in html
     assert reverse("management:planning-cycle-detail", args=[cycle.pk]) + "?tab=needs" in html
+
+
+@pytest.mark.locale("pt-br")
+def test_time_limit_and_titles_mid_sentence_render_in_portuguese():
+    from django.template import Context, Template
+
+    html = Template(
+        '{% load i18n govtic %}{{ 40 }}{% translate "% · time limit" %} · {% translate "Add" %} {{ swot|lowerfirst }}'
+    ).render(Context({"swot": gettext("SWOT analysis")}))
+    assert html == "40% · prazo · Adicionar análise SWOT"
+
+
+@pytest.mark.django_db
+def test_organizational_plan_draft_says_it_needs_an_objective(client, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, username="pei.owner")
+    today = timezone.localdate()
+    document = GuidingDocument.objects.create(
+        code="PEI-NEXT",
+        kind=GuidingDocumentKind.INSTITUTIONAL_PLAN,
+        owner=owner,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
+    )
+    revision = GuidingDocumentRevision.objects.create(
+        document=document,
+        revision=1,
+        title="Institutional plan",
+        summary="Institutional direction.",
+        issuer="Senior management",
+        reference="PEI-NEXT-R1",
+        jurisdiction="Institutional",
+        approval_body=GovernanceBody.objects.create(code="PEI-BOARD", name="Board", mandate="Approve plans."),
+        published_on=today,
+        effective_from=today,
+        effective_to=today + timedelta(days=1000),
+        next_review=today + timedelta(days=365),
+        source_kind=GuidingDocumentSourceKind.LINK,
+        url="https://planejamento.example.invalid/pei-next",
+        created_by=owner,
+    )
+    _login(client, owner)
+    html = client.get(reverse("management:guiding-document-detail", args=[document.pk])).content.decode()
+    assert "List at least one organizational goal before submitting the organizational plan." in html
+    assert reverse("management:institutional-objective-create", args=[revision.pk]) in html

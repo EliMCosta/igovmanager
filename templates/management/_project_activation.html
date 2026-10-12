@@ -1,6 +1,6 @@
 {% load i18n govtic %}      {% if portfolio_issues or planning_issues %}
       <div class="ui-alert ui-alert-warning" role="status" id="project-activation-issues">
-        <strong>{% translate "Before starting the project" %}</strong>
+        <strong>{% translate "Before starting the project" %}:</strong>
         <ul>
           {% for issue in portfolio_issues %}<li>{{ issue }}</li>{% endfor %}{% for issue in planning_issues %}<li>{{ issue }}{% if issue.url %} {% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% translate "Fix" %}</a>{% endmodule_link %}{% endif %}</li>{% endfor %}
         </ul>

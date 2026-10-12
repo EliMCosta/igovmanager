@@ -385,6 +385,20 @@ def guiding_document_next_action(document, revisions, *, can_revise: bool) -> di
             "step": 2,
             "can_act": workflow["can_decide"],
         }
+    pending = []
+    if (
+        document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
+        and not revision.institutional_objective_versions.exists()
+    ):
+        # Said before the submission refuses it (validate_revision_content).
+        from core.issues import Issue
+
+        pending.append(
+            Issue(
+                gettext("List at least one organizational goal before submitting the organizational plan."),
+                url=reverse("management:institutional-objective-create", args=[revision.pk]),
+            )
+        )
     return {
         "action": (
             gettext("Address the return and submit revision {value0} again")
@@ -394,6 +408,7 @@ def guiding_document_next_action(document, revisions, *, can_revise: bool) -> di
         "responsible": person_label(revision.created_by),
         "step": 1,
         "can_act": workflow["can_submit"],
+        "pending": pending,
     }
 
 

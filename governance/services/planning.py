@@ -3768,7 +3768,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
         recorder,
         key=f"planning-plan-submit:{revision.pk}:{revision.submitted_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("draft awaiting deliberation: {value0}"),
+            gettext_lazy("Draft awaiting deliberation: {value0}"),
             value0=format_lazy("{} · {}", revision.plan.code, PlanningGate.COMMITTEE_APPRAISAL.label),
         ),
         message=format_lazy(
@@ -3889,7 +3889,7 @@ def decide_plan_revision(
                 f"{revision.decision_recorder_id}:{decision.pk}"
             ),
             title=format_lazy(
-                gettext_lazy("draft awaiting deliberation: {value0}"),
+                gettext_lazy("Draft awaiting deliberation: {value0}"),
                 value0=format_lazy("{} · {}", revision.plan.code, PlanningGate.FINAL_DRAFT.label),
             ),
             message=localized_choice_label(revision, "state"),
@@ -4767,7 +4767,7 @@ def reassign_decision_recorder(record, actor, recorder, *, reason: str):
             ICTPlanRevisionState.APPRAISAL: cycle.appraisal_body,
             ICTPlanRevisionState.REVIEW: record.plan.approval_body,
         }
-        title = gettext_lazy("draft awaiting deliberation: {value0}")
+        title = gettext_lazy("Draft awaiting deliberation: {value0}")
         link = _planning_cycle_link(cycle.pk, "approvals", revision=record)
     else:
         cycle, code = record.plan_revision.plan.cycle, record.plan_revision.plan.code

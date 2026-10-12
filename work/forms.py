@@ -88,7 +88,12 @@ def portfolio_choice_label(item):
 
 
 class ProjectForm(StyledModelForm):
-    version_links = CatalogLinksField()
+    # Starting the project requires one (project_configuration); ask with the general data.
+    version_links = CatalogLinksField(
+        help_text=gettext_lazy(
+            "Select at least one product or service before starting or resuming the project."
+        )
+    )
 
     class Media:
         js = ("js/project-approach-settings.js",)
@@ -107,6 +112,7 @@ class ProjectForm(StyledModelForm):
                 "planned_start",
                 "planned_end",
                 "institutional_objective",
+                "version_links",
             ),
         },
         {
@@ -119,10 +125,6 @@ class ProjectForm(StyledModelForm):
                 "scrum_enabled",
                 "default_scheduling_mode",
             ),
-        },
-        {
-            "title": gettext_lazy("Products, services, versions and releases"),
-            "fields": ("version_links",),
         },
     )
     field_presentation = {

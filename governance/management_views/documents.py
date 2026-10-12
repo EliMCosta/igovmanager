@@ -667,7 +667,7 @@ def guiding_document_revision_return(request: HttpRequest, pk) -> HttpResponse:
     except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
     else:
-        messages.success(request, gettext("Review of the returned document for correction."))
+        messages.success(request, gettext("Document revision returned for correction."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 
@@ -680,7 +680,7 @@ def guiding_document_revision_approve(request: HttpRequest, pk) -> HttpResponse:
     except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
     else:
-        messages.success(request, gettext("Review of the approved document."))
+        messages.success(request, gettext("Document revision approved."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 

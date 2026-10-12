@@ -72,9 +72,9 @@
 </section>
 <section class="panel mb-4"><h2>{% translate "Needs" %}</h2>
 {% for need in needs %}
-<details class="version-row" id="need-{{ need.pk }}">
+<details class="version-row" id="need-{{ need.pk }}"{% if need.ui_can_submit %} open{% endif %}>
   <summary>
-    <strong>{{ need.code }} — {{ need.title }}</strong> · {{ need.unit.code }} · {{ need.get_state_display }}{% if campaign.state != 'OPEN' and need.state == 'DRAFT' %} {% translate "· Not sent — out of inventory" %}{% endif %}{% if need.state == 'ACCEPTED' %} {% translate "· score" %} {{ need.weighted_score }} {% translate "· position" %} {{ need.manual_rank|default:"—" }}{% endif %}
+    <strong>{{ need.code }} — {{ need.title }}</strong> · {{ need.unit.code }} · {{ need.get_state_display }}{% if campaign.state != 'OPEN' and need.state == 'DRAFT' %} {% translate "· Not sent — out of inventory" %}{% elif need.state == 'DRAFT' or need.state == 'RETURNED' %} · {% blocktranslate with person=need.requester|person_label %}to be sent by {{ person }}{% endblocktranslate %}{% endif %}{% if need.state == 'ACCEPTED' %} {% translate "· score" %} {{ need.weighted_score }} {% translate "· position" %} {{ need.manual_rank|default:"—" }}{% endif %}
   </summary>
 <p class="mt-4">{{ need.description }}</p>
 <p>

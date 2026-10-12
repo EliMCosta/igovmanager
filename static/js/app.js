@@ -743,15 +743,17 @@
     updateCredentials();
   });
 
-  // A checkbox that makes other fields irrelevant hides them (a manual executor has no endpoint or secret).
+  // A checkbox that makes other fields irrelevant hides them (a manual executor has no endpoint or secret);
+  // a select does so for the value in data-hides-when (an organizational plan has no unit).
   document.querySelectorAll("[data-hides-fields]").forEach((box) => {
     const names = box.dataset.hidesFields.split(" ");
     const update = () => {
+      const hide = "hidesWhen" in box.dataset ? box.value === box.dataset.hidesWhen : box.checked;
       box.form?.querySelectorAll("[data-field-name]").forEach((wrapper) => {
         if (!names.includes(wrapper.dataset.fieldName)) return;
-        wrapper.hidden = box.checked;
+        wrapper.hidden = hide;
         wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
-          input.disabled = box.checked;
+          input.disabled = hide;
         });
       });
     };
