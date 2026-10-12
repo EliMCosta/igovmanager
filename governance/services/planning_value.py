@@ -864,7 +864,9 @@ def mark_plan_demands(revision):
             )
 
 
-def traceability(actor, demand):
+def traceability(actor, demand, *, grouped=True):
+    """The plan actions serving a demand. Grouped, one row per action of a plan (the page); otherwise one
+    row per revision's copy (the API contract)."""
     from governance.service_management_api import related_queryset
     from work.permissions import project_queryset_for_user
 
@@ -890,7 +892,8 @@ def traceability(actor, demand):
     # superseded and discarded copies go to the row's history.
     lineages = {}
     for action in actions:
-        lineages.setdefault((action.plan_revision.plan_id, action.code), []).append(action)
+        key = (action.plan_revision.plan_id, action.code) if grouped else action.pk
+        lineages.setdefault(key, []).append(action)
     open_states = {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
     for copies in lineages.values():
         copies.sort(key=lambda item: item.plan_revision.revision)

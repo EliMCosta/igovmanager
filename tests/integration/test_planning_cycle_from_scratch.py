@@ -230,8 +230,11 @@ def test_empty_goal_and_indicator_pickers_explain_the_filter(client, tactical_ca
     indicator = client.get(reverse("management:planning-content-create", args=["indicator", tactical.pk]))
     html = indicator.content.decode()
     assert "No catalog indicator fits this plan" in html
-    # The commitment's empty objective picker says why, as the goal's does (PLAN-04).
+    # The commitment's empty objective pickers say why, as the goal's does (PLAN-04).
     assert "Only tactical and operational objectives of this revision are offered" in html
+    assert "Only operational objectives of this revision are offered" in html
+    create = reverse("management:planning-content-create", args=["operational-objective", tactical.pk])
+    assert f'<a href="{create}">Add operational objective</a>' in html
     create = reverse("management:indicator-create")
     assert re.search(
         rf'<a href="{re.escape(create)}\?unit={unit.pk}&amp;management_level=TACTICAL">'
@@ -498,7 +501,9 @@ def test_tactical_solutions_offer_the_strategic_choices_to_detail_here(client, t
     assert re.search(rf'action="{re.escape(derive)}[^"]*">.*?value="{tactical.pk}"', html, re.S)
     # The action's empty solution picker points to that list.
     action = client.get(reverse("management:planning-content-create", args=["action", tactical.pk]))
-    assert "detail here one the strategic plan chose" in action.content.decode()
+    (hint,) = re.findall(r'id="id_solution_helptext">(.*?)</div>', action.content.decode(), re.S)
+    # The explanation goes beside the submission mark, not instead of it.
+    assert "Required to submit the plan." in hint and "detail here one the strategic plan chose" in hint
     assert f'<a href="{solutions}">Solutions and goals</a>' in action.content.decode().replace("&amp;", "&")
 
     client.post(derive, {"revision": str(tactical.pk)})

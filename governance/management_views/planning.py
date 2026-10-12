@@ -956,16 +956,27 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
     if (
         isinstance(form.instance, (PlanningGoal, PlanningIndicatorCommitment))
         and parent.plan.kind == ICTPlanKind.TACTICAL
-        and "tactical_objective" in form.fields
-        and not form.fields["tactical_objective"].queryset.exists()
     ):
-        form.fields["tactical_objective"].help_text = _empty_choice_help(
-            gettext(
-                "Only tactical and operational objectives of this revision are offered, and it has none yet."
+        for name, explanation, label in (
+            (
+                "tactical_objective",
+                gettext(
+                    "Only tactical and operational objectives of this revision are offered, and it has none yet."
+                ),
+                gettext("Add tactical objective"),
             ),
-            reverse("management:planning-content-create", args=["tactical-objective", parent.pk]),
-            gettext("Add tactical objective"),
-        )
+            (
+                "operational_objective",
+                gettext("Only operational objectives of this revision are offered, and it has none yet."),
+                gettext("Add operational objective"),
+            ),
+        ):
+            if name in form.fields and not form.fields[name].queryset.exists():
+                form.fields[name].help_text = _empty_choice_help(
+                    explanation,
+                    reverse("management:planning-content-create", args=[name.replace("_", "-"), parent.pk]),
+                    label,
+                )
     _limit_catalog_links(form, request)
 
 
@@ -1093,7 +1104,8 @@ def _explain_empty_solutions(form, user, revision) -> None:
     from governance.services.planning_workspace import cycle_url, derivable_solutions
 
     solutions_url = cycle_url(revision.plan.cycle, "plan", revision=revision, section="solutions")
-    form.fields["solution"].help_text = (
+    field = form.fields["solution"]
+    explanation = (
         _empty_choice_help(
             gettext(
                 "This revision has no solution yet: detail here one the strategic plan chose, "
@@ -1112,6 +1124,8 @@ def _explain_empty_solutions(form, user, revision) -> None:
             gettext("New solution"),
         )
     )
+    # Beside, not instead of, the "Required to submit the plan." mark.
+    field.help_text = format_html("{} {}", field.help_text, explanation) if field.help_text else explanation
 
 
 def _mark_material_risk(form) -> None:

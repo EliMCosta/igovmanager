@@ -3555,7 +3555,7 @@
         "Annual revision clones governed content; preparation, diagnosis, strategic and tactical edits invalidate their dependent gates. Execution updates do not create plan revisions.",
         "Historical plans preserve metadata, decisions and safe artifacts without retroactively fabricating structured monitoring.",
         "Submission enters APPRAISAL, committee approval enters REVIEW, and final approval enters APPROVED. Equivalent predecessor content can reuse both matching approved deliberations; one decision alone is insufficient.",
-        "Plans take the cycle's final-draft body as approving authority and follow it while none of their revisions is in deliberation. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder.",
+        "A plan's approving authority is the cycle's final-draft body and follows its changes unless the plan's authority page set another body. While a revision is in deliberation the plan keeps the body the draft was submitted to, and it realigns when that deliberation closes. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder.",
         "A planning manager with delete authority may discard a draft or returned revision; one in deliberation is withdrawn first. The discarded revision stays in history, frees the plan for a new revision and expires its pending urgent requests."
       ],
       "measures": [
@@ -4136,7 +4136,7 @@
         "Annual revision clones governed content; preparation, diagnosis, strategic and tactical edits invalidate their dependent gates. Execution updates do not create plan revisions.",
         "Historical plans preserve metadata, decisions and safe artifacts without retroactively fabricating structured monitoring.",
         "Submission enters APPRAISAL, committee approval enters REVIEW, and final approval enters APPROVED. Equivalent predecessor content can reuse both matching approved deliberations; one decision alone is insufficient.",
-        "Plans take the cycle's final-draft body as approving authority and follow it while none of their revisions is in deliberation. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder.",
+        "A plan's approving authority is the cycle's final-draft body and follows its changes unless the plan's authority page set another body. While a revision is in deliberation the plan keeps the body the draft was submitted to, and it realigns when that deliberation closes. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder.",
         "A planning manager with delete authority may discard a draft or returned revision; one in deliberation is withdrawn first. The discarded revision stays in history, frees the plan for a new revision and expires its pending urgent requests."
       ],
       "measures": [

@@ -161,7 +161,7 @@ class DemandViewSet(ValueViewSet):
     @decorators.action(detail=True, methods=["get"])
     def trace(self, request, pk=None):
         demand = self.get_object()
-        rows = services.traceability(request.user, demand)
+        rows = services.traceability(request.user, demand, grouped=False)
         return response.Response(
             {
                 "state": demand.state,

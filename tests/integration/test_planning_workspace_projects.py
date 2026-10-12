@@ -2,11 +2,13 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.urls import reverse
+from rest_framework.test import APIClient
 
 from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
 from governance.models import PlanningNeed, PlanningNeedAlignment, PlanningPersonnelAction
 from governance.services.planning import set_need_disposition, submit_plan_revision
+from governance.services.planning_workspace import cycle_url
 from tests.support.planning import _approve_plan as _approve_plan
 from tests.support.planning import _approved_foundation as _approved_foundation
 from tests.support.planning import _cycle as _cycle
@@ -19,7 +21,7 @@ from tests.support.planning_workspace import _grant_planning_portfolio as _grant
 from tests.support.planning_workspace import _grant_work_management as _grant_work_management
 from tests.support.planning_workspace import planning_case as _fixture_planning_case
 from work.models import PlanningActionProjectLink, PlanningActionRoutineLink, PlanningActionTaskLink, Project
-from work.planning import create_linked_project, link_project
+from work.planning import create_linked_project, link_project, request_earlier_start
 
 planning_case = _fixture_planning_case
 
@@ -723,6 +725,13 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     # The demand shows the action once, with its open draft beside the version in force.
     (row,) = traceability(manager, need.inventory_item)
     assert (row["action"], row["draft"], row["history"]) == (action, moved, [])
+    # The API keeps listing each revision's copy.
+    api = APIClient()
+    api.force_authenticate(manager)
+    trace = api.get(f"/api/v1/management/planning/value/needs/{need.inventory_item_id}/trace/").json()
+    assert sorted((item["action"], item["plan_revision"]) for item in trace["commitments"]) == sorted(
+        [(str(action.pk), str(revision.pk)), (str(moved.pk), str(draft.pk))]
+    )
     submit_plan_revision(draft, manager, approver)
     _approve_plan(draft, approver, **_decision("ATA-EARLIER"))
 
@@ -736,3 +745,52 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     assert request.read_at is not None
     (row,) = traceability(manager, need.inventory_item)
     assert (row["action"], row["draft"], row["history"]) == (moved, None, [action])
+
+    # The start is due now: there is nothing left to ask for.
+    url = reverse("management:project-request-earlier-start", args=[project.pk, moved.pk])
+    assert client.post(url, {"reason": "Again."}).status_code == 403
+    with pytest.raises(PermissionDenied, match="does not wait"):
+        request_earlier_start(actor=project_manager, project=project, action=moved)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_the_coordinator_of_the_cycle_is_sent_to_the_plan_instead_of_asking_themself(client, planning_case):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Notification
+    from governance.models import PlanningAction
+
+    manager, approver, _, _, _, revision, action = planning_case
+    today = timezone.localdate()
+    PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=3))
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-OWNER"))
+    _grant_work_management(manager)
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="OWNED",
+        title=action.title,
+        description=action.description,
+        manager=manager,
+        planned_start=today,
+        planned_end=action.planned_end,
+    )
+    link_project(actor=manager, action=action, project=project)
+
+    client.force_login(manager)
+    page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
+    assert (
+        f"You coordinate this cycle: bring the start of {action.code} forward in a revision of the plan."
+        in page
+    )
+    plan = cycle_url(revision.plan.cycle, "plan", revision=revision, section="actions")
+    assert f'<a href="{plan}&' in page.replace("&amp;", "&")
+    assert f"Request an earlier start of {action.code}" not in page
+    url = reverse("management:project-request-earlier-start", args=[project.pk, action.pk])
+    refused = client.post(url, {"reason": "Mine."}, follow=True).content.decode()
+    assert "You coordinate this cycle: bring the start forward in a revision of the plan." in refused
+    assert not Notification.objects.filter(about=f"governance.planningaction:{action.pk}").exists()

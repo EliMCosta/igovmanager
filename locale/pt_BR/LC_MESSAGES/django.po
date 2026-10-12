@@ -56721,6 +56721,26 @@ msgstr "Primeira minuta de {value0}"
 msgid "Draft in progress"
 msgstr "Minuta em elaboração"
 
+msgid "Approving authority set for this plan"
+msgstr "Autoridade aprovadora definida para este plano"
+
+msgid "Only operational objectives of this revision are offered, and it has none yet."
+msgstr "Só são oferecidos objetivos operacionais desta revisão, e ela ainda não tem nenhum."
+
+#, python-format
+msgid "You coordinate this cycle: bring the start of %(action)s forward in a revision of the plan."
+msgstr "Você coordena este ciclo: antecipe o início de %(action)s em uma revisão do plano."
+
+msgid "Go to the plan"
+msgstr "Ir para o plano"
+
+msgid "You coordinate this cycle: bring the start forward in a revision of the plan."
+msgstr "Você coordena este ciclo: antecipe o início em uma revisão do plano."
+
+msgctxt "process reference"
+msgid "A plan's approving authority is the cycle's final-draft body and follows its changes unless the plan's authority page set another body. While a revision is in deliberation the plan keeps the body the draft was submitted to, and it realigns when that deliberation closes. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder."
+msgstr "A autoridade aprovadora de um plano é a instância da minuta final do ciclo e acompanha suas mudanças, salvo se a página de autoridade do plano definiu outra instância. Enquanto uma revisão estiver em deliberação, o plano mantém a instância à qual a minuta foi submetida e se realinha quando essa deliberação se encerra. A submissão exige alguém apto a registrar tanto a apreciação quanto a aprovação final. Cada etapa de deliberação notifica seu registrador."
+
 msgid "complete the supply conditions"
 msgstr "completar as condições de fornecimento"
 

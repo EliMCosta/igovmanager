@@ -1540,6 +1540,11 @@ class ICTPlan(TimeStampedUUIDModel):
         related_name="authorized_plans",
         verbose_name=gettext_lazy("Authority approving this plan"),
     )
+    # Set when the authority page chose a body other than the cycle's final-draft body: the plan then
+    # stops following the cycle's changes.
+    approval_body_customized = models.BooleanField(
+        default=False, editable=False, verbose_name=gettext_lazy("Approving authority set for this plan")
+    )
     cycle = models.ForeignKey(
         PlanningCycle, on_delete=models.PROTECT, related_name="plans", verbose_name=gettext_lazy("Cycle")
     )

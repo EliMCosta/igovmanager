@@ -499,11 +499,9 @@ def improvement_create(request, pk, review_pk):
         .distinct()
     )
     # Every project has a "Main delivery": name the project, the assignee and the status too.
-    from work.execution_forms import ActivityChoiceField
+    from work.execution_forms import activity_label
 
-    form.fields["task"].label_from_instance = lambda task: ActivityChoiceField.label_from_instance(
-        form.fields["task"], task
-    )
+    form.fields["task"].label_from_instance = activity_label
     if request.method == "POST" and form.is_valid():
         try:
             pdca.create_improvement(

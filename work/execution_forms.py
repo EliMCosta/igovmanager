@@ -21,13 +21,18 @@ class ActivitySelect(forms.Select):
         return option
 
 
+def activity_label(task):
+    """Title · origin · assignee · status: tells apart activities with the same title."""
+    return " · ".join(
+        [
+            task.display_title,
+            activity_origin(task)[1],
+            picker_label(task.assignee) if task.assignee_id else gettext("Unassigned"),
+            task.get_status_display(),
+        ]
+    )
+
+
 class ActivityChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, task):
-        return " · ".join(
-            [
-                task.display_title,
-                activity_origin(task)[1],
-                picker_label(task.assignee) if task.assignee_id else gettext("Unassigned"),
-                task.get_status_display(),
-            ]
-        )
+        return activity_label(task)

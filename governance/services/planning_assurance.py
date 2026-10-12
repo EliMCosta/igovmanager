@@ -224,6 +224,8 @@ def configure_authority(actor, plan, body):
     if not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
         raise PermissionDenied
     plan.approval_body = body
+    # Another body than the cycle's final-draft body is a choice for this plan: it stops following the cycle.
+    plan.approval_body_customized = body.pk != plan.cycle.final_body_id
     plan.save()
     record_transition(plan, actor, "PLANNING_AUTHORITY", metadata={"body": str(body.pk)})
     return plan
@@ -241,7 +243,15 @@ def create_tactical_plan(actor, cycle, code, title, body, unit):
         raise ValidationError(
             _("Additional tactical plans require a separate planning cycle and an accessible authority.")
         )
-    plan = m.ICTPlan(cycle=cycle, kind="TACTICAL", unit=unit, code=code, title=title, approval_body=body)
+    plan = m.ICTPlan(
+        cycle=cycle,
+        kind="TACTICAL",
+        unit=unit,
+        code=code,
+        title=title,
+        approval_body=body,
+        approval_body_customized=body.pk != cycle.final_body_id,
+    )
     plan.full_clean()
     plan.save()
     record_transition(plan, actor, "TACTICAL_PLAN_CREATE")

@@ -182,18 +182,25 @@ def earlier_start_actions(project, user):
     from django.utils import timezone
 
     from governance.services.pdca import action_authorized
+    from governance.services.planning_workspace import cycle_url
     from work.models import ProjectStatus
     from work.permissions import can_manage_project
 
     if project.status != ProjectStatus.PLANNED or not can_manage_project(user, project, action="execute"):
         return []
     today = timezone.localdate()
-    return [
+    actions = [
         link.action
         for link in _current_action_links(project).select_related("action__plan_revision__plan__cycle__owner")
         if today < link.action.planned_start
         and action_authorized(link.action, on_date=link.action.planned_start)
     ]
+    for action in actions:
+        # Where the coordination brings the start forward: a new revision of the plan.
+        action.plan_url = cycle_url(
+            action.plan_revision.plan.cycle, "plan", revision=action.plan_revision, section="actions"
+        )
+    return actions
 
 
 def request_earlier_start(*, actor, project, action, reason=""):
@@ -203,11 +210,16 @@ def request_earlier_start(*, actor, project, action, reason=""):
     from core.forms import person_label
     from core.localization import localized_date
     from core.review import notify
-    from governance.services.planning_workspace import cycle_url
 
-    if action not in earlier_start_actions(project, actor):
+    action = next((item for item in earlier_start_actions(project, actor) if item == action), None)
+    if action is None:
         raise PermissionDenied(gettext("This project does not wait for that action's start."))
     cycle = action.plan_revision.plan.cycle
+    if cycle.owner_id == actor.pk:
+        # No one to ask (a notice to oneself is dropped): the coordinator revises the plan instead.
+        raise PermissionDenied(
+            gettext("You coordinate this cycle: bring the start forward in a revision of the plan.")
+        )
     reason = reason.strip()[:500]
     notify(
         cycle.owner,
@@ -223,7 +235,7 @@ def request_earlier_start(*, actor, project, action, reason=""):
             start=localized_date(action.planned_start),
             reason=reason,
         ),
-        link=cycle_url(cycle, "plan", revision=action.plan_revision, section="actions"),
+        link=action.plan_url,
         actor=actor,
         about=action,
     )

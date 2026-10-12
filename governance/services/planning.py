@@ -603,19 +603,31 @@ def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
 
 def apply_cycle_edit(cycle: PlanningCycle, previous: PlanningCycle) -> None:
     """What a saved cycle edit changes beyond the cycle row, from the screen and the API alike."""
-    # Plans approved by the cycle's final-draft body follow it, except while a revision is in
-    # deliberation: that decision stays with the body the draft was submitted to.
-    if cycle.final_body_id != previous.final_body_id:
-        for plan in cycle.plans.filter(approval_body_id=previous.final_body_id).exclude(
-            revisions__state__in=[ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW]
-        ):
-            plan.approval_body_id = cycle.final_body_id
-            plan.save(update_fields=["approval_body", "updated_at"])
+    for plan in cycle.plans.filter(approval_body_customized=False):
+        follow_cycle_final_body(plan)
     # Only the cycle owner holds the coordination tasks: a new owner takes them once the save commits.
     if cycle.owner_id != previous.owner_id:
         from work.reconciliation import reconcile_after_commit
 
         reconcile_after_commit({previous.owner_id, cycle.owner_id})
+
+
+def follow_cycle_final_body(plan: ICTPlan) -> None:
+    """A plan approves with its cycle's final-draft body unless its authority page chose another one.
+
+    While a revision is in deliberation the plan keeps the body the draft was submitted to; it catches
+    up when the cycle is edited again or when that deliberation closes.
+    """
+    if (
+        plan.approval_body_customized
+        or plan.approval_body_id == plan.cycle.final_body_id
+        or plan.revisions.filter(
+            state__in=[ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW]
+        ).exists()
+    ):
+        return
+    plan.approval_body = plan.cycle.final_body
+    plan.save(update_fields=["approval_body", "updated_at"])
 
 
 CYCLE_BODY_FIELDS = ("preparation_body", "inventory_body", "appraisal_body", "final_body")
@@ -4080,6 +4092,8 @@ def decide_plan_revision(
         from governance.services.risk_planning import settle_coverage_requests
 
         settle_coverage_requests()
+    if revision.state != ICTPlanRevisionState.REVIEW:
+        follow_cycle_final_body(revision.plan)
     notify(
         revision.submitted_by,
         key=f"planning-plan-decision:{decision.pk}",
@@ -4130,6 +4144,7 @@ def withdraw_plan_revision(revision: ICTPlanRevision, actor, *, reason: str) -> 
     # The next submission designates a recorder; clearing it drops the current one's task.
     revision.decision_recorder = None
     revision.save(update_fields=["state", "decision_recorder", "updated_at"])
+    follow_cycle_final_body(revision.plan)
     settle_requests(request_subject(revision))
     if recorder != actor:
         notify(
@@ -4185,6 +4200,7 @@ def discard_plan_revision(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
         state=ICTPlanRevisionState.DISCARDED, updated_at=now
     )
     revision.state, revision.updated_at = ICTPlanRevisionState.DISCARDED, now
+    follow_cycle_final_body(revision.plan)
     # A dropped draft's elaboration tasks are cancelled, not done; reconciliation then finds nothing
     # left to close (the bulk update skips signals).
     from work.models import TERMINAL_TASK_STATUSES, Task

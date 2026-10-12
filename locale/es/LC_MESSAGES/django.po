@@ -57026,6 +57026,26 @@ msgstr "Primer borrador de {value0}"
 msgid "Draft in progress"
 msgstr "Borrador en elaboración"
 
+msgid "Approving authority set for this plan"
+msgstr "Autoridad aprobadora definida para este plan"
+
+msgid "Only operational objectives of this revision are offered, and it has none yet."
+msgstr "Solo se ofrecen objetivos operativos de esta revisión, y todavía no tiene ninguno."
+
+#, python-format
+msgid "You coordinate this cycle: bring the start of %(action)s forward in a revision of the plan."
+msgstr "Usted coordina este ciclo: adelante el inicio de %(action)s en una revisión del plan."
+
+msgid "Go to the plan"
+msgstr "Ir al plan"
+
+msgid "You coordinate this cycle: bring the start forward in a revision of the plan."
+msgstr "Usted coordina este ciclo: adelante el inicio en una revisión del plan."
+
+msgctxt "process reference"
+msgid "A plan's approving authority is the cycle's final-draft body and follows its changes unless the plan's authority page set another body. While a revision is in deliberation the plan keeps the body the draft was submitted to, and it realigns when that deliberation closes. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder."
+msgstr "La autoridad aprobadora de un plan es la instancia del borrador final del ciclo y sigue sus cambios, salvo que la página de autoridad del plan haya definido otra instancia. Mientras una revisión esté en deliberación, el plan conserva la instancia a la que se envió el borrador y se realinea cuando esa deliberación concluye. El envío exige a alguien apto para registrar tanto la apreciación como la aprobación final. Cada etapa de deliberación notifica a su registrador."
+
 msgid "complete the supply conditions"
 msgstr "completar las condiciones de suministro"
 

@@ -11,7 +11,7 @@ from core.models import Role, RoleAssignment
 from governance.models import GovernanceBody
 from governance.services.planning import decide_plan_revision, submit_plan_revision
 from governance.services.planning_workspace import cycle_url
-from tests.support.planning import _decision
+from tests.support.planning import _approve_plan, _decision
 from tests.support.planning_workspace import planning_case as _fixture_planning_case
 
 planning_case = _fixture_planning_case
@@ -51,17 +51,69 @@ def test_plans_follow_the_final_body_until_a_revision_is_in_deliberation(client,
     revision.plan.refresh_from_db()
     assert revision.plan.approval_body == staffed
 
-    # Once submitted, the body that will decide no longer changes under the draft (API path).
+    # The API edit moves it too.
+    other = _patch_final_body(manager, cycle, _body("FINAL-B", _approver(user_factory)))
+    revision.plan.refresh_from_db()
+    assert revision.plan.approval_body == other
+
+    # Once submitted, the body that will decide no longer changes under the draft.
     submit_plan_revision(revision, manager, approver)
+    _patch_final_body(manager, cycle, _body("FINAL-C", _approver(user_factory)))
+    revision.plan.refresh_from_db()
+    assert revision.plan.approval_body == other
+
+
+def _patch_final_body(user, cycle, body):
     api = APIClient()
-    api.force_authenticate(manager)
-    other = _body("FINAL-B", _approver(user_factory))
+    api.force_authenticate(user)
     result = api.patch(
-        reverse("planningcycle-detail", args=[cycle.pk]), {"final_body": other.pk}, format="json"
+        reverse("planningcycle-detail", args=[cycle.pk]), {"final_body": body.pk}, format="json"
     )
     assert result.status_code == 200, result.data
+    return body
+
+
+@pytest.mark.parametrize("outcome", ["RETURNED", "APPROVED"])
+def test_a_plan_skipped_during_deliberation_follows_the_cycle_once_it_closes(
+    planning_case, user_factory, outcome
+):
+    manager, approver, cycle, _, _, revision, _ = planning_case
+    submitted_to = revision.plan.approval_body
+    submit_plan_revision(revision, manager, approver)
+    other = _patch_final_body(manager, cycle, _body("FINAL-B", _approver(user_factory)))
     revision.plan.refresh_from_db()
-    assert revision.plan.approval_body == staffed
+    assert revision.plan.approval_body == submitted_to
+
+    if outcome == "RETURNED":
+        decision = _decision("ATA-RETURN") | {"outcome": "RETURNED"}
+        decide_plan_revision(revision, approver, **decision, expected_state="APPRAISAL")
+    else:
+        _approve_plan(revision, approver, **_decision("ATA-APPROVE"))
+
+    revision.plan.refresh_from_db()
+    assert revision.plan.approval_body == other
+
+
+def test_a_plan_whose_authority_page_chose_another_body_keeps_it(client, planning_case, user_factory):
+    manager, approver, cycle, _, _, revision, _ = planning_case
+    plan = revision.plan
+    chosen = _body("CHOSEN", _approver(user_factory))
+    client.force_login(manager)
+    authority = reverse("management:planning-authority", args=[plan.pk])
+    assert client.post(authority, {"body": chosen.pk}).status_code == 302
+
+    final = _patch_final_body(manager, cycle, _body("FINAL-B", _approver(user_factory)))
+    submit_plan_revision(revision, manager, approver)
+    decision = _decision("ATA-RETURN") | {"outcome": "RETURNED"}
+    decide_plan_revision(revision, approver, **decision, expected_state="APPRAISAL")
+    plan.refresh_from_db()
+    assert (plan.approval_body, plan.approval_body_customized) == (chosen, True)
+
+    # Choosing the cycle's body again makes the plan follow the cycle.
+    client.post(authority, {"body": final.pk})
+    third = _patch_final_body(manager, cycle, _body("FINAL-C", _approver(user_factory)))
+    plan.refresh_from_db()
+    assert (plan.approval_body, plan.approval_body_customized) == (third, False)
 
 
 def test_a_final_body_without_recorder_is_refused_before_submission(client, planning_case, user_factory):
