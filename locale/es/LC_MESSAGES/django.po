@@ -53943,7 +53943,7 @@ msgid "Strategic/Tactic IT plan commitments"
 msgstr "Compromisos del Plan Estratégico/Tactico de TI"
 
 msgid "Open plan"
-msgstr "Plan Abierto"
+msgstr "Abrir plan"
 
 msgid "GLPI integrations"
 msgstr "Integraciones GLPI"
