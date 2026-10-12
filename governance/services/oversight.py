@@ -893,13 +893,12 @@ def change_next_action(
         }
     if change.status != ChangeStatus.APPROVED:
         return None
-    if stale:
+    if stale:  # the page's outdated-authorization alert lists why
         return {
             "action": gettext("Get a new authorization: resubmit for decision"),
             "responsible": owner,
             "step": 2,
             "can_act": workflow["can_submit"],
-            "pending": list(stale),
         }
     if gate:
         return {
