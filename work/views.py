@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Prefetch, Q, Sum
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -1269,15 +1270,24 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     task = _task_for_user(request.user, pk)
+    evidence = request.FILES.get("evidence") if action == "done" else None
+    attachment = None
     try:
-        changed = transition_task(
-            actor=request.user,
-            task=task,
-            action="" if action == "transition" else action,
-            target_status=request.POST.get("target_status") or None,
-            justification=request.POST.get("justification", ""),
-        )
+        with transaction.atomic():
+            # The evidence goes in first: a finished task's attachments are immutable.
+            if evidence:
+                attachment = add_attachment(actor=request.user, task=task, upload=evidence)
+            changed = transition_task(
+                actor=request.user,
+                task=task,
+                action="" if action == "transition" else action,
+                target_status=request.POST.get("target_status") or None,
+                justification=request.POST.get("justification", ""),
+            )
     except ValidationError as exc:
+        if attachment:
+            # The rollback drops the row; the stored file is gone with it.
+            attachment.file.storage.delete(attachment.file.name)
         messages.error(request, _validation_text(exc))
     else:
         # One message: a success beside warnings reads as if the warnings had blocked it (PLAN2-06).

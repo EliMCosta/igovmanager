@@ -57119,3 +57119,6 @@ msgstr "Ya existe una obligación reconocida de {value0} para {value1}, registra
 #, python-brace-format
 msgid "The approved monitoring of {value0} still has {value1} to recognize. If this obligation recognizes it, edit it and choose that monitoring under “{value2}”."
 msgstr "El seguimiento aprobado de {value0} aún tiene {value1} por reconocer. Si esta obligación lo reconoce, edítela y elija ese seguimiento en “{value2}”."
+
+msgid "Evidence (optional)"
+msgstr "Evidencias (opcional)"

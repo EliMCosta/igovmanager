@@ -773,6 +773,36 @@ def test_mitigation_completion_needs_a_note_that_reaches_the_risk_owner(grc_case
     assert note in notice.message
 
 
+def test_mitigation_finish_is_a_primary_action_with_a_required_note_and_optional_evidence(
+    grc_case, unit, user_factory, client
+):
+    import re
+
+    from work.models import TaskAttachment
+    from work.services import transition_task
+
+    _owner, assignee, _risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
+    transition_task(task=task, actor=assignee, action="start")
+    client.force_login(assignee)
+    finish = reverse("management:task-transition", args=[task.pk, "done"])
+    detail = client.get(reverse("management:task-detail", args=[task.pk])).text
+    panel = re.search(
+        r'<details class="workflow-action task-action"[^>]*>\s*<summary[^<]*</summary>\s*<form[^>]*'
+        + re.escape(finish),
+        detail,
+    )
+    # Not moved into "More actions": the note-taking finish stays beside the other primary buttons.
+    assert panel and "data-secondary-action" not in panel[0]
+    assert re.search(r'<textarea[^>]*name="justification"[^>]*required', detail)
+    assert 'name="evidence"' in detail and 'enctype="multipart/form-data"' in detail
+
+    response = client.post(finish, {"justification": "Failover tested.", "evidence": pdf_upload()})
+    assert response.status_code == 302
+    task.refresh_from_db()
+    assert task.status == "DONE"
+    assert TaskAttachment.objects.filter(task=task, original_name="decision.pdf").exists()
+
+
 def test_mitigation_start_waiting_for_the_external_decision_names_the_risk_owner(
     grc_case, unit, user_factory
 ):
