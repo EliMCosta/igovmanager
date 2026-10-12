@@ -611,6 +611,7 @@ def command(request, pk, operation):
     services.require(request.user, demand)
     fields = {}
     description = ""
+    heading_links = []
     titles = {
         "triage": _("Triage and route the demand"),
         "adopt": _("Propose to a needs collection"),
@@ -654,6 +655,21 @@ def command(request, pk, operation):
             description = _(
                 "Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s."
             ) % {"names": services.demand_coordination(demand)}
+        elif not campaigns and (
+            draft := m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="DRAFT")
+            .select_related("foundation__cycle")
+            .first()
+        ):
+            # The reader coordinates that cycle: opening the collection is theirs to do.
+            from governance.services.planning_workspace import cycle_url
+
+            description = _("The campaign is a draft: open the collection.")
+            heading_links.append(
+                {
+                    "url": cycle_url(draft.foundation.cycle, "needs", foundation=draft.foundation),
+                    "label": _("Open collection"),
+                }
+            )
         elif not campaigns:
             description = _("No needs collection is open. Ask the coordination of cycle %(cycle)s.") % {
                 "cycle": ", ".join(cycle.code for cycle in cycles or covering) or "—"
@@ -716,6 +732,7 @@ def command(request, pk, operation):
             "form": form,
             "cancel_url": url("needs", demand.pk),
             "description": description,
+            "heading_links": heading_links,
         },
     )
 

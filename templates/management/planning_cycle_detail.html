@@ -64,6 +64,7 @@
 <section class="panel mb-4">
   <h2>{% translate "Next actions" %}</h2>
   <p>{% translate "Coordination:" %} {{ cycle.owner.get_full_name|default:cycle.owner.username }}</p>
+{% with returned=plan_return|default:foundation_return %}{% include "management/_return_reason.html" with reason=returned.opinion actor=returned.recorded_by at=returned.created_at %}{% endwith %}
 {% if not foundation %}{% if can_manage %}{% module_link "management:planning-foundation-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Start preparation" %}</a>{% endmodule_link %}{% endif %}
 {% elif foundation.state == 'PREPARATION_DRAFT' or foundation.state == 'PREPARATION_RETURNED' %}
 <p>{% translate "Complete the team, organizational documents and work plan." %}</p>
@@ -211,7 +212,9 @@
   </ul>
   {% endif %}{% if preparation_editable %}{% module_link "management:planning-foundation-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-foundation-action' foundation.pk 'submit-work' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=prep_recorders gate="work" button_label=_("Submit work plan") %}</form>{% endmodule_link %}{% elif foundation.state == 'PREPARATION_REVIEW' %}
   <p>{% blocktranslate with person=foundation.decision_recorder|person_label %}Waiting for {{ person }}{% endblocktranslate %}.</p>
-  {% if can_approve and foundation.decision_recorder_id == request.user.pk %}{% module_link "management:planning-foundation-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-decide' foundation.pk 'work' %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% else %}
+  {% if can_approve and foundation.decision_recorder_id == request.user.pk %}{% module_link "management:planning-foundation-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-decide' foundation.pk 'work' %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% elif foundation.state == 'PREPARATION_RETURNED' %}
+  <p>{% blocktranslate with person=cycle.owner|person_label %}Returned for adjustment — waiting for a new submission by {{ person }}.{% endblocktranslate %}</p>
+  {% else %}
   <p>{% translate "Approval completed or reused." %}</p>
   {% endif %}{% include "management/_planning_decisions.html" with decisions=foundation_decisions decision_gate="WORK_PLAN" %}
 </section>

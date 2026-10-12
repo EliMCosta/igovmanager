@@ -437,6 +437,10 @@ def review_edit(request, pk, period_pk, review_pk=None):
     revision = revision_for_user(request.user, pk)
     ensure_cycle_monitor(request.user, revision.plan.cycle)
     period = get_object_or_404(m.PlanningMonitoringPeriod, pk=period_pk, plan_revision=revision)
+    if period.state not in {"OPEN", "RETURNED"}:
+        # The model refuses the save; say it before the form is filled in.
+        messages.info(request, gettext("The analysis of this period is unchangeable."))
+        return redirect(reverse("management:planning-pdca", args=[pk]) + f"?period={period.pk}")
     instance = (
         get_object_or_404(
             m.PlanningManagementReview,

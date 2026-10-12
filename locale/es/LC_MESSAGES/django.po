@@ -53806,7 +53806,7 @@ msgid "Configure campaign"
 msgstr "Configurar campaña"
 
 msgid "Open collection"
-msgstr "Colección abierta"
+msgstr "Abrir recopilación"
 
 msgid "Close collection"
 msgstr "Cerrar Colección"
@@ -56629,3 +56629,13 @@ msgstr "Ningún indicador del catálogo se ajusta a este plan: se ofrecen indica
 #, python-format
 msgid "Create a tactical indicator for %(unit)s"
 msgstr "Crear un indicador táctico de la unidad %(unit)s"
+
+msgid "Record the PDCA analysis before submitting; it cannot be changed afterwards."
+msgstr "Registre el análisis PDCA antes de enviar; después no se puede modificar."
+
+#, python-format
+msgid "Returned for adjustment — waiting for a new submission by %(person)s."
+msgstr "Devuelto para ajustes — a la espera de un nuevo envío de %(person)s."
+
+msgid "The campaign is a draft: open the collection."
+msgstr "La campaña está en borrador: abra la recopilación."

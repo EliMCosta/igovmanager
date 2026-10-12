@@ -56323,3 +56323,13 @@ msgstr "Nenhum indicador do catálogo atende a este plano: são oferecidos indic
 #, python-format
 msgid "Create a tactical indicator for %(unit)s"
 msgstr "Criar indicador tático da unidade %(unit)s"
+
+msgid "Record the PDCA analysis before submitting; it cannot be changed afterwards."
+msgstr "Registre a análise PDCA antes de submeter; depois ela não pode ser alterada."
+
+#, python-format
+msgid "Returned for adjustment — waiting for a new submission by %(person)s."
+msgstr "Devolvido para ajustes — aguardando nova submissão por %(person)s."
+
+msgid "The campaign is a draft: open the collection."
+msgstr "A campanha está em rascunho: abra a coleta."

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
@@ -13,18 +14,27 @@ from governance.models import (
     ICTPlanRevisionState,
     PerformanceIndicator,
     PlanningAction,
+    PlanningDemand,
     PlanningFoundationRevision,
     PlanningFoundationState,
     PlanningGuidingDocument,
     PlanningMode,
+    PlanningMonitoringPeriod,
+    PlanningNeedCampaign,
     PlanningPrinciple,
     PlanningSolution,
     PlanningSolutionAssessment,
     PlanningSolutionOption,
 )
-from governance.services.planning import submit_work_plan
+from governance.services.planning import (
+    decide_plan_revision,
+    decide_work_plan,
+    submit_plan_revision,
+    submit_work_plan,
+)
 from tests.support.planning import _approved_foundation as _approved_foundation
 from tests.support.planning import _cycle as _cycle
+from tests.support.planning import _decision as _decision
 from tests.support.planning import _institutional_context as _institutional_context
 from tests.support.planning import _revision as _revision
 from tests.support.planning import _strategic_content as _strategic_content
@@ -202,3 +212,89 @@ def test_indicator_without_a_scope_link_reports_a_field_error():
         indicator.full_clean()
     assert "Link the indicator to exactly one" in " ".join(refused.value.message_dict["objective"])
     assert "indicator_exactly_one_scope" not in str(refused.value)
+
+
+@pytest.mark.django_db
+def test_analysis_waits_for_an_open_period_and_the_closing_says_so(client, planning_case):
+    manager, *_, revision, _action = planning_case
+    today = timezone.localdate()
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        state=ICTPlanRevisionState.APPROVED, start_date=today - timedelta(days=90)
+    )
+    revision.refresh_from_db()
+    period = PlanningMonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=today - timedelta(days=60),
+        period_end=today - timedelta(days=1),
+        due_date=today + timedelta(days=15),
+    )
+    client.force_login(manager)
+    page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).content.decode()
+    assert "Record the PDCA analysis before submitting; it cannot be changed afterwards." in page
+    assert reverse("management:planning-pdca", args=[revision.pk]) + f"?period={period.pk}" in page
+
+    PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    response = client.get(reverse("management:planning-review-create", args=[revision.pk, period.pk]))
+    assert response.status_code == 302
+    assert response["Location"].startswith(reverse("management:planning-pdca", args=[revision.pk]))
+    assert "The analysis of this period is unchangeable." in [
+        str(m) for m in get_messages(response.wsgi_request)
+    ]
+
+
+@pytest.mark.django_db
+def test_returned_plan_shows_its_reason_in_the_overview_and_review(client, planning_case):
+    manager, approver, cycle, _foundation, _need, revision, _action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    revision.refresh_from_db()
+    decide_plan_revision(
+        revision,
+        approver,
+        **(_decision("RET-PLAN") | {"outcome": "RETURNED", "opinion": "Detail the cost of the action."}),
+        expected_state=revision.state,
+    )
+    client.force_login(manager)
+    url = reverse("management:planning-cycle-detail", args=[cycle.pk])
+    overview = client.get(url, {"tab": "overview", "revision": str(revision.pk)}).content.decode()
+    assert "Last return:" in overview and "Detail the cost of the action." in overview
+    review = client.get(url, {"tab": "plan", "section": "approvals", "revision": str(revision.pk)})
+    html = review.content.decode()
+    assert html.index("Last return:") < html.index(
+        reverse("management:planning-plan-submit", args=[revision.pk])
+    )
+
+
+@pytest.mark.django_db
+def test_returned_work_plan_tells_readers_who_submits_it_again(client, user_factory):
+    manager = user_factory(superuser=True, username="return.manager")
+    approver = user_factory(superuser=True, username="return.approver")
+    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver, suffix="RET")
+    foundation = _draft_foundation(cycle, manager)
+    _institutional_context(foundation, manager, approver)
+    submit_work_plan(foundation, manager, approver)
+    decide_work_plan(
+        foundation,
+        approver,
+        **(_decision("RET-WORK") | {"outcome": "RETURNED", "opinion": "Detail the schedule."}),
+    )
+    _login(client, user_factory(role=Role.VIEWER))
+    url = reverse("management:planning-cycle-detail", args=[cycle.pk])
+    html = client.get(url, {"tab": "preparation"}).content.decode()
+    assert "Returned for adjustment — waiting for a new submission by return.manager." in html
+    assert "Approval completed or reused." not in html
+    assert "Detail the schedule." in client.get(url, {"tab": "overview"}).content.decode()
+
+
+@pytest.mark.django_db
+def test_coordinator_proposing_to_a_draft_campaign_is_told_to_open_it(client, planning_case):
+    from tests.support.planning_value import demand
+
+    manager, _, cycle, foundation, need, _, _ = planning_case
+    item = demand(manager, need.unit, title="Shared storage")
+    PlanningDemand.objects.filter(pk=item.pk).update(triage="PLANNING")
+    PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="DRAFT")
+    client.force_login(manager)
+    html = client.get(reverse("management:planning-value-command", args=[item.pk, "adopt"])).content.decode()
+    assert "The campaign is a draft: open the collection." in html
+    assert "Ask the coordination" not in html
+    assert reverse("management:planning-cycle-detail", args=[cycle.pk]) + "?tab=needs" in html

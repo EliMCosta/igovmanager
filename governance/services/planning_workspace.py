@@ -1061,7 +1061,17 @@ def workspace(request, cycle):
         ]
     from governance.services.planning_solutions import visible as visible_solutions
 
+    returned = m.PlanningDecision.objects.filter(outcome="RETURNED").select_related("recorded_by")
     return {
+        # Why a draft came back, shown where its next step is taken rather than only in the history.
+        "plan_return": returned.filter(plan_revision=revision).order_by("-created_at").first()
+        if revision and revision.state == "RETURNED"
+        else None,
+        "foundation_return": returned.filter(foundation=foundation).order_by("-created_at").first()
+        if foundation
+        and foundation.state
+        in {PlanningFoundationState.PREPARATION_RETURNED, PlanningFoundationState.INVENTORY_RETURNED}
+        else None,
         "planning_solutions": visible_solutions(user).filter(plan_revision=revision) if revision else [],
         "solution_choices": (
             revision.snapshot.get(
