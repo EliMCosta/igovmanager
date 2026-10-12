@@ -57186,3 +57186,12 @@ msgstr "Siguiente paso en %(subject)s:"
 
 msgid "Open the record"
 msgstr "Abrir el registro"
+
+msgid "Generate again"
+msgstr "Generar de nuevo"
+
+#, python-format
+msgid "%(count)s occurrence generated."
+msgid_plural "%(count)s occurrences generated."
+msgstr[0] "%(count)s ocurrencia generada."
+msgstr[1] "%(count)s ocurrencias generadas."

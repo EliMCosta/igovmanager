@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, ngettext
 
 from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
 from core.localization import organization_settings
@@ -209,6 +209,24 @@ def routine_edit(request, pk=None):
 @login_required
 def routine_detail(request, pk):
     routine = get_object_or_404(routines.visible_routines(request.user), pk=pk)
+    can_regenerate = routine.owner_id == request.user.pk and routine.state == "ACTIVE"
+    if request.method == "POST" and request.POST.get("operation") == "generate":
+        # The owner retries a failed generation now rather than waiting for the sweep (R3-PROC-08).
+        if not can_regenerate:
+            raise PermissionDenied
+        result = routines.generate_all(routine.pk)
+        routine.refresh_from_db()
+        if routine.last_error:
+            messages.error(request, routine.display_last_error)
+        else:
+            messages.success(
+                request,
+                ngettext(
+                    "%(count)s occurrence generated.", "%(count)s occurrences generated.", result["generated"]
+                )
+                % {"count": result["generated"]},
+            )
+        return redirect("management:routine-detail", pk=pk)
     if request.method == "POST":
         try:
             routines.change_state(
@@ -237,6 +255,7 @@ def routine_detail(request, pk):
             "can_execute": has_action_capability(
                 request.user, CapabilityCode.TASKS_MANAGE, "execute", unit_id=str(routine.unit_id)
             ),
+            "can_regenerate": can_regenerate,
         },
     )
 

@@ -290,3 +290,26 @@ def test_occurrence_task_names_its_routine_and_date(client, routine_setup):
         "url": reverse("management:routine-detail", args=[routine.pk]),
     }
     assert "every 1 day" in client.get(reverse("management:routine-detail", args=[routine.pk])).text
+
+
+@pytest.mark.locale("pt-br")
+def test_a_generation_error_reads_in_the_reader_language_and_its_owner_generates_again(client, routine_setup):
+    from django.urls import reverse
+    from django.utils import translation
+
+    actor, routine = routine_setup
+    routines.change_state(actor, routine, "activate")
+    # The worker runs in the source language; the reader is told in theirs (R3-PROC-08).
+    with translation.override("en"), patch("work.routines.generate", side_effect=RuntimeError("crash")):
+        assert routines.generate_all(routine.pk)["failures"] == 1
+    routine.refresh_from_db()
+    assert routine.last_error == "Generation failed. Review permissions and the processing log."
+    url = reverse("management:routine-detail", args=[routine.pk])
+    client.force_login(actor)
+    page = client.get(url).text
+    assert "Falha na geração. Revise as permissões e o registro de processamento." in page
+    assert 'class="ui-alert ui-alert-danger' in page and 'value="generate"' in page
+    response = client.post(url, {"operation": "generate"}, follow=True)
+    routine.refresh_from_db()
+    assert routine.last_error == "" and routine.occurrences.count() == 6
+    assert "6 ocorrências geradas." in response.text and 'value="generate"' not in response.text

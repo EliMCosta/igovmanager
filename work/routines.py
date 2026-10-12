@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
@@ -294,13 +295,21 @@ def generate_all(routine_id=None):
                     "work.routines", {"routine_id": str(pk)}, unique_key=f"routine-catchup:{pk}:{cursor}"
                 )
         except Exception as exc:
+            from core.localization import freeze_text, render_text
+            from governance.services.releases import refusal_recipe
+
             logger.exception("Routine emission failed: %s", pk)
-            message = (
-                " ".join(exc.messages)
+            # A recipe, read in each reader's language rather than the worker's (R3-PROC-08).
+            recipe = (
+                refusal_recipe(exc)
                 if isinstance(exc, ValidationError)
-                else _("Generation failed. Review permissions and the processing log.")
+                else freeze_text(
+                    gettext_lazy("Generation failed. Review permissions and the processing log.")
+                )
             )
-            Routine.objects.filter(pk=pk).update(last_error=message)
+            Routine.objects.filter(pk=pk).update(
+                last_error=render_text(recipe, str(exc)), last_error_i18n=recipe
+            )
             result["failures"] += 1
     return result
 

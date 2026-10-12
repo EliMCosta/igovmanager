@@ -56881,3 +56881,12 @@ msgstr "Próximo passo em %(subject)s:"
 
 msgid "Open the record"
 msgstr "Abrir o registro"
+
+msgid "Generate again"
+msgstr "Gerar novamente"
+
+#, python-format
+msgid "%(count)s occurrence generated."
+msgid_plural "%(count)s occurrences generated."
+msgstr[0] "%(count)s ocorrência gerada."
+msgstr[1] "%(count)s ocorrências geradas."

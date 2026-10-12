@@ -84,6 +84,8 @@ class Routine(TimeStampedUUIDModel):
     processed_through = models.DateField(null=True, blank=True, editable=False)
     last_success_at = models.DateTimeField(null=True, blank=True, editable=False)
     last_error = models.TextField(blank=True, editable=False)
+    # Recipe of the error (core.localization.freeze_text): read in the reader's language; last_error is the worker's text.
+    last_error_i18n = models.JSONField(default=dict, blank=True, editable=False)
     services = models.ManyToManyField("governance.Service", blank=True, verbose_name=gettext_lazy("Services"))
     processes = models.ManyToManyField(
         "governance.ITProcess", blank=True, verbose_name=gettext_lazy("Processes")
@@ -99,6 +101,14 @@ class Routine(TimeStampedUUIDModel):
 
     def __str__(self):
         return self.title
+
+    @property
+    def display_last_error(self):
+        """The last generation error in the reader's language ("" once a generation succeeds)."""
+        from core.localization import render_text, stored_text
+
+        # A success clears last_error only: the stale recipe is never read without it.
+        return render_text(self.last_error_i18n, stored_text(self.last_error)) if self.last_error else ""
 
     def clean(self):
         try:

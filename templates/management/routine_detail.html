@@ -12,7 +12,7 @@
 </header>
 <p>{{ routine.description|linebreaksbr }}</p>
 {% if routine.last_error %}
-<p class="panel" role="alert">{{ routine.last_error }}</p>
+<div class="ui-alert ui-alert-danger mb-4" role="alert" id="routine-error"><p>{{ routine.display_last_error }}</p>{% if can_regenerate %}<form method="post" class="mt-2">{% csrf_token %}<button name="operation" value="generate" class="ui-button ui-button-secondary">{% translate "Generate again" %}</button></form>{% endif %}</div>
 {% endif %}
 <section class="panel">
   <h2>{% translate "Calendar preview" %}</h2>
