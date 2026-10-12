@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import (
     Q,
 )
@@ -120,22 +121,30 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
     page = get_object_or_404(InstitutionalPage, pk=pk) if pk else None
     form = InstitutionalPageForm(request.POST or None, instance=page)
     if request.method == "POST" and form.is_valid():
-        page = form.save()
-        if any(can_prepare_resource(request.user, page, action=action) for action in ("create", "update")):
-            # Saving the page does not publish it: say what comes next.
-            messages.success(
-                request,
-                format_html(
-                    gettext(
-                        'Organizational page saved. <a href="{}">Prepare its publication</a> to send it to the portal.'
-                    ),
-                    f"{reverse('management:publication-source-list')}?"
-                    + urlencode({"type": PublicationResource.PAGE, "q": page.title}),
-                ),
-            )
+        try:
+            with transaction.atomic():
+                page = form.save()
+        except IntegrityError:
+            # Another save took the identifier between the form's check and this one.
+            form.add_error("slug", gettext("This URL ID is already in use. Leave it blank or type another."))
         else:
-            messages.success(request, gettext("Organizational page saved."))
-        return redirect("management:page-list")
+            if any(
+                can_prepare_resource(request.user, page, action=action) for action in ("create", "update")
+            ):
+                # Saving the page does not publish it: say what comes next.
+                messages.success(
+                    request,
+                    format_html(
+                        gettext(
+                            'Organizational page saved. <a href="{}">Prepare its publication</a> to send it to the portal.'
+                        ),
+                        f"{reverse('management:publication-source-list')}?"
+                        + urlencode({"type": PublicationResource.PAGE, "q": page.title}),
+                    ),
+                )
+            else:
+                messages.success(request, gettext("Organizational page saved."))
+            return redirect("management:page-list")
     return render(
         request,
         "management/form.html",
@@ -522,8 +531,11 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         and publication.state not in {PublicationState.PUBLISHED, PublicationState.WITHDRAWN}
         and (latest is None or not publication.returned_at or publication.returned_at > latest.published_at)
     )
-    # The reviewer of a resubmission sees what the editor changed since the return.
-    since_return = show_return and bool(publication.returned_payload)
+    # The reviewer of a resubmission sees what the editor changed since the return: not yet on the
+    # returned page itself, where nothing can have changed.
+    since_return = (
+        show_return and bool(publication.returned_payload) and publication.state != PublicationState.RETURNED
+    )
     workflow["preselected_reviewer_id"] = publication.reviewer_id
     return render(
         request,

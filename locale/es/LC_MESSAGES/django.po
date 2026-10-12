@@ -56718,3 +56718,15 @@ msgstr "Carga en la devolución"
 
 msgid "A verified improvement needs no demand."
 msgstr "Una mejora verificada no necesita una demanda."
+
+msgid "Maintain flow templates, their steps, the institutional calendar and task pool policies."
+msgstr "Mantener plantillas de flujo, sus pasos, el calendario institucional y las políticas de bolsas de tareas."
+
+#, python-format
+msgid "%(total)s task waiting, pool closed by its policy"
+msgid_plural "%(total)s tasks waiting, pool closed by its policy"
+msgstr[0] "%(total)s tarea a la espera, bolsa cerrada por su política"
+msgstr[1] "%(total)s tareas a la espera, bolsa cerrada por su política"
+
+msgid "This URL ID is already in use. Leave it blank or type another."
+msgstr "Este ID de URL ya está en uso. Déjelo en blanco o escriba otro."

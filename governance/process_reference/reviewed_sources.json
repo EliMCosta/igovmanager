@@ -274,7 +274,7 @@
   },
   "publication": {
     "governance/services/publication.py#approve": "508f451272496d50d69a308f0ab11d60fbbfc02fed1545f1cb627e12be75ae8b",
-    "governance/services/publication.py#prepare_draft": "8916d4674feae5f2f6be243bf842d5c9fd1b022134bb92ce20dcb15432967b20",
+    "governance/services/publication.py#prepare_draft": "ddccb0710cf7e182aa184a7493533e49b9af89a71ccc459aaf7d7c77f2c91f1e",
     "governance/services/publication.py#submit_for_review": "72d7a8a456046c36cb121ee2b0bec4a274777c85398c6f1a1d41c42d73324ed2",
     "governance/services/publication.py#withdraw": "8f2dd7a6769bfe9e5b59b0eb97aa6abc87361a590efd02973c826fea1fddba9c"
   },

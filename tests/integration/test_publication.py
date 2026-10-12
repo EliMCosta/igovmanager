@@ -1060,7 +1060,10 @@ def test_returned_publication_says_where_to_fix_keeps_the_reviewer_and_shows_the
     assert "edit the source record, then choose Update draft" in notice.message
     detail_url = reverse("management:publication-detail", args=[publication.pk])
     client.force_login(editor)
-    assert "edit the source record" in client.get(detail_url).content.decode()
+    returned = client.get(detail_url)
+    assert "edit the source record" in returned.content.decode()
+    # Nothing can have changed yet: the changes panel waits for the updated draft.
+    assert not returned.context["since_return"]
     # Fixing the text at its source and updating the draft keeps who reviewed it.
     InstitutionalPage.objects.filter(pk=page.pk).update(body="New text with https://example.org/guide")
     client.post(reverse("management:publication-prepare", args=[PublicationResource.PAGE, page.pk]))
@@ -1090,4 +1093,63 @@ def test_public_page_links_addresses_and_shows_the_publication_date(client, user
     snapshot = approve(publication, publisher)
     html = client.get("/governance/contacts/").content.decode()
     assert 'href="https://example.org/help"' in html and "&lt;b&gt;today&lt;/b&gt;" in html
-    assert "Published in" in html and snapshot.published_at.strftime("%Y") in html
+    from django.utils.formats import date_format
+
+    published = date_format(timezone.localtime(snapshot.published_at), "SHORT_DATE_FORMAT")
+    assert f"Published in {published}" in html
+
+
+@pytest.mark.django_db
+def test_updating_the_draft_twice_keeps_the_reviewer_until_a_new_cycle_after_publication(user_factory):
+    editor, publisher = user_factory(role=Role.EDITOR), user_factory(role=Role.PUBLISHER)
+    page = InstitutionalPage.objects.create(title="Guide", slug="guide", summary="Steps", body="Text.")
+    publication = prepare_draft(page, editor)
+    submit_for_review(publication, editor, publisher)
+    return_for_revision(publication, publisher, reason="Fix the text.")
+    for _ in range(2):
+        publication = prepare_draft(page, editor)
+        assert publication.state == PublicationState.DRAFT and publication.reviewer == publisher
+    submit_for_review(publication, editor, publisher)
+    approve(publication, publisher)
+    # After a publication the next cycle starts without a reviewer.
+    assert prepare_draft(page, editor).reviewer is None
+
+
+@pytest.mark.django_db
+def test_page_identifier_is_regenerated_without_clashing_with_itself_on_edit(client, user_factory):
+    client.force_login(user_factory(role=Role.EDITOR))
+    values = {"title": "Opening hours", "summary": "", "body": "9 to 5.", "navigation_order": 100}
+    client.post(reverse("management:page-create"), values)
+    page = InstitutionalPage.objects.get(title="Opening hours")
+    assert page.slug == "opening-hours"
+    # Clearing the identifier on edit generates it again; the page's own slug is not "taken".
+    client.post(reverse("management:page-edit", args=[page.pk]), {**values, "slug": ""})
+    page.refresh_from_db()
+    assert page.slug == "opening-hours"
+
+
+@pytest.mark.django_db
+def test_generated_page_identifier_never_ends_with_a_hyphen():
+    from governance.forms import InstitutionalPageForm
+
+    form = InstitutionalPageForm(
+        data={"title": f"{'a' * 199} {'b' * 30}", "body": "Text", "navigation_order": 100}
+    )
+    assert form.is_valid() and form.cleaned_data["slug"] == "a" * 199
+
+
+@pytest.mark.django_db
+def test_a_concurrent_duplicate_identifier_becomes_a_form_error(client, user_factory, monkeypatch):
+    from governance.forms import InstitutionalPageForm
+
+    InstitutionalPage.objects.create(title="Taken", slug="taken", summary="", body="Text")
+    # Another save takes the identifier after the form's own uniqueness check.
+    monkeypatch.setattr(InstitutionalPageForm, "validate_unique", lambda self: None)
+    client.force_login(user_factory(role=Role.EDITOR))
+    response = client.post(
+        reverse("management:page-create"),
+        {"title": "Other", "slug": "taken", "body": "Text", "navigation_order": 100},
+    )
+    assert response.status_code == 200
+    assert "already in use" in str(response.context["form"].errors["slug"])
+    assert InstitutionalPage.objects.filter(slug="taken").count() == 1

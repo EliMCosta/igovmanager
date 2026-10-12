@@ -66,26 +66,8 @@
     <section class="panel mb-4">
       <h2>{% translate "Changes since the return" %}</h2>
       {% if changes_since_return %}
-      <div data-scroll-region class="ui-table-scroll comparison-matrix">
-        <table class="ui-table ui-table-compact">
-          <thead>
-            <tr>
-              <th>{% translate "Field" %}</th>
-              <th>{% translate "Returned" %}</th>
-              <th>{% translate "Draft" %}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in changes_since_return %}
-            <tr>
-              <th>{{ item.field }}</th>
-              <td>{{ item.before|default:"—" }}</td>
-              <td>{{ item.after|default:"—" }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% translate "Returned" as returned_label %}
+      {% include "management/_publication_diff.html" with rows=changes_since_return before_label=returned_label only %}
       {% else %}
       <p class="text-muted">{% translate "No change in the public fields since the return." %}</p>
       {% endif %}
@@ -96,26 +78,8 @@
       {% if not current_snapshot %}
       <p class="text-muted">{% translate "No published version yet. This draft will be the first public version." %}</p>
       {% elif payload_diff %}
-      <div data-scroll-region class="ui-table-scroll comparison-matrix">
-        <table class="ui-table ui-table-compact">
-          <thead>
-            <tr>
-              <th>{% translate "Field" %}</th>
-              <th>{% translate "Published" %}</th>
-              <th>{% translate "Draft" %}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in payload_diff %}
-            <tr>
-              <th>{{ item.field }}</th>
-              <td>{{ item.before|default:"—" }}</td>
-              <td>{{ item.after|default:"—" }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% translate "Published" as published_label %}
+      {% include "management/_publication_diff.html" with rows=payload_diff before_label=published_label only %}
       {% elif current_snapshot %}
       <p class="text-muted">{% translate "No difference in the public fields." %}</p>
       {% else %}

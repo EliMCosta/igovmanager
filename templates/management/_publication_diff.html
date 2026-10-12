@@ -1,0 +1,21 @@
+{% load i18n %}
+<div data-scroll-region class="ui-table-scroll comparison-matrix">
+  <table class="ui-table ui-table-compact">
+    <thead>
+      <tr>
+        <th>{% translate "Field" %}</th>
+        <th>{{ before_label }}</th>
+        <th>{% translate "Draft" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in rows %}
+      <tr>
+        <th>{{ item.field }}</th>
+        <td>{{ item.before|default:"—" }}</td>
+        <td>{{ item.after|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

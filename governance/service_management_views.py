@@ -241,8 +241,11 @@ def edit(request, kind, pk=None):
         # The owner treats the improvement as a task: offer who can execute tasks in the unit (every
         # unit the form allows until one is picked) and keep the current owner of an existing record.
         units = form.fields["unit"].queryset
-        chosen = obj.unit_id if obj else form.data.get("unit") if form.is_bound else form.initial.get("unit")
-        if chosen := selected_pk(units, chosen):
+        # The unit a submitted form picks, else the record's own, else the one it opened with.
+        chosen = selected_pk(units, form.data.get("unit") if form.is_bound else None) or selected_pk(
+            units, obj.unit_id if obj else form.initial.get("unit")
+        )
+        if chosen:
             units = units.filter(pk=chosen)
         form.fields["owner"].queryset = eligible_users(
             units,

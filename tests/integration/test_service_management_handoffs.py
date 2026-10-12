@@ -394,29 +394,28 @@ def test_improvement_owner_picker_offers_people_who_execute_tasks_in_the_unit(
 
 
 @pytest.mark.locale("en")
-def test_improvement_task_inherits_the_priority(release_setup, unit):
+@pytest.mark.parametrize("priority", ["HIGH", "LOW"])
+def test_improvement_task_inherits_the_priority(release_setup, unit, priority):
     s = release_setup
     item = ServiceImprovement.objects.create(
-        title="Urgent fix",
+        title="Prioritised fix",
         owner=s["actor"],
         unit=unit,
         source_key="priority",
         expected_result="Stable service",
-        priority="HIGH",
+        priority=priority,
         due_date=timezone.localdate() + timedelta(days=30),
     )
     # The task made on request and the one the owner finds among their responsibilities both carry it.
-    assert services.create_improvement_task(actor=s["actor"], record=item).task.priority == "HIGH"
+    assert services.create_improvement_task(actor=s["actor"], record=item).task.priority == priority
     from work.reconciliation import reconcile_responsibilities
 
     reconcile_responsibilities({s["actor"].pk})
-    assert synced(item).get().priority == "HIGH"
+    assert synced(item).get().priority == priority
 
 
 @pytest.mark.locale("en")
-def test_exercise_picker_names_the_exercise_type_and_demand_stops_after_an_effective_verification(
-    client, release_setup, unit, django_capture_on_commit_callbacks
-):
+def test_exercise_picker_names_the_exercise_type(client, release_setup, unit):
     from governance.models import ContinuityExercise, ContinuityPlan, ReferenceValueKind
     from tests.support.governance_oversight import reference
 
@@ -442,9 +441,17 @@ def test_exercise_picker_names_the_exercise_type_and_demand_stops_after_an_effec
         )
     client.force_login(s["actor"])
     form = client.get(reverse("management:service-management-create", args=["improvements"])).context["form"]
-    labels = [label for _, label in form.fields["continuity_exercise"].choices if _]
+    labels = [label for value, label in form.fields["continuity_exercise"].choices if value]
+    # Two exercises of one plan on the same day read differently.
     assert len(labels) == len(set(labels)) == 2
     assert all(label.startswith("PC-PICK — ") and " · " in label for label in labels)
+
+
+@pytest.mark.locale("en")
+def test_demand_shortcut_stops_after_an_effective_verification(
+    client, release_setup, unit, django_capture_on_commit_callbacks
+):
+    s = release_setup
     item = ServiceImprovement.objects.create(
         title="Verified fix",
         owner=s["actor"],
@@ -453,6 +460,7 @@ def test_exercise_picker_names_the_exercise_type_and_demand_stops_after_an_effec
         expected_result="Stable service",
         due_date=timezone.localdate(),
     )
+    client.force_login(s["actor"])
     url = reverse("management:service-management-detail", args=["improvements", item.pk])
     refer = reverse("management:planning-value-refer", args=["improvement", item.pk])
     assert refer in client.get(url).content.decode()
@@ -461,3 +469,39 @@ def test_exercise_picker_names_the_exercise_type_and_demand_stops_after_an_effec
     with django_capture_on_commit_callbacks(execute=True):
         services.verify_record(actor=s["reviewer"], record=item, notes="Works", effective=True)
     assert refer not in client.get(url).content.decode()
+    # The server refuses it too, not only the button.
+    with pytest.raises(ValidationError):
+        from governance.services.planning_value import refer_source
+
+        refer_source(s["actor"], "improvement", item.pk)
+
+
+@pytest.mark.locale("en")
+def test_improvement_owner_picker_follows_the_unit_the_form_submits(
+    client, release_setup, unit, other_unit, user_factory
+):
+    from core.models import Role
+
+    s = release_setup
+    RoleAssignment.objects.create(
+        user=s["actor"], role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=other_unit
+    )
+    here = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    there = user_factory(role=Role.PROJECT_MANAGER, unit=other_unit)
+    item = ServiceImprovement.objects.create(
+        title="Moved unit",
+        owner=s["actor"],
+        unit=unit,
+        source_key="moved-unit",
+        expected_result="Stable service",
+        due_date=timezone.localdate(),
+    )
+    client.force_login(s["actor"])
+    url = reverse("management:service-management-edit", args=["improvements", item.pk])
+    assert {here, s["actor"]} <= set(client.get(url).context["form"].fields["owner"].queryset)
+    assert there not in client.get(url).context["form"].fields["owner"].queryset
+    # An edit that moves the record to another unit offers that unit's people, not the stored one's.
+    posted = client.post(url, {"title": "Moved unit", "unit": other_unit.pk, "owner": here.pk})
+    offered = set(posted.context["form"].fields["owner"].queryset)
+    assert there in offered and here not in offered
+    assert "owner" in posted.context["form"].errors

@@ -521,9 +521,14 @@ def test_administrator_lists_and_edits_pool_policies(client, unit, other_unit, u
         {"unit": other_unit.pk, "required_role": role.pk, "self_claim_enabled": "on"},
     )
     assert created.status_code == 302 and TaskPoolPolicy.objects.filter(unit=other_unit).exists()
-    # Neither a reader nor an unrelated task holder gets in.
+    # A reader gets in nowhere; a task manager of another unit cannot edit this unit's policy.
     client.force_login(user_factory(role=Role.VIEWER))
     assert client.get(reverse("management:pool-policy-list")).status_code == 403
+    assert client.get(edit).status_code == 403
+    other_manager = user_factory(role=Role.VIEWER)
+    grant_work_management(other_manager, unit=other_unit)
+    client.force_login(other_manager)
+    assert client.get(reverse("management:pool-policy-list")).status_code == 200
     assert client.get(edit).status_code == 403
 
 
@@ -537,7 +542,9 @@ def test_pool_policy_shortcut_prechecks_self_claim_and_the_row_waits_while_close
     _module_pool_task(unit, role=role)
     client.force_login(manager)
     listing = reverse("management:pool-policy-list")
-    [pool] = client.get(listing).context["unconfigured_pools"]
+    first = client.get(listing)
+    [pool] = first.context["unconfigured_pools"]
+    assert "without a pool policy" in first.content.decode()
     shortcut = client.get(pool["create_url"])
     assert shortcut.context["form"]["self_claim_enabled"].value() is True
     assert "checked" in str(shortcut.context["form"]["self_claim_enabled"])
@@ -547,7 +554,11 @@ def test_pool_policy_shortcut_prechecks_self_claim_and_the_row_waits_while_close
     # A policy that leaves the pool closed does not settle it: the row stays, now editing that policy.
     client.post(pool["create_url"], {"unit": unit.pk, "required_role": role.pk})
     assert not TaskPoolPolicy.objects.get(unit=unit, required_role=role).self_claim_enabled
-    [waiting] = client.get(listing).context["unconfigured_pools"]
+    row = client.get(listing)
+    [waiting] = row.context["unconfigured_pools"]
+    # It is not "without a policy": the policy exists and keeps the pool closed.
+    assert "pool closed by its policy" in row.content.decode()
+    assert "without a pool policy" not in row.content.decode()
     policy = TaskPoolPolicy.objects.get(unit=unit, required_role=role)
     assert waiting["edit_url"] == reverse("management:pool-policy-edit", args=[policy.pk])
     client.post(waiting["edit_url"], {"self_claim_enabled": "on"})

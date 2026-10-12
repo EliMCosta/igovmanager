@@ -1131,7 +1131,7 @@ class InstitutionalPageForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("title") and not cleaned.get("slug"):
-            base = slugify(cleaned["title"])[:200] or "page"
+            base = slugify(cleaned["title"])[:200].rstrip("-") or "page"
             taken = set(
                 InstitutionalPage.objects.exclude(pk=self.instance.pk)
                 .filter(slug__startswith=base)

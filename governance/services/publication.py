@@ -547,8 +547,9 @@ def prepare_draft(
         publication.draft_semver = automatic(publication.snapshots.values_list("semver", flat=True))
         publication.title = str(resource)
         publication.draft_payload = payload
-        # A returned draft goes back to the reviewer who returned it, unless the editor picks another.
-        if publication.state != PublicationState.RETURNED:
+        # A draft returned or updated again goes back to the same reviewer, unless the editor picks
+        # another; a new cycle after a publication or withdrawal starts without one.
+        if publication.state in {PublicationState.PUBLISHED, PublicationState.WITHDRAWN}:
             publication.reviewer = None
         publication.state = PublicationState.DRAFT
         publication.updated_by = editor

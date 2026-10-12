@@ -48,11 +48,9 @@ def _kind_for_group(group: str, legacy_kind: str = "") -> str:
     }.get(group, TaskKind.EXECUTE)
 
 
-def _priority_for_urgency(urgency: int) -> str:
-    return {
-        0: WorkPriority.URGENT,
-        1: WorkPriority.HIGH,
-    }.get(urgency, WorkPriority.NORMAL)
+def _priority_for_urgency(urgency: int, own: str | None = None) -> str:
+    """Overdue and due-soon items raise the priority; otherwise the source's own priority stands."""
+    return {0: WorkPriority.URGENT, 1: WorkPriority.HIGH}.get(urgency) or own or WorkPriority.NORMAL
 
 
 def _candidate_records(users) -> tuple[dict[str, list[dict]], dict[int, set[str]]]:
@@ -196,7 +194,7 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
                 unit_id=primary.get("_unit_id"),
                 assignee_id=None if functional else assignee_id,
                 required_capability_id=required_capability_id,
-                priority=_priority_for_urgency(primary["urgency"]),
+                priority=_priority_for_urgency(primary["urgency"], primary.get("_priority")),
                 kind=_kind_for_group(primary["group"], primary.get("kind", "")),
                 origin=TaskOrigin.MODULE,
                 domain=primary["domain_key"],
