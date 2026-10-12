@@ -845,9 +845,14 @@ def was_referred_to(user, row):
     ).exists()
 
 
-def already_handled(request, row):
-    messages.info(request, _("This referral was already handled."))
+def stale_submit(request, row):
+    """A submit from a page the referral has since moved on from: say where it stands now."""
     row.refresh_from_db()
+    row.cycle.refresh_from_db(fields=["state"])
+    if row.cycle.state == "DEFERRED":
+        messages.info(request, _("On hold until the improvement cycle resumes."))
+        return redirect("management:bpm-referral-detail", pk=row.pk)
+    messages.info(request, _("This referral was already handled."))
     return redirect(bpm.target_url(row) or "management:task-list")
 
 
@@ -870,7 +875,7 @@ def referral_detail(request, pk):
         and not bpm.waits_for(request.user, row)
         and was_referred_to(request.user, row)
     ):
-        return already_handled(request, row)  # a second submit after the first one handled it
+        return stale_submit(request, row)  # e.g. a second submit after the first one handled it
     # Its destination manager reads the referral without managing (or seeing) the cycle.
     if row.assignee_id != request.user.pk and not cycle_visible:
         raise Http404
@@ -885,8 +890,12 @@ def referral_detail(request, pk):
                     target=form.cleaned_data.get("target"),
                     values=form.cleaned_data if operation == "create" else None,
                 )
-        except PermissionDenied:
-            return already_handled(request, row)  # handled meanwhile by a concurrent submit
+        except PermissionDenied as exc:
+            row.refresh_from_db()
+            row.cycle.refresh_from_db(fields=["state"])
+            if not bpm.waits_for(request.user, row):
+                return stale_submit(request, row)  # handled or paused meanwhile by another submit
+            form.add_error(None, str(exc))  # a real refusal: the referral stays with them
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:

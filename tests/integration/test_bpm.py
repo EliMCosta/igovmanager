@@ -1424,3 +1424,40 @@ def test_cancelling_a_deferred_cycle_forgets_its_resume_stage(actors, process, c
     assert cycle.resume_state == ""
     client.force_login(author)
     assert client.get(reverse("management:bpm-cycle", args=[cycle.pk])).context["next_action"]["step"] == 0
+
+
+def test_destination_manager_refused_the_cycle_project_sees_why(actors, process, user_factory, unit, client):
+    from core.models import CapabilityCode
+
+    author, _reviewer = actors
+    role = AccessRole.objects.create(code="TASKS_ONLY", name="Tasks only")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.TASKS_MANAGE))
+    )
+    maker = user_factory(role=None)
+    RoleAssignment.objects.create(user=maker, role=role, unit=unit)
+    cycle = _designing(actors, process)
+    bpm.refer(author, cycle, kind="project", reason="Build a triage queue", create=True)
+    cycle.refresh_from_db()
+    row = bpm.refer(author, cycle, kind="task", reason="Train the desk", assignee=maker)
+    client.force_login(maker)
+    url = reverse("management:bpm-referral-detail", args=[row.pk])
+    response = client.post(url, {"operation": "create", "title": "Train the desk"})
+    assert response.status_code == 200 and "This destination is outside your access." in response.text
+    row.refresh_from_db()
+    assert row.assignee == maker and row.task_id is None
+
+
+def test_submit_after_the_cycle_was_deferred_says_it_is_on_hold(actors, process, user_factory, unit, client):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(author, cycle, kind="task", reason="Train the desk", assignee=maker)
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "defer", evidence="Budget freeze", version=cycle.version)
+    client.force_login(maker)
+    url = reverse("management:bpm-referral-detail", args=[row.pk])
+    response = client.post(url, {"operation": "create", "title": "Train the desk"}, follow=True)
+    assert response.redirect_chain[-1][0].startswith(url)
+    assert "On hold until the improvement cycle resumes." in response.text
+    assert "This referral was already handled." not in response.text

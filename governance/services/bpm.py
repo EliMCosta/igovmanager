@@ -718,8 +718,11 @@ def can_fulfil(user, row):
 
 
 def contribution_title(reason):
-    """A task does what its referral expects of it: the first line of the contribution names it."""
-    return reason.strip().splitlines()[0][:240]
+    """A task does what its referral expects of it: the first line of the contribution names it.
+
+    Cut to the referral page's title field (220), which Task.title (240) also holds.
+    """
+    return reason.strip().splitlines()[0][:220]
 
 
 def _create(actor, cycle, kind, key, values, reason):
