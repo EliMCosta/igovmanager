@@ -161,21 +161,23 @@ def task_actions(task):
         if source_model and any(field.name == "service" for field in source_model._meta.fields):
             service_ids.update(source_model.objects.filter(pk=pk).values_list("service_id", flat=True))
         if label == "governance.release":
-            # A release carrying out changes inherits their plan coverage: one link, not two (XCUT-02).
+            # A release carrying out changes inherits their plan coverage: one link, not two (XCUT-02),
+            # but only once every live change (in decision or approved, with an open task) is linked.
             from governance.release_models import ReleaseStage
 
-            changes = ReleaseStage.objects.filter(release_id=pk, change__isnull=False).values_list(
-                "change_id", flat=True
-            )
-            inherited = Q(
-                task_links__kind="EXECUTION",
-                task_links__task__in=Task.objects.filter(
-                    Q(source_snapshot__model_label="governance.changeassessment")
-                    | Q(source_type="governance.changeassessment"),
-                    source_managed=True,
-                    source_object_id__in=[str(change) for change in changes],
-                ),
-            )
+            changes = ReleaseStage.objects.filter(
+                release_id=pk, change__status__in=["ASSESSED", "APPROVED"]
+            ).values_list("change_id", flat=True)
+            tasks = Task.objects.filter(
+                Q(source_snapshot__model_label="governance.changeassessment")
+                | Q(source_type="governance.changeassessment"),
+                source_managed=True,
+                source_object_id__in=[str(change) for change in changes],
+            ).exclude(status__in=TERMINAL_TASK_STATUSES)
+            rows = set(tasks.values_list("source_object_id", "planning_action_links__kind"))
+            live = {change for change, _kind in rows}
+            if live and live == {change for change, kind in rows if kind == "EXECUTION"}:
+                inherited = Q(task_links__kind="EXECUTION", task_links__task__in=tasks)
     return PlanningAction.objects.filter(
         inherited
         | Q(task_links__task=task, task_links__kind="EXECUTION")

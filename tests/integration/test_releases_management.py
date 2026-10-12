@@ -1327,6 +1327,61 @@ def test_release_inherits_the_plan_coverage_of_its_change(release_setup, unit):
     assert start_execution(actor=s["actor"], stage=s["stage"]).state == "QUEUED"
 
 
+def _second_stage_change(s, unit):
+    from tests.support.releases import make_change
+    from work.reconciliation import reconcile_responsibilities
+
+    change = make_change(s, unit)
+    ReleaseStage.objects.create(
+        release=s["release"],
+        position=2,
+        title="Second",
+        target=s["target"],
+        executor=s["executor"],
+        change=change,
+        planned_start=change.planned_start,
+        planned_end=change.planned_end,
+    )
+    ChangeAssessment.objects.filter(pk=change.pk).update(status="APPROVED")
+    reconcile_responsibilities({s["actor"].pk})
+    return change
+
+
+def test_release_with_one_uncovered_live_change_inherits_nothing(release_setup, unit):
+    from governance.services.execution_authority import source_tasks
+    from tests.support.planning_helpers import plan_execution
+    from tests.support.releases import make_change
+    from work.project_configuration import planning_gate
+    from work.reconciliation import reconcile_responsibilities
+    from work.release_services import reconcile_release_tasks
+
+    s = release_setup
+    covered = make_change(s, unit)
+    s["stage"].change = covered
+    s["stage"].planned_start, s["stage"].planned_end = covered.planned_start, covered.planned_end
+    s["stage"].save()
+    ChangeAssessment.objects.filter(pk=covered.pk).update(status="APPROVED")
+    reconcile_responsibilities({s["actor"].pk})
+    plan_execution(task=source_tasks(covered).get())
+    _second_stage_change(s, unit)
+    reconcile_release_tasks()
+    assert planning_gate(s["release"], s["actor"])  # the second change still needs coverage
+
+
+def test_cancelled_change_no_longer_covers_its_release(release_setup, unit):
+    from governance.services.execution_authority import source_tasks
+    from governance.services.oversight import close_change
+    from tests.support.planning_helpers import plan_execution
+    from work.project_configuration import planning_gate
+
+    s = release_setup
+    change = _release_running_a_change(s, unit)
+    plan_execution(task=source_tasks(change).get())
+    assert planning_gate(s["release"], s["actor"]) is None
+    close_change(change, s["actor"], outcome="CANCELLED", notes="Dropped")
+    assert planning_gate(s["release"], s["actor"])
+
+
 def test_release_of_an_uncovered_change_stays_blocked(release_setup, unit):
     from work.project_configuration import planning_gate
 
@@ -1370,9 +1425,8 @@ def test_stage_pickers_offer_usable_changes_and_the_stage_release_items(release_
     from tests.support.releases import make_change
 
     s = release_setup
-    changes = {
-        status: make_change(s, unit) for status in ("DRAFT", "REJECTED", "CANCELLED", "ASSESSED", "APPROVED")
-    }
+    statuses = ("DRAFT", "REJECTED", "CANCELLED", "IMPLEMENTED", "FAILED", "ASSESSED", "APPROVED")
+    changes = {status: make_change(s, unit) for status in statuses}
     for status, change in changes.items():
         ChangeAssessment.objects.filter(pk=change.pk).update(status=status)
     client.force_login(s["actor"])

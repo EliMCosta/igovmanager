@@ -252,8 +252,9 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
             field.required, field.empty_value = False, getattr(instance, "protocol_version", 1)
         if model is ReleaseStage and name == "change":
             # A stage carries out a change still to decide or approved; its own change stays (XCUT-11).
+            closed = ["DRAFT", "REJECTED", "CANCELLED", "IMPLEMENTED", "FAILED"]
             field.queryset = field.queryset.filter(
-                ~Q(status__in=["DRAFT", "REJECTED", "CANCELLED"]) | Q(pk=getattr(instance, "change_id", None))
+                ~Q(status__in=closed) | Q(pk=getattr(instance, "change_id", None))
             )
         if model is StageItem and name == "item":
             stage = (
