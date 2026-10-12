@@ -784,14 +784,12 @@ def test_guiding_document_and_service_improvement_tasks_run_free(
         assert task.status == "DONE"
 
 
-def test_a_cycle_manager_links_a_gated_task_from_its_banner(linked_task, unit, user_factory, client):
-    import re
-
+def _gated_change_task(unit, planner, assignee=None):
+    """A change of the unit with its source-managed task: module work that keeps the planning gate."""
     from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
     from work.adapters import SourceTaskSpec
     from work.services import upsert_source_task
 
-    _actor, planner, action, _task, _project = linked_task
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(
         external_reference="LINK-GATE",
@@ -812,10 +810,18 @@ def test_a_cycle_manager_links_a_gated_task_from_its_banner(linked_task, unit, u
             responsibility_key="change-owner-test",
             title="Assess the change",
             unit_id=str(unit.pk),
-            assignee_id=planner.pk,
+            assignee_id=(assignee or planner).pk,
             snapshot={"model_label": "governance.changeassessment", "domain_key": "mudancas"},
         )
     )
+    return change, task
+
+
+def test_a_cycle_manager_links_a_gated_task_from_its_banner(linked_task, unit, user_factory, client):
+    import re
+
+    _actor, planner, action, _task, _project = linked_task
+    change, task = _gated_change_task(unit, planner)
     with pytest.raises(ValidationError, match="authorized plan action"):
         transition_task(actor=planner, task=task, action="start")
     detail = reverse("management:task-detail", args=[task.pk])
@@ -835,6 +841,24 @@ def test_a_cycle_manager_links_a_gated_task_from_its_banner(linked_task, unit, u
     content = client.get(detail).content.decode()
     links = content.split('id="plan-action-links"', 1)[1].split("</ul>", 1)[0]
     assert f"{execution}?task={task.pk}" in links and action.code in links
+    # An action the start check would refuse (outside its window, solution not selected) is not
+    # offered: linking it would not unblock the task.
+    solution = type(action.solution).objects.filter(pk=action.solution_id)
+    own = m.PlanningAction.objects.filter(pk=action.pk)
+    for rows, broken, restored in (
+        (
+            own,
+            {"planned_start": timezone.localdate() + timedelta(days=3)},
+            {"planned_start": action.planned_start},
+        ),
+        (own, {"execution_scope": " "}, {"execution_scope": action.execution_scope}),
+        (solution, {"state": "DRAFT"}, {"state": "SELECTED"}),
+    ):
+        rows.update(**broken)
+        content = client.get(detail).content.decode()
+        assert f"{execution}?task=" not in content
+        assert "No plan action in force covers this unit yet." in content
+        rows.update(**restored)
     # The change page's gate offers the same list.
     change_page = client.get(reverse("management:change-detail", args=[change.pk])).content.decode()
     assert f"{execution}?task={task.pk}" in change_page.split('id="planning-gate"', 1)[1]
@@ -844,3 +868,21 @@ def test_a_cycle_manager_links_a_gated_task_from_its_banner(linked_task, unit, u
     assert re.search(rf'<option value="{task.pk}"[^>]*selected', page.content.decode())
     client.post(execution, {"kind": "tasks", "target": task.pk})
     assert 'id="planning-link-required"' not in client.get(detail).content.decode()
+    # What was offered authorizes the task: it starts.
+    assert transition_task(actor=planner, task=task, action="start").planning_started_at
+
+
+def test_the_task_banner_names_an_administrator_when_nobody_can_link(linked_task, unit, user_factory, client):
+    from django.contrib.auth import get_user_model
+
+    _actor, planner, _action, _task, _project = linked_task
+    colleague = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(colleague, unit=unit)
+    _change, task = _gated_change_task(unit, planner)
+    # The cycle's coordination is nobody who can act: the banner falls back like the change page's gate.
+    get_user_model().objects.exclude(pk=colleague.pk).update(is_active=False)
+    client.force_login(colleague)
+    banner = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    banner = banner.split('id="planning-link-required"', 1)[1].split("</div>", 1)[0]
+    assert "No IT planning manager covers this unit; ask an administrator." in banner
+    assert "Ask:" not in banner
