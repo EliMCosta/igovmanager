@@ -46,6 +46,8 @@ ACTION_LABELS = {
     "WORKFLOW_BPM_MODEL_APPROVE": pgettext_lazy("audit action", "Model approved"),
     "WORKFLOW_BPM_MODEL_RETURN": pgettext_lazy("audit action", "Model returned"),
     "WORKFLOW_BPM_REFERRED": pgettext_lazy("audit action", "Delivery routed"),
+    "WORKFLOW_BPM_REFERRAL_FULFILLED": pgettext_lazy("audit action", "Referral fulfilled"),
+    "WORKFLOW_BPM_REFERRAL_DECLINED": pgettext_lazy("audit action", "Referral declined"),
     "WORKFLOW_BPM_ELEMENT_LINKED": pgettext_lazy("audit action", "Element linked"),
     "WORKFLOW_BPM_ELEMENT_UNLINKED": pgettext_lazy("audit action", "Element link removed"),
     "WORKFLOW_BPM_ADOPT": pgettext_lazy("audit action", "Adoption accepted"),

@@ -235,6 +235,8 @@ def _grc_source_visible(source_type: str, user, pk) -> bool:
     scope = {
         "governance.processcycle": lambda: {"pk__in": bpm.visible(user).values("pk")},
         "governance.processmodelrevision": lambda: {"cycle__in": bpm.visible(user).values("pk")},
+        # Its destination manager sees it through the task assignment (GrcPendingAdapter.can_view).
+        "governance.processdelivery": lambda: {"cycle__in": bpm.visible(user).values("pk")},
         "compliance.controlexception": lambda: {
             "program_control__baseline__program__in": scoped_programs(user)
         },

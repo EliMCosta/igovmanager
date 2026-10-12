@@ -601,6 +601,43 @@ def test_concurrent_referral_creates_one_destination(actors, process):
     assert cycle.deliveries.filter(kind="task").count() == 1
 
 
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_fulfilment_creates_one_destination(actors, process, user_factory, unit):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.contrib.auth import get_user_model
+    from django.db import close_old_connections, connection
+
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL transaction locks")
+    author = actors[0]
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = start(author, process)
+    row = bpm.refer(author, cycle, kind="task", reason="Train the service desk", assignee=maker)
+    barrier = Barrier(2)
+
+    def submit(_):
+        close_old_connections()
+        try:
+            person = get_user_model().objects.get(pk=maker.pk)
+            barrier.wait(timeout=10)
+            try:
+                return bpm.fulfil_referral(person, row).task_id
+            except PermissionDenied:
+                return None
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ids = [pk for pk in pool.map(submit, range(2)) if pk]
+    assert len(ids) == 1
+    cycle.refresh_from_db()
+    declined = bpm.refer(author, cycle, kind="project", reason="Build a triage queue", assignee=maker)
+    assert bpm.decline_referral(maker, declined, "No capacity").assignee is None
+
+
 def test_cycle_cancellation_does_not_require_effectiveness_fields(actors, process, client):
     author, reviewer = actors
     cycle, delivery = designed(actors, process)
@@ -876,32 +913,116 @@ def test_approving_a_model_closes_sibling_reviews(actors, process):
     assert sibling.state == "DRAFT" and _open_task(sibling) is None
 
 
-def test_pending_referral_notifies_destination_managers_who_can_act(actors, process, user_factory, unit):
+def _designing(actors, process):
     author, reviewer = actors
-
-    def holder(code, *codes):
-        role = AccessRole.objects.create(code=code, name=code)
-        role.capabilities.add(*Capability.objects.filter(code__in=codes))
-        user = user_factory(role=None)
-        RoleAssignment.objects.create(user=user, role=role, unit=unit)
-        return user
-
-    manager = holder(
-        "BPM_CHANGE_MANAGER",
-        "portfolio.processes.read",
-        "portfolio.processes.update",
-        "governance.changes.read",
-        "governance.changes.review",
-    )
-    outsider = holder("CHANGE_REVIEW_ONLY", "governance.changes.read", "governance.changes.review")
-    process_only = holder("PROCESS_ONLY", "portfolio.processes.read", "portfolio.processes.update")
     cycle = start(author, process)
     approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
     cycle.refresh_from_db()
-    row = bpm.refer(author, cycle, kind="change", reason="Needs a change window", create=False)
-    for user, expected in ((reviewer, True), (manager, True), (outsider, False), (process_only, False)):
-        assert user.notifications.filter(dedup_key=f"bpm-referral:{row.pk}:{user.pk}").exists() is expected
-    assert author.notifications.filter(dedup_key__startswith=f"bpm-referral:{row.pk}").count() == 1
+    return cycle
+
+
+def test_referral_goes_to_a_destination_manager_who_declines_or_creates(actors, process, user_factory, unit):
+    from work.permissions import can_view_task
+
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    outsider = user_factory(role=Role.VIEWER, unit=unit)
+    cycle = _designing(actors, process)
+    assert set(bpm.referral_candidates(cycle, "project")) >= {maker}
+    assert outsider not in bpm.referral_candidates(cycle, "project")
+    with pytest.raises(ValidationError):
+        bpm.refer(author, cycle, kind="project", reason="Build a triage queue", assignee=outsider)
+    row = bpm.refer(
+        author,
+        cycle,
+        kind="project",
+        reason="Build a triage queue",
+        assignee=maker,
+        values={"title": "Triage"},
+    )
+    assert (row.assignee, row.title, row.project) == (maker, "Triage", None)
+    task = _open_task(row)
+    assert task.assignee == maker and task.source_url.endswith(f"/process-referrals/{row.pk}/")
+    # The maker cannot open the cycle, yet sees the task the referral gave them.
+    assert not bpm.visible(maker).filter(pk=cycle.pk).exists() and can_view_task(maker, task)
+    assert maker.notifications.get(about=f"governance.processdelivery:{row.pk}").read_at is None
+    with pytest.raises(PermissionDenied):
+        bpm.decline_referral(outsider, row, "Not mine")
+    with pytest.raises(ValidationError):
+        bpm.decline_referral(maker, row, " ")
+
+    bpm.decline_referral(maker, row, "No capacity this quarter")
+    row.refresh_from_db()
+    assert row.assignee is None and _open_task(row) is None
+    assert author.notifications.filter(
+        dedup_key__startswith=f"bpm-referral-declined:{row.pk}:", message__contains="No capacity"
+    ).exists()
+    assert maker.notifications.get(about=f"governance.processdelivery:{row.pk}").read_at is not None
+
+    cycle.refresh_from_db()
+    row = bpm.refer(author, cycle, kind="project", reason=row.reason, assignee=maker, key=row.key)
+    assert _open_task(row).assignee == maker
+    row = bpm.fulfil_referral(maker, row)
+    assert row.project.title == "Triage" and row.assignee is None and _open_task(row) is None
+    assert author.notifications.filter(dedup_key=f"bpm-referral-fulfilled:{row.pk}").exists()
+    with pytest.raises(PermissionDenied):
+        bpm.fulfil_referral(maker, row)
+
+
+def test_destination_manager_handles_the_referral_on_its_page(actors, process, user_factory, unit, client):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    outsider = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(
+        author,
+        cycle,
+        kind="project",
+        reason="Build a triage queue",
+        assignee=maker,
+        values={"title": "Triage"},
+    )
+    url = reverse("management:bpm-referral-detail", args=[row.pk])
+    client.force_login(outsider)
+    assert client.get(url).status_code == 404
+    client.force_login(maker)
+    page = client.get(url)
+    assert page.status_code == 200
+    assert (
+        cycle.problem in page.text
+        and "Build a triage queue" in page.text
+        and person_label(author) in page.text
+    )
+    assert all(f'name="operation" value="{op}"' in page.text for op in ("create", "link", "decline"))
+    assert client.post(url, {"operation": "decline", "reason": ""}).status_code == 200
+    assert client.post(url, {"operation": "decline", "reason": "No capacity"}).status_code == 302
+    row.refresh_from_db()
+    assert row.assignee is None
+    cycle.refresh_from_db()
+    bpm.refer(author, cycle, kind="project", reason=row.reason, assignee=maker, key=row.key)
+    response = client.post(url, {"operation": "create", "title": "Triage queue"})
+    row.refresh_from_db()
+    assert response.url.startswith(reverse("management:project-detail", args=[row.project_id]))
+    assert row.project.title == "Triage queue"
+    client.force_login(author)
+    assert client.get(url).status_code == 200
+
+
+def test_closed_or_deferred_cycle_cancels_the_destination_manager_task(actors, process, user_factory, unit):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(author, cycle, kind="task", reason="Train the desk", assignee=maker)
+    assert _open_task(row)
+    cycle.refresh_from_db()
+    cycle = bpm.transition(author, cycle, "defer", evidence="Budget freeze", version=cycle.version)
+    assert _open_task(row) is None
+    cycle = bpm.transition(author, cycle, "resume", evidence="Budget released", version=cycle.version)
+    assert _open_task(row).assignee == maker
+    bpm.transition(author, cycle, "cancel", evidence="Out of scope", version=cycle.version)
+    assert _open_task(row) is None
+    with pytest.raises(PermissionDenied):
+        bpm.fulfil_referral(maker, row)
 
 
 def test_deferring_a_cycle_resets_pending_model_reviews(actors, process):

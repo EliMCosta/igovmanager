@@ -21736,6 +21736,7 @@
         "Approved models are immutable. TO BE approval authorizes implementation; adoption requires ready delivery.",
         "An existing operational baseline starts the cycle in design. Initial implementation may have no baseline.",
         "Diagram drawing does not execute a workflow. Required deliveries retain authority in their source modules.",
+        "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle.",
         "Model approval excludes every co-author, meaning anyone who saved the model or linked context. Adoption is owner-only; effectiveness verification excludes both owner and cycle creator and closes the cycle for every recorded outcome."
       ],
       "measures": [

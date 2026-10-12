@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring as safe_fromstring
 from django.apps import apps
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -39,6 +40,7 @@ CAP = CapabilityCode.PROCESSES_MANAGE
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
 NS = {"b": BPMN}
 TERMINAL = {"CLOSED", "CANCELLED"}
+ROUTING = {"ANALYZE", "DESIGN", "IMPLEMENT"}  # states in which referrals can still be resolved
 CONTEXT = {"risk", "control", "continuity", "contract", "practice", "improvement", "demand", "program"}
 LABELS = {
     "improvement": gettext_lazy("Improvement"),
@@ -57,7 +59,8 @@ LABELS = {
     "practice": gettext_lazy("Process practice"),
 }
 _PURPOSE_LABELS = {"AS_IS": gettext_lazy("AS IS"), "TO_BE": gettext_lazy("TO BE")}
-# Who can create each destination; their managers hear about pending referrals.
+# Who can create each destination: a pending referral goes to one of them (but an improvement,
+# paired with its task, stays with the cycle).
 REFERRAL_CAPABILITIES = {
     "task": CapabilityCode.TASKS_MANAGE,
     "project": CapabilityCode.PROJECTS_MANAGE,
@@ -146,17 +149,21 @@ def reviews_waiting(user):
     return models, measuring
 
 
-def locked(actor, cycle, action="update", version=None):
+def _lock(cycle):
     # Reuse the existing cross-module lock order before row locks.
     from work.catalog_links import lock_catalog_links
 
     architecture.lock()
     lock_catalog_links()
-    cycle = (
+    return (
         ProcessCycle.objects.select_for_update(of=("self",))
         .select_related("process", "baseline", "selected", "owner")
         .get(pk=cycle.pk)
     )
+
+
+def locked(actor, cycle, action="update", version=None):
+    cycle = _lock(cycle)
     require(actor, cycle, action)
     if version is not None and cycle.version != version:
         raise ValidationError(
@@ -168,6 +175,20 @@ def locked(actor, cycle, action="update", version=None):
 def _sync_owner_task(cycle):
     from governance.services.grc_work import finish_task, pending_task
 
+    # A destination manager's task lasts while the cycle can still take the referral.
+    for row in cycle.deliveries.filter(assignee__isnull=False).select_related("assignee"):
+        if cycle.state in ROUTING:
+            pending_task(
+                row,
+                assignee=row.assignee,
+                title=format_lazy("{}: {}", gettext_lazy("Fulfil process referral"), cycle.title),
+                url=reverse("management:bpm-referral-detail", args=[row.pk]),
+                unit_id=cycle.unit_id,
+                due_date=cycle.due_date,
+                description=row.reason,
+            )
+        else:
+            finish_task(row, cancelled=True)
     if cycle.state in TERMINAL:
         finish_task(cycle)
     elif cycle.state == "MEASURE":
@@ -543,6 +564,7 @@ def refer(
     values=None,
     key=None,
     readiness_area=None,
+    assignee=None,
 ):
     cycle = locked(actor, cycle)
     if kind not in BPM_TARGETS or not reason.strip():
@@ -578,16 +600,11 @@ def refer(
         validate_target(actor, cycle, row.target)
         return row
     if create:
-        values = dict(values or {})
-        if kind == "project" and key != "project:primary":
-            values.setdefault(
-                "code", f"BPM-{cycle.pk.hex[:8]}-{hashlib.sha256(key.encode()).hexdigest()[:6]}".upper()
-            )
-        target = create_destination(actor, cycle, kind, values)
+        target = _create(actor, cycle, kind, key, values)
     if target:
-        if target._meta.label_lower != BPM_TARGETS[kind].lower():
-            raise ValidationError(_("The destination type does not match."))
-        validate_target(actor, cycle, target)
+        _check_target(actor, cycle, kind, target)
+    elif assignee and assignee not in referral_candidates(cycle, kind):
+        raise ValidationError(_("Choose a destination manager who can create this record in the cycle unit."))
     row = row or ProcessDelivery(cycle=cycle, key=key, kind=kind, created_by=actor)
     if cycle.state == "IMPLEMENT" and (
         row.reason != reason or row.required != required or row.readiness_area != readiness_area
@@ -595,7 +612,16 @@ def refer(
         raise ValidationError(_("Preserve the approved referral requirements."))
     row.reason, row.required, row.readiness_area = reason, required, readiness_area
     setattr(row, kind, target)
+    previous = row.assignee
+    row.assignee = None if target else assignee
+    if not target:
+        row.title = (values or {}).get("title", row.title)
     row.save()
+    if previous and not row.assignee:
+        from governance.services.grc_work import finish_task
+
+        # Resolved at the cycle: the destination manager no longer has it to do.
+        finish_task(row, cancelled=True)
     if kind == "improvement":
         task = None
         if target:
@@ -617,43 +643,141 @@ def refer(
     # A changed routing definition invalidates a pending design review.
     if cycle.state == "DESIGN":
         _reset_reviews(cycle)
-    if not target:
-        link = reverse("management:bpm-cycle", args=[cycle.pk])
+    if row.assignee:
+        notify(
+            row.assignee,
+            key=f"bpm-referral:{row.pk}:{row.assignee_id}:{cycle.version}",
+            title=gettext_lazy("Process referral waiting for you"),
+            message=format_lazy("{} · {}", LABELS[kind], cycle.title),
+            link=reverse("management:bpm-referral-detail", args=[row.pk]),
+            actor=actor,
+            about=row,
+        )
+    elif not target:
         notify(
             cycle.owner,
             key=f"bpm-referral:{row.pk}",
             title=gettext_lazy("Process referral awaiting assignment"),
             message=gettext_lazy("Open the process cycle to assign the required delivery work."),
-            link=link,
+            link=reverse("management:bpm-cycle", args=[cycle.pk]),
+            actor=actor,
         )
-        if kind in REFERRAL_CAPABILITIES:
-            for candidate in reviewer_queryset(
-                roles=[REFERRAL_CAPABILITIES[kind]],
-                unit_id=cycle.unit_id,
-                exclude_user_ids={actor.pk, cycle.owner_id},
-            ):
-                # Only people who can open and update the cycle can assign the destination from it.
-                try:
-                    require(candidate, cycle)
-                except PermissionDenied:
-                    continue
-                notify(
-                    candidate,
-                    key=f"bpm-referral:{row.pk}:{candidate.pk}",
-                    title=gettext_lazy("Process referral awaiting assignment"),
-                    message=gettext_lazy("Open the process cycle to assign the required delivery work."),
-                    link=link,
-                )
-    if kind in {"program", "project"}:
-        from work.ppm_services import associate
-
-        programs = cycle.deliveries.exclude(program=None)
-        projects = cycle.deliveries.exclude(project=None)
-        for program in programs:
-            for project in projects:
-                if not program.program.memberships.filter(project=project.project).exists():
-                    associate(actor=actor, parent=program.program, child=project.project)
+    _associate(actor, cycle, kind)
     changed(cycle, actor, "BPM_REFERRED", referral=str(row.pk), kind=kind)
+    return row
+
+
+def referral_candidates(cycle, kind):
+    """Who may receive a pending referral: people able to create its record in the cycle unit."""
+    from work.permissions import eligible_users
+
+    if kind not in REFERRAL_CAPABILITIES or kind == "improvement":
+        return get_user_model().objects.none()
+    return eligible_users({cycle.unit_id}, capability=REFERRAL_CAPABILITIES[kind], action="create")
+
+
+def can_fulfil(user, row):
+    """The destination manager can still create or link the record of their open referral."""
+    cycle = row.cycle
+    return bool(
+        user.is_active
+        and row.assignee_id == user.pk
+        and row.target is None
+        and cycle.state in ROUTING
+        and has_action_capability(user, REFERRAL_CAPABILITIES[row.kind], "create", unit_id=str(cycle.unit_id))
+    )
+
+
+def _create(actor, cycle, kind, key, values):
+    values = dict(values or {})
+    if kind == "project" and key != "project:primary":
+        values.setdefault(
+            "code", f"BPM-{cycle.pk.hex[:8]}-{hashlib.sha256(key.encode()).hexdigest()[:6]}".upper()
+        )
+    return create_destination(actor, cycle, kind, values)
+
+
+def _check_target(actor, cycle, kind, target):
+    if target._meta.label_lower != BPM_TARGETS[kind].lower():
+        raise ValidationError(_("The destination type does not match."))
+    validate_target(actor, cycle, target)
+
+
+def _associate(actor, cycle, kind):
+    """Projects referred by a cycle join the programs it refers to."""
+    if kind not in {"program", "project"}:
+        return
+    from work.ppm_services import associate
+
+    projects = cycle.deliveries.exclude(project=None)
+    for program in cycle.deliveries.exclude(program=None):
+        for project in projects:
+            if not program.program.memberships.filter(project=project.project).exists():
+                associate(actor=actor, parent=program.program, child=project.project)
+
+
+def _open_referral(row):
+    cycle = _lock(row.cycle)
+    row = ProcessDelivery.objects.select_for_update().get(pk=row.pk)
+    row.cycle = cycle
+    return cycle, row
+
+
+@transaction.atomic
+def fulfil_referral(actor, row, *, target=None, values=None):
+    """The destination manager creates (from the referral) or links the record it asks for."""
+    from governance.services.grc_work import finish_task
+
+    cycle, row = _open_referral(row)
+    if not can_fulfil(actor, row):
+        raise PermissionDenied(_("This referral is not waiting for you."))
+    if target is None:
+        values = dict(values or {})
+        if row.title and row.kind != "change":
+            values.setdefault("title", row.title)
+        target = _create(actor, cycle, row.kind, row.key, values)
+    _check_target(actor, cycle, row.kind, target)
+    setattr(row, row.kind, target)
+    row.assignee = None
+    row.save()
+    finish_task(row, actor=actor)
+    notify(
+        cycle.owner,
+        key=f"bpm-referral-fulfilled:{row.pk}",
+        title=gettext_lazy("Process referral fulfilled"),
+        message=format_lazy("{}: {}", LABELS[row.kind], str(target)),
+        link=reverse("management:bpm-cycle", args=[cycle.pk]),
+        actor=actor,
+    )
+    _associate(actor, cycle, row.kind)
+    changed(
+        cycle, actor, "BPM_REFERRAL_FULFILLED", referral=str(row.pk), kind=row.kind, target=str(target.pk)
+    )
+    return row
+
+
+@transaction.atomic
+def decline_referral(actor, row, reason):
+    """The destination manager hands the referral back to the cycle owner, saying why."""
+    from governance.services.grc_work import finish_task
+
+    cycle, row = _open_referral(row)
+    if row.assignee_id != actor.pk or row.target is not None or cycle.state not in ROUTING:
+        raise PermissionDenied(_("This referral is not waiting for you."))
+    if not reason.strip():
+        raise ValidationError(_("Explain why you decline this referral."))
+    row.assignee = None
+    row.save()
+    finish_task(row, cancelled=True, actor=actor)
+    notify(
+        cycle.owner,
+        key=f"bpm-referral-declined:{row.pk}:{actor.pk}:{cycle.version}",
+        title=gettext_lazy("Process referral declined"),
+        message=format_lazy("{} · {}: {}", LABELS[row.kind], cycle.title, reason),
+        link=reverse("management:bpm-cycle", args=[cycle.pk]),
+        actor=actor,
+    )
+    changed(cycle, actor, "BPM_REFERRAL_DECLINED", referral=str(row.pk), reason=reason)
     return row
 
 

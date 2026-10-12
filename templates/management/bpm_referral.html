@@ -1,0 +1,63 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Processes" %}</span>
+    <h1>{{ title }}</h1>
+    <p class="page-header-description">{{ cycle.process.code }} · {{ cycle.process.name }}</p>
+  </div>
+  {% if cycle_visible %}<div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{% translate "Open improvement cycle" %}</a>
+  </div>{% endif %}
+</header>
+<section class="panel mb-4" id="referral-status">
+  {% if target_name %}<p>{% translate "Fulfilled:" %} {% if target_url %}<a href="{% scope_link %}{{ target_url }}{% endscope_link %}">{{ target_name }}</a>{% else %}{{ target_name }}{% endif %}</p>
+  {% elif closed %}<p>{% translate "Not carried out: the improvement cycle is no longer open." %}</p>
+  {% elif row.assignee %}<p>{% blocktranslate with person=row.assignee|person_label %}Waiting for {{ person }}{% endblocktranslate %}</p>
+  {% else %}<p>{% translate "Awaiting referral" %}</p>{% endif %}
+  <dl class="detail-grid mt-4">
+    <div>
+      <dt>{% translate "Improvement" %}</dt>
+      <dd>{{ cycle.title }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Problem or opportunity" %}</dt>
+      <dd>{{ cycle.problem|linebreaksbr }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Expected contribution" %}</dt>
+      <dd>{{ row.reason|linebreaksbr }}</dd>
+    </div>
+    {% if row.title %}<div>
+      <dt>{% translate "Initiative name" %}</dt>
+      <dd>{{ row.title }}</dd>
+    </div>{% endif %}
+    <div>
+      <dt>{% translate "Requester" %}</dt>
+      <dd>{{ row.created_by|person_label }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Target date" %}</dt>
+      <dd>{{ cycle.due_date|localized_date }}</dd>
+    </div>
+  </dl>
+</section>
+{% if create_form %}
+<section class="panel mb-4" aria-labelledby="referral-create">
+  <h2 id="referral-create">{% translate "Create with cycle context" %}</h2>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=create_form %}<button class="ui-button ui-button-primary" name="operation" value="create">{% translate "Create" %}</button></form>
+</section>
+<section class="panel mb-4" aria-labelledby="referral-link">
+  <h2 id="referral-link">{% translate "Link existing" %}</h2>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=link_form %}<button class="ui-button ui-button-secondary" name="operation" value="link">{% translate "Link existing" %}</button></form>
+</section>
+{% endif %}
+{% if decline_form %}
+<section class="panel mb-4" aria-labelledby="referral-decline">
+  <h2 id="referral-decline">{% translate "Decline referral" %}</h2>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=decline_form %}<button class="ui-button ui-button-danger" name="operation" value="decline">{% translate "Decline referral" %}</button></form>
+</section>
+{% endif %}
+{% endblock %}

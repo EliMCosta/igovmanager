@@ -25,6 +25,8 @@ CONTEXT_MODELS = {
     "governance.planningmonitoringperiod",
     "governance.processmodelrevision",
     "governance.processcycle",
+    # A referral task asks for a record to be created or linked; the record has its own gate.
+    "governance.processdelivery",
     "governance.governancedecision",
     "compliance.controltestrevision",
     "governance.importbatch",

@@ -56068,3 +56068,67 @@ msgstr "Não foi possível ler o arquivo ({detail}). Confira a codificação e o
 
 msgid "Classification levels absent from the file, left empty"
 msgstr "Níveis de classificação ausentes do arquivo, deixados vazios"
+
+msgid "Destination manager"
+msgstr "Gestor do destino"
+
+msgid "Fulfil process referral"
+msgstr "Atender encaminhamento de processo"
+
+msgid "Choose a destination manager who can create this record in the cycle unit."
+msgstr "Escolha um gestor do destino que possa criar este registro na unidade do ciclo."
+
+msgid "Process referral waiting for you"
+msgstr "Encaminhamento de processo aguardando você"
+
+msgid "This referral is not waiting for you."
+msgstr "Este encaminhamento não está aguardando você."
+
+msgid "Process referral fulfilled"
+msgstr "Encaminhamento de processo atendido"
+
+msgid "Explain why you decline this referral."
+msgstr "Explique por que você recusa este encaminhamento."
+
+msgid "Process referral declined"
+msgstr "Encaminhamento de processo recusado"
+
+msgid "Why you decline it"
+msgstr "Por que você o recusa"
+
+msgid "The cycle owner reads this and chooses another route."
+msgstr "O responsável pelo ciclo lê este motivo e escolhe outra rota."
+
+msgid "Referral declined. The cycle owner was told why."
+msgstr "Encaminhamento recusado. O responsável pelo ciclo foi informado do motivo."
+
+msgid "Referral fulfilled."
+msgstr "Encaminhamento atendido."
+
+#, python-format
+msgid "Process referral: %(kind)s"
+msgstr "Encaminhamento de processo: %(kind)s"
+
+msgid "Open improvement cycle"
+msgstr "Abrir ciclo de melhoria"
+
+msgid "Fulfilled:"
+msgstr "Atendido:"
+
+msgid "Not carried out: the improvement cycle is no longer open."
+msgstr "Não realizado: o ciclo de melhoria não está mais aberto."
+
+msgid "Decline referral"
+msgstr "Recusar encaminhamento"
+
+msgctxt "audit action"
+msgid "Referral fulfilled"
+msgstr "Encaminhamento atendido"
+
+msgctxt "audit action"
+msgid "Referral declined"
+msgstr "Encaminhamento recusado"
+
+msgctxt "process reference"
+msgid "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle."
+msgstr "Um encaminhamento pendente vira tarefa do gestor do destino escolhido pelo solicitante, que cria, vincula ou recusa o registro na página do encaminhamento sem gerir o ciclo."

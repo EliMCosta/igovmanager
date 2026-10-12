@@ -56374,3 +56374,67 @@ msgstr "No se pudo leer el archivo ({detail}). Compruebe la codificación y el d
 
 msgid "Classification levels absent from the file, left empty"
 msgstr "Niveles de clasificación ausentes del archivo, dejados vacíos"
+
+msgid "Destination manager"
+msgstr "Gestor del destino"
+
+msgid "Fulfil process referral"
+msgstr "Atender derivación de proceso"
+
+msgid "Choose a destination manager who can create this record in the cycle unit."
+msgstr "Elija un gestor del destino que pueda crear este registro en la unidad del ciclo."
+
+msgid "Process referral waiting for you"
+msgstr "Derivación de proceso pendiente de usted"
+
+msgid "This referral is not waiting for you."
+msgstr "Esta derivación no está pendiente de usted."
+
+msgid "Process referral fulfilled"
+msgstr "Derivación de proceso atendida"
+
+msgid "Explain why you decline this referral."
+msgstr "Explique por qué rechaza esta derivación."
+
+msgid "Process referral declined"
+msgstr "Derivación de proceso rechazada"
+
+msgid "Why you decline it"
+msgstr "Por qué la rechaza"
+
+msgid "The cycle owner reads this and chooses another route."
+msgstr "El responsable del ciclo lee este motivo y elige otra ruta."
+
+msgid "Referral declined. The cycle owner was told why."
+msgstr "Derivación rechazada. Se informó el motivo al responsable del ciclo."
+
+msgid "Referral fulfilled."
+msgstr "Derivación atendida."
+
+#, python-format
+msgid "Process referral: %(kind)s"
+msgstr "Derivación de proceso: %(kind)s"
+
+msgid "Open improvement cycle"
+msgstr "Abrir ciclo de mejora"
+
+msgid "Fulfilled:"
+msgstr "Atendida:"
+
+msgid "Not carried out: the improvement cycle is no longer open."
+msgstr "No realizada: el ciclo de mejora ya no está abierto."
+
+msgid "Decline referral"
+msgstr "Rechazar derivación"
+
+msgctxt "audit action"
+msgid "Referral fulfilled"
+msgstr "Derivación atendida"
+
+msgctxt "audit action"
+msgid "Referral declined"
+msgstr "Derivación rechazada"
+
+msgctxt "process reference"
+msgid "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle."
+msgstr "Una derivación pendiente se convierte en tarea del gestor del destino elegido por el solicitante, que crea, vincula o rechaza el registro en la página de la derivación sin gestionar el ciclo."

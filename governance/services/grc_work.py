@@ -19,6 +19,11 @@ PENDING = {
     "governance.risktreatmentreferral": ("PENDING",),
     "governance.processmodelrevision": ("REVIEW",),
     "governance.processcycle": ("ANALYZE", "DESIGN", "IMPLEMENT", "MEASURE", "DEFERRED"),
+    # A referral waits for its destination manager while the cycle can still take it.
+    "governance.processdelivery": {
+        "assignee__isnull": False,
+        "cycle__state__in": ("ANALYZE", "DESIGN", "IMPLEMENT"),
+    },
     "compliance.findingresponse": ("SUBMITTED",),
     "compliance.externalauditdiligenceresponse": ("SUBMITTED",),
     "compliance.findingdeadlineextension": ("REQUESTED",),

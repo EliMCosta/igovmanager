@@ -272,6 +272,16 @@ class ProcessDelivery(ValidatedRecord):
     required = models.BooleanField(default=True)
     reason = models.TextField(_("Reason"))
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    # A pending referral waits for this person to create, link or decline its destination.
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="bpm_referrals",
+        verbose_name=_("Destination manager"),
+    )
+    title = models.CharField(_("Initiative name"), max_length=220, blank=True)
     for _name, _model in BPM_TARGETS.items():
         locals()[_name] = models.ForeignKey(
             _model, on_delete=models.PROTECT, null=True, blank=True, related_name="bpm_deliveries"

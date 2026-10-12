@@ -317,6 +317,30 @@ def edit(request, pk):
     )
 
 
+def change_fields(*, required):
+    """What creating a change from a cycle needs: its type, probability and window."""
+    return {
+        "change_type": forms.ModelChoiceField(
+            label=_("Type of change"),
+            queryset=m.ReferenceValue.objects.filter(kind="CHANGE_TYPE", active=True),
+            required=required,
+        ),
+        "planned_start": forms.DateTimeField(
+            label=_("Change window start"),
+            required=required,
+            widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        ),
+        "planned_end": forms.DateTimeField(
+            label=_("Change window end"),
+            required=required,
+            widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        ),
+        "likelihood": forms.IntegerField(
+            label=_("Probability (1–5)"), min_value=1, max_value=5, required=required
+        ),
+    }
+
+
 def cycle_decision_form(actor, cycle, operation, data=None):
     form = decision_form(data, cycle=cycle, operation=operation)
     form.auto_id = f"id_{operation}_%s"
@@ -568,28 +592,7 @@ def referral(request, pk, kind):
         for field in ("reason", "required"):
             fields[field].disabled = True
     if kind == "change":
-        fields.update(
-            {
-                "change_type": forms.ModelChoiceField(
-                    label=_("Type of change"),
-                    queryset=m.ReferenceValue.objects.filter(kind="CHANGE_TYPE", active=True),
-                    required=False,
-                ),
-                "planned_start": forms.DateTimeField(
-                    label=_("Change window start"),
-                    required=False,
-                    widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-                ),
-                "planned_end": forms.DateTimeField(
-                    label=_("Change window end"),
-                    required=False,
-                    widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-                ),
-                "likelihood": forms.IntegerField(
-                    label=_("Probability (1–5)"), min_value=1, max_value=5, required=False
-                ),
-            }
-        )
+        fields.update(change_fields(required=False))
     form = type("BPMReferral", (CommandForm,), fields)(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
@@ -646,6 +649,99 @@ def referral(request, pk, kind):
             "title": _("Route process work: %(kind)s") % {"kind": bpm.LABELS[kind]},
             "form": form,
             "cancel_url": cycle_url(cycle),
+        },
+    )
+
+
+def referral_forms(actor, row, data=None, operation=None):
+    """The destination manager's choices: create the record, link an existing one, or decline."""
+    cycle, kind = row.cycle, row.kind
+    fields = {
+        "create": change_fields(required=True)
+        if kind == "change"
+        else {
+            "title": forms.CharField(
+                label=_("Initiative name") if kind in {"project", "program"} else _("Title"),
+                initial=row.title or cycle.title,
+                max_length=220,
+            )
+        },
+        "link": {
+            "target": forms.ModelChoiceField(
+                label=_("Existing record"), queryset=bpm.related(actor, bpm.target_model(kind))
+            )
+        },
+        "decline": {
+            "reason": forms.CharField(
+                label=_("Why you decline it"),
+                help_text=_("The cycle owner reads this and chooses another route."),
+                widget=forms.Textarea(attrs={"rows": 3}),
+            )
+        },
+    }
+    if row.assignee_id != actor.pk or row.target is not None or cycle.state not in bpm.ROUTING:
+        fields = {}
+    elif not bpm.can_fulfil(actor, row):
+        fields = {"decline": fields["decline"]}  # no longer able to create it: hand it back
+    built = {}
+    for op, op_fields in fields.items():
+        form = type("BPMReferralFulfil", (CommandForm,), op_fields)(data if op == operation else None)
+        form.auto_id = f"id_{op}_%s"
+        built[op] = form
+    return built
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def referral_detail(request, pk):
+    bpm.architecture.require_module("processes")
+    row = get_object_or_404(
+        ProcessDelivery.objects.select_related("cycle__process", "cycle__owner", "created_by", "assignee"),
+        pk=pk,
+    )
+    cycle = row.cycle
+    cycle_visible = bpm.visible(request.user).filter(pk=cycle.pk).exists()
+    # Its destination manager reads the referral without managing (or seeing) the cycle.
+    if row.assignee_id != request.user.pk and not cycle_visible:
+        raise Http404
+    operation = request.POST.get("operation") if request.method == "POST" else None
+    choices = referral_forms(request.user, row, request.POST or None, operation)
+    form = choices.get(operation)
+    if form is not None and form.is_valid():
+        try:
+            if operation == "decline":
+                bpm.decline_referral(request.user, row, form.cleaned_data["reason"])
+            else:
+                row = bpm.fulfil_referral(
+                    request.user,
+                    row,
+                    target=form.cleaned_data.get("target"),
+                    values=form.cleaned_data if operation == "create" else None,
+                )
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            if operation == "decline":
+                messages.success(request, _("Referral declined. The cycle owner was told why."))
+                return redirect("management:task-list")
+            messages.success(request, _("Referral fulfilled."))
+            return redirect(target_url(row) or reverse("management:bpm-referral-detail", args=[row.pk]))
+    target = row.target
+    allowed = target is not None and bpm.related(request.user, type(target)).filter(pk=target.pk).exists()
+    return render(
+        request,
+        "management/bpm_referral.html",
+        {
+            "row": row,
+            "cycle": cycle,
+            "title": _("Process referral: %(kind)s") % {"kind": bpm.LABELS[row.kind]},
+            "cycle_visible": cycle_visible,
+            "closed": cycle.state not in bpm.ROUTING,
+            "target_name": str(target) if allowed else _("Restricted record") if target else "",
+            "target_url": target_url(row) if allowed else "",
+            "create_form": choices.get("create"),
+            "link_form": choices.get("link"),
+            "decline_form": choices.get("decline"),
         },
     )
 
