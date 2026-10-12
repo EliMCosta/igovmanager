@@ -5,9 +5,10 @@ from pathlib import Path
 import pytest
 from django.db import connection
 
+from core.models import TASK_GRAPH_LOCK as GRAPH_LOCK
+
 ACCESS_LOCK = 734_821_049
 AUDIT_LOCK = 734_821_047
-GRAPH_LOCK = 734_821_057
 RELEASE_LOCK = 734_821_060
 ARCHITECTURE_LOCK = 734_821_061
 # Canonical order: access -> architecture -> graph -> {release, audit, ...}.
@@ -65,30 +66,39 @@ def architecture_before_graph():
 def canonical_lock_order():
     """Fail if a lock earlier in ORDERED waits behind a later one, or audit/release lack the graph.
 
-    Inside a test-wide transaction, locks of independent calls would pile up, so only those
-    taken since the outermost application atomic block opened count as held.
+    Watches this thread's connection and every connection opened meanwhile (worker threads).
+    Inside the test-wide transaction, locks of independent calls would pile up, so there only
+    those taken since the outermost application atomic block opened count as held.
     """
+    from django.db import DEFAULT_DB_ALIAS, connections
+    from django.db.backends.signals import connection_created
+
     root = f"{Path(__file__).resolve().parents[2]}/"
-    base = len(connection.atomic_blocks)
+    main = connections[DEFAULT_DB_ALIAS]
+    base = len(main.atomic_blocks)
+    watched = [main]
     taken = {}
     violations = []
 
-    def held_keys():
-        if not base:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT objid FROM pg_locks WHERE pid = pg_backend_pid() AND locktype = 'advisory' "
-                    "AND classid = 0 AND objsubid = 1 AND granted AND objid::bigint = ANY(%s::bigint[])",
-                    [[*ORDERED, AUDIT_LOCK, RELEASE_LOCK]],
-                )
-                return {row[0] for row in cursor.fetchall()}
-        scope = connection.savepoint_ids[base - 1] if len(connection.atomic_blocks) > base else None
-        return taken.setdefault(scope, set()) if scope else None
+    def held_keys(conn):
+        if conn is main and base:
+            scope = conn.savepoint_ids[base - 1] if len(conn.atomic_blocks) > base else None
+            return taken.setdefault(scope, set()) if scope else None
+        if not conn.in_atomic_block:
+            return None  # Autocommit: the lock ends with its statement.
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT objid FROM pg_locks WHERE pid = pg_backend_pid() AND locktype = 'advisory' "
+                "AND classid = 0 AND objsubid = 1 AND granted AND objid::bigint = ANY(%s::bigint[])",
+                [[*ORDERED, AUDIT_LOCK, RELEASE_LOCK]],
+            )
+            return {row[0] for row in cursor.fetchall()}
 
     def check(execute, sql, params, many, context):
         values = params if isinstance(params, list | tuple) else ()
         key = values[0] if "pg_advisory_xact_lock" in sql and len(values) == 1 else None
-        held = held_keys() if key in (*ORDERED, AUDIT_LOCK, RELEASE_LOCK) else None
+        conn = context["connection"]
+        held = held_keys(conn) if key in (*ORDERED, AUDIT_LOCK, RELEASE_LOCK) else None
         if held is not None:
             later = set(ORDERED[ORDERED.index(key) + 1 :]) if key in ORDERED else set()
             if key not in held and (held & later or (key not in ORDERED and GRAPH_LOCK not in held)):
@@ -98,12 +108,24 @@ def canonical_lock_order():
                     if frame.filename.startswith(root) and "/.venv/" not in frame.filename
                 ]
                 violations.append(f"lock {key} requested while holding {sorted(held)} at {where[-6:]}")
-            if base:
+            if conn is main and base:
                 held.add(key)
         return execute(sql, params, many, context)
 
-    with connection.execute_wrapper(check):
+    def watch(sender, connection, **kwargs):
+        if check not in connection.execute_wrappers:
+            connection.execute_wrappers.append(check)
+            watched.append(connection)
+
+    main.execute_wrappers.append(check)
+    connection_created.connect(watch)
+    try:
         yield
+    finally:
+        connection_created.disconnect(watch)
+        for conn in watched:
+            if check in conn.execute_wrappers:
+                conn.execute_wrappers.remove(check)
     assert not violations, f"Advisory locks out of canonical order: {violations}"
 
 

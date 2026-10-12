@@ -110,7 +110,8 @@ def default_ui_language(request):
 @pytest.fixture(autouse=True)
 def canonical_lock_order(request):
     """PostgreSQL tests fail on an advisory lock taken out of the canonical order."""
-    if request.node.get_closest_marker("postgres") is None:
+    node = request.node
+    if node.get_closest_marker("postgres") is None or node.get_closest_marker("no_lock_order_guard"):
         yield
         return
     from tests.support import lock_order

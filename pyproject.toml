@@ -69,6 +69,7 @@ markers = [
   "external: requires explicitly configured external fixtures",
   "slow: subprocess, tooling or migration-replay checks; deselected unless --run-slow",
   "locale: explicit language, or locale negotiation without defaults",
+  "no_lock_order_guard: the test checks canonical_lock_order itself",
 ]
 
 [tool.ruff]

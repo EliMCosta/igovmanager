@@ -600,8 +600,6 @@ def transition_project(
     justification: str = "",
     cancel_open_tasks: bool = False,
 ) -> Project:
-    from .project_services import lock_graph
-
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="execute"):
@@ -839,8 +837,6 @@ def create_task(
     percent_complete=0,
     custom_values=None,
 ) -> Task:
-    from .project_services import lock_graph
-
     lock_graph()
     if project:
         project = Project.objects.select_for_update().get(pk=project.pk)
@@ -950,8 +946,6 @@ def create_task(
 
 @transaction.atomic
 def update_task(*, actor, task: Task, **changes) -> Task:
-    from .project_services import lock_graph
-
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if changes.get("project") is not None:
@@ -1055,8 +1049,6 @@ def update_task(*, actor, task: Task, **changes) -> Task:
 
 @transaction.atomic
 def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
-    from .project_services import lock_graph
-
     lock_graph()
     task = (
         Task.objects.select_for_update(of=("self",))
@@ -1108,8 +1100,6 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
 
 @transaction.atomic
 def claim_task(*, actor, task: Task) -> Task:
-    from .project_services import lock_graph
-
     lock_graph()
     task = (
         Task.objects.select_for_update(of=("self",))
@@ -1134,8 +1124,6 @@ def claim_task(*, actor, task: Task) -> Task:
 
 @transaction.atomic
 def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
-    from .project_services import lock_graph
-
     lock_graph()
     justification = justification.strip()
     if not justification:
@@ -1428,8 +1416,6 @@ def prepare_task_transition(
 def transition_task(
     *, actor, task: Task, action: str = "", target_status=None, justification: str = ""
 ) -> Task:
-    from .project_services import lock_graph
-
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     previous = task.status
@@ -1776,8 +1762,6 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
 
 @transaction.atomic
 def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
-    from .project_services import lock_graph
-
     lock_graph()
     attachment = TaskAttachment.objects.select_for_update().select_related("task").get(pk=attachment.pk)
     task = attachment.task
@@ -1903,8 +1887,6 @@ def source_task_unchanged(task: Task, spec: SourceTaskSpec) -> bool:
 
 @transaction.atomic
 def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
-    from .project_services import lock_graph
-
     lock_graph()
     if spec.required_role_id and spec.required_capability_id:
         raise ValidationError(gettext("Responsibility requires role or permission, never both."))
@@ -1984,8 +1966,6 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
 
 @transaction.atomic
 def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -> bool:
-    from .project_services import lock_graph
-
     lock_graph()
     task = Task.objects.select_for_update().filter(source_key=source_key).first()
     if task is None or task.is_terminal:
