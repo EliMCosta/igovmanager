@@ -331,6 +331,14 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 "administrator for contract read access, or evaluate the supplier without a contract."
             )
     form.fields["contract"].queryset = contracts.order_by("-year", "number")
+    # A contract fixes the unit (SupplierEvaluation.clean): show it rather than offer another one.
+    try:
+        chosen = contracts.filter(pk=form["contract"].value() or None).first()
+    except (ValidationError, ValueError):
+        chosen = None
+    if chosen is not None:
+        form.fields["unit"].disabled = True
+        form.initial["unit"] = chosen.unit_id
     # The whole field is refreshed, so its explanation follows the chosen supplier.
     contract_field = "[data-field-name=contract]"
     evidence_slot = "#evaluation-evidence-slot"
@@ -352,6 +360,11 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         form.fields[name].widget.attrs.update(
             {**refresh, "hx-include": include, "hx-target": evidence_slot, "hx-select": evidence_slot}
         )
+    # The contract also fixes the unit: refresh that field, and the evidence out of band.
+    unit_field = "[data-field-name=unit]"
+    form.fields["contract"].widget.attrs.update(
+        {"hx-target": unit_field, "hx-select": unit_field, "hx-select-oob": evidence_slot}
+    )
     from work.permissions import eligible_users
 
     # SupplierEvaluation.clean() requires the evaluator to manage evaluations in the unit.

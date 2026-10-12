@@ -173,7 +173,8 @@ def test_approved_review_prefills_a_settlement_with_consistency_warnings(client,
     entry = FinancialEntry.objects.get(contract=contract)
     assert entry.fiscal_year == today.year
     warnings = [str(m) for m in get_messages(response.wsgi_request) if m.level_tag == "warning"]
-    assert len(warnings) == 1
+    # Recorded without the monitoring, the obligation is also told that monitoring is still to recognize.
+    assert len(warnings) == 2 and "still has" in warnings[1]
 
 
 def test_bands_are_frozen_at_submission(unit, user_factory):

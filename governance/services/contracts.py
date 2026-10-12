@@ -4,15 +4,24 @@ from datetime import timedelta
 from decimal import Decimal
 from urllib.parse import urlencode
 
+from babel.dates import format_skeleton
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext, ngettext_lazy, pgettext, pgettext_lazy
+from django.utils.translation import (
+    get_language,
+    gettext,
+    gettext_lazy,
+    ngettext,
+    ngettext_lazy,
+    pgettext,
+    pgettext_lazy,
+    to_locale,
+)
 
 from core.issues import Issue
 from core.localization import format_money
@@ -24,6 +33,7 @@ from governance.models import (
     CONTRACT_EXPIRED_STATUS,
     Contract,
     ContractAssignmentRole,
+    ContractPerformanceReview,
     ContractPhase,
     ContractRenewalDecision,
     ContractStatus,
@@ -438,20 +448,56 @@ def recognized_by_review(entries) -> dict:
     return totals
 
 
+def month_text(period) -> str:
+    """A month as it reads mid-sentence ("September 2026", "setembro de 2026")."""
+    return format_skeleton("yMMMM", period, locale=to_locale(get_language() or "en"))
+
+
+# Where the ledger entry is tied to a monitoring record (FinancialEntryForm uses the same label).
+MONITORING_FIELD = gettext_lazy("Contract execution monitoring")
+
+
 def unlinked_settlement_warning(contract_id, period) -> str | None:
     """Obligations of the month recorded without a monitoring: the one linked to it may repeat them."""
-    recorded = net_financial_amount(
-        FinancialEntry.objects.filter(
-            contract_id=contract_id, accrual_period=period, performance_review__isnull=True
-        ),
-        FinancialEntryType.SETTLEMENT,
+    entries = FinancialEntry.objects.filter(
+        contract_id=contract_id, accrual_period=period, performance_review__isnull=True
     )
+    recorded = net_financial_amount(entries, FinancialEntryType.SETTLEMENT)
     if recorded <= 0:
         return None
+    references = entries.filter(entry_type=FinancialEntryType.SETTLEMENT).values_list("reference", flat=True)
     return gettext(
-        "A recognized obligation of {value0} for {value1} was already recorded without the monitoring. "
-        "Check that this one does not repeat it."
-    ).format(value0=format_money(recorded), value1=date_format(period, "YEAR_MONTH_FORMAT"))
+        "A recognized obligation of {value0} for {value1} was already recorded without the monitoring "
+        "({value2}). If it is the same one, link that entry instead: edit it and choose this monitoring "
+        "under “{value3}”."
+    ).format(
+        value0=format_money(recorded),
+        value1=month_text(period),
+        value2=", ".join(references),
+        value3=MONITORING_FIELD,
+    )
+
+
+def unrecognized_review_warning(contract_id, period) -> str | None:
+    """A manual obligation for a month whose approved monitoring is still to recognize may repeat it."""
+    if period is None:
+        return None
+    reviews = ContractPerformanceReview.objects.filter(
+        contract_id=contract_id,
+        state=MeasurementState.APPROVED,
+        period_end__year=period.year,
+        period_end__month=period.month,
+    )
+    for review in reviews:
+        pending = review.accepted_amount - recognized_by_review(review.financial_entries.all()).get(
+            review.pk, Decimal("0")
+        )
+        if pending > 0:
+            return gettext(
+                "The approved monitoring of {value0} still has {value1} to recognize. If this obligation "
+                "recognizes it, edit it and choose that monitoring under “{value2}”."
+            ).format(value0=month_text(period), value1=format_money(pending), value2=MONITORING_FIELD)
+    return None
 
 
 CONTRACT_STEPS = (

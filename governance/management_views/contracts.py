@@ -93,6 +93,7 @@ from governance.services.contracts import (
     request_renewal_planning,
     scoped_suppliers,
     unlinked_settlement_warning,
+    unrecognized_review_warning,
 )
 from governance.services.dashboard import (
     _with_contract_renewal_state,
@@ -676,8 +677,10 @@ FINANCIAL_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET
 
 def _financial_saved(contract, entry) -> list[str]:
     warnings = financial_consistency_warnings(contract)
-    if entry.entry_type == FinancialEntryType.SETTLEMENT and entry.performance_review_id:
-        if warning := unlinked_settlement_warning(contract.pk, entry.accrual_period):
+    if entry.entry_type == FinancialEntryType.SETTLEMENT:
+        # Either way round, the same month recognized twice is worth a look.
+        check = unlinked_settlement_warning if entry.performance_review_id else unrecognized_review_warning
+        if warning := check(contract.pk, entry.accrual_period):
             warnings.append(warning)
     return warnings
 

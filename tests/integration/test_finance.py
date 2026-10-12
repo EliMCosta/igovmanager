@@ -1119,6 +1119,44 @@ def test_settlement_warns_when_the_month_was_already_recognized_without_the_moni
     assert response.status_code == 302 and warned(response)
 
 
+def test_a_manual_settlement_warns_when_its_month_has_a_monitoring_to_recognize(unit, user_factory, client):
+    from django.contrib.messages import get_messages
+
+    from governance.forms import FinancialEntryForm
+    from governance.services.contracts import month_text, unlinked_settlement_warning
+
+    contract = _contract(unit, number="FIN-REV")
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    _approved_review(contract, owner)
+    financial_entry(contract, "COMMITMENT", "5000", "NE-1")
+    client.force_login(owner)
+    response = client.post(
+        reverse("management:financial-create", args=[contract.pk]),
+        {
+            "entry_type": "SETTLEMENT",
+            "reference": "NL-MANUAL",
+            "amount": "100",
+            "occurred_on": TODAY.isoformat(),
+            "accrual_period": f"{YEAR}-03",
+        },
+    )
+    assert response.status_code == 302
+    text = " ".join(str(message) for message in get_messages(response.wsgi_request))
+    march = month_text(date(YEAR, 3, 1))
+    assert (
+        f"The approved monitoring of {march} still has" in text and "“Contract execution monitoring”" in text
+    )
+    # The other way round, the warning names the entry to link instead.
+    assert (
+        f"for {march} was already recorded without the monitoring (NL-MANUAL)"
+        in unlinked_settlement_warning(contract.pk, date(YEAR, 3, 1))
+    )
+    with translation.override("pt-br"):
+        assert month_text(date(YEAR, 3, 1)) == f"março de {YEAR}"
+    form = FinancialEntryForm(instance=m.FinancialEntry(contract=contract))
+    assert form.fields["performance_review"].label == "Contract execution monitoring"
+
+
 def test_labels_say_what_the_balances_and_the_monitoring_type_mean(unit, user_factory, client):
     from governance.forms import FinancialEntryForm
 

@@ -56005,10 +56005,6 @@ msgstr "O término projetado é posterior à data-alvo."
 msgid "Settlement number"
 msgstr "Número da liquidação"
 
-#, python-brace-format
-msgid "A recognized obligation of {value0} for {value1} was already recorded without the monitoring. Check that this one does not repeat it."
-msgstr "Já existe uma obrigação reconhecida de {value0} para {value1}, registrada sem o acompanhamento. Confira se esta não a repete."
-
 msgid "Accepted amount recognized"
 msgstr "Valor aceito já reconhecido"
 
@@ -56810,3 +56806,11 @@ msgstr "Uma avaliação de desempenho aprovada dos últimos 12 meses"
 
 msgid "Start the renewal flow"
 msgstr "Iniciar o fluxo de renovação"
+
+#, python-brace-format
+msgid "A recognized obligation of {value0} for {value1} was already recorded without the monitoring ({value2}). If it is the same one, link that entry instead: edit it and choose this monitoring under “{value3}”."
+msgstr "Já existe uma obrigação reconhecida de {value0} para {value1}, registrada sem o acompanhamento ({value2}). Se for a mesma, vincule esse lançamento em vez de criar outro: edite-o e escolha este acompanhamento em “{value3}”."
+
+#, python-brace-format
+msgid "The approved monitoring of {value0} still has {value1} to recognize. If this obligation recognizes it, edit it and choose that monitoring under “{value2}”."
+msgstr "O acompanhamento aprovado de {value0} ainda tem {value1} a reconhecer. Se esta obrigação o reconhece, edite-a e escolha esse acompanhamento em “{value2}”."

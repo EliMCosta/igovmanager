@@ -3127,9 +3127,16 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
     flex-basis: 100%;
   }
 
+  /* A fixed width (not min(…, 100%), which a table cell resolves to its current, narrow width) keeps the
+     reviewer's name and the button on one line; the column widens inside the scroll region. */
   .operational-table:not(.operational-table--wide) td .workflow-action[open] > .workflow-popover {
-    width: min(18rem, 100%);
+    width: 18rem;
+    max-width: none;
     margin-inline-start: auto;
+  }
+
+  .operational-table:not(.operational-table--wide) td .workflow-popover .ui-button {
+    white-space: nowrap;
   }
 }
 

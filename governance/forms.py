@@ -1720,7 +1720,11 @@ class FinancialEntryForm(StyledModelForm):
         },
     )
 
-    field_labels = {"occurred_on": gettext_lazy("Release date")}
+    field_labels = {
+        "occurred_on": gettext_lazy("Release date"),
+        # The contract page and the ledger warnings call the monitoring record by this name.
+        "performance_review": gettext_lazy("Contract execution monitoring"),
+    }
     field_descriptions = {
         "budget_item": "",  # the model help text explains it; the shared one speaks of monitoring periods
         "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred."),
