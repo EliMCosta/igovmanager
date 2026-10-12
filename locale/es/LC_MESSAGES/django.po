@@ -53979,7 +53979,7 @@ msgid "More cycle actions"
 msgstr "Más Acciones Ciclo"
 
 msgid "Configure cycle"
-msgstr "Ciclo de configuración"
+msgstr "Configurar ciclo"
 
 msgid "Planning phases"
 msgstr "Fases de planificación"
