@@ -57458,3 +57458,7 @@ msgstr "Una etapa pertenece a un lanzamiento de la unidad del cambio, y %(unit)s
 msgctxt "process reference"
 msgid "Review the current term, renewal decision and responsible actors. A renewal run starts only after a Renew decision, on an active contract whose term has not ended."
 msgstr "Revisar el plazo vigente, la decisión de renovación y los actores responsables. Una renovación solo comienza tras la decisión de renovar, en un contrato activo cuyo plazo no haya terminado."
+
+msgctxt "process reference"
+msgid "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. A closed risk is not sent for external decision. Reminders skip replaced referrals and closed risks."
+msgstr "Enviar una nueva derivación o cerrar el riesgo marca como sustituidas las derivaciones pendientes de un tratamiento anterior y cancela su seguimiento; el cierre también deja de reclamar la derivación actual, cuyo retorno aún puede registrarse. Un riesgo cerrado no se envía a decisión externa. Los recordatorios omiten las derivaciones sustituidas y los riesgos cerrados."
