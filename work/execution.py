@@ -147,6 +147,7 @@ def task_actions(task):
             triage_task=task, triage_service__isnull=False
         ).values_list("triage_service_id", flat=True)
     )
+    inherited = Q(pk__in=[])
     if task.source_managed:
         from django.apps import apps
 
@@ -159,8 +160,25 @@ def task_actions(task):
             source_model = None
         if source_model and any(field.name == "service" for field in source_model._meta.fields):
             service_ids.update(source_model.objects.filter(pk=pk).values_list("service_id", flat=True))
+        if label == "governance.release":
+            # A release carrying out changes inherits their plan coverage: one link, not two (XCUT-02).
+            from governance.release_models import ReleaseStage
+
+            changes = ReleaseStage.objects.filter(release_id=pk, change__isnull=False).values_list(
+                "change_id", flat=True
+            )
+            inherited = Q(
+                task_links__kind="EXECUTION",
+                task_links__task__in=Task.objects.filter(
+                    Q(source_snapshot__model_label="governance.changeassessment")
+                    | Q(source_type="governance.changeassessment"),
+                    source_managed=True,
+                    source_object_id__in=[str(change) for change in changes],
+                ),
+            )
     return PlanningAction.objects.filter(
-        Q(task_links__task=task, task_links__kind="EXECUTION")
+        inherited
+        | Q(task_links__task=task, task_links__kind="EXECUTION")
         | Q(routine_links__routine__occurrences__task=task)
         | Q(execution_mode="SUSTAIN", services__pk__in=service_ids, execution_unit_id=task.unit_id)
     ).distinct()

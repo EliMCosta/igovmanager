@@ -1284,3 +1284,76 @@ def test_stage_window_not_started_says_when_it_starts(release_setup):
         gettext("The window starts at %(start)s.") % {"start": format_date(stage.planned_start)} in blockers
     )
     assert gettext("Outside the authorized window; replan the step.") not in blockers
+
+
+def _release_running_a_change(s, unit):
+    from tests.support.releases import make_change
+    from work.reconciliation import reconcile_responsibilities
+    from work.release_services import reconcile_release_tasks
+
+    change = make_change(s, unit)
+    s["stage"].change = change
+    s["stage"].planned_start, s["stage"].planned_end = change.planned_start, change.planned_end
+    s["stage"].save()
+    ChangeAssessment.objects.filter(pk=change.pk).update(status="APPROVED")
+    reconcile_responsibilities({s["actor"].pk})
+    reconcile_release_tasks()  # the release's coordination task, with no plan link of its own
+    approve_release(actor=s["actor"], release=s["release"])
+    return change
+
+
+def test_release_inherits_the_plan_coverage_of_its_change(release_setup, unit):
+    from django.urls import reverse
+
+    from governance.models import ICTPlanRevision, PlanningAction
+    from governance.services.execution_authority import source_tasks
+    from tests.support.planning_helpers import plan_execution
+    from work.project_configuration import planning_gate
+
+    s = release_setup
+    change = _release_running_a_change(s, unit)
+    plan_execution(task=source_tasks(change).get())
+    assert planning_gate(s["release"], s["actor"]) is None
+    action = PlanningAction.objects.get(task_links__task__in=source_tasks(change))
+    ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    [issue] = planning_gate(s["release"], s["actor"])["issues"]  # the known action, not the cycle list
+    assert issue.url == reverse("management:planning-action-projects", args=[action.pk])
+    ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="APPROVED")
+    assert start_execution(actor=s["actor"], stage=s["stage"]).state == "QUEUED"
+
+
+def test_release_of_an_uncovered_change_stays_blocked(release_setup, unit):
+    from work.project_configuration import planning_gate
+
+    s = release_setup
+    _release_running_a_change(s, unit)
+    assert planning_gate(s["release"], s["actor"])
+    with pytest.raises(ValidationError):
+        start_execution(actor=s["actor"], stage=s["stage"])
+
+
+def test_change_shows_its_plan_coverage_from_the_draft_on(release_setup, unit, client):
+    from django.urls import reverse
+
+    from governance.services.execution_authority import source_tasks
+    from governance.services.oversight import assess_change
+    from tests.support.planning_helpers import plan_execution
+    from tests.support.releases import make_change
+    from work.project_configuration import PLANNING_GATE_TITLES
+    from work.reconciliation import reconcile_responsibilities
+
+    s = release_setup
+    change = make_change(s, unit)
+    url = reverse("management:change-detail", args=[change.pk])
+    client.force_login(s["actor"])
+    title = PLANNING_GATE_TITLES["governance.changeassessment"]
+    assert client.get(url).context["planning_gate"]["title"] == title  # no task yet: what it will need
+    reconcile_responsibilities({s["actor"].pk})
+    assert client.get(url).context["planning_gate"]["title"] == title
+    assess_change(change, s["actor"], s["reviewer"])
+    reconcile_responsibilities({s["actor"].pk, s["reviewer"].pk})
+    response = client.get(url)
+    assert response.context["planning_gate"]["title"] == title  # under decision, its task is a review
+    assert 'id="planning-gate"' in response.content.decode()
+    plan_execution(task=source_tasks(change).get())
+    assert client.get(url).context["planning_gate"] is None

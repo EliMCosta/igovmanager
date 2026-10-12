@@ -57,6 +57,7 @@
 </div>
 {% endif %}
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
+{% include "management/_planning_gate.html" %}
 
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 md:col-span-3">
@@ -239,7 +240,6 @@
 {% if can_execute %}
   <section class="panel">
     <h2>{% translate "Result of implementation" %}</h2>
-    {% include "management/_planning_gate.html" %}
     {% if window_pending %}<p class="ui-hint" id="change-window-pending">{% translate "The window has not started yet; record the result after the planned start." %}</p>{% endif %}
     <form method="post">{% csrf_token %}<label class="ui-label" for="implementation-notes">{% translate "Result of implementation or justification of cancellation/replanning" %}</label><textarea class="ui-input mb-4" id="implementation-notes" name="notes" rows="3" required></textarea><div class="flex gap-2 flex-wrap">
       <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}"{% if planning_gate %} disabled aria-describedby="planning-gate"{% elif window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}"{% if window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel change" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% translate "Replan" %}</button>

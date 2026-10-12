@@ -321,6 +321,45 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
+def _change_gate(change, actor):
+    """The plan coverage completing the change needs, shown from the draft on (XCUT-02)."""
+    if change.status not in {
+        ChangeStatus.DRAFT,
+        ChangeStatus.ASSESSED,
+        ChangeStatus.RETURNED,
+        ChangeStatus.APPROVED,
+    }:
+        return None
+    # Closing as completed runs the planning gate on the change's activity.
+    if (gate := planning_gate(change, actor)) or change.status == ChangeStatus.APPROVED:
+        return gate
+    from core.issues import Issue
+    from governance.services.execution_authority import source_policy, source_tasks
+    from governance.services.pdca import planning_enforced
+    from work.models import PlanningActionTaskLink
+    from work.project_configuration import (
+        PLANNING_GATE_LINK_WORDING,
+        PLANNING_GATE_TITLES,
+        planning_contacts,
+    )
+
+    tasks = list(source_tasks(change))
+    # The gate passed on the owner's task; no task yet, or the decider's review, which it skips,
+    # still show what completing will need, until the task holds a plan link.
+    if (
+        not planning_enforced()
+        or any(source_policy(task) == "EXECUTION" for task in tasks)
+        or PlanningActionTaskLink.objects.filter(task__in=tasks).exists()
+    ):
+        return None
+    label = change._meta.label_lower
+    return {
+        "title": PLANNING_GATE_TITLES[label],
+        "issues": [Issue(PLANNING_GATE_LINK_WORDING[label], url=reverse("management:planning-list"))],
+        "contacts": planning_contacts(actor, {change.unit_id}),
+    }
+
+
 @login_required
 def change_detail(request: HttpRequest, pk) -> HttpResponse:
     change = get_object_or_404(
@@ -364,8 +403,7 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         for role in CHANGE_WRITE_ROLES
     )
     can_execute = change.status == ChangeStatus.APPROVED and may_execute
-    # Closing as completed runs the planning gate on the change's activity.
-    gate = planning_gate(change, request.user) if can_execute else None
+    gate = _change_gate(change, request.user)
     topology_return = None
     if request.GET.get("topology_node"):
         # A stale or unreadable node only drops the way back; the change itself stays readable.
