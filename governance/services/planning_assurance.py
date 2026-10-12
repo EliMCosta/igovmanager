@@ -223,9 +223,17 @@ def configure_authority(actor, plan, body):
     planning_access.ensure_cycle_manager(actor, plan.cycle)
     if plan.revisions.filter(state__in=["APPRAISAL", "REVIEW"]).exists():
         raise ValidationError(_("Return the submitted revision before changing its decision authority."))
-    if not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
+    if body is None:
+        # Following the cycle again: its final-draft body, and later changes of it (R4-PLAN-01).
+        body = plan.cycle.final_body
+    elif not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
         raise PermissionDenied
     plan.approval_body = body
+    from governance.services.planning import final_body_message, staffed_bodies
+
+    # The cycle form refuses such a body; so does this page, before the submission finds it (R4-PLAN-01).
+    if not staffed_bodies(plan.cycle, [body]):
+        raise ValidationError(final_body_message(plan))
     # Another body than the cycle's final-draft body is a choice for this plan: it stops following the cycle.
     plan.approval_body_customized = body.pk != plan.cycle.final_body_id
     plan.save()

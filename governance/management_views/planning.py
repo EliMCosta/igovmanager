@@ -183,6 +183,7 @@ from governance.services.planning import (
     score_need,
     set_need_disposition,
     set_planning_indicator_measurement,
+    staffed_bodies_message,
     submit_inventory,
     submit_monitoring_period,
     submit_need,
@@ -451,7 +452,8 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
     ):
         return_url = next_url
     previous_mode = cycle.mode if cycle else None
-    form = PlanningCycleForm(request.POST or None, instance=cycle)
+    form = PlanningCycleForm(request.POST or None, instance=cycle, user=request.user)
+    refused_bodies = ""
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -481,6 +483,8 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     item, [name for name in CYCLE_BODY_FIELDS if cycle is None or name in form.changed_data]
                 )
                 if unstaffed:
+                    # The reason and the bodies that would do, once for every refused field (R4-PLAN-01).
+                    refused_bodies = staffed_bodies_message(item, form.fields["final_body"].queryset)
                     raise ValidationError(unstaffed)
                 if cycle is None:
                     initialize_cycle(item, request.user)
@@ -504,6 +508,8 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             fields = set(getattr(exc, "error_dict", {}))
             form.add_error(None, exc if fields and fields <= set(form.fields) else _error_message(exc))
+            if refused_bodies:
+                form.add_error(None, refused_bodies)
     return render(
         request,
         "management/form.html",

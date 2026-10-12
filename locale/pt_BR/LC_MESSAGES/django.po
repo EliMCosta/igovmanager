@@ -57157,3 +57157,22 @@ msgstr "Revisar o prazo vigente, a decisão de renovação e os atores responsá
 msgctxt "process reference"
 msgid "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. A closed risk is not sent for external decision. Reminders skip replaced referrals and closed risks."
 msgstr "Enviar um novo encaminhamento ou encerrar o risco marca como substituídos os encaminhamentos pendentes de um tratamento anterior e cancela a cobrança deles; o encerramento também deixa de cobrar o encaminhamento atual, cujo retorno ainda pode ser registrado. Um risco encerrado não é enviado para decisão externa. Os lembretes ignoram encaminhamentos substituídos e riscos encerrados."
+
+#, python-format
+msgid "No one in %(body)s can record this decision."
+msgstr "Ninguém em %(body)s pode registrar esta decisão."
+
+msgid "A decision needs an active member or chair with approval permission in the cycle's units, other than the coordinator, and no body has one: ask the access administrators to update a body's members."
+msgstr "Uma decisão precisa de um membro ou presidente ativo com permissão de aprovação nas unidades do ciclo, diferente da coordenação, e nenhuma instância tem um: peça aos administradores de acesso que atualizem os membros de uma instância."
+
+#, python-format
+msgid "A decision needs an active member or chair with approval permission in the cycle's units, other than the coordinator. Bodies with an eligible recorder: %(bodies)s."
+msgstr "Uma decisão precisa de um membro ou presidente ativo com permissão de aprovação nas unidades do ciclo, diferente da coordenação. Instâncias com responsável elegível: %(bodies)s."
+
+#, python-format
+msgid "%(body)s (no eligible recorder)"
+msgstr "%(body)s (sem responsável elegível)"
+
+#, python-format
+msgid "Follow the cycle (%(body)s)"
+msgstr "Seguir o ciclo (%(body)s)"

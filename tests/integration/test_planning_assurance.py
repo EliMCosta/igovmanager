@@ -101,11 +101,14 @@ def test_plan_issues_link_where_each_is_fixed_and_authority_returns_there(planni
     )
     authority = next(issue for issue in issues if "external authority" in issue)
     client.force_login(manager)
-    # The cycle's final-draft body is offered, and saving returns to the approvals section.
-    body = revision.plan.cycle.final_body_id
-    assert client.get(authority.url).context["form"].initial["body"] == body
-    response = client.post(authority.url, {"body": body})
+    # Following the cycle's final-draft body is offered, and saving returns to the approvals section.
+    form = client.get(authority.url).context["form"]
+    assert form.initial["body"] is None
+    assert str(revision.plan.cycle.final_body) in dict(form.fields["body"].choices)[""]
+    response = client.post(authority.url, {"body": ""})
     assert response.status_code == 302 and "section=approvals" in response.url
+    revision.plan.refresh_from_db()
+    assert revision.plan.approval_body_id == revision.plan.cycle.final_body_id
 
 
 def test_simplified_analysis_details_only_applicable_dimensions(planning_case):
@@ -483,9 +486,10 @@ def test_external_authorities_need_no_user_accounts(planning_case, client):
     body = m.GovernanceBody.objects.create(
         code="PRESIDENT", name="President", mandate="Approve the Tactical Plan"
     )
-    assurance.configure_authority(actor, revision.plan, body)
+    # External acts need no member able to record them in the body (R4-PLAN-01).
     cycle.external_decisions = True
     cycle.save()
+    assurance.configure_authority(actor, revision.plan, body)
     with pytest.raises(ValidationError, match="differ from the submitter"):
         planning.submit_plan_revision(revision, actor, actor)
     planning.submit_plan_revision(revision, actor, recorder)

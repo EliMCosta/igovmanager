@@ -644,21 +644,39 @@ CYCLE_BODY_FIELDS = ("preparation_body", "inventory_body", "appraisal_body", "fi
 
 def unstaffed_cycle_bodies(cycle: PlanningCycle, names=CYCLE_BODY_FIELDS) -> dict:
     """The cycle's bodies in which no one could record their stage's decision, by field (R3-PLAN-02)."""
+    staffed = staffed_bodies(cycle, {getattr(cycle, name) for name in names} - {None})
+    return {
+        name: gettext("No one in %(body)s can record this decision.") % {"body": body}
+        for name in names
+        if (body := getattr(cycle, name)) is not None and body not in staffed
+    }
+
+
+def staffed_bodies(cycle, bodies) -> list:
+    """The bodies in which someone other than the cycle owner could record a decision (R4-PLAN-01).
+
+    ``cycle`` may be a stand-in for an unsaved one: recorders() reads only its owner, scope, covered
+    units and external flag.
+    """
     from governance.services.planning_workspace import recorders
 
-    if cycle.external_decisions:
-        # External acts are recorded by planning managers, whatever the body.
-        return {}
-    return {
-        name: gettext(
-            "No one in %(body)s can record this decision: it needs an active member or chair with "
-            "approval permission in the cycle's units, other than the coordinator. Choose another body "
-            "or ask the access administrators to update its members."
+    # External acts are recorded by planning managers, whatever the body.
+    return [body for body in bodies if cycle.external_decisions or recorders(cycle.owner, cycle, body)]
+
+
+def staffed_bodies_message(cycle, bodies) -> str:
+    """Why a body was refused and which ones would do, said once for every refused field."""
+    names = ", ".join(str(body) for body in staffed_bodies(cycle, bodies))
+    if not names:
+        return gettext(
+            "A decision needs an active member or chair with approval permission in the cycle's units, "
+            "other than the coordinator, and no body has one: ask the access administrators to update a "
+            "body's members."
         )
-        % {"body": body}
-        for name in names
-        if (body := getattr(cycle, name)) is not None and not recorders(cycle.owner, cycle, body)
-    }
+    return gettext(
+        "A decision needs an active member or chair with approval permission in the cycle's units, other "
+        "than the coordinator. Bodies with an eligible recorder: %(bodies)s."
+    ) % {"bodies": names}
 
 
 def final_stage_recorder(revision: ICTPlanRevision, submitter, appraisal_recorder):

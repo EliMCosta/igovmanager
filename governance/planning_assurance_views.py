@@ -455,14 +455,26 @@ def authority(request, pk):
             filters=request.GET,
         )
 
+    from governance.services.planning import staffed_bodies
+
+    bodies = service.related(request.user, m.GovernanceBody)
+    staffed = {body.pk for body in staffed_bodies(plan.cycle, bodies)}
+
     class AuthorityForm(CommandForm):
+        # Empty follows the cycle's final-draft body, and its later changes (R4-PLAN-01).
         body = forms.ModelChoiceField(
-            label=_("Final approving authority"), queryset=service.related(request.user, m.GovernanceBody)
+            label=_("Final approving authority"),
+            queryset=bodies,
+            required=False,
+            empty_label=_("Follow the cycle (%(body)s)") % {"body": plan.cycle.final_body},
         )
 
-    # The cycle's final-draft body is the usual authority: offer it instead of asking from scratch.
     form = AuthorityForm(
-        request.POST or None, initial={"body": plan.approval_body_id or plan.cycle.final_body_id}
+        request.POST or None,
+        initial={"body": plan.approval_body_id if plan.approval_body_customized else None},
+    )
+    form.fields["body"].label_from_instance = lambda body: (
+        str(body) if body.pk in staffed else _("%(body)s (no eligible recorder)") % {"body": body}
     )
     if request.method == "POST" and form.is_valid():
         try:

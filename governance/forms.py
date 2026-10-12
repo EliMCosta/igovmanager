@@ -114,7 +114,7 @@ from governance.models import (
     TopologyNode,
 )
 from governance.models.indicators import PERIODICITY_MONTHS, validate_measurement_period
-from governance.models.planning import planning_period_end
+from governance.models.planning import PlanningScope, planning_period_end
 from governance.services.topology import (
     keep_hidden_managed_services,
     process_services,
@@ -3638,7 +3638,7 @@ class PlanningCycleForm(StyledModelForm):
     )
     field_presentation = {"code": {"size": "medium"}, "title": {"size": "wide"}}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         template_field = self.fields["template"]
         template_queryset = PlanningTemplate.objects.filter(active=True)
@@ -3682,6 +3682,50 @@ class PlanningCycleForm(StyledModelForm):
                 self.instance.plans.filter(revisions__isnull=False).exists()
                 or self.instance.plans.filter(management_portfolio__isnull=False).exists()
             )
+        if user is not None:
+            self._mark_unstaffed_bodies(user)
+
+    def _mark_unstaffed_bodies(self, user):
+        """Say before saving which bodies no one could decide in, for the units and owner on screen (R4-PLAN-01)."""
+        from types import SimpleNamespace
+
+        from django.core.exceptions import ValidationError
+
+        from core.permissions import action_capability_candidates, globally_scoped, permitted_unit_ids
+        from governance.services.planning import CYCLE_BODY_FIELDS, staffed_bodies
+
+        if self["external_decisions"].value():
+            return
+        scope, unit_ids = self["scope"].value(), self["covered_units"].value() or []
+        if not scope:
+            # A new cycle before its scope is chosen: the creator's own planning scope.
+            roles = action_capability_candidates(CapabilityCode.PLANNING_MANAGE, "update")
+            scope = (
+                PlanningScope.INSTITUTIONAL if globally_scoped(user, roles) else PlanningScope.SELECTED_UNITS
+            )
+            unit_ids = permitted_unit_ids(user, roles)
+        try:
+            owner_id = self["owner"].value()
+            cycle = SimpleNamespace(
+                owner=get_user_model().objects.filter(pk=owner_id).first() if owner_id else user,
+                scope=scope,
+                covered_units=OrganizationUnit.objects.filter(pk__in=list(unit_ids)),
+                external_decisions=False,
+            )
+            bodies = set(self.fields["final_body"].queryset)
+            staffed = {body.pk for body in staffed_bodies(cycle, bodies)} if cycle.owner else None
+        except (ValueError, ValidationError):
+            return  # A tampered post: the field validation answers it.
+        if staffed is None:
+            return
+
+        def label(body):
+            if body.pk in staffed:
+                return str(body)
+            return gettext("%(body)s (no eligible recorder)") % {"body": body}
+
+        for name in CYCLE_BODY_FIELDS:
+            self.fields[name].label_from_instance = label
 
     class Meta:
         model = PlanningCycle

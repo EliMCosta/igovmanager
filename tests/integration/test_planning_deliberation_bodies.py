@@ -196,10 +196,56 @@ def test_the_cycle_form_refuses_a_body_in_which_no_one_can_record_its_stage(clie
 
     assert page.status_code == 200
     errors = page.context["form"].errors
-    assert list(errors) == ["final_body"]
-    assert "No one in ONLY-OWNER — Body can record this decision" in errors["final_body"][0]
+    assert errors["final_body"] == ["No one in ONLY-OWNER — Body can record this decision."]
+    # The reason and the bodies that would do are said once, not under every refused field (R4-PLAN-01).
+    (reason,) = errors["__all__"]
+    assert f"Bodies with an eligible recorder: {cycle.final_body}" in reason
+    assert "ONLY-OWNER" not in reason
+    assert page.content.decode().count("approval permission in the cycle&#x27;s units") == 1
     cycle.refresh_from_db()
     assert cycle.final_body != only_the_coordinator
+
+
+def test_the_cycle_form_marks_the_bodies_no_one_could_decide_in_before_saving(client, planning_case):
+    manager, _, cycle, _, _, _, _ = planning_case
+    only_the_coordinator = _body("ONLY-OWNER", manager, manager)
+    client.force_login(manager)
+
+    for url in (
+        reverse("management:planning-cycle-edit", args=[cycle.pk]),
+        reverse("management:planning-cycle-create"),
+    ):
+        choices = dict(client.get(url).context["form"].fields["final_body"].choices)
+        labels = {str(value): label for value, label in choices.items()}
+        assert labels[str(only_the_coordinator.pk)] == "ONLY-OWNER — Body (no eligible recorder)"
+        assert labels[str(cycle.final_body_id)] == str(cycle.final_body)
+
+
+def test_the_authority_page_refuses_a_body_without_recorder_and_can_follow_the_cycle_again(
+    client, planning_case, user_factory
+):
+    manager, _, cycle, _, _, revision, _ = planning_case
+    plan = revision.plan
+    only_the_coordinator = _body("ONLY-OWNER", manager, manager)
+    chosen = _body("CHOSEN", _approver(user_factory))
+    client.force_login(manager)
+    authority = reverse("management:planning-authority", args=[plan.pk])
+
+    page = client.get(authority)
+    labels = {str(value): label for value, label in page.context["form"].fields["body"].choices}
+    assert labels[""] == f"Follow the cycle ({cycle.final_body})"
+    assert labels[str(only_the_coordinator.pk)] == "ONLY-OWNER — Body (no eligible recorder)"
+    refused = client.post(authority, {"body": only_the_coordinator.pk})
+    assert "No one in ONLY-OWNER — Body can record the plan&#x27;s final approval" in refused.content.decode()
+    plan.refresh_from_db()
+    assert plan.approval_body == cycle.final_body
+
+    assert client.post(authority, {"body": chosen.pk}).status_code == 302
+    plan.refresh_from_db()
+    assert (plan.approval_body, plan.approval_body_customized) == (chosen, True)
+    assert client.post(authority, {"body": ""}).status_code == 302
+    plan.refresh_from_db()
+    assert (plan.approval_body, plan.approval_body_customized) == (cycle.final_body, False)
 
 
 def test_the_overview_names_the_committee_recorder_during_appraisal(client, planning_case):
