@@ -381,7 +381,7 @@ def _personal_task_candidates(
                 title=acceptance_title(item),
                 unit=item.contract.unit,
                 state=format_lazy(
-                    gettext_lazy("Received {value0} {value1} on {value2}"),
+                    gettext_lazy("Received {value0} × {value1} on {value2}"),
                     value0=localized_number(receipt.quantity),
                     value1=receipt.unit,
                     value2=localized_date(receipt.effective_on),

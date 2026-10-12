@@ -28,7 +28,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Prepare the business record" calledElement="Process_contract-renewal-prepare">
-      <bpmn:documentation>Review the current term, renewal decision and responsible actors. Starting a renewal requires an active contract whose term has not ended; a decision not to renew blocks a new run.</bpmn:documentation>
+      <bpmn:documentation>Review the current term, renewal decision and responsible actors. A renewal run starts only after a Renew decision, on an active contract whose term has not ended.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>

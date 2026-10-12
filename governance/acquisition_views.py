@@ -14,11 +14,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 
 from core.forms import person_label
 from core.issues import Issue
 from core.list_filters import PAGE_SIZE
-from core.localization import format_date, format_money, format_number
+from core.localization import format_date, format_money, format_quantity
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
 from governance.acquisition_forms import (
@@ -194,6 +195,14 @@ def upload(request, pk):
     )
 
 
+def _level_label(label):
+    """A built-in profile's level label in the reader's language ("Level 2", "Group"); a custom one as typed."""
+    number = label.removeprefix("Level ")
+    if number.isdigit():
+        return f"{_('Level')} {number}"
+    return {"Group": pgettext("catalog classification level", "Group"), "Class": _("Class")}.get(label, label)
+
+
 @catalog_view
 def version_detail(request, pk):
     version = get_object_or_404(AcquisitionCatalogVersion.objects.select_related("catalog"), pk=pk)
@@ -213,11 +222,15 @@ def version_detail(request, pk):
     pending = AcquisitionCompatibility.objects.filter(
         version=version, result="PENDING", acquisition__in=service.scoped_items(request.user)
     ).count()
+    levels = (version.profile_snapshot or {}).get("levels", [])
+    # Levels the file leaves out are empty: listing them is noise, as ten unused generic levels were.
+    levels = levels[: len(levels) - len((version.report or {}).get("skipped_levels", []))]
     return render(
         request,
         "management/acquisition_version.html",
         {
             "version": version,
+            "levels": [(_level_label(level["label"]), level["code"], level["name"]) for level in levels],
             "impact": impact,
             "pending": pending,
             "failed_jobs": BackgroundJob.objects.filter(
@@ -579,11 +592,10 @@ def _item_pending(request, item, who_acts, commands, allowed):
     for receipt in waiting[:10]:
         pending.append(
             Issue(
-                _("Awaiting acceptance: receipt of {value0} · {value1} {value2} — {value3}").format(
+                _("Awaiting acceptance: receipt of {value0} · {value1} — {value2}").format(
                     value0=format_date(receipt.effective_on),
-                    value1=format_number(receipt.quantity),
-                    value2=receipt.unit,
-                    value3=names(acceptors),
+                    value1=format_quantity(receipt.quantity, receipt.unit),
+                    value2=names(acceptors),
                 ),
                 url=f"{command_url('acceptances')}?receipt={receipt.pk}"
                 if "accept" in allowed and receipt.created_by_id != request.user.pk
@@ -689,6 +701,10 @@ def item_detail(request, pk):
             "can_reverse": "reverse" in allowed,
             "can_accept": "accept" in allowed,
             "history": history,
+            # The forms name each record's date (a receipt's, an acceptance's): the history says the same.
+            "date_label": {"consumptions": _("Receipt date"), "acceptances": _("Acceptance date")}.get(
+                history, _("Effective date")
+            ),
             "histories": [
                 (
                     key,
@@ -772,16 +788,15 @@ def execution_command(request, pk, operation):
                 form.add_error(None, exc)
         # The acceptance covers this whole receipt: say which one it is.
         received = _(
-            "Provisional receipt of {value0} by {value1}: {value2} {value3}{value4}. Evidence: {value5}."
+            "Provisional receipt of {value0} by {value1}: {value2}{value3}. Evidence: {value4}."
         ).format(
             value0=format_date(receipt.effective_on),
             value1=person_label(receipt.created_by),
-            value2=format_number(receipt.quantity),
-            value3=receipt.unit,
-            value4=f" · {format_money(receipt.amount, receipt.currency)}"
+            value2=format_quantity(receipt.quantity, receipt.unit),
+            value3=f" · {format_money(receipt.amount, receipt.currency)}"
             if receipt.amount is not None
             else "",
-            value5=receipt.evidence,
+            value4=receipt.evidence,
         )
         return _form(request, form, _("Record definitive acceptance"), cancel, description=received)
     if operation not in configs or (operation != "operations" and not item.contract_id):
@@ -803,4 +818,30 @@ def execution_command(request, pk, operation):
             return redirect(cancel)
         except ValidationError as exc:
             form.add_error(None, exc)
-    return _form(request, form, title, cancel)
+    return _form(
+        request,
+        form,
+        title,
+        cancel,
+        description=_receipt_context(item) if operation == "consumptions" else "",
+    )
+
+
+def _receipt_context(item):
+    """Which item the receipt is for, and what it may still take."""
+    facts = execution.summary(item)
+    parts = [f"{_('Acquisition item')}: {item.original_item.code} — {item.description}"]
+    if facts["available_quantity"] is not None:
+        parts.append(
+            f"{_('Available quantity')}: {format_quantity(facts['available_quantity'], facts['unit'])}"
+        )
+    if facts["available_amount"] is not None:
+        parts.append(
+            f"{_('Available item amount')}: {format_money(facts['available_amount'], facts['currency'])}"
+        )
+    if facts["shared_available_amount"] is not None:
+        parts.append(
+            f"{_('Available shared contract amount')}: "
+            f"{format_money(facts['shared_available_amount'], facts['shared_currency'])}"
+        )
+    return " · ".join(parts) + "."

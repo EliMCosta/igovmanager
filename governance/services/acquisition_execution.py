@@ -353,7 +353,7 @@ def consume(actor, item, values):
             key=f"contract-receipt:{receipt.pk}:{manager.pk}",
             title=acceptance_title(item),
             message=format_lazy(
-                gettext_lazy("Provisional receipt of {value0} {value1} awaits your definitive acceptance."),
+                gettext_lazy("Provisional receipt of {value0} × {value1} awaits your definitive acceptance."),
                 value0=localized_number(receipt.quantity),
                 value1=receipt.unit,
             ),

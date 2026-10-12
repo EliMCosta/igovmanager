@@ -29,7 +29,7 @@
         {% for total in totals %}
         <tr>
           <td data-label="{% translate 'Stage' %}">{{ total.stage }}</td>
-          <td data-label="{% translate 'Quantity' %}">{{ total.maximum|default_if_none:'—' }} {{ total.unit }}</td>
+          <td data-label="{% translate 'Quantity' %}">{{ total.maximum|quantity_in:total.unit }}</td>
           <td data-label="{% translate 'Amount' %}">{{ total.amount|default_if_none:'—' }} {{ total.currency }}</td>
         </tr>
         {% endfor %}

@@ -10,7 +10,13 @@ from django.utils import timezone
 
 from core.forms import person_label
 from core.models import Role
-from governance.models import ContractAssignment, ContractAssignmentRole, ContractInstrument, InstrumentType
+from governance.models import (
+    Contract,
+    ContractAssignment,
+    ContractAssignmentRole,
+    ContractInstrument,
+    InstrumentType,
+)
 from tests.support.contracts import contract as _fixture_contract
 from tests.support.contracts import supplier as supplier
 from work import flows
@@ -29,7 +35,7 @@ def manager(user_factory, unit):
 
 @pytest.fixture
 def renewal(contract, manager):
-    """A complete contract inside its renewal window."""
+    """A complete contract inside its renewal window, decided "Renew" (the flow prepares that renewal)."""
     ends = timezone.localdate() + timedelta(days=30)
     ContractAssignment.objects.create(
         contract=contract, role=ContractAssignmentRole.MANAGER, name="Manager", user=manager
@@ -42,6 +48,7 @@ def renewal(contract, manager):
         end_date=ends,
         value=Decimal("100.00"),
     )
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
     contract.refresh_from_db()
     return contract
 

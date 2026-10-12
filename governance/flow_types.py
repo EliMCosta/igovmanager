@@ -84,27 +84,35 @@ class ContractRenewalFlow:
     def is_open(self, subject):
         from governance.models import ContractRenewalDecision
 
-        return subject.active and subject.renewal_decision != ContractRenewalDecision.WILL_NOT_RENEW
+        # Not renewing (with or without a new procurement) leaves no renewal to run.
+        return subject.active and subject.renewal_decision not in {
+            ContractRenewalDecision.WILL_NOT_RENEW,
+            ContractRenewalDecision.NEW_PROCUREMENT,
+        }
 
     def startable(self, subject):
-        """Offered only when on_start would accept it: a running term inside its renewal window."""
-        from governance.models.contracts import renewal_window_open
-
-        end = subject.current_end_date
-        return bool(end) and end >= timezone.localdate() and renewal_window_open(end)
+        """Offered only when on_start would accept it: a "Renew" decision on a running term in its window."""
+        return bool(subject.current_end_date) and not self.start_blocker(subject)
 
     def start_blocker(self, subject):
         """Why a dated term cannot start now (shown where the start would be); empty when it can."""
-        from governance.models.contracts import renewal_window_message
+        from governance.models import ContractRenewalDecision
+        from governance.models.contracts import renewal_window_message, renewal_window_open
 
         end = subject.current_end_date
-        if not end or self.startable(subject):
+        if not end:
             return ""
         if end < timezone.localdate():
             return gettext("The term has ended; an expired contract cannot be renewed.")
-        return renewal_window_message(start=True)
+        if not renewal_window_open(end):
+            return renewal_window_message(start=True)
+        # The flow prepares a renewal already decided (on an approved evaluation): it never replaces the decision.
+        if subject.renewal_decision != ContractRenewalDecision.RENEW:
+            return gettext("Record the renewal decision before starting the flow.")
+        return ""
 
     def on_start(self, run, *, actor):
+        from governance.models import ContractRenewalDecision
         from governance.models.contracts import renewal_window_message, renewal_window_open
 
         # The existing renewal state reads this date: the contract shows as "Renewal" from now on.
@@ -114,6 +122,8 @@ class ContractRenewalFlow:
             raise ValidationError(gettext("The term has ended; an expired contract cannot be renewed."))
         if not renewal_window_open(contract.current_end_date, run.started_on):
             raise ValidationError(renewal_window_message(start=True))
+        if contract.renewal_decision != ContractRenewalDecision.RENEW:
+            raise ValidationError(gettext("Record the renewal decision before starting the flow."))
         if contract.renewal_started_at is None:
             contract.renewal_started_at = run.started_on
             contract.save(update_fields=["renewal_started_at", "updated_at"])
@@ -159,12 +169,13 @@ class ContractRenewalFlow:
     def pending_start(self, until):
         from governance.models import ContractRenewalDecision
 
-        # active=True already excludes closed contracts; any recorded decision means no start alert.
+        # active=True already excludes closed contracts. Undecided ones decide first, then start the flow;
+        # a decision not to renew means no start alert.
         return (
             self.model.objects.filter(
                 active=True,
                 renewal_started_at__isnull=True,
-                renewal_decision=ContractRenewalDecision.UNDECIDED,
+                renewal_decision__in=[ContractRenewalDecision.UNDECIDED, ContractRenewalDecision.RENEW],
                 current_end_date__gte=timezone.localdate(),
                 current_end_date__lte=until,
             )

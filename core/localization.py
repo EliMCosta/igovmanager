@@ -234,6 +234,12 @@ def format_number(value):
 localized_number = lazy(format_number, str)
 
 
+def format_quantity(value, unit=""):
+    """A quantity with its free-text unit of supply: "120 × hour", since the unit has no plural form to agree."""
+    number = format_number(value)
+    return f"{number} × {unit}" if unit and value not in (None, "") else number
+
+
 def display_value(field, value):
     """A model field value as readers see it: choice label, localized money, date and number, Yes/No."""
     from django.contrib.auth import get_user_model

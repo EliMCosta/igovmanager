@@ -832,7 +832,7 @@ def test_acceptance_form_shows_the_receipt_and_commands_confirm(client, reviewer
     client.force_login(manager)
     page = client.get(f"{url}?receipt={entry.pk}")
     html = page.content.decode()
-    assert "Provisional receipt of 01/10/2026 by rita.reviewer: 2 unit. Evidence: Acceptance 123." in html
+    assert "Provisional receipt of 01/10/2026 by rita.reviewer: 2 × unit. Evidence: Acceptance 123." in html
     assert page.context["form"]["effective_on"].label == "Acceptance date"
     response = client.post(
         f"{url}?receipt={entry.pk}",
@@ -840,6 +840,28 @@ def test_acceptance_form_shows_the_receipt_and_commands_confirm(client, reviewer
         follow=True,
     )
     assert "Acceptance recorded." in response.content.decode()
+
+
+@pytest.mark.locale("pt-br")
+def test_the_item_page_and_receipt_form_say_what_each_record_is(client, reviewer, manager, item, instrument):
+    detail = reverse("management:acquisition-item-detail", args=[item.pk])
+    client.force_login(manager)
+    html = client.get(detail).content.decode()
+    # The ceiling is masculine in Portuguese; the classification names the item before its status.
+    assert "Teto compartilhado do contrato: Não informado" in html
+    assert f"Classificação atual: {item.original_item} · A versão original é a atual" in html
+    formalize(manager, item, instrument)
+    # The receipt form says which item it is for and what it may still take (free-text units carry no plural).
+    client.force_login(reviewer)
+    form = client.get(reverse("management:acquisition-execution-command", args=[item.pk, "consumptions"]))
+    assert f"Item de aquisição: {item.original_item.code} — {item.description}" in form.context["description"]
+    assert "Quantidade disponível: 10 × unit" in form.context["description"]
+    receipt(reviewer, item, amount=None)
+    client.force_login(manager)
+    page = client.get(detail)
+    assert page.context["date_label"] == "Data do recebimento" and "2 × unit" in page.content.decode()
+    assert client.get(detail, {"history": "acceptances"}).context["date_label"] == "Data do aceite"
+    assert client.get(detail, {"history": "operations"}).context["date_label"] == "Data de vigência"
 
 
 @pytest.mark.postgres

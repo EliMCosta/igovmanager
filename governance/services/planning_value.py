@@ -682,6 +682,10 @@ def refer_source(actor, kind, pk):
     demand.save()
     record_transition(demand, actor, "SOURCE_REFERRED", metadata={"source": str(source.pk), "kind": kind})
     notify_triage(demand, actor)
+    if kind == "contract":
+        from governance.services.contracts import renewal_demand_registered
+
+        renewal_demand_registered(source, demand, actor)
     return demand
 
 

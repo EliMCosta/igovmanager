@@ -129,12 +129,16 @@ def test_a_chosen_contract_fixes_the_evaluation_unit(client, unit, user_factory)
     own = Contract.objects.create(number="1", year=2026, object="Obj", supplier=acme, unit=unit)
     client.force_login(manager)
     url = reverse("management:supplier-evaluation-create")
-    form = client.get(url, {"supplier": str(acme.pk)}).context["form"]
-    assert not form.fields["unit"].disabled
+    page = client.get(url, {"supplier": str(acme.pk)})
+    form = page.context["form"]
+    assert not form.fields["unit"].disabled and 'id="id_unit_search"' in page.content.decode()
     # Choosing the contract re-renders the unit field, now showing the contract's unit.
     assert form.fields["contract"].widget.attrs["hx-target"] == "[data-field-name=unit]"
-    form = client.get(url, {"supplier": str(acme.pk), "contract": str(own.pk)}).context["form"]
+    page = client.get(url, {"supplier": str(acme.pk), "contract": str(own.pk)})
+    form = page.context["form"]
     assert form.fields["unit"].disabled and form["unit"].value() == unit.pk
+    # A locked unit offers no search box to filter it.
+    assert 'id="id_unit_search"' not in page.content.decode()
 
 
 def test_evaluation_api_takes_only_the_suppliers_of_the_evaluator_units(client, unit, user_factory):

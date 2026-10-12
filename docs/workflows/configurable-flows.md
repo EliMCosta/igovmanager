@@ -37,7 +37,7 @@ Editing a template never changes running flows: each run keeps its own copy of t
 
 ## Operation
 
-The record page shows the flow panel. For contracts this is the renewal flow; for procurements it is the procurement flow. **Start flow** requires the flow type's operate capability (`contracts.records.manage` or `governance.planning.manage`) in the record's unit. The target date defaults to the record's date: the contract's current end date, or for a procurement, the end date of the contract it replaces.
+The record page shows the flow panel. For contracts this is the renewal flow; for procurements it is the procurement flow. **Start flow** requires the flow type's operate capability (`contracts.records.manage` or `governance.planning.manage`) in the record's unit. The target date defaults to the record's date: the contract's current end date, or for a procurement, the end date of the contract it replaces. A renewal flow prepares a renewal already decided: it starts only after the contract records the "Renew" decision (which rests on an approved performance evaluation), inside the renewal window. Before the decision the flow panel only shows the latest start date and says to record the decision first; a decision not to renew, with or without a new procurement, offers no renewal flow.
 
 When a flow starts:
 

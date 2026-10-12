@@ -51,6 +51,7 @@ from governance.models import (
     RenewalState,
     Service,
     Supplier,
+    SupplierEvaluation,
     action_lineage,
     budget_item_lineage,
     contract_effective_status,
@@ -250,33 +251,107 @@ def renewal_planners(contract):
     return [user for user in managers if can_refer(user, contract, "source_contract")]
 
 
+REQUEST_ACTION = "RENEWAL_PLANNING_REQUESTED"
+
+
+def renewal_planning_request(contract):
+    """The audit event of the request for this term's renewal demand, if a manager made one."""
+    if contract.current_end_date is None:
+        return None
+    return (
+        AuditEvent.objects.filter(
+            object_type=contract._meta.label_lower,
+            object_id=str(contract.pk),
+            action=f"WORKFLOW_{REQUEST_ACTION}",
+            metadata__term_end=contract.current_end_date.isoformat(),
+        )
+        .order_by("-id")
+        .first()
+    )
+
+
+@transaction.atomic
 def request_renewal_planning(contract, actor):
     """A contract manager without planning access asks the unit's planners for the renewal demand."""
     from core.forms import person_label
 
+    lock_graph()
+    contract = Contract.objects.select_for_update().get(pk=contract.pk)
     if contract.is_closed or not has_action_capability(
         actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
     ):
         raise PermissionDenied
+    if open_renewal_demands(contract).exists():
+        raise ValidationError(gettext("The renewal demand is already registered."))
+    if renewal_planning_request(contract) is not None:
+        raise ValidationError(gettext("Planning was already requested for this term."))
     planners = renewal_planners(contract)
     if not planners:
         raise ValidationError(gettext("No planning manager of this unit can register the renewal demand."))
+    record_transition(
+        contract,
+        actor,
+        REQUEST_ACTION,
+        metadata={
+            "term_end": contract.current_end_date.isoformat() if contract.current_end_date else "",
+            "planners": ", ".join(person_label(planner) for planner in planners),
+        },
+    )
+    new_procurement = contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT
     for planner in planners:
+        # An action request on the contract: registering its demand settles it (renewal_demand_registered).
         notify(
             planner,
             # Once per planner and contract term: asking again for the same term does not repeat it.
             key=f"planning-renewal-request:{contract.pk}:{contract.current_end_date}:{planner.pk}",
             title=format_lazy(
-                gettext_lazy("Renewal planning requested: {value0}"), value0=contract.display_number
+                gettext_lazy("New procurement planning requested: {value0}")
+                if new_procurement
+                else gettext_lazy("Renewal planning requested: {value0}"),
+                value0=contract.display_number,
             ),
             message=format_lazy(
-                gettext_lazy("{value0} asks for the renewal demand of this contract."),
+                gettext_lazy("{value0} asks for the new procurement demand of this contract.")
+                if new_procurement
+                else gettext_lazy("{value0} asks for the renewal demand of this contract."),
                 value0=person_label(actor),
             ),
             link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
             actor=actor,
+            about=contract,
         )
     return planners
+
+
+def renewal_demand_registered(contract, demand, actor):
+    """The demand answers the planning request, and the contract's managers learn where it stands."""
+    from core.forms import person_label
+    from core.review import request_subject, settle_requests
+
+    settle_requests(request_subject(contract))
+    new_procurement = contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT
+    for assignment in (
+        contract.assignments.current()
+        .filter(role=ContractAssignmentRole.MANAGER, user__isnull=False)
+        .select_related("user")
+    ):
+        notify(
+            assignment.user,
+            key=f"contract-renewal-demand:{demand.pk}:{assignment.user_id}",
+            title=format_lazy(
+                gettext_lazy("New procurement demand registered: {value0}")
+                if new_procurement
+                else gettext_lazy("Renewal demand registered: {value0}"),
+                value0=contract.display_number,
+            ),
+            message=format_lazy(
+                gettext_lazy("{value0} registered the demand “{value1}”; the contract page follows it."),
+                value0=person_label(actor),
+                value1=demand.title,
+            ),
+            link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
+            actor=actor,
+        )
 
 
 # Tab labels agree with the plural "contracts" noun in gendered languages.
@@ -588,10 +663,49 @@ def contract_next_action(contract: Contract, user=None) -> dict:
         return {"action": gettext("Close the expired contract"), **renewal, "step": 4}
     if state in {RenewalState.START, RenewalState.URGENT}:
         pending = []
-        if not contract.supplier_evaluations.filter(
-            state=EvaluationState.APPROVED,
-            period_end__gte=timezone.localdate() - timedelta(days=365),
-        ).exists():
+        recent = contract.supplier_evaluations.filter(
+            period_end__gte=timezone.localdate() - timedelta(days=365)
+        )
+        approved = recent.filter(state=EvaluationState.APPROVED).exists()
+        # One already under way is the one to finish: point to it and whose turn it is, not to a new one.
+        ongoing = (
+            None
+            if approved
+            else recent.exclude(state=EvaluationState.APPROVED)
+            .select_related("evaluator", "reviewer")
+            .order_by("-period_end", "-created_at")
+            .first()
+        )
+        if ongoing is not None:
+            from core.forms import person_label
+            from core.localization import format_date
+            from core.permissions import scope_queryset
+
+            text = {
+                EvaluationState.DRAFT: gettext("Evaluation of {value0}–{value1} in draft with {value2}"),
+                EvaluationState.REVIEW: gettext(
+                    "Evaluation of {value0}–{value1} awaiting review by {value2}"
+                ),
+                EvaluationState.RETURNED: gettext(
+                    "Evaluation of {value0}–{value1} returned to {value2} for correction"
+                ),
+            }[ongoing.state]
+            turn = ongoing.reviewer if ongoing.state == EvaluationState.REVIEW else ongoing.evaluator
+            issue = Issue(
+                text.format(
+                    value0=format_date(ongoing.period_start),
+                    value1=format_date(ongoing.period_end),
+                    value2=person_label(turn) if turn else gettext("its reviewer"),
+                ),
+                url=reverse("management:supplier-evaluation-detail", args=[ongoing.pk])
+                if user is None
+                or scope_queryset(SupplierEvaluation.objects.filter(pk=ongoing.pk), user).exists()
+                else None,
+            )
+            # Whoever may open the evaluation (its reviewer, too) reaches it, decider or not.
+            issue.linked = bool(issue.url)
+            pending.append(issue)
+        elif not approved:
             # Contract.clean() refuses a decision without it: ask for it before the decision form.
             pending.append(
                 Issue(
@@ -665,39 +779,119 @@ def contract_next_action(contract: Contract, user=None) -> dict:
                 )
             ],
         }
-    if (
-        state == RenewalState.NEW_PROCUREMENT
-        and not open_renewal_demands(contract).exists()
-        and not planning_tactical.contract_is_planned(contract)
-    ):
-        # The replacement is planned before it is procured: the missing step is the renewal demand,
-        # unless the plan already lists the contract (a "covered" contract in the tactical plan).
+    if state == RenewalState.NEW_PROCUREMENT:
         from core.forms import person_label
         from governance.services.planning_value import can_refer
 
-        can_register = user is not None and can_refer(user, contract, "source_contract")
-        planners = [] if can_register else renewal_planners(contract)
-        if can_register:
-            hint = gettext("Use “Register renewal demand” at the top of the page.")
-        elif planners:
-            hint = gettext(
-                "Use “Request renewal planning” at the top of the page: it notifies {value0}."
-            ).format(value0=", ".join(person_label(planner) for planner in planners))
-        else:
-            hint = gettext("No planning manager of this unit can register the renewal demand.")
-        can_act = can_register or renewal["can_act"]
-        return {
-            "action": gettext("Register the renewal demand"),
-            **renewal,
-            # A planner who takes the step is the one in charge of it, not the contract manager.
-            "responsible": person_label(user) if can_register else manager,
-            "can_act": can_act,
-            "pending": [Issue(hint)] if can_act else [],
-        }
+        demand = open_renewal_demands(contract).select_related("owner").first()
+        if demand is not None:
+            return _new_procurement_follow_up(contract, demand, user)
+        if not planning_tactical.contract_is_planned(contract):
+            # The replacement is planned before it is procured: the missing step is its demand,
+            # unless the plan already lists the contract (a "covered" contract in the tactical plan).
+            can_register = user is not None and can_refer(user, contract, "source_contract")
+            request = None if can_register else renewal_planning_request(contract)
+            planners = [] if can_register or request else renewal_planners(contract)
+            action = {"action": gettext("Register the new procurement demand"), **renewal}
+            if can_register:
+                hint = gettext("Use “Register new procurement demand” at the top of the page.")
+            elif request is not None:
+                # Asked already: the step waits for the planners, and nobody asks twice.
+                from core.localization import format_date
+
+                names = request.metadata.get("planners", "")
+                return {
+                    **action,
+                    "responsible": names,
+                    "can_act": False,
+                    "pending": [
+                        Issue(
+                            gettext("Planning requested on {value0} from {value1}.").format(
+                                value0=format_date(timezone.localdate(request.occurred_at)), value1=names
+                            )
+                        )
+                    ],
+                }
+            elif planners:
+                hint = gettext(
+                    "Use “Request new procurement planning” at the top of the page: it notifies {value0}."
+                ).format(value0=", ".join(person_label(planner) for planner in planners))
+            else:
+                hint = gettext("No planning manager of this unit can register the new procurement demand.")
+            can_act = can_register or renewal["can_act"]
+            return {
+                **action,
+                # A planner who takes the step is the one in charge of it, not the contract manager.
+                "responsible": person_label(user) if can_register else manager,
+                "can_act": can_act,
+                "pending": [Issue(hint)] if can_act else [],
+            }
     return {
         "action": gettext("Monitor obligations, measurements and payments"),
         "responsible": manager,
         "step": 2,
+    }
+
+
+def _new_procurement_follow_up(contract, demand, user):
+    """After a "new procurement" decision, the demand (and its procurement) is the contract's next stop.
+
+    Who may open planning records gets links; anyone else reads where they stand and who is in charge.
+    """
+    from core.forms import person_label
+    from core.localization import format_date
+    from governance.models import PlanningProcurement
+    from governance.services.planning_value import visible, visible_demands
+
+    sees_demand = user is None or visible_demands(user).filter(pk=demand.pk).exists()
+    pending = [
+        Issue(
+            gettext("Demand “{value0}”: {value1}").format(
+                value0=demand.title, value1=demand.get_state_display()
+            )
+            if sees_demand
+            else gettext("New procurement demand: {value0}").format(value0=demand.get_state_display()),
+            url=reverse("management:planning-value-detail", args=["needs", demand.pk])
+            if sees_demand
+            else None,
+        )
+    ]
+    procurement = (
+        PlanningProcurement.objects.filter(demand=demand)
+        .exclude(state="CANCELLED")
+        .order_by("-created_at")
+        .first()
+    )
+    if procurement is not None:
+        sees_procurement = (
+            user is None or visible(user, PlanningProcurement).filter(pk=procurement.pk).exists()
+        )
+        pending.append(
+            Issue(
+                gettext("Procurement “{value0}”: {value1}").format(
+                    value0=procurement.title, value1=procurement.get_state_display()
+                )
+                if sees_procurement
+                else gettext("Procurement: {value0}").format(value0=procurement.get_state_display()),
+                url=reverse("management:planning-value-detail", args=["procurements", procurement.pk])
+                if sees_procurement
+                else None,
+            )
+        )
+    pending.append(
+        Issue(
+            gettext("Deadline: the current term ends on {value0}.").format(
+                value0=format_date(contract.current_end_date)
+            )
+        )
+    )
+    return {
+        "action": gettext("Follow the new procurement"),
+        "responsible": person_label(demand.owner),
+        "step": 3,
+        # Planning carries the step: readers of the demand follow it through links, others as text.
+        "can_act": sees_demand,
+        "pending": pending,
     }
 
 

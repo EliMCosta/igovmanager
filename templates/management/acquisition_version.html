@@ -24,9 +24,7 @@
 {% endfor %}
 {% for message in version.fatal_messages %}
 <p role="alert">{{ message }}</p>
-{% endfor %}{% if version.report.skipped_levels %}
-<p>{% translate 'Classification levels absent from the file, left empty' %}: {% for level in version.report.skipped_levels %}{{ level.label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
-{% endif %}{% if version.report.error_count %}
+{% endfor %}{% if version.report.error_count %}
 <p role="alert">{% translate 'Import errors' %}: {{ version.report.error_count }}</p>
 <ul>
   {% for error in version.report_errors %}<li>{% translate 'Line' %} {{ error.line }}{% if error.field != 'row' %} · {{ error.field }}{% endif %}: {{ error.message }}</li>{% endfor %}
@@ -55,7 +53,7 @@
     </div>
   </dl>
   <ol>
-    {% for level in version.profile_snapshot.levels %}<li>{{ level.label }}: {{ level.code }} / {{ level.name }}</li>{% endfor %}
+    {% for label,code,name in levels %}<li>{{ label }}: {{ code }} / {{ name }}</li>{% endfor %}
   </ol>
 </details>
 {% if can_import %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-download' version.pk %}{% endscope_link %}">{% translate 'Download original file' %}</a>{% endif %}

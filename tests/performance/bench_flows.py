@@ -66,6 +66,7 @@ def test_flow_engine_scaling(unit, user_factory):
                     supplier=supplier,
                     unit=unit,
                     current_end_date=date(2027, 3, 1),
+                    renewal_decision="RENEW",
                 )
                 for i in range(size - created)
             ],

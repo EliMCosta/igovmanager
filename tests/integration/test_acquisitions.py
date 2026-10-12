@@ -579,7 +579,8 @@ def test_acquisition_lists_require_login(client, route):
     assert "/login/" in response.url
 
 
-def test_generic_profile_accepts_level_columns_the_file_leaves_out(actor, catalog):
+@pytest.mark.locale("pt-br")
+def test_generic_profile_accepts_level_columns_the_file_leaves_out(client, actor, catalog):
     # The file only carries level 1; levels 2-10 are absent, which is the same as empty.
     profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
     assert len(profile.mapping["levels"]) == 10
@@ -588,6 +589,11 @@ def test_generic_profile_accepts_level_columns_the_file_leaves_out(actor, catalo
     version.refresh_from_db()
     assert version.state == "READY"
     assert [level["label"] for level in version.report["skipped_levels"]][:2] == ["Level 2", "Level 3"]
+    # The page lists the one level used, in the reader's language, and no notice about the unused ones.
+    client.force_login(actor)
+    page = client.get(reverse("management:acquisition-version", args=[version.pk]))
+    assert page.context["levels"] == [("Nível 1", "level_1_code", "level_1_name")]
+    assert "Nível 2" not in page.content.decode() and "Level 2" not in page.content.decode()
 
 
 def test_import_failure_names_the_missing_columns_and_stays_translatable(client, actor, catalog):

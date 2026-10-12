@@ -11584,10 +11584,10 @@ msgid "Renew"
 msgstr "Renovar"
 
 msgid "Will not renew – new procurement"
-msgstr "Não renovar – nova aquisição"
+msgstr "Não renovar – nova contratação"
 
 msgid "Will not renew – no new procurement"
-msgstr "Não renovar – sem nova aquisição"
+msgstr "Não renovar – sem nova contratação"
 
 msgid "Outside renewal window"
 msgstr "Fora da janela de renovação"
@@ -56756,8 +56756,8 @@ msgid "Pending before receipt: {value0} — {value1}"
 msgstr "Pendente antes do recebimento: {value0} — {value1}"
 
 #, python-brace-format
-msgid "Awaiting acceptance: receipt of {value0} · {value1} {value2} — {value3}"
-msgstr "Aguardando aceite: recebimento de {value0} · {value1} {value2} — {value3}"
+msgid "Awaiting acceptance: receipt of {value0} · {value1} — {value2}"
+msgstr "Aguardando aceite: recebimento de {value0} · {value1} — {value2}"
 
 msgid "Reversal recorded."
 msgstr "Estorno registrado."
@@ -56766,8 +56766,8 @@ msgid "Acceptance recorded."
 msgstr "Aceite registrado."
 
 #, python-brace-format
-msgid "Provisional receipt of {value0} by {value1}: {value2} {value3}{value4}. Evidence: {value5}."
-msgstr "Recebimento provisório de {value0} por {value1}: {value2} {value3}{value4}. Evidência: {value5}."
+msgid "Provisional receipt of {value0} by {value1}: {value2}{value3}. Evidence: {value4}."
+msgstr "Recebimento provisório de {value0} por {value1}: {value2}{value3}. Evidência: {value4}."
 
 msgid "Supply conditions recorded."
 msgstr "Condições de fornecimento registradas."
@@ -57026,5 +57026,130 @@ msgstr "A entrega deixa de bloquear a adoção. O motivo fica registrado no hist
 msgid "Waive this delivery"
 msgstr "Dispensar esta entrega"
 
+msgid "Record the renewal decision before starting the flow."
+msgstr "Registre a decisão de renovação antes de iniciar o fluxo."
+
+msgid "The renewal demand is already registered."
+msgstr "A demanda de renovação já está registrada."
+
+msgid "Planning was already requested for this term."
+msgstr "O planejamento já foi solicitado para esta vigência."
+
+#, python-brace-format
+msgid "New procurement planning requested: {value0}"
+msgstr "Planejamento da nova contratação solicitado: {value0}"
+
+#, python-brace-format
+msgid "{value0} asks for the new procurement demand of this contract."
+msgstr "{value0} solicita a demanda da nova contratação deste contrato."
+
+#, python-brace-format
+msgid "New procurement demand registered: {value0}"
+msgstr "Demanda da nova contratação registrada: {value0}"
+
+#, python-brace-format
+msgid "Renewal demand registered: {value0}"
+msgstr "Demanda de renovação registrada: {value0}"
+
+#, python-brace-format
+msgid "{value0} registered the demand “{value1}”; the contract page follows it."
+msgstr "{value0} registrou a demanda “{value1}”; a página do contrato acompanha o andamento."
+
+#, python-brace-format
+msgid "Evaluation of {value0}–{value1} in draft with {value2}"
+msgstr "Avaliação de {value0}–{value1} em rascunho com {value2}"
+
+#, python-brace-format
+msgid "Evaluation of {value0}–{value1} awaiting review by {value2}"
+msgstr "Avaliação de {value0}–{value1} aguardando revisão de {value2}"
+
+#, python-brace-format
+msgid "Evaluation of {value0}–{value1} returned to {value2} for correction"
+msgstr "Avaliação de {value0}–{value1} devolvida a {value2} para correção"
+
+msgid "its reviewer"
+msgstr "seu revisor"
+
+msgid "Register the new procurement demand"
+msgstr "Registrar a demanda da nova contratação"
+
+msgid "Use “Register new procurement demand” at the top of the page."
+msgstr "Use “Registrar demanda da nova contratação” no topo da página."
+
+#, python-brace-format
+msgid "Planning requested on {value0} from {value1}."
+msgstr "Planejamento solicitado em {value0} a {value1}."
+
+#, python-brace-format
+msgid "Use “Request new procurement planning” at the top of the page: it notifies {value0}."
+msgstr "Use “Solicitar planejamento da nova contratação” no topo da página: isso avisa {value0}."
+
+msgid "No planning manager of this unit can register the new procurement demand."
+msgstr "Nenhum gestor de planejamento desta unidade pode registrar a demanda da nova contratação."
+
+#, python-brace-format
+msgid "Demand “{value0}”: {value1}"
+msgstr "Demanda “{value0}”: {value1}"
+
+#, python-brace-format
+msgid "New procurement demand: {value0}"
+msgstr "Demanda da nova contratação: {value0}"
+
+#, python-brace-format
+msgid "Procurement “{value0}”: {value1}"
+msgstr "Contratação “{value0}”: {value1}"
+
+#, python-brace-format
+msgid "Procurement: {value0}"
+msgstr "Contratação: {value0}"
+
+#, python-brace-format
+msgid "Deadline: the current term ends on {value0}."
+msgstr "Prazo: a vigência atual termina em {value0}."
+
+msgid "Follow the new procurement"
+msgstr "Acompanhar a nova contratação"
+
+#, python-brace-format
+msgid "New procurement planning requested from: {value0}."
+msgstr "Planejamento da nova contratação solicitado a: {value0}."
+
+msgid "View new procurement demand"
+msgstr "Ver demanda da nova contratação"
+
+msgid "Register new procurement demand"
+msgstr "Registrar demanda da nova contratação"
+
+msgid "Request new procurement planning"
+msgstr "Solicitar planejamento da nova contratação"
+
+#, python-format
+msgid "Planning registers the new procurement demand; this notifies %(names)s."
+msgstr "O planejamento registra a demanda da nova contratação; esta ação avisa %(names)s."
+
+#, python-brace-format
+msgid "Provisional receipt of {value0} × {value1} awaits your definitive acceptance."
+msgstr "O recebimento provisório de {value0} × {value1} aguarda o seu aceite definitivo."
+
+#, python-brace-format
+msgid "Received {value0} × {value1} on {value2}"
+msgstr "Recebimento de {value0} × {value1} em {value2}"
+
+msgctxt "contract ceiling"
+msgid "Not provided"
+msgstr "Não informado"
+
+msgctxt "catalog classification level"
+msgid "Group"
+msgstr "Grupo"
+
+msgctxt "audit action"
+msgid "Renewal planning requested"
+msgstr "Planejamento da renovação solicitado"
+
 msgid "A stage belongs to a release of the change's unit, and %(unit)s has none yet."
 msgstr "Uma etapa pertence a uma implantação da unidade da mudança, e %(unit)s ainda não tem nenhuma."
+
+msgctxt "process reference"
+msgid "Review the current term, renewal decision and responsible actors. A renewal run starts only after a Renew decision, on an active contract whose term has not ended."
+msgstr "Revisar o prazo vigente, a decisão de renovação e os atores responsáveis. Uma renovação só começa depois da decisão de renovar, em um contrato ativo cujo prazo não tenha terminado."

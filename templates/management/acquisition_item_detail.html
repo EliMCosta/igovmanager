@@ -17,12 +17,11 @@
 <section class="panel mb-4">
   <h2>{% translate 'Classification and provenance' %}</h2>
   <p>{% translate 'Original classification' %}: {{ item.original_item }}</p>
-  <p>{% translate 'Current classification' %}: {{ item.compatibility_label }} {% if item.current_item %}{{ item.current_item }}{% endif %}
-  </p>
+  <p>{% translate 'Current classification' %}: {% if item.current_item %}{{ item.current_item }} · {% endif %}{{ item.compatibility_label }}</p>
   <p>{{ item.need|default:'' }} {{ item.action|default:'' }} {{ item.contract|default:'' }}{% if item.lot %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' item.lot.pk %}{% endscope_link %}">{{ item.lot.procurement }} · {{ item.lot }}</a>{% endif %}
   </p>
   {% for row in sources %}
-  <p>{% translate 'Consolidated planned item' %}: <a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code }} — {{ row.source.action }}</a> · {{ row.quantity|localized_number }} {{ item.unit }}</p>
+  <p>{% translate 'Consolidated planned item' %}: <a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code }} — {{ row.source.action }}</a> · {{ row.quantity|quantity_in:item.unit }}</p>
   {% endfor %}{% for source in provenance %}
   <details>
     <summary>{% translate 'Source acquisition' %}: {{ source.original_item.code }} — {{ source.description }}</summary>
@@ -52,11 +51,11 @@
   {% include 'management/_acquisition_bounds.html' with bounds=term %}{% else %}
   <p>{% translate 'Supply conditions have not been formalized.' %}</p>
   {% endif %}
-  <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }}{% if ceiling.maximum_amount != None %} {{ ceiling.maximum_amount|money_in:ceiling.currency }}{% endif %}{% else %}{% translate 'Not provided' %}{% endif %}
+  <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }}{% if ceiling.maximum_amount != None %} {{ ceiling.maximum_amount|money_in:ceiling.currency }}{% endif %}{% else %}{% translate 'Not provided' context 'contract ceiling' %}{% endif %}
   </p>
-  <p>{% translate 'Received quantity (provisional)' %}: {{ summary.quantity|localized_number }} {{ summary.unit }}</p>
-  <p>{% translate 'Accepted quantity' %}: {{ summary.accepted_quantity|localized_number }} {{ summary.unit }} · {% translate 'Pending acceptance' %}: {{ summary.pending_acceptance|localized_number }}</p>
-  <p>{% translate 'Available quantity' %}: {{ summary.available_quantity|localized_number }}</p>
+  <p>{% translate 'Received quantity (provisional)' %}: {{ summary.quantity|quantity_in:summary.unit }}</p>
+  <p>{% translate 'Accepted quantity' %}: {{ summary.accepted_quantity|quantity_in:summary.unit }} · {% translate 'Pending acceptance' %}: {{ summary.pending_acceptance|quantity_in:summary.unit }}</p>
+  <p>{% translate 'Available quantity' %}: {{ summary.available_quantity|quantity_in:summary.unit }}</p>
   {% if summary.available_amount != None %}
   <p>{% translate 'Available item amount' %}: {{ summary.available_amount|money_in:summary.currency }}</p>
   {% endif %}{% if summary.shared_available_amount != None %}
@@ -68,7 +67,7 @@
   {% endif %}{% else %}
   <p>{% translate 'Planning estimates — not a supply commitment.' %}</p>
   {% include 'management/_acquisition_bounds.html' with bounds=item %}{% endif %}{% if coverage %}
-  <p>{% translate 'Maximum supply coverage (not consumption)' %}: {{ coverage.maximum|localized_number }} {{ coverage.unit }} · {{ coverage.count }} {% translate 'formalized items' %}{% if coverage.partial %} · {% translate 'Partial coverage' %}{% endif %}{% if coverage.not_comparable %} · {% translate 'Some quantities cannot be compared.' %}{% endif %}
+  <p>{% translate 'Maximum supply coverage (not consumption)' %}: {{ coverage.maximum|quantity_in:coverage.unit }} · {{ coverage.count }} {% translate 'formalized items' %}{% if coverage.partial %} · {% translate 'Partial coverage' %}{% endif %}{% if coverage.not_comparable %} · {% translate 'Some quantities cannot be compared.' %}{% endif %}
   </p>
   {% endif %}
   {% if item.contract_id %}
@@ -97,7 +96,7 @@
     <table class="ui-table">
       <thead>
         <tr>
-          <th>{% translate 'Effective date' %}</th>
+          <th>{{ date_label }}</th>
           <th>{% translate 'Record' %}</th>
           <th>{% translate 'Reason / evidence' %}</th>
           <th>{% translate 'Author' %}</th>
@@ -107,10 +106,10 @@
       <tbody>
         {% for record in page %}
         <tr>
-          <td data-label="{% translate 'Effective date' %}">{{ record.effective_on|localized_date }}</td>
+          <td data-label="{{ date_label }}">{{ record.effective_on|localized_date }}</td>
           <td data-label="{% translate 'Record' %}">
-            {% if history == 'consumptions' %}{% if record.reversal_of_id %}{% translate 'Reversal' %}{% elif record.reversal %}{% translate 'Reversed' %}{% else %}{% translate 'Provisional receipt' %}{% if record.acceptance %} · {% translate 'Accepted' %} {{ record.acceptance.effective_on|localized_date }}{% endif %}{% endif %} · {{ record.quantity|localized_number }} {{ record.unit }} · {{ record.amount|money_in:record.currency }}
-            {% elif history == 'acceptances' %}{% translate 'Definitive acceptance' %} · {{ record.receipt.quantity|localized_number }} {{ record.receipt.unit }} · {% translate 'Provisional receipt' %} {{ record.receipt.effective_on|localized_date }}{% if record.receipt.reversal %} · {% translate 'Reversed' %}{% endif %}
+            {% if history == 'consumptions' %}{% if record.reversal_of_id %}{% translate 'Reversal' %}{% elif record.reversal %}{% translate 'Reversed' %}{% else %}{% translate 'Provisional receipt' %}{% if record.acceptance %} · {% translate 'Accepted' %} {{ record.acceptance.effective_on|localized_date }}{% endif %}{% endif %} · {{ record.quantity|quantity_in:record.unit }} · {{ record.amount|money_in:record.currency }}
+            {% elif history == 'acceptances' %}{% translate 'Definitive acceptance' %} · {{ record.receipt.quantity|quantity_in:record.receipt.unit }} · {% translate 'Provisional receipt' %} {{ record.receipt.effective_on|localized_date }}{% if record.receipt.reversal %} · {% translate 'Reversed' %}{% endif %}
             {% elif history == 'operations' %}{{ record.get_status_display }}
             {% elif history == 'supply-terms' %}{% include 'management/_acquisition_bounds.html' with bounds=record %}
             {% else %}{{ record.get_amount_state_display }}{% if record.maximum_amount != None %} {{ record.maximum_amount|money_in:record.currency }}{% endif %}

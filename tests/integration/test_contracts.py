@@ -199,7 +199,7 @@ def test_alerts_are_deduplicated_and_enqueued(contract, user_factory, unit):
     [
         (Decision.UNDECIDED, RenewalState.ON_TRACK, "Fora da janela de renovação"),
         (Decision.RENEW, RenewalState.RENEWING, "Em renovação"),
-        (Decision.NEW_PROCUREMENT, RenewalState.NEW_PROCUREMENT, "Não renovar – nova aquisição"),
+        (Decision.NEW_PROCUREMENT, RenewalState.NEW_PROCUREMENT, "Não renovar – nova contratação"),
     ],
 )
 def test_contract_term_state_in_list_detail_and_export(

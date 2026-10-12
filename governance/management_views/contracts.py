@@ -62,6 +62,7 @@ from governance.models import (
     Contract,
     ContractInstrument,
     ContractPerformanceReview,
+    ContractRenewalDecision,
     ContractStatus,
     FinancialEntry,
     FinancialEntryType,
@@ -90,6 +91,7 @@ from governance.services.contracts import (
     open_renewal_demands,
     recognized_by_review,
     renewal_planners,
+    renewal_planning_request,
     reopen_contract,
     request_renewal_planning,
     scoped_suppliers,
@@ -437,7 +439,11 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             )
             # The demand may exist where this reader cannot see it: asking for it again is moot.
             and not open_renewal_demands(contract).exists()
+            # Asked already for this term: the planners have it, and the next action says when.
+            and renewal_planning_request(contract) is None
             else [],
+            # After a "new procurement" decision the demand is for the replacement, not a renewal.
+            "new_procurement": contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT,
             # The lots awarded to this contract belong to its record, with or without planning access.
             "procurement_lots": ProcurementLot.objects.filter(contract=contract).select_related(
                 "procurement"
@@ -521,9 +527,11 @@ def contract_renewal_request(request: HttpRequest, pk) -> HttpResponse:
     else:
         messages.success(
             request,
-            gettext("Renewal planning requested from: {value0}.").format(
-                value0=", ".join(person_label(user) for user in planners)
-            ),
+            (
+                gettext("New procurement planning requested from: {value0}.")
+                if contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT
+                else gettext("Renewal planning requested from: {value0}.")
+            ).format(value0=", ".join(person_label(user) for user in planners)),
         )
     return redirect("management:contract-detail", pk=contract.pk)
 

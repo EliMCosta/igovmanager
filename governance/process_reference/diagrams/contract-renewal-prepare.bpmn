@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare the business record" processRef="Process_contract-renewal-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-prepare" isExecutable="false">
-    <bpmn:documentation>Review the current term, renewal decision and responsible actors. Starting a renewal requires an active contract whose term has not ended; a decision not to renew blocks a new run.</bpmn:documentation>
+    <bpmn:documentation>Review the current term, renewal decision and responsible actors. A renewal run starts only after a Renew decision, on an active contract whose term has not ended.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_contract_renewal_prepare_prepare" name="Review renewal eligibility">
-      <bpmn:documentation>Review the current term, renewal decision and responsible actors. Starting a renewal requires an active contract whose term has not ended; a decision not to renew blocks a new run.</bpmn:documentation>
+      <bpmn:documentation>Review the current term, renewal decision and responsible actors. A renewal run starts only after a Renew decision, on an active contract whose term has not ended.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

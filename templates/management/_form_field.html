@@ -15,7 +15,7 @@
     {{ field|render_field }} <label class="ui-choice-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {% else %}
     <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% elif presentation.required_when %} <span class="field-required" data-required-mark aria-label="{% translate "mandatory" %}" hidden>*</span>{% endif %}</label>
-    {% if field|is_searchable_select %}
+    {% if field|is_searchable_select and not field.field.disabled %}{# A locked select has nothing to search. #}
     <div data-searchable-search hidden>
       <label class="ui-label" for="{{ field.auto_id }}_search">{% if field.name == 'required_capability' %}{% translate "Search permissions" %}{% else %}{% blocktranslate with label=field.label %}Search {{ label }}{% endblocktranslate %}{% endif %}</label><input type="search" class="ui-input" id="{{ field.auto_id }}_search" data-searchable-query aria-controls="{{ field.auto_id }}" autocomplete="off">
       {% if form.activity_origins and field.name == 'target' %}

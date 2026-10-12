@@ -764,7 +764,7 @@ def test_a_new_procurement_already_planned_asks_for_no_demand(planning_case):
     ending.refresh_from_db()
 
     def asks_for_the_demand():
-        return str(contract_next_action(ending, manager)["action"]) == "Register the renewal demand"
+        return str(contract_next_action(ending, manager)["action"]) == "Register the new procurement demand"
 
     assert asks_for_the_demand()
     # A plan action that lists the contract covers it, as the plan's own renewal listing says.

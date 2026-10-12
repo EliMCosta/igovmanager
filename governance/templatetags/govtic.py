@@ -367,6 +367,13 @@ def localized_number(value) -> str:
 
 
 @register.filter
+def quantity_in(value, unit) -> str:
+    from core.localization import format_quantity
+
+    return format_quantity(value, unit)
+
+
+@register.filter
 def localized_date(value) -> str:
     if value in (None, ""):
         return "—"
