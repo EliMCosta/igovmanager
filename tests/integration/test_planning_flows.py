@@ -570,7 +570,15 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         args=["indicator", tactical_v2.pk],
     ) in without_analysis_html(strategy_page.content.decode())
 
+    # The owner is asked to review the invalidated plan until a revision of it is resubmitted.
+    review_request = Notification.objects.get(
+        dedup_key=f"planning-tactical-invalidated:{tactical_plan.pk}:{strategic_v2.pk}"
+    )
+    assert review_request.recipient == manager and review_request.read_at is None
+    assert review_request.about == f"governance.ictplan:{tactical_plan.pk}"
     submit_plan_revision(tactical_v2, manager, approver)
+    review_request.refresh_from_db()
+    assert review_request.read_at is not None
     _approve_plan(tactical_v2, approver, **_decision("ATA-TACT-2"))
     tactical_plan.refresh_from_db()
     strategic_v2.refresh_from_db()
@@ -600,10 +608,30 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     assert tactical_v3.strategic_plan_revision == strategic_v2
     assert stale.strategic_objective == objective_v2
 
+    # The draft cannot follow the new strategy: the owner is asked to correct the alignment.
+    correction = Notification.objects.get(
+        dedup_key=f"planning-tactical-retarget-failed:{tactical_v3.pk}:{strategic_v3.pk}"
+    )
+    assert correction.recipient == manager and correction.read_at is None
+    assert correction.about == f"governance.ictplanrevision:{tactical_v3.pk}"
+
     tactical_v3.strategic_plan_revision = strategic_v3
     tactical_v3.save()
     with pytest.raises(ValidationError, match="invalid IT strategic objective"):
         submit_plan_revision(tactical_v3, manager, approver)
+    correction.refresh_from_db()
+    assert correction.read_at is None
+
+    # Realigned with the new strategy, the draft goes through and the request is answered.
+    PlanningTacticalObjective.objects.filter(plan_revision=tactical_v3).update(
+        strategic_objective=objective_v3
+    )
+    PlanningAction.objects.filter(plan_revision=tactical_v3).update(
+        strategic_action=strategic_v3.planningactions.get()
+    )
+    submit_plan_revision(tactical_v3, manager, approver)
+    correction.refresh_from_db()
+    assert correction.read_at is not None
 
 
 @pytest.mark.django_db

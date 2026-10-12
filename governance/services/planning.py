@@ -3610,6 +3610,7 @@ def _retarget_dependent_tactical(
                 ),
                 link=_planning_cycle_link(revision.plan.cycle_id, "strategy", revision=revision),
                 severity=NotificationSeverity.WARNING,
+                about=tactical_revision,
             )
             continue
         tactical_revision.strategic_plan_revision = revision
@@ -3671,6 +3672,7 @@ def _retarget_dependent_tactical(
             ),
             link=reverse("management:planning-tactical-detail", args=[tactical_plan.pk]),
             severity=NotificationSeverity.WARNING,
+            about=tactical_plan,
         )
 
 
@@ -3766,8 +3768,9 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     pdca.lock_management_definitions(revision)
     lock_plan_demands(revision)
     _validate_plan_content(revision, lock_objectives=True)
-    # Resubmitting answers a return.
+    # Resubmitting answers a return, and a tactical plan's request to review its alignment.
     settle_requests(request_subject(revision))
+    settle_requests(request_subject(revision.plan))
     current_hash = _plan_content_hash(revision)
     if (
         revision.predecessor_id

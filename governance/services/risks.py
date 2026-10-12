@@ -333,6 +333,8 @@ def record_risk_snapshot(
             finish_task(referral, cancelled=True, actor=actor)
     # A new assessment answers a return of the acceptance (acceptance_return).
     settle_notifications(f"risk-acceptance-returned:{risk.pk}:")
+    # ... and the owner's request to re-assess a risk whose control left the baseline.
+    settle_requests(request_subject(risk), recipient_id=risk.owner_id)
     _sync_acceptance_decision(risk, actor, previous=previous, reopened_by=history if reopened else None)
     return history
 
@@ -825,6 +827,7 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
                 ),
                 link=reverse("management:risk-detail", kwargs={"pk": link.risk_id}),
                 severity=NotificationSeverity.WARNING,
+                about=link.risk,
             )
         AuditEvent.append(
             action="RISK_CONTROL_RECONCILED" if replacement else "RISK_CONTROL_REMOVED_FROM_BASELINE",

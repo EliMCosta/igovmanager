@@ -402,6 +402,30 @@ def test_recompleted_mitigation_action_notifies_the_owner_again(unit, user_facto
     assert len([key for key in keys if not key.endswith(":assigned")]) == 2
 
 
+def test_mitigation_assignment_is_settled_when_the_assignee_completes_the_action(unit, user_factory):
+    from core.models import Notification
+    from work.services import transition_task
+
+    owner, assignee = _manager(user_factory, unit), _manager(user_factory, unit)
+    grant_work_management(owner)
+    grant_work_management(assignee)
+    risk = _treating(unit, owner, due_date=timezone.localdate() + timedelta(days=30))
+    task = risks.add_treatment_task(
+        risk, owner, title="Encrypt", description="", assignee=assignee, due_date=timezone.localdate()
+    )
+    item = risk.treatment_actions.get()
+    assigned = Notification.objects.get(recipient=assignee, about=f"governance.risktreatmentaction:{item.pk}")
+    assert assigned.title == f"Mitigation action assigned: {risk.code}" and assigned.read_at is None
+
+    transition_task(actor=assignee, task=task, action="start")
+    assigned.refresh_from_db()
+    assert assigned.read_at is None
+    transition_task(actor=assignee, task=task, action="done", justification="Disks encrypted.")
+
+    assigned.refresh_from_db()
+    assert assigned.read_at is not None
+
+
 def test_open_risk_waiting_for_planning_or_the_external_decision_says_what_to_obtain(unit, user_factory):
     owner = _manager(user_factory, unit)
     risk = create_risk(unit, owner)

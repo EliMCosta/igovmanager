@@ -983,6 +983,7 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
             title=gettext_lazy("For correction or improvement"),
             message=format_lazy(gettext_lazy("Deadline {value0}."), value0=localized_date(due_date)),
             link=reverse("management:planning-pdca", args=[review.action.plan_revision_id]),
+            about=item,
         )
     return item
 
@@ -1014,7 +1015,7 @@ def _link_improvement_task(actor, action, task):
 
 @transaction.atomic
 def verify_improvement(*, actor, improvement, verification):
-    from core.review import record_transition
+    from core.review import record_transition, request_subject, settle_requests
     from governance.services.planning import ensure_cycle_monitor
 
     item = (
@@ -1034,6 +1035,8 @@ def verify_improvement(*, actor, improvement, verification):
     item.completed_at = timezone.now()
     item.save()
     record_transition(item, actor, "PLANNING_IMPROVEMENT_VERIFIED")
+    # The owner's request to correct or improve (sent when no task could carry it) is answered.
+    settle_requests(request_subject(item))
     return item
 
 

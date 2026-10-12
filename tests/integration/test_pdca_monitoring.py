@@ -189,7 +189,14 @@ def test_create_improvement_rolls_back_orphan_task_when_scope_rejects_it(unit, u
     assert Task.objects.filter(assignee=approver).count() == tasks_before
     assert approver.notifications.count() == notifications_before + 1
     assert not approver.notifications.filter(dedup_key__startswith="work:task:").exists()
-    assert approver.notifications.filter(dedup_key=f"planning-improvement:{improvement.pk}").exists()
+    request = approver.notifications.get(dedup_key=f"planning-improvement:{improvement.pk}")
+    assert request.about == f"governance.planningimprovement:{improvement.pk}" and request.read_at is None
+
+    # Verified done by an independent monitor, the owner's request is answered.
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    pdca.verify_improvement(actor=manager, improvement=improvement, verification="Re-run proved it")
+    request.refresh_from_db()
+    assert request.read_at is not None
 
 
 def test_create_improvement_falls_back_without_task_when_actor_lacks_task_rights(
