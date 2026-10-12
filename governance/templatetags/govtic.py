@@ -331,6 +331,14 @@ def money(value) -> str:
 
 
 @register.filter
+def entry_amount(entry) -> str:
+    """A ledger amount as it moves the balance: a reversal reads as the negative it is."""
+    from core.localization import format_money
+
+    return format_money(-entry.amount if entry.entry_type == "REVERSAL" else entry.amount)
+
+
+@register.filter
 def break_after_slash(value) -> str:
     """Let reference numbers such as process codes wrap only after their "/" separators."""
     return mark_safe(escape(value).replace("/", "/<wbr>")) if value else ""

@@ -154,6 +154,8 @@ def test_approved_review_prefills_a_settlement_with_consistency_warnings(client,
     form = client.get(settle_url, {"review": review.pk}).context["form"]
     assert form.initial["entry_type"] == FinancialEntryType.SETTLEMENT
     assert form.initial["amount"] == Decimal("950.00")
+    # The reference is the number of the settlement document: left for the person who has it.
+    assert not form.initial.get("reference")
     assert client.get(settle_url, {"review": "not-a-uuid"}).status_code == 200
 
     today = timezone.localdate()
@@ -161,7 +163,7 @@ def test_approved_review_prefills_a_settlement_with_consistency_warnings(client,
         settle_url,
         {
             "entry_type": FinancialEntryType.SETTLEMENT,
-            "reference": form.initial["reference"],
+            "reference": "NL-2026-0001",
             "amount": "950.00",
             "occurred_on": today.isoformat(),
             "fiscal_year": "",

@@ -148,11 +148,11 @@
         <tr>
           <td>{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
           <td>{{ entry.get_entry_type_display }}</td>
-          <td>{{ entry.reference }}</td>
+          <td>{{ entry.reference }}{% include "management/_entry_reversal.html" %}</td>
           <td>
             {% if entry.contract %}{{ entry.contract.display_number }} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
           </td>
-          <td class="text-end">{{ entry.amount|money }}</td>
+          <td class="text-end">{{ entry|entry_amount }}</td>
         </tr>
         {% empty %}
         <tr>

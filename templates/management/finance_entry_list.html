@@ -35,7 +35,7 @@
   <td data-label="{% translate "Date" %}">{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
   <td data-label="{% translate "Type" %}">{{ entry.get_entry_type_display }}</td>
   <td data-label="{% translate "Reference" %}">
-    {% if entry.contract or not can_update %}{{ entry.reference }}{% else %}{% module_link "management:finance-entry-edit" %}<a href="{% scope_link %}{% url 'management:finance-entry-edit' entry.pk %}{% endscope_link %}">{{ entry.reference }}</a>{% endmodule_link %}{% endif %}
+    {% if entry.contract or not can_update %}{{ entry.reference }}{% else %}{% module_link "management:finance-entry-edit" %}<a href="{% scope_link %}{% url 'management:finance-entry-edit' entry.pk %}{% endscope_link %}">{{ entry.reference }}</a>{% endmodule_link %}{% endif %}{% include "management/_entry_reversal.html" %}
   </td>
   <td data-label="{% translate "Contract or supplier" %}">
     {% if entry.contract_id in readable_contract_ids %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' entry.contract.pk %}{% endscope_link %}">{{ entry.contract.display_number }}</a>{% endmodule_link %} · {{ entry.contract.supplier.legal_name }}{% elif entry.contract %}{{ entry.contract.display_number }} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
@@ -46,7 +46,7 @@
   </td>
   <td data-label="{% translate "Year" %}">{{ entry.fiscal_year }}</td>
   <td data-label="{% translate "Accrual month" %}">{{ entry.accrual_period|date:"m/Y"|default:"—" }}</td>
-  <td class="text-end">{{ entry.amount|money }}</td>
+  <td class="text-end">{{ entry|entry_amount }}</td>
 </tr>
 {% empty %}
 <tr>

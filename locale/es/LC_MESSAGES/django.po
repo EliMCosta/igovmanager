@@ -56303,3 +56303,40 @@ msgstr[1] "El fin proyectado deja menos de %(days)s días hábiles de holgura an
 
 msgid "The projected end is after the target date."
 msgstr "El fin proyectado es posterior a la fecha objetivo."
+
+msgid "Settlement number"
+msgstr "Número de la obligación reconocida"
+
+#, python-brace-format
+msgid "A recognized obligation of {value0} for {value1} was already recorded without the monitoring. Check that this one does not repeat it."
+msgstr "Ya existe una obligación reconocida de {value0} para {value1}, registrada sin el seguimiento. Compruebe que esta no la repite."
+
+msgid "Accepted amount recognized"
+msgstr "Importe aceptado ya reconocido"
+
+msgid "Uncommitted balance"
+msgstr "Saldo no comprometido"
+
+msgid "Contract value not yet committed"
+msgstr "Valor del contrato aún no comprometido"
+
+msgid "Reverses this entry"
+msgstr "Revierte este movimiento"
+
+#, python-brace-format
+msgid "The change would leave less committed than recognized, or less recognized than paid, by {value0}. Reverse the later entries first."
+msgstr "El cambio dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado, en {value0}. Revierta primero los movimientos posteriores."
+
+#, python-brace-format
+msgid "The reversal would leave less committed than recognized, or less recognized than paid. You can reverse at most {value0} of this entry now. Reverse the later entries first to free the rest."
+msgstr "La reversión dejaría lo comprometido por debajo de lo reconocido, o lo reconocido por debajo de lo pagado. Ahora se puede revertir como máximo {value0} de este movimiento; revierta primero los movimientos posteriores para liberar el resto."
+
+#, python-brace-format
+msgid "{value0} · available for commitment {value1}"
+msgstr "{value0} · disponible para compromiso {value1}"
+
+msgid "Periodic"
+msgstr "Periódico"
+
+msgid "Periodic records (for example monthly) cover each period of the term once; one-off and on-demand deliveries may share dates."
+msgstr "Los registros periódicos (por ejemplo, mensuales) cubren cada período de la vigencia una sola vez; las entregas puntuales y bajo demanda pueden compartir fechas."

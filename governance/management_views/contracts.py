@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from django.contrib import messages
@@ -84,10 +85,12 @@ from governance.services.contracts import (
     filter_contracts,
     financial_warnings,
     notify_assignment,
+    recognized_by_review,
     renewal_planners,
     reopen_contract,
     request_renewal_planning,
     scoped_suppliers,
+    unlinked_settlement_warning,
 )
 from governance.services.dashboard import (
     _with_contract_renewal_state,
@@ -322,7 +325,10 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 "instruments",
                 Prefetch(
                     "financial_entries",
-                    queryset=FinancialEntry.objects.select_related("budget_item__action"),
+                    # Newest first; entries of one day keep the order they were recorded in.
+                    queryset=FinancialEntry.objects.select_related(
+                        "budget_item__action", "reversal_of"
+                    ).order_by("-occurred_on", "-created_at"),
                 ),
                 "obligations",
                 "indicators",
@@ -356,6 +362,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         )
     )
     _attach_contract_review_workflows(request.user, performance_reviews)
+    recognized = recognized_by_review(contract.financial_entries.all())
+    for review in performance_reviews:
+        review.unrecognized = max(review.accepted_amount - recognized.get(review.pk, Decimal("0")), 0)
     # Each instrument restates the global value: show what it changed from the previous one.
     previous = None
     for item in sorted(contract.instruments.all(), key=instrument_value_order):
@@ -606,13 +615,27 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
     today = timezone.localdate()
 
     items = list(contract_budget_items(contract, today.year)[:2])
+    entries = contract.financial_entries.select_related("appropriation")
+    # Only what the monitoring accepted and the ledger has not yet recognized is left to record.
+    pending = review.accepted_amount - recognized_by_review(entries.filter(performance_review=review)).get(
+        review.pk, Decimal("0")
+    )
+    period = review.period_end.replace(day=1)
+    if request.method == "GET" and (warning := unlinked_settlement_warning(contract, period)):
+        messages.warning(request, warning)
+    # Suggest the credit the contract is already committed to; with several, the latest commitment's.
+    commitment = (
+        entries.filter(entry_type=FinancialEntryType.COMMITMENT, appropriation__isnull=False)
+        .order_by("-occurred_on", "-created_at")
+        .first()
+    )
     return {
         "budget_item": items[0].pk if len(items) == 1 else None,
+        "appropriation": commitment.appropriation_id if commitment else None,
         "entry_type": FinancialEntryType.SETTLEMENT,
         "performance_review": review.pk,
-        "accrual_period": review.period_end.replace(day=1),
-        "reference": gettext("Monitoring {value0}").format(value0=review.period_label),
-        "amount": review.accepted_amount,
+        "accrual_period": period,
+        "amount": max(pending, Decimal("0")) or None,
         "occurred_on": today,
         "fiscal_year": today.year,
         "notes": gettext(
@@ -635,6 +658,14 @@ def financial_consistency_warnings(contract) -> list[str]:
 FINANCIAL_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
 
 
+def _financial_saved(contract, entry) -> list[str]:
+    warnings = financial_consistency_warnings(contract)
+    if entry.entry_type == FinancialEntryType.SETTLEMENT and entry.performance_review_id:
+        if warning := unlinked_settlement_warning(contract, entry.accrual_period):
+            warnings.append(warning)
+    return warnings
+
+
 @capabilities_required(*FINANCIAL_WRITE_ROLES)
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
     return _contract_child(
@@ -644,7 +675,7 @@ def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
         gettext("Financial entry"),
         child_pk,
         initial=_settlement_initial(request, pk),
-        after_save=lambda contract, _entry: financial_consistency_warnings(contract),
+        after_save=_financial_saved,
         capabilities=FINANCIAL_WRITE_ROLES,
     )
 

@@ -5,7 +5,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ evaluation.unit.code }} · {% blocktranslate with start=evaluation.period_start|date:"SHORT_DATE_FORMAT" end=evaluation.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
+    <span class="page-header-eyebrow">{{ evaluation.unit.code }} · {{ evaluation.period_start|date:"SHORT_DATE_FORMAT" }} – {{ evaluation.period_end|date:"SHORT_DATE_FORMAT" }}</span>
     <h1>{{ evaluation.supplier.legal_name }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ evaluation.state|status_class }}">{{ evaluation.get_state_display }}</span>

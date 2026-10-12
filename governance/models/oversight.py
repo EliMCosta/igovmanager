@@ -45,7 +45,7 @@ class AcceptanceRecommendation(models.TextChoices):
 
 
 class MonitoringKind(models.TextChoices):
-    PERIODIC = "PERIODIC", gettext_lazy("Periodic (e.g. monthly)")
+    PERIODIC = "PERIODIC", gettext_lazy("Periodic")
     ONE_OFF = "ONE_OFF", gettext_lazy("One-off delivery")
     ON_DEMAND = "ON_DEMAND", gettext_lazy("On demand")
 

@@ -61,6 +61,7 @@ from governance.models import (
     EvaluationState,
     ExerciseOutcome,
     FinancialEntry,
+    FinancialEntryType,
     GovernanceBody,
     GovernanceDecision,
     GovernanceRisk,
@@ -1664,6 +1665,9 @@ class FinancialEntryForm(StyledModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields["fiscal_year"].required = False
+        if self.initial.get("entry_type") == FinancialEntryType.SETTLEMENT:
+            # A prefilled settlement leaves the reference to the document that recognizes it.
+            self.fields["reference"].widget.attrs["placeholder"] = gettext("Settlement number")
         self.fields["reversal_of"].queryset = FinancialEntry.objects.filter(
             contract_id=self.instance.contract_id,
             entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],
@@ -1711,6 +1715,15 @@ class FinancialEntryForm(StyledModelForm):
                 contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
             ).order_by("-period_end")
 
+    def _commitment_chosen(self) -> bool:
+        """The credit left is for commitments: payments and reversals do not draw on it."""
+        chosen = (
+            self.data.get(self.add_prefix("entry_type"))
+            if self.is_bound
+            else self.initial.get("entry_type") or self.instance.entry_type
+        )
+        return chosen in (None, "", FinancialEntryType.COMMITMENT)
+
     def _limit_budget_items(self, items) -> None:
         from governance.services.contracts import committed_by_item
 
@@ -1722,11 +1735,11 @@ class FinancialEntryForm(StyledModelForm):
         def label(item):
             if not committed:
                 committed.update(committed_by_item(field.queryset))
-            return gettext("{value0} · {value1} · {value2} · available {value3}").format(
-                value0=item.action.code if item.action_id else "—",
-                value1=item.category,
-                value2=item.fiscal_year,
-                value3=format_money(item.planned_amount - committed[item.pk]),
+            text = f"{item.action.code if item.action_id else '—'} · {item.category} · {item.fiscal_year}"
+            if not self._commitment_chosen():
+                return text
+            return gettext("{value0} · available for commitment {value1}").format(
+                value0=text, value1=format_money(item.planned_amount - committed[item.pk])
             )
 
         field.label_from_instance = label
@@ -1748,7 +1761,9 @@ class FinancialEntryForm(StyledModelForm):
                 available.update(
                     (row["appropriation"].pk, row["available"]) for row in appropriation_rows(field.queryset)
                 )
-            return gettext("{value0} · available {value1}").format(
+            if not self._commitment_chosen():
+                return str(appropriation)
+            return gettext("{value0} · available for commitment {value1}").format(
                 value0=appropriation, value1=format_money(available[appropriation.pk])
             )
 
@@ -1849,7 +1864,8 @@ class ContractPerformanceReviewForm(StyledModelForm):
             "Select measurements ending within the period that were not used in another submitted or approved monitoring record."
         ),
         "kind": gettext_lazy(
-            "Periodic records cover each period of the term once; one-off and on-demand deliveries may share dates."
+            "Periodic records (for example monthly) cover each period of the term once; "
+            "one-off and on-demand deliveries may share dates."
         ),
         "deduction_override_reason": gettext_lazy(
             "Required when a measurement's deduction differs from the amount its indicator's band computes."

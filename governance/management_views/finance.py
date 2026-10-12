@@ -181,7 +181,8 @@ def appropriation_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
             entries=finance.entries_for(request.user)
             .filter(appropriation=appropriation)
-            .select_related("contract__supplier", "supplier")[:50],
+            .select_related("contract__supplier", "supplier", "reversal_of")
+            .order_by("-occurred_on", "-created_at")[:50],
             forecasts=appropriation.forecasts.select_related("supplier"),
             can_edit=_can(request.user, "update", appropriation.unit_id),
         ),
@@ -360,8 +361,10 @@ def entry_list(request: HttpRequest) -> HttpResponse:
         query=query,
         scope=scope,
         item=item,
-    ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action")
-    page = _page(request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "reference")))
+    ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action", "reversal_of")
+    page = _page(
+        request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "-created_at", "pk"))
+    )
     current = timezone.localdate().year
     scopes = [("contract", gettext("Contracts")), ("direct", gettext("Without a contract"))]
     filters = list_filter_context(

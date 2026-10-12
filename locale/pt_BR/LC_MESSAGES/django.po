@@ -55997,3 +55997,40 @@ msgstr[1] "O término projetado deixa menos de %(days)s dias úteis de folga ant
 
 msgid "The projected end is after the target date."
 msgstr "O término projetado é posterior à data-alvo."
+
+msgid "Settlement number"
+msgstr "Número da liquidação"
+
+#, python-brace-format
+msgid "A recognized obligation of {value0} for {value1} was already recorded without the monitoring. Check that this one does not repeat it."
+msgstr "Já existe uma obrigação reconhecida de {value0} para {value1}, registrada sem o acompanhamento. Confira se esta não a repete."
+
+msgid "Accepted amount recognized"
+msgstr "Valor aceito já reconhecido"
+
+msgid "Uncommitted balance"
+msgstr "Saldo não empenhado"
+
+msgid "Contract value not yet committed"
+msgstr "Valor do contrato ainda não empenhado"
+
+msgid "Reverses this entry"
+msgstr "Estorna este lançamento"
+
+#, python-brace-format
+msgid "The change would leave less committed than recognized, or less recognized than paid, by {value0}. Reverse the later entries first."
+msgstr "A alteração deixaria o empenhado abaixo do reconhecido, ou o reconhecido abaixo do pago, em {value0}. Estorne primeiro os lançamentos posteriores."
+
+#, python-brace-format
+msgid "The reversal would leave less committed than recognized, or less recognized than paid. You can reverse at most {value0} of this entry now. Reverse the later entries first to free the rest."
+msgstr "O estorno deixaria o empenhado abaixo do reconhecido, ou o reconhecido abaixo do pago. Agora é possível estornar no máximo {value0} deste lançamento; estorne primeiro os lançamentos posteriores para liberar o restante."
+
+#, python-brace-format
+msgid "{value0} · available for commitment {value1}"
+msgstr "{value0} · disponível para empenho {value1}"
+
+msgid "Periodic"
+msgstr "Periódico"
+
+msgid "Periodic records (for example monthly) cover each period of the term once; one-off and on-demand deliveries may share dates."
+msgstr "Os registros periódicos (por exemplo, mensais) cobrem cada período da vigência uma única vez; entregas pontuais e sob demanda podem compartilhar datas."

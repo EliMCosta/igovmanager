@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -998,3 +999,141 @@ def test_payment_above_recognized_states_the_available_balance(unit):
     financial_entry(contract, "SETTLEMENT", "60", "NL-1", accrual_period=TODAY.replace(day=1))
     with pytest.raises(ValidationError, match="Recognized and not yet paid"):
         financial_entry(contract, "PAYMENT", "80", "OB-1")
+
+
+# --- journeys r2: reversals, liquidation from monitoring, labels (FIN-03/04/07/14/16) ----------------
+
+
+def _approved_review(contract, owner, start=date(YEAR, 3, 1), gross="1000"):
+    review = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(start),
+        prepared_by=owner,
+        summary="Delivery",
+        gross_amount=Decimal(gross),
+        recommendation="ACCEPT_WITH_DEDUCTION",
+    )
+    m.ContractPerformanceReview.objects.filter(pk=review.pk).update(state="APPROVED", approved_by=owner)
+    review.refresh_from_db()
+    return review
+
+
+def test_reversal_refusal_states_the_most_that_can_be_reversed(unit):
+    from core.localization import format_money
+
+    contract = _contract(unit, number="FIN-REV")
+    financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    settlement = financial_entry(contract, "SETTLEMENT", "80", "NL-1", accrual_period=TODAY.replace(day=1))
+    financial_entry(contract, "PAYMENT", "60", "OB-1")
+    with pytest.raises(ValidationError) as refused:
+        financial_entry(contract, "REVERSAL", "40", "EST-1", reversal_of=settlement)
+    text = " ".join(refused.value.messages)
+    assert "at most" in text and format_money(Decimal("20")) in text
+    financial_entry(contract, "REVERSAL", "20", "EST-2", reversal_of=settlement)
+
+
+def test_ledger_lists_show_a_reversal_as_negative_with_its_original(unit, user_factory, client):
+    from core.localization import format_money
+
+    appropriation = _appropriation(unit)
+    contract = _contract(unit, number="FIN-LIST")
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1", appropriation=appropriation)
+    financial_entry(contract, "REVERSAL", "30", "EST-1", reversal_of=commitment)
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    for name, args in (
+        ("management:contract-detail", [contract.pk]),
+        ("management:finance-entry-list", []),
+        ("management:finance-appropriation-detail", [appropriation.pk]),
+    ):
+        html = client.get(reverse(name, args=args)).content.decode()
+        assert "↶ NE-1" in html[html.index("EST-1") :][:700], name
+        assert format_money(Decimal("-30")) in html and format_money(Decimal("100")) in html, name
+        # Newest first on the same day: the reversal precedes the commitment it undoes.
+        assert html.index("EST-1") < re.search(r">\s*NE-1\b", html).start(), name
+
+
+def test_settlement_from_monitoring_prefills_the_balance_and_the_commitment_credit(
+    unit, user_factory, client
+):
+    appropriation = _appropriation(unit, amount="10000")
+    contract = _contract(unit, number="FIN-LIQ")
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    review = _approved_review(contract, owner)
+    financial_entry(contract, "COMMITMENT", "5000", "NE-1", appropriation=appropriation)
+    financial_entry(
+        contract,
+        "SETTLEMENT",
+        "400",
+        "NL-1",
+        performance_review=review,
+        appropriation=appropriation,
+        accrual_period=date(YEAR, 3, 1),
+    )
+    client.force_login(owner)
+    form = client.get(
+        reverse("management:financial-create", args=[contract.pk]), {"review": review.pk}
+    ).context["form"]
+    assert form.initial["amount"] == Decimal("600")
+    assert form.initial["appropriation"] == appropriation.pk
+    # The reference is the number of the settlement document, not a description of the monitoring.
+    assert not form.initial.get("reference")
+    assert form.fields["reference"].widget.attrs["placeholder"] == "Settlement number"
+    detail = reverse("management:contract-detail", args=[contract.pk])
+    assert f"?review={review.pk}" in client.get(detail).content.decode()
+    financial_entry(
+        contract, "SETTLEMENT", "600", "NL-2", performance_review=review, appropriation=appropriation
+    )
+    assert f"?review={review.pk}" not in client.get(detail).content.decode()
+
+
+def test_settlement_warns_when_the_month_was_already_recognized_without_the_monitoring(
+    unit, user_factory, client
+):
+    from django.contrib.messages import get_messages
+
+    def warned(response):
+        return "without the monitoring" in " ".join(str(m) for m in get_messages(response.wsgi_request))
+
+    contract = _contract(unit, number="FIN-DUP")
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    review = _approved_review(contract, owner)
+    financial_entry(contract, "COMMITMENT", "5000", "NE-1")
+    financial_entry(contract, "SETTLEMENT", "400", "NL-MANUAL", accrual_period=date(YEAR, 3, 1))
+    client.force_login(owner)
+    url = reverse("management:financial-create", args=[contract.pk])
+    # A monitoring with no other recognition for its month warns about nothing.
+    other = _approved_review(contract, owner, start=date(YEAR, 4, 1))
+    assert not warned(client.get(url, {"review": other.pk}))
+    assert warned(client.get(url, {"review": review.pk}))
+    response = client.post(
+        url,
+        {
+            "entry_type": "SETTLEMENT",
+            "reference": "NL-2",
+            "amount": "100",
+            "occurred_on": TODAY.isoformat(),
+            "performance_review": str(review.pk),
+            "accrual_period": f"{YEAR}-03",
+        },
+    )
+    assert response.status_code == 302 and warned(response)
+
+
+def test_labels_say_what_the_balances_and_the_monitoring_type_mean(unit, user_factory, client):
+    from governance.forms import FinancialEntryForm
+
+    appropriation = _appropriation(unit)
+    contract = _contract(unit, number="FIN-LABEL")
+    entry = m.FinancialEntry(contract=contract)
+    label = FinancialEntryForm(instance=entry).fields["appropriation"].label_from_instance(appropriation)
+    assert "available for commitment" in label
+    # A payment or a reversal does not draw on the credit left for commitments: no figure to misread.
+    for kind in ("PAYMENT", "REVERSAL", "SETTLEMENT"):
+        form = FinancialEntryForm(initial={"entry_type": kind}, instance=entry)
+        assert form.fields["appropriation"].label_from_instance(appropriation) == str(appropriation)
+    posted = FinancialEntryForm({"entry_type": "PAYMENT"}, instance=entry)
+    assert "available" not in posted.fields["appropriation"].label_from_instance(appropriation)
+    assert str(m.MonitoringKind.PERIODIC.label) == "Periodic"
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert "Uncommitted balance" in html and "Balance available" not in html

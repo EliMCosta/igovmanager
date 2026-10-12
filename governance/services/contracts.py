@@ -9,6 +9,7 @@ from django.db.models import Q, Sum
 from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext, ngettext_lazy, pgettext, pgettext_lazy
 
@@ -410,6 +411,42 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
             )
         )
     return warnings
+
+
+def recognized_by_review(entries) -> dict:
+    """Net recognized obligation per monitoring record in ``entries`` (reversals subtract)."""
+    entries = list(entries)
+    types = {entry.pk: entry.entry_type for entry in entries}
+    totals: dict = {}
+    for entry in entries:
+        if entry.performance_review_id is None:
+            continue
+        if entry.entry_type == FinancialEntryType.SETTLEMENT:
+            sign = 1
+        elif entry.entry_type == FinancialEntryType.REVERSAL and (
+            types.get(entry.reversal_of_id) == FinancialEntryType.SETTLEMENT
+        ):
+            sign = -1
+        else:
+            continue
+        totals[entry.performance_review_id] = totals.get(entry.performance_review_id, Decimal("0")) + sign * (
+            entry.amount
+        )
+    return totals
+
+
+def unlinked_settlement_warning(contract, period) -> str | None:
+    """Obligations of the month recorded without a monitoring: the one linked to it may repeat them."""
+    recorded = net_financial_amount(
+        contract.financial_entries.filter(accrual_period=period, performance_review__isnull=True),
+        FinancialEntryType.SETTLEMENT,
+    )
+    if recorded <= 0:
+        return None
+    return gettext(
+        "A recognized obligation of {value0} for {value1} was already recorded without the monitoring. "
+        "Check that this one does not repeat it."
+    ).format(value0=format_money(recorded), value1=date_format(period, "YEAR_MONTH_FORMAT"))
 
 
 CONTRACT_STEPS = (

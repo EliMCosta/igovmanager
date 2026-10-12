@@ -847,14 +847,17 @@ class FinancialEntry(TimeStampedUUIDModel):
         for scope, counts in scopes:
             kept = current.amount if counts and current.entry_type == self.entry_type else Decimal("0")
             added = current.amount if counts and current.entry_type == following else Decimal("0")
-            if (
-                net_financial_amount(scope, self.entry_type) + kept
-                < net_financial_amount(scope, following) + added
-            ):
+            shortfall = (
+                net_financial_amount(scope, following)
+                + added
+                - net_financial_amount(scope, self.entry_type)
+                - kept
+            )
+            if shortfall > 0:
                 return gettext(
-                    "The change would leave less committed than recognized, or less recognized than paid. "
-                    "Reverse the later entries first."
-                )
+                    "The change would leave less committed than recognized, or less recognized than paid, "
+                    "by {value0}. Reverse the later entries first."
+                ).format(value0=format_money(shortfall))
         return None
 
     def _restored_error(self):
@@ -904,14 +907,15 @@ class FinancialEntry(TimeStampedUUIDModel):
             scopes.append(
                 payee.filter(budget_item__in=budget_item_lineage(current_budget_item(self.budget_item)))
             )
-        if any(
-            net_financial_amount(scope, self.entry_type) > net_financial_amount(scope, preceding)
+        excess = max(
+            net_financial_amount(scope, self.entry_type) - net_financial_amount(scope, preceding)
             for scope in scopes
-        ):
+        )
+        if excess > 0:
             return gettext(
-                "The change would leave less committed than recognized, or less recognized than paid. "
-                "Reverse the later entries first."
-            )
+                "The change would leave less committed than recognized, or less recognized than paid, "
+                "by {value0}. Reverse the later entries first."
+            ).format(value0=format_money(excess))
         return None
 
     def clean(self) -> None:
@@ -990,17 +994,20 @@ class FinancialEntry(TimeStampedUUIDModel):
                     if self.budget_item_id
                     else [others]
                 )
-                if any(
-                    net_financial_amount(scope, original.entry_type) - self.amount
-                    < net_financial_amount(scope, following)
+                # What the entry can still give up before the entries that rely on it are short.
+                headroom = min(
+                    net_financial_amount(scope, original.entry_type) - net_financial_amount(scope, following)
                     for scope in scopes
-                ):
+                )
+                if self.amount > headroom:
+                    limit = max(min(headroom, original.amount - reversed_amount), Decimal("0"))
                     raise ValidationError(
                         {
                             "amount": gettext(
                                 "The reversal would leave less committed than recognized, "
-                                "or less recognized than paid. Reverse the later entries first."
-                            )
+                                "or less recognized than paid. You can reverse at most {value0} of this "
+                                "entry now. Reverse the later entries first to free the rest."
+                            ).format(value0=format_money(limit))
                         }
                     )
         elif self.reversal_of_id:

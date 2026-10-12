@@ -3119,6 +3119,19 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   box-shadow: var(--gov-shadow);
 }
 
+/* In a table row (above the card layout) the form opens on its own line of the actions column and sits
+   at its right edge, so it widens the column instead of running past the table's scroll region. */
+@media (min-width: 768px) {
+  .operational-table:not(.operational-table--wide) td .workflow-action[open] {
+    flex-basis: 100%;
+  }
+
+  .operational-table:not(.operational-table--wide) td .workflow-action[open] > .workflow-popover {
+    width: min(18rem, 100%);
+    margin-inline-start: auto;
+  }
+}
+
 .workflow-popover .ui-label,
 .workflow-dialog-form .ui-label {
   display: grid;
