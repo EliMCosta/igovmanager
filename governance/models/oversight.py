@@ -10,10 +10,11 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
-from core.localization import format_date
+from core.localization import format_date, localized_date
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
     GovernanceSettings,
@@ -175,6 +176,11 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
     @property
     def period_label(self) -> str:
         return f"{format_date(self.period_start)}–{format_date(self.period_end)}"
+
+    @property
+    def period_text(self):
+        """The period as lazy text: stored recipes keep the dates and render them in the reader's language."""
+        return format_lazy("{}–{}", localized_date(self.period_start), localized_date(self.period_end))
 
     def clean(self) -> None:
         if self.period_start and self.period_end and self.period_end < self.period_start:

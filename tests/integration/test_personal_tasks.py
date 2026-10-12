@@ -404,3 +404,80 @@ def test_compliance_tasks_are_visible_only_to_the_assigned_user(client, unit, us
     client.force_login(unrelated)
     unrelated_response = client.get(reverse("management:task-list"), {"domain": "conformidade"})
     assert unrelated_response.context["page"].paginator.count == 0
+
+
+@pytest.mark.django_db
+def test_monitoring_task_title_keeps_its_dates_to_render_in_each_readers_language(unit, user_factory):
+    from datetime import date
+
+    from django.utils import translation
+
+    from core.localization import freeze_text, render_text
+    from governance.models import Contract, ContractPerformanceReview, Supplier
+    from governance.services.responsibilities import _workflow_task_candidates
+
+    owner = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    contract = Contract.objects.create(
+        number="7",
+        year=2026,
+        object="Service",
+        supplier=Supplier.objects.create(legal_name="Acme"),
+        unit=unit,
+    )
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        period_start=date(2026, 9, 1),
+        period_end=date(2026, 9, 30),
+        prepared_by=owner,
+        summary="Delivery",
+        gross_amount=Decimal("100"),
+    )
+    # The worker that materializes the task may run in any language.
+    with translation.override("en"):
+        candidates = _workflow_task_candidates(owner, selected_unit=None, unit_ids=None)
+        recipe = freeze_text(
+            next(item["title"] for item in candidates if item["_source_object_id"] == str(review.pk))
+        )
+    assert isinstance(recipe, dict)
+    with translation.override("pt-br"):
+        assert "01/09/2026–30/09/2026" in render_text(recipe, "")
+    with translation.override("en"):
+        assert "09/01/2026–09/30/2026" in render_text(recipe, "")
+
+
+@pytest.mark.django_db
+def test_reconcile_replaces_a_stored_monitoring_title_that_froze_the_dates_as_text(unit, user_factory):
+    from datetime import date
+
+    from django.utils import translation
+
+    from governance.models import Contract, ContractPerformanceReview, Supplier
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    owner = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    contract = Contract.objects.create(
+        number="8",
+        year=2026,
+        object="Service",
+        supplier=Supplier.objects.create(legal_name="Acme"),
+        unit=unit,
+    )
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        period_start=date(2026, 9, 1),
+        period_end=date(2026, 9, 30),
+        prepared_by=owner,
+        summary="Delivery",
+        gross_amount=Decimal("100"),
+    )
+    task = Task.objects.get(source_key__contains=str(review.pk))
+    # What earlier versions stored: the period already formatted by the worker in a US locale.
+    stale = task.source_snapshot["title_i18n"]
+    stale["kwargs"]["value1"] = "09/01/2026–09/30/2026"
+    task.source_snapshot["title_i18n"] = stale
+    Task.objects.filter(pk=task.pk).update(source_snapshot=task.source_snapshot)
+    reconcile_responsibilities({owner.pk})
+    task.refresh_from_db()
+    with translation.override("pt-br"):
+        assert "01/09/2026–30/09/2026" in task.display_title

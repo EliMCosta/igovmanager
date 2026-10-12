@@ -56359,3 +56359,18 @@ msgstr "Fecha a la que se refieren el precio y las cantidades."
 
 msgid "Item saved."
 msgstr "Elemento guardado."
+
+#, python-brace-format
+msgid "The file repeats the columns: {columns}."
+msgstr "El archivo repite las columnas: {columns}."
+
+#, python-brace-format
+msgid "The file lacks the columns: {columns}."
+msgstr "Faltan en el archivo las columnas: {columns}."
+
+#, python-brace-format
+msgid "The file could not be read ({detail}). Check the encoding and the delimiter of the import profile."
+msgstr "No se pudo leer el archivo ({detail}). Compruebe la codificación y el delimitador del perfil de importación."
+
+msgid "Classification levels absent from the file, left empty"
+msgstr "Niveles de clasificación ausentes del archivo, dejados vacíos"

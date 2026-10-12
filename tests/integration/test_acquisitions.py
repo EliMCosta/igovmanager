@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
+from django.utils import translation
 from django.utils.translation import gettext
 
 from core.models import AccessRole, Capability, RoleAssignment
@@ -576,3 +577,47 @@ def test_acquisition_lists_require_login(client, route):
     response = client.get(reverse("management:" + route))
     assert response.status_code == 302
     assert "/login/" in response.url
+
+
+def test_generic_profile_accepts_level_columns_the_file_leaves_out(actor, catalog):
+    # The file only carries level 1; levels 2-10 are absent, which is the same as empty.
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    assert len(profile.mapping["levels"]) == 10
+    version = service.upload(actor, catalog, csv_file([row()]), profile)
+    service.import_version(version.pk)
+    version.refresh_from_db()
+    assert version.state == "READY"
+    assert [level["label"] for level in version.report["skipped_levels"]][:2] == ["Level 2", "Level 3"]
+
+
+def test_import_failure_names_the_missing_columns_and_stays_translatable(client, actor, catalog):
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    profile.mapping["levels"] = profile.mapping["levels"][:1]
+    profile.mapping["description"] = "details"
+    profile.mapping["status"] = "state"
+    version = service.upload(actor, catalog, csv_file([row()]), profile)
+    service.import_version(version.pk)
+    version.refresh_from_db()
+    assert version.state == "INVALID"
+    assert "details" in version.report["fatal"] and "state" in version.report["fatal"]
+    assert "[" not in version.report["fatal"]
+    client.force_login(actor)
+    url = reverse("management:acquisition-version", args=[version.pk])
+    page = client.get(url).content.decode()
+    assert "The file lacks the columns: details, state." in page
+    assert "Correct the source file and upload a new version." in page
+    # The stored recipe renders in the reader's language, not the language of the worker.
+    with translation.override("pt-br"):
+        assert "details, state" in version.fatal_messages[0]
+        assert "The file lacks" not in version.fatal_messages[0]
+
+
+def test_row_errors_read_without_the_internal_field_name(client, actor, catalog):
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    profile.mapping["levels"] = profile.mapping["levels"][:1]
+    bad = csv_file([row() + ["extra"]])
+    version = service.upload(actor, catalog, bad, profile)
+    service.import_version(version.pk)
+    client.force_login(actor)
+    page = client.get(reverse("management:acquisition-version", args=[version.pk])).content.decode()
+    assert "Row has an incorrect number of columns." in page and "row:" not in page

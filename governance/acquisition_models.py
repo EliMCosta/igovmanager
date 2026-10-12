@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from core.models import TimeStampedUUIDModel
@@ -104,6 +105,21 @@ class AcquisitionCatalogVersion(TimeStampedUUIDModel):
             models.UniqueConstraint(
                 fields=["catalog", "source_hash", "profile_hash"], name="acq_version_hash_unique"
             )
+        ]
+
+    @property
+    def fatal_messages(self) -> list[str]:
+        """Why the import stopped, in the reader's language (recipes render in it; plain text is translated)."""
+        from core.localization import render_text
+
+        nodes = self.report.get("fatal_i18n") or ([self.report["fatal"]] if self.report.get("fatal") else [])
+        return [render_text(node, gettext(node) if isinstance(node, str) else "") for node in nodes]
+
+    @property
+    def report_errors(self) -> list[dict]:
+        """Row errors with their message in the reader's language."""
+        return [
+            {**error, "message": gettext(error.get("message", ""))} for error in self.report.get("errors", [])
         ]
 
     def save(self, *args, **kwargs):

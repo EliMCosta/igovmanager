@@ -3,7 +3,7 @@
     "governance/jobs.py#acquisition_compatibility": "6bd6c7d4d88beabe90d41f18f85eb2e66a0bb17734de40ae9158b5d0efa7cfc6",
     "governance/jobs.py#acquisition_import": "55df7219c3600646f2c66725e6e7f735d24a917daf214d7f25150efb2d191f5b",
     "governance/jobs.py#acquisition_item_compatibility": "8175fe4a32518313673d8ce5fb150cd58f741f5e126df99fab61dcd1612f733f",
-    "governance/services/acquisitions.py": "21de2d4bfe826ba3cf88ca7d1936d68d2a7ac81aadaa6a47eac3bed4c073ac8a",
+    "governance/services/acquisitions.py": "c68a5b224f280dcb8af8e5b20e855aa2a933419dbce88ec46f01892deef694ec",
     "governance/services/acquisitions.py#preview": "f02c6dc7eb99cd29f5a04508b6662fc8f41f517f8cae1ff252ef452af96331a7",
     "governance/services/acquisitions.py#publish": "5121e1847cd3aab3732cd01ddd8aaceb4988f04479cc49609f1bfcd9e8fec3dc",
     "governance/services/acquisitions.py#resolve": "e37662640df5e7ce2c69d9b2246b12e1ed1c9dee3ba754bbd4f0136541c864c4",

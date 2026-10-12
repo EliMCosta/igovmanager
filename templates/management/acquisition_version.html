@@ -22,13 +22,16 @@
 {% for job in failed_jobs %}
 <p role="alert">{% translate 'Processing was interrupted.' %} {{ job.get_status_display }} · {% translate 'Attempts' %}: {{ job.attempts }} / {{ job.max_attempts }}. {% translate 'An authorized queue operator can inspect and retry this job.' %}</p>
 {% endfor %}
-{% if version.report.fatal %}
-<p role="alert">{{ version.report.fatal }}</p>
+{% for message in version.fatal_messages %}
+<p role="alert">{{ message }}</p>
+{% endfor %}{% if version.report.skipped_levels %}
+<p>{% translate 'Classification levels absent from the file, left empty' %}: {% for level in version.report.skipped_levels %}{{ level.label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
 {% endif %}{% if version.report.error_count %}
 <p role="alert">{% translate 'Import errors' %}: {{ version.report.error_count }}</p>
 <ul>
-  {% for error in version.report.errors %}<li>{% translate 'Line' %} {{ error.line }} · {{ error.field }}: {{ error.message }}</li>{% endfor %}
+  {% for error in version.report_errors %}<li>{% translate 'Line' %} {{ error.line }}{% if error.field != 'row' %} · {{ error.field }}{% endif %}: {{ error.message }}</li>{% endfor %}
 </ul>
+{% endif %}{% if version.fatal_messages or version.report.error_count %}
 <p>{% translate 'Correct the source file and upload a new version.' %}</p>
 {% endif %}
 <details class="mt-4">

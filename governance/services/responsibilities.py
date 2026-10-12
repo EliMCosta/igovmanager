@@ -748,7 +748,7 @@ def _workflow_task_candidates(
             title=format_lazy(
                 gettext_lazy("Monitoring record · {value0} · {value1}"),
                 value0=f"{item.contract.display_number}",
-                value1=item.period_label,
+                value1=item.period_text,
             ),
             unit=item.contract.unit,
             state=state,

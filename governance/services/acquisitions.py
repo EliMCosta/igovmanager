@@ -19,8 +19,11 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
+from core.localization import freeze_text
 from core.models import BackgroundJob, CapabilityCode
 from core.module_access import current_availability
 from core.permissions import has_action_capability, scope_queryset
@@ -235,6 +238,40 @@ def upload(actor, catalog, uploaded, profile):
     return version
 
 
+def _fatal_messages(exc):
+    """The messages of a validation error, lazy ones kept lazy so they can be stored as recipes."""
+    errors = getattr(exc, "error_list", None) or [ValidationError(text) for text in exc.messages]
+    return [error.message % error.params if error.params else error.message for error in errors]
+
+
+def _profile_for_columns(profile, headers, report):
+    """The profile without the classification levels the file leaves out altogether (they are empty)."""
+    present = set(headers)
+    levels = [level for level in profile["levels"] if level["code"] in present or level["name"] in present]
+    # Without any level column the first level is kept, so the missing columns are named.
+    levels = levels or profile["levels"][:1]
+    skipped = [level for level in profile["levels"] if level not in levels]
+    if skipped:
+        report["skipped_levels"] = [{"label": level["label"]} for level in skipped]
+    return {**profile, "levels": levels}
+
+
+def _require_columns(profile, headers):
+    repeated = sorted({name for name in headers if headers.count(name) > 1})
+    missing = sorted(_columns(profile) - set(headers))
+    problems = []
+    if repeated:
+        problems.append(
+            format_lazy(gettext_lazy("The file repeats the columns: {columns}."), columns=", ".join(repeated))
+        )
+    if missing:
+        problems.append(
+            format_lazy(gettext_lazy("The file lacks the columns: {columns}."), columns=", ".join(missing))
+        )
+    if problems:
+        raise ValidationError(problems)
+
+
 def _columns(profile):
     return set(
         [
@@ -333,8 +370,8 @@ def import_version(version_id):
             ) as stream:
                 reader = csv.DictReader(stream, delimiter=profile.get("delimiter", ";"), strict=True)
                 headers = reader.fieldnames or []
-                if len(set(headers)) != len(headers) or not _columns(profile).issubset(headers):
-                    raise ValidationError(_("Missing or duplicate mapped columns."))
+                profile = _profile_for_columns(profile, headers, report)
+                _require_columns(profile, headers)
                 batch, pending_nodes, batch_codes = [], [], set()
                 checkpoint = version.processed_rows
                 for number, row in enumerate(reader, 1):
@@ -372,8 +409,25 @@ def import_version(version_id):
         return {"state": current.state, "rows": number}
     except (UnicodeError, csv.Error, ValidationError) as exc:
         # Validation failures are terminal; I/O/database failures are retried by the worker.
+        if isinstance(exc, ValidationError):
+            messages = _fatal_messages(exc)
+        else:
+            messages = [
+                format_lazy(
+                    gettext_lazy(
+                        "The file could not be read ({detail}). Check the encoding and the delimiter of the import profile."
+                    ),
+                    detail=str(exc),
+                )
+            ]
+        # The text serves old readers; the recipes render in the language of whoever opens the page.
         AcquisitionCatalogVersion.objects.filter(pk=version.pk).update(
-            state="INVALID", report={**report, "fatal": str(exc)}
+            state="INVALID",
+            report={
+                **report,
+                "fatal": " ".join(str(message) for message in messages),
+                "fatal_i18n": [freeze_text(message) for message in messages],
+            },
         )
         return {"state": "INVALID"}
 
