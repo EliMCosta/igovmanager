@@ -1538,22 +1538,38 @@ def test_a_declined_referral_tells_the_cycle_who_declined_and_why(
 def test_the_cycle_history_has_one_line_per_step_and_the_decline_reason(
     actors, process, user_factory, unit, client
 ):
+    import uuid
+    from contextlib import contextmanager
+
+    from core.audit import audit_request_id
     from core.models import AuditEvent
+
+    @contextmanager
+    def web_request():
+        token = audit_request_id.set(uuid.uuid4())
+        try:
+            yield
+        finally:
+            audit_request_id.reset(token)
 
     author, _reviewer = actors
     maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
-    cycle = _designing(actors, process)
-    row = bpm.refer(author, cycle, kind="project", reason="Build a triage queue", assignee=maker)
-    bpm.decline_referral(maker, row, "No capacity this quarter")
-    # An edit made on its own is not a step: it keeps its line.
-    cycle.refresh_from_db()
-    cycle.due_date += timedelta(days=1)
-    cycle.save()
+    with web_request():
+        cycle = _designing(actors, process)
+    with web_request():
+        row = bpm.refer(author, cycle, kind="project", reason="Build a triage queue", assignee=maker)
+    # An edit made on its own is not a step: it keeps its line, even right before a step's rows.
+    with web_request():
+        cycle.refresh_from_db()
+        cycle.due_date += timedelta(days=1)
+        cycle.save()
+    with web_request():
+        bpm.decline_referral(maker, row, "No capacity this quarter")
     client.force_login(author)
     history = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).context["history"]
     actions = [event.action for event in history]
-    # Newest first: the lone edit, then the steps, each saved twice (UPDATE row and named event).
-    assert actions[:3] == ["UPDATE", "WORKFLOW_BPM_REFERRAL_DECLINED", "WORKFLOW_BPM_REFERRED"]
+    # Newest first: each step saved twice (UPDATE row and named event) shows once; the lone edit stays.
+    assert actions[:3] == ["WORKFLOW_BPM_REFERRAL_DECLINED", "UPDATE", "WORKFLOW_BPM_REFERRED"]
     assert actions.count("WORKFLOW_BPM_REFERRED") == 1 and actions.count("UPDATE") == 1
     assert "CREATE" not in actions and actions[-1] == "WORKFLOW_BPM_STARTED"
     assert AuditEvent.objects.filter(object_id=str(cycle.pk), action="UPDATE").count() > 5

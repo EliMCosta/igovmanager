@@ -147,7 +147,8 @@ def cycle_history(cycle, limit=20):
         if event.action in {"CREATE", "UPDATE"} and named == (event.request_id,):
             continue
         if not event.action.startswith("M2M_"):
-            named = (event.request_id,) if event.action.startswith("WORKFLOW_") else None
+            # No request id (seeds, shell): nothing ties the rows to one step.
+            named = (event.request_id,) if event.request_id and event.action.startswith("WORKFLOW_") else None
         rows.append(event)
     return rows[:limit]
 

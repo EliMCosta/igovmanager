@@ -287,7 +287,9 @@ def generate_all(routine_id=None):
         if done and (done >= today_for(routine) or routine.closed_on and done >= routine.closed_on):
             continue
         try:
-            outcome = generate(pk)
+            # The worker's language, whoever triggers the run: refusals raised inside are eager text.
+            with translation.override(settings.LANGUAGE_CODE):
+                outcome = generate(pk)
             result["generated"] += outcome["generated"]
             result["pending"] += int(outcome["pending"])
             if outcome["pending"]:
