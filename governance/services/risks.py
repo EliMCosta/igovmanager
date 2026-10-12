@@ -616,19 +616,23 @@ def assess_risk(
 
 
 def awaits_monitoring(risk: GovernanceRisk) -> bool:
-    """An open risk whose acceptance the second line approved: the owner moves it to monitoring."""
+    """An open accepted risk that waits for no second-line decision: the owner moves it to monitoring.
+
+    That is an acceptance the second line approved, or one that needed no approval.
+    Whatever the external decision gate lacks is refused by the assessment itself.
+    """
     return bool(
         risk.response == RiskResponse.ACCEPT
         and risk.status == RiskStatus.OPEN
-        and risk.acceptance_approved_at
+        and not acceptance_awaits_decision(risk)
     )
 
 
 @transaction.atomic
 def start_monitoring(risk: GovernanceRisk, actor) -> GovernanceRiskAssessment:
-    """The owner moves an open risk, whose acceptance the second line approved, on to monitoring.
+    """The owner moves an open accepted risk, with no second-line decision pending, on to monitoring.
 
-    The approved terms and justification carry over: nothing is reassessed, so the approval stands.
+    The recorded terms and justification carry over: nothing is reassessed, so an approval stands.
     """
     from work.project_services import lock_graph
 
@@ -637,11 +641,12 @@ def start_monitoring(risk: GovernanceRisk, actor) -> GovernanceRiskAssessment:
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
     if actor.pk != risk.owner_id:
-        raise PermissionDenied(
-            gettext("The assessment shall be recorded by the person responsible for the risk.")
-        )
+        # Only the owner is offered the button: anything else is a forged request.
+        raise PermissionDenied
     if not awaits_monitoring(risk):
-        raise ValidationError(gettext("Only an open risk with an approved acceptance can start monitoring."))
+        raise ValidationError(
+            gettext("Only an open, accepted risk that awaits no approval can start monitoring.")
+        )
     latest = risk.assessments.first()
     return assess_risk(
         risk, actor, status=RiskStatus.MONITORING, rationale=latest.rationale if latest else ""
@@ -874,11 +879,13 @@ def risk_next_action(
             "step": 3,
             "pending": pending,
         }
-    if awaits_monitoring(risk):
-        # The second line approved it; the owner moves the risk to monitoring in one step.
+    if awaits_monitoring(risk) and not pending:
+        # Approved by the second line, or needing none: the owner moves the risk to monitoring in one step.
         return {
             **result,
-            "action": gettext("Acceptance approved: move the risk to monitoring"),
+            "action": gettext("Acceptance approved: move the risk to monitoring")
+            if risk.acceptance_approved_at
+            else gettext("Acceptance recorded: move the risk to monitoring"),
             "step": 3,
             "pending": [
                 Issue(

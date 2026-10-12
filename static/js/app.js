@@ -770,7 +770,7 @@
       const field = form.elements[name];
       return !field ? "" : field.type === "checkbox" ? (field.checked ? field.value : "") : field.value;
     };
-    const tokens = box.dataset.requiredWhen.split(/\s+/).map((token) => token.match(/^([^=~]+)(~|=(.*))?$/));
+    const tokens = box.dataset.requiredWhen.trim().split(/\s+/).map((token) => token.match(/^([^=~]+)(~|=(.*))?$/));
     const initial = Object.fromEntries(tokens.map(([, name]) => [name, read(name)]));
     const update = () => {
       const required = tokens.some(([, name, rule, value]) =>

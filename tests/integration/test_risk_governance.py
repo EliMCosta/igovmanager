@@ -517,7 +517,7 @@ def test_owner_starts_monitoring_an_approved_acceptance_without_justifying_again
 
     client.force_login(manager)
     assert url not in client.get(detail).text
-    client.post(url)
+    assert client.post(url).status_code == 403
     risk.refresh_from_db()
     assert risk.status == RiskStatus.OPEN
     client.force_login(owner)
@@ -537,16 +537,45 @@ def test_owner_starts_monitoring_an_approved_acceptance_without_justifying_again
 
 
 @pytest.mark.django_db
-def test_monitoring_starts_only_from_an_open_approved_acceptance(unit, user_factory):
+def test_monitoring_starts_only_from_an_open_accepted_risk_awaiting_no_approval(unit, user_factory):
     from governance.services.risks import start_monitoring
 
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     pending = _accepted_above_appetite(unit, owner)
-    with pytest.raises(ValidationError, match="approved acceptance"):
+    with pytest.raises(ValidationError, match="awaits no approval"):
         start_monitoring(pending, owner)
     treated = create_risk(unit, owner, code="R-TREAT")
-    with pytest.raises(ValidationError, match="approved acceptance"):
+    with pytest.raises(ValidationError, match="awaits no approval"):
         start_monitoring(treated, owner)
+
+
+@pytest.mark.django_db
+def test_owner_starts_monitoring_an_acceptance_that_needed_no_approval(client, unit, user_factory):
+    from governance.services.risks import risk_next_action
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    # Residual 6 is within the appetite: the second line has nothing to decide.
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=2, residual_impact=3)
+    record_risk_snapshot(
+        risk,
+        owner,
+        rationale="Cheaper to live with.",
+        accepted_until=timezone.localdate() + timedelta(days=90),
+    )
+    detail = reverse("management:risk-detail", args=[risk.pk])
+    url = reverse("management:risk-start-monitoring", args=[risk.pk])
+    action = risk_next_action(risk, can_act=True)
+    assert action["action"] == "Acceptance recorded: move the risk to monitoring"
+    assert action["pending"][0].url == f"{detail}#risk-start-monitoring"
+
+    client.force_login(owner)
+    assert url in client.get(detail).text
+    assert client.post(url).status_code == 302
+
+    risk.refresh_from_db()
+    assert risk.status == RiskStatus.MONITORING and risk.acceptance_approved_at is None
+    assert risk.assessments.first().rationale == "Cheaper to live with."
+    assert url not in client.get(detail).text
 
 
 @pytest.mark.django_db

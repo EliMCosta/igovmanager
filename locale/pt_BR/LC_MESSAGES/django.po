@@ -55851,5 +55851,14 @@ msgstr "Iniciar monitoramento"
 msgid "The risk is now in monitoring."
 msgstr "O risco está agora em monitoramento."
 
-msgid "Only an open risk with an approved acceptance can start monitoring."
-msgstr "Só um risco aberto com aceitação aprovada pode iniciar o monitoramento."
+msgid "Only an open, accepted risk that awaits no approval can start monitoring."
+msgstr "Só um risco aberto e aceito que não aguarda aprovação pode iniciar o monitoramento."
+
+msgid "Acceptance recorded"
+msgstr "Aceitação registrada"
+
+msgid "The acceptance needs no second-line approval. Move the risk to monitoring: the recorded terms and justification are kept."
+msgstr "A aceitação não precisa de aprovação da segunda linha. Passe o risco para monitoramento: os termos registrados e a justificativa são mantidos."
+
+msgid "Acceptance recorded: move the risk to monitoring"
+msgstr "Aceitação registrada: passe o risco para monitoramento"

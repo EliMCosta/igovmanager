@@ -3047,10 +3047,15 @@ class ChangeAssessmentForm(StyledModelForm):
         _limit_people(self, CapabilityCode.CHANGES_MANAGE, owner="update", requester="create")
 
     def clean(self):
-        if "change_type" not in self.fields:
-            # Its stored class-mirror type must not veto a new classification: the model derives it again.
+        cleaned = super().clean()
+        if (
+            "change_type" not in self.fields
+            and cleaned.get("operational_class") != self.instance.operational_class
+        ):
+            # The stored class-mirror type must not veto a new classification: the model derives it again.
+            # Kept while the class stays, even if its built-in type has been deactivated since.
             self.instance.change_type = None
-        return super().clean()
+        return cleaned
 
     def _update_errors(self, errors):
         # Without the type field, a type the classification cannot derive is the classification's problem.

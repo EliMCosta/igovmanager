@@ -88,7 +88,7 @@ def test_treating_risk_lists_open_mitigation_actions_then_asks_to_reassess(unit,
 
 def test_accepted_risk_states_until_when_and_its_review(unit, user_factory):
     owner = _manager(user_factory, unit)
-    risk = create_risk(unit, owner, response="ACCEPT")
+    risk = create_risk(unit, owner, response="ACCEPT", status="MONITORING")
     until = timezone.localdate() + timedelta(days=40)
     record_risk_snapshot(risk, owner, rationale="Within tolerance", accepted_until=until)
     action = risk_next_action(risk, can_act=True)

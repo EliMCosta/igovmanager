@@ -1286,3 +1286,32 @@ def test_filled_action_reports_all_missing_fields_at_once(client, execution, uni
         page.count('data-required-when="create_action action_title action_description action_due_date"') == 4
     )
     assert "Finding deadline" in page and "Deadline of this action" in page
+
+
+@pytest.mark.django_db
+def test_filled_action_fields_alone_create_the_finding_and_its_action(client, execution, unit, user_factory):
+    assessment, _, owner, reviewer = execution
+    submit_deficiency(client, execution, unit)
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    client.force_login(reviewer)
+    url = reverse("compliance:assessment-review", args=[assessment.pk, "approve"])
+
+    # No "register the first action" box: filling the action is the intent.
+    response = client.post(
+        url,
+        {
+            "notes": "Sufficient sample",
+            "severity": "HIGH",
+            "remediation_due_date": timezone.localdate() + timedelta(days=10),
+            "action_title": "Review access",
+            "action_description": "Remove undue permissions",
+            "action_owner": executor.pk,
+            "action_due_date": timezone.localdate() + timedelta(days=5),
+        },
+    )
+
+    assert response.status_code == 302
+    finding = assessment.findings.get()
+    action = finding.actions.get()
+    assert (action.title, action.owner) == ("Review access", executor)
+    assert finding.severity == "HIGH"

@@ -546,7 +546,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
-    from governance.services.institutional_risks import central_manager
+    from governance.services.institutional_risks import central_manager, treatment_issues
     from governance.services.planning_access import visible_demands
     from governance.services.planning_value import can_refer
     from work.permissions import can_view_task
@@ -611,7 +611,8 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             # The owner moves an approved acceptance on to monitoring in one step.
             "can_start_monitoring": can_manage
             and request.user.pk == risk.owner_id
-            and awaits_monitoring(risk),
+            and awaits_monitoring(risk)
+            and not treatment_issues(risk),
             "workflow_steps": RISK_STEPS,
         },
     )

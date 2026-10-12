@@ -275,6 +275,34 @@ def test_change_form_derives_a_blank_type_from_the_operational_class(client, uni
 
 
 @pytest.mark.django_db
+def test_editing_a_change_keeps_its_deactivated_built_in_type_while_the_class_stays(
+    client, unit, user_factory
+):
+    from governance.models import ReferenceValue
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    change = _change(unit, owner)
+    RoleAssignment.objects.create(user=owner, role=Role.SERVICE_ARCHITECT, unit=unit)
+    ReferenceValue.objects.filter(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL").update(active=False)
+    client.force_login(owner)
+    url = reverse("management:change-edit", args=[change.pk])
+    form = client.get(url).context["form"]
+    data = {}
+    for name in form.fields:
+        value = form[name].value()
+        if hasattr(value, "strftime"):
+            value = value.strftime("%Y-%m-%dT%H:%M")
+        data[name] = "" if value is None else value
+    data["title"] = "Rotate the message bus certificate again"
+
+    response = client.post(url, data)
+
+    assert response.status_code == 302, response.context["form"].errors
+    change.refresh_from_db()
+    assert change.title.endswith("again") and change.change_type.code == "NORMAL"
+
+
+@pytest.mark.django_db
 def test_a_class_without_an_active_type_is_refused_on_the_classification(client, unit, user_factory):
     from governance.models import ReferenceValue
 
