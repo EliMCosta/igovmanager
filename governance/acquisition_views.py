@@ -287,6 +287,15 @@ def _parent_url(kind, parent):
     return reverse("management:contract-detail", args=[parent.pk])
 
 
+def _ensure_can_edit_parent(actor, kind, parent):
+    """Refuse a read-only user before the form is filled in; state errors still surface on the form."""
+    try:
+        with transaction.atomic():
+            service.parent_for(actor, kind, parent.pk, write=True)
+    except ValidationError:
+        pass
+
+
 def _can_edit_parent(actor, kind, parent):
     try:
         with transaction.atomic():
@@ -358,6 +367,7 @@ def item_edit(request, pk=None):
     else:
         kind, parent = _parent(request)
         item = AcquisitionItem(**{kind: parent})
+    _ensure_can_edit_parent(request.user, kind, parent)
     selected = (
         get_object_or_404(
             AcquisitionCatalogItem,

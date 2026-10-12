@@ -618,10 +618,11 @@ def test_neither_the_contract_manager_nor_the_governance_manager_receives(
     manager, governance_manager, item, instrument
 ):
     formalize(manager, item, instrument)
-    for user in (manager, governance_manager):
-        # The governance manager has no contract scope, so the item is not even in its scope.
-        with pytest.raises((PermissionDenied, AcquisitionItem.DoesNotExist)):
-            receipt(user, item)
+    with pytest.raises(PermissionDenied):
+        receipt(manager, item)
+    # The governance manager has no contract scope, so the item is not even in its scope.
+    with pytest.raises(AcquisitionItem.DoesNotExist):
+        receipt(governance_manager, item)
     assert not AcquisitionConsumption.objects.exists()
 
 
@@ -682,3 +683,36 @@ def test_users_who_cannot_publish_are_told_who_does(client, actor, manager, cont
     client.force_login(actor)
     assert "Create a catalog and upload its first version" in client.get(catalogs).content.decode()
     assert "Publish a catalog version first" in client.get(items).content.decode()
+
+
+def test_a_reader_of_contract_items_cannot_open_the_item_forms(client, reviewer, item):
+    client.force_login(reviewer)
+    create = f"{reverse('management:acquisition-item-edit')}?contract={item.contract_id}"
+    edit = reverse("management:acquisition-item-edit", args=[item.pk])
+    for url in (create, edit):
+        assert client.get(url).status_code == 403
+
+
+def test_a_reader_of_contract_items_cannot_change_them(client, reviewer, item):
+    with pytest.raises(PermissionDenied):
+        catalog_service.save_item(reviewer, item, {"description": "Changed by the reviewer"})
+    client.force_login(reviewer)
+    url = f"/api/v1/management/acquisition-items/{item.pk}/"
+    assert client.get(url).status_code == 200
+    result = client.patch(url, {"description": "Changed by the reviewer"}, content_type="application/json")
+    assert result.status_code == 403
+    item.refresh_from_db()
+    assert item.description != "Changed by the reviewer"
+
+
+def test_api_receipt_cannot_also_accept(client, reviewer, actor, item, instrument):
+    formalize(actor, item, instrument)
+    client.force_login(reviewer)
+    result = client.post(
+        f"/api/v1/management/acquisition-items/{item.pk}/consumptions/",
+        {**command(quantity="2", evidence="Receipt", accept=True), "effective_on": str(DAY)},
+        content_type="application/json",
+    )
+    assert result.status_code == 400, result.content
+    assert "separately" in result.content.decode()
+    assert not AcquisitionConsumption.objects.exists()
