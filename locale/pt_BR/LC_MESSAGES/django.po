@@ -12496,7 +12496,7 @@ msgid "Needs with a history of decision cannot be deleted."
 msgstr "Necessidades com histórico de decisão não podem ser excluídas."
 
 msgid "Institutional objective version"
-msgstr "Versão do objetivo institucional"
+msgstr "Versão do objetivo organizacional"
 
 msgid "Planning need alignment"
 msgstr "Alinhamento da necessidade do planejamento"
@@ -14624,7 +14624,7 @@ msgid "Outcome owner"
 msgstr "Responsável pelo resultado"
 
 msgid "Institutional objective"
-msgstr "Objetivo institucional"
+msgstr "Objetivo organizacional"
 
 msgid "Approach"
 msgstr "Abordagem"
@@ -19193,7 +19193,7 @@ msgid "Covered by the plan"
 msgstr "Atendida pelo plano"
 
 msgid "Aligned institutional objectives"
-msgstr "Objetivos institucionais alinhados"
+msgstr "Objetivos organizacionais alinhados"
 
 msgid "Reason for postponing"
 msgstr "Justificativa do adiamento"
@@ -35346,7 +35346,7 @@ msgid "A linked portfolio item is out of your scope."
 msgstr "Um item vinculado do portfólio está fora do seu escopo."
 
 msgid "Select an approved organizational objective within your access."
-msgstr "Selecione um objetivo institucional aprovado no seu escopo de acesso."
+msgstr "Selecione um objetivo organizacional aprovado no seu escopo de acesso."
 
 msgid "The lead owner needs access to projects in this unit."
 msgstr "O responsável principal precisa de acesso a projetos nesta unidade."
@@ -37809,7 +37809,7 @@ msgstr "Tipo de documento e conteúdo normativo"
 
 msgctxt "process reference"
 msgid "Institutional objectives or applicable controls"
-msgstr "Objetivos institucionais ou controles aplicáveis"
+msgstr "Objetivos organizacionais ou controles aplicáveis"
 
 msgctxt "process reference"
 msgid "Document type and normative content available."
@@ -37817,7 +37817,7 @@ msgstr "Disponível: Tipo de documento e conteúdo normativo."
 
 msgctxt "process reference"
 msgid "Institutional objectives or applicable controls. Verify the saved record and its source evidence."
-msgstr "Objetivos institucionais ou controles aplicáveis. Verifique o registro salvo e sua evidência de origem."
+msgstr "Objetivos organizacionais ou controles aplicáveis. Verifique o registro salvo e sua evidência de origem."
 
 msgctxt "process reference"
 msgid "Validate the source, content and designated reviewer before submission."
@@ -38508,11 +38508,11 @@ msgstr "Preservar a decisão da base"
 
 msgctxt "process reference"
 msgid "Select current institutional plans and objectives, define scope, team, work plan and governance body."
-msgstr "Selecione os planos e objetivos institucionais vigentes e defina escopo, equipe, plano de trabalho e órgão de governança."
+msgstr "Selecione os planos e objetivos organizacionais vigentes e defina escopo, equipe, plano de trabalho e órgão de governança."
 
 msgctxt "process reference"
 msgid "Institutional objectives and planning scope"
-msgstr "Objetivos institucionais e escopo do planejamento"
+msgstr "Objetivos organizacionais e escopo do planejamento"
 
 msgctxt "process reference"
 msgid "Cycle foundation and work plan"
@@ -38520,11 +38520,11 @@ msgstr "Base do ciclo e plano de trabalho"
 
 msgctxt "process reference"
 msgid "Ready to prepare cycle foundation: Institutional objectives and planning scope."
-msgstr "Pronto para preparar a base do ciclo: Objetivos institucionais e escopo do planejamento."
+msgstr "Pronto para preparar a base do ciclo: Objetivos organizacionais e escopo do planejamento."
 
 msgctxt "process reference"
 msgid "Institutional objectives and planning scope. The documented actor must have the applicable authority in the source record scope."
-msgstr "Objetivos institucionais e escopo do planejamento. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
+msgstr "Objetivos organizacionais e escopo do planejamento. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
 
 msgctxt "process reference"
 msgid "Cycle foundation and work plan. Verify the resulting source record and its recorded evidence."
@@ -38612,7 +38612,7 @@ msgstr "Colete as necessidades das unidades, faça a triagem e aprove um invent�
 
 msgctxt "process reference"
 msgid "Submitted needs, institutional objectives, criteria and weights."
-msgstr "Necessidades enviadas, objetivos institucionais, critérios e pesos."
+msgstr "Necessidades enviadas, objetivos organizacionais, critérios e pesos."
 
 msgctxt "process reference"
 msgid "Approved needs inventory"
@@ -38680,7 +38680,7 @@ msgstr "Abra uma campanha, receba os envios das unidades e vincule cada necessid
 
 msgctxt "process reference"
 msgid "Unit needs and institutional objectives"
-msgstr "Necessidades das unidades e objetivos institucionais"
+msgstr "Necessidades das unidades e objetivos organizacionais"
 
 msgctxt "process reference"
 msgid "Qualified needs with source lineage"
@@ -38688,7 +38688,7 @@ msgstr "Necessidades qualificadas com origem rastreável"
 
 msgctxt "process reference"
 msgid "Ready to collect and triage needs: Unit needs and institutional objectives."
-msgstr "Pronto para coletar e triar necessidades: Necessidades das unidades e objetivos institucionais."
+msgstr "Pronto para coletar e triar necessidades: Necessidades das unidades e objetivos organizacionais."
 
 msgctxt "process reference"
 msgid "Planning team"
@@ -38716,7 +38716,7 @@ msgstr "Disponível: Campanha e contribuição institucional."
 
 msgctxt "process reference"
 msgid "Unit needs and institutional objectives. The documented actor must have the applicable authority in the source record scope."
-msgstr "Necessidades das unidades e objetivos institucionais. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
+msgstr "Necessidades das unidades e objetivos organizacionais. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
 
 msgctxt "process reference"
 msgid "Received needs. Verify the saved record and its source evidence."
@@ -38952,11 +38952,11 @@ msgstr "Congelar revisão e enfileirar artefatos"
 
 msgctxt "process reference"
 msgid "Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode."
-msgstr "Derive os objetivos de TI a partir das revisões de objetivos institucionais selecionadas e descreva cada contribuição. Mantenha o escopo estratégico, os resultados-chave, as metas estratégicas, as macroações e os recursos exigidos pelo modo de planejamento selecionado."
+msgstr "Derive os objetivos de TI a partir das revisões de objetivos organizacionais selecionadas e descreva cada contribuição. Mantenha o escopo estratégico, os resultados-chave, as metas estratégicas, as macroações e os recursos exigidos pelo modo de planejamento selecionado."
 
 msgctxt "process reference"
 msgid "Institutional objective revisions"
-msgstr "Revisões de objetivos institucionais"
+msgstr "Revisões de objetivos organizacionais"
 
 msgctxt "process reference"
 msgid "Strategic objectives and delivery scope"
@@ -38964,7 +38964,7 @@ msgstr "Objetivos estratégicos e escopo de entrega"
 
 msgctxt "process reference"
 msgid "Ready to define strategy and alignment: Institutional objective revisions."
-msgstr "Pronto para definir estratégia e alinhamento: Revisões de objetivos institucionais."
+msgstr "Pronto para definir estratégia e alinhamento: Revisões de objetivos organizacionais."
 
 msgctxt "process reference"
 msgid "Define objective contributions"
@@ -38972,7 +38972,7 @@ msgstr "Definir contribuições dos objetivos"
 
 msgctxt "process reference"
 msgid "Derive ICT objectives from selected institutional objective revisions and describe each contribution."
-msgstr "Derive os objetivos de TI a partir das revisões de objetivos institucionais selecionadas e descreva cada contribuição."
+msgstr "Derive os objetivos de TI a partir das revisões de objetivos organizacionais selecionadas e descreva cada contribuição."
 
 msgctxt "process reference"
 msgid "Aligned ICT objectives"
@@ -38980,11 +38980,11 @@ msgstr "Objetivos de TI alinhados"
 
 msgctxt "process reference"
 msgid "Institutional objective revisions available."
-msgstr "Disponível: Revisões de objetivos institucionais."
+msgstr "Disponível: Revisões de objetivos organizacionais."
 
 msgctxt "process reference"
 msgid "Institutional objective revisions. The documented actor must have the applicable authority in the source record scope."
-msgstr "Revisões de objetivos institucionais. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
+msgstr "Revisões de objetivos organizacionais. O ator documentado deve ter a autoridade aplicável no escopo do registro de origem."
 
 msgctxt "process reference"
 msgid "Aligned ICT objectives. Verify the saved record and its source evidence."
@@ -52934,7 +52934,7 @@ msgid "Organizational ID"
 msgstr "ID institucional"
 
 msgid "Aligned organizational objectives"
-msgstr "Objetivos institucionais alinhados"
+msgstr "Objetivos organizacionais alinhados"
 
 msgid "Organization-wide"
 msgstr "Toda a organização"
@@ -52952,7 +52952,7 @@ msgid "The documented performer describes this task's responsibility. The manage
 msgstr "O responsável documentado indica quem executa esta tarefa. O proprietário do processo gerenciado continua responsável pelo processo institucional."
 
 msgid "For an organizational plan, record the mission, vision, values, themes and organizational strategic goals. Link the indicators and their annual goals when applicable."
-msgstr "Para um plano organizacional, registre missão, visão, valores, temas e Objetivos Estratégicos Institucionais (objetivos organizacionais). Vincule os indicadores e suas metas anuais quando aplicável."
+msgstr "Para um plano organizacional, registre missão, visão, valores, temas e objetivos estratégicos organizacionais. Vincule os indicadores e suas metas anuais quando aplicável."
 
 msgid "Connect organizational outcomes, demands, deliveries and verified results across planning periods."
 msgstr "Conecte resultados institucionais, demandas, entregas e resultados verificados entre períodos de planejamento."
