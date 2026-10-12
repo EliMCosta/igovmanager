@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, gettext_noop
 from django.views.decorators.http import require_http_methods
 
 from core.forms import person_label, picker_label
@@ -32,6 +32,51 @@ from governance.templatetags.semantic_versions import semver_order
 def can_cycle_action(actor, cycle, action):
     units = {cycle.unit_id, *cycle.participants.values_list("unit_id", flat=True)}
     return all(has_action_capability(actor, bpm.CAP, action, unit_id=str(unit)) for unit in units)
+
+
+# What the BPMN modeler's properties panel and linter show, in the reader's language.
+EDITOR_TEXTS = (
+    gettext_noop("General"),
+    gettext_noop("Documentation"),
+    gettext_noop("Name"),
+    gettext_noop("ID"),
+    gettext_noop("Executable"),
+    gettext_noop("Process name"),
+    gettext_noop("Element documentation"),
+    gettext_noop("Process documentation"),
+    gettext_noop("Select an element to edit its properties."),
+    gettext_noop("Multiple elements are selected. Select a single element to edit its properties."),
+    gettext_noop("ID must not be empty."),
+    gettext_noop("ID must be unique."),
+    gettext_noop("Process"),
+    gettext_noop("Task"),
+    gettext_noop("User Task"),
+    gettext_noop("Service Task"),
+    gettext_noop("Manual Task"),
+    gettext_noop("Start Event"),
+    gettext_noop("End Event"),
+    gettext_noop("Exclusive Gateway"),
+    gettext_noop("Parallel Gateway"),
+    gettext_noop("Sequence Flow"),
+    gettext_noop("Collapsed Sub Process"),
+    gettext_noop("Expanded Sub Process"),
+    gettext_noop("Participant"),
+    gettext_noop("Lane"),
+    gettext_noop("Text Annotation"),
+    gettext_noop("No Issues"),
+    gettext_noop("{errors} Errors, {warnings} Warnings"),
+    gettext_noop("Issues for child elements"),
+    gettext_noop("Toggle linting overlays"),
+    gettext_noop("Element is not connected"),
+    gettext_noop("Element is missing label/name"),
+    gettext_noop("Process is missing start event"),
+    gettext_noop("Process is missing end event"),
+)
+
+
+def record_label(record):
+    """A picker option in the reader's language: generated task titles carry localized dates."""
+    return getattr(record, "display_title", None) or str(record)
 
 
 def cycle_url(cycle):
@@ -689,6 +734,7 @@ def referral(request, pk, kind):
             fields[field].disabled = True
     if kind == "change":
         fields.update(change_fields(required=False))
+    fields["target"].label_from_instance = record_label
     form = type("BPMReferral", (CommandForm,), fields)(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
@@ -779,6 +825,7 @@ def referral_forms(actor, row, data=None, operation=None):
             )
         },
     }
+    fields["link"]["target"].label_from_instance = record_label
     if row.assignee_id != actor.pk or row.target is not None or cycle.state not in bpm.ROUTING:
         fields = {}
     elif not bpm.can_fulfil(actor, row):
@@ -946,6 +993,7 @@ def model(request, pk):
             and revision.purpose == "TO_BE"
             and can_cycle_action(request.user, cycle, "update"),
             "outline": bpm.parse_xml(revision.xml),
+            "editor_texts": {text: _(text) for text in EDITOR_TEXTS} if editable else {},
             "element_links": element_links,
             "editor_config": {
                 "xml": revision.xml,

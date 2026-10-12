@@ -272,3 +272,21 @@ def test_routine_people_pickers_offer_who_can_own_and_work_the_tasks(unit, user_
     for name in ("owner", "assignee"):
         people = set(form.fields[name].queryset)
         assert actor in people and not {reader, technical} & people
+
+
+def test_occurrence_task_names_its_routine_and_date(client, routine_setup):
+    from django.urls import reverse
+    from django.utils.formats import date_format
+
+    actor, routine = routine_setup
+    routine = routines.change_state(actor, routine, "activate")
+    routines.generate(routine.pk)
+    occurrence = routine.occurrences.first()
+    client.force_login(actor)
+    page = client.get(reverse("management:task-detail", args=[occurrence.task_id]))
+    nominal = date_format(occurrence.nominal_date, "SHORT_DATE_FORMAT")
+    assert page.context["provenance"] == {
+        "label": f"Routine {routine.title} · occurrence of {nominal}",
+        "url": reverse("management:routine-detail", args=[routine.pk]),
+    }
+    assert "every 1 day" in client.get(reverse("management:routine-detail", args=[routine.pk])).text

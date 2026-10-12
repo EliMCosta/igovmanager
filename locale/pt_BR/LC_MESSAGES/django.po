@@ -56184,3 +56184,123 @@ msgstr "Não realizado"
 
 msgid "Pause or stop the improvement"
 msgstr "Pausar ou encerrar a melhoria"
+
+#, python-format
+msgid "Improvement cycle %(cycle)s"
+msgstr "Ciclo de melhoria %(cycle)s"
+
+#, python-format
+msgid "Routine %(routine)s · occurrence of %(date)s"
+msgstr "Rotina %(routine)s · ocorrência de %(date)s"
+
+#, python-format
+msgid "every %(count)s day"
+msgid_plural "every %(count)s days"
+msgstr[0] "a cada %(count)s dia"
+msgstr[1] "a cada %(count)s dias"
+
+#, python-format
+msgid "every %(count)s week"
+msgid_plural "every %(count)s weeks"
+msgstr[0] "a cada %(count)s semana"
+msgstr[1] "a cada %(count)s semanas"
+
+#, python-format
+msgid "every %(count)s month"
+msgid_plural "every %(count)s months"
+msgstr[0] "a cada %(count)s mês"
+msgstr[1] "a cada %(count)s meses"
+
+#, python-format
+msgid "every %(count)s year"
+msgid_plural "every %(count)s years"
+msgstr[0] "a cada %(count)s ano"
+msgstr[1] "a cada %(count)s anos"
+
+msgid "Executable"
+msgstr "Executável"
+
+msgid "Process name"
+msgstr "Nome do processo"
+
+msgid "Element documentation"
+msgstr "Documentação do elemento"
+
+msgid "Process documentation"
+msgstr "Documentação do processo"
+
+msgid "Select an element to edit its properties."
+msgstr "Selecione um elemento para editar suas propriedades."
+
+msgid "Multiple elements are selected. Select a single element to edit its properties."
+msgstr "Vários elementos estão selecionados. Selecione um único elemento para editar suas propriedades."
+
+msgid "ID must not be empty."
+msgstr "O ID não pode ficar vazio."
+
+msgid "ID must be unique."
+msgstr "O ID deve ser único."
+
+msgid "User Task"
+msgstr "Tarefa de usuário"
+
+msgid "Service Task"
+msgstr "Tarefa de serviço"
+
+msgid "Manual Task"
+msgstr "Tarefa manual"
+
+msgid "Start Event"
+msgstr "Evento de início"
+
+msgid "End Event"
+msgstr "Evento de fim"
+
+msgid "Exclusive Gateway"
+msgstr "Gateway exclusivo"
+
+msgid "Parallel Gateway"
+msgstr "Gateway paralelo"
+
+msgid "Sequence Flow"
+msgstr "Fluxo de sequência"
+
+msgid "Collapsed Sub Process"
+msgstr "Subprocesso recolhido"
+
+msgid "Expanded Sub Process"
+msgstr "Subprocesso expandido"
+
+msgid "Participant"
+msgstr "Participante"
+
+msgid "Lane"
+msgstr "Raia"
+
+msgid "Text Annotation"
+msgstr "Anotação de texto"
+
+msgid "No Issues"
+msgstr "Nenhum problema"
+
+#, python-brace-format
+msgid "{errors} Errors, {warnings} Warnings"
+msgstr "{errors} erros, {warnings} avisos"
+
+msgid "Issues for child elements"
+msgstr "Problemas em elementos filhos"
+
+msgid "Toggle linting overlays"
+msgstr "Mostrar ou ocultar as marcações de validação"
+
+msgid "Element is not connected"
+msgstr "O elemento não está conectado"
+
+msgid "Element is missing label/name"
+msgstr "O elemento está sem rótulo/nome"
+
+msgid "Process is missing start event"
+msgstr "O processo está sem evento de início"
+
+msgid "Process is missing end event"
+msgstr "O processo está sem evento de fim"

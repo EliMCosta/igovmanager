@@ -1279,3 +1279,45 @@ def test_finished_cycle_reads_not_carried_out_and_numbers_its_models(actors, pro
     assert page.context["baseline_label"] == "TO BE v2"
     assert "Not carried out" in page.text and "Awaiting referral" not in page.text
     assert "Identify the applicable preparation work" not in page.text
+
+
+def test_task_from_a_cycle_takes_its_contribution_and_links_back(actors, process, client):
+    author, _reviewer = actors
+    cycle = _designing(actors, process)
+    task = bpm.refer(
+        author, cycle, kind="task", reason="Train the service desk\nOne session per shift", create=True
+    ).task
+    assert task.title == "Train the service desk" and cycle.title in task.description
+    client.force_login(author)
+    page = client.get(reverse("management:task-detail", args=[task.pk]))
+    cycle_url = reverse("management:bpm-cycle", args=[cycle.pk])
+    assert page.context["provenance"] == {"label": f"Improvement cycle {cycle.title}", "url": cycle_url}
+    assert cycle_url in page.text
+
+
+@pytest.mark.locale("pt-br")
+def test_editor_texts_and_record_dates_follow_the_reader_language(actors, process, client, unit):
+    from datetime import date
+
+    from django.utils.text import format_lazy
+
+    from core.localization import localized_date
+
+    author, _reviewer = actors
+    cycle = _designing(actors, process)
+    task = work.create_task(
+        actor=author,
+        title=format_lazy("{} · {}", "Check", localized_date(date(2026, 6, 30))),
+        unit=unit,
+        assignee=author,
+    )
+    client.force_login(author)
+    field = (
+        client.get(reverse("management:bpm-referral", args=[cycle.pk, "task"]))
+        .context["form"]
+        .fields["target"]
+    )
+    assert field.label_from_instance(task) == "Check · 30/06/2026"
+    page = client.get(reverse("management:bpm-model", args=[cycle.revisions.get(purpose="TO_BE").pk]))
+    assert page.context["editor_texts"]["General"] == "Geral"
+    assert 'id="bpm-translations"' in page.text

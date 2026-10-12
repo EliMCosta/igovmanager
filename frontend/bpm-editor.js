@@ -23,9 +23,14 @@ if (root) {
     'no-disconnected': noDisconnected, 'label-required': labelRequired };
   const linting = { bpmnlint: { config: { rules: Object.fromEntries(Object.keys(rules).map(key => [key, 'warn'])) },
     resolver: { resolveRule(pkg, name) { if (pkg !== 'bpmnlint' || !rules[name]) throw new Error('Unknown modeling rule'); return rules[name]; } } }, active: true };
+  // The properties panel and linter read their texts through `translate`; the page supplies them translated.
+  const texts = JSON.parse(document.getElementById('bpm-translations')?.textContent || '{}');
+  const translate = (template, replacements = {}) =>
+    (texts[template] || template).replace(/{([^}]+)}/g, (match, key) => replacements[key] ?? match);
   const modeler = config.editable ? new Modeler({ container: root.querySelector('[data-bpm-canvas]'),
     propertiesPanel: { parent: root.querySelector('[data-bpm-properties]') },
-    additionalModules: [BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, lintModule], linting })
+    additionalModules: [BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, lintModule,
+      { translate: ['value', translate] }], linting })
     : new Viewer({ container: root.querySelector('[data-bpm-canvas]') });
   let dirty = false;
   let sequence = 0;

@@ -909,3 +909,20 @@ def test_run_page_stacks_the_steps_and_explains_the_dates_and_the_risk(client, m
         assert f'data-label="{label}"' in table, label
     assert "baseline set when the flow started" in html
     assert 'title="The projected end leaves less than 2 working days of slack' in html
+
+
+def test_template_detail_names_people_and_predecessor_steps(client, user_factory, template, manager):
+    from core.forms import person_label
+
+    manager.first_name, manager.last_name = "Elena", "Contracts"
+    manager.save()
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    role = AccessRole.objects.create(code="FLOW_DOC_READ", name="Flow documentation reader")
+    role.capabilities.add(Capability.objects.get(code="settings.flows.read"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=None)
+    client.force_login(reader)
+    page = client.get(reverse("management:flow-template-detail", args=[template.pk]))
+    assert page.context["steps"][2]["predecessors"] == ["Consult the contractor", "Report"]
+    assert person_label(manager) in page.text and manager.username not in page.text

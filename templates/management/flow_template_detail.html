@@ -1,4 +1,4 @@
-{% extends "management/base.html" %}{% load i18n static %}
+{% extends "management/base.html" %}{% load i18n static govtic %}
 {% block title %}{{ template.name }}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -49,7 +49,7 @@
     <p>{{ row.step.description|linebreaksbr }}</p>
     {% endif %}
   </td>
-  <td>{{ row.step.unit|default:_("Unit of the record") }}<div class="text-sm text-muted">{{ row.step.assignee|default:"" }}{{ row.step.required_role|default:"" }}{{ row.step.required_capability|default:"" }}</div>
+  <td>{{ row.step.unit|default:_("Unit of the record") }}<div class="text-sm text-muted">{{ row.step.assignee|person_label }}{{ row.step.required_role|default:"" }}{{ row.step.required_capability|default:"" }}</div>
   </td>
   <td>{{ row.predecessors|join:", "|default:"—" }}</td>
   <td class="text-end">{{ row.step.duration_days }}</td>

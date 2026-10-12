@@ -3,11 +3,15 @@
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
+from core.forms import person_label
+
 from .flows import template_definitions, topological_order
 
 
 def step_actor(step):
-    responsibility = step.assignee or step.required_role or step.required_capability
+    responsibility = (
+        person_label(step.assignee) if step.assignee else step.required_role or step.required_capability
+    )
     return f"{step.unit or _('Unit of the record')} · {responsibility}"
 
 

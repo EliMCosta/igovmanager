@@ -125,7 +125,9 @@ def flow_template_detail(request, pk):
             "steps": [
                 {
                     "step": step,
-                    "predecessors": sorted(p.code for p in step.predecessors.all()),
+                    "predecessors": [
+                        p.title for p in sorted(step.predecessors.all(), key=lambda p: p.position)
+                    ],
                     "dates": dates.get(step.code),
                     "stats": stats.get(step.code),
                 }

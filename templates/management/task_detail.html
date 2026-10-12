@@ -24,6 +24,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ task.get_origin_display }} · {{ task.domain_label|default:task_structure_label }}</span>
     <h1>{{ task.display_title }}</h1>
+    {% if provenance %}<p class="page-header-description" id="task-provenance">{% translate "Origin" %}: {% if provenance.url %}{% module_link provenance.url %}<a href="{% scope_link %}{{ provenance.url }}{% endscope_link %}">{{ provenance.label }}</a>{% endmodule_link %}{% else %}{{ provenance.label }}{% endif %}</p>{% endif %}
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if task.status == 'BLOCKED' %}danger{% elif task.status == 'DONE' %}success{% elif task.status == 'IN_PROGRESS' %}primary{% else %}secondary{% endif %}">{{ task.get_status_display }}</span>{% include "management/_awaiting_project_badge.html" %}
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#tag"></use></svg>{{ task.get_priority_display }}</span>

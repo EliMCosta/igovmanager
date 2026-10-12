@@ -600,7 +600,7 @@ def refer(
         validate_target(actor, cycle, row.target)
         return row
     if create:
-        target = _create(actor, cycle, kind, key, values)
+        target = _create(actor, cycle, kind, key, values, reason)
     if target:
         _check_target(actor, cycle, kind, target)
     elif assignee and assignee not in referral_candidates(cycle, kind):
@@ -688,8 +688,11 @@ def can_fulfil(user, row):
     )
 
 
-def _create(actor, cycle, kind, key, values):
+def _create(actor, cycle, kind, key, values, reason):
     values = dict(values or {})
+    if kind == "task":
+        # The task does what the referral expects of it: its first line names it.
+        values.setdefault("title", reason.strip().splitlines()[0][:240])
     if kind == "project" and key != "project:primary":
         values.setdefault(
             "code", f"BPM-{cycle.pk.hex[:8]}-{hashlib.sha256(key.encode()).hexdigest()[:6]}".upper()
@@ -735,7 +738,7 @@ def fulfil_referral(actor, row, *, target=None, values=None):
         values = dict(values or {})
         if row.title and row.kind != "change":
             values.setdefault("title", row.title)
-        target = _create(actor, cycle, row.kind, row.key, values)
+        target = _create(actor, cycle, row.kind, row.key, values, row.reason)
     _check_target(actor, cycle, row.kind, target)
     setattr(row, row.kind, target)
     row.assignee = None
@@ -818,15 +821,18 @@ def create_destination(actor, cycle, kind, values):
         from work.services import create_task
 
         architecture.require_module("tasks")
-        return create_task(
+        task = create_task(
             actor=actor,
             title=common["title"],
             assignee=cycle.owner,
             unit=cycle.unit,
             project=values.get("project", project),
-            description=cycle.problem + "\n\n" + cycle.expected_outcome,
+            description=f"{cycle.title}\n\n{cycle.problem}\n\n{cycle.expected_outcome}",
             due_date=cycle.due_date,
         )
+        # Its delivery row links it to the cycle; the trail says it was made there.
+        record_transition(task, actor, "BPM_CREATED", metadata={"cycle": str(cycle.pk)})
+        return task
     if kind == "project":
         from work.services import create_project
 

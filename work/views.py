@@ -943,6 +943,34 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
     )
 
 
+def task_provenance(user, task):
+    """Where the task came from, when the reader may open it: its routine occurrence or improvement cycle."""
+    from django.utils.formats import date_format
+
+    if occurrence := getattr(task, "routine_occurrence", None):
+        from .routines import visible_routines
+
+        return {
+            "label": gettext("Routine %(routine)s · occurrence of %(date)s")
+            % {
+                "routine": occurrence.routine.title,
+                "date": date_format(occurrence.nominal_date, "SHORT_DATE_FORMAT"),
+            },
+            "url": reverse("management:routine-detail", args=[occurrence.routine_id])
+            if visible_routines(user).filter(pk=occurrence.routine_id).exists()
+            else "",
+        }
+    from governance.services import bpm
+
+    cycle = bpm.visible(user).filter(deliveries__task=task).first()
+    if cycle is None:
+        return None
+    return {
+        "label": gettext("Improvement cycle %(cycle)s") % {"cycle": cycle.title},
+        "url": reverse("management:bpm-cycle", args=[cycle.pk]),
+    }
+
+
 @login_required
 @vary_on_headers("X-Project-Dialog")
 def task_detail(request: HttpRequest, pk) -> HttpResponse:
@@ -991,6 +1019,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     flow_next_steps = [step for step in next_flow_steps(task) if can_view_task(request.user, step.task)]
     context = {
         "task": task,
+        "provenance": task_provenance(request.user, task),
         "planning_context": task_planning_context(request.user, task),
         "planning_link_required": link_required,
         "planning_contacts": planning_contacts(

@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, ngettext
 
 from core.localization import default_time_zone
 from core.models import TimeStampedUUIDModel
@@ -153,6 +153,17 @@ class RoutineSchedule(TimeStampedUUIDModel):
                 condition=models.Q(interval__gte=1), name="routine_schedule_positive_interval"
             ),
         ]
+
+    @property
+    def interval_label(self):
+        """How often it repeats, in the reader's language: "every 2 weeks"."""
+        count = self.interval
+        return {
+            "DAILY": ngettext("every %(count)s day", "every %(count)s days", count),
+            "WEEKLY": ngettext("every %(count)s week", "every %(count)s weeks", count),
+            "MONTHLY": ngettext("every %(count)s month", "every %(count)s months", count),
+            "YEARLY": ngettext("every %(count)s year", "every %(count)s years", count),
+        }[self.frequency] % {"count": count}
 
     def clean(self):
         if self.end_date and self.end_date < self.start_date:

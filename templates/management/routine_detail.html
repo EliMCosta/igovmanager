@@ -42,7 +42,7 @@
 <section class="panel">
   <h2>{% translate "Schedule history" %}</h2>
   {% for schedule in routine.schedules.all %}
-  <p>{{ schedule.effective_from|date:"SHORT_DATE_FORMAT" }} · {{ schedule.get_frequency_display }} · {{ schedule.interval }}</p>
+  <p>{{ schedule.effective_from|date:"SHORT_DATE_FORMAT" }} · {{ schedule.get_frequency_display }} · {{ schedule.interval_label }}</p>
   {% endfor %}
 </section>
 {% endblock %}
