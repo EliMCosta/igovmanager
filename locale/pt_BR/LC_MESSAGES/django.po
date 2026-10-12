@@ -55813,3 +55813,6 @@ msgstr "Risco residual {value0} ≥ limiar de escalada {value1}: a decisão exte
 
 msgid "Response submitted to the 2nd line."
 msgstr "Resposta submetida à 2ª linha."
+
+msgid "Waiting for the planning managers to cover the request."
+msgstr "Aguardando os gestores de planejamento cobrirem a solicitação."

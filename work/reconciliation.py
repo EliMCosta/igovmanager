@@ -243,13 +243,13 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             }
             if not impacted:
                 continue
-            # They no longer hold this responsibility, so what it asked of them is answered.
-            settle_task_requests(task, impacted)
             participants -= impacted
             if not participants:
                 if task.source_key and close_source_task(source_key=task.source_key):
                     result.closed += 1
                 continue
+            # The task stays with the others; what it asked of those who left is answered.
+            settle_task_requests(task, impacted)
             followers = {
                 int(value) for value in snapshot.get("automatic_follower_ids", []) if str(value).isdigit()
             }

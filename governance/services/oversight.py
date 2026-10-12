@@ -15,6 +15,7 @@ from core.review import (
     notify,
     record_transition,
     require_assigned_reviewer,
+    settle_own_requests,
     validate_reviewer,
 )
 from governance.models import (
@@ -306,6 +307,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
             "updated_at",
         ]
     )
+    settle_own_requests(change, actor)
     notify(
         reviewer,
         key=f"change-submitted:{change.pk}:{change.assessed_at.isoformat()}",
@@ -563,6 +565,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
     measurement.submitted_at = timezone.now()
     measurement.full_clean()
     measurement.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    settle_own_requests(measurement, actor)
     notify(
         reviewer,
         key=f"measurement-submitted:{measurement.pk}:{measurement.submitted_at.isoformat()}",
@@ -1031,6 +1034,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
             "updated_at",
         ]
     )
+    settle_own_requests(review, actor)
     notify(
         reviewer,
         key=f"contract-review-submitted:{review.pk}:{review.submitted_at.isoformat()}",
@@ -1245,6 +1249,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
     plan.submitted_at = timezone.now()
     plan.full_clean()
     plan.save(update_fields=["status", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    settle_own_requests(plan, actor)
     notify(
         reviewer,
         key=f"continuity-submitted:{plan.pk}:{plan.submitted_at.isoformat()}",
@@ -1397,6 +1402,7 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
     evaluation.submitted_at = timezone.now()
     evaluation.full_clean()
     evaluation.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    settle_own_requests(evaluation, actor)
     notify(
         reviewer,
         key=f"supplier-evaluation-submitted:{evaluation.pk}:{evaluation.submitted_at.isoformat()}",

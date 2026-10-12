@@ -743,7 +743,15 @@ def test_monitoring_update_fulfils_the_coverage_request_and_its_notice(planning_
     next_action = risk_next_action(risk, planning, can_act=True, viewer=reader)
     assert next_action["responsible"] == _requested_from(reader, need.unit_id)
     assert next_action["can_act"] is False
-    assert risk_next_action(risk, planning, can_act=True, viewer=manager)["can_act"] is True
+    # What it lists agrees: the owner waits, with nothing to follow; the planner gets the way to cover it.
+    assert next_action["pending"][0] == "Waiting for the planning managers to cover the request." and (
+        next_action["pending"][0].url is None
+    )
+    planner = risk_next_action(risk, planning, can_act=False, viewer=manager)
+    assert planner["can_act"] is True and planner["pending"][0].url
+    assert (
+        planner["pending"][0] == "Link the risk to an authorized planning action before starting treatment."
+    )
 
     # The planner covers the risk by reporting it in the monitoring update.
     client.force_login(manager)

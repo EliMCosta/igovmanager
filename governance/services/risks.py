@@ -882,23 +882,27 @@ def risk_next_action(
                 or next((path.url for path in planning.get("paths", ()) if path.url), None)
                 or reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-planning"
             )
-            pending.insert(
-                0,
-                Issue(
+            planners = planning.get("planners")
+            acts = can_act
+            if planners:
+                # A coverage request is open: the next step is the planners', whoever asked.
+                acts = viewer is not None and viewer in planners
+                result = {
+                    "responsible": ", ".join(person_label(user) for user in planners[:3])
+                    + ("…" if len(planners) > 3 else ""),
+                    "can_act": acts,
+                }
+            if acts:
+                first = Issue(
                     gettext("Link the risk to an authorized planning action before starting treatment."),
                     url=url,
                 )
-                if can_act
+            elif planners:
+                first = Issue(gettext("Waiting for the planning managers to cover the request."))
+            else:
                 # Who cannot act is told what the treatment waits for, not what to do.
-                else Issue(gettext("The treatment waits for an authorized planning action.")),
-            )
-        if uncovered and (planners := planning.get("planners")):
-            # The owner asked: the next step is the planner's.
-            result = {
-                "responsible": ", ".join(person_label(user) for user in planners[:3])
-                + ("…" if len(planners) > 3 else ""),
-                "can_act": viewer is not None and viewer in planners,
-            }
+                first = Issue(gettext("The treatment waits for an authorized planning action."))
+            pending.insert(0, first)
         if pending:
             return {
                 **result,

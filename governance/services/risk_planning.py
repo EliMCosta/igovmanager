@@ -300,15 +300,22 @@ def coverage_requests_to_answer(user):
         .exclude(_needs_no_coverage())
     )
     # Covered since it was asked (settling runs at the next approval or daily job): nothing to answer.
-    covered = []
     # ponytail: checks each open request of the user's units per call; settle on write if they pile up.
-    for item in open_requests.select_related("risk", "baseline__program", "baseline__release"):
-        try:
-            pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
-        except ValidationError:
-            continue
-        covered.append(item.pk)
+    covered = [
+        item.pk
+        for item in open_requests.select_related("risk", "baseline__program", "baseline__release")
+        if _covered(item)
+    ]
     return open_requests.exclude(pk__in=covered)
+
+
+def _covered(item) -> bool:
+    """Whether the plan now covers the record a coverage request asked about."""
+    try:
+        pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
+    except ValidationError:
+        return False
+    return True
 
 
 def _needs_no_coverage():
@@ -339,11 +346,8 @@ def settle_coverage_requests():
     for item in pending.select_for_update(of=("self",)).select_related(
         "risk", "baseline__program", "baseline__release", "requested_by"
     ):
-        if item.pk not in needless:
-            try:
-                pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
-            except ValidationError:
-                continue
+        if item.pk not in needless and not _covered(item):
+            continue
         item.fulfilled_at = timezone.now()
         item.save(update_fields=["fulfilled_at", "updated_at"])
         # The planners' notices of this request, answered or not needed any more.

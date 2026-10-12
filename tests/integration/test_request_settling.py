@@ -17,7 +17,13 @@ from governance.services.oversight import (
     reassign_change,
     return_change,
 )
+from governance.services.releases import create_version
+from tests.support import releases as release_fixtures
 from tests.support.governance_oversight import reference
+
+release_actor = release_fixtures.release_actor
+release_reviewer = release_fixtures.release_reviewer
+release_setup = release_fixtures.release_setup
 
 pytestmark = pytest.mark.django_db
 
@@ -146,3 +152,55 @@ def test_a_pool_task_settles_the_request_of_every_recipient(unit, user_factory):
     finish_task(change)
 
     assert _request(first, change).read_at is not None and _request(second, change).read_at is not None
+
+
+def test_syncing_one_approver_keeps_the_requests_of_the_approver_who_still_holds_the_work(
+    release_setup, user_factory, unit, django_capture_on_commit_callbacks
+):
+    from core.models import AccessRole, RoleAssignment
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    s = release_setup
+    second = user_factory(role=None)
+    RoleAssignment.objects.create(user=second, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=unit)
+    approvers = {s["reviewer"], second}
+    with django_capture_on_commit_callbacks(execute=True):
+        versions = [
+            create_version(actor=s["actor"], target=s["service"].service, label=label)
+            for label in ("3.0.0", "3.0.1")
+        ]
+    tasks = Task.objects.filter(source_object_id__in=[str(v.pk) for v in versions])
+    assert tasks.count() == 2 and {t.assignee_id for t in tasks} <= {u.pk for u in approvers}
+    holder = next(user for user in approvers if tasks.filter(assignee=user).exists())
+    other = (approvers - {holder}).pop()
+    asked = Notification.objects.filter(recipient=holder, about__in=[_label(v) for v in versions])
+    assert asked.count() == 2 and not asked.exclude(read_at=None).exists()
+
+    # Syncing only the other approver hands each task to them; the holder is still an approver.
+    reconcile_responsibilities({other.pk})
+
+    assert tasks.filter(assignee=other).count() == 2
+    assert not asked.exclude(read_at=None).exists()
+
+
+def test_resending_a_returned_revision_answers_the_return_notice(unit, user_factory):
+    from governance.models import GuidingDocument
+    from governance.services.guiding_documents import return_revision, submit_revision
+    from tests.support.grc_governance import _catalog, _draft_revision
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    release, control = _catalog(author, "3")
+    document = GuidingDocument.objects.create(code="POL-RESEND", kind="POLICY", unit=unit, owner=author)
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, reviewer)
+    return_revision(revision, reviewer, reason="Cite the legal basis.")
+    returned = _request(author, revision)
+    assert returned.severity == NotificationSeverity.WARNING and returned.read_at is None
+
+    revision.refresh_from_db()
+    submit_revision(revision, author, reviewer)
+
+    returned.refresh_from_db()
+    assert returned.read_at is not None

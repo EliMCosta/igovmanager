@@ -56119,3 +56119,6 @@ msgstr "Riesgo residual {value0} ≥ umbral de escalamiento {value1}: se exige u
 
 msgid "Response submitted to the 2nd line."
 msgstr "Respuesta presentada a la segunda línea."
+
+msgid "Waiting for the planning managers to cover the request."
+msgstr "A la espera de que los gestores de planificación cubran la solicitud."

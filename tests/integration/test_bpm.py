@@ -192,6 +192,31 @@ def test_model_approve_and_return_notify_submitter_and_close_review_task(actors,
     assert approved.message == f"AS IS · {cycle.title}: Looks good"
 
 
+def test_model_review_requests_settle_for_every_candidate_when_the_review_ends(
+    actors, process, user_factory, unit
+):
+    from core.models import AccessRole, Notification, NotificationSeverity, RoleAssignment
+
+    author, reviewer = actors
+    second = user_factory(role=None)
+    RoleAssignment.objects.create(user=second, role=AccessRole.objects.get(code="BPM_TEST"), unit=unit)
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    asked = Notification.objects.filter(
+        dedup_key__startswith=f"bpm-model-submitted:{revision.pk}:", recipient__in=[reviewer, second]
+    )
+    assert asked.count() == 2
+    assert {n.severity for n in asked} == {NotificationSeverity.ACTION}
+    assert not asked.exclude(read_at=None).exists()
+
+    revision.refresh_from_db()
+    # One candidate returns it: the pool task closes and nobody is still asked to review it.
+    bpm.model_decision(reviewer, revision, "return", "Needs more detail", revision.version)
+
+    assert not asked.filter(read_at=None).exists()
+
+
 def test_referral_reset_notifies_submitter_and_closes_review_task(actors, process):
     from core.models import Notification
     from work.models import Task, TaskStatus

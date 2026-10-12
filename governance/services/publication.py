@@ -21,6 +21,7 @@ from core.review import (
     notify,
     record_transition,
     require_assigned_reviewer,
+    settle_own_requests,
     validate_reviewer,
 )
 from core.unit_scope import active_unit_scope, apply_analysis_scope, remember_collection
@@ -582,6 +583,7 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
     publication.submitted_by = editor
     publication.submitted_at = timezone.now()
     publication.save(update_fields=["state", "reviewer", "submitted_by", "submitted_at", "updated_at"])
+    settle_own_requests(publication, editor)
     notify(
         reviewer,
         key=f"publication-submitted:{publication.pk}:{publication.submitted_at.isoformat()}",

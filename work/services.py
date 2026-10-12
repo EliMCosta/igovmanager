@@ -1953,9 +1953,11 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         _task_activity(task, actor, "SOURCE_REOPENED", gettext_lazy("Liability reopened at source."))
         return task, "reopened"
     if responsibility_changed:
-        if previous_responsibility[0] not in (None, task.assignee_id):
+        previous = previous_responsibility[0]
+        # A partial sync only sees some candidates: someone still sharing the task keeps their requests.
+        if previous not in (None, task.assignee_id, *task.source_snapshot.get("participant_ids", [])):
             # The work moved on: what was asked of the previous assignee is no longer theirs to do.
-            settle_task_requests(task, {previous_responsibility[0]})
+            settle_task_requests(task, {previous})
         _task_activity(
             task,
             actor,
@@ -2002,8 +2004,7 @@ def settle_task_requests(task: Task, recipient_ids) -> None:
         return
     # source_type is the model label itself for tasks the modules open one by one.
     about = f"{task.source_snapshot.get('model_label') or task.source_type}:{task.source_object_id}"
-    for recipient_id in [None] if recipient_ids is None else recipient_ids:
-        settle_requests(about, recipient_id=recipient_id)
+    settle_requests(about, recipient_ids=recipient_ids)
 
 
 def _task_managers(task: Task) -> Iterable:

@@ -179,16 +179,24 @@ def settle_notifications(prefix: str) -> None:
     )
 
 
-def settle_requests(about: str, *, recipient_id=None) -> None:
+def settle_requests(about: str, *, recipient_id=None, recipient_ids=None) -> None:
     """Mark read the requests to act on ``about`` (``request_subject``), once that work is done.
 
-    Only ``recipient_id``'s when given: a task handed on settles the request of whoever held it.
+    Only ``recipient_id``'s (or those of ``recipient_ids``) when given: a task handed on settles
+    the requests of whoever held it.
     """
     now = timezone.now()
     requests = Notification.objects.filter(about=about.lower(), read_at=None)
     if recipient_id is not None:
         requests = requests.filter(recipient_id=recipient_id)
+    if recipient_ids is not None:
+        requests = requests.filter(recipient_id__in=recipient_ids)
     requests.update(read_at=now, updated_at=now)
+
+
+def settle_own_requests(record, actor) -> None:
+    """The submitter resending a returned record has answered the return notice they got for it."""
+    settle_requests(request_subject(record), recipient_id=actor.pk)
 
 
 def overdue_milestone(days_overdue: int) -> int | None:

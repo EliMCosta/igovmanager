@@ -26,6 +26,7 @@ from core.review import (
     record_transition,
     require_assigned_reviewer,
     reviewer_queryset,
+    settle_own_requests,
     validate_reviewer,
 )
 from governance.models import (
@@ -483,6 +484,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
             "updated_at",
         ]
     )
+    settle_own_requests(revision, actor)
     notify(
         reviewer,
         key=f"guiding-document-submitted:{revision.pk}:{revision.submitted_at.isoformat()}",
