@@ -34,7 +34,14 @@ from compliance.services.evidence import inspect_evidence_file
 from compliance.services.findings import open_review_task
 from core.localization import localized_choice_label, localized_date
 from core.models import CapabilityCode, NotificationSeverity
-from core.review import notify, record_transition, reviewer_queryset, settle_notifications
+from core.review import (
+    notify,
+    record_transition,
+    request_subject,
+    reviewer_queryset,
+    settle_notifications,
+    settle_requests,
+)
 
 
 def _reviewers(program):
@@ -171,7 +178,7 @@ def create_external_audit_diligence(
             value0=localized_date(diligence.response_due_date),
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
-        severity=NotificationSeverity.WARNING,
+        about=diligence,
     )
     return diligence
 
@@ -210,7 +217,7 @@ def reassign_diligence(
         title=format_lazy(gettext_lazy("Audit request assigned: {value0}"), value0=f"{diligence.reference}"),
         message=reason,
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
-        severity=NotificationSeverity.WARNING,
+        about=diligence,
     )
     record_transition(
         diligence, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
@@ -347,6 +354,8 @@ def submit_diligence_response(
     )
     diligence.status = ExternalAuditDiligenceStatus.UNDER_REVIEW
     diligence.save(update_fields=["status", "updated_at"])
+    # The answer the owner was asked for (or asked to redo) is now with the second line.
+    settle_requests(request_subject(diligence))
     for reviewer in _reviewers(diligence.engagement.program).exclude(pk=actor.pk):
         notify(
             recipient=reviewer,
@@ -360,7 +369,7 @@ def submit_diligence_response(
             ),
             link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk})
             + "#diligence-response",
-            severity=NotificationSeverity.WARNING,
+            about=response,
         )
     open_review_task(
         response,
@@ -430,7 +439,9 @@ def review_diligence_response(
         ),
         message=notes.strip() or gettext_lazy("The answer was approved by the second line."),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
-        severity=NotificationSeverity.WARNING,
+        # A rejection asks for a new answer, which settles it (submit_diligence_response).
+        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
+        about=None if approve else response.diligence,
     )
     return response
 
@@ -480,7 +491,6 @@ def send_diligence_response(
             value0=f"{response.delivery_reference}",
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
-        severity=NotificationSeverity.WARNING,
     )
     return response
 
@@ -571,7 +581,7 @@ def request_diligence_extension(
             ),
             link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk})
             + "#diligence-extensions",
-            severity=NotificationSeverity.WARNING,
+            about=extension,
         )
     open_review_task(
         extension,
@@ -659,6 +669,6 @@ def decide_diligence_extension(
             value0=localized_date(extension.diligence.response_due_date),
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": extension.diligence_id}),
-        severity=NotificationSeverity.WARNING,
+        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
     )
     return extension

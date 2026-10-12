@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from core.models import (
     AccessRole,
@@ -12,6 +12,7 @@ from core.models import (
     Capability,
     CapabilityCode,
     Notification,
+    NotificationSeverity,
     Role,
     RoleAssignment,
 )
@@ -688,6 +689,13 @@ def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_f
 
     revision1.refresh_from_db()
     assert revision1.state == ICTPlanRevisionState.SUPERSEDED
+    # Its requester hears once per cycle that the demand is in an approved plan, not once per revision.
+    assert (
+        Notification.objects.filter(
+            dedup_key__startswith=f"planning-demand-planned:{need.inventory_item_id}:"
+        ).count()
+        == 1
+    )
     # _supersede_approved_plan_revisions bulk-updates without signals; it must enqueue
     # the periodic reconciliation job so tasks derived from the superseded revision
     # (e.g. its monitoring periods) don't go stale until the next daily schedule.
@@ -707,15 +715,31 @@ def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning
 
     task = Task.objects.get(source_type="governance", source_object_id=str(revision.pk))
     assert (task.assignee, task.kind, task.status) == (approver, "REVIEW", "TODO")
+    about = f"governance.ictplanrevision:{revision.pk}"
+    appraise = Notification.objects.get(recipient=approver, about=about)
+    assert appraise.severity == NotificationSeverity.ACTION and appraise.read_at is None
 
     decide_plan_revision(revision, approver, **_decision("COM-APPRAISAL"), expected_state="APPRAISAL")
 
     task.refresh_from_db()
     assert (task.assignee, task.kind, task.status) == (final_chair, "REVIEW", "TODO")
-    assert Notification.objects.filter(
+    # The appraisal answers its request; the final approval asks its own recorder.
+    appraise.refresh_from_db()
+    assert appraise.read_at is not None
+    approve = Notification.objects.get(
         recipient=final_chair,
         dedup_key__startswith=f"planning-plan-stage:{revision.pk}:REVIEW:{final_chair.pk}:",
-    ).exists()
+    )
+    assert approve.severity == NotificationSeverity.ACTION and approve.read_at is None
+    # The submitter hears the draft was appraised, not that it was approved.
+    appraised = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-plan-decision:")
+    with translation.override("en"):
+        assert appraised.display_title == f"Draft appraised — awaiting final approval: {revision.plan.code}"
+
+    decide_plan_revision(revision, final_chair, **_decision("FINAL"), expected_state="REVIEW")
+
+    approve.refresh_from_db()
+    assert approve.read_at is not None
 
 
 @pytest.mark.django_db

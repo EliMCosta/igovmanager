@@ -56836,3 +56836,7 @@ msgstr "Aprobar o rechazar la excepción mediante su acción de decisión con al
 
 msgid "Process improvements to verify"
 msgstr "Mejoras de proceso por verificar"
+
+#, python-brace-format
+msgid "Draft appraised — awaiting final approval: {value0}"
+msgstr "Borrador apreciado — pendiente de aprobación final: {value0}"

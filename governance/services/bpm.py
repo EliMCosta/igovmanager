@@ -16,14 +16,14 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.models import AuditEvent, CapabilityCode
+from core.models import AuditEvent, CapabilityCode, NotificationSeverity
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
     has_action_capability,
     scope_queryset,
 )
-from core.review import notify, record_transition, reviewer_queryset
+from core.review import notify, record_transition, request_subject, reviewer_queryset, settle_requests
 from governance import models as m
 from governance.bpm_models import (
     BPM_TARGETS,
@@ -258,6 +258,7 @@ def _reset_reviews(cycle, *, notify_authors=True):
                 title=gettext_lazy("Process model review reset"),
                 message=gettext_lazy("The cycle changed; resubmit this model for review."),
                 link=reverse("management:bpm-model", args=[revision.pk]),
+                about=revision,
             )
     cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
 
@@ -675,6 +676,9 @@ def refer(
     # A changed routing definition invalidates a pending design review.
     if cycle.state == "DESIGN":
         _reset_reviews(cycle)
+    if row.assignee or target:
+        # Assigned or resolved: the owner no longer has to route it.
+        settle_requests(request_subject(row), recipient_id=cycle.owner_id)
     if row.assignee:
         notify(
             row.assignee,
@@ -693,6 +697,7 @@ def refer(
             message=gettext_lazy("Open the process cycle to assign the required delivery work."),
             link=reverse("management:bpm-cycle", args=[cycle.pk]),
             actor=actor,
+            about=row,
         )
     _associate(actor, cycle, kind)
     changed(cycle, actor, "BPM_REFERRED", referral=str(row.pk), kind=kind)
@@ -822,6 +827,8 @@ def decline_referral(actor, row, reason):
         message=format_lazy("{} · {}: {}", LABELS[row.kind], cycle.title, reason),
         link=reverse("management:bpm-cycle", args=[cycle.pk]),
         actor=actor,
+        # The owner routes it again (refer settles it).
+        about=row,
     )
     changed(cycle, actor, "BPM_REFERRAL_DECLINED", referral=str(row.pk), reason=reason)
     return row
@@ -1133,6 +1140,8 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
     if operation == "submit":
         from work.permissions import eligible_users
 
+        # Resubmitting answers a return or a reset review.
+        settle_requests(request_subject(revision))
         # Ask those who can approve, as the review task requires; a returner alone cannot finish it.
         for candidate in eligible_users({cycle.unit_id}, capability=CAP, action="approve").exclude(
             pk__in=model_authors(revision)
@@ -1165,6 +1174,9 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
             # Which model, and of which cycle, the decision is about.
             message=format_lazy("{} · {}: {}", _PURPOSE_LABELS[revision.purpose], cycle.title, evidence),
             link=reverse("management:bpm-model", args=[revision.pk]),
+            # A return asks the authors to rework and resubmit the model.
+            severity=NotificationSeverity.INFO if operation == "approve" else NotificationSeverity.WARNING,
+            about=None if operation == "approve" else revision,
         )
     if operation == "approve":
         if revision.purpose == "AS_IS":

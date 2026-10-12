@@ -20,7 +20,7 @@ from core.permissions import (
     scope_queryset,
     unit_tree,
 )
-from core.review import notify, record_transition
+from core.review import notify, record_transition, request_subject, settle_requests
 from governance import models as m
 from governance.models import PlanningScope, PlanningVisibility
 from governance.performance import MET, evaluate
@@ -298,6 +298,7 @@ def notify_triage(demand, actor):
             ),
             link=reverse("management:planning-value-detail", args=["needs", demand.pk]),
             actor=actor,
+            about=demand,
         )
 
 
@@ -423,6 +424,7 @@ def adopt_demand(actor, demand, campaign, code):
         # Proposing it to planning is the triage decision: it no longer awaits triage.
         demand.triage = "PLANNING"
         demand.save()
+        settle_requests(request_subject(demand))
     record_transition(
         demand, actor, "PROPOSED_TO_PLAN", metadata={"need": str(need.pk), "campaign": str(campaign.pk)}
     )
@@ -852,7 +854,8 @@ def mark_plan_demands(revision):
         if demand.state == "PLANNED":
             notify(
                 demand.requester,
-                key=f"planning-demand-planned:{demand.pk}:{revision.pk}",
+                # Once per cycle: its strategic and tactical plans, and each new revision, cover it again.
+                key=f"planning-demand-planned:{demand.pk}:{revision.plan.cycle_id}",
                 title=format_lazy(
                     gettext_lazy("Demand included in an approved plan: {value0}"), value0=demand.title
                 ),

@@ -55,7 +55,15 @@ from core.models import (
     NotificationSeverity,
 )
 from core.permissions import action_capability_candidates, has_action_capability
-from core.review import notify, overdue_milestone, record_transition, reviewer_queryset, settle_notifications
+from core.review import (
+    notify,
+    overdue_milestone,
+    record_transition,
+    request_subject,
+    reviewer_queryset,
+    settle_notifications,
+    settle_requests,
+)
 
 # ponytail: fixed recurrence window; upgrade to a per-program cadence setting if programs ever need
 # their own recurrence lead time.
@@ -261,6 +269,7 @@ def start_campaign(
                 value1=localized_date(due_date),
             ),
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
+            about=assessment,
         )
     return campaign
 
@@ -379,6 +388,7 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
         ),
         message=reason,
         link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
+        about=assessment,
     )
     record_transition(
         assessment,
@@ -710,6 +720,8 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     assessment.review_notes = ""
     assessment.save(update_fields=["state", "submitted_by", "submitted_at", "review_notes", "updated_at"])
     record_transition(assessment, actor, "SUBMIT")
+    # The assessment and any return of it are answered; the reviewers' turn starts.
+    settle_requests(request_subject(assessment))
     reviewers = (
         [assessment.reviewer] if assessment.reviewer_id else _program_reviewers(assessment.campaign.program)
     )
@@ -726,6 +738,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
                 value0=actor.get_full_name() or actor.get_username(),
             ),
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
+            about=assessment,
         )
     _reconcile_review_pool(assessment)
     return assessment
@@ -767,6 +780,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     # submit_assessment clears review_notes; the trail keeps every return for the review history.
     record_transition(assessment, actor, "RETURN", metadata={"notes": notes})
     settle_notifications(f"compliance-submitted:{assessment.pk}:")
+    settle_requests(request_subject(assessment))
     _reconcile_review_pool(assessment)
     notify(
         assessment.executor,
@@ -777,6 +791,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
         message=notes,
         link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         severity=NotificationSeverity.WARNING,
+        about=assessment,
     )
     return assessment
 
@@ -819,6 +834,7 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
         )
     record_transition(assessment, actor, "ASSESSMENT_WITHDRAW", metadata={"reason": reason})
     settle_notifications(f"compliance-submitted:{assessment.pk}:")
+    settle_requests(request_subject(assessment))
     return assessment
 
 
@@ -885,6 +901,7 @@ def approve_assessment(
     assessment.save(update_fields=["state", "approved_by", "approved_at", "review_notes", "updated_at"])
     record_transition(assessment, actor, "APPROVE", metadata={"notes": notes})
     settle_notifications(f"compliance-submitted:{assessment.pk}:")
+    settle_requests(request_subject(assessment))
     _reconcile_review_pool(assessment)
     if has_finding:
         finding, created = ComplianceFinding.objects.get_or_create(
@@ -926,7 +943,7 @@ def approve_assessment(
                     "As the Control Owner, be aware of the finding and provide your solution."
                 ),
                 link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
-                severity=NotificationSeverity.WARNING,
+                about=finding,
             )
     _advance_next_due(assessment, timezone.localdate(assessment.approved_at))
     _complete_if_done(assessment.campaign)
@@ -1095,7 +1112,7 @@ def request_exception(
             message=exception.justification,
             link=reverse("compliance:program-detail", kwargs={"pk": program_control.baseline.program_id})
             + f"#exception-{exception.pk}",
-            severity=NotificationSeverity.WARNING,
+            about=exception,
         )
     pending_task(
         exception,
@@ -1210,7 +1227,6 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
                 title=title,
                 message=reason,
                 link=link,
-                severity=NotificationSeverity.WARNING,
             )
     else:
         notify(

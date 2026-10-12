@@ -18,7 +18,14 @@ from django.utils.translation import gettext_lazy
 
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
-from core.review import notify, overdue_milestone, record_transition, reviewer_queryset
+from core.review import (
+    notify,
+    overdue_milestone,
+    record_transition,
+    request_subject,
+    reviewer_queryset,
+    settle_requests,
+)
 from governance.service_management_models import (
     CapacityMetric,
     CapacityObservation,
@@ -537,6 +544,7 @@ def ensure_change_review(change):
                 link=reverse(
                     "management:service-management-detail", kwargs={"kind": "reviews", "pk": review.pk}
                 ),
+                about=review,
             )
     return review
 
@@ -580,6 +588,7 @@ def verify_record(*, actor, record, notes, effective=True):
         record.verification, record.effective = notes.strip(), effective
     record.verified_by, record.verified_at = actor, timezone.now()
     record.save()
+    settle_requests(request_subject(record))
     record_transition(record, actor, "VERIFY", metadata={"effective": effective, "evidence": notes})
     if isinstance(record, ServiceImprovement):
         # Not effective: the improvement returns to its owner for another action.

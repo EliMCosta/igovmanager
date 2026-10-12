@@ -25,7 +25,7 @@ from core.localization import (
     reference_label,
     render_text,
 )
-from core.models import BackgroundJob, CapabilityCode
+from core.models import BackgroundJob, CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability
 from core.review import notify, record_transition, settle_notifications
 from core.spreadsheets import safe_csv_writer
@@ -533,6 +533,7 @@ def _assign_review(report, reviewer, *, key, message):
         title=gettext_lazy("Report pending review"),
         message=message,
         link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
+        about=report,
     )
     from governance.services.grc_work import pending_task
 
@@ -657,6 +658,9 @@ def review_report(report, actor, *, approve, notes=""):
         ),
         message=notes,
         link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
+        # A return asks the drafter to adjust; its task hand-over settles it on resubmission.
+        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
+        about=None if approve else report,
     )
     from governance.services.grc_work import finish_task, pending_task
 
@@ -871,6 +875,7 @@ def schedule_reports():
                     date=localized_date(report.due_date),
                 ),
                 link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
+                about=report,
             )
 
     return {"created": created, "referral_followups": schedule_referral_followups()}

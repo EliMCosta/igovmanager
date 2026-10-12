@@ -21,7 +21,7 @@ from core.permissions import (
     has_action_capability,
     scope_queryset,
 )
-from core.review import notify, record_transition, reviewer_queryset
+from core.review import notify, record_transition, request_subject, reviewer_queryset, settle_requests
 from governance.models import (
     GovernanceRisk,
     RiskInstitutionalOrigin,
@@ -436,6 +436,7 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
             ),
             link=reverse("management:risk-treatment", kwargs={"pk": risk.pk}),
             actor=actor,
+            about=referral,
         )
     return referral
 
@@ -450,6 +451,7 @@ def supersede_stale_referrals(risk, actor):
         referral.save(update_fields=["outcome", "updated_at"])
         # Nobody chases the return of a replaced referral.
         finish_task(referral, cancelled=True, actor=actor)
+        settle_requests(request_subject(referral))
         record_transition(risk, actor, "TREATMENT_SUPERSEDED", metadata={"referral": str(referral.pk)})
 
 
@@ -488,6 +490,8 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
     from governance.services.grc_work import finish_task
 
     finish_task(referral)
+    # Its follow-up task opens only once the return is due: the request may be all there is.
+    settle_requests(request_subject(referral))
     record_transition(
         referral.risk,
         actor,
@@ -548,8 +552,8 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
             gettext_lazy("{value0} — due {value1}."), value0=title, value1=localized_date(due_date)
         ),
         link=reverse("management:task-detail", kwargs={"pk": item.task.pk}),
-        severity=NotificationSeverity.WARNING,
         actor=actor,
+        about=item,
     )
     return item.task
 
@@ -559,6 +563,8 @@ def announce_action_outcome(task):
     item = RiskTreatmentAction.objects.select_related("risk__owner").filter(task=task).first()
     if item is None:
         return
+    # Its assignee finished the action: the request to carry it out is answered.
+    settle_requests(request_subject(item))
     notify(
         item.risk.owner,
         key=f"governance:risk:{item.risk_id}:action:{item.pk}:{task.status}:{task.updated_at.isoformat()}",
@@ -657,6 +663,7 @@ def schedule_referral_followups():
                 ),
                 link=url + "#treatment-referrals",
                 severity=NotificationSeverity.WARNING,
+                about=referral,
             )
         count += 1
     return count

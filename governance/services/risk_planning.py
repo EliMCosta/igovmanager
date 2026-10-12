@@ -261,6 +261,7 @@ def request_planning_coverage(actor, *, risk=None, baseline=None):
                 ),
                 link=subject_link(risk, baseline),
                 actor=actor,
+                about=item,
             )
     return item, managers, created
 

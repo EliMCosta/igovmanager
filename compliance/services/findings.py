@@ -41,7 +41,14 @@ from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_choice_label, localized_date
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
 from core.permissions import action_capability_candidates
-from core.review import notify, record_transition, reviewer_queryset, settle_notifications
+from core.review import (
+    notify,
+    record_transition,
+    request_subject,
+    reviewer_queryset,
+    settle_notifications,
+    settle_requests,
+)
 
 
 def _reviewers(program):
@@ -262,7 +269,7 @@ def create_external_finding(
             )
         ),
         link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
-        severity=NotificationSeverity.WARNING,
+        about=finding,
     )
     return finding
 
@@ -307,7 +314,7 @@ def create_finding_action(
             value0=localized_date(action.due_date),
         ),
         link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
-        severity=NotificationSeverity.WARNING,
+        about=action,
     )
     return action
 
@@ -358,7 +365,7 @@ def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, re
         title=title,
         message=reason,
         link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
-        severity=NotificationSeverity.WARNING,
+        about=finding,
     )
     record_transition(
         finding, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
@@ -393,7 +400,7 @@ def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str)
         title=format_lazy(gettext_lazy("Assigned action: {value0}"), value0=f"{action.title}"),
         message=reason,
         link=reverse("compliance:finding-detail", kwargs={"pk": action.finding_id}),
-        severity=NotificationSeverity.WARNING,
+        about=action,
     )
     record_transition(
         action, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
@@ -538,6 +545,8 @@ def submit_finding_response(
         status=FindingResponseStatus.SUBMITTED,
         prepared_by=actor,
     )
+    # The answer the owner was asked for (or asked to redo) is now with the second line.
+    settle_requests(request_subject(finding))
     for reviewer in _reviewers(finding.program).exclude(pk=actor.pk):
         notify(
             recipient=reviewer,
@@ -550,7 +559,7 @@ def submit_finding_response(
                 value0=f"{response.revision}",
             ),
             link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}) + "#finding-response",
-            severity=NotificationSeverity.WARNING,
+            about=response,
         )
     open_review_task(
         response,
@@ -617,7 +626,9 @@ def review_finding_response(
         ),
         message=notes.strip() or gettext_lazy("The answer was approved by the second line."),
         link=reverse("compliance:finding-detail", kwargs={"pk": response.finding_id}),
-        severity=NotificationSeverity.WARNING,
+        # A rejection asks for a new answer, which settles it (submit_finding_response).
+        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
+        about=None if approve else response.finding,
     )
     return response
 
@@ -655,7 +666,6 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
             value0=f"{response.delivery_reference}",
         ),
         link=reverse("compliance:finding-detail", kwargs={"pk": response.finding_id}),
-        severity=NotificationSeverity.WARNING,
     )
     return response
 
@@ -763,7 +773,7 @@ def request_deadline_extension(
                 value0=localized_date(extension.requested_due_date),
             ),
             link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}) + "#finding-extensions",
-            severity=NotificationSeverity.WARNING,
+            about=extension,
         )
     open_review_task(
         extension,
@@ -862,7 +872,7 @@ def decide_deadline_extension(
             value0=localized_date(getattr(extension.finding, field)),
         ),
         link=reverse("compliance:finding-detail", kwargs={"pk": extension.finding_id}),
-        severity=NotificationSeverity.WARNING,
+        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
     )
     return extension
 

@@ -15,7 +15,7 @@ from core.issues import Issue
 from core.localization import format_money, localized_choice_label
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
-from core.review import notify, record_transition
+from core.review import notify, record_transition, request_subject, settle_requests
 from governance import models as m
 from governance.models import ICTPlanKind, PlanningMode
 from governance.services import architecture as arch
@@ -158,6 +158,7 @@ def save_handover(actor, instance, values):
         title=title,
         message=gettext_lazy("The operational owner must accept the handover."),
         link=link,
+        about=instance,
     )
     return instance
 
@@ -976,6 +977,7 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
     demand.triage_service = service
     demand.triage_project = project
     demand.save()
+    settle_requests(request_subject(demand))
     record_transition(demand, actor, "NEED_TRIAGE", metadata={"disposition": disposition, "reason": reason})
     notify(
         demand.requester,

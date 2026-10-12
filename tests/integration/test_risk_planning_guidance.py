@@ -732,7 +732,7 @@ def test_monitoring_update_fulfils_the_coverage_request_and_its_notice(planning_
     client.post(reverse("management:risk-planning-request", args=[risk.pk]))
     item = m.PlanningCoverageRequest.objects.get(risk=risk, fulfilled_at=None)
     asked = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-coverage-request:")
-    assert asked.read_at is None
+    assert asked.read_at is None and asked.severity == "ACTION"
 
     def queued():
         return [e for e in waiting_decisions(manager) if e["label"] == "Coverage requests"]

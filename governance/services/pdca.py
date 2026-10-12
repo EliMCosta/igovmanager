@@ -726,6 +726,7 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
                 title=title,
                 message=format_lazy(gettext_lazy("Deadline {value0}."), value0=localized_date(regularize_by)),
                 link=reverse("management:planning-pdca", args=[action.plan_revision_id]),
+                about=item,
             )
         chair = cycle.final_body.chair
         assignee = chair if chair in eligible else min(eligible, key=lambda user: user.username)
@@ -745,7 +746,7 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
 def decide_authorization(
     *, actor, authorization, approve, reference, evidence_url="", decided_on=None, opinion="", evidence=None
 ):
-    from core.review import record_transition
+    from core.review import record_transition, request_subject, settle_requests
     from governance.services.grc_work import finish_task
     from governance.services.planning import _validate_decision_recorder, apply_deliberation_evidence
     from work.project_services import lock_graph
@@ -785,6 +786,8 @@ def decide_authorization(
     item.decided_at = timezone.now()
     item.save()
     finish_task(item)
+    # Every eligible recorder was asked; the task holds only one of them.
+    settle_requests(request_subject(item))
     record_transition(
         item.action,
         actor,

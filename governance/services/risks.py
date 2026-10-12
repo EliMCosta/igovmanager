@@ -24,7 +24,14 @@ from core.permissions import (
     scope_queryset,
     unit_tree,
 )
-from core.review import notify, record_transition, reviewer_queryset, settle_notifications
+from core.review import (
+    notify,
+    record_transition,
+    request_subject,
+    reviewer_queryset,
+    settle_notifications,
+    settle_requests,
+)
 from governance.models import (
     GovernanceRisk,
     GovernanceRiskAssessment,
@@ -109,6 +116,7 @@ def announce_risk_policy_draft(policy: RiskPolicy, actor) -> None:
                 value1=localized_date(policy.effective_from),
             ),
             link=reverse("management:risk-policy-list"),
+            about=policy,
         )
 
 
@@ -137,6 +145,7 @@ def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
     policy.save(
         update_fields=["state", "approved_by", "approved_at", "updated_at"],
     )
+    settle_requests(request_subject(policy))
     AuditEvent.append(
         action="RISK_POLICY_APPROVED",
         object_type="governance.riskpolicy",
@@ -322,6 +331,8 @@ def record_risk_snapshot(
         # Nobody chases a closed risk's current referral; its return can still be recorded.
         for referral in risk.referrals.filter(outcome="PENDING"):
             finish_task(referral, cancelled=True, actor=actor)
+    # A new assessment answers a return of the acceptance (acceptance_return).
+    settle_notifications(f"risk-acceptance-returned:{risk.pk}:")
     _sync_acceptance_decision(risk, actor, previous=previous, reopened_by=history if reopened else None)
     return history
 
@@ -380,7 +391,7 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
     )
     if reopened_by is None:
         return
-    from core.localization import format_date
+    from core.localization import localized_date
 
     # An owner who answers a return resends the acceptance: say what the deciders are looking at.
     resubmitted = (
@@ -399,15 +410,15 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
             title=title,
             message=format_lazy(
                 gettext_lazy("Acceptance resubmitted after return: valid until {value0}."),
-                value0=format_date(reopened_by.accepted_until),
+                value0=localized_date(reopened_by.accepted_until),
             )
             if resubmitted
             else gettext_lazy(
                 "The owner accepted the risk above the risk appetite. A risk manager other than the owner approves the acceptance before the risk moves to monitoring."
             ),
             link=url,
-            severity=NotificationSeverity.WARNING,
             actor=actor,
+            about=risk,
         )
 
 
@@ -569,6 +580,7 @@ def return_risk_acceptance(risk: GovernanceRisk, actor, *, reason: str) -> Gover
         link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
         severity=NotificationSeverity.WARNING,
         actor=actor,
+        about=risk,
     )
     return risk
 

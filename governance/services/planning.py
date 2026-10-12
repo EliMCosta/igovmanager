@@ -31,7 +31,7 @@ from core.permissions import (
     has_action_capability,
     permitted_unit_ids,
 )
-from core.review import notify, record_transition
+from core.review import notify, record_transition, request_subject, settle_requests
 from governance.models import (
     Contract,
     GuidingDocumentRevisionState,
@@ -1915,6 +1915,8 @@ def _create_decision(
     )
     _decision_evidence(decision, upload=upload, url=evidence_url)
     decision.save()
+    # Recorded: the request to deliberate is answered (a return notifies the submitter afterwards).
+    settle_requests(request_subject(target))
     return decision
 
 
@@ -2037,6 +2039,8 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
     }:
         raise ValidationError(gettext("The work plan is not editable."))
     _validate_foundation_preparation(foundation)
+    # Resubmitting answers a return.
+    settle_requests(request_subject(foundation))
     payload_hash = _preparation_hash(foundation)
     if foundation.predecessor_id and foundation.predecessor.preparation_hash == payload_hash:
         previous = (
@@ -2087,6 +2091,7 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=_planning_cycle_link(foundation.cycle_id, "preparation", foundation=foundation),
+        about=foundation,
     )
     record_transition(foundation, actor, "PLANNING_WORK_PLAN_SUBMIT", metadata={"recorder_id": recorder.pk})
     return foundation
@@ -2157,6 +2162,7 @@ def decide_work_plan(
             if outcome == PlanningDecisionOutcome.APPROVED
             else NotificationSeverity.WARNING
         ),
+        about=None if outcome == PlanningDecisionOutcome.APPROVED else foundation,
     )
     record_transition(
         foundation, actor, f"PLANNING_WORK_PLAN_{outcome}", metadata={"decision_id": decision.pk}
@@ -2377,6 +2383,8 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     need.submitted_at = need.submitted_at or submission_time
     need.decision_reason = ""
     need.save(update_fields=["state", "submitted_at", "decision_reason", "updated_at"])
+    # Resubmitting answers a return.
+    settle_requests(request_subject(need))
     notify(
         need.campaign.foundation.cycle.owner,
         key=f"planning-need-submitted:{need.pk}:{submission_time.isoformat()}",
@@ -2389,6 +2397,7 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
         link=_planning_cycle_link(
             need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
         ),
+        about=need,
     )
     record_transition(
         need,
@@ -2501,6 +2510,7 @@ def triage_need(
         ]
     )
     need.campaign.invalidate_consolidation()
+    settle_requests(request_subject(need))
     notify(
         need.requester,
         key=f"planning-need-triage:{need.pk}:{need.decided_at.isoformat()}",
@@ -2518,6 +2528,8 @@ def triage_need(
             if outcome == PlanningNeedState.ACCEPTED
             else NotificationSeverity.WARNING
         ),
+        # A return asks the requester to adjust and resubmit (submit_need settles it).
+        about=need if outcome == PlanningNeedState.RETURNED else None,
     )
     record_transition(need, actor, f"PLANNING_NEED_{outcome}", metadata={"reason": reason})
     return need
@@ -2747,6 +2759,8 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
     errors = inventory_issues(foundation)
     if errors:
         raise ValidationError(errors)
+    # Resubmitting answers a return.
+    settle_requests(request_subject(foundation))
     diagnosis_hash = _diagnosis_hash(foundation)
     if (
         foundation.predecessor_id
@@ -2796,6 +2810,7 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=_planning_cycle_link(foundation.cycle_id, "needs", foundation=foundation),
+        about=foundation,
     )
     record_transition(foundation, actor, "PLANNING_INVENTORY_SUBMIT", metadata={"recorder_id": recorder.pk})
     return foundation
@@ -2871,6 +2886,7 @@ def decide_inventory(
             if outcome == PlanningDecisionOutcome.APPROVED
             else NotificationSeverity.WARNING
         ),
+        about=None if outcome == PlanningDecisionOutcome.APPROVED else foundation,
     )
     record_transition(
         foundation, actor, f"PLANNING_INVENTORY_{outcome}", metadata={"decision_id": decision.pk}
@@ -3486,6 +3502,8 @@ def _retarget_dependent_tactical(
         )
         for tactical_revision in submitted_tactical_revisions:
             tactical_revision.state = ICTPlanRevisionState.RETURNED
+            # Its deliberation is off: only the realignment remains, asked below.
+            settle_requests(request_subject(tactical_revision))
             notify(
                 tactical_revision.submitted_by or revision.plan.cycle.owner,
                 key=f"planning-tactical-returned-for-strategic:{tactical_revision.pk}:{revision.pk}",
@@ -3500,6 +3518,7 @@ def _retarget_dependent_tactical(
                 ),
                 link=_planning_cycle_link(revision.plan.cycle_id, "actions", revision=tactical_revision),
                 severity=NotificationSeverity.WARNING,
+                about=tactical_revision,
             )
             record_transition(
                 tactical_revision,
@@ -3747,6 +3766,8 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     pdca.lock_management_definitions(revision)
     lock_plan_demands(revision)
     _validate_plan_content(revision, lock_objectives=True)
+    # Resubmitting answers a return.
+    settle_requests(request_subject(revision))
     current_hash = _plan_content_hash(revision)
     if (
         revision.predecessor_id
@@ -3793,6 +3814,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
             value1=f"{revision.revision}",
         ),
         link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
+        about=revision,
     )
     record_transition(revision, actor, "PLANNING_PLAN_SUBMIT", metadata={"recorder_id": recorder.pk})
     return revision
@@ -3909,6 +3931,7 @@ def decide_plan_revision(
             ),
             message=localized_choice_label(revision, "state"),
             link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
+            about=revision,
         )
     else:
         restricted_payload = plan_payload(revision)
@@ -3952,9 +3975,12 @@ def decide_plan_revision(
         key=f"planning-plan-decision:{decision.pk}",
         # One message per outcome: the participle agrees with the subject in every language.
         title=format_lazy(
-            gettext_lazy("Draft approved: {value0}")
-            if outcome == PlanningDecisionOutcome.APPROVED
-            else gettext_lazy("Draft returned: {value0}"),
+            gettext_lazy("Draft returned: {value0}")
+            if outcome == PlanningDecisionOutcome.RETURNED
+            # The appraisal is not the approval: the final deliberation still follows.
+            else gettext_lazy("Draft appraised — awaiting final approval: {value0}")
+            if appraisal
+            else gettext_lazy("Draft approved: {value0}"),
             value0=f"{revision.plan.code}",
         ),
         message=opinion,
@@ -3964,6 +3990,7 @@ def decide_plan_revision(
             if outcome == PlanningDecisionOutcome.APPROVED
             else NotificationSeverity.WARNING
         ),
+        about=None if outcome == PlanningDecisionOutcome.APPROVED else revision,
     )
     record_transition(revision, actor, f"PLANNING_PLAN_{outcome}", metadata={"decision_id": decision.pk})
     return revision
@@ -3993,6 +4020,7 @@ def withdraw_plan_revision(revision: ICTPlanRevision, actor, *, reason: str) -> 
     # The next submission designates a recorder; clearing it drops the current one's task.
     revision.decision_recorder = None
     revision.save(update_fields=["state", "decision_recorder", "updated_at"])
+    settle_requests(request_subject(revision))
     if recorder != actor:
         notify(
             recorder,
@@ -4727,6 +4755,8 @@ def _submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder)
         "internal": _json_ready(monitoring_payload(period, restricted=False)),
     }
     period.content_hash = _hash(restricted_snapshot)
+    # Resubmitting answers a return.
+    settle_requests(request_subject(period))
     period.state = PlanningMonitoringState.REVIEW
     period.submitted_by = actor
     period.submitted_at = timezone.now()
@@ -4756,6 +4786,7 @@ def _submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder)
             value1=localized_date(period.period_end),
         ),
         link=reverse("management:planning-monitoring-detail", args=[period.pk]),
+        about=period,
     )
     record_transition(period, actor, "PLANNING_MONITORING_SUBMIT", metadata={"recorder_id": recorder.pk})
     return period
@@ -4815,6 +4846,7 @@ def reassign_decision_recorder(record, actor, recorder, *, reason: str):
     previous_id = record.decision_recorder_id
     record.decision_recorder = recorder
     record.save(update_fields=["decision_recorder", "updated_at"])
+    settle_requests(request_subject(record), recipient_id=previous_id)
     if isinstance(record, PlanningMonitoringPeriod):
         IndicatorMeasurement.objects.filter(
             source_monitoring_period=record,
@@ -4826,6 +4858,7 @@ def reassign_decision_recorder(record, actor, recorder, *, reason: str):
         title=format_lazy(title, value0=f"{code}"),
         message=reason,
         link=link,
+        about=record,
     )
     record_transition(
         record,
@@ -4953,6 +4986,7 @@ def decide_monitoring_period(
             if outcome == PlanningDecisionOutcome.APPROVED
             else NotificationSeverity.WARNING
         ),
+        about=None if outcome == PlanningDecisionOutcome.APPROVED else period,
     )
     record_transition(period, actor, f"PLANNING_MONITORING_{outcome}", metadata={"decision_id": decision.pk})
     return period

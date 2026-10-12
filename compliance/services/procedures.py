@@ -7,7 +7,8 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import BaselineRevision, BaselineState, ControlTest, ControlTestRevision
 from compliance.permissions import can_manage_program, can_review_program
-from core.review import notify, record_transition
+from core.models import NotificationSeverity
+from core.review import notify, record_transition, request_subject, settle_requests
 
 CONTENT = ("name", "objective", "procedure", "expected_result")
 
@@ -72,12 +73,15 @@ def submit_revision(revision, actor, reviewer):
         raise ValidationError(gettext("Select another compliance reviewer in the scope."))
     revision.reviewer, revision.state = reviewer, "REVIEW"
     revision.save()
+    # Resubmitting answers a return.
+    settle_requests(request_subject(revision))
     notify(
         reviewer,
         key=f"procedure-review:{revision.pk}:{revision.updated_at.isoformat()}",
         title=gettext_lazy("Review test procedure"),
         message=revision.name,
         link=reverse("compliance:test-revisions", kwargs={"pk": revision.test_id}),
+        about=revision,
     )
     from governance.services.grc_work import pending_task
 
@@ -127,6 +131,8 @@ def review_revision(revision, actor, *, approve, notes=""):
         title=gettext_lazy("Procedure approved") if approve else gettext_lazy("Procedure returned"),
         message=notes or revision.name,
         link=reverse("compliance:test-revisions", kwargs={"pk": revision.test_id}),
+        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
+        about=None if approve else revision,
     )
     from governance.services.grc_work import finish_task
 
