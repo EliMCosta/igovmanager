@@ -56304,3 +56304,9 @@ msgstr "O processo está sem evento de início"
 
 msgid "Process is missing end event"
 msgstr "O processo está sem evento de fim"
+
+msgid "On hold until the improvement cycle resumes."
+msgstr "Em espera até a retomada do ciclo de melhoria."
+
+msgid "This referral was already handled."
+msgstr "Este encaminhamento já foi tratado."

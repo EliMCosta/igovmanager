@@ -56610,3 +56610,9 @@ msgstr "Al proceso le falta el evento de inicio"
 
 msgid "Process is missing end event"
 msgstr "Al proceso le falta el evento de fin"
+
+msgid "On hold until the improvement cycle resumes."
+msgstr "En espera hasta que se reanude el ciclo de mejora."
+
+msgid "This referral was already handled."
+msgstr "Esta derivación ya fue atendida."

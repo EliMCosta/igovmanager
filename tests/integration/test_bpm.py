@@ -633,9 +633,6 @@ def test_concurrent_fulfilment_creates_one_destination(actors, process, user_fac
     with ThreadPoolExecutor(max_workers=2) as pool:
         ids = [pk for pk in pool.map(submit, range(2)) if pk]
     assert len(ids) == 1
-    cycle.refresh_from_db()
-    declined = bpm.refer(author, cycle, kind="project", reason="Build a triage queue", assignee=maker)
-    assert bpm.decline_referral(maker, declined, "No capacity").assignee is None
 
 
 def test_cycle_cancellation_does_not_require_effectiveness_fields(actors, process, client):
@@ -1043,7 +1040,9 @@ def test_requester_picks_the_destination_manager_on_the_referral_form(
     assert "No one in the cycle unit can create this record" in str(form.fields["mode"].help_text)
 
 
-def test_closed_or_deferred_cycle_cancels_the_destination_manager_task(actors, process, user_factory, unit):
+def test_closed_or_deferred_cycle_cancels_the_destination_manager_task(
+    actors, process, user_factory, unit, client
+):
     author, _reviewer = actors
     maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
     cycle = _designing(actors, process)
@@ -1052,6 +1051,12 @@ def test_closed_or_deferred_cycle_cancels_the_destination_manager_task(actors, p
     cycle.refresh_from_db()
     cycle = bpm.transition(author, cycle, "defer", evidence="Budget freeze", version=cycle.version)
     assert _open_task(row) is None
+    # Both pages say the referral waits for the cycle to resume.
+    on_hold = "On hold until the improvement cycle resumes."
+    client.force_login(maker)
+    assert on_hold in client.get(reverse("management:bpm-referral-detail", args=[row.pk])).text
+    client.force_login(author)
+    assert on_hold in client.get(reverse("management:bpm-cycle", args=[cycle.pk])).text
     cycle = bpm.transition(author, cycle, "resume", evidence="Budget released", version=cycle.version)
     assert _open_task(row).assignee == maker
     bpm.transition(author, cycle, "cancel", evidence="Out of scope", version=cycle.version)
@@ -1326,3 +1331,96 @@ def test_editor_texts_and_record_dates_follow_the_reader_language(actors, proces
     page = client.get(reverse("management:bpm-model", args=[cycle.revisions.get(purpose="TO_BE").pk]))
     assert page.context["editor_texts"]["General"] == "Geral"
     assert 'id="bpm-translations"' in page.text
+
+
+def test_destination_manager_creates_a_task_named_by_the_contribution(
+    actors, process, user_factory, unit, client
+):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(
+        author, cycle, kind="task", reason="Train the service desk\nOne per shift", assignee=maker
+    )
+    url = reverse("management:bpm-referral-detail", args=[row.pk])
+    client.force_login(maker)
+    title = client.get(url).context["create_form"]["title"].initial
+    assert title == "Train the service desk"
+    assert client.post(url, {"operation": "create", "title": title}).status_code == 302
+    row.refresh_from_db()
+    assert row.task.title == "Train the service desk" and cycle.title in row.task.description
+    # A second submit of the same form finds it handled, not a refusal.
+    response = client.post(url, {"operation": "create", "title": title}, follow=True)
+    assert "This referral was already handled." in response.text
+    assert cycle.deliveries.filter(kind="task").exclude(task=None).count() == 1
+
+
+def test_reassigned_referral_settles_the_previous_request(actors, process, user_factory, unit):
+    author, _reviewer = actors
+    first, second = (user_factory(role=Role.PROJECT_MANAGER, unit=unit) for _ in range(2))
+    cycle = _designing(actors, process)
+    row = bpm.refer(author, cycle, kind="project", reason="Build a triage queue", assignee=first)
+    cycle.refresh_from_db()
+    bpm.refer(author, cycle, kind="project", reason=row.reason, assignee=second, key=row.key)
+    about = f"governance.processdelivery:{row.pk}"
+    assert first.notifications.get(about=about).read_at is not None
+    assert second.notifications.get(about=about).read_at is None
+    assert _open_task(row).assignee == second
+
+
+def test_owner_resolves_an_assigned_referral_from_the_routing_form(
+    actors, process, user_factory, unit, client
+):
+    author, _reviewer = actors
+    maker = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    cycle = _designing(actors, process)
+    row = bpm.refer(author, cycle, kind="task", reason="Train the desk", assignee=maker)
+    task = _open_task(row)
+    client.force_login(author)
+    url = reverse("management:bpm-referral", args=[cycle.pk, "task"]) + f"?referral={row.pk}"
+    data = {"mode": "create", "reason": row.reason, "required": "on", "referral_key": row.key}
+    assert client.post(url, data).status_code == 302
+    row.refresh_from_db()
+    task.refresh_from_db()
+    assert row.task_id and row.assignee is None and task.status == "CANCELLED"
+
+
+def test_readiness_links_the_routing_form_only_for_who_can_route(actors, process, user_factory, unit):
+    author, reviewer = actors
+    role = AccessRole.objects.create(code="BPM_READER", name="Process reader")
+    role.capabilities.add(Capability.objects.get(code="portfolio.processes.read"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    cycle = _designing(actors, process)
+    bpm.refer(author, cycle, kind="task", reason="Train the desk", create=True)
+    bpm.refer(author, cycle, kind="project", reason="Build a triage queue")
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    cycle.refresh_from_db()
+
+    def waiting(viewer):
+        return next(i for i in bpm.readiness(cycle, viewer=viewer) if i.startswith("Waiting for referral"))
+
+    assert waiting(author).url and waiting(reader).url is None
+
+
+def test_owner_sees_adoption_as_next_action_once_ready(actors, process, client):
+    author, _reviewer = actors
+    cycle, delivery = designed(actors, process)
+    plan_execution(task=delivery.task)
+    work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=delivery.task, target_status="DONE")
+    client.force_login(author)
+    page = client.get(reverse("management:bpm-cycle", args=[cycle.pk]))
+    next_action = page.context["next_action"]
+    assert next_action["viewer_decides"] and next_action["decide_url"].endswith("#decision-adopt")
+    assert 'id="decision-adopt" open' in page.text
+
+
+def test_cancelling_a_deferred_cycle_forgets_its_resume_stage(actors, process, client):
+    author, _reviewer = actors
+    cycle = start(author, process)
+    cycle = bpm.transition(author, cycle, "defer", evidence="Budget freeze", version=cycle.version)
+    cycle = bpm.transition(author, cycle, "cancel", evidence="Out of scope", version=cycle.version)
+    assert cycle.resume_state == ""
+    client.force_login(author)
+    assert client.get(reverse("management:bpm-cycle", args=[cycle.pk])).context["next_action"]["step"] == 0

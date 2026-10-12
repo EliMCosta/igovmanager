@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -395,9 +395,9 @@ STAGES = (
 def cycle_guidance(user, cycle, revisions, labels):
     """The cycle's one next action for this reader: what, by whom, and the link to do it."""
     url = cycle_url(cycle)
-    step = next(
-        (n for n, (state, _label) in enumerate(STAGES, 1) if state == (cycle.resume_state or cycle.state)), 0
-    )
+    # A deferred cycle stays at the stage it resumes to.
+    current = cycle.resume_state if cycle.state == "DEFERRED" else cycle.state
+    step = next((n for n, (state, _label) in enumerate(STAGES, 1) if state == current), 0)
     owner_acts = can_cycle_action(user, cycle, "update")
     result = {"step": step, "responsible": person_label(cycle.owner), "can_act": owner_acts}
     reviewer = _("an independent reviewer")
@@ -420,8 +420,7 @@ def cycle_guidance(user, cycle, revisions, labels):
                 "analysis": True,
             }
         if review := next((r for r in models if r.state == "REVIEW"), None):
-            # model_decision's rule: an approver of every participating unit who did not shape the model.
-            decides = user.pk not in bpm.model_authors(review) and bpm._may(user, cycle, "approve")
+            decides = bpm.may_approve_model(user, review)
             return result | {
                 "action": _("Review %(model)s") % {"model": labels[review.pk]},
                 "responsible": reviewer,
@@ -455,7 +454,7 @@ def cycle_guidance(user, cycle, revisions, labels):
                 "can_act": None,
                 "pending": issues,
             }
-        decides = user.pk == cycle.owner_id and bpm._may(user, cycle, "execute")
+        decides = bpm.may_adopt(user, cycle)
         return result | {
             "action": _("Accept and adopt TO BE"),
             "can_act": decides,
@@ -464,8 +463,7 @@ def cycle_guidance(user, cycle, revisions, labels):
             "operation": "adopt",
         }
     if cycle.state == "MEASURE":
-        # reviews_waiting's rule: neither owner nor creator, with review rights in every unit.
-        decides = user.pk not in {cycle.owner_id, cycle.created_by_id} and bpm._may(user, cycle, "review")
+        decides = bpm.may_verify(user, cycle)
         return result | {
             "action": _("Record effectiveness review"),
             "responsible": reviewer,
@@ -530,6 +528,8 @@ def detail(request, pk):
                 if row.target
                 else _("Not carried out")
                 if finished
+                else _("On hold until the improvement cycle resumes.")
+                if cycle.state == "DEFERRED"
                 else _("Waiting for %(person)s") % {"person": person_label(row.assignee)}
                 if row.assignee_id
                 else _("Awaiting referral"),
@@ -557,12 +557,11 @@ def detail(request, pk):
         actions.append(("resume", _("Resume"), "update"))
     if cycle.state not in bpm.TERMINAL:
         actions.append(("cancel", _("Cancel cycle"), "update"))
+    rules = {"adopt": bpm.may_adopt, "verify": bpm.may_verify}
     actions = [
         (op, label)
         for op, label, cap in actions
-        if can_cycle_action(request.user, cycle, cap)
-        and (op != "adopt" or request.user.pk == cycle.owner_id)
-        and (op != "verify" or request.user.pk not in {cycle.owner_id, cycle.created_by_id})
+        if (rules[op](request.user, cycle) if op in rules else can_cycle_action(request.user, cycle, cap))
     ]
     origin_visible = (
         cycle.origin_measurement_id
@@ -807,7 +806,7 @@ def referral_forms(actor, row, data=None, operation=None):
         else {
             "title": forms.CharField(
                 label=_("Initiative name") if kind in {"project", "program"} else _("Title"),
-                initial=row.title or cycle.title,
+                initial=row.title or (bpm.contribution_title(row.reason) if kind == "task" else cycle.title),
                 max_length=220,
             )
         },
@@ -825,7 +824,7 @@ def referral_forms(actor, row, data=None, operation=None):
         },
     }
     fields["link"]["target"].label_from_instance = record_label
-    if row.assignee_id != actor.pk or row.target is not None or cycle.state not in bpm.ROUTING:
+    if not bpm.waits_for(actor, row):
         fields = {}
     elif not bpm.can_fulfil(actor, row):
         fields = {"decline": fields["decline"]}  # no longer able to create it: hand it back
@@ -837,6 +836,21 @@ def referral_forms(actor, row, data=None, operation=None):
     return built
 
 
+def was_referred_to(user, row):
+    """The referral's task is or was this user's, though the referral may since have moved on."""
+    from work.models import Task
+
+    return Task.objects.filter(
+        source_type=row._meta.label_lower, source_object_id=str(row.pk), assignee=user
+    ).exists()
+
+
+def already_handled(request, row):
+    messages.info(request, _("This referral was already handled."))
+    row.refresh_from_db()
+    return redirect(bpm.target_url(row) or "management:task-list")
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def referral_detail(request, pk):
@@ -846,13 +860,20 @@ def referral_detail(request, pk):
         pk=pk,
     )
     cycle = row.cycle
-    cycle_visible = bpm.visible(request.user).filter(pk=cycle.pk).exists()
-    # Its destination manager reads the referral without managing (or seeing) the cycle.
-    if row.assignee_id != request.user.pk and not cycle_visible:
-        raise Http404
+    cycle_visible = bpm.can_read_cycle(request.user, cycle)
     operation = request.POST.get("operation") if request.method == "POST" else None
     choices = referral_forms(request.user, row, request.POST or None, operation)
     form = choices.get(operation)
+    if (
+        operation
+        and form is None
+        and not bpm.waits_for(request.user, row)
+        and was_referred_to(request.user, row)
+    ):
+        return already_handled(request, row)  # a second submit after the first one handled it
+    # Its destination manager reads the referral without managing (or seeing) the cycle.
+    if row.assignee_id != request.user.pk and not cycle_visible:
+        raise Http404
     if form is not None and form.is_valid():
         try:
             if operation == "decline":
@@ -864,6 +885,8 @@ def referral_detail(request, pk):
                     target=form.cleaned_data.get("target"),
                     values=form.cleaned_data if operation == "create" else None,
                 )
+        except PermissionDenied:
+            return already_handled(request, row)  # handled meanwhile by a concurrent submit
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
@@ -883,6 +906,7 @@ def referral_detail(request, pk):
             "title": _("Process referral: %(kind)s") % {"kind": bpm.LABELS[row.kind]},
             "cycle_visible": cycle_visible,
             "closed": cycle.state not in bpm.ROUTING,
+            "deferred": cycle.state == "DEFERRED",
             "target_name": str(target) if allowed else _("Restricted record") if target else "",
             "target_url": bpm.target_url(row) if allowed else "",
             "create_form": choices.get("create"),

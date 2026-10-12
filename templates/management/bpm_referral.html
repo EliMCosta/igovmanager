@@ -14,6 +14,7 @@
 </header>
 <section class="panel mb-4" id="referral-status">
   {% if target_name %}<p>{% translate "Fulfilled:" %} {% if target_url %}<a href="{% scope_link %}{{ target_url }}{% endscope_link %}">{{ target_name }}</a>{% else %}{{ target_name }}{% endif %}</p>
+  {% elif deferred %}<p>{% translate "On hold until the improvement cycle resumes." %}</p>
   {% elif closed %}<p>{% translate "Not carried out: the improvement cycle is no longer open." %}</p>
   {% elif row.assignee %}<p>{% blocktranslate with person=row.assignee|person_label %}Waiting for {{ person }}{% endblocktranslate %}</p>
   {% else %}<p>{% translate "Awaiting referral" %}</p>{% endif %}

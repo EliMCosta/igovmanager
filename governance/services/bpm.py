@@ -122,6 +122,31 @@ def _may(actor, cycle, action) -> bool:
     return True
 
 
+def can_read_cycle(user, cycle) -> bool:
+    """The cycle page's own rule: visible to the user and readable in every participating unit."""
+    return visible(user).filter(pk=cycle.pk).exists() and _may(user, cycle, "read")
+
+
+def may_route(user, cycle) -> bool:
+    """Who can route the cycle's delivery work: update rights in every participating unit."""
+    return _may(user, cycle, "update")
+
+
+def may_approve_model(user, revision) -> bool:
+    """model_decision's rule: an approver in every participating unit who did not shape the model."""
+    return user.pk not in model_authors(revision) and _may(user, revision.cycle, "approve")
+
+
+def may_adopt(user, cycle) -> bool:
+    """transition("adopt")'s rule: the process owner, with execution rights in every participating unit."""
+    return user.pk == cycle.owner_id and _may(user, cycle, "execute")
+
+
+def may_verify(user, cycle) -> bool:
+    """transition("verify")'s rule: a reviewer who neither owns nor created the cycle."""
+    return user.pk not in {cycle.owner_id, cycle.created_by_id} and _may(user, cycle, "review")
+
+
 def reviews_waiting(user):
     """Models in review and adopted improvements to verify that this user may decide.
 
@@ -136,7 +161,7 @@ def reviews_waiting(user):
         )
         .select_related("cycle")
         .order_by("updated_at")
-        if user.pk not in model_authors(revision) and _may(user, revision.cycle, "approve")
+        if may_approve_model(user, revision)
     ]
     measuring = [
         cycle
@@ -144,7 +169,7 @@ def reviews_waiting(user):
         .exclude(owner=user)
         .exclude(created_by=user)
         .order_by("updated_at")
-        if _may(user, cycle, "review")
+        if may_verify(user, cycle)
     ]
     return models, measuring
 
@@ -603,7 +628,7 @@ def refer(
         target = _create(actor, cycle, kind, key, values, reason)
     if target:
         _check_target(actor, cycle, kind, target)
-    elif assignee and assignee not in referral_candidates(cycle, kind):
+    elif assignee and not referral_candidates(cycle, kind).filter(pk=assignee.pk).exists():
         raise ValidationError(_("Choose a destination manager who can create this record in the cycle unit."))
     row = row or ProcessDelivery(cycle=cycle, key=key, kind=kind, created_by=actor)
     if cycle.state == "IMPLEMENT" and (
@@ -676,23 +701,31 @@ def referral_candidates(cycle, kind):
     return eligible_users({cycle.unit_id}, capability=REFERRAL_CAPABILITIES[kind], action="create")
 
 
+def waits_for(user, row) -> bool:
+    """The referral is still open and assigned to this user."""
+    return row.assignee_id == user.pk and row.target is None and row.cycle.state in ROUTING
+
+
 def can_fulfil(user, row):
     """The destination manager can still create or link the record of their open referral."""
-    cycle = row.cycle
     return bool(
         user.is_active
-        and row.assignee_id == user.pk
-        and row.target is None
-        and cycle.state in ROUTING
-        and has_action_capability(user, REFERRAL_CAPABILITIES[row.kind], "create", unit_id=str(cycle.unit_id))
+        and waits_for(user, row)
+        and has_action_capability(
+            user, REFERRAL_CAPABILITIES[row.kind], "create", unit_id=str(row.cycle.unit_id)
+        )
     )
+
+
+def contribution_title(reason):
+    """A task does what its referral expects of it: the first line of the contribution names it."""
+    return reason.strip().splitlines()[0][:240]
 
 
 def _create(actor, cycle, kind, key, values, reason):
     values = dict(values or {})
     if kind == "task":
-        # The task does what the referral expects of it: its first line names it.
-        values.setdefault("title", reason.strip().splitlines()[0][:240])
+        values.setdefault("title", contribution_title(reason))
     if kind == "project" and key != "project:primary":
         values.setdefault(
             "code", f"BPM-{cycle.pk.hex[:8]}-{hashlib.sha256(key.encode()).hexdigest()[:6]}".upper()
@@ -765,7 +798,7 @@ def decline_referral(actor, row, reason):
     from governance.services.grc_work import finish_task
 
     cycle, row = _open_referral(row)
-    if row.assignee_id != actor.pk or row.target is not None or cycle.state not in ROUTING:
+    if not waits_for(actor, row):
         raise PermissionDenied(_("This referral is not waiting for you."))
     if not reason.strip():
         raise ValidationError(_("Explain why you decline this referral."))
@@ -964,11 +997,13 @@ def readiness(cycle, viewer=None):
             continue
         target = r.target
         if target is None:
-            # Its destination manager works on the referral page; otherwise the cycle routes it.
+            # Its destination manager works on the referral page; otherwise whoever routes the cycle.
             url = (
                 reverse("management:bpm-referral-detail", args=[r.pk])
                 if r.assignee_id
                 else reverse("management:bpm-referral", args=[cycle.pk, r.kind]) + f"?referral={r.pk}"
+                if viewer is not None and may_route(viewer, cycle)
+                else None
             )
             issues.append(Issue(_("Waiting for referral: %(kind)s") % {"kind": LABELS[r.kind]}, url=url))
         elif viewer is not None and not related(viewer, type(target)).filter(pk=target.pk).exists():
@@ -1259,7 +1294,7 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
     elif operation == "resume" and cycle.state == "DEFERRED":
         cycle.state, cycle.resume_state = cycle.resume_state, ""
     elif operation == "cancel" and cycle.state not in TERMINAL:
-        cycle.state = "CANCELLED"
+        cycle.state, cycle.resume_state = "CANCELLED", ""
         _reset_reviews(cycle, notify_authors=False)
     else:
         raise ValidationError(_("This cycle is not awaiting that action."))
