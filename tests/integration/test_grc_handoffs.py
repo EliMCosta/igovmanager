@@ -796,3 +796,19 @@ def test_diligence_evidence_list_names_who_registered_it_and_when(client, audit)
     ).text
     assert f"Registered by {person_label(owner)} on " in html.unescape(page)
     assert " ed " not in html.unescape(page)
+
+
+@pytest.mark.locale("en")
+def test_first_response_says_it_was_submitted_and_later_ones_say_new_version(audit, client):
+    owner, second_line = audit["owner"], audit["second_line"]
+    url = reverse("compliance:finding-response-submit", args=[audit["finding"].pk])
+    client.force_login(owner)
+
+    first = client.post(url, {"response_text": "First answer"}, follow=True)
+    assert [str(m) for m in first.context["messages"]] == ["Response submitted to the 2nd line."]
+
+    review_finding_response(audit["finding"].responses.get(), second_line, approve=False, notes="Not enough.")
+    again = client.post(url, {"response_text": "Better answer"}, follow=True)
+    assert [str(m) for m in again.context["messages"]] == [
+        "New version of the response submitted to the 2nd line."
+    ]

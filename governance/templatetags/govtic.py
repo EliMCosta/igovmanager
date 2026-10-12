@@ -374,6 +374,8 @@ _STATUS_CLASS_EXACT = {
     "MEDIUM": "info",
     "LOW": "success",
     "OFF_TRACK": "danger",
+    # A notification asking for action stands out from the informative ones.
+    "ACTION": "info",
 }
 
 

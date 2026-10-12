@@ -1953,6 +1953,9 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         _task_activity(task, actor, "SOURCE_REOPENED", gettext_lazy("Liability reopened at source."))
         return task, "reopened"
     if responsibility_changed:
+        if previous_responsibility[0] not in (None, task.assignee_id):
+            # The work moved on: what was asked of the previous assignee is no longer theirs to do.
+            settle_task_requests(task, {previous_responsibility[0]})
         _task_activity(
             task,
             actor,
@@ -1984,7 +1987,23 @@ def close_source_task(*, source_key: str, cancelled: bool = False, actor=None) -
         gettext_lazy("Closed by the source module."),
         metadata={"from": previous, "to": task.status},
     )
+    # A pool task answers every recipient of its request; a personal one, whoever held it.
+    pool = not task.assignee_id or task.required_role_id or task.required_capability_id
+    holders = {task.assignee_id, *task.source_snapshot.get("participant_ids", [])}
+    settle_task_requests(task, None if pool else holders)
     return True
+
+
+def settle_task_requests(task: Task, recipient_ids) -> None:
+    """Mark read the notices that asked these users (anyone, if None) to act on the task's record."""
+    from core.review import settle_requests
+
+    if not task.source_object_id:
+        return
+    # source_type is the model label itself for tasks the modules open one by one.
+    about = f"{task.source_snapshot.get('model_label') or task.source_type}:{task.source_object_id}"
+    for recipient_id in [None] if recipient_ids is None else recipient_ids:
+        settle_requests(about, recipient_id=recipient_id)
 
 
 def _task_managers(task: Task) -> Iterable:

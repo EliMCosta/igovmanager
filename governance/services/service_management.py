@@ -124,7 +124,15 @@ def hand_off(record, actors, *, key, title, message, link, actor=None, also=()):
     from work.reconciliation import reconcile_after_commit
 
     for person in people(actors):
-        notify(person, key=f"{key}:{person.pk}", actor=actor, title=title, message=message, link=link)
+        notify(
+            person,
+            key=f"{key}:{person.pk}",
+            actor=actor,
+            title=title,
+            message=message,
+            link=link,
+            about=record,
+        )
     reconcile_after_commit({*actors.values_list("pk", flat=True), *also})
 
 

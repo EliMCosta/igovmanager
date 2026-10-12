@@ -19,7 +19,13 @@ from integrations.models import ExternalMapping, SyncState
 
 from .adapters import SourceTaskSpec
 from .models import TERMINAL_TASK_STATUSES, Task, TaskFollower, TaskKind, TaskOrigin, WorkPriority
-from .services import ReconciliationResult, close_source_task, source_task_unchanged, upsert_source_task
+from .services import (
+    ReconciliationResult,
+    close_source_task,
+    settle_task_requests,
+    source_task_unchanged,
+    upsert_source_task,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +243,8 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             }
             if not impacted:
                 continue
+            # They no longer hold this responsibility, so what it asked of them is answered.
+            settle_task_requests(task, impacted)
             participants -= impacted
             if not participants:
                 if task.source_key and close_source_task(source_key=task.source_key):

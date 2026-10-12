@@ -55799,3 +55799,17 @@ msgstr ""
 "provisório; o gestor de contrato registra as condições de fornecimento, os "
 "estornos, as operações e o recebimento definitivo. Ninguém aceita um "
 "recebimento que registrou."
+
+msgid "Action required"
+msgstr "Ação necessária"
+
+#, python-brace-format
+msgid "Acceptance resubmitted after return: valid until {value0}."
+msgstr "Aceitação reenviada após devolução: válida até {value0}."
+
+#, python-brace-format
+msgid "Residual risk {value0} ≥ escalation threshold {value1}: an external decision is required."
+msgstr "Risco residual {value0} ≥ limiar de escalada {value1}: a decisão externa é exigida."
+
+msgid "Response submitted to the 2nd line."
+msgstr "Resposta submetida à 2ª linha."

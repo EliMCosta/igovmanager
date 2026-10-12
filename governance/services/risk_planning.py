@@ -290,7 +290,7 @@ def coverage_requests_to_answer(user):
     from core.permissions import CapabilityGrants
 
     grants = CapabilityGrants(user)
-    return (
+    open_requests = (
         m.PlanningCoverageRequest.objects.filter(fulfilled_at__isnull=True)
         .filter(
             grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "risk__unit_id")
@@ -299,6 +299,16 @@ def coverage_requests_to_answer(user):
         .exclude(requested_by=user)
         .exclude(_needs_no_coverage())
     )
+    # Covered since it was asked (settling runs at the next approval or daily job): nothing to answer.
+    covered = []
+    # ponytail: checks each open request of the user's units per call; settle on write if they pile up.
+    for item in open_requests.select_related("risk", "baseline__program", "baseline__release"):
+        try:
+            pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
+        except ValidationError:
+            continue
+        covered.append(item.pk)
+    return open_requests.exclude(pk__in=covered)
 
 
 def _needs_no_coverage():
@@ -321,7 +331,7 @@ def settle_coverage_requests():
     from django.utils.text import format_lazy
     from django.utils.translation import gettext_lazy
 
-    from core.review import notify
+    from core.review import notify, settle_notifications
 
     pending = m.PlanningCoverageRequest.objects.filter(fulfilled_at__isnull=True)
     needless = set(pending.filter(_needs_no_coverage()).values_list("pk", flat=True))
@@ -336,6 +346,8 @@ def settle_coverage_requests():
                 continue
         item.fulfilled_at = timezone.now()
         item.save(update_fields=["fulfilled_at", "updated_at"])
+        # The planners' notices of this request, answered or not needed any more.
+        settle_notifications(f"planning-coverage-request:{(item.risk or item.baseline).pk}:")
         if item.pk in needless:
             continue
         code = _subject_code(item.risk, item.baseline)
@@ -346,6 +358,20 @@ def settle_coverage_requests():
             message=format_lazy(gettext_lazy("The plan now covers {value0}."), value0=code),
             link=subject_link(item.risk, item.baseline),
         )
+
+
+def settle_after_update(update):
+    """A monitoring update that links a risk may cover it: answer the requests it fulfils now."""
+    from django.db import transaction
+
+    from work.project_services import lock_graph
+
+    if not update.linked_risk_id:
+        return
+    with transaction.atomic():
+        # The graph lock first, as in every command that settles requests.
+        lock_graph()
+        settle_coverage_requests()
 
 
 def _urgent_start_pending(risk, baseline):
@@ -651,6 +677,12 @@ def coverage(risk, actor):
     regularizing = state != "AUTHORIZED" and not (new or accepted or closed)
     paths = planning_paths(actor, risk=risk) if regularizing else []
     requests, mine = coverage_requests(actor, risk=risk) if regularizing else ([], False)
+    # The planners the oldest open request waits for: they hold the next step on the risk.
+    planners = (
+        list(planning_managers(_open_requests(risk, None).earliest("created_at").requested_by, risk.unit_id))
+        if requests
+        else []
+    )
     return {
         "state": state,
         "regularizing": regularizing,
@@ -659,6 +691,7 @@ def coverage(risk, actor):
         if not mine and can_request_coverage(actor, paths, risk=risk)
         else "",
         "requests": requests,
+        "planners": planners,
         "new": new,
         "accepted": accepted,
         "closed": closed,

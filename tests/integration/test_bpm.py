@@ -173,7 +173,8 @@ def test_model_approve_and_return_notify_submitter_and_close_review_task(actors,
         dedup_key__startswith=f"bpm-model-return:{revision.pk}:", recipient=author
     )
     assert returned.recipient_id == author.pk
-    assert returned.message == "Needs more detail"
+    # It names the model and its cycle before the reviewer's evidence.
+    assert returned.message == f"AS IS · {cycle.title}: Needs more detail"
     task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(revision.pk))
     assert task.status == TaskStatus.DONE
 
@@ -188,7 +189,7 @@ def test_model_approve_and_return_notify_submitter_and_close_review_task(actors,
         dedup_key__startswith=f"bpm-model-approve:{revision.pk}:", recipient=author
     )
     assert approved.recipient_id == author.pk
-    assert approved.message == "Looks good"
+    assert approved.message == f"AS IS · {cycle.title}: Looks good"
 
 
 def test_referral_reset_notifies_submitter_and_closes_review_task(actors, process):

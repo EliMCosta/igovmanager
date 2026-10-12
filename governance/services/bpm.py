@@ -56,6 +56,7 @@ LABELS = {
     "contract": gettext_lazy("Contract"),
     "practice": gettext_lazy("Process practice"),
 }
+_PURPOSE_LABELS = {"AS_IS": gettext_lazy("AS IS"), "TO_BE": gettext_lazy("TO BE")}
 # Who can create each destination; their managers hear about pending referrals.
 REFERRAL_CAPABILITIES = {
     "task": CapabilityCode.TASKS_MANAGE,
@@ -881,6 +882,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
                 title=gettext_lazy("Process model pending review"),
                 message=revision.title,
                 link=reverse("management:bpm-model", args=[revision.pk]),
+                about=revision,
             )
         pending_task(
             revision,
@@ -897,7 +899,8 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
             title=gettext_lazy("Process model approved")
             if operation == "approve"
             else gettext_lazy("Process model returned"),
-            message=evidence,
+            # Which model, and of which cycle, the decision is about.
+            message=format_lazy("{} · {}: {}", _PURPOSE_LABELS[revision.purpose], cycle.title, evidence),
             link=reverse("management:bpm-model", args=[revision.pk]),
         )
     if operation == "approve":
@@ -997,6 +1000,7 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
                 title=gettext_lazy("Process improvement awaiting effectiveness review"),
                 message=cycle.title,
                 link=reverse("management:bpm-cycle", args=[cycle.pk]),
+                about=cycle,
             )
     elif operation == "verify" and cycle.state == "MEASURE":
         if actor.pk in {cycle.owner_id, cycle.created_by_id}:

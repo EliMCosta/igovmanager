@@ -317,6 +317,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:change-detail", kwargs={"pk": change.pk}),
+        about=change,
     )
     record_transition(change, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return change
@@ -481,6 +482,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
         title=format_lazy(gettext_lazy("Change returned: {value0}"), value0=f"{change.external_reference}"),
         message=reason,
         link=reverse("management:change-detail", kwargs={"pk": change.pk}),
+        about=change,
         severity=NotificationSeverity.WARNING,
     )
     record_transition(change, actor, "RETURN", metadata={"reason": reason})
@@ -523,6 +525,7 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
         ),
         message=reason,
         link=reverse("management:change-detail", kwargs={"pk": change.pk}),
+        about=change,
     )
     record_transition(
         change,
@@ -571,6 +574,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
+        about=measurement,
     )
     record_transition(measurement, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return measurement
@@ -610,6 +614,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
         ),
         message=reason,
         link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
+        about=measurement,
         severity=NotificationSeverity.WARNING,
     )
     record_transition(measurement, actor, "RETURN", metadata={"reason": reason})
@@ -881,6 +886,7 @@ def reassign_measurement(
         ),
         message=reason,
         link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
+        about=measurement,
     )
     record_transition(
         measurement,
@@ -1037,6 +1043,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
+        about=review,
     )
     record_transition(review, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return review
@@ -1079,6 +1086,7 @@ def return_contract_review(
         ),
         message=reason,
         link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
+        about=review,
         severity=NotificationSeverity.WARNING,
     )
     record_transition(review, actor, "RETURN", metadata={"reason": reason})
@@ -1203,6 +1211,7 @@ def reassign_contract_review(
         ),
         message=reason,
         link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
+        about=review,
     )
     record_transition(
         review,
@@ -1245,6 +1254,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
+        about=plan,
     )
     record_transition(plan, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return plan
@@ -1281,6 +1291,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
         title=format_lazy(gettext_lazy("Returned plan: {value0}"), value0=f"{plan.code}"),
         message=reason,
         link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
+        about=plan,
         severity=NotificationSeverity.WARNING,
     )
     record_transition(plan, actor, "RETURN", metadata={"reason": reason})
@@ -1351,6 +1362,7 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
         title=format_lazy(gettext_lazy("Plan allocated for revision: {value0}"), value0=f"{plan.code}"),
         message=reason,
         link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
+        about=plan,
     )
     record_transition(
         plan,
@@ -1396,6 +1408,7 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
             value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
+        about=evaluation,
     )
     record_transition(evaluation, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return evaluation
@@ -1434,6 +1447,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
         ),
         message=reason,
         link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
+        about=evaluation,
         severity=NotificationSeverity.WARNING,
     )
     record_transition(evaluation, actor, "RETURN", metadata={"reason": reason})
@@ -1514,6 +1528,7 @@ def reassign_supplier_evaluation(
         ),
         message=reason,
         link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
+        about=evaluation,
     )
     record_transition(
         evaluation,

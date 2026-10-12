@@ -495,6 +495,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
             value1=f"{revision.revision}",
         ),
         link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
+        about=revision,
     )
     record_transition(revision, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return revision
@@ -540,6 +541,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         ),
         message=reason,
         link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
+        about=revision,
         severity=NotificationSeverity.WARNING,
     )
     record_transition(revision, actor, "RETURN", metadata={"reason": reason})
@@ -651,6 +653,7 @@ def reassign_revision(
         ),
         message=reason,
         link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
+        about=revision,
     )
     record_transition(
         revision,

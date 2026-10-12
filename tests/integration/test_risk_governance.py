@@ -689,6 +689,27 @@ def test_second_line_returns_an_acceptance_above_appetite_with_a_reason(client, 
 
 
 @pytest.mark.django_db
+def test_resubmitted_acceptance_tells_the_deciders_it_follows_a_return(unit, user_factory):
+    from core.localization import format_date
+    from core.models import Notification
+    from governance.services.risks import return_risk_acceptance
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    notices = Notification.objects.filter(recipient=manager, dedup_key__startswith="risk-acceptance:")
+    (first,) = notices
+    assert not first.message.startswith("Acceptance resubmitted")
+    return_risk_acceptance(risk, manager, reason="Treat it instead.")
+    until = timezone.localdate() + timedelta(days=60)
+
+    record_risk_snapshot(risk, owner, rationale="Kept.", accepted_until=until)
+
+    resubmitted = notices.get(read_at=None)
+    assert resubmitted.message == (f"Acceptance resubmitted after return: valid until {format_date(until)}.")
+
+
+@pytest.mark.django_db
 def test_daily_review_opens_the_acceptance_task_of_legacy_risks_and_closes_cleared_ones(unit, user_factory):
     from core.models import Notification
     from governance.services.risks import schedule_risk_reviews

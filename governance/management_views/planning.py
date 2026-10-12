@@ -2616,6 +2616,10 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                 action=permission_action,
             )
             saved.save()
+            if kind == "risk":
+                from governance.services.risk_planning import settle_after_update
+
+                settle_after_update(saved)
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
         else:

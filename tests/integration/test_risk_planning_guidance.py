@@ -718,6 +718,116 @@ def test_risk_coverage_request_is_tracked_until_the_plan_covers_it(planning_case
     assert queued(manager) == []
 
 
+def test_monitoring_update_fulfils_the_coverage_request_and_its_notice(planning_case, client, user_factory):
+    from core.models import Notification
+    from governance.services.grc_work import waiting_decisions
+    from governance.services.risks import risk_next_action
+
+    manager, approver, *_, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    client.force_login(reader)
+    client.post(reverse("management:risk-planning-request", args=[risk.pk]))
+    item = m.PlanningCoverageRequest.objects.get(risk=risk, fulfilled_at=None)
+    asked = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-coverage-request:")
+    assert asked.read_at is None
+
+    def queued():
+        return [e for e in waiting_decisions(manager) if e["label"] == "Coverage requests"]
+
+    assert len(queued()) == 1
+    # While the request is open, the risk's next action is the planner's, not the owner's.
+    planning = coverage(risk, reader)
+    next_action = risk_next_action(risk, planning, can_act=True, viewer=reader)
+    assert next_action["responsible"] == _requested_from(reader, need.unit_id)
+    assert next_action["can_act"] is False
+    assert risk_next_action(risk, planning, can_act=True, viewer=manager)["can_act"] is True
+
+    # The planner covers the risk by reporting it in the monitoring update.
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:planning-monitoring-update-create", args=[period.pk, "risk"]),
+        {
+            "risk": action.plan_risks.get().pk,
+            "status": "OPEN",
+            "probability": 2,
+            "impact": 2,
+            "linked_risk": risk.pk,
+            "narrative": "Linked during monitoring.",
+            "evidence_url": "",
+        },
+    )
+    assert response.status_code == 302
+
+    item.refresh_from_db()
+    asked.refresh_from_db()
+    assert item.fulfilled_at is not None and asked.read_at is not None and queued() == []
+    granted = Notification.objects.get(recipient=reader, dedup_key=f"planning-coverage-granted:{item.pk}")
+    assert granted.display_title == f"Planning coverage granted: {risk.code}"
+
+
+def test_a_request_already_covered_leaves_the_planners_queue_before_it_is_settled(
+    planning_case, user_factory
+):
+    from governance.services.risk_planning import coverage_requests_to_answer
+
+    manager, approver, *_, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    approve(revision, manager, approver)
+    item = m.PlanningCoverageRequest.objects.create(risk=risk, requested_by=reader)
+    assert list(coverage_requests_to_answer(manager)) == [item]
+    # Covered without any approval or save that settles requests.
+    m.PlanningRiskUpdate.objects.create(
+        risk=action.plan_risks.get(),
+        linked_risk=risk,
+        updated_by=manager,
+        period=revision.monitoring_periods.order_by("period_start").first(),
+        status="OPEN",
+        probability=2,
+        impact=2,
+        narrative="Linked during monitoring.",
+    )
+    assert list(coverage_requests_to_answer(manager)) == []
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_a_monitoring_update_settles_coverage_requests_with_the_task_graph_locked_first(
+    planning_case, client, user_factory
+):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    manager, approver, *_, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    approve(revision, manager, approver)
+    request = m.PlanningCoverageRequest.objects.create(risk=risk, requested_by=reader)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    client.force_login(manager)
+    with (
+        advisory_lock_before_rows("governance_planningcoveragerequest", GRAPH_LOCK),
+        graph_before_audit(),
+    ):
+        response = client.post(
+            reverse("management:planning-monitoring-update-create", args=[period.pk, "risk"]),
+            {
+                "risk": action.plan_risks.get().pk,
+                "status": "OPEN",
+                "probability": 2,
+                "impact": 2,
+                "linked_risk": risk.pk,
+                "narrative": "Linked during monitoring.",
+                "evidence_url": "",
+            },
+        )
+    assert response.status_code == 302
+    request.refresh_from_db()
+    assert request.fulfilled_at is not None
+
+
 def _request_urgent_start(manager, action):
     return pdca.request_authorization(
         actor=manager,

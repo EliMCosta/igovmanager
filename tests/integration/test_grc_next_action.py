@@ -51,6 +51,24 @@ def test_open_risk_with_nothing_pending_says_to_start_the_treatment(unit, user_f
     assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk]) + "#id_status"
 
 
+def test_escalation_threshold_is_named_as_the_reason_for_the_external_decision(unit, user_factory):
+    from governance.models import RiskPolicy
+
+    risk = create_risk(unit, _manager(user_factory, unit), residual_probability=5, residual_impact=5)
+    threshold = RiskPolicy.current().escalation_threshold
+    action = risk_next_action(risk, {"state": "AUTHORIZED"}, can_act=True, show_reference=True)
+    assert (
+        f"Residual risk {risk.residual_score} ≥ escalation threshold {threshold}"
+        in [str(item) for item in action["pending"]][-1]
+    )
+    # A risk flagged by hand, below the threshold, is not explained by it.
+    flagged = create_risk(unit, risk.owner, code="R-02", external_decision_required=True)
+    assert not any(
+        "escalation threshold" in str(item)
+        for item in risk_next_action(flagged, {"state": "AUTHORIZED"}, can_act=True)["pending"]
+    )
+
+
 def test_treating_risk_lists_open_mitigation_actions_then_asks_to_reassess(unit, user_factory):
     owner = _manager(user_factory, unit)
     grant_work_management(owner)

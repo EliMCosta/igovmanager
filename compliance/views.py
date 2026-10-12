@@ -3873,7 +3873,7 @@ def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
     form = FindingResponseForm(request.POST)
     if form.is_valid():
         try:
-            submit_finding_response(
+            submitted = submit_finding_response(
                 finding,
                 request.user,
                 response_text=form.cleaned_data["response_text"],
@@ -3881,7 +3881,12 @@ def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("New version of the response submitted to the 2nd line."))
+            messages.success(
+                request,
+                gettext("New version of the response submitted to the 2nd line.")
+                if submitted.revision > 1
+                else gettext("Response submitted to the 2nd line."),
+            )
     if form.errors:
         return finding_detail(request, finding.pk, response_form=form)
     return redirect("compliance:finding-detail", pk=finding.pk)

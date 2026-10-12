@@ -2132,6 +2132,9 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
         )
         serializer.is_valid(raise_exception=True)
         item = serializer.save(updated_by=request.user)
+        from governance.services.risk_planning import settle_after_update
+
+        settle_after_update(item)
         return response.Response(PlanningRiskUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="submit")

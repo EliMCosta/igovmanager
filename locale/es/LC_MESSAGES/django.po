@@ -56105,3 +56105,17 @@ msgstr ""
 "provisional; el administrador de contratos registra las condiciones de "
 "suministro, las reversiones, las operaciones y la recepción definitiva. "
 "Nadie acepta una recepción que registró."
+
+msgid "Action required"
+msgstr "Acción necesaria"
+
+#, python-brace-format
+msgid "Acceptance resubmitted after return: valid until {value0}."
+msgstr "Aceptación reenviada tras su devolución: válida hasta {value0}."
+
+#, python-brace-format
+msgid "Residual risk {value0} ≥ escalation threshold {value1}: an external decision is required."
+msgstr "Riesgo residual {value0} ≥ umbral de escalamiento {value1}: se exige una decisión externa."
+
+msgid "Response submitted to the 2nd line."
+msgstr "Respuesta presentada a la segunda línea."

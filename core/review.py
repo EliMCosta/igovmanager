@@ -108,7 +108,14 @@ def notify(
     link: str,
     severity: str = NotificationSeverity.INFO,
     actor=None,
+    about=None,
 ):
+    """Notify ``recipient`` once per ``key``.
+
+    ``about`` is the record the recipient must act on (the one their task is sourced from): the
+    notice becomes an action request, and it settles itself when that task closes. A warning
+    (a return) keeps its severity.
+    """
     if recipient is None or not recipient.is_active:
         return None
     if actor is not None and recipient.pk == actor.pk:
@@ -127,7 +134,10 @@ def notify(
             "title": title,
             "message": message,
             "link": link,
-            "severity": severity,
+            "severity": NotificationSeverity.ACTION
+            if about is not None and severity == NotificationSeverity.INFO
+            else severity,
+            "about": request_subject(about) if about is not None else "",
             "category": category,
             # The recipient chose how this kind of notification reaches their inbox.
             "email_state": {
@@ -143,6 +153,11 @@ def notify(
             unique_key=f"email:{key}",
         )
     return notification
+
+
+def request_subject(record) -> str:
+    """How a notification names the record it asks the recipient to act on."""
+    return f"{record._meta.label_lower}:{record.pk}"
 
 
 # Stages of records that are drafted, reviewed by a second person and approved.
@@ -162,6 +177,18 @@ def settle_notifications(prefix: str) -> None:
     Notification.objects.filter(dedup_key__startswith=prefix, read_at=None).update(
         read_at=now, updated_at=now
     )
+
+
+def settle_requests(about: str, *, recipient_id=None) -> None:
+    """Mark read the requests to act on ``about`` (``request_subject``), once that work is done.
+
+    Only ``recipient_id``'s when given: a task handed on settles the request of whoever held it.
+    """
+    now = timezone.now()
+    requests = Notification.objects.filter(about=about.lower(), read_at=None)
+    if recipient_id is not None:
+        requests = requests.filter(recipient_id=recipient_id)
+    requests.update(read_at=now, updated_at=now)
 
 
 def overdue_milestone(days_overdue: int) -> int | None:

@@ -1345,6 +1345,7 @@ def lock_user(pk):
 
 class NotificationSeverity(models.TextChoices):
     INFO = "INFO", gettext_lazy("Information")
+    ACTION = "ACTION", gettext_lazy("Action required")
     WARNING = "WARNING", gettext_lazy("Warning")
     CRITICAL = "CRITICAL", gettext_lazy("Critical")
 
@@ -1456,6 +1457,8 @@ class Notification(TimeStampedUUIDModel):
     )
     link = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Link"))
     dedup_key = models.CharField(max_length=255, unique=True, verbose_name=gettext_lazy("Dedup key"))
+    # "<label_lower>:<pk>" of the record the recipient must act on: its task closing settles the request.
+    about = models.CharField(max_length=100, blank=True, default="", db_index=True, editable=False)
     read_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Read at"))
     email_state = models.CharField(
         max_length=12,

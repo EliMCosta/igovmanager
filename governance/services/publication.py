@@ -593,6 +593,7 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
             value0=editor.get_full_name() or editor.get_username(),
         ),
         link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
+        about=publication,
     )
     record_transition(publication, editor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return publication
@@ -632,6 +633,7 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
         title=format_lazy(gettext_lazy("Publication returned: {value0}"), value0=f"{publication.title}"),
         message=reason,
         link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
+        about=publication,
         severity=NotificationSeverity.WARNING,
     )
     record_transition(publication, publisher, "RETURN", metadata={"reason": reason})
@@ -794,6 +796,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
         ),
         message=reason,
         link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
+        about=publication,
     )
     record_transition(
         publication,

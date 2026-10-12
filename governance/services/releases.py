@@ -396,6 +396,8 @@ def event(release, actor, action, notes="", stage=None):
     if stage is not None and stage.acceptance_owner_id:
         recipients.add(stage.acceptance_owner)
     actor_id = actor.pk if actor is not None else None
+    # A deployed stage asks whoever accept_stage lets accept it to do so.
+    acceptor_id = (stage.acceptance_owner_id or release.owner_id) if stage is not None else None
     for recipient in recipients:
         if recipient is None or recipient.pk == actor_id:
             continue
@@ -405,6 +407,7 @@ def event(release, actor, action, notes="", stage=None):
             title=format_lazy("{}: {}", release.code, release_event.action_label),
             message=notes or release.title,
             link=reverse("management:release-detail", kwargs={"pk": release.pk}),
+            about=stage if action == "DEPLOYED" and recipient.pk == acceptor_id else None,
         )
 
 

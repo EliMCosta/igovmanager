@@ -366,12 +366,29 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
     )
     if reopened_by is None:
         return
+    from core.localization import format_date
+
+    # An owner who answers a return resends the acceptance: say what the deciders are looking at.
+    resubmitted = (
+        previous is not None
+        and AuditEvent.objects.filter(
+            object_type=risk._meta.label_lower,
+            object_id=str(risk.pk),
+            action="WORKFLOW_RISK_ACCEPTANCE_RETURNED",
+            occurred_at__gt=previous.created_at,
+        ).exists()
+    )
     for user in risk_managers(risk, exclude=[risk.owner_id]):
         notify(
             user,
             key=f"risk-acceptance:{risk.pk}:{reopened_by.pk}:{user.pk}",
             title=title,
-            message=gettext_lazy(
+            message=format_lazy(
+                gettext_lazy("Acceptance resubmitted after return: valid until {value0}."),
+                value0=format_date(reopened_by.accepted_until),
+            )
+            if resubmitted
+            else gettext_lazy(
                 "The owner accepted the risk above the risk appetite. A risk manager other than the owner approves the acceptance before the risk moves to monitoring."
             ),
             link=url,
@@ -780,6 +797,17 @@ def risk_next_action(
     pending = list(treatment_issues(risk, show_reference=show_reference))
     if pending and not show_reference:
         pending = [awaiting_decision(risk)]
+    if pending and not risk.external_decision_required:
+        # Nobody ticked "depends on an external decision": the exposure is what requires it.
+        posture = risk_exposure_posture(risk)
+        if posture["escalation_required"]:
+            pending.append(
+                Issue(
+                    gettext(
+                        "Residual risk {value0} ≥ escalation threshold {value1}: an external decision is required."
+                    ).format(value0=posture["residual_score"], value1=posture["escalation_threshold"])
+                )
+            )
     review = format_date(risk.next_review)
     if risk.response == RiskResponse.ACCEPT and acceptance_awaits_decision(risk):
         pending = [
@@ -864,6 +892,13 @@ def risk_next_action(
                 # Who cannot act is told what the treatment waits for, not what to do.
                 else Issue(gettext("The treatment waits for an authorized planning action.")),
             )
+        if uncovered and (planners := planning.get("planners")):
+            # The owner asked: the next step is the planner's.
+            result = {
+                "responsible": ", ".join(person_label(user) for user in planners[:3])
+                + ("…" if len(planners) > 3 else ""),
+                "can_act": viewer is not None and viewer in planners,
+            }
         if pending:
             return {
                 **result,
