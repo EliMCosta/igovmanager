@@ -85,7 +85,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('[data-bpm-baseline] .djs-container')).toBeVisible();
     await check();
     await page.screenshot({ path: `${data.artifacts}/baseline-comparison.png`, fullPage: true });
-    // The fixture created the delivery task referral and linked it to an authorized plan action.
+    // The fixture created the delivery task referral; it is an unlinked plain task, which runs free of the planning gate.
     const futureModel = new URL(page.url()).pathname;
     await page.getByRole('button', { name: 'Submit saved model for review', exact: true }).click();
     await review.goto(new URL(futureModel, data.base).href);

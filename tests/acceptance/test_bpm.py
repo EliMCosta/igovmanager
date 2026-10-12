@@ -30,12 +30,10 @@ def test_bpm_browser(actors, process, client, live_server):
     UserIdentity.objects.filter(user=actor).update(preferred_language="en")
     cycle = start(actor, process)
     revision = cycle.revisions.get()
-    # The delivery task needs an authorized plan action before it can start (work/execution.py).
     from governance.services import bpm
-    from tests.support.planning_helpers import plan_execution
 
+    # An unlinked plain task runs free of the planning gate.
     delivery = bpm.refer(actor, cycle, kind="task", reason="Implement the approved procedure", create=True)
-    plan_execution(task=delivery.task)
     client.force_login(actor)
     from django.test import Client
 

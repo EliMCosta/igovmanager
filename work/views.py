@@ -872,8 +872,6 @@ def task_assignee_options(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
-    from governance.services.pdca import planning_enforced
-
     project = None
     if project_pk:
         project = get_object_or_404(Project, pk=project_pk)
@@ -938,14 +936,6 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
                 else gettext("Register a delivery, a work package, a task or a milestone.")
                 if project
                 else gettext("The task may be personal, distributed or intended for a task pool.")
-                + (
-                    " "
-                    + gettext(
-                        "Starting it requires a link to an authorized plan action, made from the action's execution links."
-                    )
-                    if planning_enforced()
-                    else ""
-                )
             ),
             "cancel_url": cancel_url,
         },

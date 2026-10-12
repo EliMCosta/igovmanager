@@ -36282,13 +36282,6 @@ msgid "The task may be personal, distributed or intended for a task pool."
 msgstr ""
 "La tarea puede ser personal, distribuida o destinada a una bolsa de tareas."
 
-msgid ""
-"Starting it requires a link to an authorized plan action, made from the "
-"action's execution links."
-msgstr ""
-"Para iniciarla, se requiere un vínculo con una acción del plan autorizada, "
-"realizado en los vínculos de ejecución de la acción."
-
 msgid "Task updated."
 msgstr "Actualización de tareas."
 

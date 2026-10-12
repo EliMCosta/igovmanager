@@ -1,6 +1,7 @@
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils.translation import gettext
 
 from core.models import Role
 from tests.support.planning_helpers import plan_execution as plan_execution
@@ -121,6 +122,10 @@ def test_new_personal_task_defaults_to_current_user(client, user_factory):
     response = client.get(reverse("management:task-create"))
     assert response.status_code == 200
     assert str(response.context["form"]["assignee"].value()) == str(owner.pk)
+    # Independent work needs no plan action, so the form does not ask for a link.
+    assert response.context["description"] == gettext(
+        "The task may be personal, distributed or intended for a task pool."
+    )
 
 
 def test_new_personal_task_form_uses_short_layout_without_a_project(client, user_factory):
