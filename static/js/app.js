@@ -436,7 +436,11 @@
     }
   };
   const tabResizeObserver = new ResizeObserver((entries) => {
-    entries.forEach(({ target }) => { revealTab(target); target.updateTabControls?.(); });
+    entries.forEach(({ target }) => {
+      const navigation = target.closest("[data-context-tabs], nav.ui-tabs-line");
+      revealTab(navigation);
+      navigation.updateTabControls?.();
+    });
   });
   tabNavigation.forEach((navigation) => {
     const shell = document.createElement("div");
@@ -450,18 +454,26 @@
       button.setAttribute("aria-label", direction < 0 ? gettext("Previous tabs") : gettext("More tabs"));
       button.title = button.getAttribute("aria-label");
       button.addEventListener("click", () => navigation.scrollBy({left: direction * navigation.clientWidth * .7}));
+      // Shown only once the tabs overflow, so a bar that fits never paints them for a frame.
+      button.hidden = true;
       return button;
     });
     shell.append(buttons[0], navigation, buttons[1]);
     navigation.updateTabControls = () => {
-      const overflow = navigation.scrollWidth > navigation.clientWidth + 1;
+      // Against the whole row, not the bar the buttons narrowed: tabs that fit without them hide them again.
+      const overflow = navigation.scrollWidth > shell.clientWidth + 1;
       buttons.forEach(button => { button.hidden = !overflow; });
       buttons[0].disabled = navigation.scrollLeft <= 1;
       buttons[1].disabled = navigation.scrollLeft + navigation.clientWidth >= navigation.scrollWidth - 1;
     };
     navigation.addEventListener("scroll", navigation.updateTabControls, {passive: true});
     navigation.addEventListener("focusin", event => { revealTab(navigation, event.target.closest("a")); });
+    navigation.updateTabControls();
+    revealTab(navigation);
     tabResizeObserver.observe(navigation);
+    // A late web font widens the tabs without resizing the bar: watch the current tab too.
+    const current = navigation.querySelector("[aria-current]");
+    if (current) tabResizeObserver.observe(current);
   });
 
   document.addEventListener("submit", (event) => {
