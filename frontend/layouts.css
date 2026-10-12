@@ -3138,6 +3138,19 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   .operational-table:not(.operational-table--wide) td .workflow-popover .ui-button {
     white-space: nowrap;
   }
+
+  /* In a page header the form floats under its button, so the other actions keep their place (XCUT-14). */
+  .page-header-actions .workflow-action {
+    position: relative;
+  }
+
+  .page-header-actions .workflow-action .workflow-popover {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 100%;
+    z-index: var(--gov-z-popover);
+    max-width: none;
+  }
 }
 
 .workflow-popover .ui-label,

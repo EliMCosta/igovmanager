@@ -3042,7 +3042,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
         }:
             raise PermissionDenied(gettext("The plan is not available for change."))
         if serializer.instance.status == "APPROVED" and serializer.validated_data:
-            plan = serializer.save(status="REVIEW_REQUIRED", approved_by=None, approved_at=None)
+            plan = serializer.save(status="REVIEW_REQUIRED")
             record_transition(
                 plan,
                 self.request.user,

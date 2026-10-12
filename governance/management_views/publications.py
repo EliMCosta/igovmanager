@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import FieldDoesNotExist, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import (
     Q,
@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -128,7 +129,22 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
             # Another save took the identifier between the form's check and this one.
             form.add_error("slug", gettext("This URL ID is already in use. Leave it blank or type another."))
         else:
-            if any(
+            returned = Publication.objects.filter(
+                resource_type=PublicationResource.PAGE, resource_id=page.pk, state=PublicationState.RETURNED
+            ).first()
+            if returned and can_prepare_resource(request.user, page):
+                # A returned draft waits for this fix: go on to it, not to a new publication (R3-XCUT-10).
+                messages.success(
+                    request,
+                    format_html(
+                        gettext(
+                            'Organizational page saved. <a href="{}">Update the returned draft</a> and send it '
+                            "for review again."
+                        ),
+                        reverse("management:publication-detail", args=[returned.pk]),
+                    ),
+                )
+            elif any(
                 can_prepare_resource(request.user, page, action=action) for action in ("create", "update")
             ):
                 # Saving the page does not publish it: say what comes next.
@@ -426,9 +442,17 @@ def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
     return response
 
 
-def _payload_diff(before: dict, after: dict) -> list[dict]:
+def _payload_diff(before: dict, after: dict, model=None) -> list[dict]:
+    """The public fields that differ, named by the source model's field labels (R3-XCUT-08)."""
+
+    def label(key):
+        try:
+            return capfirst(model._meta.get_field(key).verbose_name)
+        except (AttributeError, FieldDoesNotExist):
+            return capfirst(key.replace("_", " "))
+
     return [
-        {"field": key, "before": before.get(key), "after": after.get(key)}
+        {"field": label(key), "before": before.get(key), "after": after.get(key)}
         for key in sorted(set(before) | set(after))
         if before.get(key) != after.get(key)
     ]
@@ -524,7 +548,8 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     current_payload = current_snapshot.payload if current_snapshot else {}
     source, source_url, source_changed = _publication_source(publication)
     latest = publication.snapshots.order_by("-published_at").first()
-    payload_diff = _payload_diff(current_payload, publication.draft_payload)
+    model = RESOURCE_MODELS.get(publication.resource_type)
+    payload_diff = _payload_diff(current_payload, publication.draft_payload, model)
     # A return belongs to the review cycle it interrupted, not to a later publication.
     show_return = bool(
         publication.return_reason
@@ -554,7 +579,9 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             and can_prepare_resource(request.user, source),
             "show_return": show_return,
             "since_return": since_return,
-            "changes_since_return": _payload_diff(publication.returned_payload, publication.draft_payload)
+            "changes_since_return": _payload_diff(
+                publication.returned_payload, publication.draft_payload, model
+            )
             if since_return
             else [],
         },

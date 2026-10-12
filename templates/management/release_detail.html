@@ -19,10 +19,12 @@
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=next_action.steps %}{% endif %}
 {% if manual_execution %}<p class="panel mb-4">{% translate "Manual execution: deploy outside the system and confirm the result with evidence." %}</p>{% endif %}
 {% if readiness %}
-<section class="panel mb-4">
+<section class="panel mb-4" id="stage-readiness">
   <h2>{% translate "Readiness" %}</h2>
   {% include "management/_planning_gate.html" %}
-  {% if readiness.ready %}
+  {% if readiness.status %}
+  <p class="mb-0">{{ readiness.status }}</p>
+  {% elif readiness.ready %}
   <p class="text-success">{% translate "Prerequisites met. Execution will revalidate the conditions and window." %}</p>
   {% elif readiness.blockers %}
   <ul>
@@ -172,7 +174,7 @@
         </div>
       </div>
       {% endif %}
-      <button class="ui-button {% if operation == 'confirm-result' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and planning_gate %} disabled aria-describedby="planning-gate"{% endif %}>{{ label }}</button>
+      <button class="ui-button {% if operation == 'confirm-result' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and planning_gate %} disabled aria-describedby="planning-gate"{% elif operation == "execute" and window_closed %} disabled aria-describedby="stage-readiness"{% endif %}>{{ label }}</button>
     </form>
     {% if operation == "cancel" %}</details>{% endif %}
     {% endfor %}

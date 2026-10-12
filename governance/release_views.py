@@ -24,7 +24,7 @@ from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.issues import Issue
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
-from core.localization import display_value, stored_text
+from core.localization import display_value, format_date, stored_text
 from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
 from core.semver_forms import SemVerField
@@ -252,11 +252,21 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
             # Hidden, so not posted, for a manual executor, which no protocol reaches (XCUT-05).
             field.required, field.empty_value = False, getattr(instance, "protocol_version", 1)
         if model is ReleaseStage and name == "change":
-            # A stage carries out a change still to decide or approved; its own change stays (XCUT-11).
+            # A stage carries out a change still to decide or approved; its own change stays (XCUT-11),
+            # and so does the draft whose page sent here to plan its stages before submitting (R3-XCUT-02).
             closed = ["DRAFT", "REJECTED", "CANCELLED", "IMPLEMENTED", "FAILED"]
-            field.queryset = field.queryset.filter(
-                ~Q(status__in=closed) | Q(pk=getattr(instance, "change_id", None))
-            )
+            kept = Q(pk=getattr(instance, "change_id", None))
+            if not instance and (initial or {}).get("change"):
+                try:
+                    kept |= Q(pk=UUID(str(initial["change"])), status="DRAFT")
+                except ValueError:
+                    pass
+            field.queryset = field.queryset.filter(~Q(status__in=closed) | kept)
+            if not instance:
+                field.help_text = gettext(
+                    "Adding a stage to an approved change sends the change back for decision: plan the "
+                    "stages before submitting it."
+                )
         if model is StageItem and name == "item":
             stage = (
                 (data or {}).get("stage")
@@ -428,6 +438,18 @@ def edit_record(request, kind, pk=None):
             stage = api.scoped(request.user, ReleaseStage).filter(pk=request.GET["stage"]).first()
         except ValidationError:
             stage = None
+    if kind == "stages" and not instance:
+        # A new stage of an approved change widens its scope: say so before it is saved (R3-XCUT-02).
+        change = form["change"].value() if "change" in form.fields else None
+        try:
+            change = (
+                form.fields["change"].queryset.filter(pk=change, status="APPROVED").first()
+                if change
+                else None
+            )
+        except (ValidationError, ValueError):
+            change = None
+        stage = ReleaseStage(change=change) if change else None
     return render(
         request,
         "management/form.html",
@@ -450,6 +472,11 @@ def _change_window_warning(stage):
     change = stage.change if stage and stage.change_id else None
     if not change or change.status != "APPROVED":
         return ""
+    if stage._state.adding:
+        return gettext(
+            "Change %(change)s is approved: adding this stage changes its authorized scope, and the change "
+            "goes back for decision before its stages run."
+        ) % {"change": str(change)}
     return gettext(
         "This stage belongs to approved change %(change)s. Moving its window inside %(start)s – %(end)s "
         "keeps the authorization; changing the environment, executor, items or the mandatory/activation "
@@ -716,6 +743,8 @@ def _stage_next_action(user, release):
             "can_act": None,
         }
     pending = services.readiness(stage, viewer=user)["blockers"]
+    if window := services.window_issue(stage):
+        pending.append(window)
     return {
         **values,
         "action": gettext("Run stage %(stage)s") % {"stage": stage.title},
@@ -867,7 +896,26 @@ def record_detail(request, kind="releases", pk=None):
             actions.append(("close", gettext("Accept results and close"), True))
     elif kind == "stages":
         context["manual_execution"] = obj.executor.manual
-        context["readiness"] = services.readiness(obj, actor=request.user, viewer=request.user)
+        if obj.state in {"PLANNED", "BLOCKED"}:
+            context["readiness"] = services.readiness(obj, actor=request.user, viewer=request.user)
+            # Running checks the window too: say it before the click, and keep the button off (R3-XCUT-06).
+            if window := services.window_issue(obj):
+                context["readiness"]["blockers"].append(window)
+                context["readiness"]["ready"] = False
+                context["window_closed"] = True
+        else:
+            # Once run, readiness is history: the panel says where the stage stands.
+            from core.forms import person_label
+
+            context["readiness"] = {
+                "status": gettext("Awaiting acceptance by %(person)s")
+                % {"person": person_label(obj.acceptance_owner or obj.release.owner)}
+                if obj.state == ReleaseStage.State.DEPLOYED and not obj.functional_accepted_at
+                else gettext("Accepted by %(person)s on %(date)s")
+                % {"person": person_label(obj.accepted_by), "date": format_date(obj.accepted_at)}
+                if obj.state == ReleaseStage.State.ACCEPTED and obj.accepted_by_id and obj.accepted_at
+                else obj.get_state_display()
+            }
         if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state not in {"COMPLETED", "CANCELLED"}:
             from work.project_configuration import planning_gate
 

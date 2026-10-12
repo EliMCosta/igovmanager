@@ -57198,3 +57198,79 @@ msgstr[1] "%(count)s ocurrencias generadas."
 
 msgid "No execution is waiting in an activity."
 msgstr "Ninguna ejecución está esperando en una actividad."
+
+msgid "environment"
+msgstr "entorno"
+
+msgid "executor"
+msgstr "ejecutor"
+
+msgid "items"
+msgstr "ítems"
+
+msgid "mandatory/activation flags"
+msgstr "marcas de obligatoria/activación"
+
+#, python-format
+msgid "stage “%(stage)s” added"
+msgstr "etapa “%(stage)s” añadida"
+
+#, python-format
+msgid "stage “%(stage)s” removed"
+msgstr "etapa “%(stage)s” eliminada"
+
+#, python-format
+msgid "stage “%(stage)s”: %(fields)s"
+msgstr "etapa “%(stage)s”: %(fields)s"
+
+msgid "the change's own window, targets, risk or evidence"
+msgstr "la ventana, los objetivos, el riesgo o las evidencias del propio cambio"
+
+#, python-format
+msgid "The scope changed since the approval: %(changes)s. Obtain a new authorization."
+msgstr "El alcance cambió desde la aprobación: %(changes)s. Obtenga una nueva autorización."
+
+msgid "Plan the release stages before submitting — stages added after approval need a new decision"
+msgstr "Planifique las etapas de lanzamiento antes de enviar — las etapas añadidas tras la aprobación exigen una nueva decisión"
+
+msgid "Re-authorization"
+msgstr "Reautorización"
+
+msgid "The change closes by itself when its mandatory release stages are accepted."
+msgstr "El cambio se cierra solo cuando se aceptan sus etapas de lanzamiento obligatorias."
+
+#, python-format
+msgid "The stage %(stage)s has no items."
+msgstr "La etapa %(stage)s no tiene ítems."
+
+msgid "Stage accepted and made available"
+msgstr "Etapa aceptada y puesta a disposición"
+
+msgid "Staging"
+msgstr "Preproducción"
+
+#, python-brace-format
+msgid "Accept stage: {value0}"
+msgstr "Aceptar la etapa: {value0}"
+
+msgid "Adding a stage to an approved change sends the change back for decision: plan the stages before submitting it."
+msgstr "Añadir una etapa a un cambio aprobado lo devuelve a decisión: planifique las etapas antes de enviarlo."
+
+#, python-format
+msgid "Change %(change)s is approved: adding this stage changes its authorized scope, and the change goes back for decision before its stages run."
+msgstr "El cambio %(change)s está aprobado: añadir esta etapa modifica su alcance autorizado, y el cambio vuelve a decisión antes de ejecutar sus etapas."
+
+#, python-format
+msgid "Awaiting acceptance by %(person)s"
+msgstr "En espera de la aceptación de %(person)s"
+
+#, python-format
+msgid "Accepted by %(person)s on %(date)s"
+msgstr "Aceptada por %(person)s el %(date)s"
+
+msgid "Exercise result recorded."
+msgstr "Resultado del ejercicio registrado."
+
+#, python-brace-format
+msgid "Organizational page saved. <a href=\"{}\">Update the returned draft</a> and send it for review again."
+msgstr "Página de organización guardada. <a href=\"{}\">Actualice el borrador devuelto</a> y envíelo de nuevo a revisión."

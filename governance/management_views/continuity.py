@@ -201,9 +201,8 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             *CONTINUITY_WRITE_ROLES,
         )
         if plan and plan.status == ContinuityPlanStatus.APPROVED and form.changed_data:
+            # approved_by/approved_at stay: the last approval the review compares with (R3-XCUT-01).
             item.status = ContinuityPlanStatus.REVIEW_REQUIRED
-            item.approved_by = None
-            item.approved_at = None
         item.full_clean()
         with transaction.atomic():
             item.save()
@@ -318,7 +317,7 @@ def _changes_since_approval(plan):
     None while the plan is approved or was never approved; ``{"fields": None}`` when the trail
     holds no approved state to compare with (the page then points to the history).
     """
-    if plan.status == ContinuityPlanStatus.APPROVED or not plan.approved_at:
+    if plan.status == ContinuityPlanStatus.APPROVED:
         return None
     from core.audit import serialize_instance
     from core.models import AuditEvent
@@ -335,7 +334,7 @@ def _changes_since_approval(plan):
         .first()
     )
     if approved is None:
-        return {"fields": None}
+        return {"fields": None} if plan.approved_at else None
     current = serialize_instance(plan)
     return {
         "fields": [
@@ -428,7 +427,7 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Exercise completed and closed automatically completed."))
+            messages.success(request, gettext("Exercise result recorded."))
             return redirect("management:continuity-detail", pk=exercise.plan_id)
     gate = planning_gate(exercise.plan, request.user)
     return render(

@@ -123,3 +123,44 @@ def test_continuity_plan_in_review_lists_changes_since_its_last_approval(client,
     assert response.context["approval_changes"] == {"fields": ["Recovery procedure"]}
     html = response.content.decode()
     assert "Changes since the last approval" in html and "Last approval" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_continuity_reviewer_sees_what_an_edit_changed_since_the_approval(client, unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Portal service", service_type=ServiceType.TECHNICAL, description="Service", unit=unit
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-R3",
+        title="Portal recovery",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Unavailability.",
+        recovery_procedure="Restore.",
+        communication_plan="Notify.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, approver)
+    approve_continuity_plan(plan, approver)
+    client.force_login(owner)
+    edit = reverse("management:continuity-edit", args=[plan.pk])
+    form = client.get(edit).context["form"]
+    data = {name: value for name, value in form.initial.items() if value is not None and name in form.fields}
+    data |= {"communication_plan": "Notify citizens on the portal banner.", "strategy": plan.strategy_id}
+    data |= {"owner": owner.pk, "service": service.pk}
+    client.post(edit, data)
+    plan.refresh_from_db()
+    assert plan.status == ContinuityPlanStatus.REVIEW_REQUIRED and plan.approved_by == approver
+    submit_continuity_plan(plan, owner, approver)
+
+    client.force_login(approver)
+    response = client.get(reverse("management:continuity-detail", args=[plan.pk]))
+
+    assert response.context["approval_changes"] == {"fields": ["Communication plan"]}
+    assert response.context["next_action"]["pending"] == ["Changed after approval: Communication plan."]
+    assert response.context["next_action"]["step"] == 2

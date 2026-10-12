@@ -177,6 +177,19 @@ def workspace(request, kind):
     )
 
 
+class UnitOptionSelect(forms.Select):
+    """A select whose options carry their units (data-units) for a picker that follows a unit field."""
+
+    def __init__(self, units, attrs=None):
+        super().__init__(attrs)
+        self.units = units
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        option["attrs"]["data-units"] = " ".join(self.units.get(str(getattr(value, "value", value)), ()))
+        return option
+
+
 @login_required
 def edit(request, kind, pk=None):
     model, title = definition(kind)
@@ -247,11 +260,27 @@ def edit(request, kind, pk=None):
         )
         if chosen:
             units = units.filter(pk=chosen)
+        # Each person names the units they may own it in, so the picker follows the unit chosen before
+        # saving (XCUT-10). ponytail: one query per offered unit; one grouped query if forms offer many.
+        owner_units = {str(obj.owner_id): [str(obj.unit_id)]} if obj else {}
+        for unit_id in form.fields["unit"].queryset.values_list("pk", flat=True):
+            for pk in eligible_users(
+                {unit_id}, capability=CapabilityCode.TASKS_MANAGE, action="execute"
+            ).values_list("pk", flat=True):
+                owner_units.setdefault(str(pk), []).append(str(unit_id))
+        form.fields["owner"].widget = UnitOptionSelect(
+            owner_units, attrs={**form.fields["owner"].widget.attrs, "data-follows": "unit"}
+        )
         form.fields["owner"].queryset = eligible_users(
             units,
             capability=CapabilityCode.TASKS_MANAGE,
             action="execute",
             include=[obj.owner_id] if obj else [],
+        )
+    if kind == "improvements" and "change" in form.fields:
+        # A rejected or withdrawn change carries nothing out; the record's own change stays (XCUT-11).
+        form.fields["change"].queryset = form.fields["change"].queryset.filter(
+            ~models.Q(status__in=["REJECTED", "CANCELLED"]) | models.Q(pk=getattr(obj, "change_id", None))
         )
     # Prefill only records the user may pick here, or the form would refuse its own defaults.
     for name, value in initial.items():
@@ -429,9 +458,19 @@ def detail(request, kind, pk):
             except ValidationError as exc:
                 action_form.add_error(None, exc)
 
-    history = AuditEvent.objects.filter(object_type=obj._meta.label_lower, object_id=str(obj.pk)).order_by(
-        "-occurred_at"
-    )[:30]
+    history = list(
+        AuditEvent.objects.filter(object_type=obj._meta.label_lower, object_id=str(obj.pk)).order_by(
+            "-occurred_at"
+        )[:30]
+    )
+    # A workflow step names what its save did: drop the generic created/updated row of the same
+    # request beside it, or every step reads twice (R3-XCUT-10).
+    steps = {
+        event.request_id for event in history if event.request_id and event.action.startswith("WORKFLOW_")
+    }
+    history = [
+        event for event in history if not (event.action in {"CREATE", "UPDATE"} and event.request_id in steps)
+    ]
     relation_routes = {
         "governance.service": "service-detail",
         "governance.itprocess": "process-detail",

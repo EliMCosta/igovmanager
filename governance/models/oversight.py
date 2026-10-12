@@ -964,9 +964,8 @@ class ContinuityPlan(TimeStampedUUIDModel):
                 "next_review": self.next_review,
             }
             if self.status == ContinuityPlanStatus.APPROVED and protected != current:
+                # The last approval stays recorded: the review compares with it (R3-XCUT-01).
                 self.status = ContinuityPlanStatus.REVIEW_REQUIRED
-                self.approved_by = None
-                self.approved_at = None
         super().save(*args, **kwargs)
 
     @property

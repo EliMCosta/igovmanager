@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from django.contrib.messages import get_messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, connection, transaction
 from django.urls import reverse
@@ -1064,8 +1065,19 @@ def test_returned_publication_says_where_to_fix_keeps_the_reviewer_and_shows_the
     assert "edit the source record" in returned.content.decode()
     # Nothing can have changed yet: the changes panel waits for the updated draft.
     assert not returned.context["since_return"]
-    # Fixing the text at its source and updating the draft keeps who reviewed it.
-    InstitutionalPage.objects.filter(pk=page.pk).update(body="New text with https://example.org/guide")
+    # Fixing the text at its source points on to the returned draft, not to a new publication.
+    values = {
+        "title": "Guide",
+        "slug": "guide",
+        "summary": "Steps",
+        "body": "New text with https://example.org/guide",
+    }
+    saved = client.post(
+        reverse("management:page-edit", args=[page.pk]), {**values, "navigation_order": 100, "active": "on"}
+    )
+    [message] = [str(message) for message in get_messages(saved.wsgi_request)]
+    assert detail_url in message
+    # Updating the draft keeps who reviewed it.
     client.post(reverse("management:publication-prepare", args=[PublicationResource.PAGE, page.pk]))
     draft = client.get(detail_url).content.decode()
     assert f'<option value="{publisher.pk}" selected>' in draft
@@ -1073,8 +1085,14 @@ def test_returned_publication_says_where_to_fix_keeps_the_reviewer_and_shows_the
     # The reviewer sees what changed since the return.
     client.force_login(publisher)
     review = client.get(detail_url)
-    assert [(item["before"], item["after"]) for item in review.context["changes_since_return"]] == [
-        ("Old text.", "New text with https://example.org/guide")
+    assert [
+        (item["field"], item["before"], item["after"]) for item in review.context["changes_since_return"]
+    ] == [
+        (
+            InstitutionalPage._meta.get_field("body").verbose_name,
+            "Old text.",
+            "New text with https://example.org/guide",
+        )
     ]
     assert "Changes since the return" in review.content.decode()
 

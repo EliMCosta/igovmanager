@@ -505,3 +505,43 @@ def test_improvement_owner_picker_follows_the_unit_the_form_submits(
     offered = set(posted.context["form"].fields["owner"].queryset)
     assert there in offered and here not in offered
     assert "owner" in posted.context["form"].errors
+
+
+@pytest.mark.locale("en")
+def test_improvement_form_names_owner_units_skips_closed_changes_and_its_history_reads_once(
+    client, release_setup, unit, other_unit, user_factory
+):
+    from core.models import Role
+    from governance.models import ChangeAssessment
+    from tests.support.releases import make_change
+
+    s = release_setup
+    RoleAssignment.objects.create(
+        user=s["actor"], role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=other_unit
+    )
+    there = user_factory(role=Role.PROJECT_MANAGER, unit=other_unit)
+    rejected, usable = make_change(s, unit), make_change(s, unit)
+    ChangeAssessment.objects.filter(pk=rejected.pk).update(status="REJECTED")
+    client.force_login(s["actor"])
+    create = reverse("management:service-management-create", args=["improvements"])
+    page = client.get(create)
+    changes = page.context["form"].fields["change"].queryset
+    assert usable in changes and rejected not in changes
+    # The owner picker follows the chosen unit before saving: each person names their units.
+    html = page.content.decode()
+    assert (
+        'data-follows="unit"' in html and f'<option value="{there.pk}" data-units="{other_unit.pk}">' in html
+    )
+
+    data = {
+        "title": "Single history",
+        "unit": unit.pk,
+        "owner": s["actor"].pk,
+        "expected_result": "Stable service",
+        "due_date": timezone.localdate() + timedelta(days=30),
+        "priority": "NORMAL",
+    }
+    assert client.post(create, data).status_code == 302
+    item = ServiceImprovement.objects.get(title="Single history")
+    detail = client.get(reverse("management:service-management-detail", args=["improvements", item.pk]))
+    assert [event.action for event in detail.context["history"]] == ["WORKFLOW_CREATE"]

@@ -1476,7 +1476,7 @@ def _workflow_task_candidates(
             assignment_field="acceptance_owner",
             identity=f"release-acceptance:{item.pk}",
             domain="releases",
-            title=str(item),
+            title=format_lazy(gettext_lazy("Accept stage: {value0}"), value0=str(item)),
             unit=item.release.unit,
             state=gettext_lazy("Record functional acceptance")
             if item.activation_required

@@ -85,7 +85,7 @@
       </dd>
     </div>
     <div>
-      <dt>{% if plan.status == "APPROVED" %}{% translate "Approver" %}{% else %}{% translate "Last approval" %}{% endif %}</dt>
+      <dt>{% translate "Last approval" %}</dt>
       <dd>
         {% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% if plan.approved_at %} · {{ plan.approved_at|date:"SHORT_DATE_FORMAT" }}{% endif %}{% else %}—{% endif %}
       </dd>

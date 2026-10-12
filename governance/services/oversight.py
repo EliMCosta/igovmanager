@@ -811,6 +811,8 @@ def continuity_next_action(
             "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
             "step": 2,
             "can_act": workflow["can_decide"],
+            # A plan approved before comes back with the reason for its new review (R3-XCUT-01).
+            "pending": [continuity_review_reason(plan)] if plan.approved_at else [],
         }
     owner = person_label(plan.owner)
     if plan.status == ContinuityPlanStatus.REVIEW_REQUIRED:
@@ -835,7 +837,7 @@ def continuity_next_action(
             "action": gettext("Review the plan: its review was due on %(date)s")
             % {"date": format_date(plan.next_review)},
             "responsible": owner,
-            "step": 4,
+            "step": 3,
             "can_act": workflow["can_edit"],
         }
     planned = min(
@@ -848,7 +850,7 @@ def continuity_next_action(
             "action": gettext("Get IT plan coverage to complete the exercise planned for %(date)s")
             % {"date": format_date(planned.scheduled_for)},
             "responsible": person_label(planned.led_by),
-            "step": 4,
+            "step": 3,
             "can_act": can_operate,
             "pending": gate["issues"],
         }
@@ -858,7 +860,7 @@ def continuity_next_action(
         if planned
         else gettext("Plan the next exercise"),
         "responsible": person_label(planned.led_by) if planned else owner,
-        "step": 4,
+        "step": 3,
         "can_act": can_operate,
     }
 
@@ -872,14 +874,24 @@ CHANGE_STEPS = (
 
 
 def change_next_action(
-    change: ChangeAssessment, workflow: dict, *, can_execute: bool, gate: dict | None, stale=()
+    change: ChangeAssessment,
+    workflow: dict,
+    *,
+    can_execute: bool,
+    gate: dict | None,
+    stale=(),
+    reauthorization=None,
+    plan_stages_url=None,
 ) -> dict | None:
     """Who moves the change on, as the continuity plan's next action does.
 
     ``stale`` is the approved change's ``authorization_blockers``: a scope edit after approval
     sends it back for decision. ``gate`` is its ``planning_gate``, which completing it runs.
+    ``reauthorization`` lists what changed since a previous approval (``scope_changes``), and
+    ``plan_stages_url`` is where the owner adds a release stage to the change.
     """
     from core.forms import person_label
+    from core.issues import Issue
 
     owner = person_label(change.owner)
     if workflow["is_in_review"]:
@@ -888,6 +900,7 @@ def change_next_action(
             "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
             "step": 2,
             "can_act": workflow["can_decide"],
+            "pending": list(reauthorization or []),
         }
     if change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
         return {
@@ -897,6 +910,17 @@ def change_next_action(
             "responsible": owner,
             "step": 1,
             "can_act": workflow["can_submit"],
+            # The approval covers the stages it saw: planning them first spares a second decision (R3-XCUT-02).
+            "pending": []
+            if change.release_stages.exists()
+            else [
+                Issue(
+                    gettext(
+                        "Plan the release stages before submitting — stages added after approval need a new decision"
+                    ),
+                    url=plan_stages_url,
+                )
+            ],
         }
     if change.status != ChangeStatus.APPROVED:
         return None

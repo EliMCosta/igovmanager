@@ -10,6 +10,7 @@
     <h1>{{ change.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ change.status|status_class }}">{{ change.get_status_display }}</span>
+      {% if reauthorization is not None %}<span class="ui-badge ui-tone-warning" id="change-reauthorization">{% translate "Re-authorization" %}</span>{% endif %}
       <span class="ui-chip">{{ change.unit }}</span>
     </div>
   </div>
@@ -23,7 +24,7 @@
           {% if change.operational_class != "STANDARD" %}<label class="ui-label">{% translate "Responsible for the decision" %}
             <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
-              {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
+              {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}"{% if reviewer.pk == change.decision_reviewer_id %} selected{% endif %}>{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
             </select>
           </label>{% else %}<p>{{ change.policy }}</p>{% endif %}
           <button class="ui-button ui-button-primary">{% translate "Assess impact and send" %}</button>
@@ -241,8 +242,9 @@
   <section class="panel">
     <h2>{% translate "Result of implementation" %}</h2>
     {% if window_pending %}<p class="ui-hint" id="change-window-pending">{% translate "The window has not started yet; record the result after the planned start." %}</p>{% endif %}
+    {% if stages_pending %}<p class="ui-hint" id="change-stages-pending">{% translate "The change closes by itself when its mandatory release stages are accepted." %}</p>{% endif %}
     <form method="post">{% csrf_token %}<label class="ui-label" for="implementation-notes">{% translate "Result of implementation or justification of cancellation/replanning" %}</label><textarea class="ui-input mb-4" id="implementation-notes" name="notes" rows="3" required></textarea><div class="flex gap-2 flex-wrap">
-      <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}"{% if planning_gate %} disabled aria-describedby="planning-gate"{% elif window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}"{% if window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel change" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% translate "Replan" %}</button>
+      <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}"{% if planning_gate %} disabled aria-describedby="planning-gate"{% elif window_pending %} disabled aria-describedby="change-window-pending"{% elif stages_pending %} disabled aria-describedby="change-stages-pending"{% endif %} data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}"{% if window_pending %} disabled aria-describedby="change-window-pending"{% endif %} data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel change" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% translate "Replan" %}</button>
     </div>
     </form>
   </section>

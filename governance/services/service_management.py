@@ -482,6 +482,55 @@ def _scope(context):
     )
 
 
+_STAGE_SCOPE = (
+    (("target", "environment", "audience"), gettext_lazy("environment")),
+    (("executor", "endpoint"), gettext_lazy("executor")),
+    (("versions",), gettext_lazy("items")),
+    (("required", "activation_required"), gettext_lazy("mandatory/activation flags")),
+)
+
+
+def _joined(parts, separator):
+    return format_lazy(separator.join(["{}"] * len(parts)), *parts)
+
+
+def scope_changes(stored, current):
+    """What left the authorized scope (_scope) since ``stored``: stages added or removed, a stage's
+    environment, executor, items or flags, or the change's own record (R3-XCUT-02). Lazy texts."""
+    from core.localization import percent_lazy
+    from governance.release_models import ReleaseStage
+
+    if _scope(stored) == _scope(current):
+        return []
+    current = json.loads(json.dumps(current, default=str))  # tuples read back as the stored lists
+    before = {stage["id"]: stage for stage in stored["stages"]}
+    after = {stage["id"]: stage for stage in current["stages"]}
+    titles = {
+        str(pk): title
+        for pk, title in ReleaseStage.objects.filter(pk__in=[*before, *after]).values_list("pk", "title")
+    }
+    changes = []
+    for key in [*after, *(key for key in before if key not in after)]:
+        stage = titles.get(key, "—")
+        if key not in before:
+            changes.append(percent_lazy(gettext_lazy("stage “%(stage)s” added"), stage=stage))
+        elif key not in after:
+            changes.append(percent_lazy(gettext_lazy("stage “%(stage)s” removed"), stage=stage))
+        elif fields := [
+            label
+            for keys, label in _STAGE_SCOPE
+            if any(before[key].get(name) != after[key].get(name) for name in keys)
+        ]:
+            changes.append(
+                percent_lazy(
+                    gettext_lazy("stage “%(stage)s”: %(fields)s"), stage=stage, fields=_joined(fields, ", ")
+                )
+            )
+    if {**stored, "stages": None} != {**current, "stages": None}:
+        changes.append(gettext_lazy("the change's own window, targets, risk or evidence"))
+    return changes
+
+
 def authorization_blockers(change):
     if not change.authorization_snapshot:
         if change.operational_class != "NORMAL" or change.policy_id:
@@ -496,11 +545,22 @@ def authorization_blockers(change):
         return []
     errors = []
     stored, current = change.authorization_snapshot.get("context"), change_context(change)
-    if (
-        _scope(stored) != _scope(current)
-        if stored
-        else change.authorization_snapshot.get("digest") != digest(current)
-    ):
+    if stored and (changes := scope_changes(stored, current)):
+        from core.issues import Issue
+        from core.localization import percent_lazy
+
+        # Say what moved the scope, so the owner and the decider read the same reasons (R3-XCUT-02).
+        errors.append(
+            Issue(
+                percent_lazy(
+                    gettext_lazy(
+                        "The scope changed since the approval: %(changes)s. Obtain a new authorization."
+                    ),
+                    changes=_joined(changes, "; "),
+                )
+            )
+        )
+    elif not stored and change.authorization_snapshot.get("digest") != digest(current):
         errors.append(_("The change context changed; obtain a new authorization."))
     if change.operational_class == "STANDARD":
         errors.extend(policy_blockers(change))

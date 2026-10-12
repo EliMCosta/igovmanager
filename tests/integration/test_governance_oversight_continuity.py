@@ -116,7 +116,7 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
     plan.save()
     plan.refresh_from_db()
     assert plan.status == "REVIEW_REQUIRED"
-    assert plan.approved_by is None
+    assert plan.approved_by == approver  # the last approval, which the review compares with
 
     supplier = Supplier.objects.create(legal_name="Evaluated Supplier")
     Contract.objects.create(number="9", year=2026, object="Service", supplier=supplier, unit=unit)

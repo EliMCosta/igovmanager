@@ -407,7 +407,10 @@ def event(release, actor, action, notes="", stage=None):
         notify(
             recipient,
             key=f"release-event:{release_event.pk}:{recipient.pk}",
-            title=format_lazy("{}: {}", release.code, release_event.action_label),
+            # Each stage's events read apart: two accepted stages are two notices (R3-XCUT-10).
+            title=format_lazy("{} · {}: {}", release.code, stage.title, release_event.action_label)
+            if stage is not None
+            else format_lazy("{}: {}", release.code, release_event.action_label),
             message=notes or release.title,
             link=reverse("management:release-detail", kwargs={"pk": release.pk}),
             about=stage if action == "DEPLOYED" and recipient.pk == acceptor_id else None,
@@ -627,6 +630,20 @@ def window(start, end):
     return {key: str(value) for key, value in window_texts(start, end).items()}
 
 
+def window_issue(stage):
+    """Why the stage cannot run now: its window has not started (waiting is enough, XCUT-12) or has ended."""
+    now = timezone.now()
+    if now < stage.planned_start:
+        return Issue(
+            percent_lazy(
+                gettext_lazy("The window starts at %(start)s."), start=localized_date(stage.planned_start)
+            )
+        )
+    if now >= stage.planned_end:
+        return gettext("Outside the authorized window; replan the step.")
+    return None
+
+
 def readiness(stage, *, execution=False, actor=None, viewer=None):
     versions = stage_versions(stage)
     errors = version_readiness(
@@ -644,7 +661,9 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
             except ValidationError as exc:
                 errors.extend(exc.messages)
     if not versions:
-        errors.append(gettext("The stage has no items."))
+        errors.append(
+            Issue(percent_lazy(gettext_lazy("The stage %(stage)s has no items."), stage=stage.title))
+        )
     if not stage.executor.enabled:
         errors.append(gettext("Executioner disabled."))
     current = state_map(stage.target)
@@ -762,19 +781,8 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
             .exists()
         ):
             errors.append(gettext("An earlier mandatory step has not yet been accepted."))
-        now = timezone.now()
-        if now < stage.planned_start:
-            # Not yet: waiting is enough, nothing to replan (XCUT-12).
-            errors.append(
-                Issue(
-                    percent_lazy(
-                        gettext_lazy("The window starts at %(start)s."),
-                        start=localized_date(stage.planned_start),
-                    )
-                )
-            )
-        elif now >= stage.planned_end:
-            errors.append(gettext("Outside the authorized window; replan the step."))
+        if issue := window_issue(stage):
+            errors.append(issue)
         if release_snapshot(stage.release) != stage.release.approval_snapshot:
             errors.append(gettext("Planning changed after approval; replan release."))
     return {"ready": not errors, "blockers": list(dict.fromkeys(errors)), "bindings": bindings}

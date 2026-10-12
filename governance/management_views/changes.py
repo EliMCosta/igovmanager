@@ -382,10 +382,17 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
-    from governance.services.service_management import authorization_blockers
+    from governance.services.service_management import authorization_blockers, change_context, scope_changes
 
     # A scope edit after approval (a release stage's items, executor...) asks for a new decision (XCUT-01).
     authorization_issues = authorization_blockers(change) if change.status == ChangeStatus.APPROVED else []
+    # Under decision again after an approval, the decider reads what changed since (R3-XCUT-02).
+    snapshot = change.authorization_snapshot
+    reauthorization = (
+        (scope_changes(snapshot["context"], change_context(change)) if snapshot.get("context") else [])
+        if change.status == ChangeStatus.ASSESSED and snapshot
+        else None
+    )
     may_update = any(
         has_action_capability(request.user, role, "update", unit_id=str(change.unit_id))
         for role in CHANGE_WRITE_ROLES
@@ -408,6 +415,13 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     can_execute = change.status == ChangeStatus.APPROVED and may_execute
     gate = _change_gate(change, request.user)
+    from governance.services.releases import RELEASE_CAP
+
+    plan_stages_url = (
+        reverse("management:release-create", args=["stages"]) + f"?change={change.pk}"
+        if has_action_capability(request.user, RELEASE_CAP, "create", unit_id=str(change.unit_id))
+        else None
+    )
     topology_return = None
     if request.GET.get("topology_node"):
         # A stale or unreadable node only drops the way back; the change itself stays readable.
@@ -434,10 +448,20 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_duplicate": change.status == ChangeStatus.REJECTED
             and has_action_capability(request.user, CapabilityCode.CHANGES_MANAGE, "create"),
             "window_pending": timezone.now() < change.planned_start,
+            # consolidate_change closes it once they are accepted: "Completed" waits for them (R3-XCUT-07).
+            "stages_pending": can_execute
+            and change.release_stages.filter(required=True).exclude(state="ACCEPTED").exists(),
             "planning_gate": gate,
             "authorization_issues": authorization_issues,
+            "reauthorization": reauthorization,
             "next_action": change_next_action(
-                change, workflow, can_execute=can_execute, gate=gate, stale=authorization_issues
+                change,
+                workflow,
+                can_execute=can_execute,
+                gate=gate,
+                stale=authorization_issues,
+                reauthorization=reauthorization,
+                plan_stages_url=plan_stages_url,
             ),
             "workflow_steps": CHANGE_STEPS,
         },

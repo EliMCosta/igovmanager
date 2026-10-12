@@ -7,6 +7,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from core.models import Notification, RoleAssignment
 from governance.models import ChangeAssessment, ChangeStatus, ReferenceValue, TopologyNode
@@ -572,6 +573,69 @@ def test_scope_edit_of_a_stage_invalidates_the_authorization(release_setup, unit
     s["stage"].required = False
     s["stage"].save()
     assert services.authorization_blockers(change)
+
+
+def test_change_guides_stage_planning_and_its_reauthorization_names_the_added_stage(
+    release_setup, unit, client
+):
+    s = release_setup
+    draft = make_change(s, unit)
+    client.force_login(s["actor"])
+    [plan_first] = client.get(reverse("management:change-detail", args=[draft.pk])).context["next_action"][
+        "pending"
+    ]
+    assert plan_first.startswith("Plan the release stages before submitting")
+    assert plan_first.url == reverse("management:release-create", args=["stages"]) + f"?change={draft.pk}"
+    stage_form = client.get(plan_first.url).context["form"]
+    assert draft in stage_form.fields["change"].queryset  # the draft that sent here is offered
+
+    change = _approved_with_stage(s, unit)
+    added = gettext("Change %(change)s is approved: adding this stage changes its authorized scope")
+    new_stage = reverse("management:release-create", args=["stages"]) + f"?change={change.pk}"
+    assert added % {"change": change} in client.get(new_stage).context["form_warning"]
+    ReleaseStage.objects.create(
+        release=s["release"],
+        position=2,
+        title="Production push",
+        target=s["target"],
+        executor=s["executor"],
+        planned_start=change.planned_start,
+        planned_end=change.planned_end,
+        change=change,
+    )
+    [issue] = services.authorization_blockers(change)
+    assert "stage “Production push” added" in issue
+    url = reverse("management:change-detail", args=[change.pk])
+    assert f'<option value="{s["reviewer"].pk}" selected>' in client.get(url).content.decode()
+    client.post(reverse("management:change-assess", args=[change.pk]), {"reviewer": s["reviewer"].pk})
+
+    client.force_login(s["reviewer"])
+    response = client.get(url)
+    assert 'id="change-reauthorization"' in response.content.decode()
+    assert [str(item) for item in response.context["next_action"]["pending"]] == [
+        "stage “Production push” added"
+    ]
+
+
+def test_stage_readiness_checks_the_window_and_completed_waits_for_the_mandatory_stages(
+    release_setup, unit, client
+):
+    from core.localization import format_date
+
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    start = timezone.now() + timedelta(minutes=10)
+    ReleaseStage.objects.filter(pk=s["stage"].pk).update(planned_start=start)
+    approve_release(actor=s["actor"], release=s["release"])
+    client.force_login(s["actor"])
+
+    stage_page = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
+    readiness = stage_page.context["readiness"]
+    assert not readiness["ready"] and stage_page.context["window_closed"]
+    assert gettext("The window starts at %(start)s.") % {"start": format_date(start)} in readiness["blockers"]
+    change_page = client.get(reverse("management:change-detail", args=[change.pk]))
+    assert change_page.context["stages_pending"]
+    assert 'id="change-stages-pending"' in change_page.content.decode()
 
 
 def test_stale_change_is_resubmitted_for_decision_without_a_return(release_setup, unit, client):

@@ -66,6 +66,23 @@
         setTimeout(() => { firstInvalid = null; }, 0);
       }, true);
     });
+    // A picker whose options name their units (data-units) offers only those of the unit chosen in the
+    // field it follows; the server still validates the choice.
+    root.querySelectorAll("select[data-follows]").forEach((select) => {
+      const leader = select.form?.elements[select.dataset.follows];
+      if (!leader || select.dataset.followed) return;
+      select.dataset.followed = "true";
+      const update = () => {
+        for (const option of select.options) {
+          option.hidden = option.disabled = Boolean(
+            option.value && leader.value && !(option.dataset.units || "").split(" ").includes(leader.value),
+          );
+        }
+        if (select.selectedOptions[0]?.disabled) select.value = "";
+      };
+      leader.addEventListener("change", update);
+      update();
+    });
   };
 
   // Reveal before the shared error-summary handler or native anchor navigation focuses the target.

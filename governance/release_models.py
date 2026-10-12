@@ -348,7 +348,7 @@ class DeploymentTarget(ValidatedRecord):
     GENERAL_AUDIENCES = ("General", "Geral")
 
     class Environment(models.TextChoices):
-        TEST = "TEST", gettext_lazy("Approval")
+        TEST = "TEST", gettext_lazy("Staging")
         PRODUCTION = "PRODUCTION", gettext_lazy("Production")
 
     unit = models.ForeignKey(
@@ -751,7 +751,7 @@ class ReleaseEvent(ValidatedRecord):
             "APPROVED": gettext_lazy("Release approved"),
             "DEPLOY": gettext_lazy("Deployment requested"),
             "DEPLOYED": gettext_lazy("Deployment confirmed"),
-            "ACCEPTED": gettext_lazy("Accept and make available"),
+            "ACCEPTED": gettext_lazy("Stage accepted and made available"),
             "COMPLETED": gettext_lazy("Release completed"),
             "REPLANNED": gettext_lazy("Release replanned"),
             "ROLLBACK": gettext_lazy("Reversion requested"),
