@@ -109,8 +109,8 @@ const { chromium, expect } = require('@playwright/test');
       await page.goto(campaignURL);
       await link('Export results').click();
       await fields({ format: 'BOTH' });
-      await shot('Request PDF and CSV together from the campaign shortcut', 'In the reassessment campaign, use Export Results. The campaign is already selected and identified by name. Choose PDF and CSV and click Save. The application queues both files and opens the list, which refreshes automatically during generation. The general path remains Compliance → Reports.');
-      await button('Save').click();
+      await shot('Request PDF and CSV together from the campaign shortcut', 'In the reassessment campaign, use Export Results. The campaign is already selected and identified by name. Choose PDF and CSV and click Generate report. The application queues both files and opens the list, which refreshes automatically during generation. The general path remains Compliance → Reports.');
+      await button('Generate report').click();
       await expect(page.locator('#report-results tbody tr')).toHaveCount(2);
       fs.writeFileSync(`${out}/state.json`, JSON.stringify({ findingURL }));
     } else if (phase === 'external') {

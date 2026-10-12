@@ -61,7 +61,7 @@ const { chromium, expect } = require('@playwright/test');
     await page.getByRole('link', { name: 'Export results', exact: true }).click();
     await expect(page.locator('[name="campaign"] option:checked')).toContainText('Reassessment');
     await page.locator('[name="format"]').selectOption('BOTH');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Generate report', exact: true }).click();
     await expect(page.locator('#report-results tbody tr')).toHaveCount(2);
     const poll = await page.waitForResponse(response => response.url().includes('/compliance/reports/') && response.request().headers()['hx-request'] === 'true');
     expect(poll.status()).toBe(200);
