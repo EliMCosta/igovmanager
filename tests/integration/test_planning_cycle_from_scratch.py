@@ -230,6 +230,8 @@ def test_empty_goal_and_indicator_pickers_explain_the_filter(client, tactical_ca
     indicator = client.get(reverse("management:planning-content-create", args=["indicator", tactical.pk]))
     html = indicator.content.decode()
     assert "No catalog indicator fits this plan" in html
+    # The commitment's empty objective picker says why, as the goal's does (PLAN-04).
+    assert "Only tactical and operational objectives of this revision are offered" in html
     create = reverse("management:indicator-create")
     assert re.search(
         rf'<a href="{re.escape(create)}\?unit={unit.pk}&amp;management_level=TACTICAL">'
@@ -458,3 +460,59 @@ def test_plan_content_and_submission_lock_the_task_graph_before_the_revision(pla
     ):
         save_action(manager, action, {"execution_scope": "Deliver the service catalog to every unit."})
         submit_plan_revision(revision, manager, approver)
+
+
+@pytest.mark.django_db
+def test_tactical_solutions_offer_the_strategic_choices_to_detail_here(client, tactical_case):
+    from governance.services.planning_workspace import cycle_url
+
+    manager, strategic, tactical = tactical_case
+    chosen = PlanningSolution.objects.get(plan_revision=strategic)
+    _login(client, manager)
+    solutions = cycle_url(tactical.plan.cycle, "plan", revision=tactical, section="solutions")
+    html = client.get(solutions).content.decode()
+    assert "Solutions chosen in the strategic plan" in html
+    derive = reverse("management:planning-solution-derive", args=[chosen.pk])
+    assert re.search(rf'action="{re.escape(derive)}[^"]*">.*?value="{tactical.pk}"', html, re.S)
+    # The action's empty solution picker points to that list.
+    action = client.get(reverse("management:planning-content-create", args=["action", tactical.pk]))
+    assert "detail here one the strategic plan chose" in action.content.decode()
+    assert f'<a href="{solutions}">Solutions and goals</a>' in action.content.decode().replace("&amp;", "&")
+
+    client.post(derive, {"revision": str(tactical.pk)})
+
+    assert "Solutions chosen in the strategic plan" not in client.get(solutions).content.decode()
+
+
+@pytest.mark.django_db
+def test_forms_mark_what_the_plan_submission_requires_before_saving(client, planning_case):
+    from governance.models import RiskPolicy
+
+    manager, *_, revision, _action = planning_case
+    client.force_login(manager)
+
+    def page(kind):
+        return client.get(reverse("management:planning-content-create", args=[kind, revision.pk]))
+
+    action = page("action").context["form"]
+    for name in ("solution", "goal", "execution_scope"):
+        assert "Required to submit the plan." in str(action.fields[name].help_text)
+    policy = RiskPolicy.current()
+    threshold = min(policy.escalation_threshold, policy.tolerance_limit + 1)
+    risk = page("risk")
+    assert (
+        f"Required to submit the plan when probability × impact reaches {threshold}."
+        == risk.context["form"].fields["linked_risk"].help_text
+    )
+    # The corporate risk is no longer tucked in the collapsed optional section.
+    main = risk.context["form_sections"][0]["fields"]
+    assert "linked_risk" in [field.name for field in main]
+    budget = page("budget").context["form"]
+    assert "Required to submit the plan." in str(budget.fields["expense_nature"].help_text)
+    objective = page("objective")
+    assert [str(issue) for issue in objective.context["submission_issues"]] == [
+        "Required to submit the plan: derive the objective from at least one organizational objective "
+        "(Link organizational goal, once saved).",
+        "Required to submit the plan: commit at least one indicator to the objective "
+        "(New indicator in Strategy, once saved).",
+    ]

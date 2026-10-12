@@ -56878,3 +56878,35 @@ msgstr "Devuelva el borrador para que la coordinación (%(owner)s) lo cambie ant
 msgctxt "process reference"
 msgid "Plans take the cycle's final-draft body as approving authority and follow it while none of their revisions is in deliberation. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder."
 msgstr "Los planes adoptan como autoridad aprobadora la instancia del borrador final del ciclo y la siguen mientras ninguna de sus revisiones esté en deliberación. El envío exige a alguien apto para registrar tanto la apreciación como la aprobación final. Cada etapa de deliberación notifica a su registrador."
+
+msgid "Solutions chosen in the strategic plan"
+msgstr "Soluciones elegidas en el plan estratégico"
+
+msgid "Detailing one here copies its needs, goals, alternatives and assessment; adjust them to this plan."
+msgstr "Detallar una aquí copia sus necesidades, metas, alternativas y evaluación; ajústelas a este plan."
+
+msgid "Detail here"
+msgstr "Detallar aquí"
+
+msgid "This revision has no solution yet: detail here one the strategic plan chose, or create one from the accepted needs."
+msgstr "Esta revisión todavía no tiene solución: detalle aquí una elegida en el plan estratégico o cree una a partir de las necesidades aceptadas."
+
+msgid "This revision has no solution yet: create one from the accepted needs and choose its alternative, then link the action to it."
+msgstr "Esta revisión todavía no tiene solución: cree una a partir de las necesidades aceptadas y elija su alternativa; después vincule la acción a ella."
+
+#, python-format
+msgid "Required to submit the plan when probability × impact reaches %(threshold)s."
+msgstr "Obligatorio para enviar el plan cuando probabilidad × impacto llegue a %(threshold)s."
+
+#, python-format
+msgid "Required to submit the plan when no corporate risk is linked and probability × impact stays below %(threshold)s."
+msgstr "Obligatorio para enviar el plan cuando no haya un riesgo corporativo vinculado y probabilidad × impacto quede por debajo de %(threshold)s."
+
+msgid "Required to submit the plan: once saved, record the action's annual budget limits, including zero when applicable, in Resources and risks."
+msgstr "Obligatorio para enviar el plan: después de guardar, registre los límites presupuestarios anuales de la acción, incluso cero cuando corresponda, en Recursos y riesgos."
+
+msgid "Required to submit the plan: derive the objective from at least one organizational objective (Link organizational goal, once saved)."
+msgstr "Obligatorio para enviar el plan: derive el objetivo de al menos un objetivo organizacional (Vincular el objetivo de organización, después de guardar)."
+
+msgid "Required to submit the plan: commit at least one indicator to the objective (New indicator in Strategy, once saved)."
+msgstr "Obligatorio para enviar el plan: comprometa al menos un indicador con el objetivo (Nuevo indicador en Estrategia, después de guardar)."

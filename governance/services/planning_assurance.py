@@ -613,8 +613,8 @@ def plan_issues(revision):
 # action_submission_issues checks the monitoring, preliminary analysis and handover texts,
 # planning_solutions.action_issues the execution scope and planning._goal_issues the indicator targets.
 SUBMISSION_FIELDS = {
-    "action": ("execution_scope", "monitoring_method", "handover_requirements"),
-    "strategic action": ("execution_scope", "monitoring_method", "preliminary_analysis"),
+    "action": ("solution", "goal", "execution_scope", "monitoring_method", "handover_requirements"),
+    "strategic action": ("solution", "goal", "execution_scope", "monitoring_method", "preliminary_analysis"),
     "goal": ("indicator_commitments",),
 }
 

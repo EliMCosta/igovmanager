@@ -28,6 +28,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.issues import Issue
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.models import (
@@ -953,7 +954,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
                 else gettext("New indicator"),
             )
     if (
-        isinstance(form.instance, PlanningGoal)
+        isinstance(form.instance, (PlanningGoal, PlanningIndicatorCommitment))
         and parent.plan.kind == ICTPlanKind.TACTICAL
         and "tactical_objective" in form.fields
         and not form.fields["tactical_objective"].queryset.exists()
@@ -1085,6 +1086,82 @@ def _cover_risk(form, request, revision, item) -> str:
     return gettext(
         "To cover risk %(code)s, fill in the items marked required; then submit revision %(n)s for deliberation."
     ) % {"code": code, "n": revision.revision}
+
+
+def _explain_empty_solutions(form, user, revision) -> None:
+    """An action needs a chosen solution: say where one comes from when the revision has none (R3-PLAN-04)."""
+    from governance.services.planning_workspace import cycle_url, derivable_solutions
+
+    solutions_url = cycle_url(revision.plan.cycle, "plan", revision=revision, section="solutions")
+    form.fields["solution"].help_text = (
+        _empty_choice_help(
+            gettext(
+                "This revision has no solution yet: detail here one the strategic plan chose, "
+                "or create one from the accepted needs."
+            ),
+            solutions_url,
+            gettext("Solutions and goals"),
+        )
+        if derivable_solutions(user, revision)
+        else _empty_choice_help(
+            gettext(
+                "This revision has no solution yet: create one from the accepted needs and choose its "
+                "alternative, then link the action to it."
+            ),
+            reverse("management:planning-value-create", args=["solutions"]) + f"?revision={revision.pk}",
+            gettext("New solution"),
+        )
+    )
+
+
+def _mark_material_risk(form) -> None:
+    """Say before saving from which probability × impact the plan submission needs the corporate risk."""
+    from governance.models import RiskPolicy
+
+    policy = RiskPolicy.current()
+    if policy is None:
+        return
+    threshold = min(policy.escalation_threshold, policy.tolerance_limit + 1)
+    form.fields["linked_risk"].help_text = gettext(
+        "Required to submit the plan when probability × impact reaches %(threshold)s."
+    ) % {"threshold": threshold}
+    form.fields["risk_register_justification"].help_text = gettext(
+        "Required to submit the plan when no corporate risk is linked and probability × impact stays below "
+        "%(threshold)s."
+    ) % {"threshold": threshold}
+
+
+def _objective_requirements(revision, item) -> list:
+    """What the plan submission asks of a strategic IT objective beyond its form, before it is saved."""
+    aligned = bool(item and item.institutional_alignments.exists())
+    measured = bool(
+        item and PlanningIndicatorCommitment.objects.filter(plan_revision=revision, objective=item).exists()
+    )
+    issues = []
+    if not aligned:
+        issues.append(
+            Issue(
+                gettext(
+                    "Required to submit the plan: derive the objective from at least one organizational "
+                    "objective (Link organizational goal, once saved)."
+                ),
+                url=reverse("management:planning-ict-alignment-create", args=[item.pk]) if item else None,
+            )
+        )
+    if not measured:
+        issues.append(
+            Issue(
+                gettext(
+                    "Required to submit the plan: commit at least one indicator to the objective "
+                    "(New indicator in Strategy, once saved)."
+                ),
+                url=reverse("management:planning-content-create", args=["indicator", revision.pk])
+                + f"?objective={item.pk}"
+                if item
+                else None,
+            )
+        )
+    return issues
 
 
 def _mark_submission_fields(form, names) -> None:
@@ -1222,6 +1299,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                 )
     suggest_content_defaults(form, parent, request.user)
     if model in {PlanningAction, PlanningGoal}:
+        from governance.services.planning import resource_limits_apply
         from governance.services.planning_assurance import SUBMISSION_FIELDS
 
         _mark_submission_fields(
@@ -1232,8 +1310,19 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                 else "strategic action"
                 if parent.plan.kind == ICTPlanKind.STRATEGIC
                 else "action"
-            ],
+            ]
+            + (
+                ("estimated_person_days",)
+                if model is PlanningAction and resource_limits_apply(parent)
+                else ()
+            ),
         )
+    if model is PlanningAction and not form.fields["solution"].queryset.exists():
+        _explain_empty_solutions(form, request.user, parent)
+    if model is PlanningRisk:
+        _mark_material_risk(form)
+    if model is PlanningBudgetItem and parent.plan.kind != ICTPlanKind.STRATEGIC:
+        _mark_submission_fields(form, ["expense_nature"])
     note = _cover_risk(form, request, parent, item) if model is PlanningAction else ""
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
@@ -1334,6 +1423,15 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
 
         # What the plan submission will still ask of this action, before the coordinator submits it.
         submission_issues = action_pending(item)
+    elif model is PlanningAction and parent.plan.kind == ICTPlanKind.STRATEGIC:
+        submission_issues = [
+            gettext(
+                "Required to submit the plan: once saved, record the action's annual budget limits, "
+                "including zero when applicable, in Resources and risks."
+            )
+        ]
+    elif model is ICTStrategicObjectiveVersion:
+        submission_issues = _objective_requirements(parent, item)
     else:
         submission_issues = []
     return render(

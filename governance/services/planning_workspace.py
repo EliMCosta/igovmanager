@@ -373,6 +373,20 @@ def revision_differences(revision, user):
     return rows
 
 
+def derivable_solutions(user, revision):
+    """Solutions its strategic revision chose that a tactical draft has not detailed yet (R3-PLAN-04)."""
+    from governance.services.planning_solutions import visible as visible_solutions
+
+    if revision.plan.kind != ICTPlanKind.TACTICAL or not revision.strategic_plan_revision_id:
+        return []
+    return list(
+        visible_solutions(user)
+        .filter(plan_revision=revision.strategic_plan_revision_id, state="SELECTED")
+        .exclude(code__in=m.PlanningSolution.objects.filter(plan_revision=revision).values("code"))
+        .order_by("code")
+    )
+
+
 def managers(user, cycle, action="update"):
     try:
         planning_access.ensure_cycle_manager(user, cycle, action=action)
@@ -1105,6 +1119,9 @@ def workspace(request, cycle):
         in {PlanningFoundationState.PREPARATION_RETURNED, PlanningFoundationState.INVENTORY_RETURNED}
         else None,
         "planning_solutions": visible_solutions(user).filter(plan_revision=revision) if revision else [],
+        "derivable_solutions": derivable_solutions(user, revision)
+        if editable and section == "solutions" and managers(user, cycle, action="create")
+        else [],
         "solution_choices": (
             revision.snapshot.get(
                 "restricted" if planning_access.can_view_cycle(user, cycle, restricted=True) else "internal",
@@ -1519,7 +1536,6 @@ def planning_form_sections(form):
         "contracts",
         "governance_risks",
         "linked_indicators",
-        "linked_risk",
         "theme",
         "sort_order",
         "funding_source",
