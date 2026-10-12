@@ -57195,3 +57195,6 @@ msgid "%(count)s occurrence generated."
 msgid_plural "%(count)s occurrences generated."
 msgstr[0] "%(count)s ocurrencia generada."
 msgstr[1] "%(count)s ocurrencias generadas."
+
+msgid "No execution is waiting in an activity."
+msgstr "Ninguna ejecución está esperando en una actividad."

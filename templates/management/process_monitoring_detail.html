@@ -244,6 +244,12 @@
   <div class="bpm-model-layout">
     <div class="bpm-canvas" data-bpm-canvas role="region" aria-label="{% translate 'BPMN diagram with waiting executions' %}" tabindex="0">
     </div>
+    <aside class="bpm-side" aria-labelledby="waiting-heading" id="waiting-activities">
+      <h3 id="waiting-heading">{% translate "Waiting now" %}</h3>
+      <ul>
+        {% for row in waiting %}<li><a href="{% scope_link %}{% url 'management:process-execution-list' key %}?activity={{ row.activity }}{% endscope_link %}">{{ row.name }}</a>: {{ row.queue }}</li>{% empty %}<li class="text-sm text-muted">{% translate "No execution is waiting in an activity." %}</li>{% endfor %}
+      </ul>
+    </aside>
   </div>
 </section>
 {% endif %}

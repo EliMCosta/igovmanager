@@ -271,6 +271,8 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
             "key": key,
             "summary": summary,
             "stays": stays,
+            # Beside the diagram, as text: its badges are not readable by everyone (R3-PROC-10).
+            "waiting": [row for row in stays if row["queue"]],
             "series": series,
             "completed_chart": _chart(series, "completed"),
             "cycle_chart": _chart(series, "median", target=cycle_target),

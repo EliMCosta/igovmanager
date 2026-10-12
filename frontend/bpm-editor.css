@@ -1,5 +1,6 @@
 .bpm-model-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); gap: 1rem; }
-.bpm-model-layout:not(:has(.bpm-properties)) { grid-template-columns: minmax(0, 1fr); }
+.bpm-model-layout:not(:has(.bpm-properties, .bpm-side)) { grid-template-columns: minmax(0, 1fr); }
+.bpm-side { min-width: 0; }
 .bpm-canvas { height: 520px; min-width: 0; background: #fff; color: #17212f; border: 1px solid #667085; border-radius: .5rem; overflow: hidden; }
 .bpm-properties { height: 520px; overflow: auto; min-width: 0; background: #fff; color: #17212f; }
 .bpm-error { color: var(--gov-danger); font-weight: 700; }

@@ -707,3 +707,16 @@ def test_module_gate_hides_owner_monitoring_when_processes_are_disabled(client, 
     assert client.get(reverse("management:process-monitoring")).status_code == 403
     page = client.get(reverse("management:guiding-document-list")).content.decode()
     assert reverse("management:process-monitoring-detail", args=["guiding-documents"]) not in page
+
+
+def test_the_diagram_lists_as_text_where_executions_wait(client, document_case):
+    from django.urls import reverse
+
+    author, reviewer, release, control, document = document_case
+    submit_revision(_draft_revision(document, release, control, author), author, reviewer)
+    client.force_login(author)
+    page = client.get(reverse("management:process-monitoring-detail", args=["guiding-documents"]))
+    # R3-PROC-10: the badges on the diagram are also read as text beside it.
+    assert [(row["activity"], row["queue"]) for row in page.context["waiting"]] == [("review", 1)]
+    html = page.content.decode()
+    assert 'id="waiting-activities"' in html and "?activity=review" in html

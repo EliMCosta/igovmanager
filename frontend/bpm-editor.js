@@ -37,12 +37,24 @@ if (root) {
   let busy = false;
   let loaded = false;
   let sourceDirty = false;
-  const fit = (viewer = modeler) => {
+  // Fits the diagram, but never below ``minimum`` zoom: a wider diagram then starts at ``focus``
+  // (or its left/top edge) and is dragged or scrolled, instead of shrinking into unreadable labels.
+  const fit = (viewer = modeler, minimum = 0, focus = null) => {
     const canvas = viewer.get('canvas');
     const { inner, outer } = canvas.viewbox(false);
-    const scale = Math.min(1, Math.max(1, outer.width - 64) / Math.max(1, inner.width), Math.max(1, outer.height - 64) / Math.max(1, inner.height));
+    const scale = Math.max(minimum, Math.min(1, Math.max(1, outer.width - 64) / Math.max(1, inner.width), Math.max(1, outer.height - 64) / Math.max(1, inner.height)));
     const width = outer.width / scale, height = outer.height / scale;
-    canvas.viewbox({ x: inner.x + (inner.width - width) / 2, y: inner.y + (inner.height - height) / 2, width, height });
+    const start = (low, size, view, center) => (view >= size ? low + (size - view) / 2
+      : center === undefined ? low - 32 / scale : Math.min(Math.max(center - view / 2, low - 32 / scale), low + size - view + 32 / scale));
+    canvas.viewbox({ x: start(inner.x, inner.width, width, focus && focus.x + focus.width / 2),
+      y: start(inner.y, inner.height, height, focus && focus.y + focus.height / 2), width, height });
+  };
+  // Read-only diagrams open readable (R3-PROC-10), at the first activity holding waiting executions.
+  const READABLE_ZOOM = 0.8;
+  const initialView = () => {
+    if (config.editable) { fit(); return; }
+    const registry = modeler.get('elementRegistry');
+    fit(modeler, READABLE_ZOOM, Object.keys(config.overlays || {}).map(id => registry.get(id)).find(Boolean));
   };
   const announce = (text, error = false) => { status.textContent = text; status.classList.toggle('bpm-error', error); };
   const download = (content, type, name) => {
@@ -92,9 +104,10 @@ if (root) {
       const badge = document.createElement('span');
       badge.className = 'bpm-overlay-badge';
       badge.textContent = count;
-      modeler.get('overlays').add(id, { position: { top: -10, right: 10 }, html: badge });
+      modeler.get('overlays').add(id, { position: { top: -10, right: 10 }, html: badge, scale: { min: 1 } });
       modeler.get('canvas').addMarker(id, 'bpm-overlay-active');
     }
+    initialView();
     if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
     announce(root.dataset.ready);
   }).catch(error => announce(`${root.dataset.loadError} ${error.message}`, true));
@@ -104,7 +117,7 @@ if (root) {
     resizeTimer = setTimeout(() => {
       if (!loaded) return;
       modeler.get('canvas').resized();
-      fit();
+      initialView();
       if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
     }, 100);
   }).observe(root.querySelector('[data-bpm-canvas]'));
