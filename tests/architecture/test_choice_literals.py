@@ -26,6 +26,7 @@ NOT_CHOICES = {
     ("state", "AUTHORIZED"),  # computed risk planning coverage
     ("action", "CREATE"),  # AuditEvent actions
     ("action", "DELETE"),
+    ("action", "UPDATE"),
 }
 
 
@@ -90,5 +91,6 @@ def test_compared_status_literals_are_known_choice_values():
         and value not in values[field]
         and value not in enum_values
         and (field, value) not in NOT_CHOICES
+        and not (field == "action" and value.startswith("WORKFLOW_"))  # AuditEvent workflow actions
     )
     assert not stale, stale
