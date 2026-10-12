@@ -264,7 +264,13 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "update",
             *INDICATOR_WRITE_ROLES,
         )
-    form = PerformanceIndicatorForm(request.POST or None, instance=indicator)
+    # A plan whose indicator picker is empty links here with the level and unit it needs.
+    initial = (
+        {}
+        if indicator
+        else {key: request.GET[key] for key in ("management_level", "unit") if key in request.GET}
+    )
+    form = PerformanceIndicatorForm(request.POST or None, instance=indicator, initial=initial)
     _limit_form_units(
         form,
         request.user,

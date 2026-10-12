@@ -368,6 +368,22 @@ def edit(request, kind, pk=None):
             "Complete analysis is required when an alternative builds, procures or partners, and for "
             "significant architecture changes or high risk."
         )
+    if (
+        kind == "solutions"
+        and request.method == "POST"
+        and form.is_valid()
+        and form.cleaned_data.get("analysis_level") != "COMPLETE"
+        and (
+            form.cleaned_data.get("high_risk")
+            or form.cleaned_data.get("significant_change")
+            or (pk and instance.options.filter(approach__in=COMPLETE_ANALYSIS_APPROACHES).exists())
+        )
+    ):
+        # Say it while the depth is being chosen, not only when the alternative is selected.
+        form.add_error(
+            "analysis_level",
+            _("New solutions, procurement, partnerships and significant changes require complete analysis."),
+        )
     if request.method == "POST" and form.is_valid():
         was_selected = kind == "solutions" and instance.state == "SELECTED"
         try:

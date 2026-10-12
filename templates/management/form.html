@@ -24,6 +24,10 @@
 {% include "management/_planning_gate.html" %}
 {% if form_warning %}<div class="ui-alert ui-alert-warning mb-4" role="status" id="form-warning">{{ form_warning }}</div>{% endif %}
 {% include "management/_decision_summary.html" %}
+{% if submission_issues %}<div class="ui-alert ui-alert-info mb-4" role="status" id="submission-issues">
+  <strong>{% translate "Pending items for submission" %}</strong>
+  <ul class="mb-0">{% for issue in submission_issues %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}</ul>
+</div>{% endif %}
 {% include "management/_return_reason.html" with reason=return_notice.reason actor=return_notice.actor at=return_notice.at %}
 <div class="panel form-panel">
   {% form_layout form form_sections as layout %}

@@ -56619,3 +56619,13 @@ msgstr "Esta derivación ya fue atendida."
 
 msgid "Approved organizational plans in force or starting later; expired plans are not offered."
 msgstr "Planes organizacionales aprobados, vigentes o que comienzan más adelante; los planes vencidos no se ofrecen."
+
+msgid "Only tactical and operational objectives of this revision are offered, and it has none yet."
+msgstr "Solo se ofrecen objetivos tácticos y operativos de esta revisión, y todavía no tiene ninguno."
+
+msgid "No catalog indicator fits this plan: it offers active indicators of the plan's management level and of the cycle's units, measured at its monitoring cadence or a multiple of it."
+msgstr "Ningún indicador del catálogo se ajusta a este plan: se ofrecen indicadores activos del nivel de gestión del plan y de las unidades del ciclo, medidos con la periodicidad de seguimiento o un múltiplo de ella."
+
+#, python-format
+msgid "Create a tactical indicator for %(unit)s"
+msgstr "Crear un indicador táctico de la unidad %(unit)s"

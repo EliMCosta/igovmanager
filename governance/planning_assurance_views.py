@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -223,6 +224,20 @@ def handover(request, pk):
     )
 
 
+def _scenario_link(request, item, next_url):
+    """Where the reader creates the target scenario a complete analysis of the assessment needs."""
+    query = {"plan_revision": item.plan_revision_id, "next": next_url}
+    unit = str(item.solution.unit_id) if item.solution_id else None
+    if unit:
+        query["unit"] = unit
+    if not has_action_capability(request.user, arch.CAP, "create", unit_id=unit):
+        return None
+    return {
+        "url": f"{reverse('management:architecture-create', args=['scenarios'])}?{urlencode(query)}",
+        "label": _("Create the target scenario"),
+    }
+
+
 @login_required
 def edit(request, revision_pk, pk=None):
     revision = get_object_or_404(arch.related(request.user, m.ICTPlanRevision), pk=revision_pk)
@@ -255,17 +270,9 @@ def edit(request, revision_pk, pk=None):
             "A complete analysis of a change needs a target scenario of this plan revision in Enterprise "
             "architecture."
         )
-        query = {"plan_revision": revision.pk, "next": request.get_full_path()}
-        unit = str(item.solution.unit_id) if item.solution_id else None
-        if unit:
-            query["unit"] = unit
-        if has_action_capability(request.user, arch.CAP, "create", unit_id=unit):
-            heading_links.append(
-                {
-                    "url": f"{reverse('management:architecture-create', args=['scenarios'])}?{urlencode(query)}",
-                    "label": _("Create the target scenario"),
-                }
-            )
+        link = _scenario_link(request, item, request.get_full_path())
+        if link:
+            heading_links.append(link)
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data.copy()
         values["dimensions"] = {
@@ -303,7 +310,16 @@ def consolidate(request, pk):
         try:
             service.complete_assessment(request.user, item)
         except ValidationError as exc:
-            messages.error(request, " · ".join(exc.messages))
+            refusal = " · ".join(exc.messages)
+            missing_scenario = _("Describe the target architecture and transition for the proposed change.")
+            edit_url = reverse("management:planning-assessment-edit", args=[item.plan_revision_id, item.pk])
+            link = missing_scenario in exc.messages and _scenario_link(request, item, edit_url)
+            messages.error(
+                request,
+                format_html('{} <a href="{}">{}</a>', refusal, link["url"], link["label"])
+                if link
+                else refusal,
+            )
         else:
             messages.success(request, _("Assessment completed."))
         if request.GET.get("origin") == "assurance":

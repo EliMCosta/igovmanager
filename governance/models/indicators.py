@@ -398,10 +398,14 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             )
             != 1
         ):
+            # Keyed on a scope field: the form shows it there, and indicator_exactly_one_scope is then
+            # skipped instead of surfacing its raw constraint name.
             raise ValidationError(
-                gettext(
-                    "Link the indicator to exactly one service, product, application, CI, process, contract, objective or organizational goal."
-                )
+                {
+                    "objective": gettext(
+                        "Link the indicator to exactly one service, product, application, CI, process, contract, objective or organizational goal."
+                    )
+                }
             )
         linked_units = {
             value

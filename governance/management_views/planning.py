@@ -22,6 +22,7 @@ from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -917,7 +918,42 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
                 Q(unit__isnull=True) | Q(unit__in=parent.plan.cycle.covered_units.all())
             )
         form.fields["indicator"].queryset = indicators.select_related("unit", "unit_of_measure")
+        if not indicators.exists():
+            unit = parent.plan.unit
+            query = {"unit": unit.pk} if unit else {}
+            if parent.plan.kind == ICTPlanKind.TACTICAL:
+                query["management_level"] = IndicatorManagementLevel.TACTICAL
+            elif parent.plan.kind == ICTPlanKind.STRATEGIC:
+                query["management_level"] = IndicatorManagementLevel.STRATEGIC
+            form.fields["indicator"].help_text = _empty_choice_help(
+                gettext(
+                    "No catalog indicator fits this plan: it offers active indicators of the plan's management "
+                    "level and of the cycle's units, measured at its monitoring cadence or a multiple of it."
+                ),
+                f"{reverse('management:indicator-create')}?{urlencode(query)}",
+                gettext("Create a tactical indicator for %(unit)s") % {"unit": unit.name}
+                if unit and parent.plan.kind == ICTPlanKind.TACTICAL
+                else gettext("New indicator"),
+            )
+    if (
+        isinstance(form.instance, PlanningGoal)
+        and parent.plan.kind == ICTPlanKind.TACTICAL
+        and "tactical_objective" in form.fields
+        and not form.fields["tactical_objective"].queryset.exists()
+    ):
+        form.fields["tactical_objective"].help_text = _empty_choice_help(
+            gettext(
+                "Only tactical and operational objectives of this revision are offered, and it has none yet."
+            ),
+            reverse("management:planning-content-create", args=["tactical-objective", parent.pk]),
+            gettext("Add tactical objective"),
+        )
     _limit_catalog_links(form, request)
+
+
+def _empty_choice_help(explanation, url, label):
+    """Help for a picker the plan filtered to nothing: why, and where to create what it lacks."""
+    return format_html('{} <a href="{}">{}</a>', explanation, url, label)
 
 
 def _fit_hierarchy_fields(form, plan_kind: str) -> None:
@@ -1276,6 +1312,13 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         else:
             messages.success(request, gettext("{value0} saved.").format(value0=title))
             return redirect(parent_url)
+    if model is PlanningAction and item is not None:
+        from governance.services.pdca import action_pending
+
+        # What the plan submission will still ask of this action, before the coordinator submits it.
+        submission_issues = action_pending(item)
+    else:
+        submission_issues = []
     return render(
         request,
         "management/form.html",
@@ -1285,6 +1328,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             "title": title,
             "description": note,
             "decision_summary": summary,
+            "submission_issues": submission_issues,
             "cancel_url": parent_url,
             "navigation_cycle": cycle,
         },
