@@ -279,6 +279,9 @@ class GrcPendingAdapter:
 class RiskTreatmentActionAdapter(GrcPendingAdapter):
     """Mitigation actions are executed and reassigned here; the risk only observes their status."""
 
+    # Finishing says what was done: the note reaches the risk owner (announce_action_outcome).
+    completion_note_required = True
+
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         return None
 

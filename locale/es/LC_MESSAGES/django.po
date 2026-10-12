@@ -23690,7 +23690,7 @@ msgid "Try again"
 msgstr "Inténtalo de nuevo."
 
 msgid "· Initial owner / executor:"
-msgstr "· Propietario inicial / verdugo:"
+msgstr "· Propietario inicial / ejecutor:"
 
 #, python-format
 msgid "Remove %(value0)s"
@@ -56242,3 +56242,20 @@ msgid "Linked risk: {value0}"
 msgid_plural "Linked risks: {value0}"
 msgstr[0] "Riesgo vinculado: {value0}"
 msgstr[1] "Riesgos vinculados: {value0}"
+
+#, python-format
+msgid "Already in campaign %(campaign)s: a new campaign leaves it out."
+msgstr "Ya está en la campaña %(campaign)s: una nueva campaña la deja fuera."
+
+#, python-format
+msgid "%(codes)s: assessed by the organizational program, not by a unit campaign."
+msgstr "%(codes)s: evaluado por el programa organizacional, no por una campaña de la unidad."
+
+msgid "Describe what was done to finish this action."
+msgstr "Describa lo que se hizo para concluir esta acción."
+
+msgid "Completion note"
+msgstr "Nota de conclusión"
+
+msgid "Confirm finish"
+msgstr "Confirmar conclusión"

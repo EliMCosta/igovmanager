@@ -635,6 +635,64 @@ def test_campaign_rejects_mixed_local_and_central_control_selection(
 
 
 @pytest.mark.django_db
+def test_unit_campaign_search_says_why_controls_are_left_out_and_names_their_owner(
+    client, catalog_factory, user_factory, unit
+):
+    release, local_control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager.first_name, manager.last_name = "Ana", "Souza"
+    manager.save()
+    central_control = SCFControl.objects.create(
+        release=release,
+        domain=local_control.domain,
+        code="GOV-02",
+        source_domain_name="Governance",
+        title="Central control",
+        description="Executed institutionally.",
+        cadence=ControlCadence.ANNUAL,
+        source_cadence="Annual",
+        question="Was the central control executed?",
+        weight=5,
+        maturity_criteria={str(level): f"Level {level}" for level in range(6)},
+        content_hash="f" * 64,
+    )
+    program = ComplianceProgram.objects.create(code="SEARCH-LOCAL", name="Unit search", unit=unit)
+    baseline, local_item = configured_baseline(program, release, local_control, manager)
+    BaselineDirectControl.objects.create(baseline=baseline, control=central_control, rationale="Central.")
+    rebuild_baseline_controls(baseline)
+    central_item = baseline.controls.get(control=central_control)
+    central_item.owner = manager
+    central_item.target_maturity = 3
+    central_item.cadence = ControlCadence.ANNUAL
+    central_item.execution_mode = ExecutionMode.CENTRAL
+    central_item.save()
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    prepare_procedures(program)
+    start_campaign(
+        program=program,
+        name="Spring campaign",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=30),
+        actor=manager,
+        controls=[local_item],
+    )
+    client.force_login(manager)
+    search = reverse("compliance:program-control-search", args=[program.pk])
+
+    page = client.get(search, {"q": "GOV-02"})
+    assert page.context["total"] == 0
+    assert "GOV-02" in page.text and "assessed by the organizational program" in page.text
+    assert "No controls found." not in page.text
+
+    page = client.get(search, {"q": local_control.code})
+    assert page.context["total"] == 1
+    assert "Already in campaign Spring campaign" in page.text
+    # People read by name, not by login.
+    assert "Ana Souza" in page.text and manager.username not in page.text
+
+
+@pytest.mark.django_db
 def test_campaign_scope_by_filter_selects_all_matching_baseline_controls(
     client, catalog_factory, user_factory
 ):

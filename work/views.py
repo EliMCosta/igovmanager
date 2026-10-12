@@ -37,6 +37,7 @@ from core.unit_scope import available_management_units, personal_task_tab
 from governance.models import PlanningScope
 from work.models import TaskStructure
 
+from .adapters import completion_note_required, require_completion_note
 from .flow_types import flow_types
 from .forms import (
     AttachmentForm,
@@ -1013,6 +1014,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_execute": can_execute_task(request.user, task),
         # Starting or finishing would be refused: the reason stands in for the buttons.
         "mitigation_wait": None if task.is_terminal else mitigation_wait(task),
+        "completion_note_required": completion_note_required(task),
         "flow_prerequisites": flow_prerequisites,
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
@@ -1185,6 +1187,12 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
 def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     try:
+        require_completion_note(
+            task,
+            action=action,
+            target_status=request.POST.get("target_status"),
+            justification=request.POST.get("justification", ""),
+        )
         changed = transition_task(
             actor=request.user,
             task=task,

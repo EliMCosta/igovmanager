@@ -499,7 +499,33 @@ def _person(user) -> str:
     return person_label(user) if user else ""
 
 
-def diligence_next_action(diligence, *, decides: frozenset = frozenset()) -> dict:
+def second_line_reviewers(program, cache: dict | None = None) -> str:
+    """The second-line reviewers who can act on the program, by name; the role when none is eligible.
+
+    ``cache`` (unit id -> text) saves a lookup per row when a caller lists many records.
+    """
+    from core.review import reviewer_queryset
+
+    key = program.unit_id
+    if cache is not None and key in cache:
+        return cache[key]
+    # One more than shown, to know whether the list goes on.
+    reviewers = list(
+        reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)[:4]
+    )
+    names = (
+        ", ".join(person_label(user) for user in reviewers[:3]) + ("…" if len(reviewers) > 3 else "")
+        if reviewers
+        else gettext("Second-line compliance reviewers")
+    )
+    if cache is not None:
+        cache[key] = names
+    return names
+
+
+def diligence_next_action(
+    diligence, *, decides: frozenset = frozenset(), reviewers: dict | None = None
+) -> dict:
     """What happens next to the diligence, for the workflow block on its page.
 
     ``decides`` lists what the reader decides ("review", "extension", "dispatch"): the step they take
@@ -518,7 +544,13 @@ def diligence_next_action(diligence, *, decides: frozenset = frozenset()) -> dic
             else gettext("Audit request closed")
         )
         return {"action": closed, "responsible": "", "step": 6, "pending": []}
-    reviewer = gettext("Second-line compliance reviewers")
+    # Only the review and closing steps wait for the second line.
+    reviewer = (
+        second_line_reviewers(diligence.engagement.program, reviewers)
+        if diligence.status
+        in {ExternalAuditDiligenceStatus.UNDER_REVIEW, ExternalAuditDiligenceStatus.RESPONDED}
+        else ""
+    )
     owner = person_label(diligence.owner)
     guidance = {
         ExternalAuditDiligenceStatus.RECEIVED: (
@@ -576,7 +608,8 @@ def diligence_next_action(diligence, *, decides: frozenset = frozenset()) -> dic
 def external_audit_followups(engagement) -> list[dict]:
     """Use only the scoped relations loaded by the engagement view."""
     rows = []
-    reviewer = gettext("Second-line compliance reviewers")
+    reviewers = {}
+    reviewer = second_line_reviewers(engagement.program, reviewers)
     for diligence in engagement.diligences.all():
         url = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
         if diligence.status != ExternalAuditDiligenceStatus.CLOSED:
@@ -586,7 +619,7 @@ def external_audit_followups(engagement) -> list[dict]:
                     "kind": gettext("Audit request"),
                     "url": url + "#diligence-response",
                     "due_date": diligence.response_due_date,
-                    **diligence_next_action(diligence),
+                    **diligence_next_action(diligence, reviewers=reviewers),
                 }
             )
         for extension in diligence.deadline_extensions.all():

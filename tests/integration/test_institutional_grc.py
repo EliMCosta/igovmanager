@@ -724,6 +724,33 @@ def test_risk_owner_hears_when_a_mitigation_action_is_completed(grc_case, unit, 
     ).exists()
 
 
+def test_mitigation_completion_needs_a_note_that_reaches_the_risk_owner(grc_case, unit, user_factory, client):
+    from work.services import transition_task
+
+    owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
+    transition_task(task=task, actor=assignee, action="start")
+    client.force_login(assignee)
+    finish = reverse("management:task-transition", args=[task.pk, "done"])
+    detail = client.get(reverse("management:task-detail", args=[task.pk])).text
+    assert f'action="{finish}?' in detail and "Completion note" in detail
+
+    client.post(finish)
+    # The API holds to the same rule.
+    assert client.post(f"/api/v1/tasks/{task.pk}/done/").status_code == 400
+    task.refresh_from_db()
+    assert task.status == "IN_PROGRESS"
+
+    note = "Replicated to the second site; failover tested."
+    assert client.post(finish, {"justification": note}).status_code == 302
+    task.refresh_from_db()
+    assert task.status == "DONE" and task.status_note == note
+    notice = Notification.objects.get(
+        recipient=owner,
+        dedup_key__startswith=f"governance:risk:{risk.pk}:action:{task.risk_treatment_action.pk}:DONE:",
+    )
+    assert note in notice.message
+
+
 def test_mitigation_start_waiting_for_the_external_decision_names_the_risk_owner(
     grc_case, unit, user_factory
 ):

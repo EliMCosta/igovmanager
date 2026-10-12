@@ -14,6 +14,7 @@ from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import apply_active_unit_scope, has_action_capability
 
+from .adapters import require_completion_note
 from .models import (
     Project,
     Task,
@@ -320,7 +321,9 @@ class TaskViewSet(viewsets.ModelViewSet):
     def transition(self, request, pk=None):
         payload = TaskTransitionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        task = _run(transition_task, actor=request.user, task=self.get_object(), **payload.validated_data)
+        task = self.get_object()
+        _run(require_completion_note, task, **payload.validated_data)
+        task = _run(transition_task, actor=request.user, task=task, **payload.validated_data)
         return Response(
             {**self.get_serializer(task).data, "warnings": getattr(task, "transition_warnings", [])}
         )
@@ -328,14 +331,14 @@ class TaskViewSet(viewsets.ModelViewSet):
     def _transition(self, request, action_name):
         payload = ReasonInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        task = _run(
-            transition_task,
-            actor=request.user,
-            task=self.get_object(),
-            action=action_name,
-            target_status=request.data.get("target_status"),
-            justification=payload.validated_data.get("justification", ""),
-        )
+        task = self.get_object()
+        fields = {
+            "action": action_name,
+            "target_status": request.data.get("target_status"),
+            "justification": payload.validated_data.get("justification", ""),
+        }
+        _run(require_completion_note, task, **fields)
+        task = _run(transition_task, actor=request.user, task=task, **fields)
         return Response(self.get_serializer(task).data)
 
     @action(detail=True, methods=["post"])

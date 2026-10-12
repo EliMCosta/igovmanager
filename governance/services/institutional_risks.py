@@ -567,7 +567,10 @@ def announce_action_outcome(task):
             value0=localized_choice_label(task, "status", lower=True),
             value1=item.risk.code,
         ),
-        message=task.title_text,
+        # What was done, as the executor wrote it on finishing.
+        message=format_lazy("{}: {}", task.title_text, task.status_note)
+        if task.status == "DONE" and task.status_note
+        else task.title_text,
         link=reverse("management:risk-treatment", kwargs={"pk": item.risk_id}),
         actor=task.updated_by,
     )

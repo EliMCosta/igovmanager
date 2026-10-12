@@ -654,10 +654,11 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
                 ),
             }
         )
+    reviewers = {}
     for item in diligences.select_related("engagement__program", "owner").prefetch_related(
         "responses", "deadline_extensions"
     ):
-        next_step = diligence_next_action(item)
+        next_step = diligence_next_action(item, reviewers=reviewers)
         rows.append(
             {
                 "type": gettext("External audit request"),
@@ -1786,27 +1787,45 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     domain_ids = request.GET.getlist("domains")
     source_ids = request.GET.getlist("sources")
-    controls = program.current_baseline.controls.select_related("control__domain", "owner").annotate(
-        active_test_count=Count("tests", filter=Q(tests__active=True)),
-        approved_test_count=Count(
-            "tests", filter=Q(tests__active=True, tests__approved_revision__state="APPROVED")
-        ),
+
+    def narrow(items):
+        if domain_ids:
+            items = items.filter(control__domain_id__in=domain_ids)
+        if source_ids:
+            items = items.filter(control__reference_mappings__reference__source_id__in=source_ids)
+        if query:
+            items = items.filter(
+                Q(control__code__icontains=query)
+                | Q(control__title__icontains=query)
+                | Q(control__domain__code__icontains=query)
+                | Q(control__domain__name__icontains=query)
+            )
+        return items
+
+    baseline_controls = program.current_baseline.controls
+    controls = narrow(
+        baseline_controls.select_related("control__domain", "owner").annotate(
+            active_test_count=Count("tests", filter=Q(tests__active=True)),
+            approved_test_count=Count(
+                "tests", filter=Q(tests__active=True, tests__approved_revision__state="APPROVED")
+            ),
+        )
     )
     if program.unit_id:
         controls = controls.filter(execution_mode="LOCAL")
-    if domain_ids:
-        controls = controls.filter(control__domain_id__in=domain_ids)
-    if source_ids:
-        controls = controls.filter(control__reference_mappings__reference__source_id__in=source_ids)
-    if query:
-        controls = controls.filter(
-            Q(control__code__icontains=query)
-            | Q(control__title__icontains=query)
-            | Q(control__domain__code__icontains=query)
-            | Q(control__domain__name__icontains=query)
-        )
     controls = controls.order_by("control__source_order", "control__code").distinct()
     total = controls.count()
+    # A unit campaign assesses its local controls only: say so when the match is all organizational.
+    central_codes = (
+        list(
+            narrow(baseline_controls.exclude(execution_mode="LOCAL"))
+            .order_by("control__code")
+            .values_list("control__code", flat=True)
+            .distinct()[:5]
+        )
+        if program.unit_id and not total
+        else []
+    )
     search_url = reverse("compliance:program-control-search", args=[program.pk])
     if request.GET.get("add_all"):
         # Union the matches with the caller's current selection instead of the page
@@ -1830,7 +1849,7 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
                         "code": item.control.code,
                         "title": item.control.title,
                         "domain": item.control.domain.name,
-                        "owner": str(item.owner) if item.owner_id else gettext("Not allocated"),
+                        "owner": person_label(item.owner) if item.owner_id else gettext("Not allocated"),
                     }
                     for item in items
                 ],
@@ -1838,11 +1857,22 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
         )
     page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     selected = set(request.GET.getlist("controls"))
+    # As start_campaign counts them: a control open in an active campaign is left out of a new one.
+    busy = dict(
+        ControlAssessment.objects.filter(
+            campaign__program=program,
+            campaign__status=CampaignStatus.ACTIVE,
+            program_control__control_id__in=[item.control_id for item in page.object_list],
+        )
+        .exclude(state__in=CLOSED_ASSESSMENT_STATES)
+        .values_list("program_control__control_id", "campaign__name")
+    )
     for item in page.object_list:
         item.selected = str(item.pk) in selected
         item.code = item.control.code
         item.title = item.control.title
         item.domain = str(item.control.domain)
+        item.in_campaign = busy.get(item.control_id, "")
     add_all_params = {"add_all": "1"}
     if query:
         add_all_params["q"] = query
@@ -1860,6 +1890,7 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
             "release_id": "",
             "campaign_preparation": True,
             "total": total,
+            "central_codes": central_codes,
             # This view only backs CampaignForm's "controls" field, so the target id
             # of its selected-controls chip container can be hardcoded here.
             "add_all_url": f"{search_url}?{urlencode(add_all_params, doseq=True)}",

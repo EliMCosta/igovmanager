@@ -533,3 +533,35 @@ def test_closed_risk_hides_next_review(client, unit, user_factory):
     assert f"Closed on {format_date(timezone.localdate())} by {person_label(owner)}" in page
     assert "Redundancy delivered." in page
     assert "Follow treatment" not in page and "Include in organizational management" not in page
+
+
+def test_sent_diligence_names_the_second_line_reviewers_not_their_role(grc_case, client):
+    from compliance.models import ExternalAuditDiligence, ExternalAuditEngagement
+
+    owner, reviewer, baseline = grc_case[:3]
+    today = timezone.localdate()
+    engagement = ExternalAuditEngagement.objects.create(
+        program=baseline.program,
+        reference="EXT",
+        title="External audit",
+        audit_firm="Audit firm",
+        scope="Controls",
+        starts_on=today,
+        registered_by=owner,
+    )
+    diligence = ExternalAuditDiligence.objects.create(
+        engagement=engagement,
+        reference="DIL-2",
+        title="Present evidence",
+        request_text="Present evidence.",
+        received_on=today,
+        response_due_date=today + timedelta(days=3),
+        owner=owner,
+        status="RESPONDED",
+    )
+    client.force_login(owner)
+    action = client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])).context[
+        "next_action"
+    ]
+    assert action["action"] == "Confirm receipt and close the audit request"
+    assert action["responsible"] == person_label(reviewer)

@@ -307,7 +307,7 @@
     "governance/services/risks.py#record_risk_snapshot": "c0cf7178132fdd9fc13afd45b21b9ffe2ebc5ba57d87d4c4117ed28211f283fb"
   },
   "risk-treatment": {
-    "governance/services/institutional_risks.py": "f2dff7d998d11dbd44925606ac6bda529906c6d5638e7e116d4594bcdee77e9a",
+    "governance/services/institutional_risks.py": "ba7f2848ae428c97c247d2e7b7c57db677a02433bf1e6d9dbf75102ebcf0949b",
     "governance/services/institutional_risks.py#add_treatment_task": "b3c3b686ba6e68508f81975f9233bd6247a3bd0d66364608c4b14fd0cbfc294e",
     "governance/services/institutional_risks.py#institutionalize": "8aa783f823add74e0276ce6b1c0de11bd69a805219ec27874b84f0429ea2fcb1",
     "governance/services/institutional_risks.py#return_treatment": "e734a858d8e60d739f61943ecf9f44329726da9930938eed83eaa81e377453f2",

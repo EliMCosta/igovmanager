@@ -78,6 +78,18 @@ def get_adapter(source_type: str) -> SourceAdapter | None:
     return _REGISTRY.get(source_type.strip().casefold())
 
 
+def completion_note_required(task) -> bool:
+    """Work whose source records what was done (a mitigation action) is finished with a note."""
+    adapter = get_adapter(task.source_type) if task.source_type else None
+    return bool(getattr(adapter, "completion_note_required", False))
+
+
+def require_completion_note(task, *, action="", target_status=None, justification="") -> None:
+    finishing = action.strip().casefold() == "done" or str(target_status or "").upper() == "DONE"
+    if finishing and completion_note_required(task) and not justification.strip():
+        raise ValidationError(gettext("Describe what was done to finish this action."))
+
+
 def source_can_view(*, user, task) -> bool:
     if not task.source_managed:
         return True
