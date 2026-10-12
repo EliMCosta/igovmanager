@@ -52,7 +52,7 @@ def service_management_rollback(payload):
         policy = stage.change.policy if stage.change_id else None
         if not policy or not policy.automatic_rollback:
             raise ValidationError(gettext("Automatic rollback has not been authorized."))
-        errors = authorization_blockers(stage.change)
+        errors = authorization_blockers(stage.change, operation.requested_by)
         if errors:
             raise ValidationError(errors)
         result = start_execution(

@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, pgettext_lazy
 
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
@@ -483,9 +483,9 @@ def _scope(context):
 
 
 _STAGE_SCOPE = (
-    (("target", "environment", "audience"), gettext_lazy("environment")),
-    (("executor", "endpoint"), gettext_lazy("executor")),
-    (("versions",), gettext_lazy("items")),
+    (("target", "environment", "audience"), pgettext_lazy("authorization scope", "environment")),
+    (("executor", "endpoint"), pgettext_lazy("authorization scope", "executor")),
+    (("versions",), pgettext_lazy("authorization scope", "items")),
     (("required", "activation_required"), gettext_lazy("mandatory/activation flags")),
 )
 
@@ -494,9 +494,12 @@ def _joined(parts, separator):
     return format_lazy(separator.join(["{}"] * len(parts)), *parts)
 
 
-def scope_changes(stored, current):
+def scope_changes(stored, current, viewer=None):
     """What left the authorized scope (_scope) since ``stored``: stages added or removed, a stage's
-    environment, executor, items or flags, or the change's own record (R3-XCUT-02). Lazy texts."""
+    environment, executor, items or flags, or the change's own record (R3-XCUT-02). Lazy texts.
+
+    Any difference it cannot name still reads as one, so the gate stays closed. Stage titles are those
+    ``viewer`` may read ("—" for the others); without a viewer, all of them."""
     from core.localization import percent_lazy
     from governance.release_models import ReleaseStage
 
@@ -505,9 +508,13 @@ def scope_changes(stored, current):
     current = json.loads(json.dumps(current, default=str))  # tuples read back as the stored lists
     before = {stage["id"]: stage for stage in stored["stages"]}
     after = {stage["id"]: stage for stage in current["stages"]}
+    stages = ReleaseStage.objects.all()
+    if viewer is not None:
+        from governance.release_api import scoped
+
+        stages = scoped(viewer, ReleaseStage)
     titles = {
-        str(pk): title
-        for pk, title in ReleaseStage.objects.filter(pk__in=[*before, *after]).values_list("pk", "title")
+        str(pk): title for pk, title in stages.filter(pk__in=[*before, *after]).values_list("pk", "title")
     }
     changes = []
     for key in [*after, *(key for key in before if key not in after)]:
@@ -528,10 +535,10 @@ def scope_changes(stored, current):
             )
     if {**stored, "stages": None} != {**current, "stages": None}:
         changes.append(gettext_lazy("the change's own window, targets, risk or evidence"))
-    return changes
+    return changes or [gettext_lazy("details of the authorized scope")]
 
 
-def authorization_blockers(change):
+def authorization_blockers(change, viewer=None):
     if not change.authorization_snapshot:
         if change.operational_class != "NORMAL" or change.policy_id:
             return [_("The change has no recorded authorization.")]
@@ -545,7 +552,7 @@ def authorization_blockers(change):
         return []
     errors = []
     stored, current = change.authorization_snapshot.get("context"), change_context(change)
-    if stored and (changes := scope_changes(stored, current)):
+    if stored and (changes := scope_changes(stored, current, viewer)):
         from core.issues import Issue
         from core.localization import percent_lazy
 

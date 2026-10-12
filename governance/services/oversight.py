@@ -900,7 +900,12 @@ def change_next_action(
             "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
             "step": 2,
             "can_act": workflow["can_decide"],
-            "pending": list(reauthorization or []),
+            "pending": [
+                gettext("Changed since the last approval: %(changes)s")
+                % {"changes": "; ".join(str(change) for change in reauthorization)}
+            ]
+            if reauthorization
+            else [],
         }
     if change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
         return {

@@ -43,7 +43,9 @@ from governance.management_views.common import (
 from governance.models import (
     Contract,
     GuidingDocument,
+    GuidingDocumentRevision,
     ICTPlan,
+    ICTPlanRevision,
     InstitutionalPage,
     ITProcess,
     PlanningArtifact,
@@ -442,18 +444,57 @@ def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
     return response
 
 
-def _payload_diff(before: dict, after: dict, model=None) -> list[dict]:
-    """The public fields that differ, named by the source model's field labels (R3-XCUT-08)."""
+# Plans and guiding documents publish their approved revision: its field labels name those keys too.
+REVISION_MODELS = {
+    PublicationResource.PLAN: ICTPlanRevision,
+    PublicationResource.GUIDING_DOCUMENT: GuidingDocumentRevision,
+}
+
+# Payload keys that are not fields of the source (or its revision), named for the reviewer.
+PAYLOAD_LABELS = {
+    "cnpj": gettext_lazy("Tax identifier"),
+    "supplier_cnpj": gettext_lazy("Supplier tax identifier"),
+    "supplier_tax_country": gettext_lazy("Supplier tax country"),
+    "current_value": gettext_lazy("Current value"),
+    "start_date": gettext_lazy("Start date"),
+    "end_date": gettext_lazy("End date"),
+    "source_url": gettext_lazy("Source link"),
+    "has_file": gettext_lazy("File attached"),
+    "institutional_themes": gettext_lazy("Institutional themes"),
+    "institutional_objectives": gettext_lazy("Institutional objectives"),
+    "content": gettext_lazy("Content"),
+}
+
+# Identifiers and hashes the reviewer cannot read as content: the fields they stand for are shown.
+PAYLOAD_HIDDEN = {
+    "plan_id",
+    "plan_revision_id",
+    "revision_id",
+    "artifact_id",
+    "artifact_sha256",
+    "content_hash",
+    "snapshot_sha256",
+    "source_sha256",
+    "kind_code",
+    "service_ids",
+}
+
+
+def _payload_diff(before: dict, after: dict, *models) -> list[dict]:
+    """The public fields that differ, named by the source's field labels (R3-XCUT-08) and, for keys that
+    are not fields, by ``PAYLOAD_LABELS``; identifiers and hashes stay out."""
 
     def label(key):
-        try:
-            return capfirst(model._meta.get_field(key).verbose_name)
-        except (AttributeError, FieldDoesNotExist):
-            return capfirst(key.replace("_", " "))
+        for model in models:
+            try:
+                return capfirst(model._meta.get_field(key).verbose_name)
+            except (AttributeError, FieldDoesNotExist):
+                continue
+        return capfirst(PAYLOAD_LABELS.get(key) or key.replace("_", " "))
 
     return [
         {"field": label(key), "before": before.get(key), "after": after.get(key)}
-        for key in sorted(set(before) | set(after))
+        for key in sorted((set(before) | set(after)) - PAYLOAD_HIDDEN)
         if before.get(key) != after.get(key)
     ]
 
@@ -549,7 +590,8 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
     source, source_url, source_changed = _publication_source(publication)
     latest = publication.snapshots.order_by("-published_at").first()
     model = RESOURCE_MODELS.get(publication.resource_type)
-    payload_diff = _payload_diff(current_payload, publication.draft_payload, model)
+    models = (model, REVISION_MODELS.get(publication.resource_type))
+    payload_diff = _payload_diff(current_payload, publication.draft_payload, *models)
     # A return belongs to the review cycle it interrupted, not to a later publication.
     show_return = bool(
         publication.return_reason
@@ -580,7 +622,7 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "show_return": show_return,
             "since_return": since_return,
             "changes_since_return": _payload_diff(
-                publication.returned_payload, publication.draft_payload, model
+                publication.returned_payload, publication.draft_payload, *models
             )
             if since_return
             else [],

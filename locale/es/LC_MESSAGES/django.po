@@ -57199,12 +57199,15 @@ msgstr[1] "%(count)s ocurrencias generadas."
 msgid "No execution is waiting in an activity."
 msgstr "Ninguna ejecución está esperando en una actividad."
 
+msgctxt "authorization scope"
 msgid "environment"
 msgstr "entorno"
 
+msgctxt "authorization scope"
 msgid "executor"
 msgstr "ejecutor"
 
+msgctxt "authorization scope"
 msgid "items"
 msgstr "ítems"
 
@@ -57274,3 +57277,26 @@ msgstr "Resultado del ejercicio registrado."
 #, python-brace-format
 msgid "Organizational page saved. <a href=\"{}\">Update the returned draft</a> and send it for review again."
 msgstr "Página de organización guardada. <a href=\"{}\">Actualice el borrador devuelto</a> y envíelo de nuevo a revisión."
+
+msgid "details of the authorized scope"
+msgstr "detalles del alcance autorizado"
+
+#, python-format
+msgid "Changed since the last approval: %(changes)s"
+msgstr "Cambiado desde la última aprobación: %(changes)s"
+
+#, python-format
+msgid "%(person)s cannot execute tasks in %(unit)s, so cannot own an improvement there."
+msgstr "%(person)s no puede ejecutar tareas en %(unit)s y, por eso, no puede ser responsable de una mejora en esa unidad."
+
+msgid "Supplier tax identifier"
+msgstr "Identificador fiscal del proveedor"
+
+msgid "Source link"
+msgstr "Enlace de la fuente"
+
+msgid "Institutional themes"
+msgstr "Temas institucionales"
+
+msgid "Institutional objectives"
+msgstr "Objetivos institucionales"

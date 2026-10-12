@@ -1097,6 +1097,41 @@ def test_returned_publication_says_where_to_fix_keeps_the_reviewer_and_shows_the
     assert "Changes since the return" in review.content.decode()
 
 
+def test_publication_diff_labels_keys_that_are_not_fields_and_leaves_out_identifiers_and_hashes():
+    from governance.management_views.publications import _payload_diff
+    from governance.models import Contract, ICTPlan, ICTPlanRevision
+
+    plan = _payload_diff(
+        {
+            "plan_revision_id": "1",
+            "content_hash": "a",
+            "snapshot_sha256": "b",
+            "artifact_id": "x",
+            "revision": 1,
+        },
+        {
+            "plan_revision_id": "2",
+            "content_hash": "c",
+            "snapshot_sha256": "d",
+            "artifact_id": "y",
+            "revision": 2,
+        },
+        ICTPlan,
+        ICTPlanRevision,
+    )
+    # The revision's own field label, and none of the hash or id rows.
+    assert [row["field"] for row in plan] == [
+        str(ICTPlanRevision._meta.get_field("revision").verbose_name).capitalize()
+    ]
+    contract = _payload_diff(
+        {"supplier_cnpj": "1", "current_value": "10", "end_date": "2026-01-01"},
+        {"supplier_cnpj": "2", "current_value": "20", "end_date": "2027-01-01"},
+        Contract,
+        None,
+    )
+    assert [row["field"] for row in contract] == ["Current value", "End date", "Supplier tax identifier"]
+
+
 @pytest.mark.django_db
 def test_public_page_links_addresses_and_shows_the_publication_date(client, user_factory):
     editor, publisher = user_factory(role=Role.EDITOR), user_factory(role=Role.PUBLISHER)

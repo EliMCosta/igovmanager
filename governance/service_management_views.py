@@ -248,22 +248,16 @@ def edit(request, kind, pk=None):
     # The unit owns the record, so offer only units where the action is allowed.
     _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
     if kind == "improvements" and "owner" in form.fields:
-        from work.forms import selected_pk
         from work.permissions import eligible_users
 
-        # The owner treats the improvement as a task: offer who can execute tasks in the unit (every
-        # unit the form allows until one is picked) and keep the current owner of an existing record.
+        # The owner treats the improvement as a task: offer who can execute tasks in any unit the form
+        # allows, and keep the current owner of an existing record. Each person names the units they may
+        # own it in, so the picker follows the unit chosen before saving (XCUT-10) without emptying
+        # itself or hiding who another unit needs; the save refuses an owner who cannot act in the chosen
+        # unit. ponytail: one query per offered unit; one grouped query if forms offer many.
         units = form.fields["unit"].queryset
-        # The unit a submitted form picks, else the record's own, else the one it opened with.
-        chosen = selected_pk(units, form.data.get("unit") if form.is_bound else None) or selected_pk(
-            units, obj.unit_id if obj else form.initial.get("unit")
-        )
-        if chosen:
-            units = units.filter(pk=chosen)
-        # Each person names the units they may own it in, so the picker follows the unit chosen before
-        # saving (XCUT-10). ponytail: one query per offered unit; one grouped query if forms offer many.
         owner_units = {str(obj.owner_id): [str(obj.unit_id)]} if obj else {}
-        for unit_id in form.fields["unit"].queryset.values_list("pk", flat=True):
+        for unit_id in units.values_list("pk", flat=True):
             for pk in eligible_users(
                 {unit_id}, capability=CapabilityCode.TASKS_MANAGE, action="execute"
             ).values_list("pk", flat=True):
@@ -277,6 +271,22 @@ def edit(request, kind, pk=None):
             action="execute",
             include=[obj.owner_id] if obj else [],
         )
+        base_clean = form.clean
+
+        def clean():
+            cleaned = base_clean()
+            owner, unit = form.cleaned_data.get("owner"), form.cleaned_data.get("unit")
+            if owner and unit and str(unit.pk) not in owner_units.get(str(owner.pk), ()):
+                from core.forms import person_label
+
+                form.add_error(
+                    "owner",
+                    _("%(person)s cannot execute tasks in %(unit)s, so cannot own an improvement there.")
+                    % {"person": person_label(owner), "unit": unit},
+                )
+            return cleaned
+
+        form.clean = clean
     if kind == "improvements" and "change" in form.fields:
         # A rejected or withdrawn change carries nothing out; the record's own change stays (XCUT-11).
         form.fields["change"].queryset = form.fields["change"].queryset.filter(

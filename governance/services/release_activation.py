@@ -49,7 +49,7 @@ def validate_activation(stage, actor, action):
         if stage.change_id:
             if stage.change.status != "APPROVED":
                 raise ValidationError(_("Activation requires an approved change."))
-            blockers = authorization_blockers(stage.change)
+            blockers = authorization_blockers(stage.change, actor)
             if blockers:
                 raise ValidationError(blockers)
         if stage.target.environment == "PRODUCTION" and not stage.change_id:

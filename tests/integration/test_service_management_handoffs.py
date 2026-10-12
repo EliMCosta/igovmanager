@@ -5,6 +5,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from core.access_control import granular_codes_for_capability
 from core.forms import person_label
@@ -498,13 +499,41 @@ def test_improvement_owner_picker_follows_the_unit_the_form_submits(
     )
     client.force_login(s["actor"])
     url = reverse("management:service-management-edit", args=["improvements", item.pk])
-    assert {here, s["actor"]} <= set(client.get(url).context["form"].fields["owner"].queryset)
-    assert there not in client.get(url).context["form"].fields["owner"].queryset
-    # An edit that moves the record to another unit offers that unit's people, not the stored one's.
-    posted = client.post(url, {"title": "Moved unit", "unit": other_unit.pk, "owner": here.pk})
-    offered = set(posted.context["form"].fields["owner"].queryset)
-    assert there in offered and here not in offered
-    assert "owner" in posted.context["form"].errors
+    # Every offered unit's people are listed, so the picker (filtered by the unit chosen) never runs dry.
+    assert {here, there, s["actor"]} <= set(client.get(url).context["form"].fields["owner"].queryset)
+    create = reverse("management:service-management-create", args=["improvements"])
+    prefilled = client.get(f"{create}?unit={other_unit.pk}").context["form"]
+    assert {here, there} <= set(prefilled.fields["owner"].queryset)
+
+    # An edit that moves the record to a unit its owner cannot act in says so on the owner field...
+    data = {
+        "title": "Moved unit",
+        "unit": other_unit.pk,
+        "owner": here.pk,
+        "expected_result": "Stable service",
+        "due_date": timezone.localdate(),
+        "priority": "NORMAL",
+    }
+    refused = client.post(url, data)
+    form = refused.context["form"]
+    assert form.errors["owner"] == [
+        gettext("%(person)s cannot execute tasks in %(unit)s, so cannot own an improvement there.")
+        % {"person": person_label(here), "unit": other_unit}
+    ]
+    # ...even beside other errors, and the re-shown form keeps every option.
+    incomplete = client.post(url, {"title": "Moved unit", "unit": other_unit.pk, "owner": here.pk})
+    assert (
+        "owner" in incomplete.context["form"].errors
+        and "expected_result" in incomplete.context["form"].errors
+    )
+    assert {here, there, s["actor"]} <= set(form.fields["owner"].queryset)
+    item.refresh_from_db()
+    assert item.unit_id == unit.pk
+
+    # Someone who can act in the chosen unit owns the new record there.
+    created = client.post(create, {**data, "title": "Opened there", "owner": there.pk})
+    assert created.status_code == 302, created.context["form"].errors
+    assert ServiceImprovement.objects.get(title="Opened there").owner_id == there.pk
 
 
 @pytest.mark.locale("en")

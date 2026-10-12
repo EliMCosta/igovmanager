@@ -691,7 +691,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
     if stage.change_id and stage.change.status == "APPROVED":
         from governance.services.service_management import authorization_blockers
 
-        errors.extend(authorization_blockers(stage.change))
+        errors.extend(authorization_blockers(stage.change, viewer or actor))
         # The approval covers the scope; the window keeps it while inside the change's (XCUT-01).
         if stage.change.planned_start > stage.planned_start or stage.change.planned_end < stage.planned_end:
             errors.append(gettext("The change window does not cover the step."))

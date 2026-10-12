@@ -154,7 +154,7 @@ def dispatch_release(payload):
                         or not policy.automatic_rollback
                     ):
                         raise ValidationError(gettext("Automatic rollback has not been authorized."))
-                    errors = authorization_blockers(stage.change)
+                    errors = authorization_blockers(stage.change, operation.requested_by)
                     if errors:
                         raise ValidationError(errors)
                 validate_rollback(stage, operation.requested_by)

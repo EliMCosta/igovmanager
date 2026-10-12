@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -9,7 +10,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from core.models import Notification, RoleAssignment
+from core.forms import person_label
+from core.models import Notification, Role, RoleAssignment
 from governance.models import ChangeAssessment, ChangeStatus, ReferenceValue, TopologyNode
 from governance.release_models import DeploymentState, ReleaseStage
 from governance.service_management_models import ChangePolicy, ChangeReview, ServiceImprovement
@@ -567,6 +569,19 @@ def test_moving_the_stage_inside_the_change_window_keeps_the_authorization(relea
     assert outside in readiness(stage)["blockers"]  # a TEST stage too, not only production
 
 
+def test_a_scope_difference_it_cannot_name_still_invalidates_the_authorization(release_setup, unit):
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    assert services.authorization_blockers(change) == []
+    # A stage key the check does not know (a future context field, a legacy snapshot) is still a difference.
+    snapshot = change.authorization_snapshot
+    snapshot["context"]["stages"][0]["unmapped_key"] = "x"
+    ChangeAssessment.objects.filter(pk=change.pk).update(authorization_snapshot=snapshot)
+    change.refresh_from_db()
+    [issue] = services.authorization_blockers(change)
+    assert "The scope changed since the approval: details of the authorized scope." in issue
+
+
 def test_scope_edit_of_a_stage_invalidates_the_authorization(release_setup, unit):
     s = release_setup
     change = _approved_with_stage(s, unit)
@@ -576,7 +591,7 @@ def test_scope_edit_of_a_stage_invalidates_the_authorization(release_setup, unit
 
 
 def test_change_guides_stage_planning_and_its_reauthorization_names_the_added_stage(
-    release_setup, unit, client
+    release_setup, unit, other_unit, client, user_factory
 ):
     s = release_setup
     draft = make_change(s, unit)
@@ -605,6 +620,10 @@ def test_change_guides_stage_planning_and_its_reauthorization_names_the_added_st
     )
     [issue] = services.authorization_blockers(change)
     assert "stage “Production push” added" in issue
+    # The titles are the viewer's to read: the others see a dash.
+    outsider = user_factory(role=Role.VIEWER, unit=other_unit)
+    [hidden] = services.authorization_blockers(change, outsider)
+    assert "stage “—” added" in hidden and "Production push" not in hidden
     url = reverse("management:change-detail", args=[change.pk])
     assert f'<option value="{s["reviewer"].pk}" selected>' in client.get(url).content.decode()
     client.post(reverse("management:change-assess", args=[change.pk]), {"reviewer": s["reviewer"].pk})
@@ -612,8 +631,9 @@ def test_change_guides_stage_planning_and_its_reauthorization_names_the_added_st
     client.force_login(s["reviewer"])
     response = client.get(url)
     assert 'id="change-reauthorization"' in response.content.decode()
+    # The list opens with what it is, as the continuity plan's review does.
     assert [str(item) for item in response.context["next_action"]["pending"]] == [
-        "stage “Production push” added"
+        "Changed since the last approval: stage “Production push” added"
     ]
 
 
@@ -633,9 +653,29 @@ def test_stage_readiness_checks_the_window_and_completed_waits_for_the_mandatory
     readiness = stage_page.context["readiness"]
     assert not readiness["ready"] and stage_page.context["window_closed"]
     assert gettext("The window starts at %(start)s.") % {"start": format_date(start)} in readiness["blockers"]
-    change_page = client.get(reverse("management:change-detail", args=[change.pk]))
-    assert change_page.context["stages_pending"]
-    assert 'id="change-stages-pending"' in change_page.content.decode()
+    # With the planning gate lifted (it takes precedence) and the window started, the stages disable
+    # "Completed" themselves, not only the hint beside it.
+    with patch("governance.management_views.changes._change_gate", return_value=None):
+        change_page = client.get(reverse("management:change-detail", args=[change.pk]))
+    assert change_page.context["stages_pending"] and not change_page.context["window_pending"]
+    completed = re.search(r"<button[^>]*>\s*Completed\s*</button>", change_page.content.decode())
+    assert completed and 'disabled aria-describedby="change-stages-pending"' in completed[0]
+
+    # Once the stage has run, its panel says where it stands instead of listing prerequisites.
+    ReleaseStage.objects.filter(pk=s["stage"].pk).update(state="DEPLOYED", functional_accepted_at=None)
+    stage_url = reverse("management:release-record", args=["stages", s["stage"].pk])
+    stage = ReleaseStage.objects.get(pk=s["stage"].pk)
+    waiting = gettext("Awaiting acceptance by %(person)s") % {
+        "person": person_label(stage.acceptance_owner or stage.release.owner)
+    }
+    assert client.get(stage_url).context["readiness"]["status"] == waiting
+    accepted_at = timezone.now()
+    ReleaseStage.objects.filter(pk=s["stage"].pk).update(
+        state="ACCEPTED", accepted_by=s["actor"], accepted_at=accepted_at, functional_accepted_at=accepted_at
+    )
+    assert client.get(stage_url).context["readiness"]["status"] == gettext(
+        "Accepted by %(person)s on %(date)s"
+    ) % {"person": person_label(s["actor"]), "date": format_date(accepted_at)}
 
 
 def test_stale_change_is_resubmitted_for_decision_without_a_return(release_setup, unit, client):

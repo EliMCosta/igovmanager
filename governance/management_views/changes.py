@@ -385,11 +385,17 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.services.service_management import authorization_blockers, change_context, scope_changes
 
     # A scope edit after approval (a release stage's items, executor...) asks for a new decision (XCUT-01).
-    authorization_issues = authorization_blockers(change) if change.status == ChangeStatus.APPROVED else []
+    authorization_issues = (
+        authorization_blockers(change, request.user) if change.status == ChangeStatus.APPROVED else []
+    )
     # Under decision again after an approval, the decider reads what changed since (R3-XCUT-02).
     snapshot = change.authorization_snapshot
     reauthorization = (
-        (scope_changes(snapshot["context"], change_context(change)) if snapshot.get("context") else [])
+        (
+            scope_changes(snapshot["context"], change_context(change), request.user)
+            if snapshot.get("context")
+            else []
+        )
         if change.status == ChangeStatus.ASSESSED and snapshot
         else None
     )
