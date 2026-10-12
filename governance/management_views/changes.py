@@ -340,6 +340,7 @@ def _change_gate(change, actor):
     from work.project_configuration import (
         PLANNING_GATE_LINK_WORDING,
         PLANNING_GATE_TITLES,
+        plan_action_links,
         planning_contacts,
     )
 
@@ -353,10 +354,13 @@ def _change_gate(change, actor):
     ):
         return None
     label = change._meta.label_lower
+    contacts = planning_contacts(actor, {change.unit_id})
     return {
         "title": PLANNING_GATE_TITLES[label],
-        "issues": [Issue(PLANNING_GATE_LINK_WORDING[label], url=reverse("management:planning-list"))],
-        "contacts": planning_contacts(actor, {change.unit_id}),
+        "issues": [Issue(PLANNING_GATE_LINK_WORDING[label])],
+        "contacts": contacts,
+        # No execution task to preselect yet: the actions it will be linked to.
+        "link_actions": plan_action_links(actor, {change.unit_id}) if contacts is None else None,
     }
 
 

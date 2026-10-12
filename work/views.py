@@ -92,6 +92,7 @@ from .permissions import (
     user_meets_task_requirement,
 )
 from .project_configuration import (
+    plan_action_links,
     planning_contacts,
     planning_issues,
     portfolio_issues,
@@ -827,7 +828,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
 
 def _requirement_label(role, capability) -> str:
-    return role.display_name if role else f"{capability.display_name} ({capability.code})"
+    return (role or capability).display_name
 
 
 def _pool_label(unit, role, capability) -> str:
@@ -1023,6 +1024,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     checklist_items = list(task.checklist.all())
     mark_awaiting_project([task])
     link_required = planning_link_required(task)
+    contacts = planning_contacts(request.user, {task.unit_id}) if link_required else None
     flow_prerequisites = (
         []
         if task.is_terminal
@@ -1040,10 +1042,10 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "provenance": task_provenance(request.user, task),
         "planning_context": task_planning_context(request.user, task),
         "planning_link_required": link_required,
-        "planning_contacts": planning_contacts(
-            request.user, {task.project.unit_id if task.project_id else task.unit_id}
-        )
-        if link_required
+        "planning_contacts": contacts,
+        # A cycle manager links the task from here; anyone else is told whom to ask.
+        "planning_link_actions": plan_action_links(request.user, {task.unit_id}, task)
+        if link_required and contacts is None
         else None,
         "task_structure_label": structure_label,
         "checklist_done": sum(item.completed for item in checklist_items),
@@ -1809,6 +1811,8 @@ def planning_action_projects(request, pk):
         item_form = ExecutionForm(
             request.POST if request.method == "POST" and kind == execution_kind else None,
             auto_id=f"id_{execution_kind}_%s",
+            # The planning gate's "Link to a plan action" arrives with its task chosen.
+            initial={"target": request.GET.get("task")} if execution_kind == "tasks" else None,
         )
         if execution_kind == "tasks":
             # Swapped before validation: an invalid form re-renders the bound field it validated.

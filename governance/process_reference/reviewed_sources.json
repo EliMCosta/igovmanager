@@ -239,8 +239,8 @@
     "work/ppm_services.py#publish_report": "5480f068fc0d5a930e67be1146720801c706bcb52a9740389d0acd4ea407112e"
   },
   "process-improvement": {
-    "governance/services/bpm.py": "681feecc70ece3d257bf24973fa3802e9cef3620aa6b48098c47a23b93b464e8",
-    "governance/services/bpm.py#model_decision": "37b6a0a7bcbcda22cd92d727158b7bd2d928df08c82ea5ee31c450e625bb4829",
+    "governance/services/bpm.py": "ff9f2f2dc35afd4f7703bc166c90bfa845b3300df38d81ec3b0155ebf0b1e737",
+    "governance/services/bpm.py#model_decision": "c80f51d9adbd8e08b0ec3eaa80bb57bf41bacacbf797ee0302441663eb5c7562",
     "governance/services/bpm.py#readiness": "4f3f843a18b13bf4381b473472141f4208ec1097e52064639f4de408a81a7bfd",
     "governance/services/bpm.py#start": "e1d35bb9a92e0d9bacaf8a4c083f09e0d892c2efddf9b5bd3c254f61a36a398c",
     "governance/services/bpm.py#transition": "802c1d5e64975e0a6208cad4005804f5393dbf4d4a69027c07d2f5642eb9b80d"

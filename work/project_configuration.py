@@ -215,13 +215,15 @@ def planning_gate(record, actor):
     Runs the gate that step runs (``require_indicator``, ``require_continuity``, or
     ``require_task_start`` on the record's execution tasks) without raising, so the warning and
     the refusal cannot drift apart. None when it passes; else the record's ``title``, the
-    gate's ``issues`` linked to planning, and ``contacts`` as in ``planning_contacts``.
+    gate's ``issues`` linked to planning, ``contacts`` as in ``planning_contacts`` and, for whom
+    may link an unlinked execution task, ``link_actions`` (``plan_action_links``).
     """
     from core.issues import Issue
     from governance.services import pdca
 
     label = record._meta.label_lower
     url = reverse("management:planning-list")
+    unlinked = None
     try:
         if label == "governance.performanceindicator":
             pdca.require_indicator(record)
@@ -238,12 +240,16 @@ def planning_gate(record, actor):
                 try:
                     require_task_start(task)
                 except ValidationError:
-                    # A linked action is fixed on its execution page; an unlinked task in planning.
+                    # A linked action is fixed on its execution page; an unlinked task is linked
+                    # from the gate's list of plan actions.
                     if action := task_actions(task).first():
                         url = reverse("management:planning-action-projects", args=[action.pk])
+                    else:
+                        url, unlinked = None, task
                     raise
     except ValidationError as exc:
         starting = gettext("Link this activity or its routine to an authorized plan action before starting.")
+        contacts = planning_contacts(actor, {record.unit_id})
         return {
             "title": PLANNING_GATE_TITLES[label],
             "issues": [
@@ -257,9 +263,52 @@ def planning_gate(record, actor):
                 )
                 for error in exc.error_list
             ],
-            "contacts": planning_contacts(actor, {record.unit_id}),
+            "contacts": contacts,
+            "link_actions": plan_action_links(actor, {record.unit_id}, unlinked)
+            if unlinked and contacts is None
+            else None,
         }
     return None
+
+
+def plan_action_links(actor, unit_ids, task=None):
+    """The in-force plan actions the actor may link the units' work to, each with its execution
+    page (``task`` preselected): a cycle manager clears the planning gate from there (XCUT-03).
+
+    In force: tactical, of an approved current revision valid today, with the chosen solution and
+    authorized scope a link needs, executed by one of the units or by no unit in particular.
+    """
+    from urllib.parse import urlencode
+
+    from django.db.models import F
+    from django.utils import timezone
+
+    from governance.models import ICTPlanKind, PlanningAction
+    from governance.services.planning_access import covering_cycles
+    from governance.services.planning_workspace import managers
+
+    units = {str(unit) for unit in unit_ids if unit}
+    cycles = [cycle for cycle in covering_cycles(units) if managers(actor, cycle)]
+    today = timezone.localdate()
+    actions = (
+        PlanningAction.objects.filter(
+            plan_revision__plan__cycle__in=cycles,
+            plan_revision__state="APPROVED",
+            plan_revision__start_date__lte=today,
+            plan_revision__end_date__gte=today,
+            plan_revision__plan__current_revision=F("plan_revision"),
+            solution__isnull=False,
+        )
+        .filter(Q(execution_unit__isnull=True) | Q(execution_unit__in=units))
+        .exclude(plan_revision__plan__kind=ICTPlanKind.STRATEGIC)
+        .exclude(execution_scope="")
+        .order_by("code")
+    )
+    query = f"?{urlencode({'task': task.pk})}" if task else ""
+    return [
+        {"action": action, "url": reverse("management:planning-action-projects", args=[action.pk]) + query}
+        for action in actions
+    ]
 
 
 def planning_contacts(actor, unit_ids, cycles=None):

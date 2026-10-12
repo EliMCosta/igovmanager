@@ -57,6 +57,7 @@ def pending_task(
     due_date=None,
     kind="EXECUTE",
     description="",
+    domain="GRC",
 ):
     if assignee is None and required_capability is None:
         return None
@@ -73,7 +74,7 @@ def pending_task(
             source_url=url,
             due_date=due_date,
             kind=kind,
-            domain="GRC",
+            domain=domain,
         )
     )
     return task

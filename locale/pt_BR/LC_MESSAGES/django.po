@@ -56535,3 +56535,13 @@ msgstr "Melhorias de processo a verificar"
 #, python-brace-format
 msgid "Draft appraised — awaiting final approval: {value0}"
 msgstr "Minuta apreciada — aguardando aprovação final: {value0}"
+
+msgid "Link to a plan action:"
+msgstr "Vincular a uma ação do plano:"
+
+msgid "No plan action in force covers this unit yet."
+msgstr "Ainda não há ação de plano vigente que atenda esta unidade."
+
+#, python-brace-format
+msgid "Fulfil process referral ({kind}): {cycle}"
+msgstr "Atender encaminhamento de processo ({kind}): {cycle}"

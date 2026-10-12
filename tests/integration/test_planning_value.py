@@ -860,7 +860,8 @@ def test_untriaged_demand_waits_in_the_planning_managers_task_pool(
         if pool["create_url"].endswith(triage)
     ]
     # The case's own demand and this one both wait for triage.
-    assert pool["total"] == 2 and "(governance.planning.update)" in pool["requirement"]
+    # The pool is named by its translated label, never by the capability code.
+    assert pool["total"] == 2 and "governance.planning.update" not in pool["requirement"]
     initial = client.get(pool["create_url"]).context["form"].initial
     assert (str(initial["unit"]), initial["required_capability"]) == (
         str(task.unit_id),

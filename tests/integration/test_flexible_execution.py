@@ -655,3 +655,192 @@ def test_module_task_without_a_plan_action_explains_what_stays_blocked(unit, use
     assert "Start/resume" not in content
     with pytest.raises(ValidationError, match="authorized plan action"):
         transition_task(actor=actor, task=task, action="start")
+
+
+# The modules that refuse execution until their work is linked to a plan action (R3-PROC-03,
+# R3-XCUT-05): changes, releases and their stages, control assessments, external-audit diligences
+# and finding actions. Indicators and continuity run under their own commitment gates.
+GATED_SOURCES = {
+    "governance.changeassessment",
+    "governance.release",
+    "governance.releasestage",
+    "compliance.controlassessment",
+    "compliance.externalauditdiligence",
+    "compliance.findingaction",
+}
+
+
+def _source_tasks_of_every_module(unit, assignee):
+    """One open EXECUTE task per source model the upsert_source_task callers sync, keyed by model."""
+    from uuid import uuid4
+
+    from governance.services.grc_work import PENDING
+    from work.adapters import SourceTaskSpec
+    from work.services import upsert_source_task
+    from work.signals import OPERATION_SOURCE_MODELS, RESPONSIBILITY_SOURCE_MODELS
+
+    sources = [
+        # reconciliation.py (responsibilities, including those its signals do not watch)
+        *(
+            (label.split(".")[0], label)
+            for label in RESPONSIBILITY_SOURCE_MODELS
+            | {
+                "governance.serviceimprovement",
+                "governance.serviceagreement",
+                "governance.itemversion",
+                "governance.planningimprovement",
+            }
+        ),
+        *(("operation", label) for label in OPERATION_SOURCE_MODELS),
+        # grc_work.pending_task, including the sources without a registered adapter
+        *(
+            (label, label)
+            for label in {
+                *PENDING,
+                "governance.risktreatmentaction",
+                "governance.planningoperationalhandover",
+            }
+        ),
+        ("release", "governance.release"),  # release_services.reconcile_release_tasks
+        ("work.flowrun", "work.flowrun"),  # flows.py
+    ]
+    return [
+        (
+            label,
+            upsert_source_task(
+                SourceTaskSpec(
+                    source_type=source_type,
+                    source_object_id=str(uuid4()),
+                    responsibility_key="execute",
+                    title=label,
+                    unit_id=str(unit.pk),
+                    assignee_id=assignee.pk,
+                    snapshot={"model_label": label},
+                )
+            )[0],
+        )
+        for source_type, label in sources
+    ]
+
+
+def test_the_banner_and_the_start_refusal_follow_the_modules_that_gate(unit, user_factory):
+    from work.execution import planning_link_required, require_task_start
+
+    actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(actor, unit=unit)
+    banner, refused = set(), set()
+    for label, task in _source_tasks_of_every_module(unit, actor):
+        if planning_link_required(task):
+            banner.add(label)
+        try:
+            require_task_start(task)
+        except ValidationError:
+            refused.add(label)
+    assert banner == refused == GATED_SOURCES
+
+
+def test_guiding_document_and_service_improvement_tasks_run_free(
+    unit, user_factory, client, django_capture_on_commit_callbacks
+):
+    from governance.models import GuidingDocument, ServiceImprovement
+    from governance.services import service_management
+    from governance.services.guiding_documents import approve_revision, submit_revision
+    from tests.support.grc_governance import _catalog, _draft_revision
+    from work.reconciliation import reconcile_responsibilities
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(author, unit=unit)
+    release, control = _catalog(author)
+    document = GuidingDocument.objects.create(code="POL-FREE", kind="POLICY", unit=unit, owner=author)
+    revision = _draft_revision(document, release, control, author)
+    improvement = ServiceImprovement.objects.create(
+        title="Restore target",
+        owner=author,
+        unit=unit,
+        source_key="free",
+        expected_result="Stable service",
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    reconcile_responsibilities({author.pk})
+    tasks = [
+        Task.objects.get(source_object_id=str(source.pk), kind="EXECUTE")
+        for source in (revision, improvement)
+    ]
+    client.force_login(author)
+    for task in tasks:
+        content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+        assert 'id="planning-link-required"' not in content and "Plan action required" not in content
+
+    # Their modules carry them through without a plan action; the synced tasks then close.
+    with django_capture_on_commit_callbacks(execute=True):
+        submit_revision(revision, author, reviewer)
+        approve_revision(revision, reviewer)
+        service_management.start_treatment(actor=author, record=improvement)
+        service_management.record_improvement_action(actor=author, record=improvement, notes="Added a node")
+    reconcile_responsibilities({author.pk, reviewer.pk})
+    for task in tasks:
+        task.refresh_from_db()
+        assert task.status == "DONE"
+
+
+def test_a_cycle_manager_links_a_gated_task_from_its_banner(linked_task, unit, user_factory, client):
+    import re
+
+    from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
+    from work.adapters import SourceTaskSpec
+    from work.services import upsert_source_task
+
+    _actor, planner, action, _task, _project = linked_task
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="LINK-GATE",
+        title="Gated change",
+        description="Module work keeps its gate",
+        unit=unit,
+        change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
+        owner=planner,
+        requester=planner,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    task, _ = upsert_source_task(
+        SourceTaskSpec(
+            source_type="governance",
+            source_object_id=str(change.pk),
+            responsibility_key="change-owner-test",
+            title="Assess the change",
+            unit_id=str(unit.pk),
+            assignee_id=planner.pk,
+            snapshot={"model_label": "governance.changeassessment", "domain_key": "mudancas"},
+        )
+    )
+    with pytest.raises(ValidationError, match="authorized plan action"):
+        transition_task(actor=planner, task=task, action="start")
+    detail = reverse("management:task-detail", args=[task.pk])
+    execution = reverse("management:planning-action-projects", args=[action.pk])
+
+    # Who cannot link is told whom to ask, and gets no list and no way to the cycle list.
+    colleague = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(colleague, unit=unit)
+    client.force_login(colleague)
+    content = client.get(detail).content.decode()
+    assert 'id="planning-link-required"' in content and "Ask:" in content
+    assert 'id="plan-action-links"' not in content
+    assert reverse("management:planning-list") not in content.split('id="planning-link-required"')[1][:2000]
+
+    # The cycle manager picks the in-force action; its execution page arrives with the task chosen.
+    client.force_login(planner)
+    content = client.get(detail).content.decode()
+    links = content.split('id="plan-action-links"', 1)[1].split("</ul>", 1)[0]
+    assert f"{execution}?task={task.pk}" in links and action.code in links
+    # The change page's gate offers the same list.
+    change_page = client.get(reverse("management:change-detail", args=[change.pk])).content.decode()
+    assert f"{execution}?task={task.pk}" in change_page.split('id="planning-gate"', 1)[1]
+    page = client.get(execution, {"task": task.pk})
+    field = page.context["task_form"]["target"]
+    assert str(field.value()) == str(task.pk) and task in field.field.queryset
+    assert re.search(rf'<option value="{task.pk}"[^>]*selected', page.content.decode())
+    client.post(execution, {"kind": "tasks", "target": task.pk})
+    assert 'id="planning-link-required"' not in client.get(detail).content.decode()

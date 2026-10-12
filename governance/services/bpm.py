@@ -213,11 +213,16 @@ def _sync_owner_task(cycle):
             pending_task(
                 row,
                 assignee=row.assignee,
-                title=format_lazy("{}: {}", gettext_lazy("Fulfil process referral"), cycle.title),
+                title=format_lazy(
+                    gettext_lazy("Fulfil process referral ({kind}): {cycle}"),
+                    kind=LABELS[row.kind],
+                    cycle=cycle.title,
+                ),
                 url=reverse("management:bpm-referral-detail", args=[row.pk]),
                 unit_id=cycle.unit_id,
                 due_date=cycle.due_date,
                 description=row.reason,
+                domain="processos",
             )
         else:
             finish_task(row, cancelled=True)
@@ -232,6 +237,7 @@ def _sync_owner_task(cycle):
             url=reverse("management:bpm-cycle", args=[cycle.pk]),
             unit_id=cycle.unit_id,
             due_date=cycle.due_date,
+            domain="processos",
         )
     else:
         pending_task(
@@ -241,6 +247,7 @@ def _sync_owner_task(cycle):
             url=reverse("management:bpm-cycle", args=[cycle.pk]),
             unit_id=cycle.unit_id,
             due_date=cycle.due_date,
+            domain="processos",
         )
 
 
@@ -1162,6 +1169,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
             title=format_lazy("{}: {}", gettext_lazy("Review process model"), revision.title),
             url=reverse("management:bpm-model", args=[revision.pk]),
             unit_id=cycle.unit_id,
+            domain="processos",
         )
     else:
         finish_task(revision)

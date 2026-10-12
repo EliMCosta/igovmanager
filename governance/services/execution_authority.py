@@ -58,8 +58,20 @@ CONTEXT_MODELS = {
     # record itself, not execution of a plan action.
     "governance.contract",
 }
-# Recurring contractual duties run under the contract itself; a plan gates them only once linked.
-LINKED_ONLY_MODELS = {"governance.contractobligation"}
+# The modules that refuse a record's execution until its work is linked to an authorized plan
+# action: guard_source_save fires on their execution states or actual dates, or they call
+# require_source_execution (a release's stages). Any other module work (a guiding-document revision,
+# a service improvement, a contract obligation) runs free until someone links it, and is then gated
+# by its action, like independent work (PROC-03). source_policy applies it: the banner, the task's
+# start and the module's own refusal all read that one answer.
+GATED_MODELS = {
+    "governance.changeassessment",
+    "governance.release",
+    "governance.releasestage",
+    "compliance.controlassessment",
+    "compliance.externalauditdiligence",
+    "compliance.findingaction",
+}
 EXECUTION_STATES = {
     "IN_PROGRESS",
     "ACTIVE",
@@ -133,10 +145,12 @@ def source_link_policy(task):
 
 
 def source_policy(task):
+    """EXECUTION when this responsibility passes the planning gate: always where its module gates
+    (GATED_MODELS), elsewhere only once it is linked to a plan action."""
     policy = source_link_policy(task)
     if (
         policy == "EXECUTION"
-        and source_identity(task)[0] in LINKED_ONLY_MODELS
+        and source_identity(task)[0] not in GATED_MODELS
         and not task.planning_action_links.filter(kind="EXECUTION").exists()
     ):
         return "CONTEXT"

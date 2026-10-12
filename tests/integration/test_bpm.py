@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext
 
 from compliance.models import ComplianceProgram, ProgramControl
@@ -956,6 +956,12 @@ def test_referral_goes_to_a_destination_manager_who_declines_or_creates(actors, 
     assert (row.assignee, row.title, row.project) == (maker, "Triage", None)
     task = _open_task(row)
     assert task.assignee == maker and task.source_url.endswith(f"/process-referrals/{row.pk}/")
+    # A Processes task that names the kind asked for, not a GRC one (R3-PROC-07).
+    with translation.override("en"):
+        assert (task.domain_label, task.display_title) == (
+            "Processes",
+            f"Fulfil process referral (Project): {cycle.title}",
+        )
     # The maker cannot open the cycle, yet sees the task the referral gave them.
     assert not bpm.visible(maker).filter(pk=cycle.pk).exists() and can_view_task(maker, task)
     assert maker.notifications.get(about=f"governance.processdelivery:{row.pk}").read_at is None

@@ -193,10 +193,18 @@ def _start_gated(task):
     if task.planning_started_at:
         return False
     if task.source_managed:
+        from governance.services.execution_authority import source_policy, source_started
+
         from .adapters import get_adapter
 
+        # A source without an adapter (an operational handover) follows the default policy.
         adapter = get_adapter(task.source_type)
-        if adapter and (adapter.planning_policy(task) != "EXECUTION" or adapter.planning_started(task)):
+        policy, started = (
+            (adapter.planning_policy, adapter.planning_started)
+            if adapter
+            else (source_policy, source_started)
+        )
+        if policy(task) != "EXECUTION" or started(task):
             return False
     from .project_services import execution_not_started
 
@@ -206,7 +214,8 @@ def _start_gated(task):
 def _lacks_plan_action(task, actions):
     from governance.services.pdca import planning_enforced
 
-    # Independent work (manual, routine, BPM-created) runs free; linked work is gated by its action.
+    # Independent work (manual, routine, BPM-created) runs free; linked work is gated by its action;
+    # module work only where its module gates (``_start_gated`` applies ``source_policy``).
     return (
         task.source_managed
         and not task.project_id
@@ -294,7 +303,7 @@ def execution_summary(actor, action, *, start=None, end=None):
         "tasks": [
             {
                 "id": str(t.pk),
-                "title": t.title,
+                "title": t.display_title,
                 "status": t.status,
                 "due_date": t.due_date,
                 "origin": t.origin,
