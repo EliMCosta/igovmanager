@@ -1178,6 +1178,9 @@ class AssessmentCampaign(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Assessment campaigns")
         ordering = ["-starts_on", "name"]
 
+    def __str__(self) -> str:
+        return self.name
+
     @property
     def overdue(self) -> bool:
         """Running past its deadline with assessments still open."""
@@ -1310,6 +1313,10 @@ class ControlAssessment(TimeStampedUUIDModel):
             models.Index(fields=["state", "due_date"], name="control_assessment_due_idx"),
             models.Index(fields=["executor", "state"], name="control_assessment_exec_idx"),
         ]
+
+    def __str__(self) -> str:
+        # The same control is assessed again by each campaign: the trail tells them apart.
+        return f"{self.program_control.control.code} · {self.campaign.name}"
 
     @property
     def overdue(self) -> bool:
@@ -2304,7 +2311,8 @@ class ComplianceFinding(TimeStampedUUIDModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.reference} — {self.title}" if self.reference else self.title
+        # An assessment's finding names its campaign: the same control fails again in the next one.
+        return f"{self.reference} — {self.title}" if self.reference else self.display_title
 
     def clean(self) -> None:
         if bool(self.assessment_id) == bool(self.external_report_id):
@@ -2624,7 +2632,7 @@ class FindingResponse(BusinessVersionMixin, TimeStampedUUIDModel):
 
 class FindingDeadlineKind(models.TextChoices):
     RESPONSE = "RESPONSE", gettext_lazy("Reply deadline")
-    REMEDIATION = "REMEDIATION", gettext_lazy("Deadline for action")
+    REMEDIATION = "REMEDIATION", gettext_lazy("Finding deadline")
 
 
 class DeadlineExtensionStatus(models.TextChoices):

@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from io import BytesIO
 
@@ -608,6 +609,74 @@ def test_risk_status_change_is_named_by_its_states_in_the_trail(grc_case, client
     label = "Status: Open → In monitoring"
     assert label in client.get(reverse("management:audit-list"), {"object": str(risk.pk)}).text
     assert label in client.get(reverse("management:audit-detail", args=[event.pk])).text
+
+
+def test_control_assessments_and_their_findings_are_told_apart_by_campaign_in_the_trail(
+    grc_case, client, user_factory
+):
+    from compliance.models import ComplianceFinding
+
+    assessment = failed_assessment(grc_case)
+    name = f"{assessment.program_control.control.code} · Confirmation"
+    assert str(assessment) == name
+    finding = ComplianceFinding.objects.get(assessment=assessment)
+    assert str(finding).endswith(" · Confirmation")
+    client.force_login(user_factory(role=Role.AUDITOR))
+
+    page = client.get(reverse("management:audit-list"), {"object": str(assessment.pk)}).text
+    assert name in page and "ControlAssessment object" not in page
+    # Its review moves read as status changes, not as a bare update.
+    assert re.search(r"Status: [^<→]+ → [^<]+", page)
+
+
+def test_referral_trail_reads_the_sent_treatment_as_fields(grc_case, client, user_factory):
+    from core.models import AuditEvent
+
+    owner, *_, risk = grc_case
+    grant_work_management(owner)
+    risks.add_treatment_task(
+        risk,
+        owner,
+        title="Encrypt the backup copies",
+        description="Protect the offline copies",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    referral = risks.send_treatment(
+        risk, owner, authority="Committee", reference="P-9", expected_on=timezone.localdate()
+    )
+    created = AuditEvent.objects.get(
+        action="CREATE", object_type="governance.risktreatmentreferral", object_id=str(referral.pk)
+    )
+    client.force_login(user_factory(role=Role.AUDITOR))
+    detail = client.get(reverse("management:audit-detail", args=[created.pk])).text
+    assert f"Treatment plan: {risk.treatment_plan}<br>" in detail
+    assert re.search(r"Action: [^<]*Encrypt the backup copies — ", detail)
+    assert '"response":' not in detail and "&quot;response&quot;" not in detail
+    # The return document is named as such, apart from the sent one, and keeps its acronym.
+    assert "Return document SHA-256" in detail
+
+
+def test_risk_history_includes_its_mitigation_and_its_completion(grc_case, client, user_factory):
+    from work.services import transition_task
+
+    owner, *_, risk = grc_case
+    grant_work_management(owner)
+    task = risks.add_treatment_task(
+        risk,
+        owner,
+        title="Encrypt the backup copies",
+        description="Protect the offline copies",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    transition_task(task=task, actor=owner, action="start")
+    transition_task(task=task, actor=owner, action="done", justification="Done and checked.")
+    client.force_login(user_factory(role=Role.AUDITOR))
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text.replace("&amp;", "&")
+    history = re.search(r'href="([^"]*/audit/\?[^"]*object=[^"]*)"', page)[1]
+    assert f"object={task.pk}" in history and f"object={task.risk_treatment_action.pk}" in history
+    assert "Status: In progress → Completed" in client.get(history).text
 
 
 def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case, client):

@@ -57,6 +57,10 @@ GRC_TERMS = {
     (None, "Failover"): "Failover (contingência)",
     (None, "%% · time limit"): "%% · prazo",
     ("revision state", "Replaced"): "Substituída",
+    # GRC round 3: the referral reads as on the risk page, acceptance and finding terms are one each.
+    (None, "Risk treatment referral"): "Encaminhamento de tratamento de risco",
+    (None, "Accepted until"): "Aceito até",
+    (None, "Finding deadline"): "Prazo do achado",
 }
 
 

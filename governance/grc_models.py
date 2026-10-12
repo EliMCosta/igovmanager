@@ -111,9 +111,12 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
     )
     decided_on = models.DateField(gettext_lazy("Date of decision"), null=True, blank=True)
     notes = models.TextField(gettext_lazy("Orientation received"), blank=True)
-    document = models.FileField(gettext_lazy("PDF document"), upload_to=grc_upload, blank=True)
-    document_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Document name"))
-    sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
+    # The return document; the sent one has its own fields above.
+    document = models.FileField(gettext_lazy("Return document (PDF)"), upload_to=grc_upload, blank=True)
+    document_name = models.CharField(
+        max_length=255, blank=True, verbose_name=gettext_lazy("Return document name")
+    )
+    sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Return document SHA-256"))
     returned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

@@ -53,7 +53,7 @@
         </div>
         {% endif %}
         <div>
-          <dt>{% translate "Deadline for action" %}</dt>
+          <dt>{% translate "Finding deadline" %}</dt>
           <dd>{{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% if finding.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
           </dd>
         </div>

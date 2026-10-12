@@ -16,7 +16,7 @@
             rel="noopener">{% translate "Register test" %} <span class="sr-only">{% translate "of" %} {{ item.code }} {% translate "(Opens in new tab)" %}</span></a>{% endmodule_link %}
       </div>
       {% endif %}
-    {% empty %}{% if central_codes %}<p class="text-muted">{% blocktranslate with codes=central_codes|join:", " %}{{ codes }}: assessed by the organizational program, not by a unit campaign.{% endblocktranslate %}</p>{% else %}<p class="text-muted">{% translate "No controls found." %}</p>{% endif %}{% endfor %}
+    {% empty %}{% if central_codes %}<p class="text-muted">{% blocktranslate count counter=central_codes|length with codes=central_codes|join:", " %}{{ codes }}: assessed by the organizational program, not by a unit campaign.{% plural %}{{ codes }}: assessed by the organizational program, not by a unit campaign.{% endblocktranslate %}</p>{% else %}<p class="text-muted">{% translate "No controls found." %}</p>{% endif %}{% endfor %}
   </div>
   {% if page.paginator.num_pages > 1 %}
   <nav class="mt-4" aria-label="{% translate "Controls pagination" %}">

@@ -911,7 +911,7 @@ class FindingForm(ComplianceStyledForm):
             self.fields.pop("response_due_date")
         else:
             self.fields["response_due_date"].label = gettext("Reply deadline")
-        self.fields["remediation_due_date"].label = gettext("Deadline for action")
+        self.fields["remediation_due_date"].label = gettext("Finding deadline")
         frozen = set()
         if settled:
             from compliance.services.findings import finding_reply_open
@@ -1160,7 +1160,7 @@ class FindingActionForm(ComplianceStyledForm):
                 _change(self.instance),
                 include=[self.instance.owner_id],
             )
-        self.fields["due_date"].label = gettext("Deadline for action")
+        self.fields["due_date"].label = gettext("Deadline of this action")
 
 
 class FindingDeadlineExtensionForm(ComplianceStyledForm):
@@ -1181,7 +1181,7 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
         if finding and settled is None:
             settled = finding_settled(finding)
         if finding and finding.remediation_due_date and not settled:
-            choices.append((FindingDeadlineKind.REMEDIATION, gettext("Deadline for action")))
+            choices.append((FindingDeadlineKind.REMEDIATION, gettext("Finding deadline")))
         if (
             finding
             and finding.external_report_id

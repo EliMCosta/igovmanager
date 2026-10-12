@@ -8,7 +8,7 @@
         {% sort_header "severity" _("Finding") %}
         <th>{% translate "Owner" %}</th>
         {% if show_response_due %}{% sort_header "response_due" _("Reply deadline") "ui-cell-numeric" %}{% endif %}
-        <th class="ui-cell-numeric">{% translate "Deadline for action" %}</th>
+        <th class="ui-cell-numeric">{% translate "Finding deadline" %}</th>
         <th>{% translate "Actions" %}</th>
         <th>{% translate "Risk recording" %}</th>
       </tr>
@@ -25,7 +25,7 @@
           <td data-label="{% translate "Reply deadline" %}" class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
           </td>
           {% endif %}
-          <td data-label="{% translate "Deadline for action" %}" class="ui-cell-numeric">{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
+          <td data-label="{% translate "Finding deadline" %}" class="ui-cell-numeric">{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
           </td>
           <td data-label="{% translate "Actions" %}">{% blocktranslate with value0=item.actions_done value1=item.actions_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}{% include "compliance/_finding_verification.html" with state=item.verification %}
           </td>

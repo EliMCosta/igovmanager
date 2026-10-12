@@ -108,7 +108,11 @@ def improvement_queue(actor, service=None):
             }
         )
     # Keep finding and risk lifecycle authority in their existing modules.
-    for finding in scoped_findings(actor).filter(risk_disposition="PENDING")[:100]:
+    for finding in (
+        scoped_findings(actor)
+        .filter(risk_disposition="PENDING")
+        .select_related("assessment__program_control__control", "assessment__campaign")[:100]
+    ):
         rows.append(
             {
                 "title": str(finding),

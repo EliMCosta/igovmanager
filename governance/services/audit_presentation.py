@@ -185,12 +185,14 @@ def action_label(action: str, metadata=None) -> str:
 def event_action_label(event) -> str:
     """The event's action in words; a change of status names the states it moved between."""
     if event.action.upper() == "UPDATE" and isinstance(event.before, dict) and isinstance(event.after, dict):
-        old, new = event.before.get("status"), event.after.get("status")
-        if old and new and old != new:
-            field = _field(object_model(event.object_type), "status")
-            return gettext("Status: {value0} → {value1}").format(
-                value0=_field_display(field, old), value1=_field_display(field, new)
-            )
+        # Some records keep their status in a "state" field (control assessments, campaigns...).
+        for name in ("status", "state"):
+            old, new = event.before.get(name), event.after.get(name)
+            if old and new and old != new:
+                field = _field(object_model(event.object_type), name)
+                return gettext("Status: {value0} → {value1}").format(
+                    value0=_field_display(field, old), value1=_field_display(field, new)
+                )
     return action_label(event.action, event.metadata)
 
 
@@ -336,7 +338,11 @@ def _field(model, name: str):
 
 def field_label(model, name: str) -> str:
     field = _field(model, name)
-    return str(field.verbose_name).capitalize() if field else name.replace("_", " ").capitalize()
+    if field is None:
+        return name.replace("_", " ").capitalize()
+    # Only the first letter: acronyms (SHA-256, PDF, IT) keep their case.
+    label = str(field.verbose_name)
+    return label[:1].upper() + label[1:]
 
 
 def _record_label(record) -> str:
@@ -352,6 +358,11 @@ def _field_display(field, value) -> str:
 
     if field is None or value is None or value == "":
         return _display(value)
+    if (
+        field.model._meta.label_lower == "governance.risktreatmentreferral"
+        and field.name == "treatment_snapshot"
+    ):
+        return _treatment_snapshot(value)
     try:
         if field.is_relation and field.related_model is not None:
             ids = value if isinstance(value, list) else [value]
@@ -366,6 +377,54 @@ def _field_display(field, value) -> str:
         return _display(display_value(field, field.to_python(value)))
     except (ValueError, TypeError, ValidationError):
         return _display(value)
+
+
+# The treatment a referral sent (treatment_payload): snapshot key -> risk field.
+_TREATMENT_SNAPSHOT_FIELDS = {
+    "event": "title",
+    "description": "description",
+    "response": "response",
+    "plan": "treatment_plan",
+    "owner": "owner",
+    "unit": "unit",
+    "due_date": "due_date",
+    "resources": "requested_resources",
+}
+
+
+def _treatment_snapshot(value) -> str:
+    """The treatment sent for decision, one "Field: value" line each, as the risk page names them."""
+    from core.forms import person_label
+    from core.localization import format_date
+    from governance.models import GovernanceRisk
+    from work.models import Task
+
+    if not isinstance(value, dict):
+        return _display(value)
+    lines = [
+        f"{field_label(GovernanceRisk, name)}: {_field_display(_field(GovernanceRisk, name), value[key])}"
+        for key, name in _TREATMENT_SNAPSHOT_FIELDS.items()
+        if key in value
+    ]
+    actions = [item for item in value.get("actions") or [] if isinstance(item, dict)]
+    tasks = {
+        str(task.pk): task
+        for task in Task.objects.select_related("assignee").filter(
+            pk__in=[item["task_id"] for item in actions if item.get("task_id")]
+        )
+    }
+    for item in actions:
+        # The task as it reads now, in the reader's language; the stored title if it is gone.
+        task = tasks.get(str(item.get("task_id")))
+        lines.append(
+            f"{gettext('Action')}: "
+            + gettext("{value0} — {value1}, due {value2}").format(
+                value0=task.display_title if task else item.get("task__title", ""),
+                value1=person_label(task.assignee) if task and task.assignee_id else "—",
+                value2=format_date(item.get("task__due_date")),
+            )
+        )
+    return "\n".join(lines)
 
 
 def event_changes(event) -> list[dict]:

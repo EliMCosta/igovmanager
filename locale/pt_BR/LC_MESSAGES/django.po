@@ -9767,10 +9767,10 @@ msgid "Returned by"
 msgstr "Retornado por"
 
 msgid "Risk treatment referral"
-msgstr "Remessa de tratamento de risco"
+msgstr "Encaminhamento de tratamento de risco"
 
 msgid "Risk treatment referrals"
-msgstr "Remessas de tratamento de risco"
+msgstr "Encaminhamentos de tratamento de risco"
 
 msgid "The registered return is immutable. Register new referral."
 msgstr "O retorno registrado é imutável. Registre novo encaminhamento."
@@ -13555,7 +13555,7 @@ msgid "Inherent impact"
 msgstr "Impacto inerente"
 
 msgid "Accepted until"
-msgstr "Aceitado até"
+msgstr "Aceito até"
 
 msgid "Governance risk assessment"
 msgstr "Avaliação do risco de governança"
@@ -55947,7 +55947,9 @@ msgstr "Já está na campanha %(campaign)s: uma nova campanha a deixa de fora."
 
 #, python-format
 msgid "%(codes)s: assessed by the organizational program, not by a unit campaign."
-msgstr "%(codes)s: avaliado pelo programa organizacional, e não por uma campanha da unidade."
+msgid_plural "%(codes)s: assessed by the organizational program, not by a unit campaign."
+msgstr[0] "%(codes)s: avaliado pelo programa organizacional, e não por uma campanha da unidade."
+msgstr[1] "%(codes)s: avaliados pelo programa organizacional, e não por uma campanha da unidade."
 
 msgid "Describe what was done to finish this action."
 msgstr "Descreva o que foi feito para concluir esta ação."
@@ -56834,3 +56836,12 @@ msgstr "Revisar até a validade da aceitação ({date})"
 
 msgid "When the risk is accepted, review it on or before the acceptance validity"
 msgstr "Quando o risco for aceito, revise-o até a validade da aceitação"
+
+msgid "Return document (PDF)"
+msgstr "Documento de retorno (PDF)"
+
+msgid "Return document name"
+msgstr "Nome do documento de retorno"
+
+msgid "Return document SHA-256"
+msgstr "SHA-256 do documento de retorno"

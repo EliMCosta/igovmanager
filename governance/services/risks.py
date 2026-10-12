@@ -1078,6 +1078,13 @@ def risk_next_action(
                 **result,
                 "action": gettext("Reassess the residual risk and move it to monitoring"),
                 "step": 2,
+                "pending": [
+                    Issue(
+                        gettext("Edit the risk"), url=reverse("management:risk-edit", kwargs={"pk": risk.pk})
+                    )
+                ]
+                if can_act
+                else [],
             }
         treatment = reverse("management:risk-treatment", kwargs={"pk": risk.pk})
         action = (

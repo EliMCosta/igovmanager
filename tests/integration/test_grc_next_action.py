@@ -83,7 +83,10 @@ def test_treating_risk_lists_open_mitigation_actions_then_asks_to_reassess(unit,
     type(task).objects.filter(pk=task.pk).update(status="DONE")
     action = risk_next_action(risk, can_act=True)
     assert action["action"] == "Reassess the residual risk and move it to monitoring"
-    assert not action.get("pending")
+    # Like the earlier steps, the owner gets the way to the risk form.
+    (edit,) = action["pending"]
+    assert edit.url == reverse("management:risk-edit", args=[risk.pk])
+    assert not risk_next_action(risk, can_act=False)["pending"]
 
 
 def test_accepted_risk_states_until_when_and_its_review(unit, user_factory):

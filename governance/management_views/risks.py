@@ -58,6 +58,7 @@ from governance.models import (
     Contract,
     GovernanceRisk,
     ITProcess,
+    PlanningRiskUpdate,
     RiskAssessmentDecision,
     RiskPolicy,
     RiskPolicyState,
@@ -595,6 +596,13 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_manage_risk": can_manage,
             "central_manager": central_manager(request.user),
             "risk_history": risk.assessments.all(),
+            # The trail of the risk also tells its mitigation (actions and their tasks) and the
+            # plan monitoring updates that cover it.
+            "history_related": [
+                *risk.treatment_actions.all(),
+                *(item.task for item in risk.treatment_actions.all()),
+                *PlanningRiskUpdate.objects.filter(linked_risk=risk).only("pk"),
+            ],
             # What the deciders are approving, and how the risk was closed: only where the page shows them.
             "acceptance_terms": risk.assessments.first() if can_decide else None,
             "risk_closure": risk.assessments.filter(decision=RiskAssessmentDecision.CLOSURE).first()

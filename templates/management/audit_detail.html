@@ -50,11 +50,11 @@
         </tr>
       </thead>
       <tbody>
-  {% for row in changes %}{% if is_creation %}<tr><td>{{ row.field }}</td><td>{{ row.after }}</td></tr>{% else %}<tr{% if row.changed %} class="font-semibold"{% endif %}>
+  {% for row in changes %}{% if is_creation %}<tr><td>{{ row.field }}</td><td>{{ row.after|linebreaksbr }}</td></tr>{% else %}<tr{% if row.changed %} class="font-semibold"{% endif %}>
   <td>{{ row.field }}{% if row.changed %} <span class="ui-badge ui-tone-warning">{% translate "changed" %}</span>{% endif %}
   </td>
-  <td>{{ row.before }}</td>
-  <td>{{ row.after }}</td>
+  <td>{{ row.before|linebreaksbr }}</td>
+  <td>{{ row.after|linebreaksbr }}</td>
   </tr>{% endif %}
   {% endfor %}
   </tbody></table></div>

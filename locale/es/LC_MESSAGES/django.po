@@ -56252,7 +56252,9 @@ msgstr "Ya está en la campaña %(campaign)s: una nueva campaña la deja fuera."
 
 #, python-format
 msgid "%(codes)s: assessed by the organizational program, not by a unit campaign."
-msgstr "%(codes)s: evaluado por el programa organizacional, no por una campaña de la unidad."
+msgid_plural "%(codes)s: assessed by the organizational program, not by a unit campaign."
+msgstr[0] "%(codes)s: evaluado por el programa organizacional, no por una campaña de la unidad."
+msgstr[1] "%(codes)s: evaluados por el programa organizacional, no por una campaña de la unidad."
 
 msgid "Describe what was done to finish this action."
 msgstr "Describa lo que se hizo para concluir esta acción."
@@ -57139,3 +57141,12 @@ msgstr "Revisar hasta la fecha de validez de la aceptación ({date})"
 
 msgid "When the risk is accepted, review it on or before the acceptance validity"
 msgstr "Cuando se acepte el riesgo, revíselo hasta la fecha de validez de la aceptación"
+
+msgid "Return document (PDF)"
+msgstr "Documento de retorno (PDF)"
+
+msgid "Return document name"
+msgstr "Nombre del documento de retorno"
+
+msgid "Return document SHA-256"
+msgstr "SHA-256 del documento de retorno"
