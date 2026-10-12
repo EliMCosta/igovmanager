@@ -56340,3 +56340,22 @@ msgstr "Periódico"
 
 msgid "Periodic records (for example monthly) cover each period of the term once; one-off and on-demand deliveries may share dates."
 msgstr "Los registros periódicos (por ejemplo, mensuales) cubren cada período de la vigencia una sola vez; las entregas puntuales y bajo demanda pueden compartir fechas."
+
+msgid "Filled in from the contract when one is chosen."
+msgstr "Se completa a partir del contrato cuando se elige uno."
+
+#, python-brace-format
+msgid "You cannot create evaluations in the unit of this contract ({value0})."
+msgstr "No puede crear evaluaciones en la dependencia de este contrato ({value0})."
+
+msgid "Choose the contract or the supplier, and the period, to see the measured evidence before scoring."
+msgstr "Elija el contrato o el proveedor, y el período, para ver la evidencia medida antes de calificar."
+
+msgid "Required for the original instrument."
+msgstr "Obligatorio para el instrumento original."
+
+msgid "Date the price and quantities refer to."
+msgstr "Fecha a la que se refieren el precio y las cantidades."
+
+msgid "Item saved."
+msgstr "Elemento guardado."

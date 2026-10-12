@@ -925,3 +925,40 @@ def test_people_pickers_leave_out_the_technical_superuser(user_factory):
     person, technical = user_factory(role=Role.CONTRACT_MANAGER), user_factory(superuser=True)
     people = set(ContractObligationForm().fields["owner"].queryset)
     assert person in people and technical not in people
+
+
+@pytest.mark.django_db
+def test_original_instrument_asks_for_period_and_value_up_front(client, contract, unit, user_factory):
+    from core.form_presentation import field_presentation, form_layout
+
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    client.force_login(inspector)
+    url = reverse("management:instrument-create", args=[contract.pk])
+    form = client.get(url).context["form"]
+    # A contract with no instrument starts from the original; its period and value lead the form.
+    assert form.initial["instrument_type"] == InstrumentType.ORIGINAL
+    first = [field.name for field in form_layout(form)["sections"][0]["fields"]]
+    assert {"start_date", "end_date", "value"} <= set(first)
+    for name in ("start_date", "end_date", "value"):
+        assert field_presentation(form[name])["required_when"] == "instrument_type=ORIGINAL"
+    data = {"instrument_type": "ORIGINAL", "sequence": "0"}
+    refused = client.post(url, data)
+    assert refused.status_code == 200
+    assert set(refused.context["form"].errors) == {"start_date", "end_date", "value"}
+    today = timezone.localdate()
+    created = client.post(
+        url,
+        {
+            **data,
+            "start_date": today.isoformat(),
+            "end_date": (today + timedelta(days=365)).isoformat(),
+            "value": "1000.00",
+        },
+    )
+    assert created.status_code == 302
+    contract.refresh_from_db()
+    assert contract.current_value == Decimal("1000.00")
+    # Later instruments keep their optional fields, and the type is not preset once an original exists.
+    assert client.get(url).context["form"].initial.get("instrument_type") != InstrumentType.ORIGINAL
+    addendum = client.post(url, {"instrument_type": "ADDENDUM", "sequence": "1"})
+    assert addendum.status_code == 302

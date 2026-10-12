@@ -180,6 +180,8 @@ class ProfileForm(CatalogCommandForm):
 
 
 class ItemForm(AcquisitionModelForm):
+    field_descriptions = {"reference_date": _("Date the price and quantities refer to.")}
+
     class Meta:
         model = AcquisitionItem
         fields = ["description", "reference_date", *BOUND_FIELDS, *QUALIFICATION_FIELDS]

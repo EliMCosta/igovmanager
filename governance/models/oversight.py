@@ -1271,6 +1271,9 @@ class SupplierEvaluation(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = SupplierEvaluation.objects.filter(pk=self.pk).first() if self.pk else None
+        # A contract is evaluated in its own unit; a stored evaluation keeps the unit it was recorded with.
+        if self.contract_id and (previous is None or previous.contract_id != self.contract_id):
+            self.unit_id = self.contract.unit_id
         if previous and previous.state == EvaluationState.APPROVED:
             completion_fields = {
                 "action_responsible",

@@ -228,7 +228,7 @@ def test_unrelated_reader_of_an_evaluation_sees_no_period_evidence(client, unit,
 def test_evaluation_form_asks_for_the_supplier_and_period_before_showing_evidence(client, unit, user_factory):
     client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
     page = client.get(reverse("management:supplier-evaluation-create"))
-    assert "Choose the supplier and the period to see the measured evidence" in page.text
+    assert "Choose the contract or the supplier, and the period, to see the measured evidence" in page.text
 
 
 def test_evaluation_tasks_name_the_period_and_the_list_names_the_evaluator_of_an_overdue_plan(
@@ -330,3 +330,85 @@ def test_submit_and_approve_warn_when_the_action_deadline_has_passed(client, uni
         _evaluation(unit, evaluator, supplier, contract=contract, period_start=date(2025, month, 1))
     page = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
     assert f"?contract={contract.pk}" in page
+
+
+def _evaluator_in(user_factory, *units):
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=units[0])
+    for unit in units:
+        for role in (Role.GOVERNANCE_MANAGER, Role.CONTRACT_MANAGER):
+            RoleAssignment.objects.get_or_create(user=evaluator, role_id=role, unit=unit)
+    return evaluator
+
+
+def _form_data(evaluator, **overrides):
+    return {
+        "evaluator": str(evaluator.pk),
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "quality_score": "3",
+        "timeliness_score": "3",
+        "support_score": "3",
+        "compliance_score": "3",
+        "findings": "Observed",
+        **overrides,
+    }
+
+
+def test_evaluation_of_a_contract_takes_its_unit_and_supplier(client, unit, other_unit, user_factory):
+    evaluator = _evaluator_in(user_factory, unit, other_unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    client.force_login(evaluator)
+    url = reverse("management:supplier-evaluation-create")
+    # The unit picked apart from the contract is replaced by the contract's own.
+    response = client.post(
+        url,
+        _form_data(evaluator, supplier=str(supplier.pk), contract=str(contract.pk), unit=str(other_unit.pk)),
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert SupplierEvaluation.objects.get().unit == unit
+    SupplierEvaluation.objects.all().delete()
+    # Choosing the contract first is enough: the supplier and the unit follow.
+    response = client.post(url, _form_data(evaluator, contract=str(contract.pk)))
+    assert response.status_code == 302, response.context["form"].errors
+    saved = SupplierEvaluation.objects.get()
+    assert (saved.supplier, saved.unit) == (supplier, unit)
+    # Whatever the entry path, a new evaluation of a contract is recorded in the contract's unit.
+    created = _evaluation(other_unit, evaluator, supplier, contract=contract, period_start=date(2026, 7, 1))
+    assert created.unit == unit
+
+
+def test_evaluation_refuses_a_contract_in_a_unit_the_evaluator_cannot_assess(
+    client, unit, other_unit, user_factory
+):
+    evaluator = _evaluator_in(user_factory, unit)
+    # The contract is readable there, but evaluations are not assessed in that unit.
+    reader = AccessRole.objects.create(code="CONTRACT_READER", name="Contract reader")
+    reader.capabilities.add(Capability.objects.get(code="contracts.records.read"))
+    RoleAssignment.objects.create(user=evaluator, role=reader, unit=other_unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    foreign = Contract.objects.create(number="2", year=2026, object="Obj", supplier=supplier, unit=other_unit)
+    client.force_login(evaluator)
+    response = client.post(
+        reverse("management:supplier-evaluation-create"),
+        _form_data(evaluator, supplier=str(supplier.pk), contract=str(foreign.pk), unit=str(unit.pk)),
+    )
+    assert response.status_code == 200 and "contract" in response.context["form"].errors
+    assert not SupplierEvaluation.objects.exists()
+
+
+def test_evaluation_form_shows_the_evidence_for_a_contract_chosen_before_the_supplier(
+    client, unit, user_factory
+):
+    evaluator = _evaluator_in(user_factory, unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="9", year=2026, object="Obj", supplier=supplier, unit=unit)
+    ContractObligation.objects.create(
+        contract=contract, title="Report", description="D", due_date=date(2026, 3, 1), status="COMPLIANT"
+    )
+    client.force_login(evaluator)
+    page = client.get(
+        reverse("management:supplier-evaluation-create"),
+        {"contract": contract.pk, "period_start": "2026-01-01", "period_end": "2026-06-30"},
+    )
+    assert page.context["evidence"]["obligations_total"] == 1

@@ -436,6 +436,7 @@ def item_edit(request, pk=None):
                     }
                 )
             service.save_item(request.user, persisted, values)
+            messages.success(request, _("Item saved.") if pk else _("Item added."))
             return redirect(reverse("management:acquisition-items") + f"?{kind}={parent.pk}")
         except ValidationError as exc:
             form.add_error(None, exc)

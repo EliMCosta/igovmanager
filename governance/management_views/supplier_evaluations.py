@@ -254,12 +254,13 @@ def _past_deadline_warning(evaluation) -> str:
 
 
 def _draft_evidence(form, user) -> dict:
-    """Measured evidence for the supplier, contract and period typed so far, within what the user may pick."""
+    """Measured evidence for the contract or supplier and the period typed so far, within what the user may pick."""
     try:
-        supplier = form.fields["supplier"].queryset.filter(pk=form["supplier"].value() or None).first()
         dates = [form.fields[name].to_python(form[name].value()) for name in ("period_start", "period_end")]
         contract_id = form["contract"].value() or None
         contract = form.fields["contract"].queryset.filter(pk=contract_id).first() if contract_id else None
+        supplier_id = form["supplier"].value() or (contract.supplier_id if contract else None)
+        supplier = form.fields["supplier"].queryset.filter(pk=supplier_id or None).first()
     except (ValidationError, ValueError):
         return {}
     if supplier is None or not all(dates) or dates[0] > dates[1] or (contract_id and contract is None):
@@ -267,7 +268,8 @@ def _draft_evidence(form, user) -> dict:
     draft = SupplierEvaluation(
         supplier=supplier,
         contract=contract,
-        unit_id=form["unit"].value() or None,
+        # A contract is evaluated in its own unit.
+        unit_id=contract.unit_id if contract else form["unit"].value() or None,
         evaluator=user,
         period_start=dates[0],
         period_end=dates[1],

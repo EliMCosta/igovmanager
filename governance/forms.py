@@ -1545,10 +1545,17 @@ class ContractForm(StyledModelForm):
 
 class ContractInstrumentForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Identification"), "fields": ("instrument_type", "sequence", "identifier")},
         {
-            "title": gettext_lazy("Period and value"),
-            "fields": ("start_date", "end_date", "signed_at", "value"),
+            "title": gettext_lazy("Instrument"),
+            "fields": (
+                "instrument_type",
+                "sequence",
+                "identifier",
+                "start_date",
+                "end_date",
+                "value",
+                "signed_at",
+            ),
         },
         {
             "title": gettext_lazy("Related information"),
@@ -1556,6 +1563,10 @@ class ContractInstrumentForm(StyledModelForm):
             "secondary": True,
         },
     )
+    # The original instrument fixes the term and the value every later instrument builds on.
+    field_presentation = {
+        name: {"required_when": "instrument_type=ORIGINAL"} for name in ("start_date", "end_date", "value")
+    }
 
     field_labels = {"value": gettext_lazy("Global contract value after this instrument")}
     field_descriptions = {
@@ -1570,6 +1581,14 @@ class ContractInstrumentForm(StyledModelForm):
     class Meta:
         model = ContractInstrument
         exclude = ["contract"]
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("instrument_type") == InstrumentType.ORIGINAL:
+            for name in ("start_date", "end_date", "value"):
+                if cleaned.get(name) is None and name not in self.errors:
+                    self.add_error(name, gettext("Required for the original instrument."))
+        return cleaned
 
 
 class ContractAssignmentForm(StyledModelForm):
@@ -3260,8 +3279,32 @@ class SupplierEvaluationForm(StyledModelForm):
             "action_plan": forms.Textarea(attrs={"rows": 3}),
         }
         help_texts = {
-            "period_end": gettext_lazy("You can revise the scores until you submit the evaluation.")
+            "period_end": gettext_lazy("You can revise the scores until you submit the evaluation."),
+            "unit": gettext_lazy("Filled in from the contract when one is chosen."),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A contract names its supplier and unit; clean() asks for them when there is no contract.
+        self.fields["supplier"].required = self.fields["unit"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        contract = cleaned.get("contract")
+        if contract is not None:
+            cleaned["supplier"] = cleaned.get("supplier") or contract.supplier
+            cleaned["unit"] = contract.unit
+            if not self.fields["unit"].queryset.filter(pk=contract.unit_id).exists():
+                self.add_error(
+                    "contract",
+                    gettext("You cannot create evaluations in the unit of this contract ({value0}).").format(
+                        value0=contract.unit
+                    ),
+                )
+        for name in ("supplier", "unit"):
+            if not cleaned.get(name) and name not in self.errors:
+                self.add_error(name, self.fields[name].error_messages["required"])
+        return cleaned
 
 
 class SupplierActionCompletionForm(forms.Form):

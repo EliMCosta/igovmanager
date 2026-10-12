@@ -59,6 +59,7 @@ from governance.management_views.common import (
 )
 from governance.models import (
     Contract,
+    ContractInstrument,
     ContractPerformanceReview,
     ContractStatus,
     FinancialEntry,
@@ -578,7 +579,13 @@ def _contract_child(
 def instrument_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
     # The next action links here with ?instrument_type=ADDENDUM; anything that is not a type is ignored.
     requested = request.GET.get("instrument_type", "")
-    initial = {"instrument_type": requested} if requested in InstrumentType.values else None
+    if requested not in InstrumentType.values and not child_pk:
+        # The first instrument of a contract is its original.
+        has_original = ContractInstrument.objects.filter(
+            contract_id=pk, instrument_type=InstrumentType.ORIGINAL
+        ).exists()
+        requested = "" if has_original else InstrumentType.ORIGINAL
+    initial = {"instrument_type": requested} if requested else None
     return _contract_child(
         request, pk, ContractInstrumentForm, gettext("Instrument"), child_pk, initial=initial
     )

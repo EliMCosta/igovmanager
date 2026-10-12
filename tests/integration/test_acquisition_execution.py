@@ -716,3 +716,17 @@ def test_api_receipt_cannot_also_accept(client, reviewer, actor, item, instrumen
     assert result.status_code == 400, result.content
     assert "separately" in result.content.decode()
     assert not AcquisitionConsumption.objects.exists()
+
+
+def test_adding_an_item_confirms_it_and_explains_the_base_date(client, actor, catalog, contract):
+    version = publish_rows(actor, catalog, [row()])
+    selected = version.acquisitioncatalogitem_set.get()
+    client.force_login(actor)
+    url = f"{reverse('management:acquisition-item-edit')}?contract={contract.pk}&select={selected.pk}"
+    page = client.get(url).content.decode()
+    assert "Date the price and quantities refer to." in page
+    # The search for a source acquisition is a labelled field, not a bare input.
+    assert re.search(r'<label for="planned-search">[^<]+</label><input[^>]*id="planned-search"', page)
+    response = client.post(url, {"description": "Support hours", "reference_date": "2026-01-10"}, follow=True)
+    assert response.status_code == 200
+    assert "Item added." in response.content.decode()
