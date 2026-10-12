@@ -455,7 +455,7 @@ def cycle_guidance(user, cycle, revisions, labels):
                 "can_act": None,
                 "pending": issues,
             }
-        decides = user.pk == cycle.owner_id and can_cycle_action(user, cycle, "execute")
+        decides = user.pk == cycle.owner_id and bpm._may(user, cycle, "execute")
         return result | {
             "action": _("Accept and adopt TO BE"),
             "can_act": decides,
@@ -464,9 +464,8 @@ def cycle_guidance(user, cycle, revisions, labels):
             "operation": "adopt",
         }
     if cycle.state == "MEASURE":
-        decides = user.pk not in {cycle.owner_id, cycle.created_by_id} and can_cycle_action(
-            user, cycle, "review"
-        )
+        # reviews_waiting's rule: neither owner nor creator, with review rights in every unit.
+        decides = user.pk not in {cycle.owner_id, cycle.created_by_id} and bpm._may(user, cycle, "review")
         return result | {
             "action": _("Record effectiveness review"),
             "responsible": reviewer,

@@ -1279,6 +1279,11 @@ def test_finished_cycle_reads_not_carried_out_and_numbers_its_models(actors, pro
     assert page.context["baseline_label"] == "TO BE v2"
     assert "Not carried out" in page.text and "Awaiting referral" not in page.text
     assert "Identify the applicable preparation work" not in page.text
+    assert not page.context["next_action"]["viewer_decides"]
+    client.force_login(reviewer)
+    page = client.get(reverse("management:bpm-cycle", args=[cycle.pk]))
+    assert page.context["next_action"]["decide_url"].endswith("#decision-verify")
+    assert page.context["next_action"]["viewer_decides"] and 'id="decision-verify" open' in page.text
 
 
 def test_task_from_a_cycle_takes_its_contribution_and_links_back(actors, process, client):
