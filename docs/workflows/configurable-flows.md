@@ -41,13 +41,15 @@ The record page shows the flow panel. For contracts this is the renewal flow; fo
 
 When a flow starts:
 
-1. Every step becomes a task. The task gets the planned start and due dates, its assignee, role or capability, and a link to the run.
+1. Every step becomes a task. The task gets the planned start and due dates, its assignee, role or capability, the template's step description (or its position in the flow when there is none), and opens at the record, from which the run is reachable. Starting is refused when a step's assignee is inactive or cannot carry out tasks in the step's unit (the template form checks the same when the step names a unit).
 2. The planned dates of each step become the step's baseline.
 3. For contract renewal, the contract's renewal start date is set, which moves its renewal state to "Renewing" (the lifecycle status stays "Active").
 
 Only one flow can run per record at a time.
 
-The assigned person finishes each step from its task page, with the usual permission and checklist checks. Completing the last open step completes the flow. Cancellation remains controlled by the flow.
+The assigned person finishes each step from its task page, with the usual permission and checklist checks. Completing the last open step completes the flow. Cancellation remains controlled by the flow. After finishing a step, the task page links the steps that became ready. The person who started the flow can open and reassign its steps, so a step assigned to someone who can no longer act does not stall the run.
+
+A completed renewal flow does not end the renewal: the contract stays "Renewing", with the next action "Add an addendum that extends the term", until an addendum extends the term (which starts the next cycle). The flow panel offers no new start for the same term.
 
 **Projection** runs when a flow task is saved (once, after the transaction commits) and again daily. It follows these rules:
 
@@ -55,7 +57,7 @@ The assigned person finishes each step from its task page, with the usual permis
 - A started task ends no earlier than today.
 - A step that has not started begins on the working day after its latest predecessor ends, and never before today.
 
-The run is **late** when the projected end is after the target date. It is **at risk** when the slack before the target is below the safety margin. The run owner and the record's responsible people are notified when the status gets worse. A run completes when all its tasks are closed.
+The run is **late** when the projected end is after the target date. It is **at risk** when the slack before the target is below the safety margin. The run owner and the record's responsible people are notified when the status gets worse. A run completes when all its tasks are closed. Ticking "default" on a template replaces the current default of its type, and the save message names the template it replaced.
 
 **Latest start.** For types that report records needing a flow (contract renewal), the latest start is the target date minus the critical path minus the safety margin, in working days. Responsible people are alerted 30, 7 and 0 days before the latest start, and again after it has passed. Overdue starts are listed under **Tasks → Flows**, which also lists the runs visible to the user.
 

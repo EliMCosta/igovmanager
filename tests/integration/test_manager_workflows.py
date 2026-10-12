@@ -544,6 +544,7 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
         "instrument": {
             "instrument_type": "ORIGINAL",
             "sequence": 0,
+            "start_date": "2026-01-01",
             "end_date": "2026-12-31",
             "value": "100",
         },
