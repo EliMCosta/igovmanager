@@ -501,3 +501,38 @@ def test_period_owner_task_closes_with_their_last_update(
 
     task.refresh_from_db()
     assert task.status == "DONE"
+
+
+def test_new_cycle_owner_takes_the_coordination_task_on_save(
+    client, planning_case, user_factory, django_capture_on_commit_callbacks
+):
+    from django.forms.models import model_to_dict
+    from django.urls import reverse
+
+    from core.models import Role
+    from work.models import Task
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    successor = user_factory(role=Role.GOVERNANCE_MANAGER)
+
+    def coordinator():
+        task = (
+            Task.objects.filter(source_type="governance", source_object_id=str(revision.pk))
+            .exclude(status__in=["DONE", "CANCELLED"])
+            .get()
+        )
+        return task.assignee
+
+    assert coordinator() == manager
+    client.force_login(manager)
+    url = reverse("management:planning-cycle-edit", args=[cycle.pk])
+    form = client.get(url).context["form"]
+    data = {
+        name: "" if value is None else value
+        for name, value in model_to_dict(form.instance, fields=form._meta.fields).items()
+    }
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(url, data | {"owner": successor.pk})
+    assert response.status_code == 302, response.context["form"].errors
+
+    assert coordinator() == successor

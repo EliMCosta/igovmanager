@@ -462,6 +462,11 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 form.save_m2m()
                 if cycle is None:
                     initialize_cycle(item, request.user)
+                elif locked_cycle.owner_id != item.owner_id:
+                    from work.reconciliation import reconcile_after_commit
+
+                    # Only the cycle owner holds the coordination tasks: hand them over now.
+                    reconcile_after_commit({locked_cycle.owner_id, item.owner_id})
             messages.success(request, gettext("Planning cycle saved."))
             if cycle is None or (
                 item.mode != previous_mode and (request.GET.get("plan") or request.GET.get("revision"))
