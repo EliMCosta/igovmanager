@@ -34,7 +34,7 @@
   </details>
   {% endif %}
 </section>
-{% if can_record %}
+{% if can_record and risk.status != 'CLOSED' %}
 <details class="panel mb-4" id="treatment-send"{% if referral_form.errors or send_open %} open{% endif %}>
   <summary class="text-base">{% translate "Send for external decision" %}</summary>
   {% if awaiting_return %}<p>{% translate "A referral is already awaiting external return" %}</p>{% else %}

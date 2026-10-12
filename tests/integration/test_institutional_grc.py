@@ -566,6 +566,36 @@ def test_treatment_page_offers_no_send_form_while_the_same_treatment_awaits_its_
     assert "A referral is already awaiting external return" not in page
 
 
+def test_closed_risk_offers_no_external_decision_and_refuses_it(grc_case, client):
+    owner, _, _, _, risk = grc_case
+    risk.external_decision_required = True
+    risk.save()
+    treatment = reverse("management:risk-treatment", args=[risk.pk])
+    client.force_login(owner)
+    assert 'id="treatment-send"' in client.get(treatment).text
+
+    type(risk).objects.filter(pk=risk.pk).update(status="CLOSED")
+    page = client.get(treatment).text
+    assert "Send for external decision" not in page and "Send it for decision" not in page
+    with pytest.raises(ValidationError, match="closed risk is not sent"):
+        risks.send_treatment(
+            risk, owner, authority="Committee", reference="P-1", expected_on=timezone.localdate()
+        )
+    sent = client.post(
+        treatment,
+        {
+            "action": "send",
+            "authority": "Committee",
+            "reference": "P-1",
+            "sent_on": timezone.localdate(),
+            "expected_on": timezone.localdate(),
+        },
+        follow=True,
+    )
+    assert "A closed risk is not sent for external decision." in sent.text
+    assert not risk.referrals.exists()
+
+
 def test_referral_reads_by_instance_and_protocol_and_is_found_in_the_trail(grc_case, client, user_factory):
     from core.models import AuditEvent
 
@@ -689,6 +719,31 @@ def test_risk_history_includes_its_mitigation_and_its_completion(grc_case, clien
     history = re.search(r'href="([^"]*/audit/\?[^"]*object=[^"]*)"', page)[1]
     assert f"object={task.pk}" in history and f"object={task.risk_treatment_action.pk}" in history
     assert "Status: In progress → Completed" in client.get(history).text
+
+
+def test_risk_history_names_its_mitigation_in_the_readers_language(grc_case, client, user_factory):
+    owner, *_, risk = grc_case
+    grant_work_management(owner)
+    task = risks.add_treatment_task(
+        risk,
+        owner,
+        title="Encrypt the backup copies",
+        description="Protect the offline copies",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    assert str(task.risk_treatment_action) == task.display_title
+    reader = user_factory(role=Role.AUDITOR)
+    UserIdentity.objects.filter(user=reader).update(preferred_language="pt-br")
+    client.force_login(reader)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text.replace("&amp;", "&")
+    history = re.search(r'href="([^"]*/audit/\?[^"]*object=[^"]*)"', page)[1]
+
+    trail = client.get(history).text
+    assert "object (" not in trail
+    # The task is named as its own screen names it, not by the title stored in the installer's language.
+    assert f"Mitigação do risco {risk.code}: Encrypt the backup copies" in trail
+    assert f"Risk mitigation {risk.code}" not in trail
 
 
 def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case, client):

@@ -49,6 +49,7 @@ ACTION_LABELS = {
     "WORKFLOW_BPM_REFERRED": pgettext_lazy("audit action", "Delivery routed"),
     "WORKFLOW_BPM_REFERRAL_FULFILLED": pgettext_lazy("audit action", "Referral fulfilled"),
     "WORKFLOW_BPM_REFERRAL_DECLINED": pgettext_lazy("audit action", "Referral declined"),
+    "WORKFLOW_BPM_REFERRAL_WAIVED": pgettext_lazy("audit action", "Delivery waived"),
     "WORKFLOW_BPM_ELEMENT_LINKED": pgettext_lazy("audit action", "Element linked"),
     "WORKFLOW_BPM_ELEMENT_UNLINKED": pgettext_lazy("audit action", "Element link removed"),
     "WORKFLOW_BPM_ADOPT": pgettext_lazy("audit action", "Adoption accepted"),
@@ -349,7 +350,10 @@ def _record_label(record) -> str:
     from core.forms import picker_label
 
     # The trail is evidence: people keep their login, the stable identifier.
-    return picker_label(record) if isinstance(record, get_user_model()) else str(record)
+    if isinstance(record, get_user_model()):
+        return picker_label(record)
+    # A task's stored title is in the language of whoever generated it; the trail reads in the reader's.
+    return str(record.display_title) if record._meta.label_lower == "work.task" else str(record)
 
 
 def _field_display(field, value) -> str:

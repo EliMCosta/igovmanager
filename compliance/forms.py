@@ -1133,7 +1133,7 @@ class ExternalFindingForm(ComplianceStyledForm):
         )
         self.fields["response_due_date"].label = gettext("Reply deadline")
         self.fields["response_due_date"].initial = report.response_due_date
-        self.fields["remediation_due_date"].label = gettext("Initial period of action")
+        self.fields["remediation_due_date"].label = gettext("Finding deadline")
         from compliance.services.findings import finding_control_choices
 
         self.fields["related_controls"].queryset = finding_control_choices(self.instance)

@@ -154,7 +154,12 @@ def risk_treatment(request, pk):
     recorders = (
         risks.who_records_return(risk, pending.recorded_by_id) if pending and can_read_documents else ""
     )
-    issues = risks.treatment_issues(risk, show_reference=can_read_documents, recorders=recorders)
+    # A closed risk is not sent for decision: the gate no longer asks for it.
+    issues = (
+        []
+        if risk.status == "CLOSED"
+        else risks.treatment_issues(risk, show_reference=can_read_documents, recorders=recorders)
+    )
     if not can_read_documents and issues:
         # Executors and readers can neither send nor record the decision: say what the work waits for.
         issues = [risks.awaiting_decision(risk)]

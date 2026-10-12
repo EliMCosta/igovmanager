@@ -75,6 +75,36 @@ def test_summary_uses_all_gate_relationships(planning_case, relation):
     assert not coverage(risk, manager)["rows"][0]["edit_url"]
 
 
+def test_monitoring_update_and_its_period_are_named_in_the_trail(planning_case, client, user_factory):
+    manager, approver, _, _, need, revision, action = planning_case
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    update = m.PlanningRiskUpdate.objects.create(
+        risk=action.plan_risks.get(),
+        linked_risk=create_risk(need.unit, manager),
+        updated_by=manager,
+        period=period,
+        status="OPEN",
+        probability=2,
+        impact=2,
+        narrative="Reported the risk during monitoring.",
+    )
+    reader = user_factory(role=Role.AUDITOR)
+    UserIdentity.objects.filter(user=reader).update(preferred_language="pt-br")
+    client.force_login(reader)
+    span = f"{period.period_start:%d/%m/%Y}–{period.period_end:%d/%m/%Y}"
+    with override("pt-br"):
+        assert str(period) == f"{revision} · {span}"
+        assert str(update) == f"{update.risk} · {span}"
+
+    audit = reverse("management:audit-list")
+    created = client.get(audit, {"object": str(update.pk), "type": "governance.planningriskupdate"})
+    assert f"{update.risk.code}" in created.text and "object (" not in created.text
+    event = created.context["page"][0]
+    detail = client.get(reverse("management:audit-detail", args=[event.pk])).text
+    assert span in detail and "object (" not in detail
+
+
 def risk_only_reader(user_factory, unit):
     role = AccessRole.objects.create(code="RISK_ONLY_GUIDANCE", name="Risk only")
     role.capabilities.add(

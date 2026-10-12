@@ -288,6 +288,21 @@ def test_external_finding_without_owner_is_not_announced_as_assigned(client, aud
     assert _messages(response) == ["External finding recorded without a person responsible: assign one next."]
 
 
+def test_the_finding_deadline_has_one_name_in_the_form_and_the_report(client, audit):
+    from django.template.loader import render_to_string
+    from django.utils.translation import override
+
+    report = audit["finding"].external_report
+    client.force_login(audit["second_line"])
+    form = client.get(reverse("compliance:external-finding-create", args=[report.pk])).context["form"]
+    assert form["remediation_due_date"].label == "Finding deadline"
+    with override("pt-br"):
+        pdf = render_to_string("exports/compliance_report_pdf.html", {"snapshot": {}})
+    # Like the CSV and the finding page: the deadline is the finding's, and its actions are "Ações".
+    assert "<th>Prazo do achado</th>" in pdf and "<th>Ações</th>" in pdf
+    assert "providências" not in pdf and "Remediação" not in pdf
+
+
 def test_finding_risk_picker_leaves_closed_risks_out_and_marks_linked_ones(audit, unit):
     from compliance.forms import RiskLinkForm
 

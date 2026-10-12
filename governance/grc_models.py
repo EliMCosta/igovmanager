@@ -179,6 +179,10 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Risk treatment action")
         verbose_name_plural = gettext_lazy("Risk treatment actions")
 
+    def __str__(self) -> str:
+        # The task's title already reads "Risk mitigation <risk code>: <action>", in the reader's language.
+        return str(self.task.display_title)
+
 
 class GRCReportProfile(TimeStampedUUIDModel):
     program = models.ForeignKey(

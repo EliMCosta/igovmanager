@@ -1080,7 +1080,9 @@ def risk_next_action(
                 "step": 2,
                 "pending": [
                     Issue(
-                        gettext("Edit the risk"), url=reverse("management:risk-edit", kwargs={"pk": risk.pk})
+                        gettext("Edit the risk"),
+                        url=reverse("management:risk-edit", kwargs={"pk": risk.pk})
+                        + "#id_residual_probability",
                     )
                 ]
                 if can_act

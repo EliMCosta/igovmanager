@@ -517,9 +517,6 @@ msgstr "Texto original do achado"
 msgid "Audit recommendation"
 msgstr "Recomendação da auditoria"
 
-msgid "Initial period of action"
-msgstr "Prazo inicial das providências"
-
 msgid "Justification of the extension"
 msgstr "Justificativa da prorrogação"
 
@@ -22728,12 +22725,6 @@ msgstr "Registro de riscos"
 
 msgid "Response deadline"
 msgstr "Prazo de resposta"
-
-msgid "Remediation deadline"
-msgstr "Prazo das providências"
-
-msgid "Remediation"
-msgstr "Remediação"
 
 msgid "Evidence manifest"
 msgstr "Manifesto de evidências"
@@ -50394,6 +50385,9 @@ msgstr "Criar política"
 
 msgid "A closed risk does not accept new mitigation actions."
 msgstr "Um risco encerrado não aceita novas ações de mitigação."
+
+msgid "A closed risk is not sent for external decision."
+msgstr "Um risco encerrado não é enviado para decisão externa."
 
 msgid "This mitigation action is already finished."
 msgstr "Esta ação de mitigação já foi finalizada."

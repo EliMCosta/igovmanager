@@ -17,6 +17,7 @@ from django.utils.text import Truncator, slugify
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
+from core.localization import format_date
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
     GovernanceSettings,
@@ -3863,6 +3864,13 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
             )
         ]
 
+    def __str__(self) -> str:
+        return f"{self.plan_revision} · {self.span}"
+
+    @property
+    def span(self) -> str:
+        return f"{format_date(self.period_start)}–{format_date(self.period_end)}"
+
     @property
     def is_final(self) -> bool:
         """The period that closes the plan validity: its report is the plan's results report."""
@@ -4411,6 +4419,9 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(fields=["period", "risk"], name="uniq_planning_period_risk_update")
         ]
+
+    def __str__(self) -> str:
+        return f"{self.risk} · {self.period.span}"
 
     def clean(self) -> None:
         if self.risk_id and self.risk.plan_revision_id != self.period.plan_revision_id:

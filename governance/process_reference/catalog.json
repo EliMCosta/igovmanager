@@ -15026,7 +15026,7 @@
       "rules": [
         "Treatment, institutional referral and response preserve source evidence and authorized scope.",
         "An external authority decision is recorded in GovTIC; the platform does not make that external decision.",
-        "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. Reminders skip replaced referrals and closed risks.",
+        "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. A closed risk is not sent for external decision. Reminders skip replaced referrals and closed risks.",
         "A risk report preview suggests departmental risks linked to external audit findings; an organizational risk manager includes the selected ones in the program."
       ],
       "measures": [

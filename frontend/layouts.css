@@ -2846,7 +2846,8 @@ form:has(.form-fields-grid), .form-fields-block { container: form-layout / inlin
 .form-sections-layout-main { min-width: 0; }
 .form-fields-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gov-space-5) var(--gov-space-6); align-items: start; }
 .form-field { min-width: 0; grid-column: 1 / -1; }
-.form-field > :is(input, select, textarea) { max-width: 100%; scroll-margin-bottom: 7rem; }
+/* A field opened at its #id (a next-action link) keeps its label, which sits above it, clear of the topbar. */
+.form-field > :is(input, select, textarea) { max-width: 100%; scroll-margin-top: 3rem; scroll-margin-bottom: 7rem; }
 .form-size-compact > :is(.ui-input, .ui-select) { max-width: min(100%, 14rem); }
 .form-field .ui-label { font-size: var(--gov-text-sm); color: var(--gov-ink-soft); }
 .form-field .ui-hint { max-width: 70ch; }

@@ -391,6 +391,8 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
     from governance.services.risks import _ensure_risk_manager
 
     _ensure_risk_manager(actor, risk)
+    if risk.status == "CLOSED":
+        raise ValidationError(gettext("A closed risk is not sent for external decision."))
     sent_on = sent_on or timezone.localdate()
     if (
         not authority.strip()

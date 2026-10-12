@@ -856,6 +856,40 @@ def test_second_line_returns_an_acceptance_above_appetite_with_a_reason(client, 
 
 
 @pytest.mark.django_db
+def test_a_returned_acceptance_is_listed_as_action_required_until_it_is_read(client, unit, user_factory):
+    from django.utils import timezone
+
+    from core.models import Notification, NotificationSeverity
+    from core.review import notify
+    from governance.services.risks import return_risk_acceptance
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    return_risk_acceptance(
+        risk, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), reason="Treat it instead."
+    )
+    returned = Notification.objects.get(recipient=owner, dedup_key__startswith="risk-acceptance-returned:")
+    # A warning without a record to act on is only a warning.
+    plain = notify(owner, key="plain", title="Plain", message="m", link="", severity="WARNING")
+    client.force_login(owner)
+
+    def listed(severity):
+        return {
+            item.pk
+            for item in client.get(reverse("management:notification-list"), {"severity": severity}).context[
+                "page"
+            ]
+        }
+
+    assert returned.severity == NotificationSeverity.WARNING
+    assert returned.pk in listed("ACTION") and plain.pk not in listed("ACTION")
+    assert {returned.pk, plain.pk} <= listed("WARNING")
+    # Once the owner has answered or read it, the request is gone.
+    Notification.objects.filter(pk=returned.pk).update(read_at=timezone.now())
+    assert returned.pk not in listed("ACTION")
+
+
+@pytest.mark.django_db
 def test_a_returned_acceptance_is_neither_approved_nor_returned_again_until_the_owner_answers(
     unit, user_factory
 ):

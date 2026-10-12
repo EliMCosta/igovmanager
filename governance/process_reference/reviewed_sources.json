@@ -301,18 +301,18 @@
   "risk-assessment": {
     "governance/jobs.py#risk_reviews": "044d38ed85fc004155f43c09285f95d3c4d66dadda6df6ad9c053fb0f773034b",
     "governance/management_views/risks.py#risk_policy_edit": "c85278bb6c9b36079c812383b6540bbe858f5a4e7e19e952b4476052bef0056b",
-    "governance/services/risks.py": "24b890309ea25a4ea2958922d155609ddf36f131247c5c54d84369343bfdd01a",
+    "governance/services/risks.py": "8c47b97edefed55897f84789e24b060149bfe41b84fed5cae86fdd5bac5fbca8",
     "governance/services/risks.py#approve_risk_policy": "6803ca0012d88ef231b1fa0b8d46da3e0dd01107cbe49dff9c8a4ca14096ad35",
     "governance/services/risks.py#assess_risk": "308c768c98e246f0eb97e22cc78f1e806919ed84fde641d22f353600fb0e9ab8",
     "governance/services/risks.py#record_risk_snapshot": "35a812cf823fcbb199293c783c112987e5ac9999274d958e3e4b09c6bc8565d7"
   },
   "risk-treatment": {
-    "governance/services/institutional_risks.py": "89dda6dffa76b655ec46dfe610687daa9f8b8ed1dbf8de0b6e914f2ed8a6f59c",
+    "governance/services/institutional_risks.py": "75732a63cbee0f71e5a6eb1e3992a8d821c83863602fd95d56504b82c6152163",
     "governance/services/institutional_risks.py#add_treatment_task": "75a5941c4288b48b27392c681d837cbaa872d050c16e2e4d8f9e7e81ab6b91c1",
     "governance/services/institutional_risks.py#institutionalize": "8aa783f823add74e0276ce6b1c0de11bd69a805219ec27874b84f0429ea2fcb1",
     "governance/services/institutional_risks.py#return_treatment": "fa1410b950522626f20340b16eeebec39b21052a8ad71b6e4286e6b087e9f017",
     "governance/services/institutional_risks.py#schedule_referral_followups": "a9b661e423ef2e8bea381d5450e1dddeac4337dd4ba2f7e5f42800d29672a986",
-    "governance/services/institutional_risks.py#send_treatment": "7ba64a9672d2c1c65073817a1239aac50da418724a803fc73ea892fd50dfae41"
+    "governance/services/institutional_risks.py#send_treatment": "22f778aaeb738195a6b80694abbd82574bfcb805e8a7191074c802d1f0bd768d"
   },
   "routine-lifecycle": {
     "work/jobs.py#recurring_work": "2275120c4ee323c72aabdeaeaf9823a54b41814abe9543c5011f26cdec98d91a",

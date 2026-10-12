@@ -232,7 +232,14 @@ def notification_list(request: HttpRequest) -> HttpResponse:
         notifications = notifications.filter(read_at__isnull=True)
     elif read_state == "read":
         notifications = notifications.filter(read_at__isnull=False)
-    if severity:
+    if severity == NotificationSeverity.ACTION:
+        # A return keeps its warning tone but asks its recipient to fix and resubmit: while unread,
+        # a warning that carries the record to act on (about) is still a request.
+        notifications = notifications.filter(
+            Q(severity=severity)
+            | (Q(severity=NotificationSeverity.WARNING, read_at__isnull=True) & ~Q(about=""))
+        )
+    elif severity:
         notifications = notifications.filter(severity=severity)
     if category:
         notifications = notifications.filter(category=category)
