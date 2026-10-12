@@ -1,3 +1,6 @@
+from django.utils.functional import Promise
+
+
 class Issue(str):
     """A validation message that knows where the user can fix it.
 
@@ -13,6 +16,8 @@ class Issue(str):
 
     def __new__(cls, message, *, section=None, anchor=None, url=None):
         self = super().__new__(cls, str(message))
+        # The lazy text it was made from, so a stored copy can be read in another language later.
+        self.lazy = message if isinstance(message, Promise) else None
         self.section = section
         self.anchor = anchor
         self.url = url

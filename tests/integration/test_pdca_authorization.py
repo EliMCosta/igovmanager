@@ -1005,3 +1005,28 @@ def test_improvement_refuses_a_task_assigned_to_someone_else(planning_case, unit
     offered = set(form.fields["task"].queryset)
     assert others in offered
     assert unrelated not in offered
+
+
+def test_authorization_history_names_the_applicant_and_the_recorder(planning_case, client):
+    manager, approver, _, _, _, revision, action = planning_case
+    for user, first in ((manager, "Marta"), (approver, "Aurora")):
+        user.first_name, user.last_name = first, "Planner"
+        user.save()
+    item = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Execute the defined commitment",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=item,
+        approve=True,
+        reference="URG-1",
+        evidence_url="https://minutes.example.invalid/urgency-1",
+    )
+    client.force_login(approver)
+    page = client.get(reverse("management:planning-pdca", args=[revision.pk])).content.decode()
+    assert "· applicant: Marta Planner" in page and "· register: Aurora Planner" in page
+    assert f"applicant: {manager.username}" not in page and f"register: {approver.username}" not in page

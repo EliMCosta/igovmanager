@@ -755,7 +755,7 @@ def add_project_member(*, actor, project: Project, user, unit, allocation_percen
         project,
         actor,
         "MEMBER_ADDED",
-        format_lazy(gettext_lazy("{value0} was included in the team."), value0=user.get_username()),
+        format_lazy(gettext_lazy("{value0} was included in the team."), value0=person_label(user)),
         metadata={"user_id": user.pk, "unit_id": str(getattr(unit, "pk", "") or "")},
     )
     return member
@@ -773,7 +773,7 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
         raise PermissionDenied(gettext("You cannot manage the team of this project."))
     require_open_project(member.project)
     project = member.project
-    username = member.user.get_username()
+    name = person_label(member.user)
     user_id = member.user_id
     member.delete()
     if not project.memberships.filter(user_id=user_id).exists():
@@ -783,7 +783,7 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
         project,
         actor,
         "MEMBER_REMOVED",
-        format_lazy(gettext_lazy("{value0} has been removed from the team."), value0=username),
+        format_lazy(gettext_lazy("{value0} has been removed from the team."), value0=name),
     )
 
 
@@ -1687,7 +1687,7 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
         can_read=lambda user: can_view_task(user, task),
         key=f"work:task:{task.pk}:comment:{comment.pk}",
         link=_task_link(task),
-        message=f"{actor.get_username()}: {comment.body[:300]}",
+        message=f"{person_label(actor)}: {comment.body[:300]}",
         mention_title=gettext_lazy("You were mentioned in a task"),
         follower_title=gettext_lazy("New comment on a task you follow"),
     )

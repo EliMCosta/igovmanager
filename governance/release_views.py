@@ -721,7 +721,7 @@ def _stage_next_action(user, release):
         "action": gettext("Run stage %(stage)s") % {"stage": stage.title},
         "responsible": person_label(release.owner),
         "can_act": has_action_capability(user, services.EXECUTE_CAP, "execute", unit_id=unit_id),
-        "pending": pending + ([stored_text(stage.blocker)] if stage.blocker else []),
+        "pending": pending + ([stage.display_blocker] if stage.blocker else []),
     }
 
 
@@ -1104,7 +1104,7 @@ def record_detail(request, kind="releases", pk=None):
         if field.name == "unit" and value:
             value = str(value)  # whoever reads the record may read the name of the unit that owns it
         elif field.name == "blocker":
-            value = stored_text(value)
+            value = obj.display_blocker
         elif kind == "targets" and field.name == "audience":
             value = obj.audience_label
         elif field.is_relation and value:

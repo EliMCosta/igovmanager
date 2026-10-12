@@ -14,7 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.audit import json_value
 from core.issues import Issue
-from core.localization import format_date
+from core.localization import freeze_text, localized_date, localized_time, percent_lazy, thaw_text
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability, scope_queryset
 from core.review import notify, record_transition
@@ -414,6 +414,22 @@ def event(release, actor, action, notes="", stage=None):
         )
 
 
+def refusal_recipe(exc):
+    """What a refusal says as a recipe (core.localization.freeze_text), read later in the reader's language.
+
+    Messages made lazy keep their values; a plain one is looked up by its text (the msgid, in the source language).
+    """
+    errors = exc.error_list if isinstance(exc, ValidationError) else [ValidationError(str(exc))]
+    parts = []
+    for error in errors:
+        message = error.message % error.params if error.params else error.message
+        lazy = getattr(message, "lazy", None) or message
+        parts.append(freeze_text(lazy) if not isinstance(lazy, str) else {"fn": "gettext", "args": [lazy]})
+    if len(parts) == 1:
+        return parts[0]
+    return {"fn": "format", "args": ["; ".join(["{}"] * len(parts)), *parts], "kwargs": {}}
+
+
 def stage_versions(stage):
     return list(
         ItemVersion.objects.filter(releaseitem__stageitem__stage=stage).select_related(*TARGET_FIELDS)
@@ -558,13 +574,20 @@ def _unapproved_version_issue(version, viewer):
     from core.people import people
 
     names = [person_label(user) for user in people(notified_approvers(version))]
-    ask = gettext("Ask: %(names)s.") % {"names": ", ".join(names)} if names else ""
+    ask = (
+        percent_lazy(gettext_lazy("Ask: %(names)s."), names=", ".join(names))
+        if names
+        else gettext_lazy("No one can approve it yet.")
+    )
     url = None
     if viewer and visible_versions(viewer).filter(pk=version.pk).exists():
         url = reverse("management:release-record", args=["versions", version.pk])
     return Issue(
-        gettext("Version %(version)s is awaiting approval, so the stage cannot proceed. %(ask)s")
-        % {"version": str(version), "ask": ask or gettext("No one can approve it yet.")},
+        percent_lazy(
+            gettext_lazy("Version %(version)s is awaiting approval, so the stage cannot proceed. %(ask)s"),
+            version=str(version),
+            ask=ask,
+        ),
         url=url,
     )
 
@@ -587,15 +610,14 @@ def version_readiness(versions, *, on_date, actor=None, viewer=None):
     return errors
 
 
-def window(start, end):
-    """A window's ends for a message: date and time, the end's time alone when it ends the same day."""
-    from django.utils.formats import date_format
-
+def window_texts(start, end):
+    """A window's ends for a message, lazy: date and time, the end's time alone when it ends the same day."""
     same_day = timezone.localdate(start) == timezone.localdate(end)
-    return {
-        "start": format_date(start),
-        "end": date_format(timezone.localtime(end), "TIME_FORMAT") if same_day else format_date(end),
-    }
+    return {"start": localized_date(start), "end": localized_time(end) if same_day else localized_date(end)}
+
+
+def window(start, end):
+    return {key: str(value) for key, value in window_texts(start, end).items()}
 
 
 def readiness(stage, *, execution=False, actor=None, viewer=None):
@@ -684,10 +706,13 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
                 url = reverse("management:release-record", args=["stages", other.pk])
             errors.append(
                 Issue(
-                    gettext(
-                        "There is operational conflict with another release stage: %(item)s, window %(start)s – %(end)s."
-                    )
-                    % {"item": str(other), **window(other.planned_start, other.planned_end)},
+                    percent_lazy(
+                        gettext_lazy(
+                            "There is operational conflict with another release stage: %(item)s, window %(start)s – %(end)s."
+                        ),
+                        item=str(other),
+                        **window_texts(other.planned_start, other.planned_end),
+                    ),
                     url=url,
                 )
             )
@@ -706,10 +731,13 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
                 url = reverse("management:change-detail", args=[change.pk])
             errors.append(
                 Issue(
-                    gettext(
-                        "There is operational conflict with a change: %(item)s, window %(start)s – %(end)s."
-                    )
-                    % {"item": str(change), **window(change.planned_start, change.planned_end)},
+                    percent_lazy(
+                        gettext_lazy(
+                            "There is operational conflict with a change: %(item)s, window %(start)s – %(end)s."
+                        ),
+                        item=str(change),
+                        **window_texts(change.planned_start, change.planned_end),
+                    ),
                     url=url,
                 )
             )
@@ -731,7 +759,12 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
         if now < stage.planned_start:
             # Not yet: waiting is enough, nothing to replan (XCUT-12).
             errors.append(
-                gettext("The window starts at %(start)s.") % {"start": format_date(stage.planned_start)}
+                Issue(
+                    percent_lazy(
+                        gettext_lazy("The window starts at %(start)s."),
+                        start=localized_date(stage.planned_start),
+                    )
+                )
             )
         elif now >= stage.planned_end:
             errors.append(gettext("Outside the authorized window; replan the step."))
@@ -844,7 +877,7 @@ def replan_release(*, actor, release, notes):
     release.approved_at = None
     release.approved_by = None
     release.save()
-    release.stages.filter(actual_start__isnull=True).update(state="PLANNED", blocker="")
+    release.stages.filter(actual_start__isnull=True).update(state="PLANNED", blocker="", blocker_i18n={})
     event(release, actor, "REPLANNED", notes)
     hand_off_release_approval(release, actor)
     return release
@@ -1190,7 +1223,7 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
             priority=15,
         )
         stage.state = ReleaseStage.State.RUNNING
-    stage.blocker = ""
+    stage.blocker, stage.blocker_i18n = "", {}
     stage.save()
     reopen_release(stage.release)
     event(stage.release, actor, action, notes, stage)
@@ -1275,7 +1308,8 @@ def schedule_releases():
         .select_related("release__approved_by")
     ):
         if stage.planned_end <= now:
-            stage.state, stage.blocker = "BLOCKED", gettext("Window expired; replan the step.")
+            expired = gettext_lazy("Window expired; replan the step.")
+            stage.state, stage.blocker, stage.blocker_i18n = "BLOCKED", str(expired), freeze_text(expired)
             stage.save()
             continue
         try:
@@ -1286,9 +1320,10 @@ def schedule_releases():
                 continue
             blocker = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
             if blocker != stage.blocker:
-                stage.state, stage.blocker = "BLOCKED", blocker
+                recipe = refusal_recipe(exc)
+                stage.state, stage.blocker, stage.blocker_i18n = "BLOCKED", blocker, recipe
                 stage.save()
-                event(stage.release, None, "BLOCKED", blocker, stage)
+                event(stage.release, None, "BLOCKED", thaw_text(recipe, blocker), stage)
     for operation in ReleaseExecution.objects.filter(state="RUNNING", deadline__lte=now):
         with transaction.atomic():
             lock_releases()

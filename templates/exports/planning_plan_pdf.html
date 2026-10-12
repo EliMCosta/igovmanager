@@ -709,7 +709,7 @@
     {% if decision.gate == 'COMMITTEE_APPRAISAL' %}{{ snapshot.assurance.committee.name|default:decision.body.name }}{% else %}{{ snapshot.assurance.approving_authority.name|default:decision.body.name }}{% endif %} · {{ decision.reference }} · {{ decision.decided_on|localized_date }} · {{ decision.get_outcome_display }}</p>
   {% if not public_version %}
   <p>{{ decision.opinion|linebreaksbr }}</p>
-  <p>{% translate "Recorded by" %}: {{ decision.recorded_by }} · {{ decision.evidence_url }} {{ decision.evidence_name }} · {{ decision.evidence_sha256 }}</p>
+  <p>{% translate "Recorded by" %}: {{ decision.recorded_by|person_label }} · {{ decision.evidence_url }} {{ decision.evidence_name }} · {{ decision.evidence_sha256 }}</p>
   {% endif %}
 </section>
 {% endfor %}{% endif %}

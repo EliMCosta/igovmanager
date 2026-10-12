@@ -201,6 +201,26 @@ def format_date(value):
 localized_date = lazy(format_date, str)
 
 
+def format_time(value):
+    """The time of day of an instant (ISO text or aware datetime) in the reader's locale."""
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if timezone.is_aware(value):
+        value = timezone.localtime(value)
+    return date_format(value, "TIME_FORMAT")
+
+
+localized_time = lazy(format_time, str)
+
+
+def _percent(text, **values):
+    return str(text) % values
+
+
+# A msgid written with %(name)s placeholders, filled when read (the format_lazy of "%" messages).
+percent_lazy = lazy(_percent, str)
+
+
 def format_number(value):
     if value in (None, ""):
         return "—"
@@ -378,6 +398,8 @@ _FROZEN = {gettext: "gettext", ngettext: "ngettext", pgettext: "pgettext", npget
 _FROZEN |= {
     _format_lazy: "format",
     format_date: "date",
+    format_time: "time",
+    _percent: "percent",
     format_number: "number",
     format_money: "money",
     _lower: "lower",
@@ -393,7 +415,7 @@ def freeze_text(value):
             return _choice_node(*args, **kwargs)
         if func not in _FROZEN or not isinstance(args, tuple) or not isinstance(kwargs, dict):
             return str(value)
-        if func is format_date:
+        if func in {format_date, format_time}:
             args = [item.isoformat() if isinstance(item, date) else item for item in args]
         return {
             "fn": _FROZEN[func],

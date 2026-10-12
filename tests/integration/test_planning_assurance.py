@@ -356,6 +356,37 @@ def test_scenario_becomes_current_only_after_execution_acceptance(planning_case)
     assert not assurance.delivery_issues(planning_case[4].inventory_item)
 
 
+def test_accepted_handover_names_who_accepted_it(planning_case, client):
+    from django.urls import reverse
+
+    from governance.services import architecture as arch
+
+    manager = planning_case[0]
+    manager.first_name, manager.last_name = "Marta", "Planner"
+    manager.save()
+    _, _, transition, *_ = investment(planning_case)
+    arch.realize(manager, transition, "TI validated the implemented institutional process")
+    action = planning_case[-1]
+    handover = assurance.save_handover(
+        manager,
+        m.PlanningOperationalHandover(),
+        {
+            "action": action,
+            "owner": manager,
+            "support": "Service owner",
+            "knowledge": "Operating procedure",
+            "service_levels": "Agreed turnaround",
+            "monitoring": "Monthly approved measurement",
+            "recovery": "Manual procedure",
+            "acceptance": "Business owner accepted delivery",
+        },
+    )
+    assurance.accept_handover(manager, handover)
+    client.force_login(manager)
+    page = client.get(reverse("management:planning-handover", args=[action.pk])).content.decode()
+    assert " · Marta Planner</p>" in page and f" · {manager.username}</p>" not in page
+
+
 def test_save_handover_creates_owner_task_and_notification_then_accept_closes_it(planning_case):
     from core.models import Notification
     from governance.services import architecture as arch
@@ -483,10 +514,14 @@ def test_external_authorities_need_no_user_accounts(planning_case, client):
 
     from pypdf import PdfReader
 
+    recorder.first_name, recorder.last_name = "Rita", "Recorder"
+    recorder.save()
     pdf = planning._render_plan_pdf(revision, public=False)
     Path("/tmp/govtic-architecture-plan.pdf").write_bytes(pdf)
     text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
     assert "President" in text and "EXTERNAL-APPRAISAL" in text and "EXTERNAL-REVIEW" in text
+    # The deliberation names who recorded it, not their login.
+    assert "Recorded by: Rita Recorder" in text and recorder.username not in text
 
 
 @pytest.mark.django_db

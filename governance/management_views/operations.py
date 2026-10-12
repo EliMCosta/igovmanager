@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
@@ -31,6 +32,7 @@ from compliance.models import (
     SCFCatalogImport,
 )
 from compliance.permissions import can_import_catalog
+from core.forms import person_label
 from core.jobs import job_type_label, visible_jobs
 from core.list_filters import (
     PAGE_SIZE,
@@ -556,7 +558,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
         "original_name",
         "status",
         "summary",
-        "uploaded_by_name",
+        "uploaded_by_id",
         "import_kind",
         "import_type",
         "import_version",
@@ -577,7 +579,6 @@ def import_list(request: HttpRequest) -> HttpResponse:
                 import_kind=Value("contract", output_field=CharField()),
                 import_type=Value(gettext("Contracts"), output_field=CharField()),
                 import_version=Value("", output_field=CharField()),
-                uploaded_by_name=F("uploaded_by__username"),
             )
             .values(*projection_fields)
             .order_by()
@@ -599,7 +600,6 @@ def import_list(request: HttpRequest) -> HttpResponse:
                 import_kind=Value("scf", output_field=CharField()),
                 import_type=Value(gettext("SCF catalog"), output_field=CharField()),
                 import_version=F("detected_version"),
-                uploaded_by_name=F("uploaded_by__username"),
             )
             .values(*projection_fields)
             .order_by()
@@ -611,6 +611,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
     page = Paginator(imports.order_by("-created_at"), PAGE_SIZE).get_page(request.GET.get("page"))
     contract_status_labels = dict(ImportStatus.choices)
     scf_status_labels = dict(CatalogImportStatus.choices)
+    uploaders = get_user_model().objects.in_bulk({item["uploaded_by_id"] for item in page.object_list})
     for item in page.object_list:
         if item["import_kind"] == "contract":
             row_count = item["summary"].get("rows")
@@ -636,7 +637,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
             item["status_label"] = scf_status_labels[item["status"]]
             item["summary"] = " · ".join(summary_parts) or "—"
         item["type"] = item["import_type"]
-        item["uploaded_by"] = item["uploaded_by_name"]
+        item["uploaded_by"] = person_label(uploaders[item["uploaded_by_id"]])
 
     type_choices = [
         (value, label)

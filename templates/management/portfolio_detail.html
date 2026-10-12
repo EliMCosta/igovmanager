@@ -24,7 +24,7 @@
   <dl class="detail-grid">
     <div>
       <dt>{% translate "Owner" %}</dt>
-      <dd>{{ record.owner|default:"—" }}</dd>
+      <dd>{{ record.owner|person_label|default:"—" }}</dd>
     </div>
     <div>
       <dt>{% translate "Criticality" %}</dt>

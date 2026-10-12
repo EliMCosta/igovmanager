@@ -18,7 +18,7 @@
   <h2>{% translate "Approved operational requirements" %}</h2>
   <p class="detail-prose">{{ action.handover_requirements }}</p>
   {% if record.accepted_at %}
-  <p>{% translate "Accepted" %}: {{ record.accepted_at|localized_date }} · {{ record.accepted_by }}</p>
+  <p>{% translate "Accepted" %}: {{ record.accepted_at|localized_date }} · {{ record.accepted_by|person_label }}</p>
   {% endif %}
 </section>
 <form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" %}{% if not record.accepted_at %}

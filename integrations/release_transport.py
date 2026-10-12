@@ -13,6 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import FileResponse, HttpResponseNotAllowed, JsonResponse
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -20,6 +21,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 
 from core.jobs import job_handler
+from core.localization import thaw_text
 from core.outbound import pinned_request, resolve_destination
 from core.security_events import security_event
 from governance.release_models import DeploymentState, DeploymentTarget, ItemVersion
@@ -31,6 +33,7 @@ from governance.services.releases import (
     lock_releases,
     project_catalog,
     readiness,
+    refusal_recipe,
     require,
     stage_versions,
     state_map,
@@ -156,15 +159,16 @@ def dispatch_release(payload):
                         raise ValidationError(errors)
                 validate_rollback(stage, operation.requested_by)
         except (PermissionDenied, ValidationError) as exc:
+            recipe = refusal_recipe(exc)
             operation.state = "CANCELLED"
             operation.error = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
             operation.save()
             stage.state = (
                 operation.bindings["previous_stage_state"] if operation.action != "DEPLOY" else "BLOCKED"
             )
-            stage.blocker = operation.error
+            stage.blocker, stage.blocker_i18n = operation.error, recipe
             stage.save()
-            event(stage.release, None, "BLOCKED", operation.error, stage)
+            event(stage.release, None, "BLOCKED", thaw_text(recipe, operation.error), stage)
             return {"state": operation.state}
         operation.state, operation.dispatched_at = "RUNNING", timezone.now()
         operation.deadline = timezone.now() + timedelta(minutes=operation.executor.timeout_minutes)
@@ -191,8 +195,9 @@ def dispatch_release(payload):
             )
         if response.status_code not in {200, 202}:
             raise ValidationError(
-                gettext("Executor replied HTTP {value0}; confirm the result before proceeding.").format(
-                    value0=f"{response.status_code}"
+                format_lazy(
+                    gettext_lazy("Executor replied HTTP {value0}; confirm the result before proceeding."),
+                    value0=f"{response.status_code}",
                 )
             )
     except (httpx.HTTPError, ValidationError) as exc:
@@ -201,15 +206,16 @@ def dispatch_release(payload):
             operation.refresh_from_db()
             if operation.state == "RUNNING":
                 operation.state = "VERIFYING"
-                operation.error = (
-                    str(exc)
+                failure = (
+                    thaw_text(refusal_recipe(exc), "")
                     if isinstance(exc, ValidationError)
-                    else gettext("Communication failure; execution may have been received.")
+                    else gettext_lazy("Communication failure; execution may have been received.")
                 )
+                operation.error = str(failure)
                 operation.save()
                 operation.stage.state = "VERIFYING"
                 operation.stage.save()
-                event(operation.stage.release, None, "VERIFYING", operation.error, operation.stage)
+                event(operation.stage.release, None, "VERIFYING", failure, operation.stage)
     return {"state": operation.state, "operation_id": str(operation.pk)}
 
 

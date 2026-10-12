@@ -17,7 +17,6 @@ from django.utils.translation import gettext
 from core.form_presentation import field_describedby, field_presentation, form_layout
 from core.forms import person_label as _person_label
 from core.forms import picker_label as _picker_label
-from core.localization import stored_text as _stored_text
 from core.unit_scope import scope_url
 
 register = template.Library()
@@ -59,13 +58,7 @@ def feature_workflows(context):
 @register.filter
 def person_label(user):
     """Return the user's full name (or login when unnamed), or an empty string for None."""
-    return _person_label(user) if user else ""
-
-
-@register.filter
-def stored_text(text):
-    """A text a worker stored in the source language, in the reader's."""
-    return _stored_text(text)
+    return _person_label(user)
 
 
 @register.filter

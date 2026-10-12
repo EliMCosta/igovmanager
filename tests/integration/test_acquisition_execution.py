@@ -730,3 +730,16 @@ def test_adding_an_item_confirms_it_and_explains_the_base_date(client, actor, ca
     response = client.post(url, {"description": "Support hours", "reference_date": "2026-01-10"}, follow=True)
     assert response.status_code == 200
     assert "Item added." in response.content.decode()
+
+
+def test_execution_history_names_its_author(actor, manager, item, instrument, client):
+    formalize(actor, item, instrument)
+    actor.first_name, actor.last_name = "Elena", "Contracts"
+    actor.save()
+    receipt(actor, item)
+    client.force_login(manager)
+    page = client.get(
+        reverse("management:acquisition-item-detail", args=[item.pk]) + "?history=consumptions"
+    ).content.decode()
+    assert 'data-label="Author">Elena Contracts</td>' in page
+    assert f'data-label="Author">{actor.username}</td>' not in page

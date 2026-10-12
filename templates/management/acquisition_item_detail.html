@@ -114,7 +114,7 @@
           </td>
           <td data-label="{% translate 'Reason / evidence' %}">{{ record.reason }}<p>{{ record.evidence }}</p>
           </td>
-          <td data-label="{% translate 'Author' %}">{{ record.created_by }}</td>
+          <td data-label="{% translate 'Author' %}">{{ record.created_by|person_label }}</td>
           <td data-label="{% translate 'Actions' %}">
             {% if history == 'consumptions' and not record.reversal_of_id and not record.reversal %}{% if can_accept and not record.acceptance and record.created_by_id != request.user.pk %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'acceptances' %}?receipt={{ record.pk }}{% endscope_link %}">{% translate 'Record acceptance' %}</a> {% endif %}{% if can_reverse %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'reversals' %}?original={{ record.pk }}{% endscope_link %}">{% translate 'Reverse' %}</a>{% endif %}{% endif %}
           </td>

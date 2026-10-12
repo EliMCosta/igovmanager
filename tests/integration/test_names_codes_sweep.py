@@ -1,6 +1,8 @@
 """People by name, codes in words and messages that name the action (XCUT-13)."""
 
+import re
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
@@ -89,10 +91,18 @@ def test_publication_names_its_editor_and_publisher(client, unit, user_factory):
     assert "Gina Editorial" in listing and f">{editor.username}<" not in listing
 
 
+def history_rows(html):
+    """The improvement history as (person, action) pairs."""
+    section = html[html.index(f"<h2>{gettext('History')}</h2>") :]
+    items = re.findall(r'<li class="py-2">(.*?)</li>', section[: section.index("</ul>")])
+    return [tuple(item.split(" · ")[1:]) for item in items]
+
+
 @pytest.mark.locale("en")
 def test_improvement_history_and_actions_read_as_words(client, release_setup, unit):
     s = release_setup
-    owner, verifier = s["actor"], s["reviewer"]
+    owner = named(s["actor"], "Diego", "Architect")
+    verifier = named(s["reviewer"], "Bruno", "Governance")
     item = ServiceImprovement.objects.create(
         title="Restore target",
         owner=owner,
@@ -112,8 +122,13 @@ def test_improvement_history_and_actions_read_as_words(client, release_setup, un
     response = client.post(url, {"operation": "verify", "notes": "Works", "effective": "true"}, follow=True)
     assert [str(m) for m in response.context["messages"]] == ["Effectiveness verified."]
     html = response.content.decode()
-    assert "WORKFLOW_" not in html and "Operation recorded" not in html
-    assert "Treatment started" in html and "Action recorded" in html and "Verified" in html
+    assert "WORKFLOW_" not in html and "Operation registered." not in html
+    history = history_rows(html)
+    # The history names who did what, in words (a field label of the same name is not the history).
+    assert ("Diego Architect", "Treatment started") in history
+    assert ("Diego Architect", "Action recorded") in history
+    assert ("Bruno Governance", "Verified") in history
+    assert not [person for person, _action in history if person in {owner.username, verifier.username}]
 
 
 @pytest.mark.locale("en")
@@ -158,7 +173,8 @@ def test_improvement_detail_in_portuguese_has_translated_history_and_dates(clien
     assert "WORKFLOW_" not in html
     labels = [label for label, _value, _url in response.context["fields"]]
     assert "Verificado em" in labels and "Verified at" not in labels
-    assert "Tratamento iniciado" in html and "Ação registrada" in html
+    actions = {action for _person, action in history_rows(html)}
+    assert {"Tratamento iniciado", "Ação registrada", "Verificação"} <= actions
 
 
 @pytest.mark.locale("en")
@@ -244,3 +260,102 @@ def test_service_pages_name_the_owner_not_the_login(client, release_setup, unit)
     ):
         html = client.get(url).content.decode()
         assert "Diego Architect" in html and f"· {owner.username}" not in html, url
+
+
+@pytest.mark.locale("en")
+def test_portfolio_pages_name_the_owner_not_the_login(client, release_setup):
+    s = release_setup
+    owner = named(s["actor"], "Diego", "Architect")
+    client.force_login(owner)
+    listing = client.get(reverse("management:product-list"), {"lifecycle": ""}).content.decode()
+    assert "<td>Diego Architect</td>" in listing and f"<td>{owner.username}</td>" not in listing
+    detail = client.get(reverse("management:product-detail", args=[s["new"].product.pk])).content.decode()
+    assert "<dd>Diego Architect</dd>" in detail and f"<dd>{owner.username}</dd>" not in detail
+
+
+@pytest.mark.locale("en")
+def test_functional_acceptance_says_so(client, release_setup):
+    s = release_setup
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    ReleaseStage.objects.filter(pk=s["stage"].pk).update(activation_required=True)
+    release_services.approve_release(actor=s["actor"], release=s["release"])
+    release_fixtures.callback(
+        release_fixtures.dispatch(release_services.start_execution(actor=s["actor"], stage=s["stage"]))
+    )
+    client.force_login(s["actor"])
+    response = client.post(
+        reverse("management:release-action", args=["stages", s["stage"].pk, "accept-stage"]),
+        {"notes": "Functional validation completed"},
+        follow=True,
+    )
+    assert [str(m) for m in response.context["messages"]] == ["Functional acceptance recorded."]
+
+
+def blocked_by_conflict(s):
+    """A stage the scheduler blocks (in English, as the worker runs) because another release holds its window."""
+    from tests.integration.test_releases_deployment import _conflicting_stage
+
+    release_services.approve_release(actor=s["actor"], release=s["release"])
+    other = _conflicting_stage(s)
+    ReleaseStage.objects.filter(pk=other.pk).update(state="DEPLOYED")
+    # The release's coordination task would stop the stage at the planning gate before the conflict.
+    with translation.override("en"), patch("work.release_services.reconcile_release_tasks"):
+        release_services.schedule_releases()
+    stage = ReleaseStage.objects.get(pk=s["stage"].pk)
+    assert stage.state == "BLOCKED" and "operational conflict with another release stage" in stage.blocker
+    return stage
+
+
+@pytest.mark.locale("pt-br")
+def test_a_conflict_blocker_generated_in_english_reads_in_portuguese(client, release_setup):
+    s = release_setup
+    stage = blocked_by_conflict(s)
+    assert stage.blocker_i18n  # the recipe keeps the conflict's values apart from its words
+    client.force_login(s["actor"])
+    page = client.get(reverse("management:release-workspace", args=["releases"])).content.decode()
+    assert "Existe conflito operacional com outra etapa de implantação: R2 · Conflicting stage" in page
+    assert "operational conflict" not in page
+    assert "janela de" in page
+    record = client.get(reverse("management:release-record", args=["stages", stage.pk]))
+    assert "Existe conflito operacional" in dict(record.context["fields"])[gettext("Pending item")]
+    release = client.get(reverse("management:release-record", args=["releases", stage.release_id]))
+    assert any(
+        "Existe conflito operacional" in str(item) for item in release.context["next_action"]["pending"]
+    )
+    notice = Notification.objects.get(recipient=s["actor"], message__contains="conflito operacional")
+    with translation.override("en"):
+        assert notice.display_message.startswith("There is operational conflict with another release stage")
+
+
+def test_a_blocker_without_a_recipe_still_reads_through_its_stored_text(release_setup):
+    stage = release_setup["stage"]
+    ReleaseStage.objects.filter(pk=stage.pk).update(blocker=SCOPE_CHANGED, blocker_i18n={})
+    stage.refresh_from_db()
+    with translation.override("pt-br"):
+        assert stage.display_blocker.startswith("O escopo do trabalho mudou.")
+
+
+def test_an_executor_refusal_notice_reads_in_each_recipients_language(release_setup):
+    from unittest.mock import patch
+
+    import httpx
+
+    from integrations.release_transport import dispatch_release
+
+    s = release_setup
+    release_services.approve_release(actor=s["actor"], release=s["release"])
+    operation = release_services.start_execution(actor=s["actor"], stage=s["stage"])
+    with (
+        patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
+        patch("httpx.HTTPTransport.handle_request", autospec=True, return_value=httpx.Response(502)),
+        translation.override("en"),
+    ):
+        dispatch_release({"execution_id": str(operation.pk)})
+    operation.refresh_from_db()
+    assert operation.error == "Executor replied HTTP 502; confirm the result before proceeding."
+    notice = Notification.objects.get(recipient=s["actor"], message__contains="HTTP 502")
+    with translation.override("pt-br"):
+        assert (
+            notice.display_message == "Executor respondeu HTTP 502; confirme o resultado antes de prosseguir."
+        )

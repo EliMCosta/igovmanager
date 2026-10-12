@@ -65,15 +65,10 @@ def outcomes(actor):
     }
 
 
-def _person(user):
-    from core.forms import person_label
-
-    return person_label(user) if user else ""
-
-
 def improvement_queue(actor, service=None):
     """Pending improvements of every source; with a service, only that service's improvements."""
     from compliance.permissions import scoped_findings
+    from core.forms import person_label
     from governance.grc_models import RiskTreatmentAction
     from governance.services.planning_access import scoped_planning_cycles
 
@@ -86,7 +81,7 @@ def improvement_queue(actor, service=None):
             {
                 "title": item.title,
                 "origin": _("Service improvement"),
-                "owner": _person(item.owner),
+                "owner": person_label(item.owner),
                 "due": item.due_date,
                 "url": reverse(
                     "management:service-management-detail", kwargs={"kind": "improvements", "pk": item.pk}
@@ -107,7 +102,7 @@ def improvement_queue(actor, service=None):
             {
                 "title": item.description,
                 "origin": _("Planning review"),
-                "owner": _person(item.owner),
+                "owner": person_label(item.owner),
                 "due": item.due_date,
                 "url": reverse("management:planning-pdca", args=[item.review.period.plan_revision_id]),
             }
@@ -118,7 +113,7 @@ def improvement_queue(actor, service=None):
             {
                 "title": str(finding),
                 "origin": _("Compliance finding"),
-                "owner": _person(finding.owner),
+                "owner": person_label(finding.owner),
                 "due": None,
                 "url": reverse("compliance:finding-detail", args=[finding.pk]),
             }
@@ -133,7 +128,7 @@ def improvement_queue(actor, service=None):
             {
                 "title": action.task.title,
                 "origin": _("Risk treatment"),
-                "owner": _person(action.task.assignee),
+                "owner": person_label(action.task.assignee),
                 "due": action.task.due_date,
                 "url": reverse("management:task-detail", args=[action.task_id]),
             }

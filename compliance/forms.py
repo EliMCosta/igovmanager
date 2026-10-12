@@ -46,7 +46,7 @@ from compliance.models import (
 )
 from compliance.permissions import can_execute_program, can_review_program
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
-from core.forms import label_blank_choice, picker_label
+from core.forms import label_blank_choice, person_label, picker_label
 from core.models import CapabilityCode, OrganizationUnit
 from core.people import people
 from core.permissions import authorized_queryset
@@ -572,7 +572,7 @@ class CampaignForm(ComplianceStyledForm):
                         "code": item.control.code,
                         "title": item.control.title,
                         "domain": item.control.domain.name,
-                        "owner": str(item.owner) if item.owner_id else gettext("Not allocated"),
+                        "owner": person_label(item.owner) if item.owner_id else gettext("Not allocated"),
                     }
                     for item in selected_items
                 ],

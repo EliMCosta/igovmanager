@@ -923,3 +923,20 @@ def test_export_limit_sends_the_user_back_with_a_translated_wait(client, user_fa
         HTTP_REFERER="https://attacker.example/",
     )
     assert outside["Location"].startswith(reverse("management:export-list"))
+
+
+@pytest.mark.django_db
+def test_operation_import_list_names_who_sent_the_file(client, user_factory):
+    sender = user_factory(role=Role.CONTRACT_MANAGER)
+    sender.first_name, sender.last_name = "Elena", "Contracts"
+    sender.save()
+    ImportBatch.objects.create(
+        original_name="contracts.csv",
+        source_hash="3" * 64,
+        source_content=b"contract upload",
+        uploaded_by=sender,
+        summary={"rows": 1},
+    )
+    client.force_login(sender)
+    html = client.get(reverse("management:import-list")).content.decode()
+    assert "<td>Elena Contracts</td>" in html and f"<td>{sender.username}</td>" not in html

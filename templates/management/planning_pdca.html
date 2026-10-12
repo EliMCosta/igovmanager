@@ -56,7 +56,7 @@
 {% for auth in authorizations %}
 <article class="version-row">
   <strong>{{ auth.action.code }} · {{ auth.get_decision_display }}{% if revision.state == 'DISCARDED' %} — {% translate "no longer in effect: revision discarded" %}{% endif %}</strong>
-  <p>{{ auth.justification }}<br>{% translate "Scope:" %} {{ auth.scope }}<br>{% translate "Regularize up to" %} {{ auth.regularize_by|date:"SHORT_DATE_FORMAT" }} {% translate "· applicant:" %} {{ auth.requested_by }}{% if auth.recorded_by %} {% translate "· register:" %} {{ auth.recorded_by }}{% endif %}
+  <p>{{ auth.justification }}<br>{% translate "Scope:" %} {{ auth.scope }}<br>{% translate "Regularize up to" %} {{ auth.regularize_by|date:"SHORT_DATE_FORMAT" }} {% translate "· applicant:" %} {{ auth.requested_by|person_label }}{% if auth.recorded_by %} {% translate "· register:" %} {{ auth.recorded_by|person_label }}{% endif %}
   </p>
   {% if auth.decision == 'PENDING' %}{% if revision.state != 'DISCARDED' %}{% module_link "management:planning-authorization-decide" %}<a href="{% scope_link %}{% url 'management:planning-authorization-decide' revision.pk auth.pk %}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% else %}
   <p>{{ auth.decided_on|date:"SHORT_DATE_FORMAT" }} · {{ auth.opinion }}</p>

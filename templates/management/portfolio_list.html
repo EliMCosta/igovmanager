@@ -33,7 +33,7 @@
           {% module_link detail_route %}<a href="{% scope_link %}{% url detail_route record.pk %}{% endscope_link %}">{{ record.name }}</a>{% endmodule_link %}
         </td>
         <td>{{ record.unit }}</td>
-        <td>{{ record.owner|default:"—" }}</td>
+        <td>{{ record.owner|person_label|default:"—" }}</td>
         <td>{{ record.get_criticality_display }}</td>
         <td>{{ record.get_lifecycle_display }}</td>
       </tr>

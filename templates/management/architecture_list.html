@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -32,7 +32,7 @@
           <a href="{% scope_link %}{% url 'management:architecture-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
           <p>{{ item.get_kind_display }}</p>
         </td>
-        <td>{{ item.unit }} · {{ item.owner }}</td>
+        <td>{{ item.unit }} · {{ item.owner|person_label }}</td>
         <td>{{ item.get_state_display|default:'—' }}{% if item.realized_at %} · {% translate "Realized" %}{% endif %}
         </td>
         <td>{{ item.next_review|date:"SHORT_DATE_FORMAT"|default:'—' }}</td>

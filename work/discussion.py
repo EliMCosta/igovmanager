@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
+from core.forms import person_label
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability
 
@@ -97,7 +98,7 @@ def add_record_comment(*, actor, kind: str, record, body: str) -> RecordComment:
         # The key's prefix files the notification under the record's own category (contracts, compliance...).
         key=f"{kind}:{record.pk}:comment:{comment.pk}",
         link=link(kind, record),
-        message=f"{record} · {actor.get_username()}: {comment.body[:300]}",
+        message=f"{record} · {person_label(actor)}: {comment.body[:300]}",
         mention_title=gettext_lazy("You were mentioned in a discussion"),
         follower_title=gettext_lazy("New comment on a record you follow"),
     )

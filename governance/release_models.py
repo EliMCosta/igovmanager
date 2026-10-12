@@ -575,6 +575,8 @@ class ReleaseStage(ValidatedRecord):
     accepted_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Accepted at"))
     acceptance_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Acceptance notes"))
     blocker = models.TextField(blank=True, verbose_name=gettext_lazy("Blocker"))
+    # Recipe of the blocker (core.localization.freeze_text): read in the reader's language; blocker is its English text.
+    blocker_i18n = models.JSONField(default=dict, blank=True, editable=False)
     items = models.ManyToManyField(
         ReleaseItem, through="StageItem", related_name="stages", verbose_name=gettext_lazy("Items")
     )
@@ -626,6 +628,13 @@ class ReleaseStage(ValidatedRecord):
 
     def __str__(self):
         return f"{self.release.code} · {self.title}"
+
+    @property
+    def display_blocker(self):
+        """Why the stage waits, in the reader's language (older rows only have the stored source text)."""
+        from core.localization import render_text, stored_text
+
+        return render_text(self.blocker_i18n, stored_text(self.blocker))
 
 
 class StageItem(ValidatedRecord):

@@ -378,9 +378,7 @@ def performance_rows(report):
             else gettext_lazy("Not enough history"),
             "owner": gettext_lazy("Not enough history")
             if historical_missing
-            else person_label(finding.owner)
-            if finding.owner
-            else "—",
+            else person_label(finding.owner) or "—",
             "status": gettext_lazy("Historical finding"),
             "due_date": localized_date(finding.remediation_due_date)
             if not historical_missing
