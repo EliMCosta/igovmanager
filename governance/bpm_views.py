@@ -14,9 +14,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_http_methods
 
 from core.forms import person_label, picker_label
+from core.issues import Issue
 from core.models import AuditEvent
 from core.permissions import has_action_capability
 from governance import models as m
@@ -24,6 +26,7 @@ from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRev
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
 from governance.services import bpm
+from governance.templatetags.semantic_versions import semver_order
 
 
 def can_cycle_action(actor, cycle, action):
@@ -40,31 +43,6 @@ def query_uuid(request, name):
         return UUID(request.GET.get(name, ""))
     except ValueError as exc:
         raise Http404 from exc
-
-
-def target_url(row):
-    target = row.target
-    if not target:
-        return ""
-    routes = {
-        "improvement": ("service-management-detail", ["improvements", target.pk]),
-        "practice": ("service-management-detail", ["practices", target.pk]),
-        "task": ("task-detail", [target.pk]),
-        "project": ("project-detail", [target.pk]),
-        "program": ("ppm-detail", ["program", target.pk]),
-        "demand": ("planning-value-detail", ["needs", target.pk]),
-        "change": ("change-detail", [target.pk]),
-        "stage": ("release-record", ["stages", target.pk]),
-        "transition": ("architecture-detail", ["transitions", target.pk]),
-        "handover": ("planning-handover", [target.action_id])
-        if row.kind == "handover"
-        else ("planning-list", []),
-        "risk": ("risk-detail", [target.pk]),
-        "continuity": ("continuity-detail", [target.pk]),
-        "contract": ("contract-detail", [target.pk]),
-    }
-    route = routes.get(row.kind)
-    return reverse("management:" + route[0], args=route[1]) if route else ""
 
 
 def decision_form(data=None, *, cycle=None, revision=None, operation=None):
@@ -360,47 +338,120 @@ def cycle_decision_form(actor, cycle, operation, data=None):
     return form
 
 
-def cycle_guidance(cycle, revisions):
-    stages = [
-        ("ANALYZE", _("Analyze current process")),
-        ("DESIGN", _("Design future process")),
-        ("IMPLEMENT", _("Implement")),
-        ("MEASURE", _("Measure results")),
-        ("CLOSED", _("Reviewed")),
-    ]
-    instructions = {
-        "ANALYZE": _(
-            "Process owner: record the problem and baseline evidence, document the current process (AS IS), then submit it for independent review."
-        ),
-        "DESIGN": _(
-            "Process owner: design the future process (TO BE), choose the delivery work, then submit the model for independent review."
-        ),
-        "IMPLEMENT": _(
-            "Delivery owners complete the linked work. The cycle owner then accepts operational adoption with evidence."
-        ),
-        "MEASURE": _(
-            "An independent reviewer assesses results after adoption. Record an approved measurement when an indicator is agreed, or qualitative evidence otherwise."
-        ),
+STAGES = (
+    ("ANALYZE", gettext_lazy("Analyze current process")),
+    ("DESIGN", gettext_lazy("Design future process")),
+    ("IMPLEMENT", gettext_lazy("Implement")),
+    ("MEASURE", gettext_lazy("Measure results")),
+    ("CLOSED", gettext_lazy("Reviewed")),
+)
+
+
+def cycle_guidance(user, cycle, revisions, labels):
+    """The cycle's one next action for this reader: what, by whom, and the link to do it."""
+    url = cycle_url(cycle)
+    step = next(
+        (n for n, (state, _label) in enumerate(STAGES, 1) if state == (cycle.resume_state or cycle.state)), 0
+    )
+    owner_acts = can_cycle_action(user, cycle, "update")
+    result = {"step": step, "responsible": person_label(cycle.owner), "can_act": owner_acts}
+    reviewer = _("an independent reviewer")
+    if cycle.state in {"ANALYZE", "DESIGN"}:
+        purpose = "AS_IS" if cycle.state == "ANALYZE" else "TO_BE"
+        models = [r for r in revisions if r.purpose == purpose]
+        edit_url = reverse("management:bpm-edit", args=[cycle.pk]) + "#id_analysis_section"
+        missing = [
+            Issue(text, url=edit_url)
+            for text, value in (
+                (_("Record the analysis before submitting a model."), cycle.analysis),
+                (_("Record baseline performance or measurement gaps."), cycle.baseline_evidence),
+            )
+            if not value.strip()
+        ]
+        if missing:
+            return result | {
+                "action": _("Record the analysis and baseline evidence"),
+                "pending": missing,
+                "analysis": True,
+            }
+        if review := next((r for r in models if r.state == "REVIEW"), None):
+            # model_decision's rule: an approver of every participating unit who did not shape the model.
+            decides = user.pk not in bpm.model_authors(review) and bpm._may(user, cycle, "approve")
+            return result | {
+                "action": _("Review %(model)s") % {"model": labels[review.pk]},
+                "responsible": reviewer,
+                "can_act": decides,
+                "viewer_decides": decides,
+                "decide_url": reverse("management:bpm-model", args=[review.pk]),
+            }
+        pending = []
+        if cycle.state == "DESIGN" and not cycle.deliveries.exists():
+            pending.append(
+                Issue(_("Choose the implementation route before design approval."), url=url + "#delivery")
+            )
+        if draft := next((r for r in models if r.state == "DRAFT"), None):
+            action = _("Complete %(model)s and submit it for independent review") % {
+                "model": labels[draft.pk]
+            }
+        else:
+            # Every model was decided: a new review starts from an alternative or revision.
+            draft = max(models, key=lambda r: r.created_at)
+            action = _("Create an alternative or revision of %(model)s") % {"model": labels[draft.pk]}
+        open_model = Issue(
+            _("Open %(model)s") % {"model": labels[draft.pk]},
+            url=reverse("management:bpm-model", args=[draft.pk]),
+        )
+        return result | {"action": action, "pending": [open_model, *pending]}
+    if cycle.state == "IMPLEMENT":
+        if issues := bpm.readiness(cycle, viewer=user):
+            return result | {
+                "action": _("Complete the delivery work required before adoption"),
+                "responsible": None,
+                "can_act": None,
+                "pending": issues,
+            }
+        decides = user.pk == cycle.owner_id and can_cycle_action(user, cycle, "execute")
+        return result | {
+            "action": _("Accept and adopt TO BE"),
+            "can_act": decides,
+            "viewer_decides": decides,
+            "decide_url": url + "#decision-adopt",
+            "operation": "adopt",
+        }
+    if cycle.state == "MEASURE":
+        decides = user.pk not in {cycle.owner_id, cycle.created_by_id} and can_cycle_action(
+            user, cycle, "review"
+        )
+        return result | {
+            "action": _("Record effectiveness review"),
+            "responsible": reviewer,
+            "can_act": decides,
+            "viewer_decides": decides,
+            "decide_url": url + "#decision-verify",
+            "operation": "verify",
+        }
+    if cycle.state == "DEFERRED":
+        return result | {
+            "action": _("This improvement is deferred. Resume it to return to the previous stage.")
+        }
+    closing = {
         "CLOSED": _("Review the outcome and evidence. Start a follow-up when further improvement is needed."),
-        "DEFERRED": _("This improvement is deferred. Resume it to return to the previous stage."),
         "CANCELLED": _(
             "This improvement is cancelled. Its models, decisions and delivery history are preserved."
         ),
     }
-    issues = []
-    if cycle.state in {"ANALYZE", "DESIGN"}:
-        if not cycle.analysis.strip():
-            issues.append(_("Record the analysis before submitting a model."))
-        if not cycle.baseline_evidence.strip():
-            issues.append(_("Record baseline performance or measurement gaps."))
-        if cycle.state == "DESIGN" and not cycle.deliveries.exists():
-            issues.append(_("Choose the implementation route before design approval."))
-        purpose = "AS_IS" if cycle.state == "ANALYZE" else "TO_BE"
-        if any(r.purpose == purpose and r.state == "REVIEW" for r in revisions):
-            issues.append(
-                _("Awaiting an independent model reviewer. The author cannot approve their own model.")
-            )
-    return stages, instructions[cycle.state], issues
+    return result | {"action": closing[cycle.state], "responsible": None, "can_act": None}
+
+
+def model_labels(revisions):
+    """Number each purpose's models in creation order: "TO BE v2"."""
+    labels = {}
+    for purpose, label in bpm._PURPOSE_LABELS.items():
+        for number, revision in enumerate(
+            sorted((r for r in revisions if r.purpose == purpose), key=lambda r: r.created_at), 1
+        ):
+            labels[revision.pk] = f"{label} v{number}"
+    return labels
 
 
 @login_required
@@ -418,6 +469,8 @@ def detail(request, pk):
             messages.success(request, _("Process cycle updated."))
             return redirect(cycle_url(cycle))
     followup = bpm.visible(request.user).filter(previous_cycle=cycle).first()
+    # Past implementation (and not merely deferred), a referral still unresolved will not be done.
+    finished = cycle.state not in bpm.ROUTING and cycle.state != "DEFERRED"
     rows = []
     for row in cycle.deliveries.select_related("assignee", *bpm.BPM_TARGETS):
         allowed = (
@@ -431,13 +484,15 @@ def detail(request, pk):
                 if row.target and allowed
                 else _("Restricted record")
                 if row.target
+                else _("Not carried out")
+                if finished
                 else _("Waiting for %(person)s") % {"person": person_label(row.assignee)}
                 if row.assignee_id
                 else _("Awaiting referral"),
-                "url": target_url(row)
+                "url": bpm.target_url(row)
                 if row.target and allowed
                 else reverse("management:bpm-referral-detail", args=[row.pk])
-                if row.assignee_id
+                if row.assignee_id and not finished
                 else "",
                 "ready": bpm.delivery_ready(row) if allowed else None,
                 "pending": not row.target,
@@ -474,12 +529,21 @@ def detail(request, pk):
         and bpm.planning_value.visible(request.user, m.ValueStream).filter(pk=cycle.value_stream_id).exists()
     )
     revisions = list(cycle.revisions.all())
-    stages, guidance, preparation_issues = cycle_guidance(cycle, revisions)
+    labels = model_labels(revisions)
+    adopted = set(
+        m.ProcessBaselineAdoption.objects.filter(
+            revision__in=revisions, revision__purpose="TO_BE"
+        ).values_list("revision_id", flat=True)
+    )
+    # The operational baseline is this cycle's adopted model once adopted, else the one it started from.
+    baseline = cycle.selected if cycle.selected_id in adopted else cycle.baseline
+    next_action = cycle_guidance(request.user, cycle, revisions, labels)
     action_forms = [
         {
             "operation": op,
             "label": label,
             "form": form if operation == op else cycle_decision_form(request.user, cycle, op),
+            "destructive": op in {"defer", "cancel"},
         }
         for op, label in actions
     ]
@@ -492,15 +556,23 @@ def detail(request, pk):
             "origin_visible": origin_visible,
             "stream_visible": stream_visible,
             "readiness_areas": ProcessDelivery.ReadinessArea.choices,
-            "revisions": revisions,
-            "stages": stages,
-            "guidance": guidance,
-            "preparation_issues": preparation_issues,
+            "models": [
+                {
+                    "revision": revision,
+                    "label": labels[revision.pk],
+                    "state": _("Adopted") if revision.pk in adopted else revision.get_state_display(),
+                }
+                for revision in semver_order(revisions)
+            ],
+            "baseline": baseline,
+            "baseline_label": labels.get(baseline.pk, baseline.title) if baseline else "",
+            "steps": [label for _state, label in STAGES],
+            "next_action": next_action,
             "action_forms": action_forms,
             "deliveries": rows,
+            "readiness_rows": [item for item in rows if item["row"].readiness_area],
             "form": form,
             "actions": actions,
-            "issues": bpm.readiness(cycle) if cycle.state == "IMPLEMENT" else [],
             "can_edit": can_cycle_action(request.user, cycle, "update"),
             "followup": followup,
             "can_followup": followup is None
@@ -513,7 +585,8 @@ def detail(request, pk):
                 cycle.state in {"CLOSED", "CANCELLED"}
                 or (cycle.state == "IMPLEMENT" and bpm.latest_baseline(cycle.process).pk != cycle.baseline_id)
             ),
-            "can_route": cycle.state in {"ANALYZE", "DESIGN", "IMPLEMENT"},
+            "can_route": cycle.state in bpm.ROUTING,
+            "finished": finished,
             "designing": cycle.state in {"ANALYZE", "DESIGN"},
             "kinds": {
                 kind: label
@@ -752,7 +825,7 @@ def referral_detail(request, pk):
                 messages.success(request, _("Referral declined. The cycle owner was told why."))
                 return redirect("management:task-list")
             messages.success(request, _("Referral fulfilled."))
-            return redirect(target_url(row) or reverse("management:bpm-referral-detail", args=[row.pk]))
+            return redirect(bpm.target_url(row) or reverse("management:bpm-referral-detail", args=[row.pk]))
     target = row.target
     allowed = target is not None and bpm.related(request.user, type(target)).filter(pk=target.pk).exists()
     return render(
@@ -765,7 +838,7 @@ def referral_detail(request, pk):
             "cycle_visible": cycle_visible,
             "closed": cycle.state not in bpm.ROUTING,
             "target_name": str(target) if allowed else _("Restricted record") if target else "",
-            "target_url": target_url(row) if allowed else "",
+            "target_url": bpm.target_url(row) if allowed else "",
             "create_form": choices.get("create"),
             "link_form": choices.get("link"),
             "decline_form": choices.get("decline"),
@@ -853,7 +926,7 @@ def model(request, pk):
                 "id": link.pk,
                 "element": link.element_id,
                 "name": str(target) if allowed else _("Restricted or pending context"),
-                "url": target_url(link.delivery) if allowed else "",
+                "url": bpm.target_url(link.delivery) if allowed else "",
             }
         )
     return render(

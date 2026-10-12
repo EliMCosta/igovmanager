@@ -894,6 +894,32 @@ def create_destination(actor, cycle, kind, values):
     raise ValidationError(_("Create this record in its owning workspace, then link it here."))
 
 
+def target_url(row):
+    """Where a delivery's destination record opens, or "" when it has none."""
+    target = row.target
+    if not target:
+        return ""
+    routes = {
+        "improvement": ("service-management-detail", ["improvements", target.pk]),
+        "practice": ("service-management-detail", ["practices", target.pk]),
+        "task": ("task-detail", [target.pk]),
+        "project": ("project-detail", [target.pk]),
+        "program": ("ppm-detail", ["program", target.pk]),
+        "demand": ("planning-value-detail", ["needs", target.pk]),
+        "change": ("change-detail", [target.pk]),
+        "stage": ("release-record", ["stages", target.pk]),
+        "transition": ("architecture-detail", ["transitions", target.pk]),
+        "handover": ("planning-handover", [target.action_id])
+        if row.kind == "handover"
+        else ("planning-list", []),
+        "risk": ("risk-detail", [target.pk]),
+        "continuity": ("continuity-detail", [target.pk]),
+        "contract": ("contract-detail", [target.pk]),
+    }
+    route = routes.get(row.kind)
+    return reverse("management:" + route[0], args=route[1]) if route else ""
+
+
 def delivery_ready(row):
     target = row.target
     if target is None:
@@ -921,13 +947,37 @@ def delivery_ready(row):
     return True
 
 
-def readiness(cycle):
-    rows = list(cycle.deliveries.all())
-    issues = [
-        _("Resolve the required referral: %(kind)s") % {"kind": LABELS[r.kind]}
-        for r in rows
-        if r.required and not delivery_ready(r)
-    ]
+def readiness(cycle, viewer=None):
+    """What still blocks adoption; ``viewer`` hides the records they cannot read."""
+    from core.issues import Issue
+
+    rows = list(cycle.deliveries.select_related(*BPM_TARGETS))
+    issues = []
+    for r in rows:
+        if not r.required or delivery_ready(r):
+            continue
+        target = r.target
+        if target is None:
+            # Its destination manager works on the referral page; otherwise the cycle routes it.
+            url = (
+                reverse("management:bpm-referral-detail", args=[r.pk])
+                if r.assignee_id
+                else reverse("management:bpm-referral", args=[cycle.pk, r.kind]) + f"?referral={r.pk}"
+            )
+            issues.append(Issue(_("Waiting for referral: %(kind)s") % {"kind": LABELS[r.kind]}, url=url))
+        elif viewer is not None and not related(viewer, type(target)).filter(pk=target.pk).exists():
+            issues.append(
+                _("Complete %(kind)s: %(title)s") % {"kind": LABELS[r.kind], "title": _("Restricted record")}
+            )
+        elif r.kind == "task":
+            text = _("Complete the task '%(title)s' (status: %(status)s)") % {
+                "title": target.display_title,
+                "status": target.get_status_display(),
+            }
+            issues.append(Issue(text, url=target_url(r)))
+        else:
+            text = _("Complete %(kind)s: %(title)s") % {"kind": LABELS[r.kind], "title": target}
+            issues.append(Issue(text, url=target_url(r)))
     if not any(
         r.required and r.kind in {"task", "project", "change", "stage", "transition", "handover"}
         for r in rows

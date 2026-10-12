@@ -56447,3 +56447,46 @@ msgstr "Nadie en la unidad del ciclo puede crear este registro: vincule uno exis
 
 msgid "Choose who receives the referral."
 msgstr "Elija quién recibe la derivación."
+
+#, python-format
+msgid "Waiting for referral: %(kind)s"
+msgstr "Pendiente de derivación: %(kind)s"
+
+#, python-format
+msgid "Complete the task '%(title)s' (status: %(status)s)"
+msgstr "Complete la tarea '%(title)s' (estado actual: %(status)s)"
+
+#, python-format
+msgid "Complete %(kind)s: %(title)s"
+msgstr "Complete %(kind)s: %(title)s"
+
+msgid "an independent reviewer"
+msgstr "un revisor independiente"
+
+#, python-format
+msgid "Review %(model)s"
+msgstr "Revisar %(model)s"
+
+#, python-format
+msgid "Complete %(model)s and submit it for independent review"
+msgstr "Complete el %(model)s y envíelo a revisión independiente"
+
+#, python-format
+msgid "Create an alternative or revision of %(model)s"
+msgstr "Cree una alternativa o revisión del %(model)s"
+
+#, python-format
+msgid "Open %(model)s"
+msgstr "Abrir %(model)s"
+
+msgid "Complete the delivery work required before adoption"
+msgstr "Complete las entregas requeridas antes de la adopción"
+
+msgid "Adopted"
+msgstr "Adoptado"
+
+msgid "Not carried out"
+msgstr "No realizado"
+
+msgid "Pause or stop the improvement"
+msgstr "Pausar o detener la mejora"

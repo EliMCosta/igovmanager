@@ -1222,3 +1222,60 @@ def test_followup_is_not_offered_while_another_cycle_is_open(actors, process, cl
     assert not client.get(reverse("management:bpm-cycle", args=[first.pk])).context["can_followup"]
     response = client.get(reverse("management:bpm-start", args=[process.pk]) + f"?previous={first.pk}")
     assert response.status_code == 302 and str(second.pk) in response["Location"]
+
+
+def test_reviewer_sees_model_review_as_next_action(actors, process, client):
+    author, reviewer = actors
+    cycle = start(author, process)
+    url = reverse("management:bpm-cycle", args=[cycle.pk])
+    client.force_login(author)
+    page = client.get(url)
+    assert page.context["next_action"]["step"] == 1
+    revision = cycle.revisions.get()
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    model_url = reverse("management:bpm-model", args=[revision.pk])
+    page = client.get(url)
+    assert not page.context["next_action"].get("viewer_decides")
+    assert "Waiting for an independent reviewer" in page.text
+    client.force_login(reviewer)
+    next_action = client.get(url).context["next_action"]
+    assert next_action["viewer_decides"] and next_action["decide_url"] == model_url
+
+
+def test_readiness_names_the_waiting_referral_and_the_unfinished_task(actors, process, client):
+    author, reviewer = actors
+    cycle = _designing(actors, process)
+    delivery = bpm.refer(author, cycle, kind="task", reason="Train the service desk", create=True)
+    bpm.refer(author, cycle, kind="project", reason="Build a triage queue")
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    cycle.refresh_from_db()
+    issues = bpm.readiness(cycle)
+    assert "Waiting for referral: Project" in issues
+    task_issue = next(issue for issue in issues if issue.startswith("Complete the task"))
+    assert task_issue == f"Complete the task '{delivery.task.title}' (status: To do)"
+    assert task_issue.url == reverse("management:task-detail", args=[delivery.task_id])
+    client.force_login(author)
+    next_action = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).context["next_action"]
+    assert next_action["step"] == 3 and task_issue in next_action["pending"]
+
+
+def test_finished_cycle_reads_not_carried_out_and_numbers_its_models(actors, process, client):
+    author, reviewer = actors
+    cycle, delivery = designed(actors, process)
+    cycle = bpm.transition(author, cycle, "redesign", evidence="Simplify the form", version=cycle.version)
+    first = cycle.revisions.get(purpose="TO_BE")
+    second = bpm.create_revision(author, cycle, "TO_BE", parent=first)
+    bpm.refer(author, cycle, kind="demand", reason="Budget the queue", required=False)
+    approve(author, reviewer, second)
+    plan_execution(task=delivery.task)
+    work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=delivery.task, target_status="DONE")
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "adopt", evidence="Adopted", version=cycle.version)
+    client.force_login(author)
+    page = client.get(reverse("management:bpm-cycle", args=[cycle.pk]))
+    labels = {row["label"]: row["state"] for row in page.context["models"]}
+    assert labels == {"AS IS v1": "Approved", "TO BE v1": "Approved", "TO BE v2": "Adopted"}
+    assert page.context["baseline_label"] == "TO BE v2"
+    assert "Not carried out" in page.text and "Awaiting referral" not in page.text
+    assert "Identify the applicable preparation work" not in page.text
