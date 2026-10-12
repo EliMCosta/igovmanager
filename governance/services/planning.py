@@ -4130,6 +4130,10 @@ def generate_plan_artifacts(revision: ICTPlanRevision) -> dict:
 
 @transaction.atomic
 def upload_signed_artifact(revision: ICTPlanRevision, actor, *, kind: str, upload) -> PlanningArtifact:
+    if kind not in {PlanningArtifactKind.SIGNED_INTERNAL, PlanningArtifactKind.SIGNED_PUBLIC}:
+        raise ValidationError(gettext("Invalid signed counterparty type."))
+    # Parse the PDF before the global graph lock; the file is stored by the save, under the row lock.
+    name, size, _mime, digest = inspect_safe_pdf(upload, document_label=gettext("signed plan"))
     lock_graph()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
@@ -4139,13 +4143,10 @@ def upload_signed_artifact(revision: ICTPlanRevision, actor, *, kind: str, uploa
     ensure_cycle_manager(actor, revision.plan.cycle, action="import")
     if revision.state != ICTPlanRevisionState.APPROVED:
         raise ValidationError(gettext("Only approved plans accept a signed counterparty."))
-    if kind not in {PlanningArtifactKind.SIGNED_INTERNAL, PlanningArtifactKind.SIGNED_PUBLIC}:
-        raise ValidationError(gettext("Invalid signed counterparty type."))
     if PlanningArtifact.objects.filter(
         plan_revision=revision, kind=kind, state=PlanningArtifactState.READY
     ).exists():
         raise ValidationError(gettext("Remove the existing counterparty before including another."))
-    name, size, _mime, digest = inspect_safe_pdf(upload, document_label=gettext("signed plan"))
     artifact = PlanningArtifact(
         plan_revision=revision,
         kind=kind,

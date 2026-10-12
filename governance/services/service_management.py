@@ -621,7 +621,6 @@ def _project_observation(record, actor):
     from governance.models import IndicatorMeasurement, PerformanceIndicator
 
     # Different agreement revisions may share the same indicator and date period.
-    lock_graph()
     PerformanceIndicator.objects.select_for_update().get(pk=record.agreement.indicator_id)
     period = {
         "indicator_id": record.agreement.indicator_id,
@@ -661,6 +660,7 @@ def _project_observation(record, actor):
 
 @transaction.atomic
 def ingest_observation(*, actor, values):
+    lock_graph()
     agreement = ServiceAgreement.objects.select_for_update().get(pk=values["agreement"].pk)
     record = ServiceObservation(**values)
     require(actor, record, "create")

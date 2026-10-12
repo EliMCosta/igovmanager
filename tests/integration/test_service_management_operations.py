@@ -539,3 +539,20 @@ def test_service_management_edit_keeps_a_technical_current_owner(client, release
     client.force_login(s["actor"])
     response = client.get(reverse("management:service-management-edit", args=["agreements", agreement.pk]))
     assert bot in response.context["form"].fields["owner"].queryset
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_observation_ingest_locks_the_task_graph_before_the_agreement(release_setup, unit):
+    from decimal import Decimal
+
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    values = observation_values(s, unit, agreement, availability=Decimal("98.50"), resolution_minutes=80)
+    values["quality"] = "COMPLETE"
+    # The projected measurement is a task source whose save takes the graph lock: ingesting takes it
+    # before the agreement row, as an agreement or measurement edit does.
+    with advisory_lock_before_rows("governance_serviceagreement", GRAPH_LOCK):
+        services.ingest_observation(actor=s["actor"], values=values)
