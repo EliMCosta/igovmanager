@@ -1,6 +1,7 @@
 {% load i18n govtic %}
 <div class="panel form-panel">
-  <form method="post" novalidate data-track-unsaved>
+  {% comment %}A response that asks to confirm the schedule lands on its preview (R11-PLAN-02).{% endcomment %}
+  <form method="post" action="{{ request.get_full_path }}#schedule-preview" novalidate data-track-unsaved>
     {% csrf_token %}
     {% include "management/_form_errors.html" %}
     {% comment %}The schedule preview follows the dates it reschedules (R10-PLAN-02).{% endcomment %}
@@ -8,6 +9,7 @@
     <div class="form-actions-sticky">
       <button class="ui-button ui-button-primary" type="submit">{% if form.schedule_preview %}{% translate "Confirm schedule changes" %}{% else %}{% translate "Save settings" %}{% endif %}</button>
       <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>
+      {% if form.schedule_preview %}<a href="#schedule-preview">{% translate "Review the schedule changes below, then confirm to save." %}</a>{% endif %}
       <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>
   </form>

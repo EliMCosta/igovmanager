@@ -259,11 +259,19 @@ def test_settings_say_a_rescheduling_save_waits_for_confirmation(setup_project, 
         "planned_end": "2027-12-31",
     }
     url = reverse("management:project-edit", args=[project.pk])
-    response = client.post(url, values)
+    # Opened from "adjust the planned start", the form posts back to the same page and lands on the preview
+    # (R11-PLAN-02).
+    response = client.post(f"{url}?planned_start=2026-03-02", values)
     html = response.content.decode()
     preview = response.context["form"].schedule_preview
-    # A warning on top leads to the preview, which follows the dates, and the submit confirms (R10-PLAN-02).
-    assert '<a href="#schedule-preview">Review the schedule changes below, then confirm to save.</a>' in html
+    assert f'action="{url}?planned_start=2026-03-02#schedule-preview"' in html
+    # A warning on top and beside the submit leads to the preview, which follows the dates, and the submit
+    # confirms (R10-PLAN-02).
+    warning = '<a href="#schedule-preview">Review the schedule changes below, then confirm to save.</a>'
+    assert html.count(warning) == 2
+    # Its dates are localized.
+    section = html.split('id="schedule-preview"')[1].split("</section>")[0]
+    assert "03/02/2026" in section and "2026-03-02" not in section
     assert (
         html.index('name="planned_end"')
         < html.index('id="schedule-preview"')

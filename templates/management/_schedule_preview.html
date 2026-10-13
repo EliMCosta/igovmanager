@@ -1,5 +1,5 @@
-{% load i18n %}
-<section class="panel" id="schedule-preview" aria-label="{% translate 'Schedule preview' %}" data-schedule-preview>
+{% load i18n govtic %}
+<section class="panel" id="schedule-preview" tabindex="-1" aria-label="{% translate 'Schedule preview' %}" data-schedule-preview>
   <h2>{% translate "Review schedule changes" %}</h2>
   <p>{% translate "Saving applies this edit and the following date changes together. Changing the edit requires a new review." %}</p>
   <input type="hidden" name="preview_token" value="{{ preview.token }}">
@@ -20,8 +20,8 @@
       <tr>
         <td>{{ change.project_code }}</td>
         <td>{{ change.title }}</td>
-        <td>{{ change.before_start|default:'—' }} → {{ change.before_end|default:'—' }}</td>
-        <td>{{ change.start|default:'—' }} → {{ change.end|default:'—' }}</td>
+        <td>{{ change.before_start|localized_date }} → {{ change.before_end|localized_date }}</td>
+        <td>{{ change.start|localized_date }} → {{ change.end|localized_date }}</td>
         <td>{{ change.reason }}</td>
       </tr>
       {% empty %}
