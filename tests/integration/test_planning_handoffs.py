@@ -639,3 +639,27 @@ def test_a_proposed_demand_names_who_sends_and_who_accepts_its_need(planning_cas
     assert value.demand_next_action(item, [need], actor=manager)["action"] == (
         "Assess the linked needs in the planning cycle"
     )
+    # Inventory approved and no solution of the plan being prepared answers it: create one (R15-PLAN-01).
+    revision = planning_case[5]
+    assert revision.state == "DRAFT" and need.campaign.foundation.state == "READY"
+    for solution in m.PlanningSolution.objects.filter(plan_revision=revision, needs=need):
+        solution.needs.remove(need)
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action"] == f"Create the solution for need {need.code}"
+    create = reverse("management:planning-value-create", args=["solutions"])
+    assert step["action_url"] == f"{create}?revision={revision.pk}&need={need.pk}"
+
+
+def test_an_old_deliberation_link_of_a_decided_revision_leads_back_to_the_plan(planning_case, client):
+    manager, _, cycle, _, _, revision, _ = planning_case
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    client.force_login(manager)
+    # No form that cannot be recorded: the plan's approvals, saying why (R15-PLAN-03).
+    response = client.get(reverse("management:planning-plan-decide", args=[revision.pk]), follow=True)
+    assert f"Revision {revision.revision} of {revision.plan.code} is not awaiting deliberation." in [
+        str(message) for message in response.context["messages"]
+    ]
+    assert (
+        "tab=approvals" in response.redirect_chain[0][0]
+        or "section=approvals" in response.redirect_chain[0][0]
+    )

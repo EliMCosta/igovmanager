@@ -57964,3 +57964,15 @@ msgstr "Obligatorio en el análisis completo con una sola alternativa."
 #, python-format
 msgid "Finish tactical revision %(n)s of %(plan)s and submit it for deliberation"
 msgstr "Complete la revisión táctica %(n)s de %(plan)s y preséntela a deliberación"
+
+#, python-format
+msgid "Revision %(n)s of %(plan)s is not awaiting deliberation."
+msgstr "La revisión %(n)s de %(plan)s no espera deliberación."
+
+#, python-format
+msgid "Create the solution for need %(code)s"
+msgstr "Cree la solución para la necesidad %(code)s"
+
+#, python-format
+msgid "Deliberate tactical revision %(n)s of %(plan)s"
+msgstr "Delibere la revisión táctica %(n)s de %(plan)s"

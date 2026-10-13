@@ -2848,6 +2848,8 @@ form:has(.form-fields-grid), .form-fields-block { container: form-layout / inlin
 .form-field { min-width: 0; grid-column: 1 / -1; }
 /* A field opened at its #id (a next-action link) keeps its label, which sits above it, clear of the topbar. */
 .form-field > :is(input, select, textarea) { max-width: 100%; scroll-margin-top: 3rem; scroll-margin-bottom: 7rem; }
+/* The schedule preview a save lands on clears the sticky header (R15-PLAN-04). */
+#schedule-preview { scroll-margin-top: 6rem; }
 .form-size-compact > :is(.ui-input, .ui-select) { max-width: min(100%, 14rem); }
 .form-field .ui-label { font-size: var(--gov-text-sm); color: var(--gov-ink-soft); }
 .form-field .ui-hint { max-width: 70ch; }

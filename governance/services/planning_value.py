@@ -1,6 +1,7 @@
 """Scoped demand intake, investment choices, evidence and continuing outcomes."""
 
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -617,6 +618,28 @@ def _need_step(demand, need, actor):
             "responsible": demand_coordination(demand, cycles=[cycle]),
             "step": 3,
         }
+        # Inventory approved, the accepted need waits for its solution in the plan being prepared, as the
+        # plan's overview asks (R15-PLAN-01).
+        draft = (
+            m.ICTPlanRevision.objects.filter(
+                plan__cycle=cycle,
+                plan__kind__in=["STRATEGIC", "CONSOLIDATED"],
+                foundation=campaign.foundation_id,
+                state__in=["DRAFT", "RETURNED"],
+            )
+            .order_by("plan__code")
+            .first()
+            if need.state == "ACCEPTED"
+            and need.category != "PERSONNEL"
+            and campaign.foundation.state == "READY"
+            else None
+        )
+        if draft and not need.solutions.filter(plan_revision=draft).exists():
+            step["action"] = _("Create the solution for need %(code)s") % values
+            if _scoped(actor, cycle):
+                create = reverse("management:planning-value-create", args=["solutions"])
+                step["action_url"] = f"{create}?{urlencode({'revision': draft.pk, 'need': need.pk})}"
+                return step
     if _scoped(actor, cycle):
         step["action_url"] = cycle_url(cycle, "needs", foundation=campaign.foundation_id) + f"#need-{need.pk}"
     return step
@@ -625,7 +648,8 @@ def _need_step(demand, need, actor):
 def _tactical_detail_step(demand, actor):
     """For a demand only the strategy in force covers: detail its chosen solution in the cycle's tactical
     plan, from the solution page while a tactical draft follows that strategy, else from the plan's card;
-    once a draft details it, finish and submit that draft."""
+    once a draft details it, finish and submit that draft, then deliberate it."""
+    from core.forms import person_label
     from governance.services.planning_workspace import cycle_url
 
     solution = (
@@ -647,16 +671,36 @@ def _tactical_detail_step(demand, actor):
         strategic_plan_revision=solution.plan_revision,
         plan__kind="TACTICAL",
         state__in=["DRAFT", "RETURNED"],
-    ).select_related("plan")
-    detailed = drafts.filter(planningsolutions__code=solution.code).order_by("plan__code").first()
-    step = {
-        "action": _("Finish tactical revision %(n)s of %(plan)s and submit it for deliberation")
-        % {"n": detailed.revision, "plan": detailed.plan.code}
-        if detailed
-        else _("Detail solution %(code)s in the tactical plan") % {"code": solution.code},
-        "responsible": demand_coordination(demand, cycles=[cycle]),
-        "step": 3,
-    }
+    )
+    # In deliberation too: then the deliberation is what remains (R15-PLAN-02).
+    detailed = (
+        m.ICTPlanRevision.objects.filter(
+            strategic_plan_revision=solution.plan_revision,
+            plan__kind="TACTICAL",
+            state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"],
+            planningsolutions__code=solution.code,
+        )
+        .select_related("plan", "decision_recorder")
+        .order_by("plan__code")
+        .first()
+    )
+    values = {"n": detailed.revision, "plan": detailed.plan.code} if detailed else {"code": solution.code}
+    if detailed and detailed.state in {"APPRAISAL", "REVIEW"}:
+        step = {
+            "action": _("Deliberate tactical revision %(n)s of %(plan)s") % values,
+            "responsible": person_label(detailed.decision_recorder)
+            if detailed.decision_recorder_id
+            else demand_coordination(demand, cycles=[cycle]),
+            "step": 3,
+        }
+    else:
+        step = {
+            "action": _("Finish tactical revision %(n)s of %(plan)s and submit it for deliberation") % values
+            if detailed
+            else _("Detail solution %(code)s in the tactical plan") % values,
+            "responsible": demand_coordination(demand, cycles=[cycle]),
+            "step": 3,
+        }
     if _scoped(actor, cycle):
         tactical = cycle.plans.filter(kind="TACTICAL").order_by("code").first()
         if detailed:

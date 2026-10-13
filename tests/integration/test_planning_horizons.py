@@ -850,6 +850,12 @@ def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separ
         f"Finish tactical revision {tactical.revision} of {tactical_plan.code} and submit it for deliberation"
     )
     assert step["action_url"] == cycle_url(cycle, "overview", revision=tactical)
+    # Submitted, its deliberation is what remains (R15-PLAN-02).
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPRAISAL")
+    assert demand_next_action(item, [], actor=manager)["action"] == (
+        f"Deliberate tactical revision {tactical.revision} of {tactical_plan.code}"
+    )
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="DRAFT")
     # A tactical action in force covers it: a project comes next.
     action, *_ = _tactical_content(tactical, objective, need, manager)
     ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")

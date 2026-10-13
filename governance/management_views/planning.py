@@ -2339,6 +2339,22 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         else CapabilityCode.PLANNING_APPROVE,
     ):
         raise PermissionDenied
+    if revision.state not in {
+        ICTPlanRevisionState.DRAFT,
+        ICTPlanRevisionState.RETURNED,
+        ICTPlanRevisionState.APPRAISAL,
+        ICTPlanRevisionState.REVIEW,
+    }:
+        # Decided already, reached from an old tab, Back or an old notice: say so instead of a form that
+        # cannot be recorded (R15-PLAN-03).
+        messages.info(
+            request,
+            gettext("Revision %(n)s of %(plan)s is not awaiting deliberation.")
+            % {"n": revision.revision, "plan": revision.plan.code},
+        )
+        return redirect(
+            _planning_cycle_tab_url(request, revision.plan.cycle_id, "approvals", revision=revision)
+        )
     form = PlanningDecisionForm(
         request.POST or None, request.FILES or None, external=revision.plan.cycle.external_decisions
     )
