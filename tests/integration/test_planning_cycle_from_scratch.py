@@ -224,14 +224,14 @@ def test_empty_goal_and_indicator_pickers_explain_the_filter(client, tactical_ca
     _login(client, manager)
     goal = client.get(reverse("management:planning-content-create", args=["goal", tactical.pk]))
     html = goal.content.decode()
-    assert "Only tactical and operational objectives of this revision are offered" in html
+    assert "Only tactical objectives of this revision are offered, and it has none yet." in html
     create = reverse("management:planning-content-create", args=["tactical-objective", tactical.pk])
     assert f'<a href="{create}">Add tactical objective</a>' in html
     indicator = client.get(reverse("management:planning-content-create", args=["indicator", tactical.pk]))
     html = indicator.content.decode()
     assert "No catalog indicator fits this plan" in html
     # The commitment's empty objective pickers say why, as the goal's does (PLAN-04).
-    assert "Only tactical and operational objectives of this revision are offered" in html
+    assert "Only tactical objectives of this revision are offered, and it has none yet." in html
     assert "Only operational objectives of this revision are offered" in html
     create = reverse("management:planning-content-create", args=["operational-objective", tactical.pk])
     assert f'<a href="{create}">Add operational objective</a>' in html
@@ -466,6 +466,8 @@ def test_first_draft_is_no_revision_and_a_later_one_asks_for_confirmation(client
     plan = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver, suffix="FD").plans.get()
     first = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).text
     assert f"First draft of {plan.code}" in first
+    # The breadcrumb names the page as its title does (R4-PLAN-07).
+    assert "New revision of the plan" not in first
     assert "data-confirm" not in first.split('class="panel form-panel"')[1].split("</form>")[0]
     assert "no other revision of the plan" not in first
 
@@ -559,6 +561,38 @@ def test_approved_strategy_leads_to_its_tactical_drafts(client, tactical_case):
     assert "The strategic plan is approved: continue with the tactical plans that detail it." in overview
     target = reverse("management:planning-tactical-detail", args=[tactical.plan_id])
     assert re.search(rf'href="{re.escape(target)}[^"]*">Open the draft of {tactical.plan.code}</a>', overview)
+
+    # Without a draft, the button opens one instead of a plan tab with nothing to show (R4-PLAN-07).
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state=ICTPlanRevisionState.DISCARDED)
+    overview = client.get(
+        reverse("management:planning-strategy-detail", args=[strategic.plan_id]),
+        {"tab": "overview", "revision": str(strategic.pk)},
+    ).content.decode()
+    create = reverse("management:planning-plan-revision-create", args=[tactical.plan_id])
+    assert re.search(rf'href="{re.escape(create)}[^"]*">Draft {tactical.plan.code}</a>', overview)
+
+
+@pytest.mark.django_db
+def test_forms_give_one_help_per_field_and_name_each_solution_copy_by_revision(client, tactical_case):
+    from governance.models import PlanningSolution
+
+    manager, strategic, tactical = tactical_case
+    _login(client, manager)
+    objective = client.get(
+        reverse("management:planning-content-create", args=["objective", strategic.pk]), {"mode": "new"}
+    ).context["form"]
+    # One help each (R4-PLAN-07).
+    assert (objective.fields["new_unit"].description, objective.fields["target_description"].help_text) == (
+        "",
+        "",
+    )
+    solution = PlanningSolution.objects.get(plan_revision=strategic)
+    options = client.get(
+        reverse("management:planning-value-create", args=["options"]), {"solution": solution.pk}
+    ).context["form"]
+    assert [label for value, label in options.fields["solution"].choices if value] == [
+        f"{solution} · {strategic}"
+    ]
 
 
 @pytest.mark.django_db

@@ -365,8 +365,15 @@ def edit(request, kind, pk=None):
         form.fields["goals"].queryset = form.fields["goals"].queryset.filter(
             plan_revision__in=[instance.plan_revision_id, instance.plan_revision.strategic_plan_revision_id]
         )
-    if kind == "options" and instance.solution_id:
-        form.fields["solution"].disabled = True
+    if kind == "options":
+        # Each plan revision copies its solutions: the locked picker holds only this alternative's, and
+        # names the revision of each copy (R4-PLAN-07).
+        solution = form.fields["solution"]
+        solution.queryset = solution.queryset.select_related("plan_revision__plan")
+        if instance.solution_id:
+            solution.disabled = True
+            solution.queryset = solution.queryset.filter(pk=instance.solution_id)
+        solution.label_from_instance = lambda item: f"{item} · {item.plan_revision}"
     if kind == "options":
         form.fields["approach"].help_text = _(
             "Building, procuring or partnering requires a complete analysis of the solution."

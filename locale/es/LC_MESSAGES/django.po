@@ -57609,3 +57609,9 @@ msgstr "Recolección de necesidades abierta. Nadie más del equipo de planificac
 
 msgid "Needs collection closed. No contributor was notified."
 msgstr "Recolección de necesidades cerrada. No se avisó a ningún colaborador."
+
+msgid "The solution is chosen: break it down into the actions needed to achieve its goals."
+msgstr "La solución está elegida: desglósela en las acciones necesarias para alcanzar sus metas."
+
+msgid "Only tactical objectives of this revision are offered, and it has none yet."
+msgstr "Solo se ofrecen objetivos tácticos de esta revisión, y todavía no tiene ninguno."

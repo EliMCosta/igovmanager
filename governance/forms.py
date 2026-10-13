@@ -2023,9 +2023,7 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
     field_descriptions = {
         "existing_objective": gettext_lazy("Reuse the identity of a goal already registered in the catalog."),
         "new_code": gettext_lazy("Please enter a unique code only if you are creating a new goal."),
-        "new_unit": gettext_lazy(
-            "Select the unit of the new goal or leave empty for organizational coverage."
-        ),
+        # One help each (R4-PLAN-07): the unit's is its help text below.
         "theme": gettext_lazy("Select the strategic theme of this definition when applicable."),
     }
     existing_objective = forms.ModelChoiceField(
@@ -2072,6 +2070,8 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # One help (R4-PLAN-07): the description already says what the expected result is.
+        self.fields["target_description"].help_text = ""
         if self.instance and not self.instance._state.adding:
             self.fields.pop("existing_objective")
             self.fields.pop("new_code")

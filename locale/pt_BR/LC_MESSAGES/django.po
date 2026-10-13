@@ -57304,3 +57304,9 @@ msgstr "Coleta de necessidades aberta. Ninguém mais na equipe de planejamento p
 
 msgid "Needs collection closed. No contributor was notified."
 msgstr "Coleta de necessidades encerrada. Nenhum colaborador foi avisado."
+
+msgid "The solution is chosen: break it down into the actions needed to achieve its goals."
+msgstr "A solução está escolhida: desdobre-a nas ações necessárias para alcançar suas metas."
+
+msgid "Only tactical objectives of this revision are offered, and it has none yet."
+msgstr "Só são oferecidos objetivos táticos desta revisão, e ela ainda não tem nenhum."

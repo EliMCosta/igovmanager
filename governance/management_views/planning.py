@@ -969,9 +969,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         for name, explanation, label in (
             (
                 "tactical_objective",
-                gettext(
-                    "Only tactical and operational objectives of this revision are offered, and it has none yet."
-                ),
+                gettext("Only tactical objectives of this revision are offered, and it has none yet."),
                 gettext("Add tactical objective"),
             ),
             (

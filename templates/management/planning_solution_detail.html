@@ -89,7 +89,7 @@
     <a href="{% scope_link %}{% url 'management:planning-pdca' solution.plan_revision_id %}{% endscope_link %}">{% translate "Execution and results" %}</a>
   </article>
   {% empty %}
-  <p>{% translate "Choose the solution, then define the actions needed to achieve its goals." %}</p>
+  <p>{% if solution.state == 'SELECTED' %}{% translate "The solution is chosen: break it down into the actions needed to achieve its goals." %}{% else %}{% translate "Choose the solution, then define the actions needed to achieve its goals." %}{% endif %}</p>
   {% endfor %}
 </section>
 {% endblock %}

@@ -2065,6 +2065,8 @@ urlpatterns = [
         name="planning-plan-revision-create",
         item="planning",
         label=gettext_lazy("New revision of the plan"),
+        # The page names itself: a plan's first draft is no revision of anything (R4-PLAN-07).
+        label_source="title",
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
