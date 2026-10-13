@@ -849,28 +849,30 @@ def test_legacy_plan_is_immutable_publishable_and_not_monitored(unit, user_facto
     )
     plan = cycle.plans.get()
     start = timezone.localdate()
-    revision = register_legacy_plan(
-        plan,
-        manager,
-        recorder=approver,
-        start_date=start,
-        end_date=_future_year(start, 3),
-        next_review=start + timedelta(days=300),
-        presentation="Plan approved before adopting GovTIC.",
-        introduction="Historical record without retroactive structure.",
-        reference="ATA-HISTORICAL",
-        decided_on=start,
-        opinion="Historical decision recorded.",
-        decision_evidence_url="https://atas.example.invalid/historical",
-        signed_upload=_blank_pdf("historical-plan.pdf"),
-        public=True,
-    )
+    legacy = {
+        "recorder": approver,
+        "start_date": start,
+        "end_date": _future_year(start, 3),
+        "next_review": start + timedelta(days=300),
+        "presentation": "Plan approved before adopting GovTIC.",
+        "introduction": "Historical record without retroactive structure.",
+        "reference": "ATA-HISTORICAL",
+        "decided_on": start,
+        "opinion": "Historical decision recorded.",
+        "decision_evidence_url": "https://atas.example.invalid/historical",
+        "public": True,
+    }
+    revision = register_legacy_plan(plan, manager, signed_upload=_blank_pdf("historical-plan.pdf"), **legacy)
     assert revision.state == ICTPlanRevisionState.APPROVED
     assert not revision.monitoring_periods.exists()
     assert revision.artifacts.get().kind == PlanningArtifactKind.SIGNED_PUBLIC
     with pytest.raises(ValidationError, match="immutable"):
         revision.introduction = "Improper change"
         revision.save()
+    # A revision in committee appraisal is a review in progress too.
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPRAISAL)
+    with pytest.raises(ValidationError, match="review in progress"):
+        register_legacy_plan(plan, manager, signed_upload=_blank_pdf("again.pdf"), **legacy)
 
 
 def test_safe_pdf_rejects_active_and_encrypted_content():

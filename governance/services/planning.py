@@ -6446,7 +6446,12 @@ def register_legacy_plan(
     ensure_cycle_manager(actor, plan.cycle, action="import")
     _validate_decision_recorder(recorder, actor, plan.cycle, plan.cycle.final_body)
     if plan.revisions.filter(
-        state__in=[ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED]
+        state__in=[
+            ICTPlanRevisionState.DRAFT,
+            ICTPlanRevisionState.APPRAISAL,
+            ICTPlanRevisionState.REVIEW,
+            ICTPlanRevisionState.RETURNED,
+        ]
     ).exists():
         raise ValidationError(gettext("The plan already has a review in progress."))
     revision = ICTPlanRevision(
