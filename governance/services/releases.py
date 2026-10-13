@@ -404,7 +404,7 @@ def event(release, actor, action, notes="", stage=None):
     for recipient in recipients:
         if recipient is None or recipient.pk == actor_id:
             continue
-        if action == "DEPLOY" and recipient.pk == acceptor_id != release.owner_id:
+        if action == "DEPLOY" and recipient.pk == acceptor_id and acceptor_id != release.owner_id:
             # The acceptor hears of the stage once deployed, asked to accept it; its start reaches the
             # release owner only (R5-XCUT-04).
             continue
