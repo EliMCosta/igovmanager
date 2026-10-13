@@ -60,3 +60,40 @@ def test_open_data_omits_internal_id_lists(client, unit, user_factory):
     PublishedSnapshot.objects.update(payload={"name": "Published e-mail", "service_ids": ["secret"]})
     data = json.loads(client.get(reverse("public:open-data", args=["services", "json"])).content)
     assert "service_ids" not in data["records"][0]
+
+
+def test_process_open_data_exports_codes_for_old_and_new_snapshots(client, unit, user_factory):
+    from django.utils import translation
+
+    from governance.models import PublishedSnapshot
+    from governance.services.publication import resource_payload
+    from tests.support.it_processes import make_process
+
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    processes = [
+        make_process(unit, owner, code=code, name=name, criticality="CRITICAL")
+        for code, name in (("PRC-1", "New style"), ("PRC-2", "Old style"))
+    ]
+    for process in processes:
+        publication = prepare_draft(process, editor)
+        submit_for_review(publication, editor, publisher)
+        approve(publication, publisher)
+    old = processes[1]
+    with translation.override("pt-br"):
+        legacy = {
+            **resource_payload(old)[2],
+            "category": old.category.display_label,
+            "criticality": old.get_criticality_display(),
+            "lifecycle": old.get_lifecycle_display(),
+        }
+    PublishedSnapshot.objects.filter(slug=old.slug).update(payload=legacy)
+    assert legacy["criticality"] != "CRITICAL"
+
+    data = json.loads(client.get(reverse("public:open-data", args=["processes", "json"])).content)
+    assert data["count"] == 2
+    shapes = {(record["category"], record["criticality"], record["lifecycle"]) for record in data["records"]}
+    assert shapes == {("OPERATION", "CRITICAL", processes[0].lifecycle)}
+    csv_text = client.get(reverse("public:open-data", args=["processes", "csv"])).content.decode("utf-8-sig")
+    assert legacy["criticality"] not in csv_text

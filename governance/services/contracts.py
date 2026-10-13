@@ -661,7 +661,13 @@ def contract_next_action(contract: Contract, user=None) -> dict:
     renewal = {"responsible": manager, "step": 3, "can_act": can(CapabilityCode.CONTRACTS_MANAGE, "update")}
     if state == RenewalState.EXPIRED:
         return {"action": gettext("Close the expired contract"), **renewal, "step": 4}
-    if state in {RenewalState.START, RenewalState.URGENT}:
+    # A hand-typed or imported renewal start without the Renew decision records it first, like the flow card says.
+    undecided_renewal = False
+    if state == RenewalState.RENEWING and contract.renewal_decision != ContractRenewalDecision.RENEW:
+        from work.flows import running_run
+
+        undecided_renewal = running_run("contract-renewal", contract.pk) is None
+    if state in {RenewalState.START, RenewalState.URGENT} or undecided_renewal:
         pending = []
         recent = contract.supplier_evaluations.filter(
             period_end__gte=timezone.localdate() - timedelta(days=365)

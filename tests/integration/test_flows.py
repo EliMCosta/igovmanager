@@ -841,6 +841,9 @@ def test_renewal_actions_wait_for_the_decision_window_and_spare_who_cannot_open_
     assert "Waiting for Manager" in html and edit not in html
     client.force_login(manager)
     Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
+    # A typed start without the decision still asks for it (the next action only); once recorded, nothing does.
+    assert client.get(url).content.decode().count("#id_renewal_decision_section") == 1
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
     assert "#id_renewal_decision_section" not in client.get(url).content.decode()
 
 
@@ -1266,6 +1269,10 @@ def test_the_next_action_never_links_to_a_flow_start_the_window_refuses(client, 
     # A hand-typed start of renewal makes the contract renewing outside the window.
     Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
     contract.refresh_from_db()
+    # Without the decision the first step is the decision, never the addendum beside a card that says so.
+    assert str(contract_next_action(contract, manager)["action"]) == "Record the renewal decision"
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
+    contract.refresh_from_db()
     action = contract_next_action(contract, manager)
     addendum = reverse("management:instrument-create", args=[contract.pk]) + "?instrument_type=ADDENDUM"
     assert [item.url for item in action["pending"]] == [addendum]
@@ -1274,8 +1281,34 @@ def test_the_next_action_never_links_to_a_flow_start_the_window_refuses(client, 
     assert reverse("management:flow-run-start", args=["contract-renewal", contract.pk]) not in html
     Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=30))
     contract.refresh_from_db()
-    # Inside the window the flow still waits for the "Renew" decision it prepares.
-    assert str(contract_next_action(contract, manager)["action"]) == "Formalize the renewal instrument"
-    Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
+    # Inside the window, with the "Renew" decision it prepares, the flow comes before the addendum.
+    assert str(contract_next_action(contract, manager)["action"]) == "Start the renewal flow"
+
+
+def test_a_hand_typed_renewal_start_records_the_decision_before_the_flow_and_the_addendum(
+    manager, template, contract
+):
+    from governance.services.contracts import contract_next_action
+
+    today = timezone.localdate()
+    ready_contract(contract, manager, ends=today + timedelta(days=30))
+    Contract.objects.filter(pk=contract.pk).update(renewal_started_at=today)
+    contract.refresh_from_db()
+    assert contract.renewal_state == "RENEWING"
+    action = contract_next_action(contract, manager)
+    # The same step as START/URGENT: the evaluation it rests on, then the decision.
+    assert str(action["action"]) == "Record the renewal decision"
+    assert [str(item) for item in action["pending"]] == [
+        "An approved performance evaluation from the last 12 months",
+        "Record renewal decision",
+    ]
+    approved = approved_evaluation(contract, manager, today)
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW", renewal_evaluation=approved)
     contract.refresh_from_db()
     assert str(contract_next_action(contract, manager)["action"]) == "Start the renewal flow"
+    run = flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract, today=today)
+    assert str(contract_next_action(contract, manager)["action"]) == "Carry out the renewal flow"
+    finish(run, today)
+    contract.refresh_from_db()
+    # The flow done, the contract stays renewing until the addendum extends the term.
+    assert str(contract_next_action(contract, manager)["action"]) == "Formalize the renewal instrument"

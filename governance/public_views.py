@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 
 from django.conf import settings
 from django.core.paginator import Paginator
@@ -26,6 +27,7 @@ from governance.models import (
     PublishedSnapshot,
 )
 from governance.services.publication import published_snapshots
+from governance.snapshot_choices import payload_code
 
 PUBLIC_SEARCH_MAX_LENGTH = 100
 PUBLIC_SEARCH_MAX_RESULTS = 500
@@ -262,6 +264,7 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
 
 # Internal state some older snapshots still carry; the portal never shows it.
 INTERNAL_PAYLOAD_KEYS = {"renewal_state"}
+PROCESS_CHOICE_KEYS = {"category", "criticality", "lifecycle"}
 
 OPEN_DATA_RESOURCES = {
     "services": PublicationResource.SERVICE,
@@ -294,6 +297,9 @@ def open_data(request: HttpRequest, resource: str, extension: str) -> HttpRespon
             request,
             HttpResponse(gettext("Exports exceed the limit of 10,000 records."), status=413),
         )
+    # A process publishes codes; older snapshots hold labels in the preparer's language: export codes for both.
+    code = lru_cache(payload_code)
+    is_process = resource_type == PublicationResource.PROCESS
     records = [
         {
             "slug": snapshot.slug,
@@ -301,7 +307,7 @@ def open_data(request: HttpRequest, resource: str, extension: str) -> HttpRespon
             "published_at": snapshot.published_at.isoformat() if snapshot.published_at else "",
             # Internal id lists (e.g. a process's linked services) may name unpublished records.
             **{
-                key: value
+                key: code(key, value) if is_process and key in PROCESS_CHOICE_KEYS else value
                 for key, value in snapshot.payload.items()
                 if not key.endswith("_ids") and key not in INTERNAL_PAYLOAD_KEYS
             },
