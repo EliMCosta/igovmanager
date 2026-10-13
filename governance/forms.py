@@ -508,7 +508,7 @@ FIELD_DESCRIPTIONS = {
         "Rate compliance with contractual standards and obligations from 1 to 5."
     ),
     "contract": gettext_lazy("Select the contract related to this record."),
-    "contracts": gettext_lazy("Select the risk-related contracts."),
+    "contracts": gettext_lazy("Select the related contracts."),
     "controls": gettext_lazy("Select the SCF controls served or referenced by this document."),
     "corrective_actions": gettext_lazy("Describe the actions needed to correct the exercise findings."),
     "criticality": gettext_lazy(
@@ -2692,6 +2692,7 @@ class GovernanceRiskForm(StyledModelForm):
         "accepted_until": gettext_lazy("Enter the date until which the risk acceptance remains valid."),
         "rationale": gettext_lazy("Record the justification for the assessment or acceptance of the risk."),
         "program_control_ids": gettext_lazy("Select the compliance controls that treat this risk."),
+        "contracts": gettext_lazy("Select the risk-related contracts."),
     }
 
     def __init__(self, *args, actor=None, **kwargs):

@@ -97,7 +97,7 @@
     "work/flows.py#start_alerts": "5084c9cd26684a5a0b9534be18c4d9fabd86e6930174d05642c576bf50c7ccd8",
     "work/flows.py#start_run": "efc4387f4301cbb2d71da920de4cb46d7b6be180dec4c500e9e69f0d9bab3526",
     "work/jobs.py#flow_projections": "e99e842b9ad456f1075bdf2acdac58b27da655adde28b02ec0202708753029c0",
-    "work/services.py#transition_task": "d6f4f75c41e022e0631ec596650a13f5ed897f29045b6cd8939c8254c72e474d"
+    "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8"
   },
   "contract-review": {
     "governance/services/oversight.py": "60148da162cc9f85938e9d542769f29ca0505d4e1e9bc9d4ff83c346177ac660",
@@ -252,7 +252,7 @@
     "work/flows.py#reproject": "9f123d26a528405069c2b89090f98cd867337831b9a0fcf5cdaf6b9c45d981fe",
     "work/flows.py#request_cancel": "f95e5009090071958074dde670765c56bd39f3b00498be81c862386abac9f0f2",
     "work/flows.py#start_run": "efc4387f4301cbb2d71da920de4cb46d7b6be180dec4c500e9e69f0d9bab3526",
-    "work/services.py#transition_task": "d6f4f75c41e022e0631ec596650a13f5ed897f29045b6cd8939c8254c72e474d"
+    "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8"
   },
   "project-changes": {
     "work/project_services.py": "ecab2fbca928967de3b2d9b133c786f7358fb90e1805a2c3456bb9010735c7e6",
@@ -261,7 +261,7 @@
   },
   "project-delivery": {
     "governance/services/pdca.py#require_project": "8d4bebeaf5836d657e74b72aef73f6307aa24966e1417e8f60cb1eeced543b56",
-    "work/services.py": "afe268d7c1a4b7888943064115142596d77883126afd0db8a774d86eaf2d10ce",
+    "work/services.py": "5a805806c4a03bdd8cabf26fdf58f110baa64c253b27af49b29a8262b4716fb8",
     "work/services.py#create_project": "6dad1626c358a1b3b98e698851732cc354fbeb6eaf6bd4d39d59c21017758557",
     "work/services.py#transition_project": "88023ac4cece592663efa7672f24e4b47414314b9422625d35955c5933acab1e"
   },
@@ -320,7 +320,7 @@
     "work/routines.py#generate": "957d7c16b29c62e3a5ce082648a5aa57f2be21ada7e3bdabf480b7e2d4e3eda1",
     "work/routines.py#preview": "7780a5dfd2d5b16e477c5ce68c5d7dec69231d094ca569727b0e2c5cfb349f70",
     "work/routines.py#save_routine": "671eb0958235b50905358cce059f998982614b900ef347f1fbdfb6e94e00cc90",
-    "work/services.py#transition_task": "d6f4f75c41e022e0631ec596650a13f5ed897f29045b6cd8939c8254c72e474d"
+    "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8"
   },
   "scrum-delivery": {
     "work/scrum_services.py": "35386744a059c25ec22a7ec3f7e8a0168ac624d82eff99e53eb2529e56a11756",
@@ -392,14 +392,14 @@
     "work/jobs.py#reconcile_work": "03f2d9c151651d225e3e858951e46c816e731a973e8eedecd447a6b8aaf66fa0",
     "work/jobs.py#work_deadline_alerts": "ef180904efe0124ec0c1b118c3cb9b24249b8f76e741b8213ede015541d8e443",
     "work/reconciliation.py#reconcile_all_tasks": "85fd9f1a5300d643607c0143f6f87ba169e8bb15bd441b47c35fa227fd600ec3",
-    "work/services.py": "afe268d7c1a4b7888943064115142596d77883126afd0db8a774d86eaf2d10ce",
+    "work/services.py": "5a805806c4a03bdd8cabf26fdf58f110baa64c253b27af49b29a8262b4716fb8",
     "work/services.py#assign_task": "28553e74d159b18a2e34c4557e818183d4d7f10c075a2fb377a7ca9237f328d9",
     "work/services.py#claim_task": "079e9a4e2e559965065eba59d621e1fb22ffb52e5a90629823cbdabcc5872cd8",
     "work/services.py#close_source_task": "231b0c2d3d0cd99b1f297903056b84af0addcda392db9f88e3dcb82f829a731d",
     "work/services.py#create_task": "fef5cbf9c6990174b894f8f8ccc55e267973a9366faccbbf2a466be955b7448d",
     "work/services.py#emit_deadline_alerts": "27f8f4f651c476cbf4dfd238b5e47d2ad1b1b4ef01ab6948f03624e8b66449d9",
     "work/services.py#return_task_to_pool": "317c839d32b22c9cda11f2ba20c5840ee92a61a20668ab7f9c846f206d629a98",
-    "work/services.py#transition_task": "d6f4f75c41e022e0631ec596650a13f5ed897f29045b6cd8939c8254c72e474d",
+    "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8",
     "work/task_workflow.py#transition_options": "89ae375a076235f2052793fc28d9e470cad0c5a1a3ecdcf919f4fa5fa5cc2fdd"
   }
 }

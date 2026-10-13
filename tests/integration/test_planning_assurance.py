@@ -181,6 +181,10 @@ def test_deliberation_task_names_the_gate_and_final_stage_notifies_the_recorder(
     tasks = collect_open_responsibilities(approver, include_internal=True)["tasks"]
     task = next(item for item in tasks if item["_key"].endswith(f"planning-foundation:{foundation.pk}"))
     assert task["due_date"] == submitted_on + timedelta(days=5)
+    # The base revision tells the rounds of one cycle apart (R6-PLAN-08).
+    assert str(task["title"]) == (
+        f"Deliberate on the inventory of needs: {foundation.cycle.code} · revision {foundation.revision}"
+    )
 
 
 def test_study_allowed_but_selection_requires_approved_scope(planning_case):

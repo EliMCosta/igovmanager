@@ -645,7 +645,7 @@ def test_transition_outcomes_and_pool_return_notify_followers_not_actor(unit, us
     follower = user_factory(role=Role.VIEWER, unit=unit)
     role = worker.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
 
-    task = create_task(actor=manager, unit=unit, title="Standalone task with outcomes", assignee=worker)
+    task = create_task(actor=manager, unit=unit, title="Annual review", assignee=worker)
     from tests.support.planning_helpers import plan_execution
 
     plan_execution(task=task)
@@ -657,10 +657,24 @@ def test_transition_outcomes_and_pool_return_notify_followers_not_actor(unit, us
     assert not TaskFollower.objects.filter(task=self_assigned, user=worker).exists()
     TaskFollower.objects.create(task=task, user=follower)
 
+    # A generated title reads in each reader's language in the outcome notice too (R6-PLAN-08).
+    from django.utils import translation
+    from django.utils.translation import gettext_lazy
+
+    from core.localization import freeze_text
+
+    Task.objects.filter(pk=task.pk).update(
+        source_snapshot={"title_i18n": freeze_text(gettext_lazy("Annual review"))}
+    )
+    task.refresh_from_db()
     transition_task(actor=worker, task=task, action="start")
     transition_task(actor=worker, task=task, action="done")
     assert Notification.objects.filter(recipient=follower, title="Task completed").count() == 1
     assert not Notification.objects.filter(recipient=worker, title="Task completed").exists()
+    with translation.override("pt-br"):
+        assert Notification.objects.get(recipient=follower, title="Task completed").display_message == (
+            "Revisão anual"
+        )
 
     transition_task(actor=manager, task=task, action="reopen", justification="Rework needed")
     assert Notification.objects.filter(recipient=follower, title="Task reopened").count() == 1

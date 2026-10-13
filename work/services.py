@@ -1499,7 +1499,10 @@ def transition_task(
                     )
                 ),
                 title=title,
-                message=f"{task.title}: {justification}" if justification else task.title,
+                # The reader-language title, as elsewhere (R6-PLAN-08).
+                message=format_lazy("{}: {}", task.title_text, justification)
+                if justification
+                else task.title_text,
                 link=_task_link(task),
                 severity=severity,
             )

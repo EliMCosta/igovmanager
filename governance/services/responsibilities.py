@@ -1077,14 +1077,24 @@ def _workflow_task_candidates(
             domain="planejamento",
             # The coordinator's and the recorder's tasks say what to do (R4-PLAN-06); a follower's, which
             # deliberation the base is heading to.
+            # The revision of the base tells apart the rounds of one cycle, as for plan drafts (R6-PLAN-08).
             title=format_lazy(
                 {
-                    ("execute", True): gettext_lazy("Complete and submit the work plan: {value0}"),
-                    ("execute", False): gettext_lazy("Complete and submit the needs inventory: {value0}"),
-                    ("review", True): gettext_lazy("Deliberate on the work plan: {value0}"),
-                    ("review", False): gettext_lazy("Deliberate on the inventory of needs: {value0}"),
+                    ("execute", True): gettext_lazy(
+                        "Complete and submit the work plan: {value0} · revision {value1}"
+                    ),
+                    ("execute", False): gettext_lazy(
+                        "Complete and submit the needs inventory: {value0} · revision {value1}"
+                    ),
+                    ("review", True): gettext_lazy(
+                        "Deliberate on the work plan: {value0} · revision {value1}"
+                    ),
+                    ("review", False): gettext_lazy(
+                        "Deliberate on the inventory of needs: {value0} · revision {value1}"
+                    ),
                 }[group, preparation],
                 value0=item.cycle.code,
+                value1=f"{item.revision}",
             )
             if group != "follow"
             else format_lazy(

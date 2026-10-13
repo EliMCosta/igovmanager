@@ -12048,7 +12048,7 @@ msgstr ""
 "organizacional."
 
 msgid "IT strategic plan and separate IT tactical plan"
-msgstr "plano estratégico de TI e plano tático de TI separados"
+msgstr "Plano estratégico de TI e plano tático de TI separados"
 
 msgid "consolidated strategic/tactical IT plan"
 msgstr "Plano estratégico e tático de TI consolidado"
@@ -18547,7 +18547,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "Tactical IT plan returned for realignment: {value0}"
-msgstr "plano tático de TI devolvido para realinhamento: {value0}"
+msgstr "Plano tático de TI devolvido para realinhamento: {value0}"
 
 msgid ""
 "A new review of the IT strategic plan has been approved. Review the "
@@ -18558,7 +18558,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "Tactical IT plan requires alignment correction: {value0}"
-msgstr "plano tático de TI requer correção de alinhamento: {value0}"
+msgstr "Plano tático de TI requer correção de alinhamento: {value0}"
 
 #, python-brace-format
 msgid ""
@@ -18570,7 +18570,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "Tactical IT plan requires review: {value0}"
-msgstr "plano tático de TI requer revisão: {value0}"
+msgstr "Plano tático de TI requer revisão: {value0}"
 
 msgid ""
 "The approval of a new revision of the IT strategic plan has invalidated the "
@@ -28514,7 +28514,7 @@ msgstr ""
 "prioridades da organização ao planejamento de TIC."
 
 msgid "IT strategic plan and IT tactical plan"
-msgstr "plano estratégico de TI e plano tático de TI"
+msgstr "Plano estratégico de TI e plano tático de TI"
 
 msgid "Tactical and operational objectives"
 msgstr "Objetivos táticos e operacionais"
@@ -34269,7 +34269,7 @@ msgid "By saving, this portfolio will be associated with the IT tactical plan."
 msgstr "Ao salvar, este portfólio será associado ao plano tático de TI."
 
 msgid "IT tactical plan associated with the portfolio."
-msgstr "plano tático de TI associado ao portfólio."
+msgstr "Plano tático de TI associado ao portfólio."
 
 #, python-brace-format
 msgid "Portfolio of {value0}"
@@ -57423,3 +57423,22 @@ msgstr "Coberta pela ação tática %(actions)s."
 #, python-format
 msgid "Starts on %(date)s."
 msgstr "Começa em %(date)s."
+
+#, python-brace-format
+msgid "Complete and submit the work plan: {value0} · revision {value1}"
+msgstr "Concluir e submeter o plano de trabalho: {value0} · revisão {value1}"
+
+#, python-brace-format
+msgid "Complete and submit the needs inventory: {value0} · revision {value1}"
+msgstr "Concluir e submeter o inventário de necessidades: {value0} · revisão {value1}"
+
+#, python-brace-format
+msgid "Deliberate on the work plan: {value0} · revision {value1}"
+msgstr "Deliberar sobre o plano de trabalho: {value0} · revisão {value1}"
+
+#, python-brace-format
+msgid "Deliberate on the inventory of needs: {value0} · revision {value1}"
+msgstr "Deliberar sobre o inventário de necessidades: {value0} · revisão {value1}"
+
+msgid "Select the related contracts."
+msgstr "Selecione os contratos relacionados."
