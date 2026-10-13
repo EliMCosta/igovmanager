@@ -823,6 +823,59 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
+def test_the_earlier_start_reminder_names_the_project_only_to_who_may_see_it(
+    planning_case, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.localization import localized_date
+    from governance.models import PlanningAction
+    from governance.services.planning import create_plan_revision
+    from work.planning import earlier_start_notices
+
+    manager, approver, cycle, _, _, revision, action = planning_case
+    today = timezone.localdate()
+    PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=3))
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-HIDDEN"))
+    project_manager = user_factory(superuser=True)
+    _grant_work_management(project_manager)
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="HIDES",
+        title=action.title,
+        description=action.description,
+        manager=project_manager,
+        planned_start=today,
+        planned_end=action.planned_end,
+    )
+    link_project(actor=manager, action=action, project=project)
+    request_earlier_start(actor=project_manager, project=project, action=action, reason="Ready.")
+
+    draft = create_plan_revision(revision.plan, manager)
+    moved = PlanningAction.objects.get(plan_revision=draft, predecessor_action=action)
+    # A plan editor without project access reads the reminder without the project's code (R12 review).
+    role = AccessRole.objects.create(code="PLAN_EDITOR", name="Plan editor")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE)
+        )
+    )
+    editor = user_factory(role=role, unit=None)
+
+    (notice,) = earlier_start_notices(draft, editor, cycle)
+    assert str(notice) == (
+        f"Earlier start of {moved.code} requested on {localized_date(today)}: move its planned start."
+    )
+    (visible_notice,) = earlier_start_notices(draft, manager, cycle)
+    assert f"for project {project.code}" in str(visible_notice)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
 def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, user_factory, client):
     from datetime import timedelta
 

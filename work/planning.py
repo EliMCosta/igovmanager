@@ -262,6 +262,13 @@ def earlier_start_notices(revision, user, cycle):
         ).order_by("created_at")
     )
     projects = Project.objects.in_bulk([request.dedup_key.rsplit(":", 1)[1] for request in requests])
+    from work.permissions import project_queryset_for_user
+
+    visible_projects = set(
+        project_queryset_for_user(user)
+        .filter(pk__in=[project.pk for project in projects.values()])
+        .values_list("pk", flat=True)
+    )
     notices = []
     for request in requests:
         action = drafts[request.about]
@@ -270,9 +277,11 @@ def earlier_start_notices(revision, user, cycle):
             continue
         notice = Issue(
             # The date the request was made, not a start asked for; no requester is kept, the project is
-            # named instead (R12-PLAN-03).
+            # named instead — only to a reader who may see it (R12-PLAN-03, R12 review).
             gettext(
                 "Earlier start of %(code)s requested on %(date)s for project %(project)s: move its planned start."
+                if project.pk in visible_projects
+                else "Earlier start of %(code)s requested on %(date)s: move its planned start."
             )
             % {
                 "code": action.code,
