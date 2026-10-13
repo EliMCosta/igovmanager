@@ -51,10 +51,12 @@
 {% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Solutions in planning revisions" %}</h2>
-  {% for solution in solutions %}
+  {% for row in solutions %}{% with solution=row.solution %}
   <p>
     <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' solution.pk %}{% endscope_link %}">{{ solution }}</a> · {{ solution.plan_revision }} · {{ solution.get_state_display }}</p>
-  {% empty %}
+  {% if row.draft %}<p>{% translate "Draft in progress" %}: <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' row.draft.pk %}{% endscope_link %}">{{ row.draft.plan_revision }}</a> · {{ row.draft.get_state_display }}</p>{% endif %}
+  {% if row.history %}<details><summary>{% blocktranslate count count=row.history|length %}{{ count }} earlier revision{% plural %}{{ count }} earlier revisions{% endblocktranslate %}</summary><ul>{% for item in row.history %}<li>{{ item.plan_revision }} · {{ item.plan_revision.get_state_display }}</li>{% endfor %}</ul></details>{% endif %}
+  {% endwith %}{% empty %}
   <p>{% if plan_entries %}{% translate "The planning cycle has not defined a solution for the linked needs yet." %}{% else %}{% translate "Propose the demand to a planning cycle to assess its response." %}{% endif %}</p>
   {% endfor %}
 </section>

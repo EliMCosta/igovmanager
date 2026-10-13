@@ -868,6 +868,32 @@ def mark_plan_demands(revision):
             )
 
 
+def revision_lineages(items, *, grouped=True):
+    """One row per plan action or solution of a plan, which each revision copies (R3-PLAN-07, R4-PLAN-05).
+
+    Yields its version in force, else its open draft; the open draft beside the version in force; and the
+    superseded and discarded copies, for the row's history. Ungrouped, every copy is its own row.
+    """
+    lineages = {}
+    for item in items:
+        key = (item.plan_revision.plan_id, item.code) if grouped else item.pk
+        lineages.setdefault(key, []).append(item)
+    open_states = {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+    for copies in lineages.values():
+        copies.sort(key=lambda item: item.plan_revision.revision)
+        current = next(
+            (item for item in copies if item.plan_revision_id == item.plan_revision.plan.current_revision_id),
+            None,
+        )
+        draft = next((item for item in copies if item.plan_revision.state in open_states), None)
+        shown = current or draft or copies[-1]
+        yield (
+            shown,
+            (draft if draft is not shown else None),
+            [item for item in copies if item not in {shown, draft}],
+        )
+
+
 def traceability(actor, demand, *, grouped=True):
     """The plan actions serving a demand. Grouped, one row per action of a plan (the page); otherwise one
     row per revision's copy (the API contract)."""
@@ -892,28 +918,14 @@ def traceability(actor, demand, *, grouped=True):
     def shown(item, restricted):
         return item if item and (restricted or item.visibility != "RESTRICTED") else None
 
-    # One row per action of a plan (R3-PLAN-07): its version in force, else its open draft; the
-    # superseded and discarded copies go to the row's history.
-    lineages = {}
-    for action in actions:
-        key = (action.plan_revision.plan_id, action.code) if grouped else action.pk
-        lineages.setdefault(key, []).append(action)
-    open_states = {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
-    for copies in lineages.values():
-        copies.sort(key=lambda item: item.plan_revision.revision)
-        current = next(
-            (item for item in copies if item.plan_revision_id == item.plan_revision.plan.current_revision_id),
-            None,
-        )
-        draft = next((item for item in copies if item.plan_revision.state in open_states), None)
-        action = current or draft or copies[-1]
+    for action, draft, history in revision_lineages(actions, grouped=grouped):
         links = projects.filter(planning_action_links__action=action).distinct()
         updates = action.progress_updates.filter(period__state="APPROVED").order_by("-period__period_end")
         restricted = planning_access.can_view_cycle(actor, action.plan_revision.plan.cycle, restricted=True)
         rows.append(
             {
-                "draft": draft if draft is not action else None,
-                "history": [item for item in copies if item not in {action, draft}],
+                "draft": draft,
+                "history": history,
                 "action": action,
                 "goal": shown(action.goal, restricted),
                 "operational_objective": shown(action.operational_objective, restricted),

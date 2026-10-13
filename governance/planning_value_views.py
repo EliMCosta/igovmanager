@@ -619,9 +619,17 @@ def detail(request, kind, pk):
     if kind == "options" and record.selected_solutions.exists():
         context["can_edit"] = False
     if kind == "needs":
-        context["solutions"] = (
-            services.visible(request.user, m.PlanningSolution).filter(needs__inventory_item=record).distinct()
-        )
+        # Each solution once, as its actions: in force or drafted, older copies collapsed (R4-PLAN-05).
+        context["solutions"] = [
+            {"solution": solution, "draft": draft, "history": history}
+            for solution, draft, history in services.revision_lineages(
+                services.visible(request.user, m.PlanningSolution)
+                .filter(needs__inventory_item=record)
+                .distinct()
+                .select_related("plan_revision__plan")
+                .order_by("plan_revision__plan__code", "code")
+            )
+        ]
     if kind == "streams":
         context["demands"] = services.visible_demands(request.user).filter(value_stream=record)
         context["stream_processes"] = services.related(request.user, m.ITProcess).filter(value_streams=record)

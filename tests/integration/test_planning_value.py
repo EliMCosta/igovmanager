@@ -872,3 +872,31 @@ def test_untriaged_demand_waits_in_the_planning_managers_task_pool(
     assert not [pool for pool in pools_left if pool["create_url"].endswith(triage)]
     client.force_login(manager)
     assert task in client.get(pools, {"tab": "pools"}).context["page"]
+
+
+@pytest.mark.locale("en")
+def test_the_demand_lists_each_solution_once_with_its_draft_and_earlier_revisions(planning_case, client):
+    from governance.services.planning import create_plan_revision, submit_plan_revision
+    from tests.support.planning import _decision
+
+    manager, approver, _, _, need, revision, _ = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-FIRST"))
+    draft = create_plan_revision(revision.plan, manager)
+    client.force_login(manager)
+    url = reverse("management:planning-value-detail", args=["needs", need.inventory_item_id])
+
+    # Each revision copies the solution: the demand shows it once, as it shows the actions (R4-PLAN-05).
+    (row,) = client.get(url).context["solutions"]
+    assert (row["solution"].plan_revision_id, row["draft"].plan_revision_id, row["history"]) == (
+        revision.pk,
+        draft.pk,
+        [],
+    )
+    submit_plan_revision(draft, manager, approver)
+    _approve_plan(draft, approver, **_decision("ATA-SECOND"))
+    page = client.get(url)
+    (row,) = page.context["solutions"]
+    assert (row["solution"].plan_revision_id, row["draft"]) == (draft.pk, None)
+    assert [item.plan_revision_id for item in row["history"]] == [revision.pk]
+    assert "1 earlier revision" in page.content.decode()
