@@ -850,6 +850,12 @@ def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, 
     PlanningAction.objects.filter(plan_revision=draft, predecessor_action=action).update(planned_start=today)
     mark_awaiting_project(tasks)
     assert [task.awaiting_project for task in tasks] == [{"from": None}] * 2
+    # Not under a plan action, a planned project's tasks wait for its own planned start.
+    from work.models import PlanningActionProjectLink
+
+    PlanningActionProjectLink.objects.filter(project=project).delete()
+    mark_awaiting_project(tasks)
+    assert [task.awaiting_project for task in tasks] == [{"from": today + timedelta(days=10)}] * 2
 
 
 @pytest.mark.django_db

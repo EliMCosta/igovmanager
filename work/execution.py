@@ -394,6 +394,9 @@ def mark_awaiting_project(tasks):
             if ahead and not any(start and end and start <= today <= end for start, end in spans)
             else None
         )
+        planned = task.project.planned_start
+        if not spans and task.project.status == ProjectStatus.PLANNED and planned and planned > today:
+            gate = planned  # not under a plan action: the project's own planned start
         if gate or task.project.status == ProjectStatus.PLANNED:
             task.awaiting_project = {"from": gate}
 
