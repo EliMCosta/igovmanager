@@ -58,6 +58,29 @@ def test_assessment_precedes_actions(planning_case, client):
     assert solutions.plan_issues(revision)  # An incomplete delivery plan still cannot be submitted.
 
 
+def test_the_choose_page_names_the_single_alternative_reason_it_waits_for(planning_case, client):
+    actor, *_, revision, action = planning_case
+    solution = action.solution
+    # Legacy data: the assessment was consolidated before the single-alternative reason was required, and
+    # its snapshot already records it empty (R13 review).
+    m.PlanningSolution.objects.filter(pk=solution.pk).update(
+        analysis_level="COMPLETE", single_option_reason=""
+    )
+    assessment = m.PlanningSolutionAssessment.objects.get(pk=solution.assessment.pk)
+    m.PlanningSolutionAssessment.objects.filter(pk=assessment.pk).update(
+        snapshot=assurance.assessment_definition(assessment)
+    )
+    client.force_login(actor)
+    detail = reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    response = client.get(
+        reverse("management:planning-solution-select", args=[solution.pk]), follow=True
+    )
+    assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]
+    assert [str(message) for message in response.context["messages"]] == [
+        "Compare viable alternatives or explain why only one is viable."
+    ]
+
+
 def test_a_conclusion_that_does_not_fit_the_alternative_says_what_fits(planning_case, client):
     actor, *_, revision, action = planning_case
     solution = action.solution

@@ -100,9 +100,18 @@ def select(request, pk):
         # A revision no longer in draft (an old tab or Back): say why on the solution (R6-PLAN-07).
         messages.error(request, " ".join(exc.messages))
         return redirect("management:planning-value-detail", kind="solutions", pk=pk)
-    if request.method == "GET" and planning_solutions.assessment_blockers(solution):
+    blockers = planning_solutions.assessment_blockers(solution) if request.method == "GET" else []
+    if blockers:
         # Nothing to choose yet: say why where the assessment is made, not on an empty form (R5-PLAN-01).
-        messages.info(request, planning_solutions.unassessed_choice())
+        # A consolidated assessment can still block, e.g. a missing single-alternative reason on legacy
+        # data: name the real blocker (R13 review).
+        blocked = (
+            planning_solutions.unassessed_choice()
+            if planning_solutions.unassessed_choice() in blockers
+            or planning_assurance.unconsolidated() in blockers
+            else " ".join(str(blocker) for blocker in blockers)
+        )
+        messages.info(request, blocked)
         return redirect("management:planning-value-detail", kind="solutions", pk=pk)
 
     class Selection(CommandForm):
