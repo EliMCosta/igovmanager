@@ -26,7 +26,8 @@ const data = JSON.parse(require('fs').readFileSync(0,'utf8'));
   await page.keyboard.press('Enter');
   await expect(page.locator('[name=solution]')).toHaveValue(data.detail.split('/').filter(Boolean).at(-1));
   await expect(page.locator('[name=title]')).toHaveValue('');
-  await expect(page.locator('[name=planned_start]')).toHaveValue('');
+  // The goal and objective come chosen, so the dates are suggested for review (R9-PLAN-05, R10-PLAN-01).
+  await expect(page.locator('#id_planned_start_helptext')).toContainText('Review before saving.');
   await context.clearCookies();
   await context.addCookies([{name:'sessionid',value:data.outsider,url:data.base}]);
   expect([403,404]).toContain((await page.goto(new URL(data.detail,data.base).href)).status());
