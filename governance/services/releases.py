@@ -404,6 +404,14 @@ def event(release, actor, action, notes="", stage=None):
     for recipient in recipients:
         if recipient is None or recipient.pk == actor_id:
             continue
+        if (
+            action == "DEPLOY"
+            and recipient.pk == acceptor_id
+            and not has_action_capability(recipient, EXECUTE_CAP, "execute", unit_id=str(stage.unit_id))
+        ):
+            # The acceptor hears of the stage once deployed, asked to accept it; its start only reaches
+            # them when they may also run it (R5-XCUT-04).
+            continue
         notify(
             recipient,
             key=f"release-event:{release_event.pk}:{recipient.pk}",
@@ -984,7 +992,7 @@ def accept_stage(*, actor, stage, notes):
         )
     if stage.state != ReleaseStage.State.DEPLOYED or not notes.strip():
         raise ValidationError(
-            gettext("The person responsible shall record the acceptance of an implemented step.")
+            gettext("The person responsible shall record the acceptance of an implemented stage.")
         )
     versions = stage_versions(stage)
     errors = delivery_blockers(stage) + version_readiness(versions, on_date=timezone.localdate(), actor=actor)

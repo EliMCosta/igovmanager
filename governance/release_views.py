@@ -283,8 +283,9 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
                     "Adding a stage to an approved change sends the change back for decision: plan the "
                     "stages before submitting it."
                 )
-        if model is ReleaseStage and name == "release":
-            # A completed or cancelled release takes no new stage; the stage's own release stays.
+        if model in {ReleaseStage, ReleaseItem} and name == "release":
+            # A completed or cancelled release takes no new stage or item; the record's own release
+            # stays (R5-XCUT-04).
             field.queryset = field.queryset.filter(
                 ~Q(state__in=[Release.State.COMPLETED, Release.State.CANCELLED])
                 | Q(pk=getattr(instance, "release_id", None))

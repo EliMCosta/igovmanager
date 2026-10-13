@@ -24,7 +24,7 @@
           {% if change.operational_class != "STANDARD" %}<label class="ui-label">{% translate "Responsible for the decision" %}
             <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
-              {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}"{% if reviewer.pk == change.decision_reviewer_id %} selected{% endif %}>{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
+              {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}"{% if reviewer.pk == workflow.preselected_reviewer_id %} selected{% endif %}>{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
             </select>
           </label>{% else %}<p>{{ change.policy }}</p>{% endif %}
           <button class="ui-button ui-button-primary">{% translate "Assess impact and send" %}</button>

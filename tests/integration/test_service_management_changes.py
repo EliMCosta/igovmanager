@@ -951,6 +951,8 @@ def test_a_draft_change_plans_every_stage_before_its_one_decision(release_setup,
         assert back.split("?")[0] == change_url
         assert [str(message) for message in saved.context["messages"]] == ["Stage saved."]
     assert draft.release_stages.count() == 2
+    # The one eligible decider comes preselected on the first submission (R5-XCUT-04).
+    assert f'<option value="{s["reviewer"].pk}" selected>' in client.get(change_url).content.decode()
     # The stage opens its change and its release.
     stage_page = client.get(
         reverse("management:release-record", args=["stages", draft.release_stages.first().pk])
@@ -958,6 +960,12 @@ def test_a_draft_change_plans_every_stage_before_its_one_decision(release_setup,
     assert f'href="{change_url}' in stage_page
     assert f'href="{reverse("management:release-record", args=["releases", s["release"].pk])}' in stage_page
     change = assess_change(draft, s["actor"], s["reviewer"])
+    # The decider reads what to decide: the change and its stages (R5-XCUT-04).
+    assert Notification.objects.get(
+        recipient=s["reviewer"], dedup_key__startswith=f"change-submitted:{change.pk}:"
+    ).message == (
+        f"Change {change.external_reference} awaits your decision: {change.title} (2 release stages)."
+    )
     change = decide_change(change, s["reviewer"], approve=True, notes="Approved scope")
     assert services.authorization_blockers(change) == []  # no second decision
     assert f'href="{add}' not in client.get(change_url).content.decode()

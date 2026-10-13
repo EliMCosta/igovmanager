@@ -749,15 +749,15 @@ class ReleaseEvent(ValidatedRecord):
     def action_label(self):
         return {
             "APPROVED": gettext_lazy("Release approved"),
-            "DEPLOY": gettext_lazy("Deployment requested"),
+            "DEPLOY": gettext_lazy("Stage started"),
             "DEPLOYED": gettext_lazy("Deployment confirmed"),
             "ACCEPTED": gettext_lazy("Stage accepted and made available"),
             "COMPLETED": gettext_lazy("Release completed"),
             "REPLANNED": gettext_lazy("Release replanned"),
             "ROLLBACK": gettext_lazy("Reversion requested"),
             "ROLLED_BACK": gettext_lazy("Reversion confirmed."),
-            "FAILED": gettext_lazy("Failed confirmed"),
-            "BLOCKED": gettext_lazy("Step blocked"),
+            "FAILED": gettext_lazy("Failure confirmed"),
+            "BLOCKED": gettext_lazy("Stage blocked"),
             "VERIFYING": gettext_lazy("Awaiting confirmation"),
             "CANCELLED": gettext_lazy("Release cancelled"),
         }.get(self.action, self.action)

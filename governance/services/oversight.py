@@ -6,7 +6,7 @@ from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext_lazy
 
 from core.localization import localized_choice_label
 from core.models import CapabilityCode, NotificationSeverity
@@ -318,15 +318,23 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
         ]
     )
     settle_own_requests(change, actor)
+    stages = change.release_stages.count()
     notify(
         reviewer,
         key=f"change-submitted:{change.pk}:{change.assessed_at.isoformat()}",
         title=format_lazy(
             gettext_lazy("Change pending decision: {value0}"), value0=f"{change.external_reference}"
         ),
+        # What to decide: the change and the release stages it covers (R5-XCUT-04).
         message=format_lazy(
-            gettext_lazy("{value0} concluded the impact assessment."),
-            value0=actor.get_full_name() or actor.get_username(),
+            ngettext_lazy(
+                "Change {reference} awaits your decision: {title} ({count} release stage).",
+                "Change {reference} awaits your decision: {title} ({count} release stages).",
+                stages,
+            ),
+            reference=change.external_reference,
+            title=change.title,
+            count=stages,
         ),
         link=reverse("management:change-detail", kwargs={"pk": change.pk}),
         about=change,

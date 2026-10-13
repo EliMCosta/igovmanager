@@ -415,6 +415,11 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         can_submit=(editable or bool(authorization_issues)) and may_update,
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
+    # The first submission preselects the one eligible decider, as a resubmission keeps its own (R5-XCUT-04).
+    deciders = list(workflow["reviewer_choices"][:2]) if workflow["can_submit"] else []
+    workflow["preselected_reviewer_id"] = change.decision_reviewer_id or (
+        deciders[0].pk if len(deciders) == 1 else None
+    )
     may_execute = any(
         has_action_capability(request.user, role, "execute", unit_id=str(change.unit_id))
         for role in CHANGE_WRITE_ROLES

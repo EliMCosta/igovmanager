@@ -57373,3 +57373,21 @@ msgstr "Etapa salva."
 #, python-format
 msgid "Investigate continuity deviation — %(plan)s, exercise %(date)s · %(time)s"
 msgstr "Investigar desvio de continuidade — %(plan)s, exercício de %(date)s · %(time)s"
+
+#, python-brace-format
+msgid "Change {reference} awaits your decision: {title} ({count} release stage)."
+msgid_plural "Change {reference} awaits your decision: {title} ({count} release stages)."
+msgstr[0] "A mudança {reference} aguarda a sua decisão: {title} ({count} etapa de implantação)."
+msgstr[1] "A mudança {reference} aguarda a sua decisão: {title} ({count} etapas de implantação)."
+
+msgid "Stage started"
+msgstr "Etapa iniciada"
+
+msgid "Failure confirmed"
+msgstr "Falha confirmada"
+
+msgid "Stage blocked"
+msgstr "Etapa bloqueada"
+
+msgid "The person responsible shall record the acceptance of an implemented stage."
+msgstr "O responsável deve registrar o aceite de uma etapa implantada."

@@ -691,6 +691,19 @@ def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_s
     assert Notification.objects.filter(dedup_key=f"release-event:{deploy_event.pk}:{owner.pk}").count() == 1
     assert Notification.objects.filter(dedup_key__startswith=f"release-event:{deploy_event.pk}:").count() == 1
 
+    # An acceptor who may not run the stage hears of it once deployed, not when it starts; the owner reads
+    # the start as an outcome (R5-XCUT-04).
+    from core.models import NotificationSeverity, Role
+
+    reader = user_factory(role=Role.VIEWER, unit=release.unit)
+    stage.acceptance_owner = reader
+    stage.save(update_fields=["acceptance_owner"])
+    event(release, deployer, "DEPLOY", "", stage=stage)
+    started = ReleaseEvent.objects.filter(release=release, action="DEPLOY").exclude(pk=deploy_event.pk).get()
+    [notice] = Notification.objects.filter(dedup_key__startswith=f"release-event:{started.pk}:")
+    assert notice.recipient == owner and notice.severity == NotificationSeverity.INFO
+    assert str(notice.title).endswith(": Stage started")
+
 
 def test_reassign_release_owner_notifies_and_records_transition(release_setup, user_factory):
     from core.models import AccessRole, AuditEvent
@@ -814,7 +827,13 @@ def test_new_release_leads_to_items_and_versions_inside_releases(release_setup, 
     assert items["new_version"] == version_url
     html = response.content.decode()
     assert f'class="ui-button ui-button-primary" href="{items["create"]}' in html.replace("&amp;", "&")
-    assert "<summary>Cancel release</summary>" in html  # tucked away, not the only prominent action
+    # Tucked away in a closed workflow popover, as on the other screens (R5-XCUT-04).
+    popover = '<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button ui-button-secondary">'
+    assert f"{popover}Cancel release</summary>" in html
+    Release.objects.filter(pk=release.pk).update(state="APPROVED")
+    html = client.get(reverse("management:release-record", args=["releases", release.pk])).content.decode()
+    assert f"{popover}Replan</summary>" in html
+    Release.objects.filter(pk=release.pk).update(state="DRAFT")
 
     response = client.get(version_url + f"&target={s['new'].target_key}")
     assert response.status_code == 200
@@ -837,6 +856,10 @@ def test_new_release_leads_to_items_and_versions_inside_releases(release_setup, 
         f'<option value="{release.pk}" selected>' in html
         and f'<option value="{version.pk}" selected>' in html
     )
+    # A completed release takes no new item, as it takes no new stage (R5-XCUT-04).
+    Release.objects.filter(pk=s["release"].pk).update(state="COMPLETED")
+    offered = client.get(response.url).context["form"].fields["release"].queryset
+    assert release in offered and s["release"] not in offered
 
 
 def test_release_list_offers_a_new_release(release_setup, client):

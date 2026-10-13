@@ -147,8 +147,8 @@
   {% if acceptance_note %}<p class="ui-hint" id="stage-acceptance-owner">{{ acceptance_note }}</p>{% endif %}
   <div class="grid grid-cols-12 gap-4">
     {% for operation,label,notes in actions %}
-    {% if operation == "cancel" %}<details class="col-span-12 md:col-span-6"><summary>{{ label }}</summary>{% endif %}
-    <form class="min-w-0 {% if operation == 'confirm-result' %}col-span-12{% elif operation != 'cancel' %}col-span-12 md:col-span-6{% else %}mt-2{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">
+    {% if operation == "cancel" or operation == "replan" %}<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button ui-button-secondary">{{ label }}</summary>{% endif %}
+    <form class="min-w-0 {% if operation == 'confirm-result' %}col-span-12{% elif operation == 'cancel' or operation == 'replan' %}workflow-popover{% else %}col-span-12 md:col-span-6{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">
       {% csrf_token %}
       {% if operation == 'confirm-result' %}
       <fieldset class="mb-4">
@@ -177,7 +177,7 @@
       {% endif %}
       <button class="ui-button {% if operation == 'confirm-result' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and planning_gate %} disabled aria-describedby="planning-gate"{% elif operation == "execute" and window_closed %} disabled aria-describedby="stage-readiness"{% endif %}>{{ label }}</button>
     </form>
-    {% if operation == "cancel" %}</details>{% endif %}
+    {% if operation == "cancel" or operation == "replan" %}</details>{% endif %}
     {% endfor %}
   </div>
 </section>
