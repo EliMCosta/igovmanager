@@ -2286,6 +2286,9 @@ def ranked_needs(needs) -> list:
 
 def campaign_open_issue(campaign: PlanningNeedCampaign) -> str:
     """Why the collection cannot open now, or "" when it can."""
+    # Local import: planning_workspace imports this module.
+    from governance.services.planning_workspace import cycle_url
+
     foundation = campaign.foundation
     allowed_campaign_states = {PlanningNeedCampaignState.DRAFT}
     if foundation.state == PlanningFoundationState.INVENTORY_RETURNED:
@@ -2297,7 +2300,11 @@ def campaign_open_issue(campaign: PlanningNeedCampaign) -> str:
         PlanningFoundationState.PREPARATION_RETURNED,
         PlanningFoundationState.PREPARATION_REVIEW,
     }:
-        return gettext("Submit the work plan and have it approved before opening the collection.")
+        return Issue(
+            gettext("Submit the work plan and have it approved before opening the collection."),
+            url=cycle_url(foundation.cycle, "preparation", foundation=foundation)
+            + "#work-plan-approval",
+        )
     if (
         foundation.state
         not in {

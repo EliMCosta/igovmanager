@@ -493,6 +493,48 @@ def test_opening_a_collection_no_one_else_can_contribute_to_says_no_one_was_told
     )
 
 
+def test_the_disabled_open_collection_hint_leads_to_the_work_plan_approval(client, unit, user_factory):
+    from tests.support.planning import _cycle
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="OPEN-HINT")
+    today = timezone.localdate()
+    foundation = m.PlanningFoundationRevision.objects.create(
+        cycle=cycle,
+        revision=1,
+        state="PREPARATION_DRAFT",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today + timedelta(days=30),
+        created_by=manager,
+    )
+    m.PlanningNeedCampaign.objects.create(
+        foundation=foundation,
+        title="Collection",
+        instructions="Contribute.",
+        starts_on=today,
+        ends_on=today + timedelta(days=10),
+        state="DRAFT",
+        created_by=manager,
+    )
+
+    # A password-bearing superuser is sent to set up MFA first.
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    html = client.get(cycle_url(cycle, "needs", foundation=foundation)).content.decode()
+    assert 'disabled aria-describedby="campaign-open-issue"' in html
+    hint = html.split('id="campaign-open-issue"', 1)[1].split("</span>", 1)[0]
+    assert "tab=preparation" in hint and "#work-plan-approval" in hint
+    assert "Submit the work plan and have it approved before opening the collection." in hint
+    # The link lands on the approval panel of the preparation tab (R16-PLAN-02).
+    preparation = client.get(cycle_url(cycle, "preparation", foundation=foundation)).content.decode()
+    assert 'id="work-plan-approval"' in preparation
+
+
 def test_done_improvement_awaits_a_monitor_review_task_settled_on_verification(
     planning_case, catalog_factory, client
 ):

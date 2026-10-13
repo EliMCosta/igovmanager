@@ -212,7 +212,7 @@
   {% endfor %}
 </section>
 {% include "management/_planning_content_groups.html" %}
-<section class="panel">
+<section class="panel" id="work-plan-approval">
   <h2>{% translate "Approval of the work plan" %}</h2>
   {% comment %}What blocks the submission, only while the work plan can be submitted (R12-PLAN-03).{% endcomment %}
   {% if foundation_issues and preparation_editable %}
