@@ -191,6 +191,7 @@ def test_a_demand_names_only_the_cycles_collecting_needs(planning_case):
 
 
 def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):
+    from core.models import NotificationSeverity
     from governance.models import (
         PlanningFoundationRevision,
         PlanningFoundationState,
@@ -198,6 +199,7 @@ def test_close_collection_early_confirms_the_date_and_tells_contributors(client,
         PlanningNeedCampaignState,
         PlanningTeamMember,
     )
+    from governance.services.planning import open_need_campaign
     from tests.support.planning import _cycle
 
     manager = user_factory(superuser=True)
@@ -219,18 +221,22 @@ def test_close_collection_early_confirms_the_date_and_tells_contributors(client,
         created_by=manager,
     )
     ends_on = today + timedelta(days=10)
-    PlanningNeedCampaign.objects.create(
+    campaign = PlanningNeedCampaign.objects.create(
         foundation=foundation,
         title="Early collection",
         instructions="Contribute.",
         starts_on=today,
         ends_on=ends_on,
-        state=PlanningNeedCampaignState.OPEN,
+        state=PlanningNeedCampaignState.DRAFT,
         created_by=manager,
     )
     PlanningTeamMember.objects.bulk_create(
         [PlanningTeamMember(cycle=cycle, user=contributor, role="COLLABORATOR", unit=unit)]
     )
+    open_need_campaign(campaign, manager)
+    # Opening asks them to submit: a request, until the collection closes (R5-XCUT-03).
+    request = Notification.objects.get(recipient=contributor, dedup_key__startswith="planning-campaign-open:")
+    assert request.severity == NotificationSeverity.ACTION and request.read_at is None
     manager.set_unusable_password()  # A password-bearing superuser is sent to set up MFA first.
     manager.save(update_fields=["password"])
     client.force_login(manager)
@@ -250,6 +256,8 @@ def test_close_collection_early_confirms_the_date_and_tells_contributors(client,
     assert Notification.objects.filter(
         recipient=contributor, dedup_key__startswith="planning-campaign-close:"
     ).exists()
+    request.refresh_from_db()
+    assert request.read_at is not None
 
 
 def test_opening_a_collection_no_one_else_can_contribute_to_says_no_one_was_told(client, user_factory):

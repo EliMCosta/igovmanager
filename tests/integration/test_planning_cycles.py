@@ -548,6 +548,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
         created_by=manager,
     )
     open_need_campaign(campaign, manager)
+    request = Notification.objects.get(recipient=contributor, dedup_key__startswith="planning-campaign-open:")
     own_service = Service.objects.create(
         name="Service of the authorized unit",
         service_type="BUSINESS",
@@ -606,9 +607,12 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
         institutional_objective_version=institutional_objective_version,
         rationale="The unit need contributes to the selected institutional objective.",
     )
+    assert request.read_at is None
     submit_need(need, contributor)
     need.refresh_from_db()
     assert need.state == PlanningNeedState.SUBMITTED
+    request.refresh_from_db()
+    assert request.read_at is not None  # the need answers the collection request (R5-XCUT-03)
     with pytest.raises(PermissionDenied):
         submit_need(need, outsider)
     client.force_login(reader)

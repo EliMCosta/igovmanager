@@ -2334,6 +2334,9 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
                 value0=localized_date(campaign.ends_on),
             ),
             link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
+            # A request: it settles when they submit a need here, or for all when the collection closes
+            # (R5-XCUT-03).
+            about=campaign,
         )
     return campaign
 
@@ -2432,7 +2435,8 @@ def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCa
     campaign.closed_at = timezone.now()
     campaign.save(update_fields=["state", "closed_at", "updated_at"])
     record_transition(campaign, actor, "PLANNING_NEEDS_CLOSE")
-    # They were told to submit by the planned end; closing (maybe earlier) ends that.
+    # They were told to submit by the planned end; closing (maybe earlier) ends that, and its requests.
+    settle_requests(request_subject(campaign))
     for contributor in need_campaign_contributors(campaign):
         notify(
             contributor,
@@ -2481,8 +2485,10 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     need.submitted_at = need.submitted_at or submission_time
     need.decision_reason = ""
     need.save(update_fields=["state", "submitted_at", "decision_reason", "updated_at"])
-    # Resubmitting answers a return.
+    # Resubmitting answers a return; a need sent to the campaign answers its collection request
+    # (R5-XCUT-03), for whoever sent it and whose need it is.
     settle_requests(request_subject(need))
+    settle_requests(request_subject(need.campaign), recipient_ids={actor.pk, need.requester_id})
     # The coordinator submitting a need is not told of it; the cycle tells apart needs coded alike (R4-PLAN-06).
     notify(
         need.campaign.foundation.cycle.owner,
