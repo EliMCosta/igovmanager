@@ -113,6 +113,32 @@ def standing_decline(row, events):
     return bpm.standing(row, events, "WORKFLOW_BPM_REFERRAL_DECLINED")
 
 
+def referral_status(row, cycle, events):
+    """Where a referral without a record stands, said alike on the cycle and referral pages (R5-PROC-01).
+
+    A waiver or decline the cycle still stands on outranks the cycle's state: it says what was decided.
+    """
+    if waived := bpm.standing(row, events, bpm.WAIVED):
+        return _("Waived by %(person)s: %(reason)s") % {
+            "person": person_label(waived.actor),
+            "reason": waived.metadata.get("reason", ""),
+        }
+    if declined := standing_decline(row, events):
+        return _("Declined by %(person)s: %(reason)s") % {
+            "person": person_label(declined.actor),
+            "reason": declined.metadata.get("reason", ""),
+        }
+    if cycle.state == "DEFERRED":
+        return _("On hold until the improvement cycle resumes.")
+    if cycle.state == "CANCELLED":
+        return _("Not carried out: the improvement cycle is no longer open.")
+    if cycle.state not in bpm.ROUTING:
+        return _("Not carried out: the cycle has moved past implementation.")
+    if row.assignee_id:
+        return _("Waiting for %(person)s") % {"person": person_label(row.assignee)}
+    return _("Awaiting referral")
+
+
 def cycle_history(cycle, limit=20):
     """The cycle's latest audit events, newest first, one line per step.
 
@@ -132,17 +158,25 @@ def cycle_history(cycle, limit=20):
     return rows[:limit]
 
 
-def name_referral_steps(history, items):
-    """Each referral step of the history names its kind and who or what it went to (R4-PROC-02).
+def name_referral_steps(history, items, labels):
+    """Each referral step of the history names its kind and who or what it went to (R4-PROC-02),
+    and each model step the model it was taken on: "Model approved: TO BE v1" (R5-PROC-02).
 
     ``items`` are the cycle page's delivery rows by referral id: their names and links already
-    hide the records the reader cannot see.
+    hide the records the reader cannot see. ``labels`` are model_labels; whoever reads the cycle
+    opens its models.
     """
     from django.contrib.auth import get_user_model
 
     ids = {(e.metadata or {}).get("assignee") for e in history if e.action == "WORKFLOW_BPM_REFERRED"}
     people = {str(pk): user for pk, user in get_user_model().objects.in_bulk(ids - {None, ""}).items()}
+    models = {str(pk): label for pk, label in labels.items()}
     for event in history:
+        if (model := (event.metadata or {}).get("revision")) in models:
+            event.model = {
+                "label": models[model],
+                "url": reverse("management:bpm-model", args=[model]),
+            }
         # Only the routing events (asked, fulfilled, declined, waived) name a referral.
         item = items.get((event.metadata or {}).get("referral"))
         if item is None:
@@ -611,8 +645,6 @@ def detail(request, pk):
         allowed = (
             not row.target or bpm.related(request.user, type(row.target)).filter(pk=row.target.pk).exists()
         )
-        declined = standing_decline(row, events)
-        waived = bpm.standing(row, events, bpm.WAIVED)
         rows.append(
             {
                 "row": row,
@@ -621,21 +653,9 @@ def detail(request, pk):
                 if row.target and allowed
                 else _("Restricted record")
                 if row.target
-                else _("Waived by %(person)s: %(reason)s")
-                % {"person": person_label(waived.actor), "reason": waived.metadata.get("reason", "")}
-                if waived
-                else _("Not carried out")
-                if finished
-                else _("On hold until the improvement cycle resumes.")
-                if cycle.state == "DEFERRED"
-                else _("Waiting for %(person)s") % {"person": person_label(row.assignee)}
-                if row.assignee_id
-                else _("Declined by %(person)s: %(reason)s")
-                % {"person": person_label(declined.actor), "reason": declined.metadata.get("reason", "")}
-                if declined
-                else _("Awaiting referral"),
-                "declined": bool(declined),
-                "waived": bool(waived),
+                else referral_status(row, cycle, events),
+                "declined": bool(standing_decline(row, events)),
+                "waived": bool(bpm.standing(row, events, bpm.WAIVED)),
                 "url": bpm.target_url(row)
                 if row.target and allowed
                 else reverse("management:bpm-referral-detail", args=[row.pk])
@@ -740,7 +760,7 @@ def detail(request, pk):
                 if kind not in {"improvement", "task", "project", "change"}
             },
             "history": name_referral_steps(
-                cycle_history(cycle), {str(item["row"].pk): item for item in rows}
+                cycle_history(cycle), {str(item["row"].pk): item for item in rows}, labels
             ),
         },
     )
@@ -1033,12 +1053,9 @@ def referral_detail(request, pk):
                 and handled.action == "WORKFLOW_BPM_REFERRAL_FULFILLED"
                 and handled.actor_id == request.user.pk
             ),
-            "declined": standing_decline(row, events),
-            "waived": bpm.standing(row, events, bpm.WAIVED),
+            "status": referral_status(row, cycle, events),
             "title": _("Process referral: %(kind)s") % {"kind": bpm.LABELS[row.kind]},
             "cycle_visible": cycle_visible,
-            "closed": cycle.state not in bpm.ROUTING,
-            "deferred": cycle.state == "DEFERRED",
             "target_name": str(target) if allowed else _("Restricted record") if target else "",
             "target_url": bpm.target_url(row) if allowed else "",
             "create_form": choices.get("create"),

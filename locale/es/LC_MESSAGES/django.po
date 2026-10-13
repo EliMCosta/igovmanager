@@ -57651,3 +57651,6 @@ msgstr "Deliberar sobre el borrador final: {value0} · revisión {value1}"
 msgctxt "process reference"
 msgid "A tactical action runs within the window of the strategic action that authorizes it; starting earlier or ending later blocks submission until the strategic plan or the dates are revised."
 msgstr "Una acción táctica transcurre dentro de la ventana de la acción estratégica que la autoriza; comenzar antes o terminar después bloquea el envío hasta que se revisen el plan estratégico o las fechas."
+
+msgid "Not carried out: the cycle has moved past implementation."
+msgstr "No realizado: el ciclo ya pasó de la implementación."

@@ -1305,7 +1305,11 @@ def test_finished_cycle_reads_not_carried_out_and_numbers_its_models(actors, pro
     labels = {row["label"]: row["state"] for row in page.context["models"]}
     assert labels == {"AS IS v1": "Approved", "TO BE v1": "Approved", "TO BE v2": "Adopted"}
     assert page.context["baseline_label"] == "TO BE v2"
-    assert "Not carried out" in page.text and "Awaiting referral" not in page.text
+    assert "Not carried out: the cycle has moved past implementation." in page.text
+    assert "Awaiting referral" not in page.text
+    # Each model step names its model, linked (R5-PROC-02).
+    model = reverse("management:bpm-model", args=[second.pk])
+    assert f'Model approved: <a href="{model}?' in page.text and ">TO BE v2</a>" in page.text
     assert "Identify the applicable preparation work" not in page.text
     assert not page.context["next_action"]["viewer_decides"]
     client.force_login(reviewer)
@@ -1667,7 +1671,11 @@ def test_owner_waives_a_declined_change_and_adopts_without_returning_to_design(
         bpm.waive_referral(author, delivery, reason)
     url = reverse("management:bpm-cycle", args=[cycle.pk])
     client.force_login(author)
-    assert client.get(url).text.count("Waive this delivery (accept the decline)") == 1
+    page = client.get(url).text
+    assert page.count("Waive this delivery (accept the decline)") == 1
+    assert (
+        'Justification <span class="field-required"' in page
+    )  # marked as the other cycle forms (R5-PROC-03)
     client.post(waive, {"reason": reason})
     cycle.refresh_from_db()
     assert bpm.readiness(cycle) == []
@@ -1683,3 +1691,7 @@ def test_owner_waives_a_declined_change_and_adopts_without_returning_to_design(
     assert AuditEvent.objects.filter(object_id=str(cycle.pk), action=bpm.WAIVED).count() == 1
     cycle = bpm.transition(author, cycle, "adopt", evidence="Procedure in use", version=cycle.version)
     assert cycle.state == "MEASURE"
+    # Past implementation, whoever declined still reads the waiver, as on the cycle page (R5-PROC-01).
+    client.force_login(reviewer)
+    referral = client.get(reverse("management:bpm-referral-detail", args=[change.pk])).text
+    assert f"Waived by {person_label(author)}: {reason}" in referral and "Not carried out" not in referral
