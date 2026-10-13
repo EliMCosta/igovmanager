@@ -712,6 +712,33 @@ def test_resource_envelope_gate_obeys_template_for_every_plan_kind(planning_case
     assert any("Define budget and capacity limits" in issue for issue in issues) is required
 
 
+def test_resource_pendencies_name_the_amounts_unit_and_year_and_lead_to_the_field(planning_case, client):
+    from core.localization import format_money
+
+    actor, _, _, _, _, revision, action = planning_case
+    year = revision.start_date.year + 1
+    m.PlanningBudgetItem.objects.filter(action=action).update(
+        fiscal_year=year, planned_amount=Decimal("50000")
+    )
+    m.PlanningSolution.objects.filter(pk=action.solution_id).update(reconciliation="")
+    issues = plan_content_issues(revision)
+    # The limits name the unit and year still missing, and open their form filled in (R5-PLAN-02).
+    (limits,) = [issue for issue in issues if issue.startswith("Define budget and capacity limits")]
+    assert limits == (
+        f"Define budget and capacity limits for {action.execution_unit} · {year} (action {action.code})."
+    )
+    client.force_login(actor)
+    form = client.get(limits.url).context["form"]
+    assert (form.initial["unit"], form.initial["fiscal_year"]) == (str(action.execution_unit_id), str(year))
+    # The reconciliation says both amounts and opens the field that explains them.
+    (gap,) = [issue for issue in issues if issue.startswith("The alternative's estimate")]
+    assert f"differs from its actions' budgets ({format_money(Decimal('50000'))})" in gap
+    assert gap.url == (
+        reverse("management:planning-value-edit", args=["solutions", action.solution_id])
+        + "#id_reconciliation"
+    )
+
+
 def test_strategic_workspace_exposes_resource_envelope_form(client, planning_case):
     actor, _, cycle, _, _, revision, _ = planning_case
     m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")

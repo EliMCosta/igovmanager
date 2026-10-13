@@ -143,7 +143,9 @@ def test_deliberation_task_names_the_gate_and_final_stage_notifies_the_recorder(
     tasks = collect_open_responsibilities(approver, include_internal=True)["tasks"]
     task = next(item for item in tasks if item["_key"].endswith(f"planning-revision:{revision.pk}"))
     # The decider's task says what to do (R4-PLAN-06).
-    assert str(task["title"]) == f"Appraise the plan draft: {revision.plan.code}"
+    assert (
+        str(task["title"]) == f"Appraise the plan draft: {revision.plan.code} · revision {revision.revision}"
+    )
     revision.refresh_from_db()
     submitted_on = timezone.localdate(revision.submitted_at)
     # The deliberation is due the cycle's days after submission, re-read on each reconciliation.
@@ -990,7 +992,7 @@ def test_a_follower_sync_leaves_the_decider_task_and_its_history_alone(planning_
     assert (task.assignee, task.kind, str(task.title)) == (
         approver,
         TaskKind.REVIEW,
-        f"Appraise the plan draft: {revision.plan.code}",
+        f"Appraise the plan draft: {revision.plan.code} · revision {revision.revision}",
     )
     # One handover, logged once (R4-PLAN-06): not flipped to a follow-up and back on every sync.
     assert task.activities.filter(event_type="SOURCE_REASSIGNED").count() == 1

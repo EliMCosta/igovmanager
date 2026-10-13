@@ -23,6 +23,7 @@ def detail(request, pk):
     except (PermissionDenied, ValidationError):
         editable = False
     assessment = planning_assurance.visible_assessments(request.user).filter(solution=solution).first()
+    blockers = planning_solutions.assessment_blockers(solution)
     revision = solution.plan_revision
     # Tactical drafts that may detail this strategic choice (derive_from_strategic's checks).
     detail_targets = []
@@ -57,7 +58,10 @@ def detail(request, pk):
             "detail_targets": detail_targets,
             "editable": editable,
             "assessment": assessment,
-            "issues": planning_assurance.assessment_issues(assessment, current=True) if assessment else [],
+            # The reason beside a disabled "Choose" stands for these; listed once there is an assessment.
+            "issues": blockers if assessment else [],
+            "choosable": not blockers,
+            "unassessed_choice": planning_solutions.unassessed_choice(),
             "options": solution.options.all(),
             "needs": needs,
             "plan_url": cycle_url(revision.plan.cycle, "plan", revision=revision, section="solutions"),
@@ -88,6 +92,10 @@ def derive(request, pk):
 def select(request, pk):
     solution = get_object_or_404(planning_solutions.visible(request.user), pk=pk)
     planning_solutions.require(request.user, solution, consolidate=True)
+    if request.method == "GET" and planning_solutions.assessment_blockers(solution):
+        # Nothing to choose yet: say why where the assessment is made, not on an empty form (R5-PLAN-01).
+        messages.info(request, planning_solutions.unassessed_choice())
+        return redirect("management:planning-value-detail", kind="solutions", pk=pk)
 
     class Selection(CommandForm):
         option = forms.ModelChoiceField(queryset=solution.options.all(), label=_("Alternative"))

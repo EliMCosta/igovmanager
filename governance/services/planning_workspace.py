@@ -12,6 +12,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.issues import Issue
@@ -58,10 +59,9 @@ def suggest_content_defaults(form, parent, actor):
             return
         form.initial[name] = value
         field = form.fields[name]
-        field.help_text = (
-            gettext("{value0} {value1} Review before saving.")
-            .format(value0=f"{field.help_text}", value1=f"{explanation}")
-            .strip()
+        # format_html keeps a help that links somewhere (R5-PLAN-04) a link.
+        field.help_text = format_html(
+            gettext("{value0} {value1} Review before saving."), value0=field.help_text, value1=explanation
         )
 
     context = objective = None

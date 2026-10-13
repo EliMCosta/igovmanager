@@ -1298,6 +1298,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             "goal",
             "action",
             "solution",
+            # A missing limit's unit and year (R5-PLAN-02).
+            *(("unit", "fiscal_year") if model is PlanningResourceEnvelope else ()),
         ):
             if request.GET.get(field):
                 initial[field] = request.GET[field]
@@ -1340,6 +1342,16 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         form.fields["document_revision"].queryset = form.fields["document_revision"].queryset.exclude(
             pk__in=selected_ids
         )
+        if has_action_capability(request.user, CapabilityCode.GUIDING_DOCUMENTS_MANAGE, "create"):
+            # Only approved plans are offered: whoever registers them is shown where (R5-PLAN-04).
+            form.fields["document_revision"].help_text = format_html(
+                gettext("Not listed? Register and approve it in {link}."),
+                link=format_html(
+                    '<a href="{}">{}</a>',
+                    reverse("management:guiding-document-create"),
+                    gettext("Guiding documents"),
+                ),
+            )
     if model is PlanningAction:
         from governance.services import planning_solutions
 

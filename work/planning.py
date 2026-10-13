@@ -251,6 +251,20 @@ def request_earlier_start(*, actor, project, action, reason=""):
             }
         )
     reason = reason.strip()[:500]
+    macro = action.strategic_action
+    if macro is not None and timezone.localdate() < macro.planned_start:
+        # A tactical start before its strategic action's breaks the authorization (R5-PLAN-03).
+        reason = format_lazy(
+            "{} {}",
+            format_lazy(
+                gettext_lazy(
+                    "The strategic action {action} starts on {start}: revise the strategic plan first."
+                ),
+                action=macro.code,
+                start=localized_date(macro.planned_start),
+            ),
+            reason,
+        )
     notify(
         cycle.owner,
         key=_earlier_start_key(action, project),

@@ -973,6 +973,10 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
                 due_date=due_date,
                 # A request to the owner, as the no-task notice below; finishing the task settles it (R4-PLAN-06).
                 about=item,
+                # Named like a service improvement's notice, not as any new task (R5-PLAN-05).
+                notice_title=format_lazy(
+                    gettext_lazy("Improvement to treat: {value0}"), value0=f"{review.action.code}"
+                ),
             )
             item.save()
             _link_improvement_task(actor, review.action, item.task)

@@ -2351,6 +2351,8 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             and self.instance.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
         )
         if self.is_institutional_plan:
+            for name in ("mission", "vision", "values"):
+                self.fields[name].help_text = ""  # One help each (R5-PLAN-05): the guidance above.
             self.fields.pop("catalog_release")
             self.fields.pop("controls")
             self.control_picker = None

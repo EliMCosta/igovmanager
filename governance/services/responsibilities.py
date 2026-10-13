@@ -1144,10 +1144,12 @@ def _workflow_task_candidates(
             identity=f"planning-revision:{item.pk}",
             domain="planejamento",
             title=format_lazy(
-                gettext_lazy("Appraise the plan draft: {value0}")
+                # The revision tells apart the drafts deliberated in turn (R5-PLAN-05).
+                gettext_lazy("Appraise the plan draft: {value0} · revision {value1}")
                 if item.state == ICTPlanRevisionState.APPRAISAL
-                else gettext_lazy("Deliberate on the final draft: {value0}"),
+                else gettext_lazy("Deliberate on the final draft: {value0} · revision {value1}"),
                 value0=item.plan.code,
+                value1=f"{item.revision}",
             )
             if group == "review"
             else format_lazy(

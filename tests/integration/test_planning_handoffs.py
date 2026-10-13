@@ -176,6 +176,20 @@ def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, clie
     assert person_label(team) in html
 
 
+def test_a_demand_names_only_the_cycles_collecting_needs(planning_case):
+    from tests.support.planning import _cycle
+
+    manager, approver, cycle, _, need, _, _ = planning_case
+    other = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="NOT-COLLECTING")
+    item = demand(manager, need.unit, title="Shared storage")
+    # None collects: every covering cycle may take it.
+    assert {cycle, other} <= set(value.demand_handlers(item)[0])
+    # One collects: the demand goes there, and only its coordination is named (R5-PLAN-05).
+    m.PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="OPEN")
+    assert value.demand_handlers(item)[0] == [cycle]
+    assert value.demand_coordination(item).startswith(f"Coordination of cycle {cycle.code}:")
+
+
 def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):
     from governance.models import (
         PlanningFoundationRevision,
@@ -365,6 +379,9 @@ def test_an_improvement_task_reaches_its_owner_as_a_request_its_completion_settl
     (request,) = Notification.objects.filter(recipient=approver, dedup_key__startswith="work:task:")
     assert request.severity == NotificationSeverity.ACTION
     assert request.about == f"governance.planningimprovement:{improvement.pk}"
+    assert (
+        request.display_title == f"Improvement to treat: {action.code}"
+    )  # not "New assigned task" (R5-PLAN-05)
     transition_task(actor=approver, task=improvement.task, action="start")
     transition_task(actor=approver, task=improvement.task, action="done")
     request.refresh_from_db()

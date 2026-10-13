@@ -95,6 +95,9 @@ def test_an_organizational_plan_starting_later_grounds_the_cycle(client, user_fa
     )
     assert f'value="{revision.pk}"' in picker.content.decode()
     assert "expired plans are not offered" in picker.content.decode()
+    # A plan not yet approved is registered elsewhere: the picker says where (R5-PLAN-04).
+    link = f'<a href="{reverse("management:guiding-document-create")}">Guiding documents</a>'
+    assert f"Not listed? Register and approve it in {link}." in picker.content.decode()
     PlanningGuidingDocument.objects.create(foundation=foundation, document_revision=revision)
     submit_work_plan(foundation, manager, approver)
     foundation.refresh_from_db()

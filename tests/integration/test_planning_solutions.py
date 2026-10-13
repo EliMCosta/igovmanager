@@ -31,16 +31,23 @@ def test_assessment_precedes_actions(planning_case, client):
     assessment = assurance.save_assessment(
         actor, assessment, {"catalog_analysis": "Existing service evaluated before actions"}
     )
+    # Assess, consolidate, then choose: until then the choice waits, saying why (R5-PLAN-01).
+    client.force_login(actor)
+    detail = reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    html = client.get(detail).content.decode()
+    reason = "Consolidate the assessment of the proposed alternative before selecting it."
+    assert 'aria-disabled="true"' in html and reason in html
+    assert 'ui-button-primary">Consolidate assessment<' in html
+    response = client.get(reverse("management:planning-solution-select", args=[solution.pk]), follow=True)
+    assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]
+    assert [str(message) for message in response.context["messages"]] == [reason]
     assurance.complete_assessment(actor, assessment)
     chosen = solutions.select_option(
         actor, solution, assessment.option, "Adequate response before action decomposition"
     )
     assert chosen.state == "SELECTED"
     assert not chosen.actions.exists()
-    client.force_login(actor)
-    html = client.get(
-        reverse("management:planning-value-detail", args=["solutions", solution.pk])
-    ).content.decode()
+    html = client.get(detail).content.decode()
     assert "Assessment consolidated" in html and "Change the choice" in html
     assert "Consolidate assessment" not in html and ">Choose the solution<" not in html
     assert solutions.plan_issues(revision)  # An incomplete delivery plan still cannot be submitted.

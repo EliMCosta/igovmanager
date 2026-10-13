@@ -635,6 +635,40 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
 
 
 @pytest.mark.django_db
+def test_tactical_action_outside_its_strategic_window_blocks_submission(unit, user_factory):
+    from governance.services.planning import plan_content_issues
+
+    manager = user_factory(superuser=True, username="tactical.window.manager")
+    approver = user_factory(superuser=True, username="tactical.window.approver")
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="TACT-WINDOW")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind=ICTPlanKind.STRATEGIC), foundation, manager)
+    objective, _ = _strategic_content(strategic, manager)
+    submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("ATA-STRAT-WINDOW"))
+    strategic.refresh_from_db()
+    tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
+    action, _, _ = _tactical_content(tactical, objective, need, manager)
+    macro = action.strategic_action
+
+    def window_issues():
+        return [str(issue) for issue in plan_content_issues(tactical) if "the strategic action" in issue]
+
+    assert macro is not None and window_issues() == []
+    # The strategic action authorizes a shorter window: the detail cannot run outside it (R5-PLAN-03).
+    start, end = action.planned_start + timedelta(days=5), action.planned_end - timedelta(days=5)
+    PlanningAction.objects.filter(pk=macro.pk).update(planned_start=start, planned_end=end)
+    from core.localization import format_date
+
+    assert window_issues() == [
+        f"{action.code} starts before the strategic action {macro.code} ({format_date(start)}): "
+        "revise the strategic plan or adjust the dates.",
+        f"{action.code} ends after the strategic action {macro.code} ({format_date(end)}): "
+        "revise the strategic plan or adjust the dates.",
+    ]
+
+
+@pytest.mark.django_db
 def test_annual_clone_preserves_tactical_commitment_under_strategic_objective(
     unit,
     user_factory,

@@ -7,6 +7,7 @@ from datetime import timedelta
 from decimal import Decimal
 from functools import cache
 from typing import Any
+from urllib.parse import urlencode
 
 from babel.numbers import get_currency_precision
 from django.conf import settings
@@ -3038,17 +3039,24 @@ def _action_limit_issues(action):
                 url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
             )
         )
+    if not action.execution_unit_id:
+        return errors  # _action_issues asks for the executing unit first
     years = {action.planned_start.year, *action.budget_items.values_list("fiscal_year", flat=True)}
-    if any(
-        not PlanningResourceEnvelope.objects.filter(
-            plan_revision=revision, unit_id=action.execution_unit_id, fiscal_year=year
-        ).exists()
-        for year in years
-    ):
+    defined = set(
+        PlanningResourceEnvelope.objects.filter(
+            plan_revision=revision, unit_id=action.execution_unit_id, fiscal_year__in=years
+        ).values_list("fiscal_year", flat=True)
+    )
+    # Each missing unit and year, linked to its limits form already filled in (R5-PLAN-02).
+    for year in sorted(years - defined):
         errors.append(
             Issue(
-                gettext("Define budget and capacity limits for action %(code)s.") % {"code": action.code},
+                gettext("Define budget and capacity limits for %(unit)s · %(year)s (action %(code)s).")
+                % {"unit": action.execution_unit, "year": year, "code": action.code},
                 section="resources",
+                url=reverse("management:planning-content-create", args=["resource-envelope", revision.pk])
+                + "?"
+                + urlencode({"unit": action.execution_unit_id, "fiscal_year": year}),
             )
         )
     return errors
@@ -3448,6 +3456,41 @@ def _tactical_issues(revision):
     errors += _personnel_issues(revision, covered_need_ids)
     errors += _need_disposition_issues(revision, covered_need_ids)
     errors += _resource_declaration_issues(revision)
+    errors += _strategic_window_issues(revision)
+    return errors
+
+
+def _strategic_window_issues(revision):
+    """A tactical action runs within the window of the strategic action that authorizes it (R5-PLAN-03)."""
+    errors = []
+    for action in PlanningAction.objects.filter(
+        plan_revision=revision, strategic_action__isnull=False
+    ).select_related("strategic_action"):
+        macro = action.strategic_action
+        url = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+        values = {"code": action.code, "strategic": macro.code}
+        if action.planned_start < macro.planned_start:
+            errors.append(
+                Issue(
+                    gettext(
+                        "%(code)s starts before the strategic action %(strategic)s (%(date)s): "
+                        "revise the strategic plan or adjust the dates."
+                    )
+                    % {**values, "date": localized_date(macro.planned_start)},
+                    url=url,
+                )
+            )
+        if action.planned_end > macro.planned_end:
+            errors.append(
+                Issue(
+                    gettext(
+                        "%(code)s ends after the strategic action %(strategic)s (%(date)s): "
+                        "revise the strategic plan or adjust the dates."
+                    )
+                    % {**values, "date": localized_date(macro.planned_end)},
+                    url=url,
+                )
+            )
     return errors
 
 

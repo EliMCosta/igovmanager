@@ -840,8 +840,11 @@ def create_task(
     percent_complete=0,
     custom_values=None,
     about=None,
+    notice_title=None,
 ) -> Task:
-    """``about``: the record the assignee is asked to act on; their notice is then a request (core.review.notify)."""
+    """``about``: the record the assignee is asked to act on; their notice is then a request (core.review.notify).
+
+    ``notice_title`` names that request in the assignee's notice instead of "New assigned task"."""
     lock_graph()
     if project:
         project = Project.objects.select_for_update().get(pk=project.pk)
@@ -942,7 +945,7 @@ def create_task(
             key="work:task:{value0}:assigned:{value1}".format(
                 value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}"
             ),
-            title=gettext_lazy("New assigned task"),
+            title=notice_title or gettext_lazy("New assigned task"),
             message=_task_message(task),
             link=_task_link(task),
             about=about,

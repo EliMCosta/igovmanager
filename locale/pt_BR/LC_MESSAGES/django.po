@@ -57310,3 +57310,39 @@ msgstr "A solução está escolhida: desdobre-a nas ações necessárias para al
 
 msgid "Only tactical objectives of this revision are offered, and it has none yet."
 msgstr "Só são oferecidos objetivos táticos desta revisão, e ela ainda não tem nenhum."
+
+#, python-format
+msgid "The alternative's estimate (%(estimate)s) differs from its actions' budgets (%(budget)s): explain how they reconcile."
+msgstr "A estimativa da alternativa (%(estimate)s) difere dos orçamentos das ações (%(budget)s): explique como eles se conciliam."
+
+#, python-format
+msgid "Define budget and capacity limits for %(unit)s · %(year)s (action %(code)s)."
+msgstr "Defina limites de orçamento e capacidade para %(unit)s · %(year)s (ação %(code)s)."
+
+#, python-format
+msgid "%(code)s starts before the strategic action %(strategic)s (%(date)s): revise the strategic plan or adjust the dates."
+msgstr "%(code)s começa antes da ação estratégica %(strategic)s (%(date)s): revise o plano estratégico ou ajuste as datas."
+
+#, python-format
+msgid "%(code)s ends after the strategic action %(strategic)s (%(date)s): revise the strategic plan or adjust the dates."
+msgstr "%(code)s termina depois da ação estratégica %(strategic)s (%(date)s): revise o plano estratégico ou ajuste as datas."
+
+#, python-brace-format
+msgid "The strategic action {action} starts on {start}: revise the strategic plan first."
+msgstr "A ação estratégica {action} começa em {start}: revise primeiro o plano estratégico."
+
+#, python-brace-format
+msgid "Not listed? Register and approve it in {link}."
+msgstr "Não está na lista? Cadastre-o e aprove-o em {link}."
+
+#, python-brace-format
+msgid "Appraise the plan draft: {value0} · revision {value1}"
+msgstr "Apreciar a minuta do plano: {value0} · revisão {value1}"
+
+#, python-brace-format
+msgid "Deliberate on the final draft: {value0} · revision {value1}"
+msgstr "Deliberar sobre a minuta final: {value0} · revisão {value1}"
+
+msgctxt "process reference"
+msgid "A tactical action runs within the window of the strategic action that authorizes it; starting earlier or ending later blocks submission until the strategic plan or the dates are revised."
+msgstr "Uma ação tática ocorre dentro da janela da ação estratégica que a autoriza; começar antes ou terminar depois bloqueia a submissão até que o plano estratégico ou as datas sejam revisados."

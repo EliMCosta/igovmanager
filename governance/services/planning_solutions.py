@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core.issues import Issue
+from core.localization import format_money
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability
 from core.review import record_transition
@@ -198,22 +199,31 @@ def choice_issues(solution, option):
     return issues
 
 
-@transaction.atomic
-def select_option(actor, solution, option, reason):
+def unassessed_choice():
+    return _("Consolidate the assessment of the proposed alternative before selecting it.")
+
+
+def assessment_blockers(solution, option=None):
+    """What keeps ``option`` (by default the assessed one) from being chosen for want of a current,
+    consolidated assessment; empty once it may be chosen. The solution page and select_option ask
+    the same (R5-PLAN-01)."""
     from governance.services.planning_assurance import assessment_issues
 
+    assessment = m.PlanningSolutionAssessment.objects.filter(solution=solution).first()
+    if assessment is None or option is not None and assessment.option_id != option.pk:
+        return [unassessed_choice()]
+    return assessment_issues(assessment, current=True)
+
+
+@transaction.atomic
+def select_option(actor, solution, option, reason):
     lock_graph()
     solution = m.PlanningSolution.objects.select_for_update().get(pk=solution.pk)
     require(actor, solution, consolidate=True)
     option = m.PlanningSolutionOption.objects.select_for_update().get(pk=option.pk)
     if option.solution_id != solution.pk or not reason.strip():
         raise ValidationError(_("Choose an alternative of this solution and explain the decision."))
-    issues = choice_issues(solution, option)
-    assessment = m.PlanningSolutionAssessment.objects.filter(solution=solution, option=option).first()
-    if not assessment:
-        issues.append(_("Consolidate the assessment of the proposed alternative before selecting it."))
-    else:
-        issues.extend(assessment_issues(assessment, current=True))
+    issues = choice_issues(solution, option) + assessment_blockers(solution, option)
     if issues:
         raise ValidationError(issues)
     solution.selected_option, solution.decision_reason = option, reason.strip()
@@ -387,7 +397,10 @@ def plan_issues(revision):
     issues = []
     for solution in m.PlanningSolution.objects.filter(plan_revision=revision):
         url = reverse("management:planning-value-detail", args=["solutions", solution.pk])
-        issues += [Issue(issue, url=url) for issue in _solution_issues(solution)]
+        issues += [
+            issue if getattr(issue, "url", None) else Issue(issue, url=url)
+            for issue in _solution_issues(solution)
+        ]
     for action in revision.planningactions.all():
         issues.extend(action_issues(action))
     for detail in revision.planningpersonnelactions.all():
@@ -426,7 +439,18 @@ def _solution_issues(solution):
             or 0
         )
         if estimate != budget and not solution.reconciliation.strip():
-            issues.append(_("Explain how the alternative estimate reconciles with the action budgets."))
+            # The amounts and the field that explains them (R5-PLAN-02).
+            issues.append(
+                Issue(
+                    _(
+                        "The alternative's estimate (%(estimate)s) differs from its actions' budgets "
+                        "(%(budget)s): explain how they reconcile."
+                    )
+                    % {"estimate": format_money(estimate), "budget": format_money(budget)},
+                    url=reverse("management:planning-value-edit", args=["solutions", solution.pk])
+                    + "#id_reconciliation",
+                )
+            )
     if not solution.goals.exists() or solution.goals.filter(indicator_commitments__isnull=True).exists():
         issues.append(_("Define measurable goals for each solution."))
     if solution.needs.exclude(planning_actions__solution=solution).exists():

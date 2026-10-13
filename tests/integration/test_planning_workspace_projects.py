@@ -720,13 +720,19 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     client.force_login(project_manager)
     page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
     assert f"Request an earlier start of {action.code}" in page
+    # Its authorizing strategic action starts later too (the action stands in for it): say so (R5-PLAN-03).
+    PlanningAction.objects.filter(pk=action.pk).update(strategic_action=action)
     client.post(
         reverse("management:project-request-earlier-start", args=[project.pk, action.pk]),
         {"reason": "The supplier is ready.", "return_to": "detail"},
     )
+    PlanningAction.objects.filter(pk=action.pk).update(strategic_action=None)
     request = Notification.objects.get(recipient=manager, about=f"governance.planningaction:{action.pk}")
     assert request.severity == NotificationSeverity.ACTION
-    assert "The supplier is ready." in request.message
+    assert (
+        f"The strategic action {action.code} starts on {localized_date(today + timedelta(days=3))}: "
+        "revise the strategic plan first. The supplier is ready."
+    ) in request.message
     # The coordinator lands where a revision opens, told what to do (R4-PLAN-04).
     assert request.link == cycle_url(revision.plan.cycle, "overview", plan=revision.plan)
     assert "open a revision of the plan and move the planned start" in request.message

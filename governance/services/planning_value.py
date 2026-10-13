@@ -265,10 +265,16 @@ def save_record(actor, instance, values):
 
 def demand_handlers(demand, action="update"):
     """Who acts on the demand next: the managers of the active cycles covering its unit, or with no
-    such cycle the unit's planning managers (as ``planning_contacts``). Returns ``(cycles, users)``."""
+    such cycle the unit's planning managers (as ``planning_contacts``). Returns ``(cycles, users)``.
+
+    Of the covering cycles, those collecting needs now are where the demand goes (R5-PLAN-05)."""
     from work.permissions import eligible_users
 
-    cycles = list(planning_access.covering_cycles({demand.unit_id}))
+    covering = planning_access.covering_cycles({demand.unit_id})
+    collecting = covering.filter(
+        pk__in=m.PlanningNeedCampaign.objects.filter(state="OPEN").values("foundation__cycle")
+    )
+    cycles = list(collecting) or list(covering)
     if cycles:
         return cycles, planning_access.cycle_managers(cycles, action=action)
     return [], list(
@@ -560,7 +566,7 @@ def restricted_triage_demands(actor, rows=None):
 
 
 def demand_coordination(demand, action="create"):
-    """Name ``demand_handlers``: the coordination of the covering cycles, else the unit's planning managers."""
+    """Name ``demand_handlers``: the coordination of its cycles, else the unit's planning managers."""
     from core.forms import person_label
 
     cycles, users = demand_handlers(demand, action)
