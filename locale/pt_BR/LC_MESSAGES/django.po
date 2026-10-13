@@ -57396,3 +57396,7 @@ msgstr "O responsável deve registrar o aceite de uma etapa implantada."
 
 msgid "A strategic macro-action and the tactical actions detailing it count once."
 msgstr "Uma macroação estratégica e as ações táticas que a detalham contam uma só vez."
+
+#, python-format
+msgid "No collection is open: start the annual review of %(cycle)s to open a new collection."
+msgstr "Nenhuma coleta aberta: inicie a revisão anual de %(cycle)s para abrir uma nova coleta."

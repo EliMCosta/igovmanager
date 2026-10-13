@@ -25,7 +25,7 @@ from governance import models as m
 from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
 from governance.services import planning_value as services
-from governance.services.planning_access import awaiting_triage, covering_cycles, scoped_planning_cycles
+from governance.services.planning_access import awaiting_triage, scoped_planning_cycles
 from governance.services.planning_solutions import COMPLETE_ANALYSIS_APPROACHES
 
 FIELD_LABELS = {
@@ -615,7 +615,7 @@ def detail(request, kind, pk):
         context["plan_entries"] = plan_entries.order_by("-created_at")
         context["restricted_triage"] = services.restricted_triage_blocked(record)
         context["next_action"] = services.demand_next_action(
-            record, context["plan_entries"], context["restricted_triage"]
+            record, context["plan_entries"], context["restricted_triage"], actor=request.user
         )
         context["workflow_steps"] = services.DEMAND_STEPS
         context["benefits"] = (
@@ -688,32 +688,7 @@ def command(request, pk, operation):
     elif operation == "adopt":
         cycles = services.adoption_cycles(request.user, demand)
         campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="OPEN")
-        covering = covering_cycles({demand.unit_id})
-        open_elsewhere = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=covering, state="OPEN")
-        if not campaigns and open_elsewhere.exists():
-            # Open, but in cycles the user does not manage: name who does.
-            description = _(
-                "Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s."
-            ) % {"names": services.demand_coordination(demand)}
-        elif not campaigns and (
-            draft := m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="DRAFT")
-            .select_related("foundation__cycle")
-            .first()
-        ):
-            # The reader coordinates that cycle: opening the collection is theirs to do.
-            from governance.services.planning_workspace import cycle_url
-
-            description = _("The campaign is a draft: open the collection.")
-            heading_links.append(
-                {
-                    "url": cycle_url(draft.foundation.cycle, "needs", foundation=draft.foundation),
-                    "label": _("Open collection"),
-                }
-            )
-        elif not campaigns:
-            description = _("No needs collection is open. Ask the coordination of cycle %(cycle)s.") % {
-                "cycle": ", ".join(cycle.code for cycle in cycles or covering) or "—"
-            }
+        description, heading_links = services.collection_guidance(request.user, demand)
         # Suggest the unit's next free code; codes are unique per campaign and unit.
         taken = set(
             m.PlanningNeed.objects.filter(campaign__in=campaigns, unit=demand.unit).values_list(

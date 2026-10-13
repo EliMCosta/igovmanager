@@ -12,6 +12,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from core.issues import Issue
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import (
     CapabilityGrants,
@@ -457,10 +458,11 @@ DEMAND_STEPS = (
 )
 
 
-def demand_next_action(demand, plan_entries, restricted_blocked=None) -> dict:
+def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=None) -> dict:
     """Who acts next on the demand, for the workflow block its requester sees.
 
-    ``restricted_blocked`` passes an already computed ``restricted_triage_blocked``."""
+    ``restricted_blocked`` passes an already computed ``restricted_triage_blocked``; ``actor``, the
+    reader, is told how to reach a collection when that is theirs to do."""
     from core.forms import person_label
 
     managers = _("Planning managers of %(unit)s") % {"unit": demand.unit}
@@ -498,11 +500,15 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None) -> dict:
             "pending": [_("Awaiting triage since %(date)s") % {"date": format_date(demand.created_at)}],
         }
     if demand.triage == "PLANNING":
-        return {
+        step = {
             "action": _("Propose the demand to a needs collection"),
             "responsible": demand_coordination(demand),
             "step": 2,
         }
+        message, links = collection_guidance(actor, demand) if actor else (None, [])
+        if links:
+            step["pending"] = [Issue(message, url=links[0]["url"])]
+        return step
     return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
 
 
@@ -589,6 +595,51 @@ def adoption_cycles(actor, demand) -> list:
             continue
         cycles.append(cycle)
     return cycles
+
+
+def collection_guidance(actor, demand):
+    """Why ``actor`` has no open collection to propose the demand to, and the way forward, as
+    ``(message, links)``; ``(None, [])`` when one of theirs is open. The adopt page and the demand's
+    next action say the same (R6-PLAN-03)."""
+    from governance.services.planning import annual_review_in_progress
+    from governance.services.planning_workspace import cycle_url
+
+    cycles = adoption_cycles(actor, demand)
+    campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles)
+    if campaigns.filter(state="OPEN").exists():
+        return None, []
+    covering = planning_access.covering_cycles({demand.unit_id})
+    if m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=covering, state="OPEN").exists():
+        # Open, but in cycles the user does not manage: name who does.
+        return _(
+            "Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s."
+        ) % {"names": demand_coordination(demand)}, []
+    if draft := campaigns.filter(state="DRAFT").select_related("foundation__cycle").first():
+        # The reader coordinates that cycle: opening the collection is theirs to do.
+        return _("The campaign is a draft: open the collection."), [
+            {
+                "url": cycle_url(draft.foundation.cycle, "needs", foundation=draft.foundation),
+                "label": _("Open collection"),
+            }
+        ]
+    # Mid-term, a new collection opens with the annual review of a cycle the reader coordinates.
+    reviewable = [
+        cycle
+        for cycle in cycles
+        if cycle.current_foundation_id
+        and cycle.current_foundation.state == m.PlanningFoundationState.READY
+        and not annual_review_in_progress(cycle)
+    ]
+    if reviewable:
+        cycle = max(reviewable, key=lambda item: item.created_at)
+        return _("No collection is open: start the annual review of %(cycle)s to open a new collection.") % {
+            "cycle": cycle.code
+        }, [
+            {"url": reverse("management:planning-clone-annual", args=[cycle.pk]), "label": _("Annual review")}
+        ]
+    return _("No needs collection is open. Ask the coordination of cycle %(cycle)s.") % {
+        "cycle": ", ".join(cycle.code for cycle in cycles or covering) or "—"
+    }, []
 
 
 def can_refer(actor, source, field):

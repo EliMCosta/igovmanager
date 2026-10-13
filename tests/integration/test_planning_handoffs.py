@@ -163,10 +163,15 @@ def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, clie
     assert f"Coordination of cycle {cycle.code}" in html
 
     client.force_login(team)
-    assert adopt in client.get(detail).content.decode()
-    # No collection open in the managed cycle: the form says so instead of an empty picker.
+    html = client.get(detail).content.decode()
+    assert adopt in html
+    # No collection open mid-term: the coordinator is told to open one with the annual review, in the
+    # demand's next action and on the form (R6-PLAN-03).
+    advice = f"No collection is open: start the annual review of {cycle.code} to open a new collection."
+    annual = reverse("management:planning-clone-annual", args=[cycle.pk])
+    assert f'href="{annual}' in html and f">{advice}</a>" in html
     html = client.get(adopt).content.decode()
-    assert f"No needs collection is open. Ask the coordination of cycle {cycle.code}." in html
+    assert advice in html and f'href="{annual}' in html
 
     # Open in a cycle the off-team planner does not manage: the form names who does.
     m.PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="OPEN")

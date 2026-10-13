@@ -5961,6 +5961,19 @@ def create_next_tactical_plan(plan, actor, *, code, title, start_date=None, end_
 
 
 @transaction.atomic
+def annual_review_in_progress(cycle) -> bool:
+    return cycle.foundation_revisions.filter(
+        state__in=[
+            PlanningFoundationState.PREPARATION_DRAFT,
+            PlanningFoundationState.PREPARATION_REVIEW,
+            PlanningFoundationState.PREPARATION_RETURNED,
+            PlanningFoundationState.DIAGNOSIS_DRAFT,
+            PlanningFoundationState.INVENTORY_REVIEW,
+            PlanningFoundationState.INVENTORY_RETURNED,
+        ]
+    ).exists()
+
+
 def clone_annual_cycle(
     cycle: PlanningCycle,
     actor,
@@ -5984,20 +5997,7 @@ def clone_annual_cycle(
     source = cycle.current_foundation
     if source is None or source.state != PlanningFoundationState.READY:
         raise ValidationError(gettext("The cycle needs an approved basis to start the annual review."))
-    if (
-        cycle.foundation_revisions.exclude(pk=source.pk)
-        .filter(
-            state__in=[
-                PlanningFoundationState.PREPARATION_DRAFT,
-                PlanningFoundationState.PREPARATION_REVIEW,
-                PlanningFoundationState.PREPARATION_RETURNED,
-                PlanningFoundationState.DIAGNOSIS_DRAFT,
-                PlanningFoundationState.INVENTORY_REVIEW,
-                PlanningFoundationState.INVENTORY_RETURNED,
-            ]
-        )
-        .exists()
-    ):
+    if annual_review_in_progress(cycle):
         raise ValidationError(gettext("The cycle already has an annual review in progress."))
     today = timezone.localdate()
     campaign_starts_on = campaign_starts_on or today
