@@ -119,9 +119,11 @@ def suggest_content_defaults(form, parent, actor):
     elif macro is not None:
         # Inside the window of the strategic action that authorizes it (R10-PLAN-01).
         window = gettext("Within the window of strategic action %(code)s.") % {"code": macro.code}
-        suggest("planned_start", max(parent.start_date, macro.planned_start), window)
+        start = max(parent.start_date, macro.planned_start)
+        suggest("planned_start", start, window)
         target = getattr(context, "target_date", None)
-        suggest("planned_end", min(target, macro.planned_end) if target else macro.planned_end, window)
+        end = min(target, macro.planned_end) if target and target >= start else macro.planned_end
+        suggest("planned_end", end, window)  # a goal due before the window opens does not bound it
     elif isinstance(form.instance, m.PlanningAction) and context is not None:
         suggest("planned_start", parent.start_date, gettext("Suggested start from the duration of the plan."))
         suggest("planned_end", context.target_date, gettext("Suggested deadline from the finish line."))
