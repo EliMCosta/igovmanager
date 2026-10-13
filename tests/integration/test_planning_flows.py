@@ -706,6 +706,8 @@ def test_tactical_action_outside_its_strategic_window_blocks_submission(unit, us
     assert f"Approve strategic revision {draft.revision} in preparation first." in plan_content_issues(
         tactical
     )
+    # Only that: the dates the draft fits are not asked to be adjusted back (R12-PLAN-02).
+    assert window_issues() == []
     # Outside both windows: refused on the field, naming the draft's window too.
     response = client.post(edit, payload | {"planned_start": action.planned_start + timedelta(days=1)})
     assert response.context["form"].errors["planned_start"] == [

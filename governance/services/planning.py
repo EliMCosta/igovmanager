@@ -3540,6 +3540,7 @@ def strategic_draft_copy(macro):
 def _strategic_window_issues(revision):
     """A tactical action runs within the window of the strategic action that authorizes it (R5-PLAN-03)."""
     errors = []
+    awaits_draft = False
     for action in PlanningAction.objects.filter(
         plan_revision=revision, strategic_action__isnull=False
     ).select_related("strategic_action"):
@@ -3547,6 +3548,13 @@ def _strategic_window_issues(revision):
         url = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
         values = {"code": action.code, "strategic": macro.code}
         overruns = strategic_window_overruns(action.planned_start, action.planned_end, macro)
+        if overruns:
+            _, copy = strategic_draft_copy(macro)
+            if copy is not None and not strategic_window_overruns(action.planned_start, action.planned_end, copy):
+                # The strategic draft moves the window to fit, as the form accepted: approving it is all that
+                # is left, not adjusting the dates (R12-PLAN-02).
+                awaits_draft = True
+                continue
         if "planned_start" in overruns:
             errors.append(
                 Issue(
@@ -3569,7 +3577,7 @@ def _strategic_window_issues(revision):
                     url=url,
                 )
             )
-    if errors:
+    if errors or awaits_draft:
         from governance.services.planning_workspace import cycle_url
 
         # Widening a strategic window takes a revision of the strategic plan: lead there too (R6-PLAN-04),
