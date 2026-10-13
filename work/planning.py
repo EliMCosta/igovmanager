@@ -261,9 +261,7 @@ def earlier_start_notices(revision, user, cycle):
             about__in=drafts, dedup_key__startswith="planning-earlier-start:"
         ).order_by("created_at")
     )
-    projects = Project.objects.in_bulk(
-        [request.dedup_key.rsplit(":", 1)[1] for request in requests]
-    )
+    projects = Project.objects.in_bulk([request.dedup_key.rsplit(":", 1)[1] for request in requests])
     notices = []
     for request in requests:
         action = drafts[request.about]

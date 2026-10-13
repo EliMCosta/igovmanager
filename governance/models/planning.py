@@ -3389,6 +3389,22 @@ def successor_action_ids(action_ids) -> set:
     return seen
 
 
+def revision_lineage_map(revision) -> dict:
+    """Each action of ``revision`` and every earlier version of it, mapped to that action's pk, in one query."""
+    parents = dict(
+        PlanningAction.objects.filter(plan_revision__plan_id=revision.plan_id).values_list(
+            "pk", "predecessor_action_id"
+        )
+    )
+    result = {}
+    for pk in PlanningAction.objects.filter(plan_revision=revision).values_list("pk", flat=True):
+        cursor = pk
+        while cursor and cursor not in result:
+            result[cursor] = pk
+            cursor = parents.get(cursor)
+    return result
+
+
 def action_lineage(action) -> set:
     """The action and every earlier revision of it."""
     ids = {action.pk}

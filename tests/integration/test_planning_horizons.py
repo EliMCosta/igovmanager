@@ -518,6 +518,65 @@ def test_revise_api_accepts_supported_encodings(separate_case, encoding):
     assert revision.start_date == source.start_date
 
 
+@pytest.mark.parametrize("change", [None, "window", "budget"])
+def test_a_tactical_revision_stays_in_force_while_each_new_strategy_holds_it(separate_case, change):
+    from governance.models import PlanningAction, PlanningBudgetItem
+    from governance.services.planning import _retarget_dependent_tactical, tactical_holds
+    from tests.support.planning import _strategic_content, _tactical_content
+
+    manager, cycle, foundation = separate_case
+    strategic_plan = cycle.plans.get(kind="STRATEGIC")
+    tactical_plan = _tactical_plan(cycle)
+    strategy = create_plan_revision(
+        strategic_plan,
+        manager,
+        start_date=date(2026, 1, 1),
+        presentation="Strategy",
+        introduction="Direction",
+    )
+    objective, _ = _strategic_content(strategy, manager)
+    ICTPlanRevision.objects.filter(pk=strategy.pk).update(state="APPROVED")
+    strategic_plan.current_revision = strategy
+    strategic_plan.save()
+    tactical = create_plan_revision(
+        tactical_plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
+    )
+    action, *_ = _tactical_content(tactical, objective, foundation.need_campaign.needs.get(), manager)
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
+    tactical_plan.current_revision = tactical
+    tactical_plan.save()
+
+    def approve_new_strategy():
+        current = strategic_plan.current_revision
+        revision = create_plan_revision(strategic_plan, manager)
+        macro = PlanningAction.objects.get(plan_revision=revision)
+        # A narrower window or a smaller budget than the tactical revision uses no longer holds it.
+        if change == "window":
+            PlanningAction.objects.filter(pk=macro.pk).update(
+                planned_start=action.planned_start + timedelta(days=1)
+            )
+        if change == "budget":
+            PlanningBudgetItem.objects.filter(plan_revision=revision, action=macro).update(planned_amount=1)
+        ICTPlanRevision.objects.filter(pk=current.pk).update(state="SUPERSEDED")
+        ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+        revision.refresh_from_db()
+        strategic_plan.current_revision = revision
+        strategic_plan.save()
+        _retarget_dependent_tactical(revision, manager)
+        tactical_plan.refresh_from_db()
+        return revision
+
+    approve_new_strategy()
+    if change:
+        assert tactical_plan.current_revision_id is None
+        return
+    assert tactical_plan.current_revision_id == tactical.pk
+    # Two strategies on, it still holds through the macro-action's lineage.
+    third = approve_new_strategy()
+    assert tactical_plan.current_revision_id == tactical.pk
+    assert tactical_holds(tactical, third)
+
+
 @pytest.mark.parametrize("missing_macro", [False, True])
 def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
     client, separate_case, missing_macro

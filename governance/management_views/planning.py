@@ -1205,17 +1205,23 @@ def _strategic_authorization(revision, action_id):
         .order_by("action__code", "fiscal_year")
     )
     # Other approved tactical plans draw on the same authorization, as strategic_budget_issues counts.
-    others = {
-        (row["action__strategic_action_id"], row["fiscal_year"]): row["total"]
-        for row in PlanningBudgetItem.objects.filter(
+    from governance.models import revision_lineage_map
+
+    lineage = revision_lineage_map(strategic)
+    others = {}
+    for row in (
+        PlanningBudgetItem.objects.filter(
             plan_revision__state="APPROVED",
             plan_revision__plan__current_revision_id=F("plan_revision_id"),
-            action__strategic_action__plan_revision=strategic,
+            action__strategic_action__in=list(lineage),
         )
         .exclude(plan_revision__plan_id=revision.plan_id)
         .values("action__strategic_action_id", "fiscal_year")
         .annotate(total=Sum("planned_amount"))
-    }
+    ):
+        # Keyed by the macro-action in this strategy, whichever version a plan kept in force names.
+        key = (lineage[row["action__strategic_action_id"]], row["fiscal_year"])
+        others[key] = others.get(key, 0) + row["total"]
     lines = []
     for row in limits:
         values = {"year": row["fiscal_year"], "amount": format_money(row["total"])}
@@ -2437,7 +2443,8 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
                 plans=", ".join(
                     revision.plan.cycle.plans.filter(
                         kind="TACTICAL",
-                        revisions__strategic_plan_revision=revision.predecessor,
+                        # Any version of the strategy: a plan kept in force may follow an older one.
+                        revisions__strategic_plan_revision__plan=revision.plan,
                         revisions__state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW", "APPROVED"],
                     )
                     .distinct()

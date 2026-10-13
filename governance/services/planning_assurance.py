@@ -748,10 +748,13 @@ def strategic_budget_issues(revision):
     strategic = revision.strategic_plan_revision
     if not strategic or strategic.state != "APPROVED":
         return [_("An approved strategic plan must authorize the tactical commitments.")]
+    # A tactical plan kept in force may still name an earlier version of the macro-action: it draws on the
+    # same authorization.
+    lineage = m.revision_lineage_map(strategic)
     others = m.PlanningBudgetItem.objects.filter(
         plan_revision__state="APPROVED",
         plan_revision__plan__current_revision_id=F("plan_revision_id"),
-        action__strategic_action__plan_revision=strategic,
+        action__strategic_action__in=list(lineage),
     ).exclude(plan_revision__plan_id=revision.plan_id)
     totals = {}
     for entry in list(others.select_related("action")) + list(
@@ -763,7 +766,10 @@ def strategic_budget_issues(revision):
         if not entry.action_id or not entry.action.strategic_action_id:
             issues.append(_("Every tactical budget item must refer to an authorized strategic action."))
             continue
-        key = (entry.action.strategic_action_id, entry.fiscal_year)
+        key = (
+            lineage.get(entry.action.strategic_action_id, entry.action.strategic_action_id),
+            entry.fiscal_year,
+        )
         totals[key] = totals.get(key, Decimal(0)) + entry.planned_amount
     for (action_id, year), allocated in totals.items():
         limit = strategic.planningbudgetitems.filter(action_id=action_id, fiscal_year=year).aggregate(

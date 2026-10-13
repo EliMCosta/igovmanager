@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Count, F, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, F, Max, OuterRef, Prefetch, Q, Subquery, Sum
 from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -102,8 +102,8 @@ from governance.models import (
     PlanningTeamRole,
     PlanningVisibility,
     _add_months,
-    action_lineage,
     planning_period_end,
+    revision_lineage_map,
     successor_action_ids,
 )
 from governance.services import pdca, planning_assurance, planning_tactical
@@ -3551,7 +3551,9 @@ def _strategic_window_issues(revision):
         overruns = strategic_window_overruns(action.planned_start, action.planned_end, macro)
         if overruns:
             _, copy = strategic_draft_copy(macro)
-            if copy is not None and not strategic_window_overruns(action.planned_start, action.planned_end, copy):
+            if copy is not None and not strategic_window_overruns(
+                action.planned_start, action.planned_end, copy
+            ):
                 # The strategic draft moves the window to fit, as the form accepted: approving it is all that
                 # is left, not adjusting the dates (R12-PLAN-02).
                 awaits_draft = True
@@ -3730,16 +3732,21 @@ def _supersede_approved_plan_revisions(plan: ICTPlan) -> None:
     )
 
 
-def _strategy_match(revision):
+def _lineage_actions(revision):
+    """Each action of ``revision`` keyed by itself and by every earlier version of it."""
+    actions = {action.pk: action for action in PlanningAction.objects.filter(plan_revision=revision)}
+    return {pk: actions[current] for pk, current in revision_lineage_map(revision).items()}
+
+
+def strategy_match(revision):
     """Lookups from an earlier revision of the strategic plan into ``revision``: objectives by lineage,
     macro-actions by any earlier version of them, goals (no lineage) by the objective's lineage plus the code."""
     return (
-        {item.objective_id: item for item in ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision)},
         {
-            earlier: action
-            for action in PlanningAction.objects.filter(plan_revision=revision)
-            for earlier in action_lineage(action) - {action.pk}
+            item.objective_id: item
+            for item in ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision)
         },
+        _lineage_actions(revision),
         {
             (goal.strategic_objective.objective_id, goal.code): goal
             for goal in PlanningGoal.objects.filter(
@@ -3751,7 +3758,7 @@ def _strategy_match(revision):
 
 def _strategy_links(tactical_revision, match):
     """What ``tactical_revision`` takes from the strategic revision it follows, led by the codes of those
-    without a counterpart in ``match`` (``_strategy_match``)."""
+    without a counterpart in ``match`` (``strategy_match``)."""
     objective_by_id, macro_actions, strategic_goals = match
     source_id = tactical_revision.strategic_plan_revision_id
     tactical_objectives = [
@@ -3772,12 +3779,14 @@ def _strategy_links(tactical_revision, match):
         ).select_related("strategic_action")
     )
     direct_actions = list(
-        PlanningAction.objects.filter(plan_revision=tactical_revision, objective__isnull=False).select_related(
-            "objective", "goal"
-        )
+        PlanningAction.objects.filter(
+            plan_revision=tactical_revision, objective__isnull=False
+        ).select_related("objective", "goal")
     )
     missing |= {
-        action.objective.code for action in direct_actions if action.objective.objective_id not in objective_by_id
+        action.objective.code
+        for action in direct_actions
+        if action.objective.objective_id not in objective_by_id
     }
     missing |= {
         action.goal.code
@@ -3790,7 +3799,10 @@ def _strategy_links(tactical_revision, match):
         (manager, list(manager.select_related("strategic_objective")))
         for manager in [
             *(item.goals for item in PlanningSolution.objects.filter(plan_revision=tactical_revision)),
-            *(item.contributing_goals for item in PlanningAction.objects.filter(plan_revision=tactical_revision)),
+            *(
+                item.contributing_goals
+                for item in PlanningAction.objects.filter(plan_revision=tactical_revision)
+            ),
         ]
     ]
     missing |= {
@@ -3800,25 +3812,47 @@ def _strategy_links(tactical_revision, match):
         if goal.plan_revision_id == source_id
         and (goal.strategic_objective.objective_id, goal.code) not in strategic_goals
     }
-    missing |= {action.strategic_action.code for action in actions if action.strategic_action_id not in macro_actions}
+    missing |= {
+        action.strategic_action.code for action in actions if action.strategic_action_id not in macro_actions
+    }
     return missing, actions, direct_actions, tactical_objectives, goal_links
 
 
-def tactical_holds(tactical_revision, revision):
+def tactical_holds(tactical_revision, revision, match=None):
     """Whether the in-force ``tactical_revision`` stays in force once the strategic ``revision`` is approved,
-    until its own successor is: the new strategy keeps its period and every objective, goal and macro-action it
-    names, each of its actions within the macro-action's window (user decision, 2026-10-13)."""
-    match = _strategy_match(revision)
-    missing, actions, *_ = _strategy_links(tactical_revision, match)
-    return (
-        not missing
-        and revision.start_date <= tactical_revision.start_date
+    until its own successor is: the new strategy keeps its period and every objective, goal and macro-action
+    it names, each of its actions within the macro-action's window and its allocations within the
+    macro-action's budget per year (user decision, 2026-10-13). ``match`` is ``strategy_match(revision)``."""
+    if not (
+        revision.start_date <= tactical_revision.start_date
         and tactical_revision.end_date <= revision.end_date
-        and not any(
-            strategic_window_overruns(action.planned_start, action.planned_end, match[1][action.strategic_action_id])
-            for action in actions
+    ):
+        return False
+    match = match or strategy_match(revision)
+    macro_actions = match[1]
+    missing, actions, *_ = _strategy_links(tactical_revision, match)
+    if missing or any(
+        strategic_window_overruns(
+            action.planned_start, action.planned_end, macro_actions[action.strategic_action_id]
         )
-    )
+        for action in actions
+    ):
+        return False
+    # ponytail: its own allocations only; other tactical plans drawing on the same macro-action are checked when
+    # their next revision is submitted (strategic_budget_issues).
+    allocated = {}
+    for item in PlanningBudgetItem.objects.filter(
+        plan_revision=tactical_revision, action__strategic_action__isnull=False
+    ).select_related("action"):
+        key = (macro_actions[item.action.strategic_action_id].pk, item.fiscal_year)
+        allocated[key] = allocated.get(key, Decimal(0)) + item.planned_amount
+    authorized = {
+        (row["action_id"], row["fiscal_year"]): row["total"]
+        for row in PlanningBudgetItem.objects.filter(plan_revision=revision, action__isnull=False)
+        .values("action_id", "fiscal_year")
+        .annotate(total=Sum("planned_amount"))
+    }
+    return all(amount <= authorized.get(key, Decimal(0)) for key, amount in allocated.items())
 
 
 def _retarget_dependent_tactical(
@@ -3882,7 +3916,7 @@ def _retarget_dependent_tactical(
             end_date__lte=revision.end_date,
         )
     )
-    match = _strategy_match(revision)
+    match = strategy_match(revision)
     objective_by_id, macro_actions, strategic_goals = match
     retargeted_tactical_revisions = []
     for tactical_revision in open_tactical_revisions:
@@ -3952,7 +3986,7 @@ def _retarget_dependent_tactical(
         .select_related("current_revision")
     )
     for tactical_plan in dependent_plans:
-        if tactical_holds(tactical_plan.current_revision, revision):
+        if tactical_holds(tactical_plan.current_revision, revision, match):
             continue
         _supersede_approved_plan_revisions(tactical_plan)
         tactical_plan.current_revision = None
@@ -6205,7 +6239,8 @@ def clone_annual_cycle(
             predecessor=predecessor,
             # The strategy in force, even when the in-force tactical revision still follows a superseded one.
             strategic_plan_revision=(
-                predecessor.strategic_plan_revision and predecessor.strategic_plan_revision.plan.current_revision
+                predecessor.strategic_plan_revision
+                and predecessor.strategic_plan_revision.plan.current_revision
             ),
             start_date=predecessor.start_date,
             end_date=predecessor.end_date,

@@ -685,7 +685,9 @@ def test_action_alignment_offers_levels_with_objectives_and_refuses_a_level_left
     # A level kept without its objective is refused, not saved with the previous one and no goal (R12-PLAN-01).
     response = client.post(edit, payload | {"alignment_objective": ""})
     assert response.status_code == 200
-    assert response.context["form"].errors["alignment_objective"] == ["Select an objective at the chosen level."]
+    assert response.context["form"].errors["alignment_objective"] == [
+        "Select an objective at the chosen level."
+    ]
     assert "data-cleared" in str(form["alignment_level"])
     # A level with no objective to choose is not offered.
     from governance.action_forms import PlanningActionForm

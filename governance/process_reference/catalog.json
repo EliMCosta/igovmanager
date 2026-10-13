@@ -4139,7 +4139,7 @@
         "A plan's approving authority is the cycle's final-draft body and follows its changes unless the plan's authority page set another body. While a revision is in deliberation the plan keeps the body the draft was submitted to, and it realigns when that deliberation closes. Submission requires someone eligible to record both the appraisal and the final approval. Each deliberation stage notifies its recorder.",
         "A planning manager with delete authority may discard a draft or returned revision; one in deliberation is withdrawn first. The discarded revision stays in history, frees the plan for a new revision and expires its pending urgent requests.",
         "A tactical action runs within the window of the strategic action that authorizes it; starting earlier or ending later blocks submission until the strategic plan or the dates are revised.",
-        "Approving a new strategic revision keeps the tactical revision in force until its successor is approved, while the new strategy still holds its period, objectives, goals and strategic actions with their windows; otherwise the tactical plan leaves force and the cycle owner is asked to review it."
+        "Approving a new strategic revision keeps the tactical revision in force until its successor is approved, while the new strategy still holds its period, objectives, goals and strategic actions with their windows and budgets; otherwise the tactical plan leaves force and the cycle owner is asked to review it."
       ],
       "measures": [
         {

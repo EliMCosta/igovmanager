@@ -9,6 +9,8 @@
   const note = document.createElement('p');
   note.className = 'form-text text-warning-emphasis';
   note.setAttribute('role', 'status');
+  note.id = 'alignment-level-note';
+  level.setAttribute('aria-describedby', note.id);
   objective.insertAdjacentElement('afterend', note);
   const filterGoals = () => {
     if (!goal) return;
