@@ -464,8 +464,19 @@ def _solution_issues(solution):
                     + "#id_reconciliation",
                 )
             )
-    if not solution.goals.exists() or solution.goals.filter(indicator_commitments__isnull=True).exists():
+    if not solution.goals.exists():
         issues.append(_("Define measurable goals for each solution."))
+    # Each goal without an indicator target, named and leading to its form (R13-PLAN-03).
+    for goal in solution.goals.filter(indicator_commitments__isnull=True).distinct():
+        issues.append(
+            Issue(
+                _("Link goal %(code)s to an indicator target.") % {"code": goal.code},
+                url=reverse(
+                    "management:planning-content-edit", args=["goal", goal.plan_revision_id, goal.pk]
+                ),
+                section="actions",
+            )
+        )
     if solution.needs.exclude(planning_actions__solution=solution).exists():
         issues.append(_("Every need included in a solution requires action coverage."))
     return issues

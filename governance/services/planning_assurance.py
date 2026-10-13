@@ -470,6 +470,22 @@ def assessment_issues(item, *, current=False):
 
     if not item.requirements.strip() or not item.catalog_analysis.strip():
         issues.append(_("Describe the requirements and the alternatives examined."))
+    solution = item.solution if item.solution_id else None
+    if (
+        solution
+        and solution.analysis_level == "COMPLETE"
+        and solution.options.count() < 2
+        and not solution.single_option_reason.strip()
+    ):
+        # Asked before consolidating, where the choice would refuse it, and on the field: written later, it
+        # would undo the consolidation (R13-PLAN-01).
+        issues.append(
+            Issue(
+                _("Compare viable alternatives or explain why only one is viable."),
+                url=reverse("management:planning-value-edit", args=["solutions", solution.pk])
+                + "#id_single_option_reason",
+            )
+        )
     dimensions = (
         {key: DIMENSIONS[key] for key in ("capacity", "cost", "risk", "outcomes")}
         if simplified

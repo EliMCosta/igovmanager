@@ -2149,6 +2149,8 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
             )
             .order_by("-created_at")
             .first()
+            # A predecessor that reused its own predecessor's decision passes it on (R13-PLAN-04).
+            or foundation.predecessor.preparation_carried_from
         )
         if previous:
             foundation.preparation_hash = payload_hash
@@ -2888,6 +2890,7 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
             )
             .order_by("-created_at")
             .first()
+            or foundation.predecessor.inventory_carried_from
         )
         if previous:
             foundation.diagnosis_hash = diagnosis_hash

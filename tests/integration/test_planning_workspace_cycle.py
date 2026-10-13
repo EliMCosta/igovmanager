@@ -247,7 +247,14 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
 
     issues = plan_content_issues(revision)
     goal_issue = next(
-        issue for issue in issues if action.goal.code in issue and "Justify the delay" not in issue
+        issue
+        for issue in issues
+        if action.goal.code in issue and "Justify the delay" not in issue and "indicator target" not in issue
+    )
+    # The solution's own pendency names the goal and opens its form (R13-PLAN-03).
+    target_issue = next(issue for issue in issues if f"Link goal {action.goal.code}" in issue)
+    assert target_issue.url == reverse(
+        "management:planning-content-edit", args=["goal", action.goal.plan_revision_id, action.goal.pk]
     )
     delay_issue = next(issue for issue in issues if "Justify the delay" in issue)
     assert goal_issue.section == "actions"

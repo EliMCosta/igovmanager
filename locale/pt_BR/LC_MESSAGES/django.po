@@ -57567,8 +57567,8 @@ msgstr "Aprovar esta revisão tira de vigor a revisão %(revision)s de %(plan)s 
 msgid "Open tactical draft"
 msgstr "Abrir minuta do plano tático"
 
-msgid "Opens the tactical plans' drafts too, so they follow the new strategy. Approving the strategy takes the tactical plans in force out of force until their new revisions are approved."
-msgstr "Abre também as minutas dos planos táticos, para que acompanhem a nova estratégia. Aprovar a estratégia tira de vigor os planos táticos vigentes até que as novas revisões deles sejam aprovadas."
+msgid "Opens the tactical plans' drafts too, so they follow the new strategy. The tactical plans in force stay in force until their new revisions are approved, as long as the new strategy keeps what they detail; the approval warns beforehand about any it no longer covers."
+msgstr "Abre também as minutas dos planos táticos, para que acompanhem a nova estratégia. Os planos táticos vigentes continuam em vigor até que as novas revisões deles sejam aprovadas, desde que a nova estratégia mantenha o que eles detalham; a aprovação avisa antes sobre os que ela deixar de cobrir."
 
 #, python-format
 msgid "Revision %(revision)s of %(plan)s is in preparation: open it."
@@ -57633,3 +57633,10 @@ msgstr "A mudança {reference} aguarda a sua decisão: {title}."
 msgctxt "process reference"
 msgid "Approving a new strategic revision keeps the tactical revision in force until its successor is approved, while the new strategy still holds its period, objectives, goals and strategic actions with their windows and budgets; otherwise the tactical plan leaves force and the cycle owner is asked to review it."
 msgstr "Aprovar uma nova revisão estratégica mantém a revisão tática em vigor até a aprovação da sucessora, enquanto a nova estratégia mantiver seu período, objetivos, metas e ações estratégicas com suas janelas e orçamentos; caso contrário, o plano tático sai de vigor e o responsável pelo ciclo é chamado a revisá-lo."
+
+#, python-format
+msgid "Link goal %(code)s to an indicator target."
+msgstr "Vincule a meta %(code)s a uma meta de indicador."
+
+msgid "since superseded"
+msgstr "já substituída"

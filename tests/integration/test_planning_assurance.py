@@ -1001,3 +1001,32 @@ def test_a_follower_sync_leaves_the_decider_task_and_its_history_alone(planning_
     # One handover, logged once (R4-PLAN-06): not flipped to a follow-up and back on every sync.
     assert task.activities.filter(event_type="SOURCE_REASSIGNED").count() == 1
     assert {manager.pk, approver.pk} <= set(task.source_snapshot["participant_ids"])
+
+
+def test_a_complete_analysis_with_one_alternative_asks_why_before_consolidating(planning_case):
+    from django.urls import reverse
+
+    from governance.services.planning_solutions import _solution_issues
+
+    _, assessment, *_ = investment(planning_case, approve=False)
+    solution = assessment.solution
+    solution.options.exclude(pk=assessment.option_id).delete()
+    assert not assurance.assessment_issues(assessment)
+    # Asked of the assessment, linking the field, not only refused when choosing (R13-PLAN-01).
+    m.PlanningSolution.objects.filter(pk=solution.pk).update(single_option_reason="")
+    assessment.refresh_from_db()
+    (issue,) = [
+        issue for issue in assurance.assessment_issues(assessment) if "only one is viable" in str(issue)
+    ]
+    assert issue.url == (
+        reverse("management:planning-value-edit", args=["solutions", solution.pk])
+        + "#id_single_option_reason"
+    )
+    # A goal without an indicator target is named and leads to its form (R13-PLAN-03).
+    goal = solution.goals.first()
+    goal.indicator_commitments.clear()
+    (issue,) = [issue for issue in _solution_issues(solution) if "indicator target" in str(issue)]
+    assert str(issue) == f"Link goal {goal.code} to an indicator target."
+    assert issue.url == reverse(
+        "management:planning-content-edit", args=["goal", goal.plan_revision_id, goal.pk]
+    )

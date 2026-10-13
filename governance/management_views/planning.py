@@ -2481,8 +2481,9 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
             required=False,
             label=gettext("Review strategy and tactical plans together"),
             help_text=gettext(
-                "Opens the tactical plans' drafts too, so they follow the new strategy. Approving the strategy "
-                "takes the tactical plans in force out of force until their new revisions are approved."
+                "Opens the tactical plans' drafts too, so they follow the new strategy. The tactical plans in "
+                "force stay in force until their new revisions are approved, as long as the new strategy keeps "
+                "what they detail; the approval warns beforehand about any it no longer covers."
             ),
         )
         starts_on = forms.DateField(

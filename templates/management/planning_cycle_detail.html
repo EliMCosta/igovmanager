@@ -17,7 +17,7 @@
       {% else %}<span class="ui-chip">{% translate "Start preparing to draw up the plan." %}</span>{% endif %}
       <span class="ui-chip">{% if focused_plan.unit %}{{ focused_plan.unit.code }}{% elif cycle.scope == 'INSTITUTIONAL' %}{% translate "Organization-wide" %}{% else %}{{ cycle.get_scope_display }}{% endif %}</span>
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ cycle.owner.get_full_name|default:cycle.owner.username|initials }}</span>{{ cycle.owner.get_full_name|default:cycle.owner.username }}</span>
-      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code }} · {% translate "Version" %} {{ revision.strategic_plan_revision.revision }}</a>{% endif %}
+      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code }} · {% translate "Version" %} {{ revision.strategic_plan_revision.revision }}{% if revision.strategic_plan_revision.state == 'SUPERSEDED' %} ({% translate "since superseded" %}){% endif %}</a>{% endif %}
     </div>
   </div>
   <div class="page-header-actions">

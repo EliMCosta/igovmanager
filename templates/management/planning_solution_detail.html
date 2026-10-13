@@ -26,7 +26,7 @@
   </ul>
   <h3>{% translate "Goals" %}</h3>
   <ul>
-    {% for goal in goals %}<li>{{ goal }} · {{ goal.target_date|date:"SHORT_DATE_FORMAT" }} · {{ goal.owner|person_label }}</li>{% empty %}<li>{% translate "Define indicators, target values and deadlines before submitting the plan." %}</li>{% endfor %}
+    {% for goal in goals %}<li>{{ goal }} · {{ goal.target_date|date:"SHORT_DATE_FORMAT" }} · {{ goal.owner|person_label }}{% if editable %} · <a href="{% scope_link %}{% url 'management:planning-content-edit' 'goal' goal.plan_revision_id goal.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}</li>{% empty %}<li>{% translate "Define indicators, target values and deadlines before submitting the plan." %}</li>{% endfor %}
   </ul>
   {% if editable %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'goal' solution.plan_revision_id %}?solution={{ solution.pk }}{% endscope_link %}">{% translate "Add goal" %}</a>{% endif %}
 </section>

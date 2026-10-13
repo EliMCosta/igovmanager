@@ -423,6 +423,25 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
 
     for notification in Notification.objects.filter(dedup_key__startswith="planning-").exclude(link=""):
         resolve(urlsplit(notification.link).path)
+    # The next annual review reuses them again, through this one's reuse (R13-PLAN-04).
+    from governance.services.planning import discard_plan_revision
+
+    for item in cloned_revisions:
+        item.refresh_from_db()
+        if item.state in {"DRAFT", "RETURNED"}:
+            discard_plan_revision(item, manager)
+    cycle.refresh_from_db()
+    second_foundation, _ = clone_annual_cycle(cycle, manager, coordinated=True)
+    submit_work_plan(second_foundation, manager, approver)
+    second_campaign = second_foundation.need_campaign
+    open_need_campaign(second_campaign, manager)
+    close_need_campaign(second_campaign, manager)
+    consolidate_need_campaign(second_campaign, manager)
+    submit_inventory(second_foundation, manager, approver)
+    second_foundation.refresh_from_db()
+    assert second_foundation.state == PlanningFoundationState.READY
+    assert second_foundation.preparation_carried_from == cloned_foundation.preparation_carried_from
+    assert second_foundation.inventory_carried_from == cloned_foundation.inventory_carried_from
 
 
 @pytest.mark.django_db
