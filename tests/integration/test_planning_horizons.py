@@ -802,3 +802,47 @@ def test_list_shows_and_filters_the_version_in_force_beside_its_draft(client, se
     page = result.content.decode()
     assert f"In force: approved · Version {approved.revision}" in page
     assert f"In preparation: draft · Version {draft.revision}" in page
+
+
+def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separate_case):
+    from governance.models import PlanningDemand, PlanningSolution
+    from governance.services.planning_value import demand_next_action
+    from governance.services.planning_workspace import cycle_url
+    from tests.support.planning import _strategic_content, _tactical_content
+    from tests.support.planning_value import demand as new_demand
+
+    manager, cycle, foundation = separate_case
+    need = foundation.need_campaign.needs.get()
+    item = new_demand(manager, need.unit, title="Covered by the strategy")
+    type(need).objects.filter(pk=need.pk).update(inventory_item=item)
+    PlanningDemand.objects.filter(pk=item.pk).update(state="PLANNED")
+    item.refresh_from_db()
+    strategic_plan = cycle.plans.get(kind="STRATEGIC")
+    strategy = create_plan_revision(
+        strategic_plan, manager, start_date=date(2026, 1, 1), presentation="Strategy", introduction="Direction"
+    )
+    objective, _ = _strategic_content(strategy, manager)
+    ICTPlanRevision.objects.filter(pk=strategy.pk).update(state="APPROVED")
+    strategic_plan.current_revision = strategy
+    strategic_plan.save()
+    solution = PlanningSolution.objects.get(plan_revision=strategy)
+    tactical_plan = _tactical_plan(cycle)
+    # Only the strategy covers it: detail its solution in the tactical plan, from the plan's card while no
+    # tactical draft follows the strategy, then from the solution page (R14-PLAN-02).
+    step = demand_next_action(item, [], actor=manager)
+    assert step["action"] == f"Detail solution {solution.code} in the tactical plan"
+    assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}")
+    assert step["action_url"] == cycle_url(cycle, "overview", plan=tactical_plan)
+    tactical = create_plan_revision(tactical_plan, manager, presentation="Annual", introduction="Delivery")
+    assert demand_next_action(item, [], actor=manager)["action_url"] == reverse(
+        "management:planning-value-detail", args=["solutions", solution.pk]
+    )
+    # A tactical action in force covers it: a project comes next.
+    action, *_ = _tactical_content(tactical, objective, need, manager)
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
+    tactical_plan.current_revision = tactical
+    tactical_plan.save()
+    assert (
+        demand_next_action(item, [], actor=manager)["action"]
+        == f"Create or link a project for action {action.code}"
+    )

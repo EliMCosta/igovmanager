@@ -57945,3 +57945,15 @@ msgstr "ya sustituida"
 
 msgid "A complete analysis of a change needs a target scenario of this plan revision: choose this solution's, or create it when those listed belong to other solutions."
 msgstr "Un análisis completo de un cambio necesita un escenario objetivo de esta revisión del plan: elija el de esta solución o créelo cuando los listados sean de otras soluciones."
+
+#, python-format
+msgid "Detail solution %(code)s in the tactical plan"
+msgstr "Detalle la solución %(code)s en el plan táctico"
+
+#, python-format
+msgid "Send need %(code)s to the collection"
+msgstr "Envíe la necesidad %(code)s a la recolección"
+
+#, python-format
+msgid "Accept or return need %(code)s"
+msgstr "Acepte o devuelva la necesidad %(code)s"

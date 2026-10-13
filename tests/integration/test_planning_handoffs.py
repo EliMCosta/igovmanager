@@ -609,3 +609,33 @@ def test_project_link_contacts_are_cycle_managers_and_the_project_manager_is_tol
     assert Notification.objects.filter(
         recipient=lead, dedup_key__startswith="planning-project-link:"
     ).exists()
+
+
+def test_a_proposed_demand_names_who_sends_and_who_accepts_its_need(planning_case):
+    from core.forms import person_label
+    from governance.services.planning_workspace import cycle_url
+
+    manager, _, cycle, _, need, _, _ = planning_case
+    item = need.inventory_item
+    campaign = need.campaign
+    m.PlanningNeedCampaign.objects.filter(pk=campaign.pk).update(state="OPEN")
+    m.PlanningNeed.objects.filter(pk=need.pk).update(state="DRAFT")
+    need.refresh_from_db()
+    # Named as the needs list names it: its sender, then the cycle's coordination (R14-PLAN-03).
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action"] == f"Send need {need.code} to the collection"
+    assert step["responsible"] == person_label(need.requester)
+    assert (
+        step["action_url"]
+        == cycle_url(cycle, "needs", foundation=campaign.foundation_id) + f"#need-{need.pk}"
+    )
+    m.PlanningNeed.objects.filter(pk=need.pk).update(state="SUBMITTED")
+    need.refresh_from_db()
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action"] == f"Accept or return need {need.code}"
+    assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}")
+    m.PlanningNeed.objects.filter(pk=need.pk).update(state="ACCEPTED")
+    need.refresh_from_db()
+    assert value.demand_next_action(item, [need], actor=manager)["action"] == (
+        "Assess the linked needs in the planning cycle"
+    )

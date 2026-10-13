@@ -514,19 +514,22 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
         return {"action": _("Verify the outcome"), "responsible": person_label(demand.owner), "step": 4}
     if demand.state == "PLANNED":
         # An in-force action to execute with no project yet: that comes first (R10-PLAN-03).
+        in_force = m.PlanningAction.objects.filter(
+            needs__inventory_item=demand,
+            plan_revision__plan__kind__in=["TACTICAL", "CONSOLIDATED"],
+            plan_revision__plan__current_revision=F("plan_revision"),
+        ).exclude(visibility=PlanningVisibility.RESTRICTED)
         unlinked = list(
-            m.PlanningAction.objects.filter(
-                needs__inventory_item=demand,
-                plan_revision__plan__kind__in=["TACTICAL", "CONSOLIDATED"],
-                plan_revision__plan__current_revision=F("plan_revision"),
-                project_links__isnull=True,
-            )
-            .exclude(visibility=PlanningVisibility.RESTRICTED)
+            in_force.filter(project_links__isnull=True)
             .select_related("owner", "plan_revision__plan")
             .order_by("code")
             .distinct()
         )
         if not unlinked:
+            # Only the strategy in force covers it yet: its solution is detailed in a tactical plan next
+            # (R14-PLAN-02).
+            if not in_force.exists() and (detail := _tactical_detail_step(demand, actor)):
+                return detail
             return {
                 "action": _("Deliver the plan actions; then verify the outcome"),
                 "responsible": _("Owners of the plan actions"),
@@ -540,22 +543,13 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
             "step": 3,
         }
         first = unlinked[0]
-        if (
-            actor
-            and planning_access.scoped_planning_cycles(actor)
-            .filter(pk=first.plan_revision.plan.cycle_id)
-            .exists()
-        ):
+        if _scoped(actor, first.plan_revision.plan.cycle):
             step["action_url"] = reverse("management:planning-action-projects", args=[first.pk])
         return step
     if demand.state != "OPEN":
         return {"action": _("Demand closed"), "responsible": person_label(demand.owner), "step": 5}
     if plan_entries:
-        return {
-            "action": _("Assess the linked needs in the planning cycle"),
-            "responsible": managers,
-            "step": 3,
-        }
+        return _need_step(demand, plan_entries[0], actor)
     if demand.triage == "PENDING":
         from core.localization import format_date
 
@@ -588,6 +582,81 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
             step["responsible"] = responsible
         return step
     return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
+
+
+def _scoped(actor, cycle):
+    return bool(actor) and planning_access.scoped_planning_cycles(actor).filter(pk=cycle.pk).exists()
+
+
+def _need_step(demand, need, actor):
+    """The next step of the demand's newest need in its collection, named as the needs list names it: its
+    sender while it is to be sent, the cycle's coordination after (R14-PLAN-03)."""
+    from core.forms import person_label
+    from governance.services.planning_workspace import cycle_url
+
+    campaign = need.campaign
+    cycle = campaign.foundation.cycle
+    values = {"code": need.code}
+    if need.state in {"DRAFT", "RETURNED"} and campaign.state == "OPEN":
+        step = {
+            "action": _("Send need %(code)s to the collection") % values,
+            "responsible": person_label(need.requester),
+            "step": 2,
+        }
+    elif need.state == "SUBMITTED":
+        step = {
+            "action": _("Accept or return need %(code)s") % values,
+            "responsible": demand_coordination(demand, cycles=[cycle]),
+            "step": 2,
+        }
+    else:
+        step = {
+            "action": _("Assess the linked needs in the planning cycle"),
+            "responsible": demand_coordination(demand, cycles=[cycle]),
+            "step": 3,
+        }
+    if _scoped(actor, cycle):
+        step["action_url"] = cycle_url(cycle, "needs", foundation=campaign.foundation_id) + f"#need-{need.pk}"
+    return step
+
+
+def _tactical_detail_step(demand, actor):
+    """For a demand only the strategy in force covers: detail its solution in the cycle's tactical plan,
+    from the solution page while a tactical draft follows that strategy, else from the plan's card."""
+    from governance.services.planning_workspace import cycle_url
+
+    solution = (
+        m.PlanningSolution.objects.filter(
+            needs__inventory_item=demand,
+            plan_revision__plan__kind="STRATEGIC",
+            plan_revision__plan__current_revision=F("plan_revision"),
+        )
+        .exclude(visibility=PlanningVisibility.RESTRICTED)
+        .select_related("plan_revision__plan__cycle")
+        .order_by("code")
+        .first()
+    )
+    if solution is None:
+        return None
+    cycle = solution.plan_revision.plan.cycle
+    step = {
+        "action": _("Detail solution %(code)s in the tactical plan") % {"code": solution.code},
+        "responsible": demand_coordination(demand, cycles=[cycle]),
+        "step": 3,
+    }
+    if _scoped(actor, cycle):
+        drafted = m.ICTPlanRevision.objects.filter(
+            strategic_plan_revision=solution.plan_revision,
+            plan__kind="TACTICAL",
+            state__in=["DRAFT", "RETURNED"],
+        ).exists()
+        tactical = cycle.plans.filter(kind="TACTICAL").order_by("code").first()
+        step["action_url"] = (
+            reverse("management:planning-value-detail", args=["solutions", solution.pk])
+            if drafted or tactical is None
+            else cycle_url(cycle, "overview", plan=tactical)
+        )
+    return step
 
 
 def restricted_demand_contacts(demand):
