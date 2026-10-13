@@ -94,7 +94,12 @@ def derive(request, pk):
 @login_required
 def select(request, pk):
     solution = get_object_or_404(planning_solutions.visible(request.user), pk=pk)
-    planning_solutions.require(request.user, solution, consolidate=True)
+    try:
+        planning_solutions.require(request.user, solution, consolidate=True)
+    except ValidationError as exc:
+        # A revision no longer in draft (an old tab or Back): say why on the solution (R6-PLAN-07).
+        messages.error(request, " ".join(exc.messages))
+        return redirect("management:planning-value-detail", kind="solutions", pk=pk)
     if request.method == "GET" and planning_solutions.assessment_blockers(solution):
         # Nothing to choose yet: say why where the assessment is made, not on an empty form (R5-PLAN-01).
         messages.info(request, planning_solutions.unassessed_choice())

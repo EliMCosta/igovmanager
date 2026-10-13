@@ -82,6 +82,24 @@ def test_a_solution_without_alternatives_leads_to_adding_one(planning_case, clie
     assert "Assess alternatives" not in html
 
 
+def test_assessing_or_choosing_in_a_revision_no_longer_in_draft_says_why(planning_case, client):
+    actor, *_, revision, action = planning_case
+    solution = action.solution
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    client.force_login(actor)
+    detail = reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    # An old tab or Back reaches the forms: a message on the solution, not a server error (R6-PLAN-07).
+    for url in (
+        reverse("management:planning-assessment-create", args=[revision.pk]) + f"?solution={solution.pk}",
+        reverse("management:planning-solution-select", args=[solution.pk]),
+    ):
+        response = client.get(url, follow=True)
+        assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]
+        assert [str(message) for message in response.context["messages"]] == [
+            "Return or revise the plan before editing its technical evidence."
+        ]
+
+
 def test_shared_solution_covers_two_units_without_duplicate_choices(planning_case, other_unit):
     actor, _, _, _, need, revision, action = planning_case
     demand = m.PlanningDemand.objects.create(

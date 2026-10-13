@@ -242,7 +242,6 @@ def _scenario_link(request, item, next_url):
 def edit(request, revision_pk, pk=None):
     revision = get_object_or_404(arch.related(request.user, m.ICTPlanRevision), pk=revision_pk)
     service.team(request.user, revision)
-    service.editable(revision)
     item = (
         get_object_or_404(service.visible_assessments(request.user), pk=pk, plan_revision=revision)
         if pk
@@ -254,6 +253,14 @@ def edit(request, revision_pk, pk=None):
             item.solution = get_object_or_404(
                 service.related(request.user, m.PlanningSolution), pk=solution_id, plan_revision=revision
             )
+    try:
+        service.editable(revision)
+    except ValidationError as exc:
+        # An old tab or Back reaches a revision no longer in draft: say why where it is read (R6-PLAN-07).
+        messages.error(request, " ".join(exc.messages))
+        if item.solution_id:
+            return redirect("management:planning-value-detail", kind="solutions", pk=item.solution_id)
+        return redirect(cycle_url(revision.plan.cycle, "plan", revision=revision))
     form = assessment_form(request.user, request.POST or None, instance=item)
     form.fields["plan_revision"].disabled = True
     form.initial["plan_revision"] = revision.pk
