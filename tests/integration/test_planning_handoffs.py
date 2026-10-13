@@ -652,14 +652,14 @@ def test_a_proposed_demand_names_who_sends_and_who_accepts_its_need(planning_cas
 
 def test_an_old_deliberation_link_of_a_decided_revision_leads_back_to_the_plan(planning_case, client):
     manager, _, cycle, _, _, revision, _ = planning_case
-    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     client.force_login(manager)
-    # No form that cannot be recorded: the plan's approvals, saying why (R15-PLAN-03).
-    response = client.get(reverse("management:planning-plan-decide", args=[revision.pk]), follow=True)
-    assert f"Revision {revision.revision} of {revision.plan.code} is not awaiting deliberation." in [
-        str(message) for message in response.context["messages"]
-    ]
-    assert (
-        "tab=approvals" in response.redirect_chain[0][0]
-        or "section=approvals" in response.redirect_chain[0][0]
-    )
+    url = reverse("management:planning-plan-decide", args=[revision.pk])
+    approvals = cycle_url(cycle, "plan", revision=revision, section="approvals")
+    # Approved or returned already, opened or posted again: the plan's approvals, saying why (R15-PLAN-03).
+    for state, method in (("APPROVED", client.get), ("RETURNED", client.get), ("RETURNED", client.post)):
+        m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state=state)
+        response = method(url, follow=True)
+        assert f"Revision {revision.revision} of {revision.plan.code} is not awaiting deliberation." in [
+            str(message) for message in response.context["messages"]
+        ]
+        assert response.redirect_chain[0][0].split("?")[0] == approvals.split("?")[0]

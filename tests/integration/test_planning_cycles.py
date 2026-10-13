@@ -177,8 +177,16 @@ def test_planning_form_cancellations_return_to_the_contextual_phase(client, unit
         ),
     )
 
+    from governance.models import ICTPlanRevision
+
     for url, tab in cases:
+        # The deliberation form opens only for a revision in deliberation (R15-PLAN-03).
+        deliberating = url.endswith("/decide/") and "/revisions/" in url
+        if deliberating:
+            ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPRAISAL")
         response = client.get(url)
+        if deliberating:
+            ICTPlanRevision.objects.filter(pk=revision.pk).update(state="DRAFT")
         assert response.status_code == 200, url
         from urllib.parse import parse_qs, urlparse
 

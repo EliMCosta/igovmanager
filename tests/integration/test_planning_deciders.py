@@ -51,6 +51,7 @@ def test_plan_deliberation_lists_differences_from_the_version_in_force(planning_
         available_person_days=envelope.available_person_days + 40
     )
 
+    m.ICTPlanRevision.objects.filter(pk=successor.pk).update(state="APPRAISAL")  # submitted for deliberation
     client.force_login(approver)
     html = client.get(reverse("management:planning-plan-decide", args=[successor.pk])).content.decode()
 

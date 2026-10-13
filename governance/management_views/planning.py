@@ -2339,15 +2339,10 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         else CapabilityCode.PLANNING_APPROVE,
     ):
         raise PermissionDenied
-    if revision.state not in {
-        ICTPlanRevisionState.DRAFT,
-        ICTPlanRevisionState.RETURNED,
-        ICTPlanRevisionState.APPRAISAL,
-        ICTPlanRevisionState.REVIEW,
-    }:
-        # Decided already, reached from an old tab, Back or an old notice: say so instead of a form that
-        # cannot be recorded (R15-PLAN-03).
-        messages.info(
+    if revision.state not in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}:
+        # Decided or returned already (an old tab, Back, an old notice), or not yet submitted: say so instead
+        # of a form that cannot be recorded (R15-PLAN-03).
+        messages.warning(
             request,
             gettext("Revision %(n)s of %(plan)s is not awaiting deliberation.")
             % {"n": revision.revision, "plan": revision.plan.code},
