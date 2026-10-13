@@ -10,12 +10,14 @@
     <p>{% translate "Configure project resources and link the products, services, versions and releases it contributes to." %}</p>
   </div>
 </div>
+{% if form.schedule_preview %}<div class="ui-alert ui-alert-warning" role="alert"><a href="#schedule-preview">{% translate "Review the schedule changes below, then confirm to save." %}</a></div>{% endif %}
 {% if 'portfolio.processes.create' in capabilities %}{% module_link 'management:bpm-launch' hide %}
 <p class="mb-4">
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-launch' %}?project={{ project.pk }}{% endscope_link %}">{% translate "Start process improvement from this project" %}</a>
 </p>
 {% endmodule_link %}{% endif %}
 {% include "management/_project_portfolio.html" with hide_portfolio_rows=can_manage %}
+{% if can_manage and form.schedule_preview %}{% include "management/_project_settings_form.html" %}{% endif %}
 {% module_link "management:project-records" hide %}
 <section class="panel mb-4">
   <div class="panel-heading"><h2>{% translate "Calendar exceptions" %}</h2></div>
@@ -25,19 +27,7 @@
 {% endmodule_link %}
 {% if can_manage %}
 {% include "management/_project_task_workflow.html" %}
-<div class="panel form-panel">
-  <form method="post" novalidate data-track-unsaved>
-    {% csrf_token %}
-    {% include "management/_form_errors.html" %}
-    {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}
-    {% include "management/_form_sections.html" %}
-    <div class="form-actions-sticky">
-      <button class="ui-button ui-button-primary" type="submit">{% translate "Save settings" %}</button>
-      <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>
-      <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
-    </div>
-  </form>
-</div>
+{% if not form.schedule_preview %}{% include "management/_project_settings_form.html" %}{% endif %}
 {% endif %}
 {% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary mb-4" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% translate "New task" %}</a>{% endmodule_link %}{% endif %}
 <section class="panel">

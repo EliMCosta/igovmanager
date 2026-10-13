@@ -57588,3 +57588,9 @@ msgstr "Dentro da janela da ação estratégica %(code)s."
 #, python-format
 msgid "Strategic action %(code)s runs from %(start)s to %(end)s."
 msgstr "A ação estratégica %(code)s vai de %(start)s a %(end)s."
+
+msgid "Review the schedule changes below, then confirm to save."
+msgstr "Revise as alterações do cronograma abaixo e confirme para salvar."
+
+msgid "Confirm schedule changes"
+msgstr "Confirmar alterações do cronograma"

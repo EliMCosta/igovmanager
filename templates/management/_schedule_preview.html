@@ -1,5 +1,5 @@
 {% load i18n %}
-<section class="panel" aria-label="{% translate 'Schedule preview' %}" data-schedule-preview>
+<section class="panel" id="schedule-preview" aria-label="{% translate 'Schedule preview' %}" data-schedule-preview>
   <h2>{% translate "Review schedule changes" %}</h2>
   <p>{% translate "Saving applies this edit and the following date changes together. Changing the edit requires a new review." %}</p>
   <input type="hidden" name="preview_token" value="{{ preview.token }}">

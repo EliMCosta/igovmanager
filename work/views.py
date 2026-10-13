@@ -516,6 +516,13 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         else:
             messages.success(request, gettext("Project updated."))
             return redirect("management:project-edit", pk=project.pk)
+    if request.method == "POST":
+        # The heading and pending banners show what is stored, not the unsaved form values (R10-PLAN-02).
+        project = Project.objects.get(pk=project.pk)
+    if getattr(form, "schedule_preview", None):
+        # The preview follows the dates it reschedules, before the other panels (R10-PLAN-02).
+        general, *others = form.layout_sections
+        form.layout_sections = ({**general, "include": "management/_schedule_preview.html"}, *others)
     return render(
         request,
         "management/project_settings.html",

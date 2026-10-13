@@ -237,6 +237,44 @@ def test_settings_post_and_audit(setup_project, client):
     assert event.metadata["after"]["services"] == [str(service.pk)]
 
 
+def test_settings_say_a_rescheduling_save_waits_for_confirmation(setup_project, client):
+    from work.services import create_task
+
+    actor, project = setup_project
+    create_task(actor=actor, project=project, title="Anchored", assignee=actor, working_duration=2)
+    client.force_login(actor)
+    values = {
+        "code": project.code,
+        "title": project.title,
+        "description": project.description,
+        "unit": project.unit_id,
+        "manager": actor.pk,
+        "manager_role": project.manager_role,
+        "approach": project.approach,
+        "priority": project.priority,
+        "planned_start": "2026-03-02",
+        "planned_end": "2027-12-31",
+    }
+    url = reverse("management:project-edit", args=[project.pk])
+    response = client.post(url, values)
+    html = response.content.decode()
+    preview = response.context["form"].schedule_preview
+    # A warning on top leads to the preview, which follows the dates, and the submit confirms (R10-PLAN-02).
+    assert '<a href="#schedule-preview">Review the schedule changes below, then confirm to save.</a>' in html
+    assert (
+        html.index('name="planned_end"')
+        < html.index('id="schedule-preview"')
+        < html.index("Calendar exceptions")
+    )
+    assert ">Confirm schedule changes</button>" in html and "Save settings" not in html
+    # The heading still shows the stored dates.
+    heading = html.split('<div class="page-header-main">')[1].split("</header>")[0]
+    assert "01/01/2026 – 12/31/2027" in heading
+    assert client.post(url, {**values, "preview_token": preview["token"]}).status_code == 302
+    project.refresh_from_db()
+    assert project.planned_start == date(2026, 3, 2)
+
+
 def test_add_person_form_is_only_in_settings(setup_project, client):
     actor, project = setup_project
     client.force_login(actor)
