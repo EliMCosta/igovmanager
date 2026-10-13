@@ -350,6 +350,12 @@ def test_pending_improvement_inherited_by_the_revision_shows_its_deadline(planni
 
     assert improvement.due_date
     assert f"· deadline {date_format(improvement.due_date, 'SHORT_DATE_FORMAT')}" in html
+    # Once decided it is no longer listed to re-evaluate (R8-PLAN-04).
+    heading = "Pending of the previous review to re-evaluate"
+    assert heading in html
+    m.PlanningImprovementProposal.objects.filter(plan_revision=successor).update(disposition="DISMISS")
+    html = client.get(reverse("management:planning-pdca", args=[successor.pk])).content.decode()
+    assert heading not in html
 
 
 def test_a_revised_action_and_its_predecessor_explain_the_gate_once(planning_case):

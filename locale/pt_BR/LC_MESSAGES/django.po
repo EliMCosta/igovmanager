@@ -57540,3 +57540,11 @@ msgstr "Nenhuma coleta aberta no seu ciclo %(cycle)s: inicie a revisão anual de
 #, python-format
 msgid "Need %(code)s, accepted in the inventory, has no strategic solution yet: create one."
 msgstr "A necessidade %(code)s, aceita no inventário, ainda não tem solução estratégica: crie uma."
+
+#, python-format
+msgid "For “%(current)s”, choose “%(fits)s”."
+msgstr "Para “%(current)s”, escolha “%(fits)s”."
+
+#, python-format
+msgid "For “%(reuse)s”, choose “%(existing)s”; for “%(improve)s”, “%(adapt)s”; otherwise “%(gap)s”."
+msgstr "Para “%(reuse)s”, escolha “%(existing)s”; para “%(improve)s”, “%(adapt)s”; nos demais casos, “%(gap)s”."

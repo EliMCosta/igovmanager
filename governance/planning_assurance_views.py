@@ -284,6 +284,12 @@ def edit(request, revision_pk, pk=None):
         options = list(item.solution.options.values_list("pk", flat=True)[:2])
         if len(options) == 1:
             form.initial["option"] = options[0]
+    # Which conclusion fits the alternative, before saving (R8-PLAN-04).
+    try:
+        option = form.fields["option"].queryset.filter(pk=form["option"].value() or None).first()
+    except ValidationError:  # a malformed id posted
+        option = None
+    form.fields["conclusion"].help_text = service.conclusion_help(option)
     heading_links, description = [], ""
     if not scenarios.exists() and not (item.solution_id and item.solution.analysis_level == "SIMPLIFIED"):
         description = _(

@@ -109,7 +109,9 @@ def select(request, pk):
         option = forms.ModelChoiceField(queryset=solution.options.all(), label=_("Alternative"))
         reason = forms.CharField(widget=forms.Textarea, label=_("Comparison and decision rationale"))
 
-    form = Selection(request.POST or None)
+    # A solution with a single alternative chooses that one (R8-PLAN-04).
+    options = list(solution.options.values_list("pk", flat=True)[:2])
+    form = Selection(request.POST or None, initial={"option": options[0]} if len(options) == 1 else None)
     if request.method == "POST" and form.is_valid():
         try:
             planning_solutions.select_option(request.user, solution, **form.cleaned_data)

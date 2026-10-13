@@ -422,6 +422,31 @@ def scenario_definition(scenario):
     }
 
 
+# The conclusion each alternative's approach fits; any other approach fits "GAP".
+FITTING_CONCLUSIONS = {"REUSE": "EXISTING", "IMPROVE": "ADAPT"}
+
+
+def conclusion_help(option=None):
+    """The Conclusion field's help: the conclusion that fits ``option``'s approach, in the words of
+    ``assessment_issues``, or every approach's while the alternative is unknown (R8-PLAN-04)."""
+    conclusions = dict(m.PlanningSolutionAssessment._meta.get_field("conclusion").choices)
+    if option:
+        return _("For “%(current)s”, choose “%(fits)s”.") % {
+            "current": option.get_approach_display(),
+            "fits": conclusions[FITTING_CONCLUSIONS.get(option.approach, "GAP")],
+        }
+    approaches = dict(m.PlanningSolutionOption._meta.get_field("approach").choices)
+    return _(
+        "For “%(reuse)s”, choose “%(existing)s”; for “%(improve)s”, “%(adapt)s”; otherwise “%(gap)s”."
+    ) % {
+        "reuse": approaches["REUSE"],
+        "existing": conclusions["EXISTING"],
+        "improve": approaches["IMPROVE"],
+        "adapt": conclusions["ADAPT"],
+        "gap": conclusions["GAP"],
+    }
+
+
 def assessment_issues(item, *, current=False):
     issues = []
     simplified = bool(item.solution_id and item.solution.analysis_level == "SIMPLIFIED")
@@ -474,11 +499,13 @@ def assessment_issues(item, *, current=False):
         and not item.elements.filter(kind="RESOURCE", resource__isnull=False).exists()
     ):
         issues.append(_("Identify the catalog elements supporting reuse or adaptation."))
-    required = {"EXISTING": "REUSE", "ADAPT": "IMPROVE"}.get(item.conclusion)
+    required = {conclusion: approach for approach, conclusion in FITTING_CONCLUSIONS.items()}.get(
+        item.conclusion
+    )
     if required and item.option.approach != required:
         # Name both ways out, with the labels the forms show (R7-PLAN-04).
         approaches = dict(item.option._meta.get_field("approach").choices)
-        fits = {"REUSE": "EXISTING", "IMPROVE": "ADAPT"}.get(item.option.approach, "GAP")
+        fits = FITTING_CONCLUSIONS.get(item.option.approach, "GAP")
         issues.append(
             Issue(
                 _(

@@ -57845,3 +57845,11 @@ msgstr "No hay ninguna recolección abierta en su ciclo %(cycle)s: inicie su exa
 #, python-format
 msgid "Need %(code)s, accepted in the inventory, has no strategic solution yet: create one."
 msgstr "La necesidad %(code)s, aceptada en el inventario, aún no tiene una solución estratégica: cree una."
+
+#, python-format
+msgid "For “%(current)s”, choose “%(fits)s”."
+msgstr "Para “%(current)s”, elija “%(fits)s”."
+
+#, python-format
+msgid "For “%(reuse)s”, choose “%(existing)s”; for “%(improve)s”, “%(adapt)s”; otherwise “%(gap)s”."
+msgstr "Para “%(reuse)s”, elija “%(existing)s”; para “%(improve)s”, “%(adapt)s”; en los demás casos, “%(gap)s”."

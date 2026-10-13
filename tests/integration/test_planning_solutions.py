@@ -44,6 +44,9 @@ def test_assessment_precedes_actions(planning_case, client):
     assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]
     assert [str(message) for message in response.context["messages"]] == [reason]
     assurance.complete_assessment(actor, assessment)
+    # Its single alternative comes chosen (R8-PLAN-04).
+    select = reverse("management:planning-solution-select", args=[solution.pk])
+    assert client.get(select).context["form"].initial["option"] == assessment.option_id
     chosen = solutions.select_option(
         actor, solution, assessment.option, "Adequate response before action decomposition"
     )
@@ -86,6 +89,11 @@ def test_a_conclusion_that_does_not_fit_the_alternative_says_what_fits(planning_
         reverse("management:planning-assessment-create", args=[revision.pk]), {"solution": solution.pk}
     ).context["form"]
     assert form.initial["option"] == assessment.option_id
+    # The conclusion that fits it is said before saving, else each approach's (R8-PLAN-04).
+    assert form.fields["conclusion"].help_text == (
+        "For “Reuse an existing solution”, choose “Existing solution meets the need”."
+    )
+    assert "otherwise “Existing alternatives are insufficient”" in assurance.conclusion_help()
 
 
 def test_a_solution_without_alternatives_leads_to_adding_one(planning_case, client):

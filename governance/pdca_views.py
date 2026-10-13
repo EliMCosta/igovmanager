@@ -247,6 +247,8 @@ def workspace(request, pk):
             "previous_improvements": [
                 {**item, "improvement__due_date": parse_date(item["improvement__due_date"] or "")}
                 for item in pdca.management_payload(revision, restricted=restricted)["previous_improvements"]
+                # Decided ones, here or in an earlier revision, are not left to re-evaluate (R8-PLAN-04).
+                if item["disposition"] == "PENDING"
             ],
             "can_manage": can_manage,
             "can_monitor": can_monitor,

@@ -209,7 +209,7 @@
     "governance/services/planning.py#triage_need": "b4120d8095f143e04646d209051b6666e1035f880631f2462f005caef89d9d50"
   },
   "planning-assurance": {
-    "governance/services/planning_assurance.py": "d03da827be683b756ea9b82cbaaed456e8ed5f9312fbc13b7b37ccf7f548099e",
+    "governance/services/planning_assurance.py": "df160e0d77443a9f79f2e667e8e730226e32cc62ab7926879a4ab8994fa7c18b",
     "governance/services/planning_assurance.py#complete_assessment": "cc85ca43ce2a2428642fb224fea230ffe11341c89a83d06d256eaed9415a80ec",
     "governance/services/planning_assurance.py#require_procurement": "37e2f02b445ebdc1c8a92c646a529fb683e62bb01fa3fd42e5adc8e449b1ba23",
     "governance/services/planning_assurance.py#save_allocation": "88c84a0148f51c5083b91cb09c5d6ea6b4d4d89ce802a3525bab07e630bd6f21"
@@ -329,7 +329,7 @@
     "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944"
   },
   "service-handover": {
-    "governance/services/planning_assurance.py": "d03da827be683b756ea9b82cbaaed456e8ed5f9312fbc13b7b37ccf7f548099e",
+    "governance/services/planning_assurance.py": "df160e0d77443a9f79f2e667e8e730226e32cc62ab7926879a4ab8994fa7c18b",
     "governance/services/planning_assurance.py#accept_handover": "1bb485771bda5e708ec94eeb7794be2f2a92caca9a68168dee3572684ab004c5",
     "governance/services/planning_assurance.py#delivery_issues": "838183e9038f17a1b3be390fef248d167258571569b4881096ed4bacfcdfe6ff",
     "governance/services/planning_assurance.py#save_handover": "9a633839634405db1b2acf52cfd0632e46cb19195abc19691b6f9330b6784db9"
