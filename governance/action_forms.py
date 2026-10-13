@@ -59,9 +59,13 @@ class PlanningActionForm(StyledModelForm):
             field = self.fields[name]
             field.required = False
             field.widget = forms.HiddenInput()
-            allowed.append(level)
-            options.extend((f"{level}:{obj.pk}", str(obj)) for obj in field.queryset)
+            objectives = list(field.queryset)
             pk = getattr(self.instance, f"{name}_id") or self.initial.get(name)
+            # Only a level with an objective to choose: picking an empty one dropped the alignment (R12-PLAN-01).
+            if not objectives and not pk:
+                continue
+            allowed.append(level)
+            options.extend((f"{level}:{obj.pk}", str(obj)) for obj in objectives)
             if pk:
                 self.initial["alignment_level"] = level
                 self.initial["alignment_objective"] = f"{level}:{pk}"
@@ -69,6 +73,9 @@ class PlanningActionForm(StyledModelForm):
             (key, title) for key, title in self.fields["alignment_level"].choices if key in allowed
         ]
         self.fields["alignment_objective"].choices = options
+        self.fields["alignment_level"].widget.attrs["data-cleared"] = _(
+            "The objective and the principal goal belong to another level: choose them again."
+        )
         self.fields["goal"].widget = GoalSelect(attrs=self.fields["goal"].widget.attrs)
         self.fields["goal"].widget.choices = self.fields["goal"].choices
         self.fields["goal"].label = _("Principal goal")
@@ -89,6 +96,9 @@ class PlanningActionForm(StyledModelForm):
             ):
                 if name in self.fields:
                     data[name] = self.fields[name].queryset.get(pk=pk) if level == key else None
+        elif data.get("alignment_level"):
+            # A level left without its objective would keep the previous one and drop the goal (R12-PLAN-01).
+            self.add_error("alignment_objective", _("Select an objective at the chosen level."))
         if macro := data.get("strategic_action"):
             # The same window the plan submission checks, refused on the dates (R10-PLAN-01); a window the
             # strategic draft in preparation moves to fit is accepted, the plan then asks to approve that

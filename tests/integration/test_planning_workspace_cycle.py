@@ -669,6 +669,34 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
 
 
 @pytest.mark.django_db
+def test_action_alignment_offers_levels_with_objectives_and_refuses_a_level_left_empty(client, planning_case):
+    from governance.models import PlanningTacticalObjective
+
+    manager, _, _, _, _, revision, action = planning_case
+    client.force_login(manager)
+    edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    form = client.get(edit).context["form"]
+    payload = {name: form[name].value() for name in form.fields}
+    payload = {
+        name: "on" if value is True else value
+        for name, value in payload.items()
+        if value is not False and value not in (None, "")
+    }
+    # A level kept without its objective is refused, not saved with the previous one and no goal (R12-PLAN-01).
+    response = client.post(edit, payload | {"alignment_objective": ""})
+    assert response.status_code == 200
+    assert response.context["form"].errors["alignment_objective"] == ["Select an objective at the chosen level."]
+    assert "data-cleared" in str(form["alignment_level"])
+    # A level with no objective to choose is not offered.
+    from governance.action_forms import PlanningActionForm
+
+    form = PlanningActionForm(instance=action)
+    form.fields["tactical_objective"].queryset = PlanningTacticalObjective.objects.none()
+    form.configure_alignment()
+    assert {value for value, _label in form.fields["alignment_level"].choices} == {"STRATEGIC", "OPERATIONAL"}
+
+
+@pytest.mark.django_db
 def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_factory):
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)

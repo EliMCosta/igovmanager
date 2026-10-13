@@ -57620,3 +57620,6 @@ msgstr "Diferenças em relação à versão %(revision)s"
 #, python-format
 msgid "%(person)s asked to start %(code)s on %(date)s: move its planned start."
 msgstr "%(person)s pediu para iniciar %(code)s em %(date)s: altere o início previsto."
+
+msgid "The objective and the principal goal belong to another level: choose them again."
+msgstr "O objetivo e a meta principal pertencem a outro nível: escolha-os novamente."
