@@ -3026,7 +3026,20 @@ def resource_limits_apply(revision):
 
 def action_resource_issues(action):
     """What the resource limits require of one action, when its revision assesses them."""
-    return _action_limit_issues(action) if resource_limits_apply(action.plan_revision) else []
+    if not resource_limits_apply(action.plan_revision):
+        return []
+    issues = _action_limit_issues(action)
+    if not action.execution_unit_id:
+        # No unit, no limit to match; the revision's list asks for it in _action_issues, the action page here.
+        issues.append(
+            Issue(
+                gettext("Select the executing unit for action %(code)s.") % {"code": action.code},
+                url=reverse(
+                    "management:planning-content-edit", args=["action", action.plan_revision_id, action.pk]
+                ),
+            )
+        )
+    return issues
 
 
 def _action_limit_issues(action):

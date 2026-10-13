@@ -36,7 +36,7 @@ def test_assessment_precedes_actions(planning_case, client):
     detail = reverse("management:planning-value-detail", args=["solutions", solution.pk])
     html = client.get(detail).content.decode()
     reason = "Consolidate the assessment of the proposed alternative before selecting it."
-    assert 'aria-disabled="true"' in html and reason in html
+    assert "disabled aria-describedby=\"choice-blocked\"" in html and reason in html
     assert 'ui-button-primary">Consolidate assessment<' in html
     response = client.get(reverse("management:planning-solution-select", args=[solution.pk]), follow=True)
     assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]

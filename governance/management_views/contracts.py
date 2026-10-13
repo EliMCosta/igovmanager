@@ -387,6 +387,8 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "-period_end"
         )[:11]
     )
+    from work.flows import running_run  # the next action's rule for an undecided renewal
+
     return render(
         request,
         "management/contract_detail.html",
@@ -449,7 +451,8 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "new_procurement": contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT,
             # A renewal start typed without the Renew decision still waits for it (R5-FIN-04).
             "renewal_undecided": contract.renewal_state == RenewalState.RENEWING
-            and contract.renewal_decision != ContractRenewalDecision.RENEW,
+            and contract.renewal_decision != ContractRenewalDecision.RENEW
+            and running_run("contract-renewal", contract.pk) is None,
             # Not renewing: the renewal flow does not apply (R5-FIN-04).
             "renewal_declined": contract.renewal_decision
             in {ContractRenewalDecision.NEW_PROCUREMENT, ContractRenewalDecision.WILL_NOT_RENEW},
