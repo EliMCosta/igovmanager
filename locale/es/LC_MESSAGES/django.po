@@ -57671,3 +57671,6 @@ msgstr "Sin información"
 msgctxt "demand"
 msgid "Open"
 msgstr "Abierta"
+
+msgid "Stage saved."
+msgstr "Etapa guardada."

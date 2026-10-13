@@ -30,6 +30,7 @@ from core.localization import display_value, format_date, stored_text
 from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
 from core.semver_forms import SemVerField
+from core.unit_scope import scope_url
 from governance import release_api as api
 from governance.catalog_versions import (
     TARGETS,
@@ -484,9 +485,14 @@ def edit_record(request, kind, pk=None):
                 view = api.ReleaseResourceViewSet(request=request, kwargs={"pk": pk})
                 view.serializer_class = serializer_class
                 view.save_record(serializer, creating=not bool(pk))
-                messages.success(request, gettext("Record saved."))
                 if back:
+                    messages.success(request, gettext("Record saved."))
                     return redirect(f"{back}{'&' if '?' in back else '?'}release={serializer.instance.pk}")
+                if planned_change and serializer.instance.change_id == planned_change.pk:
+                    # Planned from its change, the stage goes back there, to plan the next (R5-XCUT-01).
+                    messages.success(request, gettext("Stage saved."))
+                    return redirect("management:change-detail", pk=planned_change.pk)
+                messages.success(request, gettext("Record saved."))
                 return redirect(detail_url(kind, serializer.instance))
             except (ValidationError, APIValidationError) as exc:
                 form.add_error(None, _api_error_message(exc))
@@ -1232,11 +1238,20 @@ def record_detail(request, kind="releases", pk=None):
         elif kind == "targets" and field.name == "audience":
             value = obj.audience_label
         elif field.is_relation and value:
-            value = (
-                (display_value(field, value) if field.related_model is get_user_model() else str(value))
-                if api.scoped(request.user, field.related_model).filter(pk=value.pk).exists()
-                else gettext("No log access")
-            )
+            if not api.scoped(request.user, field.related_model).filter(pk=value.pk).exists():
+                value = gettext("No log access")
+            elif field.related_model is get_user_model():
+                value = display_value(field, value)
+            elif field.name == "change" or field.related_model is Release:
+                # The stage's change and release open from it (R5-XCUT-01).
+                url = (
+                    reverse("management:change-detail", args=[value.pk])
+                    if field.name == "change"
+                    else detail_url("releases", value)
+                )
+                value = format_html('<a href="{}">{}</a>', scope_url(request, url), value)
+            else:
+                value = str(value)
         else:
             value = display_value(field, value)
         fields.append((labels.get(field.name, field.verbose_name), value))

@@ -945,8 +945,18 @@ def test_a_draft_change_plans_every_stage_before_its_one_decision(release_setup,
 
     for position, title in ((2, "Staging push"), (3, "Production push")):
         assert f'href="{add}' in client.get(change_url).content.decode()  # not only before the first
-        assert client.post(add, _stage_data(s, draft, position, title)).status_code == 302
+        # Saved, the stage goes back to its change, to plan the next (R5-XCUT-01).
+        saved = client.post(add, _stage_data(s, draft, position, title), follow=True)
+        [(back, _)] = saved.redirect_chain
+        assert back.split("?")[0] == change_url
+        assert [str(message) for message in saved.context["messages"]] == ["Stage saved."]
     assert draft.release_stages.count() == 2
+    # The stage opens its change and its release.
+    stage_page = client.get(
+        reverse("management:release-record", args=["stages", draft.release_stages.first().pk])
+    ).content.decode()
+    assert f'href="{change_url}' in stage_page
+    assert f'href="{reverse("management:release-record", args=["releases", s["release"].pk])}' in stage_page
     change = assess_change(draft, s["actor"], s["reviewer"])
     change = decide_change(change, s["reviewer"], approve=True, notes="Approved scope")
     assert services.authorization_blockers(change) == []  # no second decision
