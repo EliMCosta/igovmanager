@@ -5687,6 +5687,10 @@ def _clone_plan_contents(
         .select_related("review__action__annex")
         .distinct()
     )
+    earlier_proposals = {
+        proposal.improvement_id: proposal
+        for proposal in pdca.m.PlanningImprovementProposal.objects.filter(plan_revision=source)
+    }
     for improvement in pending_improvements:
         action = improvement.review.action
         restricted = (
@@ -5694,11 +5698,22 @@ def _clone_plan_contents(
             or (action.annex_id and action.annex.visibility == "RESTRICTED")
             or action.management_commitments.filter(visibility="RESTRICTED").exists()
         )
+        # A decided proposal stays decided, on the copy of its action; one whose action was not
+        # copied is decided again (R7-PLAN-03).
+        decision = {}
+        earlier = earlier_proposals.get(improvement.pk)
+        if earlier and (earlier.action_id is None or earlier.action_id in action_map):
+            decision = {
+                "disposition": earlier.disposition,
+                "rationale": earlier.rationale,
+                "action_id": _mapped_pk(action_map, earlier.action_id),
+            }
         pdca.m.PlanningImprovementProposal.objects.create(
             plan_revision=target,
             improvement=improvement,
             description=improvement.description,
             visibility="RESTRICTED" if restricted else "INTERNAL",
+            **decision,
         )
 
 

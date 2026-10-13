@@ -97,6 +97,30 @@ def test_improvement_proposal_decision_shows_the_proposal(planning_case, client)
     assert "('facts'" not in html and "<lazy" not in html
 
 
+def test_a_decided_improvement_proposal_stays_decided_in_the_next_revision(planning_case, client):
+    from governance.services import pdca
+
+    manager, approver, _, _, action, successor = _revised(planning_case)
+    clone = m.PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
+    proposal = m.PlanningImprovementProposal.objects.get(plan_revision=successor)
+    proposal.disposition, proposal.rationale, proposal.action = "INCLUDE", "Capacity planned", clone
+    proposal.save()
+    approve(successor, manager, approver)
+
+    third = create_plan_revision(successor.plan, manager)
+
+    carried = m.PlanningImprovementProposal.objects.get(plan_revision=third)
+    assert (carried.disposition, carried.rationale) == ("INCLUDE", "Capacity planned")
+    assert carried.action == m.PlanningAction.objects.get(plan_revision=third, predecessor_action=clone)
+    assert not any("Review the improvement" in str(issue) for issue in pdca.planning_issues(third))
+    client.force_login(manager)
+    response = client.get(
+        reverse("management:planning-content-edit", args=["improvement-proposal", third.pk, carried.pk])
+    )
+    facts = dict(response.context["decision_summary"]["facts"])
+    assert facts[f"Decided in revision {successor.revision}"] == f"Include in plan · {clone.code}"
+
+
 def test_open_collection_is_disabled_with_its_reason_before_the_work_plan_is_approved(planning_case, client):
     from governance.services.planning_workspace import cycle_url
 

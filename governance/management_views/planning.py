@@ -1470,6 +1470,30 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                 (gettext("Owner"), person_label(improvement.owner)),
             ],
         }
+        # The decision the previous revision took, carried into this one (R7-PLAN-03).
+        earlier = (
+            PlanningImprovementProposal.objects.filter(
+                plan_revision_id=parent.predecessor_id, improvement=improvement
+            )
+            .exclude(disposition="PENDING")
+            .select_related("action", "plan_revision")
+            .first()
+        )
+        if earlier:
+            summary["facts"].append(
+                (
+                    gettext("Decided in revision %(revision)s")
+                    % {"revision": earlier.plan_revision.revision},
+                    " · ".join(
+                        str(value)
+                        for value in (
+                            earlier.get_disposition_display(),
+                            earlier.action and earlier.action.code,
+                        )
+                        if value
+                    ),
+                )
+            )
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         setattr(saved, parent_field, parent)

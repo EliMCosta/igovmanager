@@ -57450,3 +57450,7 @@ msgstr "A coleta do seu ciclo %(cycle)s está em rascunho: abra a coleta."
 #, python-format
 msgid "Alternatively, the coordination of the open collection can propose it. Ask: %(names)s."
 msgstr "Como alternativa, a coordenação da coleta aberta pode propô-la. Peça a: %(names)s."
+
+#, python-format
+msgid "Decided in revision %(revision)s"
+msgstr "Decidido na revisão %(revision)s"
