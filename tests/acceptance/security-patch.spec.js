@@ -31,7 +31,7 @@ test('empty passwords cannot reset lockout', async ({page}) => {
 test('contingency MFA enrollment uses real QR and confirmation', async ({page}) => {
   await login(page, 'contingency');
   await expect(page).toHaveURL(/mfa\/setup/);
-  const image = page.getByRole('img', {name:/QR Code/});
+  const image = page.getByRole('img', {name:/QR code/i});
   await expect(image).toBeVisible();
   expect((await page.request.get(await image.getAttribute('src'))).ok()).toBeTruthy();
   const secret = (await page.locator('code').innerText()).replace(/\s+/g, '');
