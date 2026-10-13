@@ -371,6 +371,11 @@ def team(actor, revision, *, consolidate=False, action="update"):
 
 
 def editable(revision):
+    # A final revision cannot be returned or revised: say so instead (R7-PLAN-05).
+    if revision.state == "SUPERSEDED":
+        raise ValidationError(gettext("This revision is superseded and can no longer be edited."))
+    if revision.state == "DISCARDED":
+        raise ValidationError(gettext("This revision was discarded and can no longer be edited."))
     if revision.state not in {"DRAFT", "RETURNED"}:
         raise ValidationError(gettext("Return or revise the plan before editing its technical evidence."))
 

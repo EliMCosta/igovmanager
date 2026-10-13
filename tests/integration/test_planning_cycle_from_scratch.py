@@ -511,9 +511,30 @@ def test_tactical_solutions_offer_the_strategic_choices_to_detail_here(client, t
     assert "Required to submit the plan." in hint and "detail here one the strategic plan chose" in hint
     assert f'<a href="{solutions}">Solutions and goals</a>' in action.content.decode().replace("&amp;", "&")
 
+    # Its needs are included by detailing it here, so their pending destination leads there (R7-PLAN-05).
+    from governance.services.planning import plan_content_issues
+
+    def destinations():
+        codes = {need.code for need in chosen.needs.all()}
+        return {
+            (issue.section, issue.anchor)
+            for issue in plan_content_issues(tactical)
+            if issue.startswith("Define the destination of the need") and any(code in issue for code in codes)
+        }
+
+    assert destinations() == {("solutions", "strategic-solutions")}
+
     client.post(derive, {"revision": str(tactical.pk)})
 
     assert "Solutions chosen in the strategic plan" not in client.get(solutions).content.decode()
+    assert destinations() <= {("actions", None)}
+    # Breaking the detail down: its single strategic macro-action comes chosen (R7-PLAN-05).
+    (macro,) = PlanningAction.objects.filter(plan_revision=strategic, solution=chosen)
+    derived = PlanningSolution.objects.get(plan_revision=tactical)
+    form = client.get(
+        reverse("management:planning-content-create", args=["action", tactical.pk]), {"solution": derived.pk}
+    ).context["form"]
+    assert form.initial["strategic_action"] == macro.pk
 
 
 @pytest.mark.django_db

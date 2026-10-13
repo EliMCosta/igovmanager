@@ -131,6 +131,12 @@ def test_assessing_or_choosing_in_a_revision_no_longer_in_draft_says_why(plannin
         assert [str(message) for message in response.context["messages"]] == [
             "Return or revise the plan before editing its technical evidence."
         ]
+    # A superseded revision can no longer be returned or revised (R7-PLAN-05).
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    response = client.get(reverse("management:planning-solution-select", args=[solution.pk]), follow=True)
+    assert [str(message) for message in response.context["messages"]] == [
+        "This revision is superseded and can no longer be edited."
+    ]
 
 
 def test_shared_solution_covers_two_units_without_duplicate_choices(planning_case, other_unit):

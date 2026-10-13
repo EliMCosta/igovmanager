@@ -3370,6 +3370,17 @@ def _need_disposition_issues(revision, covered_need_ids):
     dispositions = {
         item.need_id: item for item in PlanningNeedDisposition.objects.filter(plan_revision=revision)
     }
+    # Needs of a solution the strategic plan chose and this tactical draft may detail (derivable_solutions):
+    # detailing it there is the way to include them (R7-PLAN-05).
+    derivable = set()
+    if revision.plan.kind == ICTPlanKind.TACTICAL and revision.strategic_plan_revision_id:
+        derivable = set(
+            PlanningSolution.objects.filter(
+                plan_revision=revision.strategic_plan_revision_id, state="SELECTED"
+            )
+            .exclude(code__in=PlanningSolution.objects.filter(plan_revision=revision).values("code"))
+            .values_list("needs__unit_id", "needs__code")
+        )
     for need in PlanningNeed.objects.filter(pk__in=accepted_need_ids):
         decision = dispositions.get(need.pk)
         pending = decision is None or decision.state == PlanningNeedDispositionState.PENDING
@@ -3377,12 +3388,14 @@ def _need_disposition_issues(revision, covered_need_ids):
             # Covering a need with an action includes it; only uncovered needs need a decision.
             continue
         if pending:
+            detail = (need.unit_id, need.code) in derivable
             errors.append(
                 Issue(
                     gettext("Define the destination of the need {value0}: include or postpone.").format(
                         value0=f"{need.code}"
                     ),
-                    section="actions",
+                    section="solutions" if detail else "actions",
+                    anchor="strategic-solutions" if detail else None,
                 )
             )
         elif decision.state == PlanningNeedDispositionState.INCLUDED and need.pk not in covered_need_ids:
@@ -3513,10 +3526,21 @@ def _strategic_window_issues(revision):
     if errors:
         from governance.services.planning_workspace import cycle_url
 
-        # Widening a strategic window takes a revision of the strategic plan: lead there too (R6-PLAN-04).
+        # Widening a strategic window takes a revision of the strategic plan: lead there too (R6-PLAN-04),
+        # or to the one already in progress (R7-PLAN-05).
         strategic_plan = revision.strategic_plan_revision.plan
+        draft = (
+            strategic_plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"])
+            .order_by("-revision")
+            .first()
+        )
         errors.append(
             Issue(
+                gettext("Approve strategic revision %(n)s in preparation first.") % {"n": draft.revision},
+                url=cycle_url(strategic_plan.cycle, "overview", revision=draft),
+            )
+            if draft
+            else Issue(
                 gettext("To move a strategic action's window, revise the strategic plan %(plan)s first.")
                 % {"plan": strategic_plan.code},
                 url=cycle_url(strategic_plan.cycle, "overview", plan=strategic_plan),

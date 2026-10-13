@@ -116,7 +116,7 @@ def test_overview_offers_drafting_the_plan_once_the_base_is_approved(client, uni
 
 
 @pytest.mark.django_db
-def test_collection_closes_with_drafts_and_triage_continues(planning_case):
+def test_collection_closes_with_drafts_and_triage_continues(planning_case, client):
     manager, _, _, foundation, need, _, _ = planning_case
     # Reconstruct a collecting campaign for this transition test without replaying unrelated gates.
     type(foundation).objects.filter(pk=foundation.pk).update(state="DIAGNOSIS_DRAFT")
@@ -160,6 +160,16 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
     first_submission = sent.submitted_at
     close_need_campaign(campaign, manager)
     campaign.refresh_from_db()
+    # The closed collection asks to resolve triage and returns only while some remain (R7-PLAN-05).
+    client.force_login(manager)
+    needs_tab = reverse("management:planning-cycle-detail", args=[campaign.foundation.cycle_id])
+
+    def outstanding():
+        return client.get(needs_tab, {"tab": "needs", "foundation": foundation.pk}).context[
+            "campaign_outstanding"
+        ]
+
+    assert outstanding()
     with pytest.raises(ValidationError):
         ensure_need_campaign_collecting(campaign, need=draft)
     with pytest.raises(ValidationError, match="outstanding needs"):
@@ -173,6 +183,7 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
     triage_need(sent, manager, outcome="ACCEPTED")
     sent.refresh_from_db()
     assert sent.submitted_at == first_submission
+    assert not outstanding()
     from core.models import Notification
 
     # The coordinator submitting the need is not told of it (R4-PLAN-06).

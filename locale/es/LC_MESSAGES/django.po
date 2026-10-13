@@ -57763,3 +57763,16 @@ msgstr "Decidido en la revisión %(revision)s"
 #, python-format
 msgid "With the conclusion “%(conclusion)s”, the alternative must be “%(approach)s”; for “%(current)s”, choose “%(fits)s”."
 msgstr "Con la conclusión “%(conclusion)s”, la alternativa debe ser “%(approach)s”; para “%(current)s”, elija “%(fits)s”."
+
+msgid "This revision is superseded and can no longer be edited."
+msgstr "Esta revisión fue sustituida y ya no puede editarse."
+
+msgid "This revision was discarded and can no longer be edited."
+msgstr "Esta revisión fue descartada y ya no puede editarse."
+
+msgid "Collection closed."
+msgstr "Colección cerrada."
+
+#, python-format
+msgid "Approve strategic revision %(n)s in preparation first."
+msgstr "Apruebe primero la revisión estratégica %(n)s en elaboración."

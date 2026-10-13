@@ -1254,6 +1254,12 @@ def workspace(request, cycle):
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,
+        # Consolidation waits for these (consolidate_need_campaign); say so only while some remain.
+        "campaign_outstanding": bool(
+            campaign
+            and campaign.state == "CLOSED"
+            and campaign.needs.filter(state__in=["SUBMITTED", "RETURNED"]).exists()
+        ),
         "campaign_open_issue": domain.campaign_open_issue(campaign)
         if can_manage and campaign and (campaign.state == "DRAFT" or can_reopen_campaign)
         else "",

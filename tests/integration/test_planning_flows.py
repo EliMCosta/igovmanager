@@ -674,6 +674,13 @@ def test_tactical_action_outside_its_strategic_window_blocks_submission(unit, us
         lead == f"To move a strategic action's window, revise the strategic plan {strategic.plan.code} first."
     )
     assert lead.url == cycle_url(cycle, "overview", plan=strategic.plan)
+    # With a strategic revision already in preparation, approving it is what remains (R7-PLAN-05).
+    from governance.services.planning import create_plan_revision
+
+    draft = create_plan_revision(strategic.plan, manager)
+    (lead,) = [issue for issue in plan_content_issues(tactical) if issue.startswith("Approve strategic")]
+    assert lead == f"Approve strategic revision {draft.revision} in preparation first."
+    assert lead.url == cycle_url(cycle, "overview", revision=draft)
 
 
 @pytest.mark.django_db

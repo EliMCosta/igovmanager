@@ -1378,6 +1378,15 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                     owner=solution.owner_id,
                     execution_unit=solution.unit_id,
                 )
+                # The detail of a strategic choice with a single macro-action is authorized by it (R7-PLAN-05).
+                if "strategic_action" in form.fields:
+                    macros = list(
+                        form.fields["strategic_action"]
+                        .queryset.filter(solution__code=solution.code)
+                        .values_list("pk", flat=True)[:2]
+                    )
+                    if len(macros) == 1:
+                        form.initial["strategic_action"] = macros[0]
     suggest_content_defaults(form, parent, request.user)
     if model in {PlanningAction, PlanningGoal}:
         from governance.services.planning import resource_limits_apply
