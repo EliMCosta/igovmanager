@@ -199,7 +199,13 @@ def choice_issues(solution, option):
         and solution.options.count() < 2
         and not solution.single_option_reason.strip()
     ):
-        issues.append(_("Compare viable alternatives or explain why only one is viable."))
+        issues.append(
+            Issue(
+                _("Compare viable alternatives or explain why only one is viable."),
+                url=reverse("management:planning-value-edit", args=["solutions", solution.pk])
+                + "#id_single_option_reason",
+            )
+        )
     try:
         validate_links(solution, solution.needs.all(), solution.goals.all())
     except ValidationError as exc:
@@ -466,14 +472,15 @@ def _solution_issues(solution):
             )
     if not solution.goals.exists():
         issues.append(_("Define measurable goals for each solution."))
-    # Each goal without an indicator target, named and leading to its form (R13-PLAN-03).
+    # Each goal without an indicator target, named and leading to its form when this revision owns it, as
+    # _goal_issues says it (R13-PLAN-03).
     for goal in solution.goals.filter(indicator_commitments__isnull=True).distinct():
         issues.append(
             Issue(
-                _("Link goal %(code)s to an indicator target.") % {"code": goal.code},
-                url=reverse(
-                    "management:planning-content-edit", args=["goal", goal.plan_revision_id, goal.pk]
-                ),
+                _("Link an indicator, target value and deadline to goal %(code)s.") % {"code": goal.code},
+                url=reverse("management:planning-content-edit", args=["goal", goal.plan_revision_id, goal.pk])
+                if goal.plan_revision_id == solution.plan_revision_id
+                else None,
                 section="actions",
             )
         )

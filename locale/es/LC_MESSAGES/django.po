@@ -57939,9 +57939,6 @@ msgctxt "process reference"
 msgid "Approving a new strategic revision keeps the tactical revision in force until its successor is approved, while the new strategy still holds its period, objectives, goals and strategic actions with their windows and budgets; otherwise the tactical plan leaves force and the cycle owner is asked to review it."
 msgstr "Aprobar una nueva revisión estratégica mantiene en vigor la revisión táctica hasta que se apruebe su sucesora, mientras la nueva estrategia conserve su período, objetivos, metas y acciones estratégicas con sus ventanas y presupuestos; de lo contrario, el plan táctico deja de estar en vigor y se pide al responsable del ciclo que lo revise."
 
-#, python-format
-msgid "Link goal %(code)s to an indicator target."
-msgstr "Vincule la meta %(code)s a una meta de indicador."
 
 msgid "since superseded"
 msgstr "ya sustituida"

@@ -246,14 +246,11 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
     PlanningNeedDisposition.objects.filter(plan_revision=revision, need=need).update(reason="")
 
     issues = plan_content_issues(revision)
-    goal_issue = next(
-        issue
-        for issue in issues
-        if action.goal.code in issue and "Justify the delay" not in issue and "indicator target" not in issue
-    )
-    # The solution's own pendency names the goal and opens its form (R13-PLAN-03).
-    target_issue = next(issue for issue in issues if f"Link goal {action.goal.code}" in issue)
-    assert target_issue.url == reverse(
+    # Asked once, by the solution and the plan alike, opening the goal's form (R13-PLAN-03).
+    (goal_issue,) = [
+        issue for issue in issues if action.goal.code in issue and "Justify the delay" not in issue
+    ]
+    assert goal_issue.url == reverse(
         "management:planning-content-edit", args=["goal", action.goal.plan_revision_id, action.goal.pk]
     )
     delay_issue = next(issue for issue in issues if "Justify the delay" in issue)
@@ -265,7 +262,7 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
     response = client.get(url, {"tab": "overview", "revision": str(revision.pk)})
     assert response.status_code == 200
     pending = {item["message"]: item["url"] for item in response.context["overview_pending"]}
-    assert "tab=plan" in pending[goal_issue] and "section=actions" in pending[goal_issue]
+    assert pending[goal_issue].startswith(goal_issue.url)
     assert "tab=plan" in pending[delay_issue] and "section=actions" in pending[delay_issue]
 
 

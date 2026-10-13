@@ -1025,8 +1025,8 @@ def test_a_complete_analysis_with_one_alternative_asks_why_before_consolidating(
     # A goal without an indicator target is named and leads to its form (R13-PLAN-03).
     goal = solution.goals.first()
     goal.indicator_commitments.clear()
-    (issue,) = [issue for issue in _solution_issues(solution) if "indicator target" in str(issue)]
-    assert str(issue) == f"Link goal {goal.code} to an indicator target."
+    (issue,) = [issue for issue in _solution_issues(solution) if goal.code in str(issue)]
+    assert str(issue) == f"Link an indicator, target value and deadline to goal {goal.code}."
     assert issue.url == reverse(
         "management:planning-content-edit", args=["goal", goal.plan_revision_id, goal.pk]
     )

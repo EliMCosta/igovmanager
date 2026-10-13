@@ -2152,7 +2152,7 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
             # A predecessor that reused its own predecessor's decision passes it on (R13-PLAN-04).
             or foundation.predecessor.preparation_carried_from
         )
-        if previous:
+        if previous and previous.snapshot_hash == payload_hash:
             foundation.preparation_hash = payload_hash
             foundation.preparation_carried_from = previous
             foundation.state = PlanningFoundationState.DIAGNOSIS_DRAFT
@@ -2892,7 +2892,7 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
             .first()
             or foundation.predecessor.inventory_carried_from
         )
-        if previous:
+        if previous and previous.snapshot_hash == diagnosis_hash:
             foundation.diagnosis_hash = diagnosis_hash
             foundation.inventory_carried_from = previous
             foundation.state = PlanningFoundationState.READY
@@ -3270,6 +3270,7 @@ def _goal_issues(revision):
                     gettext("Link an indicator, target value and deadline to goal %(code)s.")
                     % {"code": goal.code},
                     section="actions",
+                    url=reverse("management:planning-content-edit", args=["goal", revision.pk, goal.pk]),
                 )
             )
         elif goal.indicator_commitments.exclude(**goal.commitment_parent).exists():
@@ -3626,7 +3627,8 @@ def plan_content_issues(
     errors += _baseline_issues(revision)
     if kind in {ICTPlanKind.TACTICAL, ICTPlanKind.CONSOLIDATED}:
         errors += _tactical_issues(revision)
-    return errors
+    # One entry per problem, the first (linked) one kept: a goal's solution and its plan both ask for it.
+    return list(dict.fromkeys(errors))
 
 
 def _validate_plan_content(revision, *, lock_objectives=False):
