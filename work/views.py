@@ -1892,9 +1892,7 @@ def planning_action_projects(request, pk):
                 if back.startswith("/")
                 else gettext("Execution links updated."),
             )
-            if request.POST.get("operation") != "remove" and (reason := window_reason(action)):
-                # Linking ahead of time is legitimate: warn that starting must wait, do not block.
-                messages.warning(request, reason)
+            # Linking ahead of time is legitimate: the page it returns to says that starting must wait.
             return redirect("management:planning-action-projects", pk=action.pk)
     # The pickers (and reuse buttons) offer only what a link would add; posting also accepts tasks
     # already linked, so picking one again re-confirms its scope.
@@ -1920,8 +1918,6 @@ def planning_action_projects(request, pk):
             form.add_error(None, _validation_text(exc))
         else:
             messages.success(request, gettext("Execution links updated."))
-            if request.POST.get("operation") != "remove" and (reason := window_reason(action)):
-                messages.warning(request, reason)
             return redirect("management:planning-action-projects", pk=action.pk)
     # "Reuse link" offers only what this action does not execute yet.
     predecessors = (

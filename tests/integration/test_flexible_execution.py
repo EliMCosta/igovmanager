@@ -226,16 +226,25 @@ def test_linking_to_an_action_outside_its_window_warns_and_the_gate_names_the_wi
     assert response.context["execution_window_notice"]
     assert "You may prepare links now" in response.content.decode()
     response = client.post(url, {"kind": "tasks", "target": standalone.pk}, follow=True)
-    texts = [str(message) for message in response.context["messages"]]
     assert PlanningActionTaskLink.objects.filter(action=action, task=standalone).exists()
-    assert any("starts on" in text or "outside its planned" in text for text in texts), texts
+    assert_warned_once(response)
     with pytest.raises(ValidationError, match="starts on|outside its planned"):
         transition_task(actor=actor, task=standalone, action="start")
     # A project linked ahead of time gets the same warning.
     PlanningActionProjectLink.objects.filter(action=action, project=project).delete()
     response = client.post(url, {"kind": "projects", "project": project.pk}, follow=True)
     assert PlanningActionProjectLink.objects.filter(action=action, project=project).exists()
-    assert any("starts on" in str(m) or "outside its planned" in str(m) for m in response.context["messages"])
+    assert_warned_once(response)
+
+
+def assert_warned_once(response):
+    """The page a link returns to states the window once: no flash message repeats it (R4-PLAN-04)."""
+    from django.utils.html import escape
+
+    notice = str(response.context["execution_window_notice"])
+    assert "starts on" in notice or "outside its planned" in notice
+    assert response.content.decode().count(escape(notice)) == 1
+    assert not any(notice in str(message) for message in response.context["messages"])
 
 
 def test_relinking_a_drifted_task_refreshes_its_scope(linked_task, client):

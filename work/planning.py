@@ -74,11 +74,14 @@ def link_project(*, actor, action, project, remove=False):
             action=action, project=project, defaults={"created_by": actor, "scope_snapshot": snapshot}
         )
         if changed:
+            from django.utils import timezone
             from django.utils.text import format_lazy
 
+            from core.localization import localized_date
             from core.review import notify
 
-            # The project manager waits on this link to start the project (PLAN-06).
+            # The project manager waits on this link to start the project (PLAN-06); a window still
+            # ahead does not cover the start yet (R4-PLAN-04).
             notify(
                 project.manager,
                 key=f"planning-project-link:{link.pk}",
@@ -86,6 +89,12 @@ def link_project(*, actor, action, project, remove=False):
                     gettext_lazy("Project linked to the IT plan: {value0}"), value0=str(project)
                 ),
                 message=format_lazy(
+                    gettext_lazy("Linked to plan action {action}; execution starts on {start}."),
+                    action=action.code,
+                    start=localized_date(action.planned_start),
+                )
+                if action.planned_start > timezone.localdate()
+                else format_lazy(
                     gettext_lazy("Plan action {value0} now covers the project."), value0=action.code
                 ),
                 link=reverse("management:project-detail", args=[project.pk]),
@@ -195,16 +204,29 @@ def earlier_start_actions(project, user):
         if today < link.action.planned_start
         and action_authorized(link.action, on_date=link.action.planned_start)
     ]
+    from core.models import Notification
+
     for action in actions:
-        # Where the coordination brings the start forward: a new revision of the plan.
+        # Where the coordination brings the start forward: the plan's overview offers a new revision.
         action.plan_url = cycle_url(
-            action.plan_revision.plan.cycle, "plan", revision=action.plan_revision, section="actions"
+            action.plan_revision.plan.cycle, "overview", plan=action.plan_revision.plan
+        )
+        # Asked already: the approved revision that answers it replaces this action (R4-PLAN-04).
+        action.earlier_start_request = (
+            Notification.objects.filter(dedup_key=_earlier_start_key(action, project))
+            .select_related("recipient")
+            .first()
         )
     return actions
 
 
+def _earlier_start_key(action, project):
+    return f"planning-earlier-start:{action.pk}:{project.pk}"
+
+
 def request_earlier_start(*, actor, project, action, reason=""):
     """Ask the cycle coordination to bring forward the start of an action a project waits for."""
+    from django.utils import timezone
     from django.utils.text import format_lazy
 
     from core.forms import person_label
@@ -220,17 +242,29 @@ def request_earlier_start(*, actor, project, action, reason=""):
         raise PermissionDenied(
             gettext("You coordinate this cycle: bring the start forward in a revision of the plan.")
         )
+    if action.earlier_start_request:
+        raise PermissionDenied(
+            gettext("Earlier start already requested on %(date)s from %(person)s.")
+            % {
+                "date": localized_date(timezone.localdate(action.earlier_start_request.created_at)),
+                "person": person_label(action.earlier_start_request.recipient),
+            }
+        )
     reason = reason.strip()[:500]
     notify(
         cycle.owner,
-        key=f"planning-earlier-start:{action.pk}:{project.pk}",
+        key=_earlier_start_key(action, project),
         title=format_lazy(
             gettext_lazy("Earlier start requested: {action} for {project}"),
             action=action.code,
             project=project.code,
         ),
+        # Bringing the start forward takes a revision of the plan (R4-PLAN-04).
         message=format_lazy(
-            gettext_lazy("{person} asks to bring the planned start ({start}) forward. {reason}"),
+            gettext_lazy(
+                "{person} asks to bring the planned start ({start}) forward: open a revision of the plan and "
+                "move the planned start. {reason}"
+            ),
             person=person_label(actor),
             start=localized_date(action.planned_start),
             reason=reason,

@@ -681,6 +681,7 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
 
     from django.utils import timezone, translation
 
+    from core.localization import localized_date
     from core.models import Notification, NotificationSeverity
     from governance.models import PlanningAction
     from governance.services.planning import create_plan_revision
@@ -706,6 +707,15 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
         planned_end=action.planned_end,
     )
     link_project(actor=manager, action=action, project=project)
+    # Linked ahead of its window: the notice says when execution starts, not that it covers it (R4-PLAN-04).
+    linked = Notification.objects.get(
+        recipient=project_manager, dedup_key__startswith="planning-project-link:"
+    )
+    with translation.override("en"):
+        assert linked.display_message == (
+            f"Linked to plan action {action.code}; execution starts on "
+            f"{localized_date(today + timedelta(days=3))}."
+        )
 
     client.force_login(project_manager)
     page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
@@ -717,6 +727,19 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     request = Notification.objects.get(recipient=manager, about=f"governance.planningaction:{action.pk}")
     assert request.severity == NotificationSeverity.ACTION
     assert "The supplier is ready." in request.message
+    # The coordinator lands where a revision opens, told what to do (R4-PLAN-04).
+    assert request.link == cycle_url(revision.plan.cycle, "overview", plan=revision.plan)
+    assert "open a revision of the plan and move the planned start" in request.message
+    # Asked once: the project says so instead of offering the request again.
+    page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
+    assert f"Request an earlier start of {action.code}" not in page
+    assert f"Earlier start of {action.code} requested on" in page
+    again = client.post(
+        reverse("management:project-request-earlier-start", args=[project.pk, action.pk]),
+        {"reason": "Again."},
+        follow=True,
+    ).content.decode()
+    assert "Earlier start already requested on" in again
 
     # The coordination brings the start forward through a revision of the plan.
     draft = create_plan_revision(revision.plan, manager)
@@ -830,7 +853,7 @@ def test_the_coordinator_of_the_cycle_is_sent_to_the_plan_instead_of_asking_them
         f"You coordinate this cycle: bring the start of {action.code} forward in a revision of the plan."
         in page
     )
-    plan = cycle_url(revision.plan.cycle, "plan", revision=revision, section="actions")
+    plan = cycle_url(revision.plan.cycle, "overview", plan=revision.plan)
     assert f'<a href="{plan}&' in page.replace("&amp;", "&")
     assert f"Request an earlier start of {action.code}" not in page
     url = reverse("management:project-request-earlier-start", args=[project.pk, action.pk])

@@ -57246,3 +57246,19 @@ msgstr "As pessoas-dia planejadas (%(planned)s) somadas às de outros planos apr
 
 msgid "Required: the minutes' PDF or URL (one of the two)."
 msgstr "Obrigatório: o PDF ou a URL da ata (um dos dois)."
+
+#, python-brace-format
+msgid "Linked to plan action {action}; execution starts on {start}."
+msgstr "Vinculado à ação do plano {action}; a execução começa em {start}."
+
+#, python-format
+msgid "Earlier start already requested on %(date)s from %(person)s."
+msgstr "Antecipação do início já pedida em %(date)s a %(person)s."
+
+#, python-brace-format
+msgid "{person} asks to bring the planned start ({start}) forward: open a revision of the plan and move the planned start. {reason}"
+msgstr "{person} pede para antecipar o início planejado ({start}): abra uma revisão do plano e altere o início previsto. {reason}"
+
+#, python-format
+msgid "Earlier start of %(action)s requested on %(date)s from %(person)s: the next approved revision of the plan answers it."
+msgstr "Antecipação do início de %(action)s pedida em %(date)s a %(person)s: a próxima revisão aprovada do plano responde ao pedido."
