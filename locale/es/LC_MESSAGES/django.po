@@ -58029,3 +58029,6 @@ msgstr "Sustituido por un ciclo de seguimiento respecto a la línea base actual.
 
 msgid "Only the unit's planning managers triage demands."
 msgstr "Solo los gestores de planificación de la unidad clasifican las demandas."
+
+msgid "The risk policy must be approved by someone other than its authors."
+msgstr "La política de riesgos debe aprobarla alguien distinto de sus autores."

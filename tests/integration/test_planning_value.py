@@ -715,7 +715,9 @@ def test_new_plan_evidence_clones_without_changing_history(planning_case):
     assert revision.snapshot_sha256 == frozen_hash
 
 
-def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, other_unit, user_factory, client):
+def test_contributors_are_scoped_and_cannot_authorize_solutions(
+    planning_case, other_unit, user_factory, client
+):
     from core.models import AccessRole, CapabilityCode, Role, RoleAssignment
     from tests.support.planning import _grant_legacy_capability
 

@@ -1005,7 +1005,9 @@ def delete_allocation(actor, instance):
 
 def can_triage(actor, demand):
     # Contributors hold planning "update" too: routing the demand (the triage task) takes "execute".
-    return has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(demand.unit_id))
+    return has_action_capability(
+        actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(demand.unit_id)
+    )
 
 
 @transaction.atomic

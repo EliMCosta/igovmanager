@@ -79,6 +79,7 @@ from governance.services.risks import (
     return_risk_acceptance,
     risk_control_posture,
     risk_next_action,
+    risk_policy_authors,
     set_risk_controls,
     start_monitoring,
 )
@@ -240,6 +241,10 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
     from core.semver import parse
 
     page = _page(request, sorted(policies, key=lambda policy: parse(policy.semver), reverse=True))
+    for policy in page:
+        policy.drafted_by_viewer = (
+            policy.state == RiskPolicyState.DRAFT and request.user.pk in risk_policy_authors(policy)
+        )
     filters = list_filter_context(
         clear_url=reverse("management:risk-policy-list"),
         total=page.paginator.count,

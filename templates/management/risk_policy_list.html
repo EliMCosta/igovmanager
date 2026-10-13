@@ -72,7 +72,7 @@
         <td class="ui-cell-numeric">{{ policy.next_review|date:"SHORT_DATE_FORMAT" }}</td>
         <td class="ui-cell-actions">
           {% if policy.state == 'DRAFT' and 'governance.strategy.update' in global_capabilities %}{% module_link "management:risk-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:risk-policy-edit' policy.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
-          {% if policy.state == 'DRAFT' and 'governance.strategy.approve' in global_capabilities %}{% if policy.created_by_id == request.user.pk %}
+          {% if policy.state == 'DRAFT' and 'governance.strategy.approve' in global_capabilities %}{% if policy.drafted_by_viewer %}
             <span class="ui-hint">{% translate "Another governance manager approves the policy you drafted." %}</span>{% else %}
             {% module_link "management:risk-policy-approve" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:risk-policy-approve' policy.pk %}{% endscope_link %}">
               {% csrf_token %}<button class="ui-button ui-button-small ui-button-primary" type="submit">{% translate "Approve" %}</button>

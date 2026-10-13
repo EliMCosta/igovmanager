@@ -1032,6 +1032,24 @@ def test_new_policy_draft_asks_the_other_governance_managers_to_approve_it(clien
     assert [notice.recipient for notice in notices] == [approver]
     assert notices.get().title == f"Risk policy {draft.version} awaits your approval"
     assert not {author, unit_manager} & {notice.recipient for notice in notices}
+    # Whoever rewrites the draft becomes one of its authors and cannot approve it either.
+    client.force_login(approver)
+    response = client.post(
+        reverse("management:risk-policy-edit", args=[draft.pk]),
+        {
+            **{field: getattr(current, field) for field in fields},
+            "semver": "9.0.0",
+            "effective_from": today.isoformat(),
+            "next_review": (today + timedelta(days=365)).isoformat(),
+            "notes": "Rewritten by another manager.",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    with pytest.raises(ValidationError, match="other than its authors"):
+        approve_risk_policy(draft, approver)
+    page = client.get(reverse("management:risk-policy-list")).text
+    assert reverse("management:risk-policy-approve", args=[draft.pk]) not in page
+    approve_risk_policy(draft, user_factory(role=Role.GOVERNANCE_MANAGER, unit=None))
 
 
 @pytest.mark.django_db

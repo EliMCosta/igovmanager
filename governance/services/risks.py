@@ -120,6 +120,16 @@ def announce_risk_policy_draft(policy: RiskPolicy, actor) -> None:
         )
 
 
+def risk_policy_authors(policy: RiskPolicy) -> set:
+    """Its creator and everyone who saved the draft: none of them may approve it."""
+    return {
+        policy.created_by_id,
+        *AuditEvent.objects.filter(
+            object_type=policy._meta.label_lower, object_id=str(policy.pk), action__in=("CREATE", "UPDATE")
+        ).values_list("actor_id", flat=True),
+    } - {None}
+
+
 @transaction.atomic
 def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
     if not has_action_capability(actor, CapabilityCode.GOVERNANCE_MANAGE, "approve", unit_id=""):
@@ -127,8 +137,8 @@ def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
     policy = RiskPolicy.objects.select_for_update().get(pk=policy.pk)
     if policy.state != RiskPolicyState.DRAFT:
         raise ValidationError(gettext("Only a draft policy can be approved."))
-    if policy.created_by_id == actor.pk:
-        raise ValidationError(gettext("The risk policy must be approved by someone other than its author."))
+    if actor.pk in risk_policy_authors(policy):
+        raise ValidationError(gettext("The risk policy must be approved by someone other than its authors."))
     policy.state = RiskPolicyState.APPROVED
     policy.approved_by = actor
     policy.approved_at = timezone.now()
