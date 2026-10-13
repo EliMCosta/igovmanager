@@ -57834,3 +57834,6 @@ msgstr "Etapa iniciada: despliéguela y confirme el resultado."
 #, python-brace-format
 msgid "Accept stage: {value0} · {value1}"
 msgstr "Aceptar etapa: {value0} · {value1}"
+
+msgid "The delivery version does not integrate the stage."
+msgstr "La versión de entrega no integra la etapa."

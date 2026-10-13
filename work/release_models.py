@@ -155,7 +155,7 @@ class ReleaseDelivery(ValidatedRecord):
         }:
             raise ValidationError(gettext("Select a delivery or milestone of the contributing project."))
         if self.stage_id and not self.stage.items.filter(version=self.contribution.version).exists():
-            raise ValidationError(gettext("The delivery version does not integrate the step."))
+            raise ValidationError(gettext("The delivery version does not integrate the stage."))
         old = type(self).objects.filter(pk=self.pk).first()
         if (
             old
