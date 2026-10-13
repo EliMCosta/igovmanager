@@ -57713,3 +57713,6 @@ msgstr "{person} pide adelantar el inicio planificado ({start}). Revise primero 
 #, python-format
 msgid "To move a strategic action's window, revise the strategic plan %(plan)s first."
 msgstr "Para mover la ventana de una acción estratégica, revise primero el plan estratégico %(plan)s."
+
+msgid "Register an alternative to assess it."
+msgstr "Registre una alternativa para evaluarla."

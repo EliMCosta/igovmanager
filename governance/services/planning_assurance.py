@@ -491,8 +491,12 @@ def assessment_issues(item, *, current=False):
     if item.scenario_id and not item.scenario.transition_strategy.strip():
         issues.append(_("Describe the implementation and retirement strategy before creating actions."))
     if current and (item.state != "COMPLETE" or item.snapshot != assessment_definition(item)):
-        issues.append(_("Consolidate the current technical assessment before proceeding."))
+        issues.append(unconsolidated())
     return issues
+
+
+def unconsolidated():
+    return _("Consolidate the current technical assessment before proceeding.")
 
 
 @transaction.atomic

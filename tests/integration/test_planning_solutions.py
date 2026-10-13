@@ -38,6 +38,8 @@ def test_assessment_precedes_actions(planning_case, client):
     reason = "Consolidate the assessment of the proposed alternative before selecting it."
     assert 'disabled aria-describedby="choice-blocked"' in html and reason in html
     assert 'ui-button-primary">Consolidate assessment<' in html
+    # One sentence asks to consolidate (R6-PLAN-05).
+    assert assurance.unconsolidated() not in html
     response = client.get(reverse("management:planning-solution-select", args=[solution.pk]), follow=True)
     assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]
     assert [str(message) for message in response.context["messages"]] == [reason]
@@ -51,6 +53,33 @@ def test_assessment_precedes_actions(planning_case, client):
     assert "Assessment consolidated" in html and "Change the choice" in html
     assert "Consolidate assessment" not in html and ">Choose the solution<" not in html
     assert solutions.plan_issues(revision)  # An incomplete delivery plan still cannot be submitted.
+
+
+def test_a_solution_without_alternatives_leads_to_adding_one(planning_case, client):
+    actor, *_, revision, action = planning_case
+    solution = solutions.save_solution(
+        actor,
+        m.PlanningSolution(),
+        {
+            "plan_revision": revision,
+            "code": "SOL-NEW",
+            "title": "New response",
+            "description": "Response still without alternatives",
+            "owner": actor,
+            "unit": action.solution.unit,
+            "analysis_reason": "Simple response",
+            "visibility": "INTERNAL",
+        },
+    )
+    client.force_login(actor)
+    html = client.get(
+        reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    ).content.decode()
+    add = reverse("management:planning-value-create", args=["options"]) + f"?solution={solution.pk}"
+    # Nothing to assess yet: the first step is registering an alternative (R6-PLAN-05).
+    assert f'class="ui-button ui-button-primary" href="{add}' in html
+    assert "Register an alternative to assess it." in html
+    assert "Assess alternatives" not in html
 
 
 def test_shared_solution_covers_two_units_without_duplicate_choices(planning_case, other_unit):

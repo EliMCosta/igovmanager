@@ -58,8 +58,11 @@ def detail(request, pk):
             "detail_targets": detail_targets,
             "editable": editable,
             "assessment": assessment,
-            # The reason beside a disabled "Choose" stands for these; listed once there is an assessment.
-            "issues": blockers if assessment else [],
+            # The reason beside a disabled "Choose" stands for these and already asks to consolidate;
+            # the rest are listed once there is an assessment (R6-PLAN-05).
+            "issues": [issue for issue in blockers if issue != planning_assurance.unconsolidated()]
+            if assessment
+            else [],
             "choosable": not blockers,
             "unassessed_choice": planning_solutions.unassessed_choice(),
             "options": solution.options.all(),
