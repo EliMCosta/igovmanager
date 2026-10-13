@@ -875,3 +875,98 @@ def test_procurement_projections_and_other_commitments_share_the_item(planning_c
     assert not other.allocations.exists()
     with pytest.raises(ValidationError, match="after supplier selection"):
         assurance.delete_allocation(manager, selected.allocations.get())
+
+
+@pytest.mark.locale("en")
+def test_resources_name_the_budget_block_and_say_what_the_strategy_authorizes(client, unit, user_factory):
+    from django.urls import reverse
+
+    from core.localization import format_money
+    from tests.support.planning import (
+        _approve_plan,
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+
+    actor, approver = user_factory(superuser=True), user_factory(superuser=True)
+    cycle = _cycle(mode="SEPARATE", manager=actor, approver=approver, suffix="LIMITS")
+    foundation, need = _approved_foundation(cycle, actor, approver, unit)
+    strategic = _revision(cycle.plans.get(kind="STRATEGIC"), foundation, actor)
+    objective, _ = _strategic_content(strategic, actor)
+    macro = strategic.planningactions.get()
+    ceiling = macro.budget_items.get()
+    ceiling.delete()
+    actor.set_unusable_password()  # an SSO account: no local MFA enrollment
+    actor.save(update_fields=["password"])
+    client.force_login(actor)
+
+    # The pending item names the Budget block and opens its form with the action chosen (R4-PLAN-02).
+    (issue,) = [issue for issue in assurance.action_submission_issues(macro) if "budget item" in issue]
+    assert (
+        str(issue)
+        == f"Add at least one budget item per year (zero allowed) for strategic action {macro.code}."
+    )
+    assert issue.url == (
+        reverse("management:planning-content-create", args=["budget", strategic.pk]) + f"?action={macro.pk}"
+    )
+    response = client.get(issue.url)
+    assert response.status_code == 200, (response.status_code, response.get("Location"))
+    assert str(response.context["form"].initial["action"]) == str(macro.pk)
+
+    ceiling = m.PlanningBudgetItem.objects.create(
+        plan_revision=strategic,
+        action=macro,
+        fiscal_year=ceiling.fiscal_year,
+        category=ceiling.category,
+        planned_amount=ceiling.planned_amount,
+    )
+    planning.submit_plan_revision(strategic, actor, approver)
+    _approve_plan(strategic, approver, **_decision("STRATEGIC"))
+    strategic.refresh_from_db()
+    tactical = _revision(_tactical_plan(cycle, unit), foundation, actor, strategic=strategic)
+    action, _, _ = _tactical_content(tactical, objective, need, actor)
+
+    # The tactical budget says what the strategic plan authorizes for its year before saving.
+    url = reverse("management:planning-content-create", args=["budget", tactical.pk])
+    form = client.get(f"{url}?action={action.pk}").context["form"]
+    assert form.fields["planned_amount"].help_text == (
+        f"Authorized in the strategic plan for {ceiling.fiscal_year}: {format_money(ceiling.planned_amount)}."
+    )
+    # With limits recorded, the person-days estimate is marked before the plan check asks for it.
+    edit = reverse("management:planning-content-edit", args=["action", tactical.pk, action.pk])
+    help_text = client.get(edit).context["form"].fields["estimated_person_days"].help_text
+    assert "Required to submit the plan." in str(help_text)
+
+    # "Overcommitted" says why, with the capacity other approved plans already take.
+    m.PlanningAction.objects.filter(pk=action.pk).update(estimated_person_days=Decimal("500"))
+    page = client.get(
+        reverse("management:planning-tactical-detail", args=[tactical.plan_id]),
+        {"tab": "plan", "revision": tactical.pk, "section": "resources"},
+    ).content.decode()
+    (row,) = value.resource_position(tactical)
+    assert "Other approved plans" in page
+    assert (
+        f"Planned person-days ({row['allocated_days']}) plus other approved plans "
+        f"({row['other_approved_days']}) exceed the {row['capacity']} available." in page
+    )
+
+
+@pytest.mark.locale("en")
+def test_a_deliberation_form_marks_its_pdf_or_url_evidence_once(planning_case, client):
+    from django.urls import reverse
+
+    manager, approver, *_ = planning_case
+    revision, _ = prepared(planning_case)
+    planning.submit_plan_revision(revision, manager, approver)
+    client.force_login(approver)
+
+    page = client.get(reverse("management:planning-plan-decide", args=[revision.pk]))
+
+    # Neither field is required alone, so the pair carries one help before the refusal (R4-PLAN-03).
+    assert page.context["form"].fields["evidence"].help_text == (
+        "Required: the minutes' PDF or URL (one of the two)."
+    )
+    assert page.content.decode().count("Required: the minutes&#x27; PDF or URL (one of the two).") == 1

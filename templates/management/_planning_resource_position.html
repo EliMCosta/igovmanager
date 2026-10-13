@@ -12,6 +12,7 @@
         <th>{% translate "Remaining budget" %}</th>
         <th>{% translate "Available person-days" %}</th>
         <th>{% translate "Planned person-days" %}</th>
+        <th>{% translate "Other approved plans" %}</th>
         <th>{% translate "Assessment" %}</th>
       </tr>
     </thead>
@@ -24,13 +25,14 @@
         <td>{{ item.budget_remaining|money }}</td>
         <td>{{ item.capacity }}</td>
         <td>{{ item.allocated_days }}</td>
+        <td>{{ item.other_approved_days }}</td>
         <td>
-          {% if item.overcommitted %}<strong class="text-danger">{% translate "Overcommitted" %}</strong>{% elif item.incomplete %}{% translate "Incomplete estimates or unallocated budget" %}{% else %}{% translate "Within recorded limits" %}{% endif %}
+          {% if item.overcommitted %}<strong class="text-danger">{% translate "Overcommitted" %}</strong>{% if item.allocated_budget > item.budget %}<span class="block">{% blocktranslate with committed=item.allocated_budget|money available=item.budget|money %}The committed budget ({{ committed }}) exceeds the available {{ available }}.{% endblocktranslate %}</span>{% endif %}{% if item.days_remaining < 0 %}<span class="block">{% blocktranslate with planned=item.allocated_days others=item.other_approved_days available=item.capacity %}Planned person-days ({{ planned }}) plus other approved plans ({{ others }}) exceed the {{ available }} available.{% endblocktranslate %}</span>{% endif %}{% elif item.incomplete %}{% translate "Incomplete estimates or unallocated budget" %}{% else %}{% translate "Within recorded limits" %}{% endif %}
         </td>
       </tr>
       {% empty %}
       <tr>
-        <td colspan="7">{% translate "No limits recorded. Resource feasibility has not been demonstrated." %}</td>
+        <td colspan="8">{% translate "No limits recorded. Resource feasibility has not been demonstrated." %}</td>
       </tr>
       {% endfor %}
     </tbody>

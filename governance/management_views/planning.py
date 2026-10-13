@@ -11,11 +11,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
+    F,
     Max,
     OuterRef,
     ProtectedError,
     Q,
     Subquery,
+    Sum,
 )
 from django.forms import modelform_factory
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
@@ -30,7 +32,7 @@ from django.views.decorators.http import require_POST
 
 from core.issues import Issue
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.localization import localized_date
+from core.localization import format_money, localized_date
 from core.models import (
     AuditEvent,
     CapabilityCode,
@@ -1185,6 +1187,56 @@ def _objective_requirements(revision, item) -> list:
     return issues
 
 
+def _strategic_authorization(revision, action_id):
+    """What the strategic plan authorizes per year for a tactical budget, before the plan check says it
+    was exceeded (R4-PLAN-02): for the chosen action's strategic action, else for each one in use."""
+    strategic = revision.strategic_plan_revision
+    if strategic is None:
+        return ""
+    actions = PlanningAction.objects.filter(plan_revision=revision, strategic_action__isnull=False)
+    if action_id:
+        try:
+            actions = actions.filter(pk=action_id)
+            list(actions[:1])
+        except (ValueError, ValidationError):
+            return ""
+    limits = (
+        PlanningBudgetItem.objects.filter(
+            plan_revision=strategic, action__in=actions.values("strategic_action")
+        )
+        .values("action_id", "action__code", "fiscal_year")
+        .annotate(total=Sum("planned_amount"))
+        .order_by("action__code", "fiscal_year")
+    )
+    # Other approved tactical plans draw on the same authorization, as strategic_budget_issues counts.
+    others = {
+        (row["action__strategic_action_id"], row["fiscal_year"]): row["total"]
+        for row in PlanningBudgetItem.objects.filter(
+            plan_revision__state="APPROVED",
+            plan_revision__plan__current_revision_id=F("plan_revision_id"),
+            action__strategic_action__plan_revision=strategic,
+        )
+        .exclude(plan_revision__plan_id=revision.plan_id)
+        .values("action__strategic_action_id", "fiscal_year")
+        .annotate(total=Sum("planned_amount"))
+    }
+    lines = []
+    for row in limits:
+        values = {"year": row["fiscal_year"], "amount": format_money(row["total"])}
+        other = others.get((row["action_id"], row["fiscal_year"]))
+        line = (
+            gettext(
+                "Authorized in the strategic plan for %(year)s: %(amount)s, of which other approved tactical "
+                "plans allocate %(other)s."
+            )
+            % {**values, "other": format_money(other)}
+            if other
+            else gettext("Authorized in the strategic plan for %(year)s: %(amount)s.") % values
+        )
+        lines.append(line if action_id else f"{row['action__code']} · {line}")
+    return " ".join(lines)
+
+
 def _mark_submission_fields(form, names) -> None:
     """Say up front which fields a draft may leave blank but the plan submission requires."""
     required = gettext_lazy("Required to submit the plan.")
@@ -1344,6 +1396,10 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         _mark_material_risk(form)
     if model is PlanningBudgetItem and parent.plan.kind != ICTPlanKind.STRATEGIC:
         _mark_submission_fields(form, ["expense_nature"])
+        if authorized := _strategic_authorization(
+            parent, request.POST.get("action") or initial.get("action") or (item.action_id if item else None)
+        ):
+            form.fields["planned_amount"].help_text = authorized
     note = _cover_risk(form, request, parent, item) if model is PlanningAction else ""
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
@@ -1447,8 +1503,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     elif model is PlanningAction and parent.plan.kind == ICTPlanKind.STRATEGIC:
         submission_issues = [
             gettext(
-                "Required to submit the plan: once saved, record the action's annual budget limits, "
-                "including zero when applicable, in Resources and risks."
+                "Required to submit the plan: once saved, add at least one budget item per year for the "
+                "action (zero allowed) under Budget in Resources and risks."
             )
         ]
     elif model is ICTStrategicObjectiveVersion:

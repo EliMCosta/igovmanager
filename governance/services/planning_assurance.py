@@ -641,6 +641,8 @@ SUBMISSION_FIELDS = {
 
 def action_submission_issues(action):
     """What submitting the plan requires of one action, each linked to where it is fixed."""
+    from urllib.parse import urlencode
+
     revision = action.plan_revision
     edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
     issues = []
@@ -661,13 +663,13 @@ def action_submission_issues(action):
                 )
             )
         if not action.budget_items.exists():
+            # The block is "Budget", not the limits one; its form opens with the action chosen (R4-PLAN-02).
+            add_budget = reverse("management:planning-content-create", args=["budget", revision.pk])
             issues.append(
                 Issue(
-                    _(
-                        "Record annual budget limits, including zero when applicable, for strategic action %(action)s."
-                    )
+                    _("Add at least one budget item per year (zero allowed) for strategic action %(action)s.")
                     % {"action": action.code},
-                    url=_plan_url(revision, "resources"),
+                    url=f"{add_budget}?{urlencode({'action': action.pk})}",
                 )
             )
         return issues

@@ -57481,3 +57481,32 @@ msgstr "%(body)s (sin responsable elegible)"
 #, python-format
 msgid "Follow the cycle (%(body)s)"
 msgstr "Seguir el ciclo (%(body)s)"
+
+#, python-format
+msgid "Add at least one budget item per year (zero allowed) for strategic action %(action)s."
+msgstr "Registre al menos una partida presupuestaria por ejercicio (se admite cero) para la acción estratégica %(action)s."
+
+msgid "Required to submit the plan: once saved, add at least one budget item per year for the action (zero allowed) under Budget in Resources and risks."
+msgstr "Obligatorio para enviar el plan: después de guardar, registre al menos una partida presupuestaria por ejercicio para la acción (se admite cero) en Presupuesto, en la sección Recursos y riesgos."
+
+#, python-format
+msgid "Authorized in the strategic plan for %(year)s: %(amount)s, of which other approved tactical plans allocate %(other)s."
+msgstr "Autorizado en el plan estratégico para %(year)s: %(amount)s, de los cuales otros planes tácticos aprobados asignan %(other)s."
+
+#, python-format
+msgid "Authorized in the strategic plan for %(year)s: %(amount)s."
+msgstr "Autorizado en el plan estratégico para %(year)s: %(amount)s."
+
+msgid "Other approved plans"
+msgstr "Otros planes aprobados"
+
+#, python-format
+msgid "The committed budget (%(committed)s) exceeds the available %(available)s."
+msgstr "El presupuesto comprometido (%(committed)s) supera el disponible de %(available)s."
+
+#, python-format
+msgid "Planned person-days (%(planned)s) plus other approved plans (%(others)s) exceed the %(available)s available."
+msgstr "Las personas-día planificadas (%(planned)s) más las de otros planes aprobados (%(others)s) superan las %(available)s disponibles."
+
+msgid "Required: the minutes' PDF or URL (one of the two)."
+msgstr "Obligatorio: el PDF o la URL del acta (uno de los dos)."

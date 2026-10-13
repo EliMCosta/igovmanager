@@ -3951,6 +3951,9 @@ class PlanningRecorderForm(forms.Form):
         self.fields["recorder"].queryset = queryset or get_user_model().objects.none()
 
 
+EVIDENCE_PAIR_HELP = gettext_lazy("Required: the minutes' PDF or URL (one of the two).")
+
+
 class PlanningDecisionForm(forms.Form):
     outcome = forms.ChoiceField(
         label=gettext_lazy("Deliberation"),
@@ -3987,6 +3990,9 @@ class PlanningDecisionForm(forms.Form):
         if external:
             del self.fields["evidence_url"]
             self.fields["evidence"].required = True
+        else:
+            # Neither field is required alone: one help for the pair, ahead of the clean() refusal (R4-PLAN-03).
+            self.fields["evidence"].help_text = EVIDENCE_PAIR_HELP
 
     def clean(self):
         cleaned = super().clean()
@@ -4103,6 +4109,8 @@ class PlanningLegacyPlanForm(forms.Form):
         if external:
             del self.fields["decision_evidence_url"]
             self.fields["decision_evidence"].required = True
+        else:
+            self.fields["decision_evidence"].help_text = EVIDENCE_PAIR_HELP
 
     def clean(self):
         cleaned = super().clean()
