@@ -459,10 +459,18 @@ def unsolved_need_notices(revision, user, cycle):
         cycle,
     )
     create = reverse("management:planning-value-create", args=["solutions"])
+    # A consolidated plan covers strategy and tactics: the missing solution is not called strategic
+    # (R17 review).
+    message = (
+        gettext("Need %(code)s, accepted in the inventory, has no strategic solution yet: create one.")
+        if revision.plan.kind == ICTPlanKind.STRATEGIC
+        else gettext(
+            "Need %(code)s, accepted in the inventory, has no solution in this plan yet: create one."
+        )
+    )
     return [
         Issue(
-            gettext("Need %(code)s, accepted in the inventory, has no strategic solution yet: create one.")
-            % {"code": need.code},
+            message % {"code": need.code},
             url=f"{create}?{urlencode({'revision': revision.pk, 'need': need.pk})}",
         )
         for need in needs

@@ -639,9 +639,15 @@ def _need_step(demand, need, actor):
                 if foundation.decision_recorder_id:
                     step["responsible"] = person_label(foundation.decision_recorder)
             elif foundation.state != "READY":
-                step["action"] = _("Consolidate and submit the needs inventory of cycle %(cycle)s") % {
-                    "cycle": cycle.code
-                }
+                if campaign.state == "OPEN":
+                    # Still collecting: closing the collection comes before consolidating it (R17 review).
+                    step["action"] = _(
+                        "Close the collection of cycle %(cycle)s, then consolidate and submit the needs inventory"
+                    ) % {"cycle": cycle.code}
+                else:
+                    step["action"] = _("Consolidate and submit the needs inventory of cycle %(cycle)s") % {
+                        "cycle": cycle.code
+                    }
             else:
                 revision = _most_advanced(
                     m.ICTPlanRevision.objects.filter(

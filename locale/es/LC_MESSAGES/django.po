@@ -53806,6 +53806,10 @@ msgstr "Abrir recopilación"
 msgid "Close collection"
 msgstr "Cerrar Colección"
 
+#, python-format
+msgid "Close the collection of cycle %(cycle)s, then consolidate and submit the needs inventory"
+msgstr "Cierre la recolección del ciclo %(cycle)s y luego consolide y envíe el inventario de necesidades"
+
 msgid "Send need"
 msgstr "Enviar necesidad"
 
@@ -57841,6 +57845,10 @@ msgstr "La versión de entrega no integra la etapa."
 #, python-format
 msgid "No collection is open in your cycle %(cycle)s: start its annual review to open a new collection."
 msgstr "No hay ninguna recolección abierta en su ciclo %(cycle)s: inicie su revisión anual para abrir una nueva recolección."
+
+#, python-format
+msgid "Need %(code)s, accepted in the inventory, has no solution in this plan yet: create one."
+msgstr "La necesidad %(code)s, aceptada en el inventario, aún no tiene una solución en este plan: cree una."
 
 #, python-format
 msgid "Need %(code)s, accepted in the inventory, has no strategic solution yet: create one."
