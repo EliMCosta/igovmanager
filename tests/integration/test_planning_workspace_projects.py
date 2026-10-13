@@ -735,8 +735,9 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     request = Notification.objects.get(recipient=manager, about=f"governance.planningaction:{action.pk}")
     assert request.severity == NotificationSeverity.ACTION
     assert (
-        f"Revise the strategic plan first ({action.code} starts on {localized_date(today + timedelta(days=3))}), "
-        "then the tactical plan, and move the planned starts. The supplier is ready."
+        f"Open drafts of the strategic plan ({action.code} starts on {localized_date(today + timedelta(days=3))}) "
+        "and of the tactical plan, approve the strategic one first, then the tactical one, changing the planned "
+        "starts. The supplier is ready."
     ) in request.message
     # The coordinator lands where a revision of the strategic action's plan opens (R4-PLAN-04, R6-PLAN-04).
     assert request.link == cycle_url(revision.plan.cycle, "overview", plan=action.plan_revision.plan)

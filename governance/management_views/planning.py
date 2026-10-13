@@ -2300,7 +2300,7 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
 def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
     from core.forms import person_label
     from governance.services.pdca import deliberation_stage
-    from governance.services.planning_workspace import managers
+    from governance.services.planning_workspace import managers, tactical_supersession_notices
 
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
     if not _planning_has_scope(
@@ -2401,6 +2401,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
             "decision_summary": summary,
+            "tactical_notices": tactical_supersession_notices(revision, request.user, revision.plan.cycle),
             "form_warning": warning,
             "form_warning_link": warning_link,
             "description": gettext(
@@ -2443,7 +2444,12 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
 
     class AnnualForm(forms.Form):
         coordinated = forms.BooleanField(
-            required=False, label=gettext("Review strategy and tactical plans together")
+            required=False,
+            label=gettext("Review strategy and tactical plans together"),
+            help_text=gettext(
+                "Opens the tactical plans' drafts too, so they follow the new strategy; without them, "
+                "approving the strategy takes the tactical plans out of force."
+            ),
         )
         starts_on = forms.DateField(
             label=gettext("Start of new collection"),
@@ -2456,7 +2462,14 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
 
     form = AnnualForm(
         request.POST or None,
-        initial={"starts_on": timezone.localdate(), "ends_on": timezone.localdate() + timedelta(days=30)},
+        initial={
+            "starts_on": timezone.localdate(),
+            "ends_on": timezone.localdate() + timedelta(days=30),
+            # An in-force tactical plan follows the new strategy only through its own draft (R9-PLAN-02).
+            "coordinated": cycle.plans.filter(
+                kind=ICTPlanKind.TACTICAL, current_revision__isnull=False
+            ).exists(),
+        },
     )
     from governance.services.planning import plan_revisions_in_progress, revision_in_progress_message
     from governance.services.planning_workspace import cycle_url

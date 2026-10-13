@@ -57402,8 +57402,8 @@ msgid "No collection is open: start the annual review of %(cycle)s to open a new
 msgstr "Nenhuma coleta aberta: inicie a revisão anual de %(cycle)s para abrir uma nova coleta."
 
 #, python-brace-format
-msgid "{person} asks to bring the planned start ({start}) forward. Revise the strategic plan first ({action} starts on {action_start}), then the tactical plan, and move the planned starts. {reason}"
-msgstr "{person} pede para antecipar o início planejado ({start}). Revise primeiro o plano estratégico ({action} começa em {action_start}), depois o plano tático, e altere os inícios previstos. {reason}"
+msgid "{person} asks to bring the planned start ({start}) forward. Open drafts of the strategic plan ({action} starts on {action_start}) and of the tactical plan, approve the strategic one first, then the tactical one, changing the planned starts. {reason}"
+msgstr "{person} pede para antecipar o início planejado ({start}). Abra as minutas do plano estratégico ({action} começa em {action_start}) e do plano tático, aprove primeiro a estratégica e depois a tática, alterando os inícios previstos. {reason}"
 
 #, python-format
 msgid "To move a strategic action's window, revise the strategic plan %(plan)s first."
@@ -57555,3 +57555,13 @@ msgstr "A revisão %(revision)s de %(plan)s está em andamento: aprove-a ou desc
 
 msgid "Plan revisions in progress"
 msgstr "Revisões do plano em andamento"
+
+#, python-format
+msgid "Approving this revision takes %(plan)s revision %(revision)s out of force: open its draft first so it follows the new strategy."
+msgstr "Aprovar esta revisão tira de vigor a revisão %(revision)s de %(plan)s: abra antes a minuta desse plano para que ela acompanhe a nova estratégia."
+
+msgid "Open tactical draft"
+msgstr "Abrir minuta do plano tático"
+
+msgid "Opens the tactical plans' drafts too, so they follow the new strategy; without them, approving the strategy takes the tactical plans out of force."
+msgstr "Abre também as minutas dos planos táticos, para que acompanhem a nova estratégia; sem elas, aprovar a estratégia tira os planos táticos de vigor."

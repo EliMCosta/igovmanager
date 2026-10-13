@@ -410,6 +410,40 @@ def unsolved_need_notices(revision, user, cycle):
     ]
 
 
+def tactical_supersession_notices(revision, user, cycle):
+    """The in-force tactical plans that approving the strategic ``revision`` takes out of force, having no
+    draft open to follow the new strategy (``_retarget_dependent_tactical``), each with the way to open one
+    for whoever may (R9-PLAN-02). A notice, not a submission issue: the approval stays allowed."""
+    if (
+        revision.plan.kind != ICTPlanKind.STRATEGIC
+        or not revision.predecessor_id
+        or revision.state not in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+    ):
+        return []
+    plans = (
+        m.ICTPlan.objects.filter(
+            cycle=cycle,
+            kind=ICTPlanKind.TACTICAL,
+            current_revision__strategic_plan_revision=revision.predecessor_id,
+        )
+        .exclude(revisions__state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"])
+        .select_related("current_revision")
+        .order_by("code")
+    )
+    can_open = managers(user, cycle, action="create")
+    return [
+        Issue(
+            gettext(
+                "Approving this revision takes %(plan)s revision %(revision)s out of force: open its draft first "
+                "so it follows the new strategy."
+            )
+            % {"plan": plan.code, "revision": plan.current_revision.revision},
+            url=reverse("management:planning-plan-revision-create", args=[plan.pk]) if can_open else None,
+        )
+        for plan in plans
+    ]
+
+
 def managers(user, cycle, action="update"):
     try:
         planning_access.ensure_cycle_manager(user, cycle, action=action)
@@ -1142,6 +1176,9 @@ def workspace(request, cycle):
         in {PlanningFoundationState.PREPARATION_RETURNED, PlanningFoundationState.INVENTORY_RETURNED}
         else None,
         "planning_solutions": visible_solutions(user).filter(plan_revision=revision) if revision else [],
+        "tactical_notices": tactical_supersession_notices(revision, user, cycle)
+        if revision and tab == "plan" and section == "approvals"
+        else [],
         "need_notices": unsolved_need_notices(revision, user, cycle)
         if editable and revision.foundation_id and revision.plan.kind == ICTPlanKind.STRATEGIC
         else [],

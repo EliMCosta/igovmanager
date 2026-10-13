@@ -1,0 +1,5 @@
+{% load i18n govtic %}{% if tactical_notices %}{# Not a submission issue: approving still takes them out of force (R9-PLAN-02). #}
+<div class="ui-alert ui-alert-warning mb-4" role="status">
+  <ul class="mb-0">{% for notice in tactical_notices %}<li>{{ notice }}{% if notice.url %} {% module_link notice.url hide %}<a href="{% scope_link %}{{ notice.url }}{% endscope_link %}">{% translate "Open tactical draft" %}</a>{% endmodule_link %}{% endif %}</li>{% endfor %}</ul>
+</div>
+{% endif %}

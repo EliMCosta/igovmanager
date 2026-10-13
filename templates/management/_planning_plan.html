@@ -239,6 +239,7 @@
 <section class="panel mb-4">
   <h2>{% translate "Review and submit" %}</h2>
   {% include "management/_return_reason.html" with reason=plan_return.opinion actor=plan_return.recorded_by at=plan_return.created_at %}
+  {% include "management/_planning_tactical_notices.html" %}
   {% if inherited_links %}
   <div class="ui-alert ui-alert-info">
     <strong>{% translate "Work inherited from the previous revision" %}</strong>

@@ -265,9 +265,9 @@ def request_earlier_start(*, actor, project, action, reason=""):
     if macro is not None and timezone.localdate() < macro.planned_start:
         message = format_lazy(
             gettext_lazy(
-                "{person} asks to bring the planned start ({start}) forward. Revise the strategic plan first "
-                "({action} starts on {action_start}), then the tactical plan, and move the planned starts. "
-                "{reason}"
+                "{person} asks to bring the planned start ({start}) forward. Open drafts of the strategic plan "
+                "({action} starts on {action_start}) and of the tactical plan, approve the strategic one first, "
+                "then the tactical one, changing the planned starts. {reason}"
             ),
             person=person_label(actor),
             start=localized_date(action.planned_start),

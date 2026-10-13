@@ -280,6 +280,35 @@ def test_annual_strategy_review_only_clones_tactics_when_requested(separate_case
     assert plan.current_revision_id == tactical.pk
 
 
+def test_a_strategy_draft_says_its_approval_takes_the_tactical_plan_without_draft_out_of_force(
+    client, separate_case
+):
+    import re
+
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = _tactical_plan(cycle)
+    tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
+    plan.current_revision = tactical
+    plan.save()
+    client.force_login(manager)
+    # The annual review opens the tactical drafts too unless unchecked (R9-PLAN-02).
+    page = client.get(reverse("management:planning-clone-annual", args=[cycle.pk])).content.decode()
+    assert re.search(r'<input[^>]*name="coordinated"[^>]*checked', page)
+    strategy = create_plan_revision(cycle.plans.get(kind="STRATEGIC"), manager)
+    approvals = cycle_url(cycle, "plan", revision=strategy, section="approvals")
+    notice = (
+        f"Approving this revision takes {plan.code} revision {tactical.revision} out of force: "
+        "open its draft first so it follows the new strategy."
+    )
+    page = client.get(approvals).content.decode()
+    assert notice in page and reverse("management:planning-plan-revision-create", args=[plan.pk]) in page
+    # Its draft open, the tactical plan follows the new strategy: nothing to say.
+    create_plan_revision(plan, manager)
+    assert notice not in client.get(approvals).content.decode()
+
+
 def test_new_routes_retire_moved_paths(client, separate_case):
     manager, _, _ = separate_case
     client.force_login(manager)

@@ -57707,8 +57707,8 @@ msgid "No collection is open: start the annual review of %(cycle)s to open a new
 msgstr "No hay ninguna recolección abierta: inicie el examen anual de %(cycle)s para abrir una nueva recolección."
 
 #, python-brace-format
-msgid "{person} asks to bring the planned start ({start}) forward. Revise the strategic plan first ({action} starts on {action_start}), then the tactical plan, and move the planned starts. {reason}"
-msgstr "{person} pide adelantar el inicio planificado ({start}). Revise primero el plan estratégico ({action} comienza el {action_start}), luego el plan táctico, y cambie los inicios previstos. {reason}"
+msgid "{person} asks to bring the planned start ({start}) forward. Open drafts of the strategic plan ({action} starts on {action_start}) and of the tactical plan, approve the strategic one first, then the tactical one, changing the planned starts. {reason}"
+msgstr "{person} pide adelantar el inicio planificado ({start}). Abra los borradores del plan estratégico ({action} comienza el {action_start}) y del plan táctico, apruebe primero el estratégico y luego el táctico, cambiando los inicios previstos. {reason}"
 
 #, python-format
 msgid "To move a strategic action's window, revise the strategic plan %(plan)s first."
@@ -57860,3 +57860,13 @@ msgstr "La revisión %(revision)s de %(plan)s está en curso: apruébela o desc�
 
 msgid "Plan revisions in progress"
 msgstr "Revisiones del plan en curso"
+
+#, python-format
+msgid "Approving this revision takes %(plan)s revision %(revision)s out of force: open its draft first so it follows the new strategy."
+msgstr "Aprobar esta revisión deja sin vigencia la revisión %(revision)s de %(plan)s: abra antes el borrador de ese plan para que siga la nueva estrategia."
+
+msgid "Open tactical draft"
+msgstr "Abrir borrador del plan táctico"
+
+msgid "Opens the tactical plans' drafts too, so they follow the new strategy; without them, approving the strategy takes the tactical plans out of force."
+msgstr "Abre también los borradores de los planes tácticos, para que sigan la nueva estrategia; sin ellos, aprobar la estrategia deja sin vigencia los planes tácticos."
