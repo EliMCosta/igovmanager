@@ -6029,6 +6029,27 @@ def annual_review_in_progress(cycle) -> bool:
     ).exists()
 
 
+def plan_revisions_in_progress(cycle):
+    """The cycle's plan revisions still in preparation or deliberation: the annual review waits for them
+    to be approved or discarded (R9-PLAN-01)."""
+    return (
+        ICTPlanRevision.objects.filter(
+            plan__cycle=cycle, state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]
+        )
+        .select_related("plan")
+        .order_by("plan__kind", "plan__code")
+    )
+
+
+def revision_in_progress_message(revision) -> str:
+    return gettext(
+        "Revision %(revision)s of %(plan)s is in progress: approve or discard it before the annual review."
+    ) % {
+        "revision": revision.revision,
+        "plan": revision.plan.code,
+    }
+
+
 @transaction.atomic
 def clone_annual_cycle(
     cycle: PlanningCycle,
@@ -6076,8 +6097,8 @@ def clone_annual_cycle(
     if not coordinated:
         plans = [p for p in plans if p.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}]
     for plan in plans:
-        if plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]).exists():
-            raise ValidationError(gettext("This plan already has a revision in progress."))
+        if pending := plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]).first():
+            raise ValidationError(revision_in_progress_message(pending))
         predecessor = plan.current_revision
         if predecessor is None or predecessor.origin == ICTPlanOrigin.LEGACY:
             continue

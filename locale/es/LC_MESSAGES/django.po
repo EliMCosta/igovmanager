@@ -57853,3 +57853,10 @@ msgstr "Para “%(current)s”, elija “%(fits)s”."
 #, python-format
 msgid "For “%(reuse)s”, choose “%(existing)s”; for “%(improve)s”, “%(adapt)s”; otherwise “%(gap)s”."
 msgstr "Para “%(reuse)s”, elija “%(existing)s”; para “%(improve)s”, “%(adapt)s”; en los demás casos, “%(gap)s”."
+
+#, python-format
+msgid "Revision %(revision)s of %(plan)s is in progress: approve or discard it before the annual review."
+msgstr "La revisión %(revision)s de %(plan)s está en curso: apruébela o descártela antes de la revisión anual."
+
+msgid "Plan revisions in progress"
+msgstr "Revisiones del plan en curso"

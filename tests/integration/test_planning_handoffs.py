@@ -5,12 +5,15 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from core.forms import person_label
 from core.models import Notification, Role
 from governance import models as m
 from governance.services import pdca
 from governance.services import planning_value as value
+from governance.services.planning import discard_plan_revision
+from governance.services.planning_workspace import cycle_url
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
 from tests.support.pdca import approve, commitment_case
@@ -149,7 +152,7 @@ def test_result_referral_of_a_restricted_demand_stays_restricted_and_untold(plan
 
 
 def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, client, user_factory):
-    manager, _, cycle, _, need, _, _ = planning_case
+    manager, _, cycle, _, need, revision, _ = planning_case
     team, off_team = _planners(cycle, user_factory)
     item = demand(manager, need.unit, title="Shared storage")
     m.PlanningDemand.objects.filter(pk=item.pk).update(triage="PLANNING")
@@ -165,10 +168,30 @@ def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, clie
     client.force_login(team)
     html = client.get(detail).content.decode()
     assert adopt in html
+    # A plan revision in progress first: the demand, the form and the annual review page name it and
+    # lead to where it is approved or discarded; the review refuses it by name (R9-PLAN-01).
+    pending = (
+        f"Revision {revision.revision} of {revision.plan.code} is in progress: "
+        "approve or discard it before the annual review."
+    )
+    approvals = escape(cycle_url(cycle, "plan", revision=revision, section="approvals"))
+    annual = reverse("management:planning-clone-annual", args=[cycle.pk])
+    for page in (html, client.get(adopt).content.decode()):
+        assert pending in page and f'href="{approvals}' in page and f'href="{annual}' not in page
+    page = client.get(annual).content.decode()
+    assert (
+        pending in page
+        and f'href="{approvals}' in page
+        and 'disabled aria-describedby="planning-gate"' in page
+    )
+    today = timezone.localdate()
+    refused = client.post(annual, {"starts_on": today, "ends_on": today + timedelta(days=30)})
+    assert pending in refused.content.decode()
+    discard_plan_revision(revision, manager)
+    html = client.get(detail).content.decode()
     # No collection open mid-term: the coordinator is told to open one with the annual review, in the
     # demand's next action and on the form (R6-PLAN-03).
     advice = f"No collection is open: start the annual review of {cycle.code} to open a new collection."
-    annual = reverse("management:planning-clone-annual", args=[cycle.pk])
     assert f'href="{annual}' in html and f">{advice}</a>" in html
     html = client.get(adopt).content.decode()
     assert advice in html and f'href="{annual}' in html
@@ -259,8 +282,9 @@ def test_own_draft_collection_comes_before_another_cycles_open_one(planning_case
 def test_before_the_annual_review_another_cycles_open_collection_is_the_alternative(
     planning_case, client, user_factory
 ):
-    manager, approver, cycle, _, need, _, _ = planning_case
+    manager, approver, cycle, _, need, revision, _ = planning_case
     # The reader's cycle is in force with its collection closed; another cycle covering the unit collects.
+    discard_plan_revision(revision, manager)
     other_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     other = _collecting_cycle(other_owner, approver)
     item = demand(user_factory(role=Role.GOVERNANCE_MANAGER, unit=need.unit), need.unit, title="Field app")

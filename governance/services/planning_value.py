@@ -269,13 +269,13 @@ def demand_handlers(demand, action="update"):
     such cycle the unit's planning managers (as ``planning_contacts``). Returns ``(cycles, users)``.
 
     Of the covering cycles, those collecting needs now are where the demand goes (R5-PLAN-05), and
-    those whose annual review would open a collection (``reviewable``) may take it too (R8-PLAN-01)."""
+    those whose annual review would open a collection (``review_cycle``) may take it too (R8-PLAN-01)."""
     from work.permissions import eligible_users
 
     covering = list(planning_access.covering_cycles({demand.unit_id}))
     collecting = collecting_cycles(covering)
     cycles = (
-        collecting + [cycle for cycle in covering if cycle not in collecting and reviewable(cycle)]
+        collecting + [cycle for cycle in covering if cycle not in collecting and review_cycle([cycle])]
         if collecting
         else covering
     )
@@ -297,15 +297,22 @@ def collecting_cycles(cycles) -> list:
     return [cycle for cycle in cycles if cycle.pk in open_ids]
 
 
-def reviewable(cycle) -> bool:
-    """Whether the cycle's annual review would open a new collection: its base is approved and no
-    review is under way."""
+def review_cycle(cycles):
+    """Of ``cycles``, the most recent whose base is approved with no review under way: the one whose
+    annual review would open a new collection, once its plan revisions in progress are approved or
+    discarded (R9-PLAN-01). None when there is none."""
     from governance.services.planning import annual_review_in_progress
 
-    return bool(
-        cycle.current_foundation_id
-        and cycle.current_foundation.state == m.PlanningFoundationState.READY
-        and not annual_review_in_progress(cycle)
+    return max(
+        (
+            cycle
+            for cycle in cycles
+            if cycle.current_foundation_id
+            and cycle.current_foundation.state == m.PlanningFoundationState.READY
+            and not annual_review_in_progress(cycle)
+        ),
+        key=lambda cycle: cycle.created_at,
+        default=None,
     )
 
 
@@ -645,6 +652,7 @@ def collection_guidance(actor, demand):
     ``(message, links, responsible)``; no message when one of theirs is open.
     ``responsible`` names who acts when it is not ``demand_coordination(demand)``. The adopt page
     and the demand's next action say the same (R6-PLAN-03)."""
+    from governance.services.planning import plan_revisions_in_progress, revision_in_progress_message
     from governance.services.planning_workspace import cycle_url
 
     cycles = adoption_cycles(actor, demand)
@@ -676,8 +684,20 @@ def collection_guidance(actor, demand):
         )
     # Mid-term, a new collection opens with the annual review of a cycle the reader coordinates, even
     # while another cycle collects (R6-PLAN-03, R8-PLAN-01).
-    if candidates := [cycle for cycle in cycles if reviewable(cycle)]:
-        cycle = max(candidates, key=lambda item: item.created_at)
+    if cycle := review_cycle(cycles):
+        # Its plan revisions in progress come first: the annual review refuses to start (R9-PLAN-01).
+        if pending := list(plan_revisions_in_progress(cycle)):
+            return (
+                " ".join(revision_in_progress_message(revision) for revision in pending) + alternative,
+                [
+                    {
+                        "url": cycle_url(cycle, "plan", revision=revision, section="approvals"),
+                        "label": f"{revision.plan.code} · {_('Review and submit')}",
+                    }
+                    for revision in pending
+                ],
+                demand_coordination(demand, cycles=[cycle]),
+            )
         message = (
             _(
                 "No collection is open in your cycle %(cycle)s: start its annual review to open a new collection."

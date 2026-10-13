@@ -2458,6 +2458,17 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
         request.POST or None,
         initial={"starts_on": timezone.localdate(), "ends_on": timezone.localdate() + timedelta(days=30)},
     )
+    from governance.services.planning import plan_revisions_in_progress, revision_in_progress_message
+    from governance.services.planning_workspace import cycle_url
+
+    # The review refuses to start over a plan revision in progress: say which, before Save (R9-PLAN-01).
+    pending = [
+        Issue(
+            revision_in_progress_message(revision),
+            url=cycle_url(cycle, "plan", revision=revision, section="approvals"),
+        )
+        for revision in plan_revisions_in_progress(cycle)
+    ]
     if request.method == "POST" and form.is_valid():
         try:
             foundation, revisions = clone_annual_cycle(
@@ -2507,6 +2518,14 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
             ),
             "cancel_url": _planning_cycle_tab_url(request, cycle.pk, "overview"),
             "navigation_cycle": cycle,
+            "planning_gate": {
+                "title": gettext("Plan revisions in progress"),
+                "issues": pending,
+                "contacts": None,
+            }
+            if pending
+            else None,
+            "submit_blocked": bool(pending),
         },
     )
 
