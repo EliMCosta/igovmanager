@@ -7,7 +7,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -273,7 +273,13 @@ def edit(request, revision_pk, pk=None):
     scenarios = (
         form.fields["scenario"]
         .queryset.filter(plan_revision=revision)
-        .prefetch_related("planningsolutionassessment_set__solution")
+        # Only the assessments the reader sees name their solutions.
+        .prefetch_related(
+            Prefetch(
+                "planningsolutionassessment_set",
+                queryset=service.visible_assessments(request.user).select_related("solution"),
+            )
+        )
     )
     form.fields["scenario"].queryset = scenarios
 

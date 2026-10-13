@@ -57960,3 +57960,7 @@ msgstr "Acepte o devuelva la necesidad %(code)s"
 
 msgid "Required for a complete analysis with a single alternative."
 msgstr "Obligatorio en el análisis completo con una sola alternativa."
+
+#, python-format
+msgid "Finish tactical revision %(n)s of %(plan)s and submit it for deliberation"
+msgstr "Complete la revisión táctica %(n)s de %(plan)s y preséntela a deliberación"

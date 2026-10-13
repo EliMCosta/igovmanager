@@ -547,9 +547,7 @@ def assessment_issues(item, *, current=False):
         issues.append(
             Issue(
                 _("Describe the target architecture and transition for the proposed change."),
-                url=reverse("management:planning-assessment-edit", args=[item.plan_revision_id, item.pk])
-                if item.pk
-                else None,
+                url=reverse("management:planning-assessment-edit", args=[item.plan_revision_id, item.pk]),
             )
         )
     for element in item.elements.all():

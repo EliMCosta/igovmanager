@@ -819,7 +819,11 @@ def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separ
     item.refresh_from_db()
     strategic_plan = cycle.plans.get(kind="STRATEGIC")
     strategy = create_plan_revision(
-        strategic_plan, manager, start_date=date(2026, 1, 1), presentation="Strategy", introduction="Direction"
+        strategic_plan,
+        manager,
+        start_date=date(2026, 1, 1),
+        presentation="Strategy",
+        introduction="Direction",
     )
     objective, _ = _strategic_content(strategy, manager)
     ICTPlanRevision.objects.filter(pk=strategy.pk).update(state="APPROVED")
@@ -837,6 +841,15 @@ def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separ
     assert demand_next_action(item, [], actor=manager)["action_url"] == reverse(
         "management:planning-value-detail", args=["solutions", solution.pk]
     )
+    # Detailed there, the draft is what remains to finish and submit.
+    from governance.services.planning_solutions import derive_from_strategic
+
+    derive_from_strategic(manager, solution, tactical)
+    step = demand_next_action(item, [], actor=manager)
+    assert step["action"] == (
+        f"Finish tactical revision {tactical.revision} of {tactical_plan.code} and submit it for deliberation"
+    )
+    assert step["action_url"] == cycle_url(cycle, "overview", revision=tactical)
     # A tactical action in force covers it: a project comes next.
     action, *_ = _tactical_content(tactical, objective, need, manager)
     ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
@@ -845,4 +858,9 @@ def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separ
     assert (
         demand_next_action(item, [], actor=manager)["action"]
         == f"Create or link a project for action {action.code}"
+    )
+    # A restricted action in force covers it too: no detailing is asked, and none is named.
+    type(action).objects.filter(plan_revision=tactical).update(visibility="RESTRICTED")
+    assert demand_next_action(item, [], actor=manager)["action"] == (
+        "Deliver the plan actions; then verify the outcome"
     )

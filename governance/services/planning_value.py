@@ -514,13 +514,14 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
         return {"action": _("Verify the outcome"), "responsible": person_label(demand.owner), "step": 4}
     if demand.state == "PLANNED":
         # An in-force action to execute with no project yet: that comes first (R10-PLAN-03).
-        in_force = m.PlanningAction.objects.filter(
+        covered = m.PlanningAction.objects.filter(
             needs__inventory_item=demand,
             plan_revision__plan__kind__in=["TACTICAL", "CONSOLIDATED"],
             plan_revision__plan__current_revision=F("plan_revision"),
-        ).exclude(visibility=PlanningVisibility.RESTRICTED)
+        )
         unlinked = list(
-            in_force.filter(project_links__isnull=True)
+            covered.exclude(visibility=PlanningVisibility.RESTRICTED)
+            .filter(project_links__isnull=True)
             .select_related("owner", "plan_revision__plan")
             .order_by("code")
             .distinct()
@@ -528,7 +529,8 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
         if not unlinked:
             # Only the strategy in force covers it yet: its solution is detailed in a tactical plan next
             # (R14-PLAN-02).
-            if not in_force.exists() and (detail := _tactical_detail_step(demand, actor)):
+            # Restricted actions count as coverage too; the generic step names none of them.
+            if not covered.exists() and (detail := _tactical_detail_step(demand, actor)):
                 return detail
             return {
                 "action": _("Deliver the plan actions; then verify the outcome"),
@@ -621,13 +623,15 @@ def _need_step(demand, need, actor):
 
 
 def _tactical_detail_step(demand, actor):
-    """For a demand only the strategy in force covers: detail its solution in the cycle's tactical plan,
-    from the solution page while a tactical draft follows that strategy, else from the plan's card."""
+    """For a demand only the strategy in force covers: detail its chosen solution in the cycle's tactical
+    plan, from the solution page while a tactical draft follows that strategy, else from the plan's card;
+    once a draft details it, finish and submit that draft."""
     from governance.services.planning_workspace import cycle_url
 
     solution = (
         m.PlanningSolution.objects.filter(
             needs__inventory_item=demand,
+            state="SELECTED",
             plan_revision__plan__kind="STRATEGIC",
             plan_revision__plan__current_revision=F("plan_revision"),
         )
@@ -639,23 +643,28 @@ def _tactical_detail_step(demand, actor):
     if solution is None:
         return None
     cycle = solution.plan_revision.plan.cycle
+    drafts = m.ICTPlanRevision.objects.filter(
+        strategic_plan_revision=solution.plan_revision,
+        plan__kind="TACTICAL",
+        state__in=["DRAFT", "RETURNED"],
+    ).select_related("plan")
+    detailed = drafts.filter(planningsolutions__code=solution.code).order_by("plan__code").first()
     step = {
-        "action": _("Detail solution %(code)s in the tactical plan") % {"code": solution.code},
+        "action": _("Finish tactical revision %(n)s of %(plan)s and submit it for deliberation")
+        % {"n": detailed.revision, "plan": detailed.plan.code}
+        if detailed
+        else _("Detail solution %(code)s in the tactical plan") % {"code": solution.code},
         "responsible": demand_coordination(demand, cycles=[cycle]),
         "step": 3,
     }
     if _scoped(actor, cycle):
-        drafted = m.ICTPlanRevision.objects.filter(
-            strategic_plan_revision=solution.plan_revision,
-            plan__kind="TACTICAL",
-            state__in=["DRAFT", "RETURNED"],
-        ).exists()
         tactical = cycle.plans.filter(kind="TACTICAL").order_by("code").first()
-        step["action_url"] = (
-            reverse("management:planning-value-detail", args=["solutions", solution.pk])
-            if drafted or tactical is None
-            else cycle_url(cycle, "overview", plan=tactical)
-        )
+        if detailed:
+            step["action_url"] = cycle_url(cycle, "overview", revision=detailed)
+        elif drafts.exists() or tactical is None:
+            step["action_url"] = reverse("management:planning-value-detail", args=["solutions", solution.pk])
+        else:
+            step["action_url"] = cycle_url(cycle, "overview", plan=tactical)
     return step
 
 
