@@ -635,7 +635,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
 
 
 @pytest.mark.django_db
-def test_tactical_action_outside_its_strategic_window_blocks_submission(unit, user_factory):
+def test_tactical_action_outside_its_strategic_window_blocks_submission(unit, user_factory, client):
     from governance.services.planning import plan_content_issues
 
     manager = user_factory(superuser=True, username="tactical.window.manager")
@@ -681,6 +681,38 @@ def test_tactical_action_outside_its_strategic_window_blocks_submission(unit, us
     (lead,) = [issue for issue in plan_content_issues(tactical) if issue.startswith("Approve strategic")]
     assert lead == f"Approve strategic revision {draft.revision} in preparation first."
     assert lead.url == cycle_url(cycle, "overview", revision=draft)
+
+    # The draft moves the window to fit: the tactical form accepts the dates, the plan keeps the order
+    # (R11-PLAN-01).
+    copy = PlanningAction.objects.get(plan_revision=draft, predecessor_action=macro)
+    draft_start = action.planned_start + timedelta(days=2)
+    PlanningAction.objects.filter(pk=copy.pk).update(
+        planned_start=draft_start, planned_end=action.planned_end
+    )
+    manager.set_unusable_password()  # an SSO account: no local MFA enrollment
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    edit = reverse("management:planning-content-edit", args=["action", tactical.pk, action.pk])
+    form = client.get(edit).context["form"]
+    payload = {name: form[name].value() for name in form.fields}
+    payload = {
+        name: "on" if value is True else value
+        for name, value in payload.items()
+        if value is not False and value not in (None, "")
+    }
+    within_draft = action.planned_start + timedelta(days=3)
+    assert client.post(edit, payload | {"planned_start": within_draft}).status_code == 302
+    assert PlanningAction.objects.get(pk=action.pk).planned_start == within_draft
+    assert f"Approve strategic revision {draft.revision} in preparation first." in plan_content_issues(
+        tactical
+    )
+    # Outside both windows: refused on the field, naming the draft's window too.
+    response = client.post(edit, payload | {"planned_start": action.planned_start + timedelta(days=1)})
+    assert response.context["form"].errors["planned_start"] == [
+        f"Strategic action {macro.code} runs from {format_date(start)} to {format_date(end)}. "
+        f"Strategic revision {draft.revision} in preparation sets {format_date(draft_start)} to "
+        f"{format_date(action.planned_end)}."
+    ]
 
 
 @pytest.mark.django_db

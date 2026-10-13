@@ -103,6 +103,7 @@ from governance.models import (
     PlanningVisibility,
     _add_months,
     planning_period_end,
+    successor_action_ids,
 )
 from governance.services import pdca, planning_assurance, planning_tactical
 from governance.services.acquisitions import action_snapshot, clone_action_items, clone_need_items
@@ -3516,6 +3517,26 @@ def strategic_window_overruns(start, end, macro) -> list[str]:
     ]
 
 
+def strategic_draft(plan):
+    """The revision of the strategic ``plan`` in preparation, if any (R7-PLAN-05)."""
+    return (
+        plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"])
+        .order_by("-revision")
+        .first()
+    )
+
+
+def strategic_draft_copy(macro):
+    """The strategic revision in preparation and its copy of ``macro`` (the same lineage), each None when
+    absent: approving that draft moves the window a tactical action is held to (R11-PLAN-01)."""
+    draft = strategic_draft(macro.plan_revision.plan)
+    if draft is None:
+        return None, None
+    return draft, PlanningAction.objects.filter(
+        plan_revision=draft, pk__in=successor_action_ids({macro.pk})
+    ).first()
+
+
 def _strategic_window_issues(revision):
     """A tactical action runs within the window of the strategic action that authorizes it (R5-PLAN-03)."""
     errors = []
@@ -3554,11 +3575,7 @@ def _strategic_window_issues(revision):
         # Widening a strategic window takes a revision of the strategic plan: lead there too (R6-PLAN-04),
         # or to the one already in progress (R7-PLAN-05).
         strategic_plan = revision.strategic_plan_revision.plan
-        draft = (
-            strategic_plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"])
-            .order_by("-revision")
-            .first()
-        )
+        draft = strategic_draft(strategic_plan)
         errors.append(
             Issue(
                 gettext("Approve strategic revision %(n)s in preparation first.") % {"n": draft.revision},

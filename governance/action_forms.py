@@ -90,18 +90,29 @@ class PlanningActionForm(StyledModelForm):
                 if name in self.fields:
                     data[name] = self.fields[name].queryset.get(pk=pk) if level == key else None
         if macro := data.get("strategic_action"):
-            # The same window the plan submission checks, refused on the dates (R10-PLAN-01).
+            # The same window the plan submission checks, refused on the dates (R10-PLAN-01); a window the
+            # strategic draft in preparation moves to fit is accepted, the plan then asks to approve that
+            # draft first (R11-PLAN-01).
             from core.localization import localized_date
-            from governance.services.planning import strategic_window_overruns
+            from governance.services.planning import strategic_draft_copy, strategic_window_overruns
 
-            for name in strategic_window_overruns(data.get("planned_start"), data.get("planned_end"), macro):
-                self.add_error(
-                    name,
-                    _("Strategic action %(code)s runs from %(start)s to %(end)s.")
-                    % {
+            start, end = data.get("planned_start"), data.get("planned_end")
+            if overruns := strategic_window_overruns(start, end, macro):
+                draft, copy = strategic_draft_copy(macro)
+                if copy is None or strategic_window_overruns(start, end, copy):
+                    message = _("Strategic action %(code)s runs from %(start)s to %(end)s.") % {
                         "code": macro.code,
                         "start": localized_date(macro.planned_start),
                         "end": localized_date(macro.planned_end),
-                    },
-                )
+                    }
+                    if copy is not None:
+                        message += " " + _(
+                            "Strategic revision %(revision)s in preparation sets %(start)s to %(end)s."
+                        ) % {
+                            "revision": draft.revision,
+                            "start": localized_date(copy.planned_start),
+                            "end": localized_date(copy.planned_end),
+                        }
+                    for name in overruns:
+                        self.add_error(name, message)
         return data

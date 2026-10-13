@@ -57913,3 +57913,7 @@ msgstr "Obligatorio para iniciar el proyecto: la acción del plan no vincula nin
 
 msgid "No version in force until this draft is approved."
 msgstr "Sin versión vigente hasta que se apruebe este borrador."
+
+#, python-format
+msgid "Strategic revision %(revision)s in preparation sets %(start)s to %(end)s."
+msgstr "La revisión estratégica %(revision)s en elaboración la fija del %(start)s al %(end)s."
