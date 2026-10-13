@@ -791,6 +791,7 @@ def workspace(request, cycle):
             r.plan_id == plan.pk and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
             for r in revisions
         )
+    drafts = [r for r in revisions if r.state in {"DRAFT", "RETURNED"}]
     selected_id = request.GET.get("revision")
     revision = next((r for r in revisions if str(r.pk) == selected_id), None)
     if selected_id and revision is None:
@@ -1229,6 +1230,17 @@ def workspace(request, cycle):
         "revision": revision,
         "revisions": revisions,
         "open_draft_url": open_draft_url,
+        # The base on its own (as the inventory's approval opens it) leads to the drafts in preparation (R9-PLAN-03).
+        "base_drafts": [
+            Issue(
+                gettext("Revision %(revision)s of %(plan)s is in preparation: open it.")
+                % {"revision": draft.revision, "plan": draft.plan.code},
+                url=cycle_url(cycle, revision=draft, filters=request.GET),
+            )
+            for draft in drafts
+        ]
+        if revision is None and foundation
+        else [],
         "plans": [p for p in plans if focused_plan and p.pk == focused_plan.pk],
         # Next steps once the base is approved: draft a plan never approved, then the tactical plans.
         "draft_plan": next(

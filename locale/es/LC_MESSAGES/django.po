@@ -57870,3 +57870,7 @@ msgstr "Abrir borrador del plan táctico"
 
 msgid "Opens the tactical plans' drafts too, so they follow the new strategy; without them, approving the strategy takes the tactical plans out of force."
 msgstr "Abre también los borradores de los planes tácticos, para que sigan la nueva estrategia; sin ellos, aprobar la estrategia deja sin vigencia los planes tácticos."
+
+#, python-format
+msgid "Revision %(revision)s of %(plan)s is in preparation: open it."
+msgstr "La revisión %(revision)s de %(plan)s está en elaboración: ábrala."

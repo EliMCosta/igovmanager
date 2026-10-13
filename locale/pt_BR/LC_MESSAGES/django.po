@@ -57565,3 +57565,7 @@ msgstr "Abrir minuta do plano tático"
 
 msgid "Opens the tactical plans' drafts too, so they follow the new strategy; without them, approving the strategy takes the tactical plans out of force."
 msgstr "Abre também as minutas dos planos táticos, para que acompanhem a nova estratégia; sem elas, aprovar a estratégia tira os planos táticos de vigor."
+
+#, python-format
+msgid "Revision %(revision)s of %(plan)s is in preparation: open it."
+msgstr "A revisão %(revision)s de %(plan)s está em elaboração: abra-a."

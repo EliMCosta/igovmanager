@@ -315,6 +315,40 @@ def test_before_the_annual_review_another_cycles_open_collection_is_the_alternat
         assert step["responsible"].startswith(f"Coordination of cycle {other.code}:"), step["responsible"]
 
 
+def test_an_approved_inventory_leads_to_the_strategic_draft(planning_case, client):
+    from governance.services.planning import _diagnosis_hash, decide_inventory
+    from tests.support.planning import _decision
+
+    manager, approver, cycle, foundation, _, revision, _ = planning_case
+    # Seed: a new base awaiting its inventory decision while the plan's draft is open.
+    today = timezone.localdate()
+    base = m.PlanningFoundationRevision.objects.create(
+        cycle=cycle,
+        revision=foundation.revision + 1,
+        state="INVENTORY_REVIEW",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today,
+        created_by=manager,
+        submitted_by=manager,
+        decision_recorder=approver,
+    )
+    m.PlanningFoundationRevision.objects.filter(pk=base.pk).update(diagnosis_hash=_diagnosis_hash(base))
+
+    decide_inventory(base, approver, **_decision("ATA-INV-2"))
+
+    # The notice opens the draft to elaborate, and the base on its own points to it too (R9-PLAN-03).
+    draft_url = cycle_url(cycle, revision=revision)
+    told = Notification.objects.get(dedup_key=f"planning-inventory-decision:{base.decisions.get().pk}")
+    assert told.link == draft_url
+    client.force_login(manager)
+    html = client.get(cycle_url(cycle, foundation=base)).content.decode()
+    assert f">Revision {revision.revision} of {revision.plan.code} is in preparation: open it.</a>" in html
+    assert f'href="{escape(draft_url)}' in html
+
+
 def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):
     from core.models import NotificationSeverity
     from governance.models import (

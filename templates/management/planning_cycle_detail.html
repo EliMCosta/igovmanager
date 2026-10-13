@@ -81,6 +81,8 @@
 {% elif draft_plan %}
 <p>{% translate "The planning base is approved: draft the plan from the accepted needs." %}</p>
 {% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' draft_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Draft the plan" %}</a>{% endmodule_link %}
+{% elif base_drafts %}
+<ul>{% for draft in base_drafts %}<li>{% module_link draft.url %}<a href="{% scope_link %}{{ draft.url }}{% endscope_link %}">{{ draft }}</a>{% endmodule_link %}</li>{% endfor %}</ul>
 {% elif revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
 <p>{% translate "Awaiting decision of" %} {{ revision.decision_recorder|person_label }}.</p>
 {% module_link plan_url %}<a href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Open submitted draft" %}</a>{% endmodule_link %}

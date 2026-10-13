@@ -2982,6 +2982,16 @@ def decide_inventory(
         campaign = foundation.need_campaign
         campaign.state = PlanningNeedCampaignState.CLOSED
         campaign.save(update_fields=["state", "updated_at"])
+    # Approved, the strategic plan's draft is what comes next (R9-PLAN-03).
+    draft = (
+        ICTPlanRevision.objects.filter(
+            plan__cycle=foundation.cycle,
+            plan__kind__in=[ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED],
+            state__in=[ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED],
+        ).first()
+        if outcome == PlanningDecisionOutcome.APPROVED
+        else None
+    )
     notify(
         foundation.submitted_by,
         key=f"planning-inventory-decision:{decision.pk}",
@@ -2993,7 +3003,9 @@ def decide_inventory(
             value0=f"{foundation.cycle.code}",
         ),
         message=opinion,
-        link=_planning_cycle_link(foundation.cycle_id, "needs", foundation=foundation),
+        link=_planning_cycle_link(foundation.cycle_id, "overview", revision=draft)
+        if draft
+        else _planning_cycle_link(foundation.cycle_id, "needs", foundation=foundation),
         severity=(
             NotificationSeverity.INFO
             if outcome == PlanningDecisionOutcome.APPROVED
