@@ -196,18 +196,11 @@ def test_a_demand_names_only_the_cycles_collecting_needs(planning_case):
     assert value.demand_coordination(item) == f"Coordination of cycle {cycle.code}"
 
 
-def test_own_draft_collection_comes_before_another_cycles_open_one(planning_case, client, user_factory):
+def _collecting_cycle(owner, approver):
+    """Another cycle covering every unit, with its needs collection open."""
     from tests.support.planning import _cycle
 
-    manager, approver, cycle, _, need, _, _ = planning_case
-    m.PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="DRAFT")
-    # Another cycle covering the unit collects; the demand's author contributes to it.
-    other_owner, author = (
-        user_factory(role=Role.GOVERNANCE_MANAGER),
-        user_factory(role=Role.GOVERNANCE_MANAGER),
-    )
-    other = _cycle(mode="CONSOLIDATED", manager=other_owner, approver=approver, suffix="OTHER")
-    planning_cases.add_team_member(other, author, role="COLLABORATOR")
+    other = _cycle(mode="CONSOLIDATED", manager=owner, approver=approver, suffix="OTHER")
     today = timezone.localdate()
     foundation = m.PlanningFoundationRevision.objects.create(
         cycle=other,
@@ -217,7 +210,7 @@ def test_own_draft_collection_comes_before_another_cycles_open_one(planning_case
         work_plan="Work plan",
         work_start=today,
         work_end=today,
-        created_by=other_owner,
+        created_by=owner,
     )
     m.PlanningNeedCampaign.objects.create(
         foundation=foundation,
@@ -226,8 +219,25 @@ def test_own_draft_collection_comes_before_another_cycles_open_one(planning_case
         starts_on=today,
         ends_on=today,
         state="OPEN",
-        created_by=other_owner,
+        created_by=owner,
     )
+    return other
+
+
+def test_own_draft_collection_comes_before_another_cycles_open_one(planning_case, client, user_factory):
+    manager, approver, cycle, _, need, _, _ = planning_case
+    # As in an annual review under way: the base back in diagnosis, its collection a draft.
+    m.PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="DRAFT")
+    m.PlanningFoundationRevision.objects.filter(need_campaign=need.campaign_id).update(
+        state="DIAGNOSIS_DRAFT"
+    )
+    # Another cycle covering the unit collects; the demand's author contributes to it.
+    other_owner, author = (
+        user_factory(role=Role.GOVERNANCE_MANAGER),
+        user_factory(role=Role.GOVERNANCE_MANAGER),
+    )
+    other = _collecting_cycle(other_owner, approver)
+    planning_cases.add_team_member(other, author, role="COLLABORATOR")
     item = demand(author, need.unit, title="Shared storage")
     m.PlanningDemand.objects.filter(pk=item.pk).update(triage="PLANNING")
     item.refresh_from_db()
@@ -244,6 +254,37 @@ def test_own_draft_collection_comes_before_another_cycles_open_one(planning_case
     step = value.demand_next_action(item, [], actor=manager)
     assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}:")
     assert "?tab=needs" in step["pending"][0].url
+
+
+def test_before_the_annual_review_another_cycles_open_collection_is_the_alternative(
+    planning_case, client, user_factory
+):
+    manager, approver, cycle, _, need, _, _ = planning_case
+    # The reader's cycle is in force with its collection closed; another cycle covering the unit collects.
+    other_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    other = _collecting_cycle(other_owner, approver)
+    item = demand(user_factory(role=Role.GOVERNANCE_MANAGER, unit=need.unit), need.unit, title="Field app")
+
+    # The in-force cycle's coordinator hears of it too: their annual review would collect it (R8-PLAN-01).
+    assert {cycle, other} <= set(value.demand_handlers(item)[0])
+    assert Notification.objects.filter(
+        recipient=manager, dedup_key=f"planning-demand-registered:{item.pk}:{manager.pk}"
+    ).exists()
+    m.PlanningDemand.objects.filter(pk=item.pk).update(triage="PLANNING")
+    item.refresh_from_db()
+    # The reader's annual review first, the other cycle as the alternative; no form that cannot succeed.
+    client.force_login(manager)
+    html = client.get(reverse("management:planning-value-command", args=[item.pk, "adopt"])).content.decode()
+    annual = reverse("management:planning-clone-annual", args=[cycle.pk])
+    assert (
+        f"No collection is open in your cycle {cycle.code}: start its annual review to open a new collection."
+        in html
+    )
+    assert f"Ask: Coordination of cycle {other.code}: {person_label(other_owner)}." in html
+    assert f'href="{annual}' in html and 'name="campaign"' not in html
+    step = value.demand_next_action(item, [], actor=manager)
+    assert step["pending"][0].url == annual
+    assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}:")
 
 
 def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):

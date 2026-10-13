@@ -268,18 +268,44 @@ def demand_handlers(demand, action="update"):
     """Who acts on the demand next: the managers of the active cycles covering its unit, or with no
     such cycle the unit's planning managers (as ``planning_contacts``). Returns ``(cycles, users)``.
 
-    Of the covering cycles, those collecting needs now are where the demand goes (R5-PLAN-05)."""
+    Of the covering cycles, those collecting needs now are where the demand goes (R5-PLAN-05), and
+    those whose annual review would open a collection (``reviewable``) may take it too (R8-PLAN-01)."""
     from work.permissions import eligible_users
 
-    covering = planning_access.covering_cycles({demand.unit_id})
-    collecting = covering.filter(
-        pk__in=m.PlanningNeedCampaign.objects.filter(state="OPEN").values("foundation__cycle")
+    covering = list(planning_access.covering_cycles({demand.unit_id}))
+    collecting = collecting_cycles(covering)
+    cycles = (
+        collecting + [cycle for cycle in covering if cycle not in collecting and reviewable(cycle)]
+        if collecting
+        else covering
     )
-    cycles = list(collecting) or list(covering)
     if cycles:
         return cycles, cycle_coordination(cycles, action)
     return [], list(
         eligible_users({demand.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action=action)
+    )
+
+
+def collecting_cycles(cycles) -> list:
+    """Of ``cycles``, those with a needs collection open."""
+    cycles = list(cycles)
+    open_ids = set(
+        m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="OPEN").values_list(
+            "foundation__cycle", flat=True
+        )
+    )
+    return [cycle for cycle in cycles if cycle.pk in open_ids]
+
+
+def reviewable(cycle) -> bool:
+    """Whether the cycle's annual review would open a new collection: its base is approved and no
+    review is under way."""
+    from governance.services.planning import annual_review_in_progress
+
+    return bool(
+        cycle.current_foundation_id
+        and cycle.current_foundation.state == m.PlanningFoundationState.READY
+        and not annual_review_in_progress(cycle)
     )
 
 
@@ -619,7 +645,6 @@ def collection_guidance(actor, demand):
     ``(message, links, responsible)``; ``(None, [], None)`` when one of theirs is open.
     ``responsible`` names who acts when it is not ``demand_coordination(demand)``. The adopt page
     and the demand's next action say the same (R6-PLAN-03)."""
-    from governance.services.planning import annual_review_in_progress
     from governance.services.planning_workspace import cycle_url
 
     cycles = adoption_cycles(actor, demand)
@@ -627,51 +652,51 @@ def collection_guidance(actor, demand):
     if campaigns.filter(state="OPEN").exists():
         return None, [], None
     covering = planning_access.covering_cycles({demand.unit_id})
-    open_elsewhere = m.PlanningNeedCampaign.objects.filter(
-        foundation__cycle__in=covering, state="OPEN"
-    ).exists()
+    # Open, but in cycles the reader does not manage: their coordination is the alternative.
+    collecting = collecting_cycles(covering)
+    alternative = (
+        " "
+        + _("Alternatively, the coordination of the open collection can propose it. Ask: %(names)s.")
+        % {"names": demand_coordination(demand, cycles=collecting)}
+        if collecting
+        else ""
+    )
     if draft := campaigns.filter(state="DRAFT").select_related("foundation__cycle").first():
         # The reader coordinates that cycle: opening its collection comes first (R7-PLAN-02).
         cycle = draft.foundation.cycle
-        message = _("The collection of your cycle %(cycle)s is a draft: open the collection.") % {
-            "cycle": cycle.code
-        }
-        if open_elsewhere:
-            message += " " + _(
-                "Alternatively, the coordination of the open collection can propose it. Ask: %(names)s."
-            ) % {"names": demand_coordination(demand)}
         return (
-            message,
+            _("The collection of your cycle %(cycle)s is a draft: open the collection.")
+            % {"cycle": cycle.code}
+            + alternative,
             [{"url": cycle_url(cycle, "needs", foundation=draft.foundation), "label": _("Open collection")}],
             demand_coordination(demand, cycles=[cycle]),
         )
-    if open_elsewhere:
-        # Open, but in cycles the user does not manage: name who does.
-        return (
-            _("Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s.")
-            % {"names": demand_coordination(demand)},
-            [],
-            None,
+    # Mid-term, a new collection opens with the annual review of a cycle the reader coordinates, even
+    # while another cycle collects (R6-PLAN-03, R8-PLAN-01).
+    if candidates := [cycle for cycle in cycles if reviewable(cycle)]:
+        cycle = max(candidates, key=lambda item: item.created_at)
+        message = (
+            _(
+                "No collection is open in your cycle %(cycle)s: start its annual review to open a new collection."
+            )
+            if collecting
+            else _("No collection is open: start the annual review of %(cycle)s to open a new collection.")
         )
-    # Mid-term, a new collection opens with the annual review of a cycle the reader coordinates.
-    reviewable = [
-        cycle
-        for cycle in cycles
-        if cycle.current_foundation_id
-        and cycle.current_foundation.state == m.PlanningFoundationState.READY
-        and not annual_review_in_progress(cycle)
-    ]
-    if reviewable:
-        cycle = max(reviewable, key=lambda item: item.created_at)
         return (
-            _("No collection is open: start the annual review of %(cycle)s to open a new collection.")
-            % {"cycle": cycle.code},
+            message % {"cycle": cycle.code} + alternative,
             [
                 {
                     "url": reverse("management:planning-clone-annual", args=[cycle.pk]),
                     "label": _("Annual review"),
                 }
             ],
+            demand_coordination(demand, cycles=[cycle]),
+        )
+    if collecting:
+        return (
+            _("Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s.")
+            % {"names": demand_coordination(demand, cycles=collecting)},
+            [],
             None,
         )
     return (

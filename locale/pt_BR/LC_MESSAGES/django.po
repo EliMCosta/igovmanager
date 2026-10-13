@@ -57532,3 +57532,7 @@ msgstr "Aceitar etapa: {value0} · {value1}"
 
 msgid "The delivery version does not integrate the stage."
 msgstr "A versão da entrega não integra a etapa."
+
+#, python-format
+msgid "No collection is open in your cycle %(cycle)s: start its annual review to open a new collection."
+msgstr "Nenhuma coleta aberta no seu ciclo %(cycle)s: inicie a revisão anual dele para abrir uma nova coleta."

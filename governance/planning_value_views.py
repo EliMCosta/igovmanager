@@ -652,6 +652,7 @@ def command(request, pk, operation):
     fields = {}
     description = ""
     heading_links = []
+    guidance_only = False
     titles = {
         "triage": _("Triage and route the demand"),
         "adopt": _("Propose to a needs collection"),
@@ -689,6 +690,8 @@ def command(request, pk, operation):
         cycles = services.adoption_cycles(request.user, demand)
         campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="OPEN")
         description, heading_links, _responsible = services.collection_guidance(request.user, demand)
+        # No collection the reader may propose to: only the way forward, no form that cannot succeed.
+        guidance_only = not campaigns.exists()
         # Suggest the unit's next free code; codes are unique per campaign and unit.
         taken = set(
             m.PlanningNeed.objects.filter(campaign__in=campaigns, unit=demand.unit).values_list(
@@ -748,6 +751,7 @@ def command(request, pk, operation):
             "cancel_url": url("needs", demand.pk),
             "description": description,
             "heading_links": heading_links,
+            "guidance_only": guidance_only,
         },
     )
 
