@@ -1058,17 +1058,19 @@ def continuity_improvement(exercise, actor):
         and exercise.met_rpo is not False
     ):
         return None
-    from core.localization import format_date
+    from core.localization import format_date, format_time
 
     item, _created = open_improvement(
         source_key=f"continuity:{exercise.pk}",
         actor=actor,
         defaults={
-            # Named after its plan and exercise: an owner tells it from the ones of other exercises.
-            "title": _("Investigate continuity deviation — %(plan)s, exercise %(date)s")
+            # Named after its plan and exercise, with the time its result was recorded: an owner tells it
+            # from the ones of other exercises, of the same day too (R5-XCUT-02).
+            "title": _("Investigate continuity deviation — %(plan)s, exercise %(date)s · %(time)s")
             % {
                 "plan": exercise.plan.code,
                 "date": format_date(exercise.occurred_on or exercise.scheduled_for),
+                "time": format_time(exercise.updated_at),
             },
             "unit": exercise.plan.unit,
             "owner": exercise.led_by,

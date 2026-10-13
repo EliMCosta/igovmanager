@@ -57674,3 +57674,7 @@ msgstr "Abierta"
 
 msgid "Stage saved."
 msgstr "Etapa guardada."
+
+#, python-format
+msgid "Investigate continuity deviation — %(plan)s, exercise %(date)s · %(time)s"
+msgstr "Investigar desviación de continuidad — %(plan)s, ejercicio del %(date)s · %(time)s"

@@ -753,7 +753,8 @@ def test_partial_result_names_its_improvement_and_the_review_request_settles(cli
     request answered by the approval, and the plan's reviewer comes preselected."""
     from html import unescape
 
-    from core.localization import format_date
+    from core.forms import person_label
+    from core.localization import format_date, format_time
     from core.models import NotificationSeverity
     from governance.service_management_models import ServiceImprovement
     from governance.services.audit_presentation import action_label
@@ -801,7 +802,11 @@ def test_partial_result_names_its_improvement_and_the_review_request_settles(cli
         follow=True,
     )
     improvement = ServiceImprovement.objects.get(continuity_exercise=exercise)
-    assert improvement.title == f"Investigate continuity deviation — PC-NAMED, exercise {format_date(today)}"
+    exercise.refresh_from_db()
+    recorded = format_time(exercise.updated_at)
+    assert improvement.title == (
+        f"Investigate continuity deviation — PC-NAMED, exercise {format_date(today)} · {recorded}"
+    )
     url = reverse("management:service-management-detail", args=["improvements", improvement.pk])
     page = unescape(response.content.decode())
     assert f'Improvement <a href="{url}">{improvement.title}</a> opened for' in page
@@ -815,7 +820,8 @@ def test_partial_result_names_its_improvement_and_the_review_request_settles(cli
     )
     assert form.context["form_warning"] == f"This exercise already has improvement {improvement.title}."
     assert form.context["form_warning_link"]["url"] == url
-    assert "· Partial" in unescape(form.content.decode())  # the picker says the result
+    # The picker says the result, and the lead and time tell same-day exercises apart (R5-XCUT-02).
+    assert f"· Partial · {person_label(owner)} · {recorded}" in unescape(form.content.decode())
 
     notice = Notification.objects.get(recipient=owner, dedup_key__startswith="continuity-review-required:")
     assert notice.severity == NotificationSeverity.ACTION and notice.read_at is None

@@ -241,11 +241,21 @@ def edit(request, kind, pk=None):
                 field.queryset = people(field.queryset, [getattr(user, "pk", user) for user in current])
                 field.label_from_instance = picker_label
             elif field.queryset.model._meta.label_lower == "governance.continuityexercise":
-                # Two exercises of a plan can fall on the same day: the type tells them apart, and the
-                # result says which one deviated (R4-XCUT-03).
-                field.queryset = field.queryset.select_related("plan", "exercise_type")
-                field.label_from_instance = lambda exercise: (
-                    f"{exercise} · {exercise.exercise_type.display_label} · {exercise.get_outcome_display()}"
+                # Two exercises of a plan can fall on the same day: the type, the lead and the time the
+                # result was recorded tell them apart, and the result says which one deviated
+                # (R4-XCUT-03, R5-XCUT-02). A completed exercise is not edited, so its update is the result.
+                from core.forms import person_label
+                from core.localization import format_time
+
+                field.queryset = field.queryset.select_related("plan", "exercise_type", "led_by")
+                field.label_from_instance = lambda exercise: " · ".join(
+                    [
+                        str(exercise),
+                        exercise.exercise_type.display_label,
+                        exercise.get_outcome_display(),
+                        person_label(exercise.led_by),
+                    ]
+                    + ([format_time(exercise.updated_at)] if exercise.outcome != "PLANNED" else [])
                 )
     # The unit owns the record, so offer only units where the action is allowed.
     _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
