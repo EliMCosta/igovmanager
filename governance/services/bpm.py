@@ -500,6 +500,15 @@ def start(
     record_transition(cycle, actor, "BPM_STARTED")
     _sync_owner_task(cycle)
     create_revision(actor, cycle, "TO_BE" if cycle.baseline else "AS_IS")
+    if previous and previous.state not in TERMINAL:
+        # The follow-up replaces the stale cycle, so the process keeps one open cycle.
+        transition(
+            actor,
+            previous,
+            "cancel",
+            evidence=_("Replaced by a follow-up cycle against the current baseline."),
+            version=None,
+        )
     return cycle
 
 

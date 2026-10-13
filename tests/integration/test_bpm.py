@@ -335,6 +335,10 @@ def test_followup_uses_current_baseline_once(actors, process):
     followup = bpm.start(actors[0], process, **kwargs)
     assert bpm.start(actors[0], process, **kwargs).pk == followup.pk
     assert followup.baseline_id == cycle.baseline_id
+    # The follow-up replaces the open cycle instead of leaving two open.
+    cycle.refresh_from_db()
+    assert cycle.state == "CANCELLED"
+    assert list(bpm.ProcessCycle.objects.filter(process=process).exclude(state__in=bpm.TERMINAL)) == [followup]
 
 
 def test_workspace_forms_and_editor_json(actors, process, client):

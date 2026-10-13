@@ -239,10 +239,10 @@
     "work/ppm_services.py#publish_report": "5480f068fc0d5a930e67be1146720801c706bcb52a9740389d0acd4ea407112e"
   },
   "process-improvement": {
-    "governance/services/bpm.py": "f60b0325791830218a80989a1ff0df55d8484186587294c1add4b29c797229cf",
+    "governance/services/bpm.py": "27c72dcf275912e61fbfbcd82424d2ccc2e329539b433feb540bdc924f1a0004",
     "governance/services/bpm.py#model_decision": "c80f51d9adbd8e08b0ec3eaa80bb57bf41bacacbf797ee0302441663eb5c7562",
     "governance/services/bpm.py#readiness": "daf9f61c9d665c298211d6d4841d2df36bcb416aa118b2fed192052c8a811ead",
-    "governance/services/bpm.py#start": "e1d35bb9a92e0d9bacaf8a4c083f09e0d892c2efddf9b5bd3c254f61a36a398c",
+    "governance/services/bpm.py#start": "89bc912a107574af54c21a6171946cbf0e80ef0edbd3e1edfc5396b047d0479b",
     "governance/services/bpm.py#transition": "802c1d5e64975e0a6208cad4005804f5393dbf4d4a69027c07d2f5642eb9b80d"
   },
   "procurement-flow": {

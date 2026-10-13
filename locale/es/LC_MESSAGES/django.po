@@ -58023,3 +58023,6 @@ msgstr "Complete la revisión %(n)s de %(plan)s y preséntela a deliberación"
 #, python-format
 msgid "Deliberate revision %(n)s of %(plan)s"
 msgstr "Delibere la revisión %(n)s de %(plan)s"
+
+msgid "Replaced by a follow-up cycle against the current baseline."
+msgstr "Sustituido por un ciclo de seguimiento respecto a la línea base actual."
