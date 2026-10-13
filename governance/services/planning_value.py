@@ -418,13 +418,17 @@ def plan_solution_choices(revision, *, public=False, restricted=True):
 def proposed_need(demand):
     """The demand's newest need still in a cycle's hands — in its collection, or accepted (or merged)
     and awaiting or covered by a plan — or None once the demand may be proposed again: its newest
-    need rejected, or the demand reopened after an approved plan covered it (R17-PLAN-01)."""
+    need rejected, an unsent draft when its collection closed, or the demand reopened after an
+    approved plan covered it (R17-PLAN-01)."""
     need = (
         demand.plan_entries.select_related("campaign__foundation__cycle", "merged_into")
         .order_by("-created_at")
         .first()
     )
     if need is None or need.state == "REJECTED":
+        return None
+    if need.state == "DRAFT" and need.campaign.state != "OPEN":
+        # Unsent drafts stay outside the inventory when the collection closes (R17-PLAN-01).
         return None
     if need.state in {"ACCEPTED", "MERGED"} and demand.state == "OPEN":
         target = need.merged_into if need.state == "MERGED" and need.merged_into_id else need
@@ -439,6 +443,19 @@ def proposed_need(demand):
         if covered:
             return None
     return need
+
+
+def proposed_need_message(actor, need):
+    """Why the demand cannot be proposed again, naming its need only to who may see it (R17-PLAN-01)."""
+    rows = related(actor, m.PlanningNeed).filter(pk=need.pk)
+    if not actor.is_superuser:
+        rows = rows.filter(~Q(visibility="RESTRICTED") | Q(requester=actor))
+    if rows.exists():
+        return _("This demand is already proposed as need %(code)s of cycle %(cycle)s.") % {
+            "code": need.code,
+            "cycle": need.campaign.foundation.cycle.code,
+        }
+    return _("This demand is already proposed to a needs collection.")
 
 
 @transaction.atomic
@@ -466,10 +483,7 @@ def adopt_demand(actor, demand, campaign, code):
         return existing
     need = proposed_need(demand)
     if need is not None and need.campaign_id != campaign.pk:
-        raise ValidationError(
-            _("This demand is already proposed as need %(code)s of cycle %(cycle)s.")
-            % {"code": need.code, "cycle": need.campaign.foundation.cycle.code}
-        )
+        raise ValidationError(proposed_need_message(actor, need))
     if not code.strip():
         raise ValidationError(_("Enter a need code for this campaign."))
     need = m.PlanningNeed.objects.create(

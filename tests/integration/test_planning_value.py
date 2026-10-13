@@ -172,6 +172,60 @@ def test_a_live_need_blocks_proposing_the_demand_to_another_campaign(planning_ca
     assert value.adopt_demand(actor, item, foundation.need_campaign, "IGNORED").pk == adopted.pk
 
 
+def test_an_unsent_draft_left_by_a_closed_collection_unblocks_the_demand(client, planning_case):
+    actor, _, cycle, foundation, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    adopted = value.adopt_demand(actor, item, foundation.need_campaign, "ADOPTED-NEED")
+    # The collection closed with the draft unsent: it stays outside the inventory (R17-PLAN-01).
+    assert adopted.state == "DRAFT"
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="CLOSED")
+    client.force_login(actor)
+    detail = reverse("management:planning-value-detail", args=["needs", item.pk])
+    adopt = reverse("management:planning-value-command", args=[item.pk, "adopt"])
+    assert adopt in client.get(detail).content.decode()
+    today = timezone.localdate()
+    second = m.PlanningFoundationRevision.objects.create(
+        cycle=cycle,
+        revision=2,
+        state="DIAGNOSIS_DRAFT",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today + timedelta(days=120),
+        created_by=actor,
+    )
+    campaign = m.PlanningNeedCampaign.objects.create(
+        foundation=second,
+        title="Second collection",
+        instructions="Describe the problem and the expected result.",
+        starts_on=today,
+        ends_on=today + timedelta(days=30),
+        state="OPEN",
+        created_by=actor,
+    )
+    need = value.adopt_demand(actor, item, campaign, "SECOND-NEED")
+    assert need.code == "SECOND-NEED" and need.campaign_id == campaign.pk
+
+
+def test_the_refusal_names_only_needs_the_actor_may_see(planning_case, user_factory):
+    from core.models import Role
+
+    manager, _, cycle, foundation, original, _, _ = planning_case
+    item = demand(manager, original.unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    adopted = value.adopt_demand(manager, item, foundation.need_campaign, "ADOPTED-NEED")
+    m.PlanningNeed.objects.filter(pk=adopted.pk).update(visibility="RESTRICTED")
+    reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=original.unit)
+    assert value.proposed_need_message(reader, adopted) == (
+        "This demand is already proposed to a needs collection."
+    )
+    assert value.proposed_need_message(manager, adopted) == (
+        f"This demand is already proposed as need {adopted.code} of cycle {cycle.code}."
+    )
+
+
 def test_solution_and_intake_reject_cross_scope(planning_case, other_unit, user_factory):
     actor, _, cycle, foundation, original, _, _ = planning_case
     first = demand(actor, original.unit)

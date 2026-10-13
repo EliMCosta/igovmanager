@@ -4667,7 +4667,8 @@
         "Need transitions and option selection preserve scope and source lineage. Result reviews use approved measurement evidence.",
         "Selecting an option is distinct from plan approval and execution authorization.",
         "Open untriaged demands become a task for the unit's planning managers. The requester is notified of the triage, the proposal to a collection and the plan approval.",
-        "Proposing a demand to a needs collection records its triage as plan investment."
+        "Proposing a demand to a needs collection records its triage as plan investment.",
+        "A demand is in one collection at a time: while its newest need is in a collection or accepted for a plan, it cannot be proposed again; it can once that need is rejected or was left unsent when its collection closed, or once the demand is reopened after an approved plan met it."
       ],
       "measures": [
         {

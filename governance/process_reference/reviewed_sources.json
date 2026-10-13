@@ -134,7 +134,7 @@
     "governance/services/planning_assurance.py#triage": "b872c4b057b4d289c1b82365d05ab82c60cc43ea35209d006ecd47f526655c72",
     "governance/services/planning_solutions.py": "eb44c56a723a226ae8c2729be0d7760648145b36c3bdb51fdd6b69933daab708",
     "governance/services/planning_solutions.py#select_option": "26981e47f1c4c3f8d115e1469ccb9da2df10f923c1172970f8cdb763aceb1a75",
-    "governance/services/planning_value.py#adopt_demand": "ec46ab15c0df8c864e47bd51575d6aea5886a57c8e1be034c605237e240c17dc",
+    "governance/services/planning_value.py#adopt_demand": "7b4ec76a503277035ada36f383e37cc861ce33ea84ad9f89b9eee085938a3a16",
     "governance/services/planning_value.py#review_result": "bee8ed4390abfe1da1643c5fe9ec6c78bf50d4c29e1594557030ae5578f266e6"
   },
   "execution-authorization": {

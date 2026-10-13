@@ -55331,6 +55331,10 @@ msgctxt "process reference"
 msgid "Proposing a demand to a needs collection records its triage as plan investment."
 msgstr "Proponer una demanda a una recolección de necesidades registra su clasificación como planificar inversión."
 
+msgctxt "process reference"
+msgid "A demand is in one collection at a time: while its newest need is in a collection or accepted for a plan, it cannot be proposed again; it can once that need is rejected or was left unsent when its collection closed, or once the demand is reopened after an approved plan met it."
+msgstr "Una demanda está en una recolección a la vez: mientras su necesidad más reciente esté en una recolección o aceptada para un plan, no puede proponerse de nuevo; puede cuando esa necesidad sea rechazada o haya quedado sin enviar al cerrar la recolección, o cuando la demanda se reabra después de que un plan aprobado la haya atendido."
+
 #, python-brace-format
 msgid "{value0} active plan"
 msgid_plural "{value0} active plans"
