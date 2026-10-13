@@ -162,6 +162,24 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
                 int(value) for value in old_snapshot.get("automatic_follower_ids", []) if str(value).isdigit()
             }
             followers = current_followers if full else (old_followers - affected_ids) | current_followers
+            if (
+                primary["group"] == "follow"
+                and existing
+                and existing.assignee_id not in affected_ids | {None}
+            ):
+                # Only followers were synced: the task stays as its holder's sync left it. Rebuilt from a
+                # follower's row it turned into a follow-up and back on every sync, each time reopened
+                # and logged as a handover (R4-PLAN-06).
+                snapshot = {
+                    **old_snapshot,
+                    "participant_ids": sorted(participants),
+                    "automatic_follower_ids": sorted(followers),
+                }
+                if snapshot != old_snapshot:
+                    existing.source_snapshot = snapshot
+                    existing.save(update_fields=["source_snapshot", "updated_at"])
+                _sync_automatic_followers(existing, followers, old_followers)
+                continue
             model_label = primary["_source_model"]
             assignment_field = primary["_assignment_field"]
             object_id = primary["_source_object_id"]

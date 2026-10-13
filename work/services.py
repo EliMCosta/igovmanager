@@ -133,6 +133,7 @@ def _notify(
     link: str,
     severity: str = NotificationSeverity.INFO,
     actor=None,
+    about=None,
 ) -> Notification | None:
     from core.review import notify as _review_support_notify
 
@@ -144,6 +145,7 @@ def _notify(
         link=link,
         severity=severity,
         actor=actor,
+        about=about,
     )
 
 
@@ -837,7 +839,9 @@ def create_task(
     estimated_hours=None,
     percent_complete=0,
     custom_values=None,
+    about=None,
 ) -> Task:
+    """``about``: the record the assignee is asked to act on; their notice is then a request (core.review.notify)."""
     lock_graph()
     if project:
         project = Project.objects.select_for_update().get(pk=project.pk)
@@ -941,6 +945,7 @@ def create_task(
             title=gettext_lazy("New assigned task"),
             message=_task_message(task),
             link=_task_link(task),
+            about=about,
         )
     return task
 

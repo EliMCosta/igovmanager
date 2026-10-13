@@ -971,6 +971,8 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
                 unit=review.action.execution_unit,
                 description=description,
                 due_date=due_date,
+                # A request to the owner, as the no-task notice below; finishing the task settles it (R4-PLAN-06).
+                about=item,
             )
             item.save()
             _link_improvement_task(actor, review.action, item.task)

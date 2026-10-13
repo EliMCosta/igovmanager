@@ -142,7 +142,8 @@ def test_deliberation_task_names_the_gate_and_final_stage_notifies_the_recorder(
     planning.submit_plan_revision(revision, manager, approver)
     tasks = collect_open_responsibilities(approver, include_internal=True)["tasks"]
     task = next(item for item in tasks if item["_key"].endswith(f"planning-revision:{revision.pk}"))
-    assert str(task["title"]) == f"{revision.plan.code} · Committee appraisal"
+    # The decider's task says what to do (R4-PLAN-06).
+    assert str(task["title"]) == f"Appraise the plan draft: {revision.plan.code}"
     revision.refresh_from_db()
     submitted_on = timezone.localdate(revision.submitted_at)
     # The deliberation is due the cycle's days after submission, re-read on each reconciliation.
@@ -970,3 +971,27 @@ def test_a_deliberation_form_marks_its_pdf_or_url_evidence_once(planning_case, c
         "Required: the minutes' PDF or URL (one of the two)."
     )
     assert page.content.decode().count("Required: the minutes&#x27; PDF or URL (one of the two).") == 1
+
+
+@pytest.mark.locale("en")
+def test_a_follower_sync_leaves_the_decider_task_and_its_history_alone(planning_case):
+    from work.models import Task, TaskKind
+    from work.reconciliation import reconcile_responsibilities
+
+    manager, approver, *_ = planning_case
+    revision, _ = prepared(planning_case)
+    reconcile_responsibilities({manager.pk})
+    planning.submit_plan_revision(revision, manager, approver)
+
+    # Each request syncs its own users: the coordinator only follows what the recorder decides.
+    for users in ({approver.pk}, {manager.pk}, {approver.pk}, {manager.pk}):
+        reconcile_responsibilities(users)
+    task = Task.objects.get(source_snapshot__responsibility_key__endswith=f"planning-revision:{revision.pk}")
+    assert (task.assignee, task.kind, str(task.title)) == (
+        approver,
+        TaskKind.REVIEW,
+        f"Appraise the plan draft: {revision.plan.code}",
+    )
+    # One handover, logged once (R4-PLAN-06): not flipped to a follow-up and back on every sync.
+    assert task.activities.filter(event_type="SOURCE_REASSIGNED").count() == 1
+    assert {manager.pk, approver.pk} <= set(task.source_snapshot["participant_ids"])

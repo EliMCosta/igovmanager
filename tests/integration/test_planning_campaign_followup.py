@@ -86,6 +86,18 @@ def test_coordinator_submits_a_need_on_behalf_of_its_requester(planning_case, us
     submit_need(draft, coordinator)
     draft.refresh_from_db()
     assert draft.state == "SUBMITTED" and draft.requester_id == requester.pk
+    # Its submitter is not told of it, and the titles name the cycle: needs are coded alike per cycle
+    # (R4-PLAN-06).
+    from django.utils import translation
+
+    assert not Notification.objects.filter(
+        recipient=coordinator, dedup_key__startswith=f"planning-need-submitted:{draft.pk}:"
+    ).exists()
+    told = Notification.objects.get(
+        recipient=requester, dedup_key__startswith=f"planning-need-submitted-for:{draft.pk}:"
+    )
+    with translation.override("en"):
+        assert told.display_title == f"Your need was submitted: BEHALF-1 · {cycle.code}"
 
 
 def test_extending_manager_is_not_notified_of_their_own_action(planning_case):

@@ -57262,3 +57262,45 @@ msgstr "{person} pede para antecipar o início planejado ({start}): abra uma rev
 #, python-format
 msgid "Earlier start of %(action)s requested on %(date)s from %(person)s: the next approved revision of the plan answers it."
 msgstr "Antecipação do início de %(action)s pedida em %(date)s a %(person)s: a próxima revisão aprovada do plano responde ao pedido."
+
+#, python-brace-format
+msgid "Review guiding document: {value0} · revision {value1}"
+msgstr "Revisar o documento direcionador: {value0} · revisão {value1}"
+
+#, python-brace-format
+msgid "Deliberate on the work plan: {value0}"
+msgstr "Deliberar sobre o plano de trabalho: {value0}"
+
+#, python-brace-format
+msgid "Deliberate on the inventory of needs: {value0}"
+msgstr "Deliberar sobre o inventário de necessidades: {value0}"
+
+#, python-brace-format
+msgid "Appraise the plan draft: {value0}"
+msgstr "Apreciar a minuta do plano: {value0}"
+
+#, python-brace-format
+msgid "Deliberate on the final draft: {value0}"
+msgstr "Deliberar sobre a minuta final: {value0}"
+
+#, python-brace-format
+msgid "Deliberate on the monitoring report: {value0}"
+msgstr "Deliberar sobre o relatório de acompanhamento: {value0}"
+
+#, python-format
+msgid "Needs collection opened. %(count)s contributor was notified."
+msgid_plural "Needs collection opened. %(count)s contributors were notified."
+msgstr[0] "Coleta de necessidades aberta. %(count)s colaborador foi avisado."
+msgstr[1] "Coleta de necessidades aberta. %(count)s colaboradores foram avisados."
+
+#, python-format
+msgid "Needs collection closed. %(count)s contributor was notified."
+msgid_plural "Needs collection closed. %(count)s contributors were notified."
+msgstr[0] "Coleta de necessidades encerrada. %(count)s colaborador foi avisado."
+msgstr[1] "Coleta de necessidades encerrada. %(count)s colaboradores foram avisados."
+
+msgid "Needs collection opened. No one else in the planning team can submit needs, so no one was notified."
+msgstr "Coleta de necessidades aberta. Ninguém mais na equipe de planejamento pode enviar necessidades, então ninguém foi avisado."
+
+msgid "Needs collection closed. No contributor was notified."
+msgstr "Coleta de necessidades encerrada. Nenhum colaborador foi avisado."

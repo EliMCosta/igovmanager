@@ -258,6 +258,10 @@ def hand_done_improvement_to_verification(sender, instance: Task, raw=False, **k
         .first()
     )
     if improvement is not None:
+        from core.review import request_subject, settle_requests
+
+        # The owner's request to correct or improve is answered by the finished task (R4-PLAN-06).
+        settle_requests(request_subject(improvement), recipient_id=improvement.owner_id)
         synchronize_source_responsibilities(PlanningImprovement, improvement)
 
 

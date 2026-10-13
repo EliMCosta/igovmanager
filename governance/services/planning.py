@@ -2482,10 +2482,14 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     need.save(update_fields=["state", "submitted_at", "decision_reason", "updated_at"])
     # Resubmitting answers a return.
     settle_requests(request_subject(need))
+    # The coordinator submitting a need is not told of it; the cycle tells apart needs coded alike (R4-PLAN-06).
     notify(
         need.campaign.foundation.cycle.owner,
         key=f"planning-need-submitted:{need.pk}:{submission_time.isoformat()}",
-        title=format_lazy(gettext_lazy("Need submitted: {value0}"), value0=f"{need.code}"),
+        title=format_lazy(
+            gettext_lazy("Need submitted: {value0}"),
+            value0=f"{need.code} · {need.campaign.foundation.cycle.code}",
+        ),
         message=format_lazy(
             gettext_lazy("{value0} submitted a need for {value1}."),
             value0=actor.get_full_name() or actor.get_username(),
@@ -2495,6 +2499,7 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
             need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
         ),
         about=need,
+        actor=actor,
     )
     record_transition(
         need,
@@ -2506,7 +2511,10 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
         notify(
             need.requester,
             key=f"planning-need-submitted-for:{need.pk}:{submission_time.isoformat()}",
-            title=format_lazy(gettext_lazy("Your need was submitted: {value0}"), value0=f"{need.code}"),
+            title=format_lazy(
+                gettext_lazy("Your need was submitted: {value0}"),
+                value0=f"{need.code} · {need.campaign.foundation.cycle.code}",
+            ),
             message=format_lazy(gettext_lazy("Submitted on your behalf by {value0}."), value0=f"{actor}"),
             link=_planning_cycle_link(
                 need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
@@ -2614,7 +2622,7 @@ def triage_need(
         title=format_lazy(
             gettext_lazy("Need {value0}: {value1}"),
             value0=localized_choice_label(need, "state", lower=True),
-            value1=f"{need.code}",
+            value1=f"{need.code} · {need.campaign.foundation.cycle.code}",
         ),
         message=reason or gettext_lazy("The need was accepted in the inventory."),
         link=_planning_cycle_link(
@@ -2627,6 +2635,7 @@ def triage_need(
         ),
         # A return asks the requester to adjust and resubmit (submit_need settles it).
         about=need if outcome == PlanningNeedState.RETURNED else None,
+        actor=actor,
     )
     record_transition(need, actor, f"PLANNING_NEED_{outcome}", metadata={"reason": reason})
     return need

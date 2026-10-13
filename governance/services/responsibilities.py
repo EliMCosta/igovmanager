@@ -819,8 +819,11 @@ def _workflow_task_candidates(
             assignment_field="reviewer" if group == "review" else "",
             identity=f"guiding-document:{item.pk}",
             domain="documentos-direcionadores",
+            # The reviewer's task says what to do (R4-PLAN-06).
             title=format_lazy(
-                gettext_lazy("{value0} · revision {value1}"),
+                gettext_lazy("Review guiding document: {value0} · revision {value1}")
+                if group == "review"
+                else gettext_lazy("{value0} · revision {value1}"),
                 value0=f"{item.document.code}",
                 value1=f"{item.revision}",
             ),
@@ -1072,14 +1075,18 @@ def _workflow_task_candidates(
             assignment_field=COORDINATION_FIELDS[group],
             identity=f"planning-foundation:{item.pk}",
             domain="planejamento",
-            # The coordinator's task says what to do; a deliberation's, which one the base is heading to.
+            # The coordinator's and the recorder's tasks say what to do (R4-PLAN-06); a follower's, which
+            # deliberation the base is heading to.
             title=format_lazy(
-                gettext_lazy("Complete and submit the work plan: {value0}")
-                if preparation
-                else gettext_lazy("Complete and submit the needs inventory: {value0}"),
+                {
+                    ("execute", True): gettext_lazy("Complete and submit the work plan: {value0}"),
+                    ("execute", False): gettext_lazy("Complete and submit the needs inventory: {value0}"),
+                    ("review", True): gettext_lazy("Deliberate on the work plan: {value0}"),
+                    ("review", False): gettext_lazy("Deliberate on the inventory of needs: {value0}"),
+                }[group, preparation],
                 value0=item.cycle.code,
             )
-            if group == "execute"
+            if group != "follow"
             else format_lazy(
                 "{} · {}",
                 item.cycle.code,
@@ -1137,13 +1144,20 @@ def _workflow_task_candidates(
             identity=f"planning-revision:{item.pk}",
             domain="planejamento",
             title=format_lazy(
+                gettext_lazy("Appraise the plan draft: {value0}")
+                if item.state == ICTPlanRevisionState.APPRAISAL
+                else gettext_lazy("Deliberate on the final draft: {value0}"),
+                value0=item.plan.code,
+            )
+            if group == "review"
+            else format_lazy(
                 "{} · {}",
                 item.plan.code,
                 PlanningGate.COMMITTEE_APPRAISAL.label
                 if item.state == ICTPlanRevisionState.APPRAISAL
                 else PlanningGate.FINAL_DRAFT.label,
             )
-            if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
+            if group == "follow"
             else format_lazy(
                 gettext_lazy("Fix and resubmit the returned draft: {value0} · revision {value1}")
                 if item.state == ICTPlanRevisionState.RETURNED
@@ -1193,6 +1207,8 @@ def _workflow_task_candidates(
             domain="planejamento",
             title=format_lazy(gettext_lazy("Close and submit the monitoring report: {value0}"), value0=period)
             if group == "execute"
+            else format_lazy(gettext_lazy("Deliberate on the monitoring report: {value0}"), value0=period)
+            if group == "review"
             else period,
             unit=selected_unit,
             state=state,

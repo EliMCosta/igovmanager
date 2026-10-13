@@ -27,7 +27,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from core.issues import Issue
@@ -1907,12 +1907,39 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
                     "Needs inventory unchanged: the previous deliberation was reused."
                 ),
             }[action, carried]
-        elif action == "open-campaign":
-            open_need_campaign(foundation.need_campaign, request.user)
-            success = gettext("Needs collection opened. The contributors were notified.")
-        elif action == "close-campaign":
-            close_need_campaign(foundation.need_campaign, request.user)
-            success = gettext("Needs collection closed. The contributors were notified.")
+        elif action in {"open-campaign", "close-campaign"}:
+            from governance.services.planning import need_campaign_contributors
+
+            opening = action == "open-campaign"
+            (open_need_campaign if opening else close_need_campaign)(foundation.need_campaign, request.user)
+            # Who was told: every contributor but the one acting (notify drops a notice to oneself).
+            count = sum(
+                1
+                for user in need_campaign_contributors(foundation.need_campaign)
+                if user.pk != request.user.pk
+            )
+            success = (
+                ngettext(
+                    "Needs collection opened. %(count)s contributor was notified.",
+                    "Needs collection opened. %(count)s contributors were notified.",
+                    count,
+                )
+                if opening
+                else ngettext(
+                    "Needs collection closed. %(count)s contributor was notified.",
+                    "Needs collection closed. %(count)s contributors were notified.",
+                    count,
+                )
+            ) % {"count": count}
+            if not count:
+                success = (
+                    gettext(
+                        "Needs collection opened. No one else in the planning team can submit needs, so no one "
+                        "was notified."
+                    )
+                    if opening
+                    else gettext("Needs collection closed. No contributor was notified.")
+                )
         elif action == "extend-campaign":
             from governance.services.planning import extend_need_campaign
 

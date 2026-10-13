@@ -175,9 +175,10 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
     assert sent.submitted_at == first_submission
     from core.models import Notification
 
-    assert (
-        Notification.objects.filter(dedup_key__startswith=f"planning-need-submitted:{sent.pk}:").count() == 2
-    )
+    # The coordinator submitting the need is not told of it (R4-PLAN-06).
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"planning-need-submitted:{sent.pk}:"
+    ).exists()
     draft.refresh_from_db()
     assert draft.state == "DRAFT"
 

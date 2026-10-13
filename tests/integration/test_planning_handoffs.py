@@ -231,10 +231,62 @@ def test_close_collection_early_confirms_the_date_and_tells_contributors(client,
     response = client.post(
         reverse("management:planning-foundation-action", args=[foundation.pk, "close-campaign"]), follow=True
     )
-    assert "Needs collection closed. The contributors were notified." in response.content.decode()
+    # It says how many were told (R4-PLAN-06).
+    assert "Needs collection closed. 1 contributor was notified." in response.content.decode()
     assert Notification.objects.filter(
         recipient=contributor, dedup_key__startswith="planning-campaign-close:"
     ).exists()
+
+
+def test_opening_a_collection_no_one_else_can_contribute_to_says_no_one_was_told(client, user_factory):
+    from governance.models import (
+        PlanningFoundationRevision,
+        PlanningFoundationState,
+        PlanningNeedCampaign,
+        PlanningNeedCampaignState,
+    )
+    from tests.support.planning import _cycle
+
+    manager = user_factory(superuser=True)
+    cycle = _cycle(
+        mode="CONSOLIDATED", manager=manager, approver=user_factory(superuser=True), suffix="ALONE"
+    )
+    today = timezone.localdate()
+    foundation = PlanningFoundationRevision.objects.create(
+        cycle=cycle,
+        revision=1,
+        state=PlanningFoundationState.DIAGNOSIS_DRAFT,
+        ict_mission="Mission",
+        ict_vision="Vision",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today + timedelta(days=30),
+        created_by=manager,
+    )
+    PlanningNeedCampaign.objects.create(
+        foundation=foundation,
+        title="Lonely collection",
+        instructions="Contribute.",
+        starts_on=today,
+        ends_on=today + timedelta(days=10),
+        state=PlanningNeedCampaignState.DRAFT,
+        created_by=manager,
+    )
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+
+    response = client.post(
+        reverse("management:planning-foundation-action", args=[foundation.pk, "open-campaign"]), follow=True
+    )
+
+    # The coordinator is the only contributor: the message no longer claims anyone was told (R4-PLAN-06).
+    assert (
+        "Needs collection opened. No one else in the planning team can submit needs, so no one was notified."
+        in response.content.decode()
+    )
 
 
 def test_done_improvement_awaits_a_monitor_review_task_settled_on_verification(
@@ -282,6 +334,41 @@ def test_done_improvement_awaits_a_monitor_review_task_settled_on_verification(
     pdca.verify_improvement(actor=approver, improvement=improvement, verification="Re-run proved it")
     review_task.refresh_from_db()
     assert review_task.status in TERMINAL_TASK_STATUSES
+
+
+def test_an_improvement_task_reaches_its_owner_as_a_request_its_completion_settles(
+    planning_case, catalog_factory
+):
+    from core.models import NotificationSeverity
+    from work.services import transition_task
+
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    review = m.PlanningManagementReview.objects.create(
+        period=revision.monitoring_periods.order_by("period_start").first(),
+        action=action,
+        analysis="Insufficient effectiveness",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Fix configuration",
+        updated_by=manager,
+    )
+    improvement = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Fix configuration and test",
+        owner=approver,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+
+    # Asked to act, as a service improvement's owner is, not merely informed (R4-PLAN-06).
+    (request,) = Notification.objects.filter(recipient=approver, dedup_key__startswith="work:task:")
+    assert request.severity == NotificationSeverity.ACTION
+    assert request.about == f"governance.planningimprovement:{improvement.pk}"
+    transition_task(actor=approver, task=improvement.task, action="start")
+    transition_task(actor=approver, task=improvement.task, action="done")
+    request.refresh_from_db()
+    assert request.read_at is not None
 
 
 def test_project_link_contacts_are_cycle_managers_and_the_project_manager_is_told(
