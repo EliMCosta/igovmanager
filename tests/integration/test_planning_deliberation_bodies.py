@@ -281,3 +281,21 @@ def test_cycle_edits_and_the_plan_authority_lock_the_graph_before_the_plan(
         configure_authority(manager, revision.plan, chosen)
     revision.plan.refresh_from_db()
     assert revision.plan.approval_body == chosen
+
+
+def test_a_single_eligible_recorder_comes_selected():
+    from types import SimpleNamespace
+
+    from django.template.loader import render_to_string
+
+    def recorder(pk):
+        return SimpleNamespace(pk=pk, username=f"user{pk}", get_full_name=lambda: "")
+
+    def render(*recorders):
+        return render_to_string(
+            "management/_planning_recorder.html", {"recorders": recorders, "gate": "work"}
+        )
+
+    # As in the change submission (R7-XCUT-03); with more than one, someone is chosen on purpose.
+    assert '<option value="1" selected>' in render(recorder(1))
+    assert " selected" not in render(recorder(1), recorder(2))
