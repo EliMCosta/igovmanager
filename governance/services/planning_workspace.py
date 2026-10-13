@@ -13,6 +13,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.text import Truncator
 from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.issues import Issue
@@ -336,8 +337,19 @@ def revision_differences(revision, user):
     previous, cycle = revision.predecessor, revision.plan.cycle
     rows = []
 
+    def value(item, name):
+        # A related record by what it shows: a strategic action retargeted to its new copy is unchanged.
+        raw = getattr(item, name)
+        return str(raw) if raw is not None and item._meta.get_field(name).is_relation else raw
+
+    def shown(item, name):
+        field = item._meta.get_field(name)
+        raw = getattr(item, name)
+        return Truncator(str(display_value(field, raw))).chars(80) if raw not in (None, "") else "—"
+
     def compare(model, kind, link, fields, own=lambda item: item.pk, related=()):
-        """``link`` maps an item to the key its origin has under ``own``."""
+        """``link`` maps an item to the key its origin has under ``own``; a changed item lists what changed
+        (R11-PLAN-03)."""
         items = model.objects.select_related(*related)
         before = (
             {own(item): item for item in visible(items.filter(plan_revision=previous), user, cycle)}
@@ -348,13 +360,19 @@ def revision_differences(revision, user):
         for item in visible(items.filter(plan_revision=revision), user, cycle):
             origin = before.get(link(item))
             if origin is None:
-                rows.append((pgettext("plan difference", "Added"), kind, str(item)))
+                rows.append((pgettext("plan difference", "Added"), kind, str(item), []))
                 continue
             kept.add(link(item))
-            if any(getattr(item, name) != getattr(origin, name) for name in fields):
-                rows.append((pgettext("plan difference", "Changed"), kind, str(item)))
+            details = [
+                f"{FIELD_LABELS.get(name, str(model._meta.get_field(name).verbose_name).capitalize())}: "
+                f"{shown(origin, name)} → {shown(item, name)}"
+                for name in fields
+                if value(item, name) != value(origin, name)
+            ]
+            if details:
+                rows.append((pgettext("plan difference", "Changed"), kind, str(item), details))
         rows.extend(
-            (pgettext("plan difference", "Removed"), kind, str(item))
+            (pgettext("plan difference", "Removed"), kind, str(item), [])
             for key, item in before.items()
             if key not in kept
         )
@@ -363,7 +381,16 @@ def revision_differences(revision, user):
         m.PlanningAction,
         gettext("Action"),
         lambda item: item.predecessor_action_id,
-        ("title", "planned_start", "planned_end", "estimated_person_days", "execution_unit_id"),
+        (
+            "title",
+            "planned_start",
+            "planned_end",
+            "owner",
+            "execution_unit",
+            "strategic_action",
+            "estimated_person_days",
+        ),
+        related=("owner", "execution_unit", "strategic_action"),
     )
     compare(
         m.PlanningSolution,
@@ -1071,6 +1098,18 @@ def workspace(request, cycle):
         if tab == "plan"
         else []
     )
+    # A draft reminds of the earlier starts asked of its actions, beside them and in the next actions
+    # (R11-PLAN-03).
+    from work.planning import earlier_start_notices
+
+    start_notices = (
+        earlier_start_notices(revision, user, cycle)
+        if editable and revision.plan.kind != ICTPlanKind.STRATEGIC
+        else []
+    )
+    for group in groups:
+        for row in group["rows"] if group["kind"] == "action" else ():
+            row["notices"] = [notice for notice in start_notices if notice.action_id == row["item"].pk]
     foundation_issues = []
     if preparation_editable:
         foundation_issues = domain.preparation_issues(foundation)
@@ -1241,6 +1280,7 @@ def workspace(request, cycle):
         "tactical_notices": tactical_supersession_notices(revision, user, cycle)
         if revision and tab == "plan" and section == "approvals"
         else [],
+        "start_notices": start_notices,
         "need_notices": unsolved_need_notices(revision, user, cycle)
         if editable and revision.foundation_id and revision.plan.kind == ICTPlanKind.STRATEGIC
         else [],

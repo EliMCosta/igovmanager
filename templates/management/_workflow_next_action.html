@@ -7,7 +7,7 @@
     <h2 class="text-base" id="workflow-next-action">{% blocktranslate with person=next_action.responsible %}Waiting for {{ person }}{% endblocktranslate %}</h2>
     <p class="mb-0">{{ next_action.action }}</p>
     {% else %}
-    <h2 class="text-base" id="workflow-next-action">{{ next_action.action }}</h2>
+    <h2 class="text-base" id="workflow-next-action">{% if next_action.action_url %}{% module_link next_action.action_url %}<a href="{% scope_link %}{{ next_action.action_url }}{% endscope_link %}">{{ next_action.action }}</a>{% endmodule_link %}{% else %}{{ next_action.action }}{% endif %}</h2>
     {% if next_action.responsible %}<p class="mb-0">{% translate "Next in charge:" %} <strong>{{ next_action.responsible }}</strong>
     </p>{% endif %}
     {% endif %}

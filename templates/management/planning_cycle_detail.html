@@ -105,6 +105,7 @@
 {% endif %}
 {% endif %}
 {% include "management/_planning_need_notices.html" %}
+{% include "management/_planning_need_notices.html" with need_notices=start_notices %}
 </section>
 {% if overview_pending %}
 <section class="panel mb-4">

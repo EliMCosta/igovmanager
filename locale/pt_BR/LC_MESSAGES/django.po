@@ -57612,3 +57612,11 @@ msgstr "Sem versão em vigor até a aprovação desta minuta."
 #, python-format
 msgid "Strategic revision %(revision)s in preparation sets %(start)s to %(end)s."
 msgstr "A revisão estratégica %(revision)s em elaboração a define de %(start)s a %(end)s."
+
+#, python-format
+msgid "Differences from version %(revision)s"
+msgstr "Diferenças em relação à versão %(revision)s"
+
+#, python-format
+msgid "%(person)s asked to start %(code)s on %(date)s: move its planned start."
+msgstr "%(person)s pediu para iniciar %(code)s em %(date)s: altere o início previsto."

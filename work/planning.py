@@ -231,6 +231,62 @@ def _earlier_start_key(action, project):
     return f"planning-earlier-start:{action.pk}:{project.pk}"
 
 
+def earlier_start_notices(revision, user, cycle):
+    """In a plan draft, the earlier starts asked of its actions' versions in force that it has not moved yet,
+    each leading to the action's form (R11-PLAN-03). Notices, not submission issues; an approved revision
+    answers the request (``_announce_action_windows``) and its draft copies no longer descend from that
+    version. Opening the request marks it read, so its read state does not count."""
+    from uuid import UUID
+
+    from django.utils import timezone
+
+    from core.forms import person_label
+    from core.issues import Issue
+    from core.localization import localized_date
+    from core.models import Notification
+    from governance.services.planning_workspace import visible
+
+    drafts = {
+        f"{PlanningAction._meta.label_lower}:{action.predecessor_action_id}": action
+        for action in visible(
+            PlanningAction.objects.filter(
+                plan_revision=revision, predecessor_action__isnull=False
+            ).select_related("predecessor_action"),
+            user,
+            cycle,
+        )
+        if action.planned_start >= action.predecessor_action.planned_start
+    }
+    requests = list(
+        Notification.objects.filter(
+            about__in=drafts, dedup_key__startswith="planning-earlier-start:"
+        ).order_by("created_at")
+    )
+    # ponytail: the project's manager stands for whoever asked (its manager or creator may); store the
+    # requester on the request if the two differ in practice.
+    projects = Project.objects.select_related("manager").in_bulk(
+        [request.dedup_key.rsplit(":", 1)[1] for request in requests]
+    )
+    notices = []
+    for request in requests:
+        action = drafts[request.about]
+        project = projects.get(UUID(request.dedup_key.rsplit(":", 1)[1]))
+        if project is None:
+            continue
+        notice = Issue(
+            gettext("%(person)s asked to start %(code)s on %(date)s: move its planned start.")
+            % {
+                "person": person_label(project.manager),
+                "code": action.code,
+                "date": localized_date(timezone.localdate(request.created_at)),
+            },
+            url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+        )
+        notice.action_id = action.pk
+        notices.append(notice)
+    return notices
+
+
 def request_earlier_start(*, actor, project, action, reason=""):
     """Ask the cycle coordination to bring forward the start of an action a project waits for."""
     from django.utils import timezone

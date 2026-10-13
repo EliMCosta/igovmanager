@@ -514,7 +514,7 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
         return {"action": _("Verify the outcome"), "responsible": person_label(demand.owner), "step": 4}
     if demand.state == "PLANNED":
         # An in-force action to execute with no project yet: that comes first (R10-PLAN-03).
-        unlinked = (
+        unlinked = list(
             m.PlanningAction.objects.filter(
                 needs__inventory_item=demand,
                 plan_revision__plan__kind__in=["TACTICAL", "CONSOLIDATED"],
@@ -522,17 +522,32 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
                 project_links__isnull=True,
             )
             .exclude(visibility=PlanningVisibility.RESTRICTED)
+            .select_related("owner", "plan_revision__plan")
             .order_by("code")
-            .values_list("code", flat=True)
             .distinct()
         )
-        return {
-            "action": _("Create or link a project for action %(code)s") % {"code": ", ".join(unlinked)}
-            if unlinked
-            else _("Deliver the plan actions; then verify the outcome"),
-            "responsible": _("Owners of the plan actions"),
+        if not unlinked:
+            return {
+                "action": _("Deliver the plan actions; then verify the outcome"),
+                "responsible": _("Owners of the plan actions"),
+                "step": 3,
+            }
+        # The first action's execution page, for whoever may open it, and the actions' owners (R11-PLAN-03).
+        step = {
+            "action": _("Create or link a project for action %(code)s")
+            % {"code": ", ".join(dict.fromkeys(action.code for action in unlinked))},
+            "responsible": ", ".join(dict.fromkeys(person_label(action.owner) for action in unlinked)),
             "step": 3,
         }
+        first = unlinked[0]
+        if (
+            actor
+            and planning_access.scoped_planning_cycles(actor)
+            .filter(pk=first.plan_revision.plan.cycle_id)
+            .exists()
+        ):
+            step["action_url"] = reverse("management:planning-action-projects", args=[first.pk])
+        return step
     if demand.state != "OPEN":
         return {"action": _("Demand closed"), "responsible": person_label(demand.owner), "step": 5}
     if plan_entries:

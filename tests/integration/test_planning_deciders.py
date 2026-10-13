@@ -44,7 +44,7 @@ def _revised(planning_case):
 def test_plan_deliberation_lists_differences_from_the_version_in_force(planning_case, client):
     _, approver, _, revision, action, successor = _revised(planning_case)
     m.PlanningAction.objects.filter(plan_revision=successor, predecessor_action=action).update(
-        title="Reworked delivery"
+        title="Reworked delivery", planned_start=action.planned_start + timedelta(days=7)
     )
     envelope = m.PlanningResourceEnvelope.objects.filter(plan_revision=successor).first()
     m.PlanningResourceEnvelope.objects.filter(pk=envelope.pk).update(
@@ -56,10 +56,21 @@ def test_plan_deliberation_lists_differences_from_the_version_in_force(planning_
 
     assert "What you are approving" in html
     assert f"Differences from version {revision.revision} in force" in html
-    assert f"<td>Changed</td><td>Action</td><td>{action.code} — Reworked delivery</td>" in html
+    # What changed in the action, old → new (R11-PLAN-03).
+    from core.localization import format_date
+
+    assert (
+        f"<td>Changed</td><td>Action</td><td>{action.code} — Reworked delivery</td><td>Title: {action.title} → "
+        f"Reworked delivery<br>Planned start: {format_date(action.planned_start)} → "
+        f"{format_date(action.planned_start + timedelta(days=7))}</td>"
+    ) in html
     assert f"<td>Changed</td><td>Capacity</td><td>{envelope}</td>" in html
     assert f"revision={successor.pk}" in html
     assert "('facts'" not in html and "<lazy" not in html
+    # Out of force, the compared version is no longer called in force.
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=None)
+    html = client.get(reverse("management:planning-plan-decide", args=[successor.pk])).content.decode()
+    assert f"Differences from version {revision.revision}</h3>" in html
 
 
 def test_inventory_deliberation_shows_the_needs_and_returns_to_its_version(planning_case, client):
@@ -297,8 +308,8 @@ def test_revision_differences_list_added_and_removed_items_and_a_first_version(p
     envelope.refresh_from_db()
     previous = m.PlanningResourceEnvelope.objects.get(plan_revision=revision)
 
-    rows = revision_differences(successor, manager)
-    first = revision_differences(revision, manager)
+    rows = [row[:3] for row in revision_differences(successor, manager)]
+    first = [row[:3] for row in revision_differences(revision, manager)]
 
     assert ("Added", "Capacity", str(envelope)) in rows
     assert ("Removed", "Capacity", str(previous)) in rows
@@ -310,7 +321,7 @@ def test_revision_differences_list_added_and_removed_items_and_a_first_version(p
     item = m.PlanningBudgetItem.objects.filter(plan_revision=successor).first()
     m.PlanningBudgetItem.objects.filter(pk=item.pk).update(fiscal_year=item.fiscal_year + 1)
     item.refresh_from_db()
-    rows = revision_differences(successor, manager)
+    rows = [row[:3] for row in revision_differences(successor, manager)]
     assert ("Changed", "Goal", str(goal)) in rows
     assert ("Added", "Budget item", str(item)) in rows
     assert sum(kind == "Budget item" for _, kind, _ in rows) == 2

@@ -2343,7 +2343,12 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
     )
     summary = {
         "facts": counts,
-        "changes_title": gettext("Differences from version %(revision)s in force")
+        # "In force" only while it is: a strategic approval can take it out of force (R11-PLAN-03).
+        "changes_title": (
+            gettext("Differences from version %(revision)s in force")
+            if revision.plan.current_revision_id == revision.predecessor_id
+            else gettext("Differences from version %(revision)s")
+        )
         % {"revision": revision.predecessor.revision}
         if revision.predecessor_id
         else gettext("Content of the first version"),

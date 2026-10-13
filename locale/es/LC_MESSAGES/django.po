@@ -57917,3 +57917,11 @@ msgstr "Sin versión vigente hasta que se apruebe este borrador."
 #, python-format
 msgid "Strategic revision %(revision)s in preparation sets %(start)s to %(end)s."
 msgstr "La revisión estratégica %(revision)s en elaboración la fija del %(start)s al %(end)s."
+
+#, python-format
+msgid "Differences from version %(revision)s"
+msgstr "Diferencias respecto de la versión %(revision)s"
+
+#, python-format
+msgid "%(person)s asked to start %(code)s on %(date)s: move its planned start."
+msgstr "%(person)s pidió iniciar %(code)s el %(date)s: cambie el inicio previsto."

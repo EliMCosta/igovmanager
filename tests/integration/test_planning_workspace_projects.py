@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
@@ -690,6 +692,7 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
 
     from django.utils import timezone, translation
 
+    from core.forms import person_label
     from core.localization import localized_date
     from core.models import Notification, NotificationSeverity
     from governance.models import PlanningAction
@@ -707,7 +710,11 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     demand = type(need.inventory_item).objects.get(pk=need.inventory_item_id)
     (row,) = traceability(manager, demand)
     assert row["url"] == reverse("management:planning-action-projects", args=[action.pk])
-    assert demand_next_action(demand, [])["action"] == f"Create or link a project for action {action.code}"
+    step = demand_next_action(demand, [], actor=manager)
+    assert step["action"] == f"Create or link a project for action {action.code}"
+    # It leads to the action's execution page and names its owner (R11-PLAN-03).
+    assert step["action_url"] == reverse("management:planning-action-projects", args=[action.pk])
+    assert step["responsible"] == person_label(action.owner)
     project_manager = user_factory(superuser=True)
     project_manager.set_unusable_password()  # an SSO account: no local MFA enrollment
     project_manager.save(update_fields=["password"])
@@ -767,7 +774,22 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     # The coordination brings the start forward through a revision of the plan.
     draft = create_plan_revision(revision.plan, manager)
     moved = PlanningAction.objects.get(plan_revision=draft, predecessor_action=action)
+    # Opened (read) or not, the draft reminds of the request beside the action and in the next actions until
+    # it moves the start (R11-PLAN-03).
+    Notification.objects.filter(pk=request.pk).update(read_at=timezone.now())
+    client.force_login(manager)
+    reminder = (
+        f"{person_label(project_manager)} asked to start {action.code} on {localized_date(today)}: "
+        "move its planned start."
+    )
+    edit = reverse("management:planning-content-edit", args=["action", draft.pk, moved.pk])
+    overview = client.get(cycle_url(revision.plan.cycle, "overview", revision=draft)).content.decode()
+    linked = re.compile(rf'<a href="{re.escape(edit)}[^"]*">{re.escape(reminder)}</a>')
+    assert linked.search(overview)
+    actions = cycle_url(revision.plan.cycle, "plan", revision=draft, section="actions")
+    assert linked.search(client.get(actions).content.decode())
     PlanningAction.objects.filter(pk=moved.pk).update(planned_start=today)
+    assert reminder not in client.get(actions).content.decode()
     # The demand shows the action once, with its open draft beside the version in force.
     (row,) = traceability(manager, need.inventory_item)
     assert (row["action"], row["draft"], row["history"]) == (action, moved, [])
