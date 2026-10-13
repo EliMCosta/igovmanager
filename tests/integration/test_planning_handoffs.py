@@ -285,6 +285,10 @@ def test_before_the_annual_review_another_cycles_open_collection_is_the_alternat
     step = value.demand_next_action(item, [], actor=manager)
     assert step["pending"][0].url == annual
     assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}:")
+    # Whoever is sent to the collecting cycle, or coordinates it, sees only it named next (R8 review I1).
+    for reader in (user_factory(role=Role.VIEWER, unit=need.unit), other_owner):
+        step = value.demand_next_action(item, [], actor=reader)
+        assert step["responsible"].startswith(f"Coordination of cycle {other.code}:"), step["responsible"]
 
 
 def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):

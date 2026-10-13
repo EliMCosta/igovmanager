@@ -642,15 +642,18 @@ def adoption_cycles(actor, demand) -> list:
 
 def collection_guidance(actor, demand):
     """Why ``actor`` has no open collection to propose the demand to, and the way forward, as
-    ``(message, links, responsible)``; ``(None, [], None)`` when one of theirs is open.
+    ``(message, links, responsible)``; no message when one of theirs is open.
     ``responsible`` names who acts when it is not ``demand_coordination(demand)``. The adopt page
     and the demand's next action say the same (R6-PLAN-03)."""
     from governance.services.planning_workspace import cycle_url
 
     cycles = adoption_cycles(actor, demand)
     campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles)
-    if campaigns.filter(state="OPEN").exists():
-        return None, [], None
+    if open_cycles := [
+        cycle for cycle in cycles if campaigns.filter(state="OPEN", foundation__cycle=cycle).exists()
+    ]:
+        # The reader proposes it there: their collecting cycle is next, not every cycle told of it.
+        return None, [], demand_coordination(demand, cycles=open_cycles)
     covering = planning_access.covering_cycles({demand.unit_id})
     # Open, but in cycles the reader does not manage: their coordination is the alternative.
     collecting = collecting_cycles(covering)
@@ -697,7 +700,8 @@ def collection_guidance(actor, demand):
             _("Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s.")
             % {"names": demand_coordination(demand, cycles=collecting)},
             [],
-            None,
+            # The cycles the guidance names, not the wider set triage tells (R8 review I1).
+            demand_coordination(demand, cycles=collecting),
         )
     return (
         _("No needs collection is open. Ask the coordination of cycle %(cycle)s.")
