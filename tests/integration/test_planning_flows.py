@@ -831,6 +831,45 @@ def test_open_tactical_draft_keeps_its_strategic_goals_when_the_strategy_is_revi
 
 
 @pytest.mark.django_db
+def test_a_macro_action_and_its_tactical_detail_count_once_in_the_resource_position(unit, user_factory):
+    from governance.models import ICTPlan, PlanningResourceEnvelope
+    from governance.services.planning_value import resource_position
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="ONCE")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind=ICTPlanKind.STRATEGIC), foundation, manager)
+    objective, _ = _strategic_content(strategic, manager)
+    macro = strategic.planningactions.get()
+    PlanningAction.objects.filter(pk=macro.pk).update(
+        execution_unit=need.unit, estimated_person_days=Decimal("120")
+    )
+    PlanningResourceEnvelope.objects.create(
+        plan_revision=strategic,
+        unit=need.unit,
+        fiscal_year=strategic.start_date.year,
+        available_budget=Decimal("500000"),
+        available_person_days=Decimal("300"),
+        operating_person_days=Decimal("0"),
+        assumptions="Team capacity confirmed",
+    )
+    submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("STRAT-ONCE"))
+    strategic.refresh_from_db()
+    tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
+    detail, _, _ = _tactical_content(tactical, objective, need, manager)
+    PlanningAction.objects.filter(pk=detail.pk).update(estimated_person_days=Decimal("120"))
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state=ICTPlanRevisionState.APPROVED)
+    ICTPlan.objects.filter(pk=tactical.plan_id).update(current_revision=tactical)
+
+    (strategic_row,) = resource_position(strategic)
+    (tactical_row,) = resource_position(tactical)
+    assert (strategic_row["allocated_days"], strategic_row["other_approved_days"]) == (120, 0)
+    assert (tactical_row["allocated_days"], tactical_row["other_approved_days"]) == (120, 0)
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("missing_macro", [False, True])
 def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     unit, user_factory, missing_macro, monkeypatch

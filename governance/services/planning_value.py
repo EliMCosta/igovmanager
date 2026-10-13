@@ -981,6 +981,14 @@ def resource_position(revision, *, public=False, restricted=True):
                 plan_revision__state="APPROVED",
                 plan_revision__plan__current_revision_id=F("plan_revision_id"),
             ).exclude(plan_revision__plan_id=revision.plan_id)
+            # Each lineage counts once (R6-PLAN-02). A strategic macro-action is the authorized envelope of
+            # the tactical actions detailing it: those details never count beside it, and a macro-action
+            # this plan details is already counted in this plan's own actions.
+            others = others.filter(strategic_action__isnull=True).exclude(
+                pk__in=m.PlanningAction.objects.filter(
+                    plan_revision=revision, strategic_action__isnull=False
+                ).values("strategic_action_id")
+            )
             shared_days = others.aggregate(value=Sum("estimated_person_days"))["value"] or Decimal(0)
         incomplete = (
             actions.filter(

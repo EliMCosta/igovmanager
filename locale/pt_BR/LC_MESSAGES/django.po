@@ -57393,3 +57393,6 @@ msgstr "Etapa bloqueada"
 
 msgid "The person responsible shall record the acceptance of an implemented stage."
 msgstr "O responsável deve registrar o aceite de uma etapa implantada."
+
+msgid "A strategic macro-action and the tactical actions detailing it count once."
+msgstr "Uma macroação estratégica e as ações táticas que a detalham contam uma só vez."
