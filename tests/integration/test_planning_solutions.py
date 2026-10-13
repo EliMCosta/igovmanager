@@ -72,9 +72,7 @@ def test_the_choose_page_names_the_single_alternative_reason_it_waits_for(planni
     )
     client.force_login(actor)
     detail = reverse("management:planning-value-detail", args=["solutions", solution.pk])
-    response = client.get(
-        reverse("management:planning-solution-select", args=[solution.pk]), follow=True
-    )
+    response = client.get(reverse("management:planning-solution-select", args=[solution.pk]), follow=True)
     assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]
     assert [str(message) for message in response.context["messages"]] == [
         "Compare viable alternatives or explain why only one is viable."

@@ -175,11 +175,7 @@ def workspace(request, pk):
     revision = revision_for_user(request.user, pk)
     actions = list(visible_actions(revision, request.user))
     # One lineage map per strategic revision, not one per action (R12 review).
-    lineage = (
-        m.revision_lineage_map(revision)
-        if revision.plan.kind == m.ICTPlanKind.STRATEGIC
-        else None
-    )
+    lineage = m.revision_lineage_map(revision) if revision.plan.kind == m.ICTPlanKind.STRATEGIC else None
     for action_item in actions:
         action_item.planning_coverage = pdca.action_coverage(action_item, lineage)
     restricted = can_view_cycle(request.user, revision.plan.cycle, restricted=True)

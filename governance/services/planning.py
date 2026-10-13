@@ -2302,8 +2302,7 @@ def campaign_open_issue(campaign: PlanningNeedCampaign) -> str:
     }:
         return Issue(
             gettext("Submit the work plan and have it approved before opening the collection."),
-            url=cycle_url(foundation.cycle, "preparation", foundation=foundation)
-            + "#work-plan-approval",
+            url=cycle_url(foundation.cycle, "preparation", foundation=foundation) + "#work-plan-approval",
         )
     if (
         foundation.state

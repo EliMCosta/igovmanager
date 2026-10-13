@@ -991,9 +991,7 @@ def test_a_macro_action_detailed_by_an_approved_tactical_action_reads_as_covered
 
 
 @pytest.mark.django_db
-def test_a_renamed_macro_action_keeps_coverage_from_the_detail_of_its_earlier_version(
-    unit, user_factory
-):
+def test_a_renamed_macro_action_keeps_coverage_from_the_detail_of_its_earlier_version(unit, user_factory):
     from governance.models import ICTPlan
     from governance.services.pdca import action_coverage
 

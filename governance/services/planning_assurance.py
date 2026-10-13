@@ -59,9 +59,9 @@ def visible_assessments(actor):
         )
         if planning_access.can_view_cycle(actor, cycle, restricted=True)
     ]
-    rows = m.PlanningSolutionAssessment.objects.filter(
-        plan_revision__plan__cycle__in=allowed
-    ).select_related("plan_revision__plan__cycle")
+    rows = m.PlanningSolutionAssessment.objects.filter(plan_revision__plan__cycle__in=allowed).select_related(
+        "plan_revision__plan__cycle"
+    )
 
     rows = rows.filter(
         Q(solution__in=visible_solutions(actor))

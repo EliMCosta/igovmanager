@@ -823,9 +823,7 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
-def test_the_earlier_start_reminder_names_the_project_only_to_who_may_see_it(
-    planning_case, user_factory
-):
+def test_the_earlier_start_reminder_names_the_project_only_to_who_may_see_it(planning_case, user_factory):
     from datetime import timedelta
 
     from django.utils import timezone
@@ -860,9 +858,7 @@ def test_the_earlier_start_reminder_names_the_project_only_to_who_may_see_it(
     # A plan editor without project access reads the reminder without the project's code (R12 review).
     role = AccessRole.objects.create(code="PLAN_EDITOR", name="Plan editor")
     role.capabilities.add(
-        *Capability.objects.filter(
-            code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE)
-        )
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE))
     )
     editor = user_factory(role=role, unit=None)
 
