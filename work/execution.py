@@ -366,10 +366,9 @@ def mark_awaiting_project(tasks):
     """Set ``awaiting_project`` on open tasks of projects not started yet (or active but whose plan
     action window has not opened), so lists show why they wait.
 
-    For a planned project ``from`` is the latest planned start of the project and its plan actions
-    while it is still ahead; until the project is activated its tasks cannot start anyway. An active
-    project waits only while none of its actions' windows is open (one open window lets the start
-    gate pass), until the earliest one ahead.
+    ``from`` is the project's start gate: while none of its actions' windows is open (one open window
+    lets the gate pass), the earliest one ahead; with the gate open, no date (R9-PLAN-04). A planned
+    project's tasks wait for its activation anyway; an active project's only while the gate is shut.
     """
     from .models import PlanningActionProjectLink, ProjectStatus
 
@@ -389,13 +388,14 @@ def mark_awaiting_project(tasks):
     today = timezone.localdate()
     for task in waiting:
         spans = windows.get(task.project_id, [])
-        if task.project.status == ProjectStatus.ACTIVE:
-            ahead = [start for start, _end in spans if start and start > today]
-            if ahead and not any(start and end and start <= today <= end for start, end in spans):
-                task.awaiting_project = {"from": min(ahead)}
-            continue
-        start = max(filter(None, [task.project.planned_start, *(start for start, _end in spans)]))
-        task.awaiting_project = {"from": start if start > today else None}
+        ahead = [start for start, _end in spans if start and start > today]
+        gate = (
+            min(ahead)
+            if ahead and not any(start and end and start <= today <= end for start, end in spans)
+            else None
+        )
+        if gate or task.project.status == ProjectStatus.PLANNED:
+            task.awaiting_project = {"from": gate}
 
 
 def planning_link_required(task):

@@ -300,6 +300,27 @@ def request_earlier_start(*, actor, project, action, reason=""):
     )
 
 
+def plan_allowed_start(project):
+    """The start its plan's current action windows allow a planned project (today once one is open),
+    when its planned start is later; else None. The project page offers to adjust it (R9-PLAN-04)."""
+    from django.utils import timezone
+
+    from work.models import ProjectStatus
+
+    if project.status != ProjectStatus.PLANNED or not project.planned_start:
+        return None
+    today = timezone.localdate()
+    starts = [
+        start
+        for start, end in current_action_links(project.planning_action_links).values_list(
+            "action__planned_start", "action__planned_end"
+        )
+        if start and (end is None or end >= today)
+    ]
+    allowed = max(min(starts), today) if starts else None
+    return allowed if allowed and allowed < project.planned_start else None
+
+
 def current_action_links(links):
     """Of the project links, those to actions of each plan's current revision; draft and superseded
     copies do not commit the project."""

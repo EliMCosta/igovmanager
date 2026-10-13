@@ -788,7 +788,8 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
 
 
 @pytest.mark.django_db
-def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, user_factory):
+@pytest.mark.locale("en")
+def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, user_factory, client):
     from datetime import timedelta
 
     from django.utils import timezone
@@ -805,6 +806,8 @@ def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, 
     submit_plan_revision(revision, manager, approver)
     _approve_plan(revision, approver, **_decision("ATA-WAIT"))
     project_manager = user_factory(superuser=True)
+    project_manager.set_unusable_password()  # an SSO account: no local MFA enrollment
+    project_manager.save(update_fields=["password"])
     _grant_work_management(project_manager)
     project = create_linked_project(
         actor=manager,
@@ -813,7 +816,7 @@ def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, 
         title=action.title,
         description=action.description,
         manager=project_manager,
-        planned_start=today,
+        planned_start=today + timedelta(days=10),
         planned_end=action.planned_end,
     )
     root = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
@@ -833,7 +836,20 @@ def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, 
 
     tasks = list(Task.objects.filter(pk__in=[existing.pk, new.pk]).select_related("project"))
     mark_awaiting_project(tasks)
+    # The start gate's date, not the project's own later planned start (R9-PLAN-04).
     assert [task.awaiting_project for task in tasks] == [{"from": today + timedelta(days=3)}] * 2
+    # The project page offers to bring its planned start to what the plan now allows, prefilled.
+    client.force_login(project_manager)
+    page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
+    allowed = today + timedelta(days=3)
+    assert f"The plan now allows starting on {allowed:%m/%d/%Y}: adjust the planned start." in page
+    edit = reverse("management:project-edit", args=[project.pk]) + f"?planned_start={allowed:%Y-%m-%d}"
+    assert f'href="{edit}' in page
+    assert f'value="{allowed:%Y-%m-%d}"' in client.get(edit).content.decode()
+    # The window open, the gate passes: the tasks wait for the project's start with no date.
+    PlanningAction.objects.filter(plan_revision=draft, predecessor_action=action).update(planned_start=today)
+    mark_awaiting_project(tasks)
+    assert [task.awaiting_project for task in tasks] == [{"from": None}] * 2
 
 
 @pytest.mark.django_db

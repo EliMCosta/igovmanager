@@ -13,6 +13,9 @@
   <div class="project-transition-actions">{% include "management/_project_activation.html" with return_to="detail" %}</div>
 </section>
 {% elif detailed %}{% include "management/_project_portfolio.html" %}{% endif %}
+{% if plan_allowed_start %}{% blocktranslate asvar allowed_start with date=plan_allowed_start|date:"SHORT_DATE_FORMAT" %}The plan now allows starting on {{ date }}: adjust the planned start.{% endblocktranslate %}
+<p class="ui-alert ui-alert-info" role="status">{% if can_manage %}{% module_link "management:project-edit" %}<a href="{% scope_link %}{% url 'management:project-edit' project.pk %}?planned_start={{ plan_allowed_start|date:'Y-m-d' }}#id_planned_start{% endscope_link %}">{{ allowed_start }}</a>{% endmodule_link %}{% else %}{{ allowed_start }}{% endif %}</p>
+{% endif %}
 {% if bpm_cycles %}
 <section class="panel mb-4">
   <h2>{% translate "Process improvements" %}</h2>

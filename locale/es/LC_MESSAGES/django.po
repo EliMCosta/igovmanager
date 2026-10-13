@@ -57874,3 +57874,7 @@ msgstr "Abre también los borradores de los planes tácticos, para que sigan la 
 #, python-format
 msgid "Revision %(revision)s of %(plan)s is in preparation: open it."
 msgstr "La revisión %(revision)s de %(plan)s está en elaboración: ábrala."
+
+#, python-format
+msgid "The plan now allows starting on %(date)s: adjust the planned start."
+msgstr "El plan ahora permite iniciar el %(date)s: ajuste el inicio previsto."

@@ -447,7 +447,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     detailed = can_view_project_detail(request.user, project)
     from governance.services import bpm
 
-    from .planning import earlier_start_actions, linked_actions, supported_key_results
+    from .planning import earlier_start_actions, linked_actions, plan_allowed_start, supported_key_results
     from .project_queries import project_scope_rows, workspace_data
 
     scope_rows = (
@@ -461,6 +461,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "portfolio_issues": portfolio_issues(project, request.user) if detailed else [],
         "planning_issues": planning_issues(project, request.user) if detailed else [],
         "earlier_start_actions": earlier_start_actions(project, request.user) if detailed else [],
+        "plan_allowed_start": plan_allowed_start(project) if detailed else None,
         # The overview offers the start where its conditions are listed, as the settings page does.
         "show_activation": detailed
         and project.status in {ProjectStatus.PLANNED, ProjectStatus.PAUSED}
@@ -494,6 +495,8 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         request.POST if request.method == "POST" and not workflow_post else None,
         instance=project,
         actor=request.user,
+        # The project page's "adjust the planned start" comes with the date the plan allows (R9-PLAN-04).
+        initial={"planned_start": request.GET["planned_start"]} if request.GET.get("planned_start") else None,
     )
     active_form = workflow_form if workflow_post else form
     response_status = 200
