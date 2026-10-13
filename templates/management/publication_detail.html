@@ -9,7 +9,7 @@
     <h1>{{ publication.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ publication.state|status_class }}">{{ publication.get_state_display }}</span>
-      <span class="ui-chip">{% translate "· last editor:" %} {{ publication.updated_by|person_label }}</span>
+      <span class="ui-chip">{% translate "Last editor" %}: {{ publication.updated_by|person_label }}</span>
       {% if source_url %}{% module_link source_url %}<a class="ui-chip" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endmodule_link %}{% endif %}
     </div>
   </div>

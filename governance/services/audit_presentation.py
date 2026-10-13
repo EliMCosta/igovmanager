@@ -63,6 +63,9 @@ ACTION_LABELS = {
     "WORKFLOW_START_TREATMENT": pgettext_lazy("audit action", "Treatment started"),
     "WORKFLOW_RECORD_ACTION": pgettext_lazy("audit action", "Action recorded"),
     "WORKFLOW_CREATE_TASK": pgettext_lazy("audit action", "Execution task created"),
+    "WORKFLOW_CONTINUITY_DEVIATION": pgettext_lazy(
+        "audit action", "Opened for a continuity exercise deviation"
+    ),
     "WORKFLOW_RENEWAL_PLANNING_REQUESTED": pgettext_lazy("audit action", "Renewal planning requested"),
 }
 

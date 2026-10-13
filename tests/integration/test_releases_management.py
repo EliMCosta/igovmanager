@@ -1286,7 +1286,9 @@ def test_stage_window_not_started_says_when_it_starts(release_setup):
     stage.refresh_from_db()
     blockers = readiness(stage, execution=True)["blockers"]
     assert (
-        gettext("The window starts at %(start)s.") % {"start": format_date(stage.planned_start)} in blockers
+        gettext("The window starts at %(start)s; run the stage from then on.")
+        % {"start": format_date(stage.planned_start)}
+        in blockers
     )
     assert gettext("Outside the authorized window; replan the step.") not in blockers
 
@@ -1425,18 +1427,19 @@ def test_stage_pickers_offer_usable_changes_and_the_stage_release_items(release_
     from tests.support.releases import make_change
 
     s = release_setup
-    statuses = ("DRAFT", "REJECTED", "CANCELLED", "IMPLEMENTED", "FAILED", "ASSESSED", "APPROVED")
+    statuses = ("DRAFT", "RETURNED", "REJECTED", "CANCELLED", "IMPLEMENTED", "FAILED", "ASSESSED", "APPROVED")
     changes = {status: make_change(s, unit) for status in statuses}
     for status, change in changes.items():
         ChangeAssessment.objects.filter(pk=change.pk).update(status=status)
     client.force_login(s["actor"])
     url = reverse("management:release-create", args=["stages"]) + f"?release={s['release'].pk}"
     offered = client.get(url).context["form"].fields["change"].queryset
-    assert set(offered) == {changes["ASSESSED"], changes["APPROVED"]}
-    s["stage"].change = changes["DRAFT"]  # created from the stage: its own change stays offered
+    # Changes in preparation too: every stage is planned before the decision (R4-XCUT-01).
+    assert set(offered) == {changes[status] for status in ("DRAFT", "RETURNED", "ASSESSED", "APPROVED")}
+    s["stage"].change = changes["FAILED"]  # its own change stays offered
     s["stage"].save()
     offered = client.get(reverse("management:release-edit", args=["stages", s["stage"].pk])).context["form"]
-    assert changes["DRAFT"] in offered.fields["change"].queryset
+    assert changes["FAILED"] in offered.fields["change"].queryset
 
     other = Release.objects.create(
         code="R9",

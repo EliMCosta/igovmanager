@@ -149,7 +149,9 @@ def link_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFi
                     "Evaluate the exposure identified by the finding and review the treatment in risk management."
                 ),
                 link=reverse("management:risk-detail", args=[risk.pk]),
-                severity=NotificationSeverity.WARNING,
+                # A request to the risk owner: their next assessment or treatment review of the risk
+                # (record_risk_snapshot) settles it (R4-XCUT-04).
+                about=risk,
             )
     return finding
 

@@ -133,6 +133,7 @@
             </td>
             <td data-label="{% translate "Type" %}">{{ item.exercise_type.display_label }}</td>
             <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="block">{% translate "Registration prior to integrated planning; plan the next exercises." %}</small>{% endif %}
+              {% for improvement in item.improvement_links %}{% module_link improvement.url hide %}<small class="block">{% translate "Improvement:" %} <a href="{% scope_link %}{{ improvement.url }}{% endscope_link %}">{{ improvement.title }}</a></small>{% endmodule_link %}{% endfor %}
             </td>
             {% if not plan.product %}
             <td data-label="{% translate "RTO achieved" %}">{% if item.achieved_rto_hours is None %}—{% else %}{{ item.achieved_rto_hours|localized_number }} h{% endif %} {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}

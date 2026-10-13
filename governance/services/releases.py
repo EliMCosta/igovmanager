@@ -636,7 +636,9 @@ def window_issue(stage):
     if now < stage.planned_start:
         return Issue(
             percent_lazy(
-                gettext_lazy("The window starts at %(start)s."), start=localized_date(stage.planned_start)
+                # The time may end in "p.m.": the sentence does not end on it (R4-XCUT-08).
+                gettext_lazy("The window starts at %(start)s; run the stage from then on."),
+                start=localized_date(stage.planned_start),
             )
         )
     if now >= stage.planned_end:
@@ -973,11 +975,14 @@ def accept_stage(*, actor, stage, notes):
     lock_releases()
     stage = ReleaseStage.objects.select_for_update().select_related("release", "target").get(pk=stage.pk)
     require(actor, RELEASE_CAP, "approve", stage.unit_id)
-    if (
-        actor.pk != (stage.acceptance_owner_id or stage.release.owner_id)
-        or stage.state != ReleaseStage.State.DEPLOYED
-        or not notes.strip()
-    ):
+    acceptor = stage.acceptance_owner or stage.release.owner
+    if actor.pk != acceptor.pk:
+        from core.forms import person_label
+
+        raise ValidationError(
+            gettext("Only %(person)s accepts this stage.") % {"person": person_label(acceptor)}
+        )
+    if stage.state != ReleaseStage.State.DEPLOYED or not notes.strip():
         raise ValidationError(
             gettext("The person responsible shall record the acceptance of an implemented step.")
         )

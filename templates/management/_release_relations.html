@@ -1,8 +1,11 @@
 {% load i18n %}
-{% if release_rows %}{% module_link "management:release-list" hide %}
+{% if release_rows or add_url %}{% module_link "management:release-list" hide %}
 <section class="panel mt-4">
-  <h2>{% translate "Coordinated releases" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div class="panel-heading">
+    <h2>{% translate "Coordinated releases" %}</h2>
+    {% if add_url %}<a href="{% scope_link %}{{ add_url }}{% endscope_link %}">{% translate "Add stage" %}</a>{% endif %}
+  </div>
+  {% if release_rows %}<div data-scroll-region class="ui-table-scroll">
     <table class="ui-table">
       <thead>
         <tr>
@@ -26,6 +29,6 @@
         {% endfor %}
       </tbody>
     </table>
-  </div>
+  </div>{% endif %}
 </section>
 {% endmodule_link %}{% endif %}

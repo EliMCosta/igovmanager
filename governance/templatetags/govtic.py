@@ -644,6 +644,14 @@ def snapshot_label(value, kind):
 
 
 @register.filter
+def payload_label(value, key):
+    """A published payload value (a code, or an older label) in the reader's language."""
+    from governance.snapshot_choices import payload_label as label
+
+    return label(key, value)
+
+
+@register.filter
 def snapshot_status(value, resource_type):
     return snapshot_label(value, "SupplierStatus" if resource_type == "SUPPLIER" else "ContractStatus")
 

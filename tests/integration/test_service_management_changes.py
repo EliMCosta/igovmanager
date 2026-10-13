@@ -645,10 +645,18 @@ def test_planning_stages_for_a_unit_without_release_links_to_creating_one(
     client.force_login(s["actor"])
     stages = reverse("management:release-create", args=["stages"])
 
-    page = client.get(f"{stages}?change={make_change(s, other_unit).pk}").content.decode()
+    from html import escape
+    from urllib.parse import urlencode
+
+    planned = f"{stages}?change={make_change(s, other_unit).pk}"
+    page = client.get(planned).content.decode()
     hint = f"A stage belongs to a release of the change&#x27;s unit, and {other_unit} has none yet."
-    new_release = reverse("management:release-create", args=["releases"]) + f"?unit={other_unit.pk}"
-    assert f'{hint} <a href="{new_release}">New release</a>' in page
+    new_release = (
+        reverse("management:release-create", args=["releases"])
+        + "?"
+        + urlencode({"unit": other_unit.pk, "next": planned})
+    )
+    assert f'{hint} <a href="{escape(new_release)}">New release</a>' in page
     # A unit that has a release offers it without the hint.
     assert hint.split(",")[0] not in client.get(f"{stages}?change={make_change(s, unit).pk}").content.decode()
 
@@ -668,7 +676,10 @@ def test_stage_readiness_checks_the_window_and_completed_waits_for_the_mandatory
     stage_page = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
     readiness = stage_page.context["readiness"]
     assert not readiness["ready"] and stage_page.context["window_closed"]
-    assert gettext("The window starts at %(start)s.") % {"start": format_date(start)} in readiness["blockers"]
+    assert (
+        gettext("The window starts at %(start)s; run the stage from then on.") % {"start": format_date(start)}
+        in readiness["blockers"]
+    )
     # With the planning gate lifted (it takes precedence) and the window started, the stages disable
     # "Completed" themselves, not only the hint beside it.
     with patch("governance.management_views.changes._change_gate", return_value=None):
@@ -870,3 +881,121 @@ def test_authorization_context_is_internal_and_incident_association_is_rechecked
     assert response.status_code == 200, response.content
     record.refresh_from_db()
     assert record.correlation_confirmed is False
+
+
+def _stage_data(s, change, position, title):
+    return {
+        "release": s["release"].pk,
+        "position": position,
+        "title": title,
+        "target": s["target"].pk,
+        "executor": s["executor"].pk,
+        "change": change.pk,
+        "planned_start": timezone.localtime(change.planned_start).strftime("%Y-%m-%dT%H:%M"),
+        "planned_end": timezone.localtime(change.planned_end).strftime("%Y-%m-%dT%H:%M"),
+        "required": "on",
+    }
+
+
+def test_a_draft_change_plans_every_stage_before_its_one_decision(release_setup, unit, client):
+    """R4-XCUT-01: "Add stage" stays on the draft, its stage form offers it and a new release, and
+    the stages planned before submitting take one decision."""
+    from html import escape, unescape
+    from urllib.parse import urlencode
+
+    from governance.release_models import Release
+
+    s = release_setup
+    draft = make_change(s, unit)
+    release_values = {
+        "unit": unit,
+        "owner": s["actor"],
+        "justification": "Improvement",
+        "acceptance_criteria": "Test approved",
+        "communication": "Notify users",
+        "deployment_plan": "Deploy",
+        "rollback_plan": "Restore previous version",
+    }
+    completed = Release.objects.create(
+        code="R-OLD", title="Past release", state="COMPLETED", **release_values
+    )
+    client.force_login(s["actor"])
+    change_url = reverse("management:change-detail", args=[draft.pk])
+    add = reverse("management:release-create", args=["stages"]) + f"?change={draft.pk}"
+
+    page = client.get(add)
+    form = page.context["form"]
+    assert draft in form.fields["change"].queryset and completed not in form.fields["release"].queryset
+    assert f"{draft} (Draft)" in unescape(page.content.decode())
+    assert page.context["cancel_url"] == change_url  # Cancel goes back to the change (R4-XCUT-08)
+    new_release = (
+        reverse("management:release-create", args=["releases"])
+        + "?"
+        + urlencode({"unit": unit.pk, "next": add})
+    )
+    assert f'<a href="{escape(new_release)}">New release</a>' in page.content.decode()
+    # The new release comes back to the stage form, chosen.
+    response = client.post(
+        new_release,
+        {**release_values, "unit": unit.pk, "owner": s["actor"].pk, "code": "R-NEW", "title": "New release"},
+    )
+    created = Release.objects.get(code="R-NEW")
+    assert response.url.startswith(f"{add}&release={created.pk}")
+    assert str(client.get(response.url).context["form"]["release"].value()) == str(created.pk)
+
+    for position, title in ((2, "Staging push"), (3, "Production push")):
+        assert f'href="{add}' in client.get(change_url).content.decode()  # not only before the first
+        assert client.post(add, _stage_data(s, draft, position, title)).status_code == 302
+    assert draft.release_stages.count() == 2
+    change = assess_change(draft, s["actor"], s["reviewer"])
+    change = decide_change(change, s["reviewer"], approve=True, notes="Approved scope")
+    assert services.authorization_blockers(change) == []  # no second decision
+    assert f'href="{add}' not in client.get(change_url).content.decode()
+
+
+def test_linking_a_stage_to_an_approved_change_warns_before_saving(release_setup, unit, client):
+    """R4-XCUT-02: the picker lists the approved changes it warns about; a re-displayed form says it."""
+    s = release_setup
+    change = _approved_with_stage(s, unit)
+    other = ReleaseStage.objects.create(
+        release=s["release"],
+        position=2,
+        title="Production push",
+        target=s["target"],
+        executor=s["executor"],
+        planned_start=change.planned_start,
+        planned_end=change.planned_end,
+    )
+    client.force_login(s["actor"])
+    edit = reverse("management:release-edit", args=["stages", other.pk])
+    warning = gettext(
+        "Change %(change)s is approved: adding this stage changes its authorized scope, and the change "
+        "goes back for decision before its stages run."
+    ) % {"change": change}
+    widget = client.get(edit).context["form"].fields["change"].widget
+    assert json.loads(widget.attrs["data-option-warnings"]) == {str(change.pk): warning}
+    # The stage that already carries out the change is not warned about it.
+    own = client.get(reverse("management:release-edit", args=["stages", s["stage"].pk]))
+    assert json.loads(own.context["form"].fields["change"].widget.attrs["data-option-warnings"]) == {}
+    response = client.post(edit, {**_stage_data(s, change, 2, ""), "title": ""})
+    assert response.status_code == 200 and response.context["form_warning"] == warning
+
+
+def test_only_the_acceptance_owner_is_offered_the_stage_acceptance(release_setup, unit, client):
+    """R4-XCUT-06."""
+    s = release_setup
+    ReleaseStage.objects.filter(pk=s["stage"].pk).update(state="DEPLOYED", acceptance_owner=s["reviewer"])
+    url = reverse("management:release-record", args=["stages", s["stage"].pk])
+    only = gettext("Only %(person)s accepts this stage.") % {"person": person_label(s["reviewer"])}
+    client.force_login(s["actor"])
+    page = client.get(url)
+    assert "accept-stage" not in [row[0] for row in page.context["actions"]]
+    assert page.context["acceptance_note"] == only
+    with pytest.raises(ValidationError, match=re.escape(only)):
+        accept_stage(actor=s["actor"], stage=s["stage"], notes="Works")
+    client.force_login(s["reviewer"])
+    page = client.get(url)
+    assert (
+        "accept-stage" in [row[0] for row in page.context["actions"]]
+        and "acceptance_note" not in page.context
+    )

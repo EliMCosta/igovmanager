@@ -141,9 +141,10 @@
   {% endfor %}
 </section>
 {% endif %}
-{% if actions %}
+{% if actions or acceptance_note %}
 <section class="panel mt-4">
   <h2>{% translate "Decisions and implementation" %}</h2>
+  {% if acceptance_note %}<p class="ui-hint" id="stage-acceptance-owner">{{ acceptance_note }}</p>{% endif %}
   <div class="grid grid-cols-12 gap-4">
     {% for operation,label,notes in actions %}
     {% if operation == "cancel" %}<details class="col-span-12 md:col-span-6"><summary>{{ label }}</summary>{% endif %}

@@ -16,6 +16,7 @@ from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext, pgettext_lazy
@@ -1878,7 +1879,19 @@ def planning_action_projects(request, pk):
         except ValidationError as exc:
             execution_forms[kind].add_error(None, _validation_text(exc))
         else:
-            messages.success(request, gettext("Execution links updated."))
+            target = execution_forms[kind].cleaned_data["target"]
+            back = getattr(target, "source_url", "") if request.POST.get("operation") != "remove" else ""
+            # A module's activity (a change...) linked from its planning gate: the way back (R4-XCUT-08).
+            messages.success(
+                request,
+                format_html(
+                    gettext('Execution links updated. <a href="{url}">Back to {record}</a>'),
+                    url=back,
+                    record=target.title,
+                )
+                if back.startswith("/")
+                else gettext("Execution links updated."),
+            )
             if request.POST.get("operation") != "remove" and (reason := window_reason(action)):
                 # Linking ahead of time is legitimate: warn that starting must wait, do not block.
                 messages.warning(request, reason)

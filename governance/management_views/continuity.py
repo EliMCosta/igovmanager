@@ -11,6 +11,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -287,12 +288,18 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         exclude_user_ids={request.user.pk, plan.owner_id},
     )
+    # "Send for review" goes back to the plan's reviewer, else its last approver (R4-XCUT-07).
+    workflow["preselected_reviewer_id"] = plan.reviewer_id or plan.approved_by_id
     can_operate = plan.status != ContinuityPlanStatus.RETIRED and any(
         has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
         for role in CONTINUITY_WRITE_ROLES
     )
     # Completing an exercise runs the planning gate: show it before one is planned.
     gate = planning_gate(plan, request.user) if plan.status != ContinuityPlanStatus.RETIRED else None
+    # Each exercise links the improvements its result opened (R4-XCUT-03).
+    improvements = _exercise_improvements(request.user, plan.exercises.all())
+    for exercise in plan.exercises.all():
+        exercise.improvement_links = improvements.get(exercise.pk, [])
     return render(
         request,
         "management/continuity_detail.html",
@@ -391,6 +398,48 @@ def continuity_exercise_edit(
     )
 
 
+def _exercise_improvements(user, exercises):
+    """The improvements opened for each exercise that the user may open, by exercise id."""
+    from governance.service_management_models import ServiceImprovement
+    from governance.services.service_management import visible_or_owned
+
+    rows = {}
+    for improvement in (
+        visible_or_owned(user, ServiceImprovement)
+        .filter(continuity_exercise__in=exercises)
+        .order_by("created_at")
+    ):
+        rows.setdefault(improvement.continuity_exercise_id, []).append(
+            {
+                "title": improvement.title,
+                "url": reverse("management:service-management-detail", args=["improvements", improvement.pk]),
+            }
+        )
+    return rows
+
+
+def _exercise_result_message(user, exercise):
+    """The result recorded, and the improvement its deviation opened, named and linked (R4-XCUT-03)."""
+    from core.forms import person_label
+    from governance.service_management_models import ServiceImprovement
+
+    improvement = (
+        ServiceImprovement.objects.filter(source_key=f"continuity:{exercise.pk}")
+        .select_related("owner")
+        .first()
+    )
+    if improvement is None:
+        return gettext("Exercise result recorded.")
+    values = {"title": improvement.title, "person": person_label(improvement.owner)}
+    if link := _exercise_improvements(user, [exercise]).get(exercise.pk):
+        return format_html(
+            gettext('Exercise result recorded. Improvement <a href="{url}">{title}</a> opened for {person}.'),
+            url=link[0]["url"],
+            **values,
+        )
+    return gettext("Exercise result recorded. Improvement {title} opened for {person}.").format(**values)
+
+
 @capabilities_required(*CONTINUITY_WRITE_ROLES, action="execute")
 def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
     exercise = get_object_or_404(
@@ -427,7 +476,7 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Exercise result recorded."))
+            messages.success(request, _exercise_result_message(request.user, exercise))
             return redirect("management:continuity-detail", pk=exercise.plan_id)
     gate = planning_gate(exercise.plan, request.user)
     return render(

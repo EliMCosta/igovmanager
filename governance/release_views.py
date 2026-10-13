@@ -1,5 +1,6 @@
 """Server-rendered release workspace using the same services as the API."""
 
+import json
 from datetime import timedelta
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext, pgettext_lazy
 from django.views.decorators.http import require_POST
@@ -61,8 +63,8 @@ RESOURCES = {
     "targets": (DeploymentTarget, api.TargetSerializer, gettext_lazy("Environment and public")),
     "executors": (ReleaseExecutor, api.ExecutorSerializer, gettext_lazy("Executors")),
     "items": (ReleaseItem, api.ReleaseItemSerializer, gettext_lazy("Release items")),
-    "stages": (ReleaseStage, api.StageSerializer, gettext_lazy("Steps")),
-    "stage-items": (StageItem, api.StageItemSerializer, gettext_lazy("Step items")),
+    "stages": (ReleaseStage, api.StageSerializer, gettext_lazy("Stages")),
+    "stage-items": (StageItem, api.StageItemSerializer, gettext_lazy("Stage items")),
     "dependencies": (VersionDependency, api.DependencySerializer, gettext_lazy("Dependencies accepted")),
     "projects": (VersionProject, api.ContributionSerializer, gettext_lazy("Contributing projects")),
     "deliveries": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
@@ -219,8 +221,9 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
     for name, field in form.fields.items():
         field.label = {
             "release": pgettext("release record", "Release"),
-            "stage": gettext("Step"),
+            "stage": gettext("Stage"),
             "item": gettext("Release item"),
+            "rollback_plan": gettext("Rollback plan"),
             "source": gettext("Source version"),
             "accepted_version": gettext("Accepted version"),
             "version": gettext("Version"),
@@ -252,21 +255,39 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
             # Hidden, so not posted, for a manual executor, which no protocol reaches (XCUT-05).
             field.required, field.empty_value = False, getattr(instance, "protocol_version", 1)
         if model is ReleaseStage and name == "change":
-            # A stage carries out a change still to decide or approved; its own change stays (XCUT-11),
-            # and so does the draft whose page sent here to plan its stages before submitting (R3-XCUT-02).
-            closed = ["DRAFT", "REJECTED", "CANCELLED", "IMPLEMENTED", "FAILED"]
-            kept = Q(pk=getattr(instance, "change_id", None))
-            if not instance and (initial or {}).get("change"):
-                try:
-                    kept |= Q(pk=UUID(str(initial["change"])), status="DRAFT")
-                except ValueError:
-                    pass
-            field.queryset = field.queryset.filter(~Q(status__in=closed) | kept)
+            # A stage carries out a change in preparation, under decision or approved; its own change
+            # stays (XCUT-11). Drafts are offered so every stage is planned before the one decision
+            # (R4-XCUT-01); each option says where its change stands.
+            field.queryset = field.queryset.filter(
+                Q(status__in=["DRAFT", "RETURNED", "ASSESSED", "APPROVED"])
+                | Q(pk=getattr(instance, "change_id", None))
+            )
+            field.label_from_instance = lambda change: f"{change} ({change.get_status_display()})"
+            # Choosing an approved change widens its authorized scope: the form says so on the spot
+            # (static/js/form-sections.js), as it does on re-display (R4-XCUT-02).
+            field.widget.attrs["data-option-warnings"] = json.dumps(
+                {
+                    str(change.pk): gettext(
+                        "Change %(change)s is approved: adding this stage changes its authorized scope, "
+                        "and the change goes back for decision before its stages run."
+                    )
+                    % {"change": str(change)}
+                    for change in field.queryset.filter(status="APPROVED").exclude(
+                        pk=getattr(instance, "change_id", None)
+                    )
+                }
+            )
             if not instance:
                 field.help_text = gettext(
                     "Adding a stage to an approved change sends the change back for decision: plan the "
                     "stages before submitting it."
                 )
+        if model is ReleaseStage and name == "release":
+            # A completed or cancelled release takes no new stage; the stage's own release stays.
+            field.queryset = field.queryset.filter(
+                ~Q(state__in=[Release.State.COMPLETED, Release.State.CANCELLED])
+                | Q(pk=getattr(instance, "release_id", None))
+            )
         if model is StageItem and name == "item":
             stage = (
                 (data or {}).get("stage")
@@ -304,22 +325,6 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
         )
         if isinstance(field.widget, forms.Textarea):
             field.widget.attrs["rows"] = 3
-    if model is ReleaseStage and not instance and (initial or {}).get("change") and "release" in form.fields:
-        # Sent by a change to plan its stages: a stage needs a release of the change's unit first.
-        try:
-            change = (
-                form.fields["change"].queryset.filter(pk=initial["change"]).select_related("unit").first()
-            )
-        except (ValidationError, ValueError):
-            change = None
-        if change and not form.fields["release"].queryset.filter(unit_id=change.unit_id).exists():
-            form.fields["release"].help_text = format_html(
-                '{} <a href="{}">{}</a>',
-                gettext("A stage belongs to a release of the change's unit, and %(unit)s has none yet.")
-                % {"unit": change.unit},
-                reverse("management:release-create", args=["releases"]) + f"?unit={change.unit_id}",
-                gettext("New release"),
-            )
     from core.forms import picker_label
     from core.people import people
     from work.permissions import eligible_users
@@ -394,11 +399,48 @@ def edit_record(request, kind, pk=None):
     if not _can_write(request.user, model, "update" if pk else "create"):
         raise PermissionDenied
     instance = get_object_or_404(api.scoped(request.user, model), pk=pk) if pk else None
+    # Validation copies the posted change onto the instance: what the stage carried until now.
+    stored_change = str(getattr(instance, "change_id", None) or "")
     initial = {name: request.GET[name] for name in serializer_class.Meta.fields if name in request.GET}
     initial.setdefault("owner", request.user.pk)
     form = edit_form(
         model, serializer_class, request.user, request.POST or None, request.FILES or None, instance, initial
     )
+    # A release created from a stage form goes back to it with the release chosen (R4-XCUT-01).
+    back = request.GET.get("next", "") if kind == "releases" and not instance else ""
+    if not (back.startswith("/") and url_has_allowed_host_and_scheme(back, {request.get_host()})):
+        back = ""
+    planned_change = None
+    if kind == "stages" and not instance:
+        # Sent by a change to plan its stages: they need a release, which can be created on the way.
+        try:
+            planned_change = (
+                form.fields["change"].queryset.filter(pk=initial["change"]).select_related("unit").first()
+                if initial.get("change")
+                else None
+            )
+        except (ValidationError, ValueError):
+            planned_change = None
+        if _can_write(request.user, Release, "create"):
+            query = {"unit": planned_change.unit_id} if planned_change else {}
+            link = format_html(
+                '<a href="{}">{}</a>',
+                reverse("management:release-create", args=["releases"])
+                + "?"
+                + urlencode({**query, "next": request.get_full_path()}),
+                gettext("New release"),
+            )
+            if (
+                planned_change
+                and not form.fields["release"].queryset.filter(unit=planned_change.unit).exists()
+            ):
+                link = format_html(
+                    "{} {}",
+                    gettext("A stage belongs to a release of the change's unit, and %(unit)s has none yet.")
+                    % {"unit": planned_change.unit},
+                    link,
+                )
+            form.fields["release"].help_text = link
     contextual_version = related_version(instance) if instance else None
     if not instance and kind in {"dependencies", "projects", "deliveries"}:
         parameter, related_model = {
@@ -443,6 +485,8 @@ def edit_record(request, kind, pk=None):
                 view.serializer_class = serializer_class
                 view.save_record(serializer, creating=not bool(pk))
                 messages.success(request, gettext("Record saved."))
+                if back:
+                    return redirect(f"{back}{'&' if '?' in back else '?'}release={serializer.instance.pk}")
                 return redirect(detail_url(kind, serializer.instance))
             except (ValidationError, APIValidationError) as exc:
                 form.add_error(None, _api_error_message(exc))
@@ -454,13 +498,14 @@ def edit_record(request, kind, pk=None):
             stage = api.scoped(request.user, ReleaseStage).filter(pk=request.GET["stage"]).first()
         except ValidationError:
             stage = None
-    if kind == "stages" and not instance:
-        # A new stage of an approved change widens its scope: say so before it is saved (R3-XCUT-02).
-        change = form["change"].value() if "change" in form.fields else None
+    chosen = str(form["change"].value() or "") if kind == "stages" else ""
+    if kind == "stages" and (not instance or chosen != stored_change):
+        # A stage joining an approved change widens its scope: say so before it is saved, on a new
+        # stage (R3-XCUT-02) as on an existing one linked to it (R4-XCUT-02).
         try:
             change = (
-                form.fields["change"].queryset.filter(pk=change, status="APPROVED").first()
-                if change
+                form.fields["change"].queryset.filter(pk=chosen, status="APPROVED").first()
+                if chosen
                 else None
             )
         except (ValidationError, ValueError):
@@ -477,7 +522,12 @@ def edit_record(request, kind, pk=None):
             if contextual_version
             else detail_url(kind, instance)
             if instance
-            else reverse("management:release-workspace", args=[kind]),
+            else back
+            or (
+                reverse("management:change-detail", args=[planned_change.pk])
+                if planned_change
+                else reverse("management:release-workspace", args=[kind])
+            ),
             **catalog_context,
         },
     )
@@ -942,7 +992,7 @@ def record_detail(request, kind="releases", pk=None):
         context["graph"] = services.version_graph(actor=request.user, stage=obj)
         groups.append(
             {
-                "title": gettext_lazy("Step items"),
+                "title": gettext_lazy("Stage items"),
                 "rows": [
                     row_data("stage-items", row)
                     for row in api.scoped(request.user, StageItem).filter(stage=obj)
@@ -976,15 +1026,24 @@ def record_detail(request, kind="releases", pk=None):
         if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state in {"APPROVED", "RUNNING"}:
             actions.append(("execute", gettext("Run in window"), False))
         if obj.state == "DEPLOYED":
-            actions.append(
-                (
-                    "accept-stage",
-                    gettext("Record functional acceptance")
-                    if obj.activation_required
-                    else gettext("Accept and make available"),
-                    True,
+            # accept_stage's rule: only the acceptance owner (else the release owner) accepts (R4-XCUT-06).
+            acceptor = obj.acceptance_owner or obj.release.owner
+            if acceptor.pk == request.user.pk:
+                actions.append(
+                    (
+                        "accept-stage",
+                        gettext("Record functional acceptance")
+                        if obj.activation_required
+                        else gettext("Accept and make available"),
+                        True,
+                    )
                 )
-            )
+            else:
+                from core.forms import person_label
+
+                context["acceptance_note"] = gettext("Only %(person)s accepts this stage.") % {
+                    "person": person_label(acceptor)
+                }
             if obj.activation_required and obj.functional_accepted_at:
                 actions.append(("activate", gettext("Activate for users"), True))
         if obj.state == "ACCEPTED" and obj.activation_required:
@@ -1121,11 +1180,12 @@ def record_detail(request, kind="releases", pk=None):
     labels = {
         **FIELD_LABELS,
         "state": gettext("Status"),
-        "approved_at": gettext("Approved"),
+        "approved_at": gettext("Approved at"),
         "completed_at": gettext("Done at"),
-        "actual_start": gettext("Real start"),
-        "actual_end": gettext("Real end"),
-        "accepted_at": gettext("Accepted"),
+        "actual_start": gettext("Actual start"),
+        "actual_end": gettext("Actual end"),
+        "accepted_at": gettext("Accepted at"),
+        "rollback_plan": gettext("Rollback plan"),
         "acceptance_notes": gettext("Evidence of acceptance"),
         "blocker": gettext("Pending item"),
         "unit": gettext("Unit"),

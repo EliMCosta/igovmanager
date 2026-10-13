@@ -14,8 +14,10 @@ from core.permissions import has_action_capability, scope_queryset
 from core.review import (
     notify,
     record_transition,
+    request_subject,
     require_assigned_reviewer,
     settle_own_requests,
+    settle_requests,
     validate_reviewer,
 )
 from governance.models import (
@@ -1451,6 +1453,8 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
     plan.last_review = timezone.localdate()
     plan.full_clean()
     plan.save(update_fields=["status", "approved_by", "approved_at", "last_review", "updated_at"])
+    # The approved plan answers every request about it, the owner's "needs review" among them.
+    settle_requests(request_subject(plan))
     notify(
         plan.submitted_by or plan.owner,
         key=f"continuity-approved:{plan.pk}:{plan.approved_at.isoformat()}",
@@ -1744,7 +1748,8 @@ def complete_continuity_exercise(
                     value0=localized_choice_label(exercise, "outcome", lower=True),
                 ),
                 link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
-                severity=NotificationSeverity.WARNING,
+                # A request to the owner: it settles when the revised plan is sent or approved (R4-XCUT-04).
+                about=plan,
             )
             if improvement is not None:
                 # Task creation needs task-management capability, a different domain than

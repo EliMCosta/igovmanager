@@ -745,3 +745,83 @@ def test_continuity_plan_reviews_lock_the_task_graph_before_the_plan(unit, user_
         return_continuity_plan(plan, reviewer, reason="Detail the recovery procedure.")
         submit_continuity_plan(plan, owner, reviewer)
         approve_continuity_plan(plan, reviewer)
+
+
+@pytest.mark.django_db
+def test_partial_result_names_its_improvement_and_the_review_request_settles(client, unit, user_factory):
+    """R4-XCUT-03/04/07: the opened improvement is named and linked, the review notice is an action
+    request answered by the approval, and the plan's reviewer comes preselected."""
+    from html import unescape
+
+    from core.localization import format_date
+    from core.models import NotificationSeverity
+    from governance.service_management_models import ServiceImprovement
+    from governance.services.audit_presentation import action_label
+    from tests.support.work import grant_work_management
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Portal", service_type=ServiceType.TECHNICAL, description="Portal", unit=unit, rto_hours=4
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-NAMED",
+        title="Portal recovery",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Critical interruption.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, reviewer)
+    approve_continuity_plan(plan, reviewer)
+    plan_execution(continuity=plan)
+    exercise = ContinuityExercise.objects.create(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=timezone.localdate(),
+        led_by=owner,
+    )
+    client.force_login(owner)
+    today = timezone.localdate()
+    response = client.post(
+        reverse("management:continuity-exercise-complete", args=[exercise.pk]),
+        {
+            "outcome": ExerciseOutcome.PARTIAL,
+            "occurred_on": today.isoformat(),
+            "achieved_rto_hours": "6",
+            "findings": "Restoration exceeded the objective.",
+            "corrective_actions": "Review the failover procedure.",
+            "action_due": (today + timedelta(days=10)).isoformat(),
+        },
+        follow=True,
+    )
+    improvement = ServiceImprovement.objects.get(continuity_exercise=exercise)
+    assert improvement.title == f"Investigate continuity deviation — PC-NAMED, exercise {format_date(today)}"
+    url = reverse("management:service-management-detail", args=["improvements", improvement.pk])
+    page = unescape(response.content.decode())
+    assert f'Improvement <a href="{url}">{improvement.title}</a> opened for' in page
+    assert f'Improvement: <a href="{url}?scope_unit=' in page  # on the exercise row
+    assert str(action_label("WORKFLOW_CONTINUITY_DEVIATION")) == "Opened for a continuity exercise deviation"
+
+    # A second improvement for the exercise: the form names the first and links it.
+    form = client.get(
+        reverse("management:service-management-create", args=["improvements"])
+        + f"?continuity_exercise={exercise.pk}"
+    )
+    assert form.context["form_warning"] == f"This exercise already has improvement {improvement.title}."
+    assert form.context["form_warning_link"]["url"] == url
+    assert "· Partial" in unescape(form.content.decode())  # the picker says the result
+
+    notice = Notification.objects.get(recipient=owner, dedup_key__startswith="continuity-review-required:")
+    assert notice.severity == NotificationSeverity.ACTION and notice.read_at is None
+    detail = client.get(reverse("management:continuity-detail", args=[plan.pk])).content.decode()
+    assert f'<option value="{reviewer.pk}" selected>' in detail
+    submit_continuity_plan(plan, owner, reviewer)
+    approve_continuity_plan(plan, reviewer)
+    notice.refresh_from_db()
+    assert notice.read_at is not None

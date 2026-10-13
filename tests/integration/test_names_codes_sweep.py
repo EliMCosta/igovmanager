@@ -84,7 +84,7 @@ def test_publication_names_its_editor_and_publisher(client, unit, user_factory):
     publication = Publication.objects.get(pk=publication.pk)
     client.force_login(publisher)
     detail = client.get(reverse("management:publication-detail", args=[publication.pk])).content.decode()
-    assert "· last editor: Gina Editorial" in detail
+    assert ">Last editor: Gina Editorial<" in detail  # no leading "·" (R4-XCUT-08)
     assert "Joao Publisher" in detail
     for login in (editor.username, publisher.username):
         assert login not in detail.replace(f"/{login}/", "")

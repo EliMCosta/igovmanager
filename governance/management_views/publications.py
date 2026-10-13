@@ -71,6 +71,7 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
+from governance.snapshot_choices import payload_code, payload_label
 
 
 @navigation_read_required("pages")
@@ -208,7 +209,11 @@ def _publication_source(publication):
     else:
         url = reverse(SOURCE_ROUTES[publication.resource_type], args=[resource.pk])
     try:
-        changed = json_value(resource_payload(resource)[2]) != publication.draft_payload
+        current = json_value(resource_payload(resource)[2])
+        draft = publication.draft_payload
+        changed = {key: payload_code(key, value) for key, value in current.items()} != {
+            key: payload_code(key, value) for key, value in draft.items()
+        }
     except ValidationError:  # e.g. a plan whose public PDF is not ready: nothing newer to prepare
         changed = False
     return resource, url, changed
@@ -498,12 +503,13 @@ def _payload_diff(before: dict, after: dict, *models) -> list[dict]:
             from governance.models import Service
 
             return ", ".join(sorted(str(service) for service in Service.objects.filter(pk__in=raw)))
-        return raw
+        return payload_label(key, raw)
 
     return [
         {"field": label(key), "before": value(key, before.get(key)), "after": value(key, after.get(key))}
         for key in sorted((set(before) | set(after)) - PAYLOAD_HIDDEN)
-        if before.get(key) != after.get(key)
+        # A code and an older payload's label for it are the same value (R4-XCUT-05).
+        if payload_code(key, before.get(key)) != payload_code(key, after.get(key))
     ]
 
 

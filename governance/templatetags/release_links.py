@@ -8,7 +8,8 @@ register = template.Library()
 
 
 @register.inclusion_tag("management/_release_relations.html", takes_context=True)
-def release_relations(context, obj):
+def release_relations(context, obj, add_url=None):
+    """The releases coordinated with ``obj``; ``add_url`` adds a stage to it (a change in preparation)."""
     from governance.release_api import scoped
     from governance.release_models import ReleaseStage
     from work.release_services import project_release_rows
@@ -32,4 +33,4 @@ def release_relations(context, obj):
         ]
     else:
         rows = []
-    return {"release_rows": rows, "request": request}
+    return {"release_rows": rows, "add_url": add_url, "request": request}

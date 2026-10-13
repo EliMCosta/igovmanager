@@ -544,6 +544,14 @@ def test_finding_requires_risk_link_and_notifies_risk_owner(finding_case, unit, 
     )
     with pytest.raises(ValidationError, match="central (risk )?record"):
         set_finding_risks(finding, reviewer, [])
+    # A request to the owner, answered by their next assessment of the risk (R4-XCUT-04).
+    notice = Notification.objects.get(dedup_key=f"compliance-finding-risk:{finding.pk}:{risk.pk}")
+    assert notice.severity == "ACTION" and notice.read_at is None
+    from governance.services.risks import assess_risk
+
+    assess_risk(risk, risk_owner, rationale="Exposure of the finding evaluated.")
+    notice.refresh_from_db()
+    assert notice.read_at is not None
 
 
 def test_create_risk_from_finding_links_origin_and_preserves_existing_links(finding_case, unit, client):

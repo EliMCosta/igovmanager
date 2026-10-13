@@ -57482,6 +57482,47 @@ msgstr "%(body)s (sin responsable elegible)"
 msgid "Follow the cycle (%(body)s)"
 msgstr "Seguir el ciclo (%(body)s)"
 
+msgid "Stages"
+msgstr "Etapas"
+
+msgid "Add stage"
+msgstr "Añadir etapa"
+
+#, python-format
+msgid "Only %(person)s accepts this stage."
+msgstr "Solo %(person)s acepta esta etapa."
+
+#, python-format
+msgid "The window starts at %(start)s; run the stage from then on."
+msgstr "La ventana empieza el %(start)s; ejecute la etapa a partir de entonces."
+
+#, python-format
+msgid "Investigate continuity deviation — %(plan)s, exercise %(date)s"
+msgstr "Investigar desviación de continuidad — %(plan)s, ejercicio del %(date)s"
+
+msgid "Exercise result recorded. Improvement <a href=\"{url}\">{title}</a> opened for {person}."
+msgstr "Resultado del ejercicio registrado. Mejora <a href=\"{url}\">{title}</a> abierta para {person}."
+
+msgid "Exercise result recorded. Improvement {title} opened for {person}."
+msgstr "Resultado del ejercicio registrado. Mejora {title} abierta para {person}."
+
+msgid "Improvement:"
+msgstr "Mejora:"
+
+msgctxt "audit action"
+msgid "Opened for a continuity exercise deviation"
+msgstr "Abierta por una desviación en un ejercicio de continuidad"
+
+#, python-format
+msgid "This exercise already has improvement %(title)s."
+msgstr "Este ejercicio ya tiene la mejora %(title)s."
+
+msgid "Open the improvement"
+msgstr "Abrir la mejora"
+
+msgid "Execution links updated. <a href=\"{url}\">Back to {record}</a>"
+msgstr "Enlaces de ejecución actualizados. <a href=\"{url}\">Volver a {record}</a>"
+
 #, python-format
 msgid "Add at least one budget item per year (zero allowed) for strategic action %(action)s."
 msgstr "Registre al menos una partida presupuestaria por ejercicio (se admite cero) para la acción estratégica %(action)s."

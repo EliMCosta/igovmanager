@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -240,10 +241,11 @@ def edit(request, kind, pk=None):
                 field.queryset = people(field.queryset, [getattr(user, "pk", user) for user in current])
                 field.label_from_instance = picker_label
             elif field.queryset.model._meta.label_lower == "governance.continuityexercise":
-                # Two exercises of a plan can fall on the same day: the type tells them apart.
+                # Two exercises of a plan can fall on the same day: the type tells them apart, and the
+                # result says which one deviated (R4-XCUT-03).
                 field.queryset = field.queryset.select_related("plan", "exercise_type")
                 field.label_from_instance = lambda exercise: (
-                    f"{exercise} · {exercise.exercise_type.display_label}"
+                    f"{exercise} · {exercise.exercise_type.display_label} · {exercise.get_outcome_display()}"
                 )
     # The unit owns the record, so offer only units where the action is allowed.
     _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
@@ -292,6 +294,30 @@ def edit(request, kind, pk=None):
         form.fields["change"].queryset = form.fields["change"].queryset.filter(
             ~models.Q(status__in=["REJECTED", "CANCELLED"]) | models.Q(pk=getattr(obj, "change_id", None))
         )
+    form_warning = None
+    if kind == "improvements" and "continuity_exercise" in form.fields:
+        # A deviating exercise opens its improvement with its result: before a second one is created for
+        # it, the form names the one it has and links it (R4-XCUT-03).
+        existing = {}
+        for row in (
+            services.visible_or_owned(request.user, model)
+            .filter(continuity_exercise__in=form.fields["continuity_exercise"].queryset)
+            .exclude(pk=getattr(obj, "pk", None))
+            .order_by("created_at")
+        ):
+            existing.setdefault(str(row.continuity_exercise_id), row)
+        warnings = {
+            key: {
+                "text": _("This exercise already has improvement %(title)s.") % {"title": row.title},
+                "url": reverse("management:service-management-detail", args=["improvements", row.pk]),
+                "link": _("Open the improvement"),
+            }
+            for key, row in existing.items()
+        }
+        form.fields["continuity_exercise"].widget.attrs["data-option-warnings"] = json.dumps(warnings)
+        chosen = str(form["continuity_exercise"].value() or "")
+        if chosen in warnings and chosen != str(getattr(obj, "continuity_exercise_id", "") or ""):
+            form_warning = warnings[chosen]
     # Prefill only records the user may pick here, or the form would refuse its own defaults.
     for name, value in initial.items():
         queryset = getattr(form.fields[name], "queryset", None)
@@ -325,6 +351,8 @@ def edit(request, kind, pk=None):
         {
             "title": title,
             "form": form,
+            "form_warning": form_warning and form_warning["text"],
+            "form_warning_link": form_warning and {"url": form_warning["url"], "label": form_warning["link"]},
             "cancel_url": reverse("management:service-management-list", args=[kind]),
         },
     )

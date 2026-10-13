@@ -76,6 +76,17 @@
   initializeReading();
   document.addEventListener('htmx:load', event => initializeReading(event.detail.elt));
 
+  // Esc closes a workflow popover (return, decision, withdrawal...) and goes back to its button, as
+  // the preferences and filters do (R4-XCUT-09).
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const details = event.target.closest?.('details.workflow-action[open], details.sensitive-action[open]');
+    if (!details) return;
+    event.preventDefault();
+    details.open = false;
+    details.querySelector('summary').focus();
+  });
+
   document.querySelectorAll('[data-preferences]').forEach(details => {
     const close = () => { details.open = false; };
     details.addEventListener('keydown', event => {

@@ -34,7 +34,7 @@
         </div>
       </dl>
     {% elif publication.resource_type == 'PROCESS' %}
-      <span class="service-type">{{ payload.code }} · {{ payload.category }}</span>
+      <span class="service-type">{{ payload.code }} · {{ payload.category|payload_label:"category" }}</span>
       <p class="lead detail-prose">{{ payload.description }}</p>
       <dl class="detail-grid">
         <div>

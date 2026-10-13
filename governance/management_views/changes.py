@@ -470,6 +470,8 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
                 plan_stages_url=plan_stages_url,
             ),
             "workflow_steps": CHANGE_STEPS,
+            # Every stage is planned before the one decision, not only the first (R4-XCUT-01).
+            "add_stage_url": plan_stages_url if editable else None,
         },
     )
 

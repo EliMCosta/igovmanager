@@ -1247,3 +1247,41 @@ def test_publication_reviews_lock_the_task_graph_before_the_publication(contract
         submit_for_review(publication, editor, publisher)
         approve(publication, publisher)
         withdraw(publication, publisher, reason="Outdated content")
+
+
+@pytest.mark.django_db
+def test_process_publication_stores_codes_and_a_label_in_another_language_is_no_change(unit, user_factory):
+    """R4-XCUT-05: codes in the payload, read in the reader's language; an older payload's labels
+    (in the preparer's language) compare equal to them."""
+    from django.utils import translation
+
+    from governance.management_views.publications import _payload_diff
+    from governance.models import ITProcess
+    from governance.services.publication import resource_payload
+    from governance.snapshot_choices import payload_label
+    from tests.support.it_processes import make_process
+
+    process = make_process(
+        unit, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), criticality="CRITICAL"
+    )
+    payload = resource_payload(process)[2]
+    assert (payload["category"], payload["criticality"], payload["lifecycle"]) == (
+        "OPERATION",
+        "CRITICAL",
+        process.lifecycle,
+    )
+    with translation.override("pt-br"):
+        legacy = {
+            **payload,
+            "category": process.category.display_label,
+            "criticality": process.get_criticality_display(),
+            "lifecycle": process.get_lifecycle_display(),
+        }
+    assert legacy["criticality"] != "CRITICAL"
+    assert _payload_diff(legacy, payload, ITProcess) == []
+    # A real change still shows, in the reader's language.
+    assert _payload_diff(legacy, {**payload, "criticality": "HIGH"}, ITProcess) == [
+        {"field": "Criticality", "before": "Critical", "after": "High"}
+    ]
+    assert payload_label("category", "OPERATION") == process.category.display_label
+    assert payload_label("category", "A renamed category") == "A renamed category"

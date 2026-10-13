@@ -810,6 +810,7 @@ def _gated_change_task(unit, planner, assignee=None):
             source_object_id=str(change.pk),
             responsibility_key="change-owner-test",
             title="Assess the change",
+            source_url=reverse("management:change-detail", args=[change.pk]),
             unit_id=str(unit.pk),
             assignee_id=(assignee or planner).pk,
             snapshot={"model_label": "governance.changeassessment", "domain_key": "mudancas"},
@@ -867,7 +868,12 @@ def test_a_cycle_manager_links_a_gated_task_from_its_banner(linked_task, unit, u
     field = page.context["task_form"]["target"]
     assert str(field.value()) == str(task.pk) and task in field.field.queryset
     assert re.search(rf'<option value="{task.pk}"[^>]*selected', page.content.decode())
-    client.post(execution, {"kind": "tasks", "target": task.pk})
+    linked = client.post(execution, {"kind": "tasks", "target": task.pk}, follow=True)
+    # The way back to the change it came from (R4-XCUT-08).
+    back = reverse("management:change-detail", args=[change.pk])
+    assert (
+        f'<a href="{back}">Back to Assess the change</a>' in [str(m) for m in linked.context["messages"]][0]
+    )
     assert 'id="planning-link-required"' not in client.get(detail).content.decode()
     # What was offered authorizes the task: it starts.
     assert transition_task(actor=planner, task=task, action="start").planning_started_at

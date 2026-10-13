@@ -87,6 +87,31 @@
       select.addEventListener("change", update);
       update();
     });
+    // A picker whose options carry consequences (data-option-warnings: {value: text or {text, url, link}})
+    // says them when one is chosen, before saving. On load the server already shows the warning.
+    root.querySelectorAll("select[data-option-warnings]").forEach((select) => {
+      if (select.dataset.warned) return;
+      select.dataset.warned = "true";
+      const warnings = JSON.parse(select.dataset.optionWarnings);
+      const box = document.createElement("p");
+      box.className = "ui-alert ui-alert-warning mt-2";
+      box.setAttribute("role", "status");
+      box.hidden = true;
+      select.after(box);
+      select.addEventListener("change", () => {
+        const warning = warnings[select.value];
+        box.replaceChildren();
+        box.hidden = !warning;
+        if (!warning) return;
+        box.append(warning.text || warning);
+        if (warning.url) {
+          const link = document.createElement("a");
+          link.href = warning.url;
+          link.textContent = warning.link;
+          box.append(" ", link);
+        }
+      });
+    });
   };
 
   // Reveal before the shared error-summary handler or native anchor navigation focuses the target.

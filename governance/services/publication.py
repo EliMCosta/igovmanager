@@ -429,9 +429,10 @@ def resource_payload(
                 "name": resource.name,
                 "description": resource.description,
                 "purpose": resource.purpose,
-                "category": resource.category.display_label,
-                "criticality": resource.get_criticality_display(),
-                "lifecycle": resource.get_lifecycle_display(),
+                # Codes, read in the reader's language (snapshot_choices.payload_label, R4-XCUT-05).
+                "category": resource.category.code,
+                "criticality": resource.criticality,
+                "lifecycle": resource.lifecycle,
                 "inputs": resource.inputs,
                 "outputs": resource.outputs,
                 "document_url": resource.document_url,
