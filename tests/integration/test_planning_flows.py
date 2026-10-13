@@ -974,6 +974,43 @@ def test_a_macro_action_detailed_by_an_approved_tactical_action_reads_as_covered
 
 
 @pytest.mark.django_db
+def test_a_renamed_macro_action_keeps_coverage_from_the_detail_of_its_earlier_version(
+    unit, user_factory
+):
+    from governance.models import ICTPlan
+    from governance.services.pdca import action_coverage
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="LINEAGE")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    strategic_v1 = _revision(strategic_plan, foundation, manager)
+    objective, _ = _strategic_content(strategic_v1, manager)
+    submit_plan_revision(strategic_v1, manager, approver)
+    _approve_plan(strategic_v1, approver, **_decision("STRAT-LINEAGE"))
+    strategic_v1.refresh_from_db()
+    tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic_v1)
+    detail, _, _ = _tactical_content(tactical, objective, need, manager)
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state=ICTPlanRevisionState.APPROVED)
+    ICTPlan.objects.filter(pk=tactical.plan_id).update(current_revision=tactical)
+
+    # The next revision renames the macro-action; the in-force detail names its earlier version (R12 review).
+    strategic_v2 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v1)
+    _strategic_content(strategic_v2, manager)
+    macro_v2 = strategic_v2.planningactions.get()
+    PlanningAction.objects.filter(pk=macro_v2.pk).update(code="MACRO-RENAMED")
+    ICTPlanRevision.objects.filter(pk=strategic_v1.pk).update(state=ICTPlanRevisionState.SUPERSEDED)
+    ICTPlanRevision.objects.filter(pk=strategic_v2.pk).update(state=ICTPlanRevisionState.APPROVED)
+    ICTPlan.objects.filter(pk=strategic_plan.pk).update(current_revision=strategic_v2)
+    macro_v2.refresh_from_db()
+
+    coverage = action_coverage(macro_v2)
+    assert coverage["authorized"] is True
+    assert coverage["notice"] == f"Covered through tactical action {detail.code} ({tactical.plan.code})."
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("missing_macro", [False, True])
 def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     unit, user_factory, missing_macro, monkeypatch

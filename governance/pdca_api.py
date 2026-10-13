@@ -318,12 +318,17 @@ class PlanningPDCAViewSet(viewsets.ReadOnlyModelViewSet):
                     if revision.state in {"APPROVED", "SUPERSEDED"}
                     else pdca.management_payload(revision, restricted=restricted)
                 )
+                lineage = (
+                    m.revision_lineage_map(revision)
+                    if revision.plan.kind == m.ICTPlanKind.STRATEGIC
+                    else None
+                )
                 payloads.append(
                     {
                         "id": revision.pk,
                         "management": management,
                         "coverage": [
-                            pdca.action_coverage(item)
+                            pdca.action_coverage(item, lineage)
                             for item in visible_actions(revision, self.request.user)
                         ],
                     }

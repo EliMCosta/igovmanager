@@ -482,14 +482,15 @@ def require_actions(actions, *, on_date=None, missing_message=None):
     )
 
 
-def action_coverage(action):
+def action_coverage(action, lineage=None):
     if action.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
         # A macro-action is covered through the tactical actions of approved, current revisions that
-        # detail it; name them (R6-PLAN-06).
+        # detail any earlier version of it; name them (R6-PLAN-06, R12 review).
+        lineage = m.revision_lineage_map(action.plan_revision) if lineage is None else lineage
+        versions = [pk for pk, head in lineage.items() if head == action.pk]
         details = (
             m.PlanningAction.objects.filter(
-                strategic_action__plan_revision__plan_id=action.plan_revision.plan_id,
-                strategic_action__code=action.code,
+                strategic_action_id__in=versions,
                 plan_revision__state="APPROVED",
                 plan_revision__plan__current_revision=F("plan_revision"),
             )
