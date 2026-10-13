@@ -293,6 +293,22 @@ def test_accrual_projection_prefers_actuals_then_adjustments_then_the_rate(unit,
     assert data["cumulative"][-1] == data["total"]
 
 
+def test_a_renewal_addendum_spreads_the_global_value_over_the_whole_term(unit):
+    # 12 months at 1000, renewed for 12 more: the addendum carries the global value after it (24000).
+    contract = _contract(unit, start=date(YEAR, 1, 1), end=date(YEAR, 12, 31))
+    m.ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ADDENDUM",
+        sequence=1,
+        start_date=date(YEAR + 1, 1, 1),
+        end_date=date(YEAR + 1, 12, 31),
+        value=Decimal("24000"),
+    )
+    contract.refresh_from_db()
+    cells = finance.contract_schedule(contract, YEAR, actual={}, overrides={})
+    assert {cell["value"] for cell in cells} == {Decimal("1000")}
+
+
 def test_a_contract_charged_to_two_appropriations_adds_both_up(unit, user_factory):
     contract = _contract(unit, start=date(YEAR - 1, 1, 1))
     reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)

@@ -297,8 +297,8 @@ def appropriation_issues(revision) -> list[str]:
 def contract_term(contract, instruments) -> tuple[Decimal | None, date | None, date | None]:
     """Monthly rate and term months of a contract, from its latest valued instrument.
 
-    The rate spreads that instrument's value over its own period, or over the contract term
-    when the instrument has no dates.
+    An instrument's value is the contract's global value after it, so the rate spreads it over the
+    whole term (first start to current end), not over the instrument's own period (R5-FIN-01).
     """
     valued = [item for item in instruments if item.value is not None]
     latest = max(
@@ -310,13 +310,9 @@ def contract_term(contract, instruments) -> tuple[Decimal | None, date | None, d
     start, end = (min(starts) if starts else None), contract.current_end_date
     if latest is None or not start or not end or end < start:
         return None, None, None
-    rate_start, rate_end = (
-        (latest.start_date, latest.end_date)
-        if latest.start_date and latest.end_date and latest.end_date >= latest.start_date
-        else (start, end)
-    )
-    # ponytail: a flat rate, not capped at the remaining contract value; month adjustments correct it.
-    rate = (latest.value / month_span(rate_start, rate_end)).quantize(money_quantum())
+    # ponytail: a flat rate over the whole term — a renewal at a new price averages both periods;
+    # month adjustments and recognized actuals correct it. Per-instrument segments if that matters.
+    rate = (latest.value / month_span(start, end)).quantize(money_quantum())
     return rate, start.replace(day=1), end.replace(day=1)
 
 
