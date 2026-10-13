@@ -57652,3 +57652,6 @@ msgstr "Envie a necessidade %(code)s para a coleta"
 #, python-format
 msgid "Accept or return need %(code)s"
 msgstr "Aceite ou devolva a necessidade %(code)s"
+
+msgid "Required for a complete analysis with a single alternative."
+msgstr "Obrigatório na análise completa com uma só alternativa."

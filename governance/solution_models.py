@@ -27,7 +27,11 @@ class PlanningSolution(ICTPlanRevisionContent):
     analysis_reason = models.TextField(_("Reason for the analysis depth"))
     significant_change = models.BooleanField(_("Significant architecture change"), default=False)
     high_risk = models.BooleanField(_("High risk"), default=False)
-    single_option_reason = models.TextField(_("Why other alternatives are not viable"), blank=True)
+    single_option_reason = models.TextField(
+        _("Why other alternatives are not viable"),
+        blank=True,
+        help_text=_("Required for a complete analysis with a single alternative."),
+    )
     reconciliation = models.TextField(_("Estimate and action budget reconciliation"), blank=True)
     selected_option = models.ForeignKey(
         "governance.PlanningSolutionOption",
