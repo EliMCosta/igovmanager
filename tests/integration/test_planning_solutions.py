@@ -286,6 +286,31 @@ def test_solution_form_offers_accepted_needs_before_actions(planning_case, clien
     assert page.context["form"].fields["needs"].queryset.filter(pk=need.pk).exists()
 
 
+def test_strategic_plan_flags_an_accepted_need_without_a_solution(planning_case, client):
+    from governance.services.planning import plan_content_issues
+    from governance.services.planning_workspace import cycle_url
+
+    actor, _, cycle, _, need, revision, action = planning_case
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")
+    action.solution.needs.clear()
+    revision.refresh_from_db()
+    notice = f"Need {need.code}, accepted in the inventory, has no strategic solution yet: create one."
+    create = reverse("management:planning-value-create", args=["solutions"])
+    link = f"{create}?revision={revision.pk}&amp;need={need.pk}"
+    client.force_login(actor)
+    # In the overview's next actions and atop Solutions and goals, with "New solution" carrying the need.
+    for page in (
+        cycle_url(cycle, "overview", revision=revision),
+        cycle_url(cycle, "plan", revision=revision, section="solutions"),
+    ):
+        html = client.get(page).content.decode()
+        assert f'href="{link}' in html and notice in html
+    form = client.get(f"{create}?revision={revision.pk}&need={need.pk}").context["form"]
+    assert form["needs"].value() == [str(need.pk)]
+    # A notice, not a submission issue (R8-PLAN-02).
+    assert notice not in [str(issue) for issue in plan_content_issues(revision)]
+
+
 def test_solution_edit_form_keeps_the_owner_and_rejects_malformed_ids(planning_case, client, user_factory):
     actor, _, _, _, _, _, action = planning_case
     owner = user_factory(role=None)

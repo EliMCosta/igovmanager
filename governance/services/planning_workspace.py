@@ -387,6 +387,29 @@ def derivable_solutions(user, revision):
     )
 
 
+def unsolved_need_notices(revision, user, cycle):
+    """Accepted needs of the revision's inventory that no solution of this strategic revision answers,
+    each with a "New solution" link carrying it (R8-PLAN-02). A notice, not a submission issue: a
+    strategic plan may leave a need to a later revision. IT staff needs are met by personnel actions."""
+    needs = visible(
+        m.PlanningNeed.objects.filter(campaign__foundation=revision.foundation_id, state="ACCEPTED")
+        .exclude(category="PERSONNEL")
+        .exclude(solutions__plan_revision=revision)
+        .order_by("code"),
+        user,
+        cycle,
+    )
+    create = reverse("management:planning-value-create", args=["solutions"])
+    return [
+        Issue(
+            gettext("Need %(code)s, accepted in the inventory, has no strategic solution yet: create one.")
+            % {"code": need.code},
+            url=f"{create}?{urlencode({'revision': revision.pk, 'need': need.pk})}",
+        )
+        for need in needs
+    ]
+
+
 def managers(user, cycle, action="update"):
     try:
         planning_access.ensure_cycle_manager(user, cycle, action=action)
@@ -1119,6 +1142,9 @@ def workspace(request, cycle):
         in {PlanningFoundationState.PREPARATION_RETURNED, PlanningFoundationState.INVENTORY_RETURNED}
         else None,
         "planning_solutions": visible_solutions(user).filter(plan_revision=revision) if revision else [],
+        "need_notices": unsolved_need_notices(revision, user, cycle)
+        if editable and revision.foundation_id and revision.plan.kind == ICTPlanKind.STRATEGIC
+        else [],
         "derivable_solutions": derivable_solutions(user, revision)
         if editable and section == "solutions" and managers(user, cycle, action="create")
         else [],

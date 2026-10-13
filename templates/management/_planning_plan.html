@@ -11,6 +11,7 @@
     <h2>{% translate "Solutions and goals" %}</h2>
     {% if editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' 'solutions' %}?revision={{ revision.pk }}{% endscope_link %}">{% translate "New solution" %}</a>{% endif %}
   </div>
+  {% include "management/_planning_need_notices.html" %}
   <p>{% translate "Group accepted needs, compare alternatives and define measurable outcomes before breaking the chosen solution into actions." %}</p>
   {% if derivable_solutions %}
   <div class="ui-alert ui-alert-info" id="strategic-solutions">

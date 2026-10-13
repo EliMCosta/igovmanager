@@ -57536,3 +57536,7 @@ msgstr "A versão da entrega não integra a etapa."
 #, python-format
 msgid "No collection is open in your cycle %(cycle)s: start its annual review to open a new collection."
 msgstr "Nenhuma coleta aberta no seu ciclo %(cycle)s: inicie a revisão anual dele para abrir uma nova coleta."
+
+#, python-format
+msgid "Need %(code)s, accepted in the inventory, has no strategic solution yet: create one."
+msgstr "A necessidade %(code)s, aceita no inventário, ainda não tem solução estratégica: crie uma."

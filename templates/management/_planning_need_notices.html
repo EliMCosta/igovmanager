@@ -1,0 +1,5 @@
+{% load govtic %}{% if need_notices %}{# Not a submission issue: the strategic plan may leave a need to a later revision (R8-PLAN-02). #}
+<div class="ui-alert ui-alert-info" role="status">
+  <ul class="mb-0">{% for notice in need_notices %}<li>{% module_link notice.url %}<a href="{% scope_link %}{{ notice.url }}{% endscope_link %}">{{ notice }}</a>{% endmodule_link %}</li>{% endfor %}</ul>
+</div>
+{% endif %}

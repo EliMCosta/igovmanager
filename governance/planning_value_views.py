@@ -227,6 +227,8 @@ def edit(request, kind, pk=None):
         if kind == "solutions":
             if not pk:  # initial overrides the instance: an edit keeps the accountable owner
                 initial["owner"] = request.user.pk
+                if request.GET.get("need"):  # "New solution" from a need without one (R8-PLAN-02)
+                    initial["needs"] = [request.GET["need"]]
             revision_id = (
                 request.POST.get("plan_revision") or request.GET.get("revision") or instance.plan_revision_id
             )
