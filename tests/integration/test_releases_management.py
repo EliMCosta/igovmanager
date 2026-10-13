@@ -691,12 +691,11 @@ def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_s
     assert Notification.objects.filter(dedup_key=f"release-event:{deploy_event.pk}:{owner.pk}").count() == 1
     assert Notification.objects.filter(dedup_key__startswith=f"release-event:{deploy_event.pk}:").count() == 1
 
-    # An acceptor who may not run the stage hears of it once deployed, not when it starts; the owner reads
-    # the start as an outcome (R5-XCUT-04).
-    from core.models import NotificationSeverity, Role
+    # Another acceptor hears of the stage once deployed, not when it starts; the owner reads the start as an
+    # outcome (R5-XCUT-04).
+    from core.models import NotificationSeverity
 
-    reader = user_factory(role=Role.VIEWER, unit=release.unit)
-    stage.acceptance_owner = reader
+    stage.acceptance_owner = acceptance_owner
     stage.save(update_fields=["acceptance_owner"])
     event(release, deployer, "DEPLOY", "", stage=stage)
     started = ReleaseEvent.objects.filter(release=release, action="DEPLOY").exclude(pk=deploy_event.pk).get()
