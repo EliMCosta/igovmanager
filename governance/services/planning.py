@@ -3510,6 +3510,18 @@ def _strategic_window_issues(revision):
                     url=url,
                 )
             )
+    if errors:
+        from governance.services.planning_workspace import cycle_url
+
+        # Widening a strategic window takes a revision of the strategic plan: lead there too (R6-PLAN-04).
+        strategic_plan = revision.strategic_plan_revision.plan
+        errors.append(
+            Issue(
+                gettext("To move a strategic action's window, revise the strategic plan %(plan)s first.")
+                % {"plan": strategic_plan.code},
+                url=cycle_url(strategic_plan.cycle, "overview", plan=strategic_plan),
+            )
+        )
     return errors
 
 

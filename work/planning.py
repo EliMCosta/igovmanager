@@ -207,10 +207,15 @@ def earlier_start_actions(project, user):
     from core.models import Notification
 
     for action in actions:
-        # Where the coordination brings the start forward: the plan's overview offers a new revision.
-        action.plan_url = cycle_url(
-            action.plan_revision.plan.cycle, "overview", plan=action.plan_revision.plan
+        # Where the coordination brings the start forward: the plan's overview offers a new revision, the
+        # strategic plan's first when its authorizing action starts later still (R6-PLAN-04).
+        macro = action.strategic_action
+        plan = (
+            macro.plan_revision.plan
+            if macro is not None and today < macro.planned_start
+            else action.plan_revision.plan
         )
+        action.plan_url = cycle_url(plan.cycle, "overview", plan=plan)
         # Asked already: the approved revision that answers it replaces this action (R4-PLAN-04).
         action.earlier_start_request = (
             Notification.objects.filter(dedup_key=_earlier_start_key(action, project))
@@ -252,18 +257,31 @@ def request_earlier_start(*, actor, project, action, reason=""):
         )
     reason = reason.strip()[:500]
     macro = action.strategic_action
+    # Bringing the start forward takes a revision of the plan (R4-PLAN-04); a tactical start before its
+    # strategic action's breaks the authorization (R5-PLAN-03), so the strategic plan goes first and
+    # plan_url leads there (R6-PLAN-04).
     if macro is not None and timezone.localdate() < macro.planned_start:
-        # A tactical start before its strategic action's breaks the authorization (R5-PLAN-03).
-        reason = format_lazy(
-            "{} {}",
-            format_lazy(
-                gettext_lazy(
-                    "The strategic action {action} starts on {start}: revise the strategic plan first."
-                ),
-                action=macro.code,
-                start=localized_date(macro.planned_start),
+        message = format_lazy(
+            gettext_lazy(
+                "{person} asks to bring the planned start ({start}) forward. Revise the strategic plan first "
+                "({action} starts on {action_start}), then the tactical plan, and move the planned starts. "
+                "{reason}"
             ),
-            reason,
+            person=person_label(actor),
+            start=localized_date(action.planned_start),
+            action=macro.code,
+            action_start=localized_date(macro.planned_start),
+            reason=reason,
+        )
+    else:
+        message = format_lazy(
+            gettext_lazy(
+                "{person} asks to bring the planned start ({start}) forward: open a revision of the plan and "
+                "move the planned start. {reason}"
+            ),
+            person=person_label(actor),
+            start=localized_date(action.planned_start),
+            reason=reason,
         )
     notify(
         cycle.owner,
@@ -273,16 +291,7 @@ def request_earlier_start(*, actor, project, action, reason=""):
             action=action.code,
             project=project.code,
         ),
-        # Bringing the start forward takes a revision of the plan (R4-PLAN-04).
-        message=format_lazy(
-            gettext_lazy(
-                "{person} asks to bring the planned start ({start}) forward: open a revision of the plan and "
-                "move the planned start. {reason}"
-            ),
-            person=person_label(actor),
-            start=localized_date(action.planned_start),
-            reason=reason,
-        ),
+        message=message,
         link=action.plan_url,
         actor=actor,
         about=action,

@@ -666,6 +666,14 @@ def test_tactical_action_outside_its_strategic_window_blocks_submission(unit, us
         f"{action.code} ends after the strategic action {macro.code} ({format_date(end)}): "
         "revise the strategic plan or adjust the dates.",
     ]
+    # Besides each action, the strategic plan where the window moves (R6-PLAN-04).
+    from governance.services.planning_workspace import cycle_url
+
+    (lead,) = [issue for issue in plan_content_issues(tactical) if "window" in issue]
+    assert (
+        lead == f"To move a strategic action's window, revise the strategic plan {strategic.plan.code} first."
+    )
+    assert lead.url == cycle_url(cycle, "overview", plan=strategic.plan)
 
 
 @pytest.mark.django_db

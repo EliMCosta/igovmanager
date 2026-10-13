@@ -57400,3 +57400,11 @@ msgstr "Uma macroação estratégica e as ações táticas que a detalham contam
 #, python-format
 msgid "No collection is open: start the annual review of %(cycle)s to open a new collection."
 msgstr "Nenhuma coleta aberta: inicie a revisão anual de %(cycle)s para abrir uma nova coleta."
+
+#, python-brace-format
+msgid "{person} asks to bring the planned start ({start}) forward. Revise the strategic plan first ({action} starts on {action_start}), then the tactical plan, and move the planned starts. {reason}"
+msgstr "{person} pede para antecipar o início planejado ({start}). Revise primeiro o plano estratégico ({action} começa em {action_start}), depois o plano tático, e altere os inícios previstos. {reason}"
+
+#, python-format
+msgid "To move a strategic action's window, revise the strategic plan %(plan)s first."
+msgstr "Para mudar a janela de uma ação estratégica, revise primeiro o plano estratégico %(plan)s."

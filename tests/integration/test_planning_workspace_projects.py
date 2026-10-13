@@ -730,12 +730,11 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     request = Notification.objects.get(recipient=manager, about=f"governance.planningaction:{action.pk}")
     assert request.severity == NotificationSeverity.ACTION
     assert (
-        f"The strategic action {action.code} starts on {localized_date(today + timedelta(days=3))}: "
-        "revise the strategic plan first. The supplier is ready."
+        f"Revise the strategic plan first ({action.code} starts on {localized_date(today + timedelta(days=3))}), "
+        "then the tactical plan, and move the planned starts. The supplier is ready."
     ) in request.message
-    # The coordinator lands where a revision opens, told what to do (R4-PLAN-04).
-    assert request.link == cycle_url(revision.plan.cycle, "overview", plan=revision.plan)
-    assert "open a revision of the plan and move the planned start" in request.message
+    # The coordinator lands where a revision of the strategic action's plan opens (R4-PLAN-04, R6-PLAN-04).
+    assert request.link == cycle_url(revision.plan.cycle, "overview", plan=action.plan_revision.plan)
     # Asked once: the project says so instead of offering the request again.
     page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
     assert f"Request an earlier start of {action.code}" not in page
