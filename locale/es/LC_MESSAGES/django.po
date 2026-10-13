@@ -57759,3 +57759,7 @@ msgstr "Como alternativa, la coordinación de la recolección abierta puede prop
 #, python-format
 msgid "Decided in revision %(revision)s"
 msgstr "Decidido en la revisión %(revision)s"
+
+#, python-format
+msgid "With the conclusion “%(conclusion)s”, the alternative must be “%(approach)s”; for “%(current)s”, choose “%(fits)s”."
+msgstr "Con la conclusión “%(conclusion)s”, la alternativa debe ser “%(approach)s”; para “%(current)s”, elija “%(fits)s”."

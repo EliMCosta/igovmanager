@@ -55,6 +55,39 @@ def test_assessment_precedes_actions(planning_case, client):
     assert solutions.plan_issues(revision)  # An incomplete delivery plan still cannot be submitted.
 
 
+def test_a_conclusion_that_does_not_fit_the_alternative_says_what_fits(planning_case, client):
+    actor, *_, revision, action = planning_case
+    solution = action.solution
+    assessment = solution.assessment
+    m.PlanningSolutionOption.objects.filter(pk=assessment.option_id).update(approach="REUSE")
+    m.PlanningSolutionAssessment.objects.filter(pk=assessment.pk).update(conclusion="ADAPT")
+    assessment = m.PlanningSolutionAssessment.objects.get(pk=assessment.pk)
+    edit = reverse("management:planning-assessment-edit", args=[revision.pk, assessment.pk])
+    advice = (
+        "With the conclusion “Viable adaptation”, the alternative must be “Improve the process or service”; "
+        "for “Reuse an existing solution”, choose “Existing solution meets the need”."
+    )
+    issue = next(item for item in assurance.assessment_issues(assessment) if item == advice)
+    assert issue.url == edit
+    client.force_login(actor)
+    html = client.get(
+        reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    ).content.decode()
+    # Consolidating would be refused: editing the assessment leads, the reason beside it (R7-PLAN-04).
+    assert f'class="ui-button ui-button-primary" href="{edit}' in html
+    assert 'disabled aria-describedby="consolidate-blocked">Consolidate assessment<' in html
+    assert (
+        f'<span class="ui-hint" id="consolidate-blocked"><a href="{edit}?' in html
+        and f">{advice}</a>" in html
+    )
+    # A solution with a single alternative assesses that one.
+    assert solution.options.count() == 1
+    form = client.get(
+        reverse("management:planning-assessment-create", args=[revision.pk]), {"solution": solution.pk}
+    ).context["form"]
+    assert form.initial["option"] == assessment.option_id
+
+
 def test_a_solution_without_alternatives_leads_to_adding_one(planning_case, client):
     actor, *_, revision, action = planning_case
     solution = solutions.save_solution(

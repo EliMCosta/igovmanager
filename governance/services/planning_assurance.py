@@ -474,10 +474,26 @@ def assessment_issues(item, *, current=False):
         and not item.elements.filter(kind="RESOURCE", resource__isnull=False).exists()
     ):
         issues.append(_("Identify the catalog elements supporting reuse or adaptation."))
-    if item.conclusion == "EXISTING" and item.option.approach != "REUSE":
-        issues.append(_("An existing adequate solution requires the reuse alternative."))
-    if item.conclusion == "ADAPT" and item.option.approach != "IMPROVE":
-        issues.append(_("A viable adaptation requires the improvement alternative."))
+    required = {"EXISTING": "REUSE", "ADAPT": "IMPROVE"}.get(item.conclusion)
+    if required and item.option.approach != required:
+        # Name both ways out, with the labels the forms show (R7-PLAN-04).
+        approaches = dict(item.option._meta.get_field("approach").choices)
+        fits = {"REUSE": "EXISTING", "IMPROVE": "ADAPT"}.get(item.option.approach, "GAP")
+        issues.append(
+            Issue(
+                _(
+                    "With the conclusion “%(conclusion)s”, the alternative must be “%(approach)s”; "
+                    "for “%(current)s”, choose “%(fits)s”."
+                )
+                % {
+                    "conclusion": item.get_conclusion_display(),
+                    "approach": approaches[required],
+                    "current": item.option.get_approach_display(),
+                    "fits": dict(item._meta.get_field("conclusion").choices)[fits],
+                },
+                url=reverse("management:planning-assessment-edit", args=[item.plan_revision_id, item.pk]),
+            )
+        )
     if (
         not simplified
         and item.option.approach != "NO_CHANGE"

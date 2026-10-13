@@ -57454,3 +57454,7 @@ msgstr "Como alternativa, a coordenação da coleta aberta pode propô-la. Peça
 #, python-format
 msgid "Decided in revision %(revision)s"
 msgstr "Decidido na revisão %(revision)s"
+
+#, python-format
+msgid "With the conclusion “%(conclusion)s”, the alternative must be “%(approach)s”; for “%(current)s”, choose “%(fits)s”."
+msgstr "Com a conclusão “%(conclusion)s”, a alternativa deve ser “%(approach)s”; para “%(current)s”, escolha “%(fits)s”."

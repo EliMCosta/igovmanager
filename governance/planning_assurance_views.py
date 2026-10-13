@@ -279,6 +279,11 @@ def edit(request, revision_pk, pk=None):
                 form.initial["scenario"] = created
         except ValidationError:
             pass
+    if not pk and item.solution_id and not form.is_bound:
+        # A solution with a single alternative assesses that one (R7-PLAN-04).
+        options = list(item.solution.options.values_list("pk", flat=True)[:2])
+        if len(options) == 1:
+            form.initial["option"] = options[0]
     heading_links, description = [], ""
     if not scenarios.exists() and not (item.solution_id and item.solution.analysis_level == "SIMPLIFIED"):
         description = _(
