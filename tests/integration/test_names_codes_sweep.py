@@ -191,7 +191,8 @@ def test_release_operations_name_what_they_did(client, release_setup):
         return [str(m) for m in response.context["messages"]]
 
     assert act("releases", s["release"].pk, "approve-release") == ["Release approved."]
-    assert act("stages", s["stage"].pk, "execute") == ["Deployment requested."]
+    # A manual stage is deployed by hand, then confirmed (R7-XCUT-02).
+    assert act("stages", s["stage"].pk, "execute") == ["Stage started: deploy it and confirm the result."]
     assert act(
         "stages",
         s["stage"].pk,

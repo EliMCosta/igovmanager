@@ -622,9 +622,9 @@ class ReleaseStage(ValidatedRecord):
         )
         if (old and any(getattr(old, f) != getattr(self, f) for f in fields)) or not old:
             if Release.objects.get(pk=self.release_id).state != Release.State.DRAFT:
-                raise ValidationError(gettext("Replan the release before changing the steps."))
+                raise ValidationError(gettext("Replan the release before changing the stages."))
             if old and old.actual_start:
-                raise ValidationError(gettext("Steps performed are immutable; add another step."))
+                raise ValidationError(gettext("Stages performed are immutable; add another stage."))
 
     def __str__(self):
         return f"{self.release.code} · {self.title}"
@@ -656,14 +656,14 @@ class StageItem(ValidatedRecord):
             return
         previous = type(self).objects.filter(pk=self.pk).first()
         if previous and previous.stage_id != self.stage_id:
-            raise ValidationError(gettext("The item step is unchangeable."))
+            raise ValidationError(gettext("The item's stage is unchangeable."))
         if self.stage.release_id != self.item.release_id:
-            raise ValidationError(gettext("The item does not belong to the release of the step."))
+            raise ValidationError(gettext("The item does not belong to the release of the stage."))
         if (
             Release.objects.get(pk=self.stage.release_id).state != Release.State.DRAFT
             or self.stage.actual_start
         ):
-            raise ValidationError(gettext("Replan a step not yet executed to change your items."))
+            raise ValidationError(gettext("Replan a stage not yet executed to change its items."))
 
 
 class DeploymentState(VersionTarget, ValidatedRecord):

@@ -408,16 +408,22 @@ def event(release, actor, action, notes="", stage=None):
             # The acceptor hears of the stage once deployed, asked to accept it; its start reaches the
             # release owner only (R5-XCUT-04).
             continue
+        asks = action == "DEPLOYED" and recipient.pk == acceptor_id
         notify(
             recipient,
             key=f"release-event:{release_event.pk}:{recipient.pk}",
-            # Each stage's events read apart: two accepted stages are two notices (R3-XCUT-10).
-            title=format_lazy("{} · {}: {}", release.code, stage.title, release_event.action_label)
+            # Each stage's events read apart: two accepted stages are two notices (R3-XCUT-10); the
+            # acceptor is asked by name (R7-XCUT-02).
+            title=format_lazy(
+                gettext_lazy("Accept stage: {value0} · {value1}"), value0=release.code, value1=stage.title
+            )
+            if asks
+            else format_lazy("{} · {}: {}", release.code, stage.title, release_event.action_label)
             if stage is not None
             else format_lazy("{}: {}", release.code, release_event.action_label),
             message=notes or release.title,
             link=reverse("management:release-detail", kwargs={"pk": release.pk}),
-            about=stage if action == "DEPLOYED" and recipient.pk == acceptor_id else None,
+            about=stage if asks else None,
         )
 
 
@@ -646,7 +652,7 @@ def window_issue(stage):
             )
         )
     if now >= stage.planned_end:
-        return gettext("Outside the authorized window; replan the step.")
+        return gettext("Outside the authorized window; replan the stage.")
     return None
 
 
@@ -700,7 +706,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
         errors.extend(authorization_blockers(stage.change, viewer or actor))
         # The approval covers the scope; the window keeps it while inside the change's (XCUT-01).
         if stage.change.planned_start > stage.planned_start or stage.change.planned_end < stage.planned_end:
-            errors.append(gettext("The change window does not cover the step."))
+            errors.append(gettext("The change window does not cover the stage."))
     if stage.target.environment == DeploymentTarget.Environment.PRODUCTION:
         change = stage.change
         if not change or change.status != "APPROVED":
@@ -708,7 +714,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
         elif not {v.target.topology_node.pk for v in versions if hasattr(v.target, "topology_node")} <= set(
             change.target_nodes.values_list("pk", flat=True)
         ):
-            errors.append(gettext("The scope of change does not cover the items of the step."))
+            errors.append(gettext("The scope of change does not cover the items of the stage."))
         tests = stage.release.stages.filter(position__lt=stage.position, target__environment="TEST")
         if execution:
             tests = tests.filter(state=ReleaseStage.State.ACCEPTED)
@@ -778,15 +784,15 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
         if stage.release.stages.filter(
             position__lt=stage.position, executions__state__in=["QUEUED", "RUNNING", "VERIFYING"]
         ).exists():
-            errors.append(gettext("An earlier step has unconfirmed execution."))
+            errors.append(gettext("An earlier stage has unconfirmed execution."))
         if stage.release.stages.filter(position__gt=stage.position, actual_start__isnull=False).exists():
-            errors.append(gettext("A later step has already been started; replan the pending step."))
+            errors.append(gettext("A later stage has already been started; replan the pending stage."))
         if (
             stage.release.stages.filter(position__lt=stage.position, required=True)
             .exclude(state="ACCEPTED")
             .exists()
         ):
-            errors.append(gettext("An earlier mandatory step has not yet been accepted."))
+            errors.append(gettext("An earlier mandatory stage has not yet been accepted."))
         if issue := window_issue(stage):
             errors.append(issue)
         if release_snapshot(stage.release) != stage.release.approval_snapshot:
@@ -846,14 +852,14 @@ def approval_blockers(release, *, actor, viewer=None):
     ``actor`` None only describes them (no permission check), for ``viewer``'s links.
     """
     if not release.stages.filter(required=True).exists():
-        return [gettext("Plan at least one step before you approve.")]
+        return [gettext("Plan at least one stage before you approve.")]
     errors, covered = [], set()
     for stage in release.stages.all():
         if not stage.actual_start:
             errors.extend(readiness(stage, actor=actor, viewer=viewer or actor)["blockers"])
         covered.update(stage.items.values_list("version_id", flat=True))
     if set(release.versions.values_list("pk", flat=True)) != covered:
-        errors.append(gettext("Distribute all items of the release in the steps."))
+        errors.append(gettext("Distribute all items of the release in the stages."))
     return list(dict.fromkeys(errors))
 
 
@@ -866,7 +872,7 @@ def approve_release(*, actor, release):
         raise PermissionDenied(gettext("Only the release officer can approve it."))
     require(actor, EXECUTE_CAP, "execute", release.unit_id)
     if release.state != Release.State.DRAFT:
-        raise ValidationError(gettext("Plan at least one step before you approve."))
+        raise ValidationError(gettext("Plan at least one stage before you approve."))
     if errors := approval_blockers(release, actor=actor):
         raise ValidationError(errors)
     release.approval_snapshot = release_snapshot(release)
@@ -1072,7 +1078,7 @@ def validate_rollback(stage, actor):
     require(actor, ROLLBACK_CAP, "execute", stage.unit_id)
     if not stage.planned_start <= timezone.now() < stage.planned_end:
         raise ValidationError(
-            gettext("Reversion outside the authorized window; register a new step with approved change.")
+            gettext("Reversion outside the authorized window; register a new stage with approved change.")
         )
     if release_snapshot(stage.release) != stage.release.approval_snapshot:
         raise ValidationError(gettext("Planning changed after approval; replan release."))
@@ -1332,7 +1338,7 @@ def schedule_releases():
         .select_related("release__approved_by")
     ):
         if stage.planned_end <= now:
-            expired = gettext_lazy("Window expired; replan the step.")
+            expired = gettext_lazy("Window expired; replan the stage.")
             stage.state, stage.blocker, stage.blocker_i18n = "BLOCKED", str(expired), freeze_text(expired)
             stage.save()
             continue
@@ -1480,7 +1486,7 @@ def close_release(*, actor, release, notes):
             stage__release=release, state__in=["QUEUED", "RUNNING", "VERIFYING"]
         ).exists()
     ):
-        raise ValidationError(gettext("Confirm the results of all mandatory steps before closing."))
+        raise ValidationError(gettext("Confirm the results of all mandatory stages before closing."))
     for stage in release.stages.filter(required=True, state__in=["ROLLED_BACK", "FAILED"]):
         stage.accepted_by, stage.accepted_at, stage.acceptance_notes = actor, timezone.now(), notes
         stage.save()

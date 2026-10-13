@@ -561,7 +561,7 @@ def test_moving_the_stage_inside_the_change_window_keeps_the_authorization(relea
     stage.planned_start, stage.planned_end = timezone.now(), change.planned_end - timedelta(minutes=5)
     stage.save()
     assert services.authorization_blockers(change) == []
-    outside = gettext("The change window does not cover the step.")
+    outside = gettext("The change window does not cover the stage.")
     assert outside not in readiness(stage)["blockers"]
     stage.planned_end = change.planned_end + timedelta(minutes=5)
     stage.save()

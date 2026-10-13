@@ -364,7 +364,7 @@ def resolve_execution(*, actor, stage, status, notes, performed_by="", performed
         .first()
     )
     if not operation:
-        raise ValidationError(gettext("There is no execution awaiting confirmation for this step."))
+        raise ValidationError(gettext("There is no execution awaiting confirmation for this stage."))
     require(
         actor,
         EXECUTE_CAP if operation.action in {"DEPLOY", "ACTIVATE"} else ROLLBACK_CAP,

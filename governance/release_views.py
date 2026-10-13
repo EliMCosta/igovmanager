@@ -70,6 +70,8 @@ RESOURCES = {
     "projects": (VersionProject, api.ContributionSerializer, gettext_lazy("Contributing projects")),
     "deliveries": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
 }
+# The page of each record kind, for links to related records.
+DETAIL_KINDS = {model: kind for kind, (model, _serializer, _title) in RESOURCES.items()}
 TABS = ("releases", "versions", "documents", "targets", "executors")
 RELEASE_SORT_FIELDS = {"code": "code", "status": "state"}
 
@@ -283,12 +285,18 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
                     "Adding a stage to an approved change sends the change back for decision: plan the "
                     "stages before submitting it."
                 )
-        if model in {ReleaseStage, ReleaseItem} and name == "release":
-            # A completed or cancelled release takes no new stage or item; the record's own release
-            # stays (R5-XCUT-04).
+        if (
+            model in {ReleaseStage, ReleaseItem}
+            and name == "release"
+            or model is StageItem
+            and name == "stage"
+        ):
+            # A completed or cancelled release takes no new stage, item or stage item; the record's own
+            # release or stage stays (R5-XCUT-04, R7-XCUT-01).
+            state = "state__in" if name == "release" else "release__state__in"
             field.queryset = field.queryset.filter(
-                ~Q(state__in=[Release.State.COMPLETED, Release.State.CANCELLED])
-                | Q(pk=getattr(instance, "release_id", None))
+                ~Q(**{state: [Release.State.COMPLETED, Release.State.CANCELLED]})
+                | Q(pk=getattr(instance, f"{name}_id", None))
             )
         if model is StageItem and name == "item":
             stage = (
@@ -493,6 +501,14 @@ def edit_record(request, kind, pk=None):
                     # Planned from its change, the stage goes back there, to plan the next (R5-XCUT-01).
                     messages.success(request, gettext("Stage saved."))
                     return redirect("management:change-detail", pk=planned_change.pk)
+                if (
+                    kind == "stage-items"
+                    and not pk
+                    and initial.get("stage") == str(serializer.instance.stage_id)
+                ):
+                    # Added from its stage, the item goes back there, as a stage to its change (R7-XCUT-01).
+                    messages.success(request, gettext("Item added."))
+                    return redirect(detail_url("stages", serializer.instance.stage))
                 messages.success(request, gettext("Record saved."))
                 return redirect(detail_url(kind, serializer.instance))
             except (ValidationError, APIValidationError) as exc:
@@ -1243,12 +1259,12 @@ def record_detail(request, kind="releases", pk=None):
                 value = gettext("No log access")
             elif field.related_model is get_user_model():
                 value = display_value(field, value)
-            elif field.name == "change" or field.related_model is Release:
-                # The stage's change and release open from it (R5-XCUT-01).
+            elif field.name == "change" or field.related_model in DETAIL_KINDS:
+                # Every related record with a page opens from here (R5-XCUT-01, R7-XCUT-01).
                 url = (
                     reverse("management:change-detail", args=[value.pk])
                     if field.name == "change"
-                    else detail_url("releases", value)
+                    else detail_url(DETAIL_KINDS[field.related_model], value)
                 )
                 value = format_html('<a href="{}">{}</a>', scope_url(request, url), value)
             else:
@@ -1343,6 +1359,9 @@ def record_action(request, kind, pk, operation):
         done = OPERATION_DONE[kind, operation]
         if kind == "stages" and operation == "accept-stage" and obj.activation_required:
             done = gettext_lazy("Functional acceptance recorded.")
+        elif kind == "stages" and operation == "execute" and obj.executor.manual:
+            # No system deploys it: the one who ran it does, then confirms (R7-XCUT-02).
+            done = gettext_lazy("Stage started: deploy it and confirm the result.")
         messages.success(request, done)
     except ValidationError as exc:
         messages.error(request, _linked_errors(exc))

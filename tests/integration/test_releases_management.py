@@ -702,6 +702,15 @@ def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_s
     [notice] = Notification.objects.filter(dedup_key__startswith=f"release-event:{started.pk}:")
     assert notice.recipient == owner and notice.severity == NotificationSeverity.INFO
     assert str(notice.title).endswith(": Stage started")
+    # Once deployed, the acceptor is asked by name; the owner reads the outcome (R7-XCUT-02).
+    event(release, deployer, "DEPLOYED", "", stage=stage)
+    deployed = ReleaseEvent.objects.get(release=release, action="DEPLOYED")
+    titles = {
+        notice.recipient_id: str(notice.title)
+        for notice in Notification.objects.filter(dedup_key__startswith=f"release-event:{deployed.pk}:")
+    }
+    assert titles[acceptance_owner.pk] == f"Accept stage: {release.code} · {stage.title}"
+    assert titles[owner.pk].endswith(": Deployment confirmed")
 
 
 def test_reassign_release_owner_notifies_and_records_transition(release_setup, user_factory):
@@ -1256,7 +1265,9 @@ def test_draft_next_action_lists_approval_blockers(release_setup, client):
     )
     response = client.get(reverse("management:release-record", args=["releases", empty.pk]))
     assert response.context["next_action"]["step"] == 1
-    assert gettext("Plan at least one step before you approve.") in response.context["next_action"]["pending"]
+    assert (
+        gettext("Plan at least one stage before you approve.") in response.context["next_action"]["pending"]
+    )
 
     s["executor"].enabled = False
     s["executor"].save()
@@ -1269,7 +1280,7 @@ def test_draft_next_action_lists_approval_blockers(release_setup, client):
     pending = client.get(url).context["next_action"]["pending"]
     expected = [
         gettext("Executioner disabled."),
-        gettext("Distribute all items of the release in the steps."),
+        gettext("Distribute all items of the release in the stages."),
     ]
     assert all(message in pending for message in expected)
     with pytest.raises(ValidationError) as refused:
@@ -1312,7 +1323,7 @@ def test_stage_window_not_started_says_when_it_starts(release_setup):
         % {"start": format_date(stage.planned_start)}
         in blockers
     )
-    assert gettext("Outside the authorized window; replan the step.") not in blockers
+    assert gettext("Outside the authorized window; replan the stage.") not in blockers
 
 
 def _release_running_a_change(s, unit):
@@ -1478,6 +1489,59 @@ def test_stage_pickers_offer_usable_changes_and_the_stage_release_items(release_
     url = reverse("management:release-create", args=["stage-items"]) + f"?stage={s['stage'].pk}"
     items = client.get(url).context["form"].fields["item"].queryset
     assert set(items) == set(ReleaseItem.objects.filter(release=s["release"]))
+
+
+def test_a_stage_item_added_from_its_stage_returns_there_and_opens_its_records(release_setup, client):
+    from django.urls import reverse
+
+    s = release_setup
+    second = ReleaseStage.objects.create(
+        release=s["release"],
+        position=2,
+        title="Production",
+        target=s["target"],
+        executor=s["executor"],
+        planned_start=timezone.now() + timedelta(hours=2),
+        planned_end=timezone.now() + timedelta(hours=3),
+    )
+    closed = Release.objects.create(
+        code="R8",
+        title="Closed",
+        unit=s["release"].unit,
+        owner=s["actor"],
+        justification="J",
+        acceptance_criteria="A",
+        communication="C",
+        deployment_plan="D",
+        rollback_plan="R",
+    )
+    old_stage = ReleaseStage.objects.create(
+        release=closed,
+        position=1,
+        title="Old",
+        target=s["target"],
+        executor=s["executor"],
+        planned_start=timezone.now(),
+        planned_end=timezone.now() + timedelta(hours=1),
+    )
+    Release.objects.filter(pk=closed.pk).update(state=Release.State.COMPLETED)
+    client.force_login(s["actor"])
+    create = reverse("management:release-create", args=["stage-items"]) + f"?stage={second.pk}"
+    # A completed release's stages take no new item (R7-XCUT-01).
+    stages = client.get(create).context["form"].fields["stage"].queryset
+    assert second in stages and old_stage not in stages
+    item = s["release"].items.first()
+    response = client.post(create, {"stage": second.pk, "item": item.pk}, follow=True)
+    # Back to the stage it was added from, as a stage to its change.
+    assert response.redirect_chain[-1][0].split("?")[0] == reverse(
+        "management:release-record", args=["stages", second.pk]
+    )
+    assert [str(message) for message in response.context["messages"]] == ["Item added."]
+    # Its stage and item open from it.
+    added = StageItem.objects.get(stage=second)
+    html = client.get(reverse("management:release-record", args=["stage-items", added.pk])).content.decode()
+    for kind, pk in (("stages", second.pk), ("items", item.pk)):
+        assert f'<a href="{reverse("management:release-record", args=[kind, pk])}' in html
 
 
 @pytest.mark.locale("pt-br")

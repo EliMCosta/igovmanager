@@ -57471,3 +57471,61 @@ msgstr "Coleta encerrada."
 #, python-format
 msgid "Approve strategic revision %(n)s in preparation first."
 msgstr "Aprove primeiro a revisão estratégica %(n)s em elaboração."
+
+msgid "Outside the authorized window; replan the stage."
+msgstr "Fora da janela autorizada; replaneje a etapa."
+
+msgid "The change window does not cover the stage."
+msgstr "A janela da mudança não cobre a etapa."
+
+msgid "The scope of change does not cover the items of the stage."
+msgstr "O escopo da mudança não cobre os itens da etapa."
+
+msgid "An earlier stage has unconfirmed execution."
+msgstr "Uma etapa anterior possui execução sem confirmação."
+
+msgid "A later stage has already been started; replan the pending stage."
+msgstr "Uma etapa posterior já foi iniciada; replaneje a etapa pendente."
+
+msgid "An earlier mandatory stage has not yet been accepted."
+msgstr "Uma etapa anterior obrigatória ainda não foi aceita."
+
+msgid "Plan at least one stage before you approve."
+msgstr "Planeje pelo menos uma etapa antes de aprovar."
+
+msgid "Distribute all items of the release in the stages."
+msgstr "Distribua todos os itens da implantação nas etapas."
+
+msgid "Reversion outside the authorized window; register a new stage with approved change."
+msgstr "Reversão fora da janela autorizada; registre uma nova etapa com mudança aprovada."
+
+msgid "Window expired; replan the stage."
+msgstr "Janela vencida; replaneje a etapa."
+
+msgid "Confirm the results of all mandatory stages before closing."
+msgstr "Confirme os resultados de todas as etapas obrigatórias antes de encerrar."
+
+msgid "Replan the release before changing the stages."
+msgstr "Replaneje a implantação antes de alterar as etapas."
+
+msgid "Stages performed are immutable; add another stage."
+msgstr "Etapas executadas são imutáveis; acrescente outra etapa."
+
+msgid "The item's stage is unchangeable."
+msgstr "A etapa do item é imutável."
+
+msgid "The item does not belong to the release of the stage."
+msgstr "O item não pertence à implantação da etapa."
+
+msgid "Replan a stage not yet executed to change its items."
+msgstr "Replaneje uma etapa ainda não executada para alterar seus itens."
+
+msgid "There is no execution awaiting confirmation for this stage."
+msgstr "Não há execução aguardando confirmação para esta etapa."
+
+msgid "Stage started: deploy it and confirm the result."
+msgstr "Etapa iniciada: implante e confirme o resultado."
+
+#, python-brace-format
+msgid "Accept stage: {value0} · {value1}"
+msgstr "Aceitar etapa: {value0} · {value1}"
