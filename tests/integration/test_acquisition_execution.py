@@ -213,6 +213,12 @@ def test_historical_operational_dates(actor, item, instrument):
 
 
 def test_bounds_validation(item):
+    from django.utils import translation
+
+    from governance.acquisition_models import LimitState
+
+    with translation.override("pt-br"):  # neutral for a quantity and a value (R5-FIN-04)
+        assert str(LimitState.UNKNOWN.label) == "Sem informação"
     item.minimum_state, item.minimum_quantity = "DEFINED", Decimal(2)
     item.maximum_state, item.maximum_quantity = "DEFINED", Decimal(1)
     item.unit = "unit"
@@ -244,6 +250,14 @@ def test_execution_api_and_pages(actor, item, instrument, client):
     result = client.get(base + "execution-history/")
     assert result.status_code == 200 and result.json()["count"] == 1
     assert client.get(reverse("management:acquisition-item-detail", args=[item.pk])).status_code == 200
+    # The list totals read money as the detail does, under the receipt's own name (R5-FIN-03).
+    from core.localization import format_money
+
+    page = client.get(reverse("management:acquisition-items"))
+    (received,) = [row for row in page.context["totals"] if row["stage"] == "Received (provisional)"]
+    html = page.content.decode()
+    assert format_money(received["amount"], received["currency"]) in html
+    assert 'class="ui-badge ui-tone-success">Received (provisional)</span>' in html
 
 
 def test_consultation_does_not_authorize_consumption(actor, item, instrument):

@@ -252,6 +252,8 @@ def renewal_planners(contract):
 
 
 REQUEST_ACTION = "RENEWAL_PLANNING_REQUESTED"
+# The demand planning registers depends on the decision: a renewal, or the new procurement replacing it.
+PLANNED_DECISIONS = {ContractRenewalDecision.RENEW, ContractRenewalDecision.NEW_PROCUREMENT}
 
 
 def renewal_planning_request(contract):
@@ -281,6 +283,8 @@ def request_renewal_planning(contract, actor):
         actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
     ):
         raise PermissionDenied
+    if contract.renewal_decision not in PLANNED_DECISIONS:
+        raise ValidationError(gettext("Record the renewal decision before requesting planning."))
     if open_renewal_demands(contract).exists():
         raise ValidationError(gettext("The renewal demand is already registered."))
     if renewal_planning_request(contract) is not None:
@@ -321,6 +325,21 @@ def request_renewal_planning(contract, actor):
             about=contract,
         )
     return planners
+
+
+def planning_request_trail(contract):
+    """The trail of this term's planning request (when, from whom) while it awaits its demand (R5-FIN-02)."""
+    from core.localization import format_date
+
+    request = renewal_planning_request(contract)
+    if request is None or open_renewal_demands(contract).exists():
+        return None
+    return Issue(
+        gettext("Planning requested on {value0} from {value1}.").format(
+            value0=format_date(timezone.localdate(request.occurred_at)),
+            value1=request.metadata.get("planners", ""),
+        )
+    )
 
 
 def renewal_demand_registered(contract, demand, actor):
@@ -657,6 +676,12 @@ def contract_next_action(contract: Contract, user=None) -> dict:
             "pending": items,
         }
     state = contract.renewal_state
+
+    def with_trail(pending):
+        # A planning request made for this term shows on every branch, not only a new procurement's (R5-FIN-02).
+        trail = planning_request_trail(contract)
+        return [*pending, trail] if trail else pending
+
     # Every renewal step is the manager's: whoever cannot take it is told whom it waits for (no dead links).
     renewal = {"responsible": manager, "step": 3, "can_act": can(CapabilityCode.CONTRACTS_MANAGE, "update")}
     if state == RenewalState.EXPIRED:
@@ -737,7 +762,7 @@ def contract_next_action(contract: Contract, user=None) -> dict:
                 url=reverse("management:contract-edit", args=[contract.pk]) + "#id_renewal_decision_section",
             )
         )
-        return {"action": gettext("Record the renewal decision"), **renewal, "pending": pending}
+        return {"action": gettext("Record the renewal decision"), **renewal, "pending": with_trail(pending)}
     if state == RenewalState.RENEWING:
         from work.flow_models import FlowRun, FlowRunState
         from work.flow_types import get_flow_type
@@ -748,9 +773,9 @@ def contract_next_action(contract: Contract, user=None) -> dict:
             return {
                 "action": gettext("Carry out the renewal flow"),
                 **renewal,
-                "pending": [
-                    Issue(gettext("Open flow"), url=reverse("management:flow-run-detail", args=[run.pk]))
-                ],
+                "pending": with_trail(
+                    [Issue(gettext("Open flow"), url=reverse("management:flow-run-detail", args=[run.pk]))]
+                ),
             }
         # The configured flow (price research, legal opinion…) comes before the addendum it prepares,
         # as long as starting it is allowed: a hand-typed term outside the window falls through.
@@ -767,23 +792,27 @@ def contract_next_action(contract: Contract, user=None) -> dict:
             return {
                 "action": gettext("Start the renewal flow"),
                 **renewal,
-                "pending": [
-                    Issue(
-                        gettext("Start flow"),
-                        url=reverse("management:flow-run-start", args=["contract-renewal", contract.pk]),
-                    )
-                ],
+                "pending": with_trail(
+                    [
+                        Issue(
+                            gettext("Start flow"),
+                            url=reverse("management:flow-run-start", args=["contract-renewal", contract.pk]),
+                        )
+                    ]
+                ),
             }
         return {
             "action": gettext("Formalize the renewal instrument"),
             **renewal,
-            "pending": [
-                Issue(
-                    gettext("Add an addendum that extends the term"),
-                    url=reverse("management:instrument-create", args=[contract.pk])
-                    + "?instrument_type=ADDENDUM",
-                )
-            ],
+            "pending": with_trail(
+                [
+                    Issue(
+                        gettext("Add an addendum that extends the term"),
+                        url=reverse("management:instrument-create", args=[contract.pk])
+                        + "?instrument_type=ADDENDUM",
+                    )
+                ]
+            ),
         }
     if state == RenewalState.NEW_PROCUREMENT:
         from core.forms import person_label
@@ -803,20 +832,11 @@ def contract_next_action(contract: Contract, user=None) -> dict:
                 hint = gettext("Use “Register new procurement demand” at the top of the page.")
             elif request is not None:
                 # Asked already: the step waits for the planners, and nobody asks twice.
-                from core.localization import format_date
-
-                names = request.metadata.get("planners", "")
                 return {
                     **action,
-                    "responsible": names,
+                    "responsible": request.metadata.get("planners", ""),
                     "can_act": False,
-                    "pending": [
-                        Issue(
-                            gettext("Planning requested on {value0} from {value1}.").format(
-                                value0=format_date(timezone.localdate(request.occurred_at)), value1=names
-                            )
-                        )
-                    ],
+                    "pending": [planning_request_trail(contract)],
                 }
             elif planners:
                 hint = gettext(

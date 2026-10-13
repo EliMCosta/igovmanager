@@ -367,7 +367,7 @@ def items(request):
                 ("planned", _("Planned")),
                 ("procuring", _("In procurement")),
                 ("contracted", _("Contracted")),
-                ("consumed", _("Consumed")),
+                ("consumed", _("Received (provisional)")),
                 ("accepted", _("With definitive acceptance")),
                 ("supplied", _("Supplied")),
                 ("suspended", _("Suspended")),

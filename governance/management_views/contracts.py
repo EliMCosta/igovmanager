@@ -79,6 +79,7 @@ from governance.models import (
 from governance.services import planning_value
 from governance.services.contracts import (
     CONTRACT_STEPS,
+    PLANNED_DECISIONS,
     close_contract,
     close_contract_warnings,
     contract_budget_items,
@@ -434,6 +435,8 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             # Without planning access the contract manager asks the unit's planners instead.
             "renewal_planners": [person_label(user) for user in renewal_planners(contract)]
             if not (can_propose_need or renewal_demand or contract.is_closed)
+            # The demand asked for is a renewal or a new procurement: the decision comes first (R5-FIN-02).
+            and contract.renewal_decision in PLANNED_DECISIONS
             and has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
             )
@@ -444,6 +447,12 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             else [],
             # After a "new procurement" decision the demand is for the replacement, not a renewal.
             "new_procurement": contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT,
+            # A renewal start typed without the Renew decision still waits for it (R5-FIN-04).
+            "renewal_undecided": contract.renewal_state == RenewalState.RENEWING
+            and contract.renewal_decision != ContractRenewalDecision.RENEW,
+            # Not renewing: the renewal flow does not apply (R5-FIN-04).
+            "renewal_declined": contract.renewal_decision
+            in {ContractRenewalDecision.NEW_PROCUREMENT, ContractRenewalDecision.WILL_NOT_RENEW},
             # The lots awarded to this contract belong to its record, with or without planning access.
             "procurement_lots": ProcurementLot.objects.filter(contract=contract).select_related(
                 "procurement"

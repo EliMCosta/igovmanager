@@ -7,7 +7,7 @@ from django.db import models
 from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
 from core.models import GovernanceSettings, TimeStampedUUIDModel
@@ -143,7 +143,8 @@ class PlanningDemand(ValidatedRecord):
         default="OPEN",
         editable=False,
         choices=[
-            ("OPEN", gettext_lazy("Open")),
+            # A demand is feminine in some languages: "Aberta" (R5-FIN-04).
+            ("OPEN", pgettext_lazy("demand", "Open")),
             ("PLANNED", gettext_lazy("Committed in a plan")),
             ("VERIFY", gettext_lazy("Awaiting outcome verification")),
             ("SATISFIED", gettext_lazy("Demand satisfied")),

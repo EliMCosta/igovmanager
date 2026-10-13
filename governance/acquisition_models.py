@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.models import TimeStampedUUIDModel
@@ -244,7 +244,8 @@ class AcquisitionCatalogItem(CatalogContent):
 
 
 class LimitState(models.TextChoices):
-    UNKNOWN = "UNKNOWN", _("Not provided")
+    # Neutral for a quantity and a value alike (R5-FIN-04).
+    UNKNOWN = "UNKNOWN", pgettext_lazy("acquisition limit", "Not provided")
     NONE = "NONE", _("Not stipulated")
     DEFINED = "DEFINED", _("Defined")
 

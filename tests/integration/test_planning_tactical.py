@@ -205,15 +205,22 @@ def test_contract_manager_without_planning_asks_the_planners_for_the_renewal(
     RoleAssignment.objects.create(user=manager, role=role)
     contracts_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=need.unit)
     client.force_login(contracts_manager)
-    detail = client.get(reverse("management:contract-detail", args=[ending.pk]))
+    detail_url = reverse("management:contract-detail", args=[ending.pk])
+    request_url = reverse("management:contract-renewal-request", args=[ending.pk])
+    # The demand asked for depends on the decision: none is offered, nor accepted, before it (R5-FIN-02).
+    detail = client.get(detail_url)
+    assert detail.context["renewal_planners"] == [] and request_url not in detail.content.decode()
+    refused = client.post(request_url, follow=True)
+    assert "Record the renewal decision before requesting planning." in refused.content.decode()
+    m.Contract.objects.filter(pk=ending.pk).update(renewal_decision="RENEW")
+    detail = client.get(detail_url)
     assert not detail.context["can_propose_need"]
     assert person_label(manager) in detail.context["renewal_planners"]
-    request_url = reverse("management:contract-renewal-request", args=[ending.pk])
     assert request_url in detail.content.decode()
     client.post(request_url)
     client.post(request_url)  # asking again for the same term does not repeat the notice
     notice = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-renewal-request:")
-    assert notice.link == reverse("management:contract-detail", args=[ending.pk])
+    assert notice.link == detail_url
 
 
 def test_staff_plan_tracks_training_capacity_and_people_reached(planning_case, client):

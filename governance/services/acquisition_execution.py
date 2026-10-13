@@ -593,7 +593,7 @@ def totals(queryset):
         .annotate(count=Count("pk"), maximum=Sum("quantity"), amount=Sum("amount"))
         .order_by("unit", "currency")
     ):
-        result.append({"stage": _("Consumed"), **group})
+        result.append({"stage": _("Received (provisional)"), **group})
     return [
         {key: str(value) if isinstance(value, Decimal) else value for key, value in group.items()}
         for group in result

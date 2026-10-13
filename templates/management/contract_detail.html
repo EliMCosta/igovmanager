@@ -51,7 +51,7 @@
   </div>
   <div class="col-span-12 sm:col-span-6 xl:col-span-3">
     <article class="metric-card compact{% if contract.renewal_needs_attention %} metric-attention{% endif %}">
-      <span>{% translate "Term and renewal" %}</span><strong class="metric-state">{{ contract.renewal_state.label }}</strong>
+      <span>{% translate "Term and renewal" %}</span><strong class="metric-state">{% if renewal_undecided %}{% translate "Renewal decision pending" %}{% else %}{{ contract.renewal_state.label }}{% endif %}</strong>
     </article>
   </div>
 </div>
@@ -445,7 +445,7 @@
   {% endfor %}
 </section>
 {% record_discussion "contract" contract %}
-{% if not renewal_flow_first %}{% flow_panel "contract-renewal" contract %}{% endif %}
+{% if not renewal_flow_first and not renewal_declined %}{% flow_panel "contract-renewal" contract %}{% endif %}
 {% include "management/_planning_relations.html" with planning_object=contract %}
 {% endblock %}
 

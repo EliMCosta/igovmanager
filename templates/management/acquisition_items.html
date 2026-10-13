@@ -30,7 +30,7 @@
         <tr>
           <td data-label="{% translate 'Stage' %}">{{ total.stage }}</td>
           <td data-label="{% translate 'Quantity' %}">{{ total.maximum|quantity_in:total.unit }}</td>
-          <td data-label="{% translate 'Amount' %}">{{ total.amount|default_if_none:'—' }} {{ total.currency }}</td>
+          <td data-label="{% translate 'Amount' %}">{{ total.amount|money_in:total.currency }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -53,15 +53,14 @@
         {% for item in page %}
         <tr>
           <td data-label="{% translate 'Original classification' %}">{{ item.original_item.code }} — {{ item.original_item.description }}</td>
-          <td data-label="{% translate 'Current classification' %}">{{ item.compatibility_label }}{% if item.current_item %}
-            <p>{{ item.current_item.code }} — {{ item.current_item.description }}</p>
-            {% if not item.current_item.selectable %}<strong>{% translate 'Inactive' %}</strong>{% endif %}{% endif %}
+          <td data-label="{% translate 'Current classification' %}">{# The item first, as on its detail (R5-FIN-03). #}{% if item.current_item %}{{ item.current_item }} · {% endif %}{{ item.compatibility_label }}{% if item.current_item and not item.current_item.selectable %}
+            <p><strong>{% translate 'Inactive' %}</strong></p>{% endif %}
           </td>
           <td data-label="{% translate 'Acquisition' %}">{{ item.description }}<p>{{ item.reference_date|localized_date }} · {{ item.operation_label }}</p>
             <p>
               {% if item.action %}{{ item.action }} · {{ item.action.plan_revision.get_state_display }}{% elif item.need %}{{ item.need }}{% elif item.lot %}{{ item.lot.procurement }} · {{ item.lot }}{% else %}{{ item.contract }}{% endif %}
             </p>
-            {% if item.formalized %}<span class="badge">{% translate 'Contracted' %}</span>{% endif %}{% if item.consumed %}<span class="badge">{% translate 'Consumed' %}</span>{% endif %}
+            {% if item.formalized %}<span class="ui-badge ui-tone-info">{% translate 'Contracted' %}</span>{% endif %} {% if item.consumed %}<span class="ui-badge ui-tone-success">{% translate 'Received (provisional)' %}</span>{% endif %}
           </td>
           <td data-label="{% translate 'Actions' %}">
             <a href="{% scope_link %}{% url 'management:acquisition-item-detail' item.pk %}{% endscope_link %}">{% translate 'Details and history' %}</a>{% if can_edit %}

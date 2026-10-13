@@ -57654,3 +57654,20 @@ msgstr "Una acción táctica transcurre dentro de la ventana de la acción estra
 
 msgid "Not carried out: the cycle has moved past implementation."
 msgstr "No realizado: el ciclo ya pasó de la implementación."
+
+msgid "Record the renewal decision before requesting planning."
+msgstr "Registre la decisión de renovación antes de solicitar la planificación."
+
+msgid "Renewal decision pending"
+msgstr "Decisión de renovación pendiente"
+
+msgid "Received (provisional)"
+msgstr "Recibido (provisional)"
+
+msgctxt "acquisition limit"
+msgid "Not provided"
+msgstr "Sin información"
+
+msgctxt "demand"
+msgid "Open"
+msgstr "Abierta"

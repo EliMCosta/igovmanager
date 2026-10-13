@@ -57349,3 +57349,20 @@ msgstr "Uma ação tática ocorre dentro da janela da ação estratégica que a 
 
 msgid "Not carried out: the cycle has moved past implementation."
 msgstr "Não realizado: o ciclo já passou da implementação."
+
+msgid "Record the renewal decision before requesting planning."
+msgstr "Registre a decisão de renovação antes de solicitar o planejamento."
+
+msgid "Renewal decision pending"
+msgstr "Decisão de renovação pendente"
+
+msgid "Received (provisional)"
+msgstr "Recebido (provisório)"
+
+msgctxt "acquisition limit"
+msgid "Not provided"
+msgstr "Sem informação"
+
+msgctxt "demand"
+msgid "Open"
+msgstr "Aberta"

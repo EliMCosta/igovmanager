@@ -10,7 +10,7 @@
     "governance/services/acquisitions.py#upload": "8f1958867ee5dcebe7b6557c38f92be2711532335e949567d0edfd29a02a6328"
   },
   "acquisition-execution": {
-    "governance/services/acquisition_execution.py": "7ffd525d2863346a79bd908d2ac6d018b8409f7027098e279ed19147e4bc699c",
+    "governance/services/acquisition_execution.py": "5ef2cbdc0552477b460c00de92c7150ab2dab677bb5d43e14997e8a8ebd87034",
     "governance/services/acquisition_execution.py#accept": "152f9ac1079c5f237632e2513a3b9c1b7a871b808bf5e785c27ebe59944a6794",
     "governance/services/acquisition_execution.py#consume": "bd358da217ab28d5965be8a2b9932e2489a893b221ba1a48c8454609da94e548",
     "governance/services/acquisition_execution.py#contract_ceiling": "983338d1845a031736d4889b1bdfed36342f65c5b6184e9d7d642cf2f05a5113",
@@ -84,8 +84,8 @@
     "governance/services/oversight.py#submit_continuity_plan": "6d47795a5728a31e500882906fae18896e4469a2ef2dc984b2b258049a24a696"
   },
   "contract-administration": {
-    "governance/management_views/contracts.py": "e7109367fc6b9f5616b8c1e30515dbcc88ba7912580253171e077b3ee894d10b",
-    "governance/services/contracts.py": "ebe767b440acb39b672c1d9907500b417a4c7e2f1d446ac643cd14eec4ad50f4",
+    "governance/management_views/contracts.py": "59d7836da0e0acae0ce012ce90ba245d34c72b4256ef466fd21a4fffdb1ee912",
+    "governance/services/contracts.py": "c13d6693c9ef7c575ee79e356cfacac419a79fcaea039abc71d95445c2091e23",
     "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
     "governance/services/contracts.py#reopen_contract": "67507aa75ca3519a545cb6e3c7283df5c5dccf218051734ceee52e4c19eb0a47"
   },

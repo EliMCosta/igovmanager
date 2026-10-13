@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from core.models import GovernanceSettings, Notification, Role
 from governance.models import Contract
@@ -1173,6 +1173,8 @@ def test_a_new_procurement_is_requested_from_planning_then_followed_on_the_contr
         ("New procurement demand: Open", None),
         (ends, None),
     ]
+    with translation.override("pt-br"):  # agrees with "demand" (R5-FIN-04)
+        assert demand.get_state_display() == "Aberta"
     page = client.get(url)
     assert page.context["renewal_demand"] is None and request not in page.content.decode()
     # The planner reaches the demand, then the procurement that carries it.
@@ -1210,6 +1212,7 @@ def test_the_planning_request_locks_the_graph_before_the_contract_and_the_audit_
     from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
 
     ready_contract(contract, manager, ends=timezone.localdate() + timedelta(days=30))
+    Contract.objects.filter(pk=contract.pk).update(renewal_decision="NEW_PROCUREMENT")  # asked after deciding
     with advisory_lock_before_rows("governance_contract", GRAPH_LOCK), graph_before_audit():
         request_renewal_planning(contract, manager)
 
@@ -1217,6 +1220,8 @@ def test_the_planning_request_locks_the_graph_before_the_contract_and_the_audit_
 def test_the_demand_actions_survive_a_renew_decision_and_end_with_a_refusal(
     client, manager, planning_manager, template, contract
 ):
+    from core.forms import person_label
+    from core.localization import format_date
     from governance.services.contracts import contract_next_action
 
     today = timezone.localdate()
@@ -1230,6 +1235,13 @@ def test_the_demand_actions_survive_a_renew_decision_and_end_with_a_refusal(
     assert str(contract_next_action(contract, manager)["action"]) == "Start the renewal flow"
     client.force_login(manager)
     assert request in client.get(url).content.decode()
+    # Once asked, the renewal's next action keeps the request's trail, as a new procurement's does (R5-FIN-02).
+    client.post(request)
+    action = contract_next_action(contract, manager)
+    assert str(action["action"]) == "Start the renewal flow"
+    assert str(action["pending"][-1]) == (
+        f"Planning requested on {format_date(today)} from {person_label(planning_manager)}."
+    )
     client.force_login(planning_manager)
     assert refer in client.get(url).content.decode()
     Contract.objects.filter(pk=contract.pk).update(renewal_decision="WILL_NOT_RENEW")
@@ -1253,6 +1265,10 @@ def test_the_flow_panel_leads_the_page_only_while_the_renewal_is_live(client, ma
     assert "can only start from" in html and "Start flow" not in html
     Contract.objects.filter(pk=contract.pk).update(current_end_date=today + timedelta(days=30))
     assert panel_before_the_metrics()
+    # Not renewing, and no flow ever run: the renewal flow does not apply (R5-FIN-04).
+    for decision in ("NEW_PROCUREMENT", "WILL_NOT_RENEW"):
+        Contract.objects.filter(pk=contract.pk).update(renewal_decision=decision)
+        assert 'id="flow-panel-contract-renewal"' not in client.get(url).content.decode()
     Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
     flows.start_run(actor=manager, flow_type_code="contract-renewal", subject=contract, today=today)
     Contract.objects.filter(pk=contract.pk).update(
@@ -1271,6 +1287,11 @@ def test_the_next_action_never_links_to_a_flow_start_the_window_refuses(client, 
     contract.refresh_from_db()
     # Without the decision the first step is the decision, never the addendum beside a card that says so.
     assert str(contract_next_action(contract, manager)["action"]) == "Record the renewal decision"
+    client.force_login(manager)
+    html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert (
+        '<strong class="metric-state">Renewal decision pending</strong>' in html
+    )  # not "Renewal" (R5-FIN-04)
     Contract.objects.filter(pk=contract.pk).update(renewal_decision="RENEW")
     contract.refresh_from_db()
     action = contract_next_action(contract, manager)
