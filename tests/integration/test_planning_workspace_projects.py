@@ -177,6 +177,11 @@ def test_opening_or_discarding_a_plan_revision_keeps_linked_projects_startable(p
     # The coordinator's task for the dropped draft is cancelled, not done (R3-PLAN-10).
     statuses = Task.objects.filter(source_type="governance", source_object_id=str(draft.pk))
     assert set(statuses.values_list("status", flat=True)) == {"CANCELLED"}
+    # The discarded draft keeps its number; the annual review takes the next one (R7-PLAN-01).
+    from governance.services.planning import clone_annual_cycle
+
+    _foundation, revisions = clone_annual_cycle(revision.plan.cycle, manager, coordinated=True)
+    assert [item.revision for item in revisions] == [draft.revision + 1]
 
 
 @pytest.mark.postgres

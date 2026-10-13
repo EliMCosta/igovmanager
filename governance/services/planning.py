@@ -5283,6 +5283,11 @@ def _mapped_pk(mapping, pk):
     return mapping[pk].pk if pk in mapping else pk
 
 
+def next_revision_number(revisions) -> int:
+    """The number after the highest one taken; a discarded revision keeps its number."""
+    return (revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
+
+
 def _clone_row(instance, **overrides):
     values = {}
     for field in instance._meta.concrete_fields:
@@ -5304,7 +5309,7 @@ def _clone_foundation(
 ) -> PlanningFoundationRevision:
     foundation = PlanningFoundationRevision.objects.create(
         cycle=source.cycle,
-        revision=source.revision + 1,
+        revision=next_revision_number(source.cycle.foundation_revisions),
         predecessor=source,
         state=PlanningFoundationState.PREPARATION_DRAFT,
         methodology=source.methodology,
@@ -5853,7 +5858,7 @@ def create_plan_revision(plan, actor, **values):
     revision = ICTPlanRevision(
         plan=plan,
         predecessor=source,
-        revision=(plan.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0) + 1,
+        revision=next_revision_number(plan.revisions),
         created_by=actor,
         **defaults,
     )
@@ -6047,7 +6052,7 @@ def clone_annual_cycle(
         revision = ICTPlanRevision.objects.create(
             plan=plan,
             foundation=foundation,
-            revision=predecessor.revision + 1,
+            revision=next_revision_number(plan.revisions),
             origin=ICTPlanOrigin.NATIVE,
             predecessor=predecessor,
             strategic_plan_revision=predecessor.strategic_plan_revision,
@@ -6249,7 +6254,7 @@ def register_legacy_plan(
         raise ValidationError(gettext("The plan already has a review in progress."))
     revision = ICTPlanRevision(
         plan=plan,
-        revision=(plan.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0) + 1,
+        revision=next_revision_number(plan.revisions),
         origin=ICTPlanOrigin.LEGACY,
         strategic_plan_revision=strategic_plan_revision,
         start_date=start_date,

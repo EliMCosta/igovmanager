@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
@@ -281,6 +281,7 @@ from governance.services.planning import (
     initialize_cycle,
     lock_cycle_for_edit,
     need_contributor_units,
+    next_revision_number,
     open_need_campaign,
     override_need_rank,
     register_legacy_plan,
@@ -1194,7 +1195,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
         cycle = serializer.validated_data["cycle"]
         ensure_cycle_manager(self.request.user, cycle, action="create")
         predecessor = cycle.current_foundation
-        revision = (cycle.foundation_revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
+        revision = next_revision_number(cycle.foundation_revisions)
         serializer.save(
             predecessor=predecessor,
             revision=revision,

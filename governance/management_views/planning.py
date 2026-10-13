@@ -12,7 +12,6 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
     F,
-    Max,
     OuterRef,
     ProtectedError,
     Q,
@@ -175,6 +174,7 @@ from governance.services.planning import (
     initialize_cycle,
     lock_cycle_for_edit,
     need_contributor_units,
+    next_revision_number,
     next_tactical_defaults,
     open_need_campaign,
     override_need_rank,
@@ -610,9 +610,7 @@ def planning_foundation_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRes
                 item = form.save(commit=False)
                 if foundation is None:
                     item.cycle = cycle
-                    item.revision = (
-                        cycle.foundation_revisions.aggregate(value=Max("revision"))["value"] or 0
-                    ) + 1
+                    item.revision = next_revision_number(cycle.foundation_revisions)
                     item.predecessor = cycle.current_foundation
                     item.created_by = request.user
                 item.save()
@@ -2082,7 +2080,7 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
         plan=plan,
         foundation=plan.cycle.current_foundation,
         predecessor=plan_revision_source(plan),
-        revision=(plan.revisions.aggregate(value=Max("revision"))["value"] or 0) + 1,
+        revision=next_revision_number(plan.revisions),
         created_by=request.user,
     )
     form = ICTPlanRevisionForm(
