@@ -9,7 +9,7 @@
     <div class="form-actions-sticky">
       <button class="ui-button ui-button-primary" type="submit">{% if form.schedule_preview %}{% translate "Confirm schedule changes" %}{% else %}{% translate "Save settings" %}{% endif %}</button>
       <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>
-      {% if form.schedule_preview %}<a href="#schedule-preview">{% translate "Review the schedule changes below, then confirm to save." %}</a>{% endif %}
+      {% if form.schedule_preview %}<a href="#schedule-preview">{% translate "Review the schedule changes, then confirm to save." %}</a>{% endif %}
       <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>
   </form>

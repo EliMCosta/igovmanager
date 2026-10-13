@@ -214,7 +214,8 @@
 {% include "management/_planning_content_groups.html" %}
 <section class="panel">
   <h2>{% translate "Approval of the work plan" %}</h2>
-  {% if foundation_issues %}
+  {% comment %}What blocks the submission, only while the work plan can be submitted (R12-PLAN-03).{% endcomment %}
+  {% if foundation_issues and preparation_editable %}
   <ul class="ui-alert ui-alert-warning">
     {% for issue in foundation_issues %}<li>{{ issue }} · {{ cycle.owner.get_full_name|default:cycle.owner.username }}</li>{% endfor %}
   </ul>

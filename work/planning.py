@@ -240,7 +240,6 @@ def earlier_start_notices(revision, user, cycle):
 
     from django.utils import timezone
 
-    from core.forms import person_label
     from core.issues import Issue
     from core.localization import localized_date
     from core.models import Notification
@@ -262,9 +261,7 @@ def earlier_start_notices(revision, user, cycle):
             about__in=drafts, dedup_key__startswith="planning-earlier-start:"
         ).order_by("created_at")
     )
-    # ponytail: the project's manager stands for whoever asked (its manager or creator may); store the
-    # requester on the request if the two differ in practice.
-    projects = Project.objects.select_related("manager").in_bulk(
+    projects = Project.objects.in_bulk(
         [request.dedup_key.rsplit(":", 1)[1] for request in requests]
     )
     notices = []
@@ -274,11 +271,15 @@ def earlier_start_notices(revision, user, cycle):
         if project is None:
             continue
         notice = Issue(
-            gettext("%(person)s asked to start %(code)s on %(date)s: move its planned start.")
+            # The date the request was made, not a start asked for; no requester is kept, the project is
+            # named instead (R12-PLAN-03).
+            gettext(
+                "Earlier start of %(code)s requested on %(date)s for project %(project)s: move its planned start."
+            )
             % {
-                "person": person_label(project.manager),
                 "code": action.code,
                 "date": localized_date(timezone.localdate(request.created_at)),
+                "project": project.code,
             },
             url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
         )

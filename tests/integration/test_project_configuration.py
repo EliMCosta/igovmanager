@@ -268,7 +268,9 @@ def test_settings_say_a_rescheduling_save_waits_for_confirmation(setup_project, 
     # A warning on top and beside the submit leads to the preview, which follows the dates, and the submit
     # confirms (R10-PLAN-02).
     warning = '<a href="#schedule-preview">Review the schedule changes below, then confirm to save.</a>'
-    assert html.count(warning) == 2
+    assert html.count(warning) == 1
+    # Beside the sticky submit the preview may sit above: no direction (R12-PLAN-03).
+    assert '<a href="#schedule-preview">Review the schedule changes, then confirm to save.</a>' in html
     # Its dates are localized.
     section = html.split('id="schedule-preview"')[1].split("</section>")[0]
     assert "03/02/2026" in section and "2026-03-02" not in section

@@ -779,7 +779,7 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     Notification.objects.filter(pk=request.pk).update(read_at=timezone.now())
     client.force_login(manager)
     reminder = (
-        f"{person_label(project_manager)} asked to start {action.code} on {localized_date(today)}: "
+        f"Earlier start of {action.code} requested on {localized_date(today)} for project {project.code}: "
         "move its planned start."
     )
     edit = reverse("management:planning-content-edit", args=["action", draft.pk, moved.pk])
