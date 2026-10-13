@@ -244,6 +244,7 @@ def earlier_start_notices(revision, user, cycle):
     from core.localization import localized_date
     from core.models import Notification
     from governance.services.planning_workspace import visible
+    from work.permissions import project_queryset_for_user
 
     drafts = {
         f"{PlanningAction._meta.label_lower}:{action.predecessor_action_id}": action
@@ -262,8 +263,6 @@ def earlier_start_notices(revision, user, cycle):
         ).order_by("created_at")
     )
     projects = Project.objects.in_bulk([request.dedup_key.rsplit(":", 1)[1] for request in requests])
-    from work.permissions import project_queryset_for_user
-
     visible_projects = set(
         project_queryset_for_user(user)
         .filter(pk__in=[project.pk for project in projects.values()])
@@ -278,10 +277,12 @@ def earlier_start_notices(revision, user, cycle):
         notice = Issue(
             # The date the request was made, not a start asked for; no requester is kept, the project is
             # named instead — only to a reader who may see it (R12-PLAN-03, R12 review).
-            gettext(
-                "Earlier start of %(code)s requested on %(date)s for project %(project)s: move its planned start."
+            (
+                gettext(
+                    "Earlier start of %(code)s requested on %(date)s for project %(project)s: move its planned start."
+                )
                 if project.pk in visible_projects
-                else "Earlier start of %(code)s requested on %(date)s: move its planned start."
+                else gettext("Earlier start of %(code)s requested on %(date)s: move its planned start.")
             )
             % {
                 "code": action.code,
