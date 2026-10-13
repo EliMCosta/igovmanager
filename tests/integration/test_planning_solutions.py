@@ -36,7 +36,7 @@ def test_assessment_precedes_actions(planning_case, client):
     detail = reverse("management:planning-value-detail", args=["solutions", solution.pk])
     html = client.get(detail).content.decode()
     reason = "Consolidate the assessment of the proposed alternative before selecting it."
-    assert "disabled aria-describedby=\"choice-blocked\"" in html and reason in html
+    assert 'disabled aria-describedby="choice-blocked"' in html and reason in html
     assert 'ui-button-primary">Consolidate assessment<' in html
     response = client.get(reverse("management:planning-solution-select", args=[solution.pk]), follow=True)
     assert [url.split("?")[0] for url, _ in response.redirect_chain] == [detail]
@@ -145,7 +145,7 @@ def test_goals_solution_and_scope_are_submission_requirements(planning_case):
     action.contributing_goals.clear()
     m.PlanningAction.objects.filter(pk=action.pk).update(goal=None, execution_scope="")
     issues = solutions.plan_issues(revision)
-    assert any("measurable goals" in issue for issue in issues)
+    assert f"Link action {action.code} to measurable goals of its solution." in issues
     assert any("execution scope" in issue for issue in issues)
 
 

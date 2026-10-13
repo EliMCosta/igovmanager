@@ -787,6 +787,50 @@ def test_safe_pdf_rejects_active_and_encrypted_content():
 
 
 @pytest.mark.django_db
+def test_open_tactical_draft_keeps_its_strategic_goals_when_the_strategy_is_revised(unit, user_factory):
+    from governance.services.planning_solutions import plan_issues, save_solution
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="GOALMAP")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    strategic_v1 = _revision(strategic_plan, foundation, manager)
+    objective_v1, _ = _strategic_content(strategic_v1, manager)
+    submit_plan_revision(strategic_v1, manager, approver)
+    _approve_plan(strategic_v1, approver, **_decision("STRAT-GOALMAP-1"))
+    strategic_v1.refresh_from_db()
+    tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic_v1)
+    action, _, _ = _tactical_content(tactical, objective_v1, need, manager)
+    strategic_goal = strategic_v1.planninggoals.get()
+    action.solution.goals.add(strategic_goal)
+    action.contributing_goals.add(strategic_goal)
+    issues_before = plan_issues(tactical)
+
+    strategic_v2 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v1)
+    _strategic_content(strategic_v2, manager, changed=True)
+    submit_plan_revision(strategic_v2, manager, approver)
+    _approve_plan(strategic_v2, approver, **_decision("STRAT-GOALMAP-2"))
+
+    tactical.refresh_from_db()
+    action.refresh_from_db()
+    successor = strategic_v2.planninggoals.get(code=strategic_goal.code)
+    assert tactical.state == ICTPlanRevisionState.DRAFT
+    assert tactical.strategic_plan_revision == strategic_v2
+    assert set(action.solution.goals.all()) == {action.goal, successor}
+    assert set(action.contributing_goals.all()) == {successor}
+    assert action.solution.state == "SELECTED"
+    assert plan_issues(tactical) == issues_before
+    # Choosing the successor of a goal by hand is the same decision too.
+    links = action.solution.goals.through.objects.filter(
+        planningsolution=action.solution, planninggoal=successor
+    )
+    links.update(planninggoal=strategic_goal)
+    solution = save_solution(manager, action.solution, {"goals": [action.goal, successor]})
+    assert solution.state == "SELECTED"
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("missing_macro", [False, True])
 def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     unit, user_factory, missing_macro, monkeypatch

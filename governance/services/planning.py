@@ -3754,6 +3754,25 @@ def _retarget_dependent_tactical(
             for action in direct_actions
             if action.goal_id and (action.objective.objective_id, action.goal.code) not in strategic_goals
         }
+        # Solutions and additional goals may name the strategic revision's goals too: the revision copy
+        # maps them by the same key, so the draft keeps its choices (R6-PLAN-01).
+        goal_links = [
+            (manager, list(manager.select_related("strategic_objective")))
+            for manager in [
+                *(item.goals for item in PlanningSolution.objects.filter(plan_revision=tactical_revision)),
+                *(
+                    item.contributing_goals
+                    for item in PlanningAction.objects.filter(plan_revision=tactical_revision)
+                ),
+            ]
+        ]
+        missing_objectives |= {
+            goal.code
+            for _, goals in goal_links
+            for goal in goals
+            if goal.plan_revision_id == revision.predecessor_id
+            and (goal.strategic_objective.objective_id, goal.code) not in strategic_goals
+        }
         missing_actions = {
             action.strategic_action.code
             for action in actions
@@ -3801,6 +3820,14 @@ def _retarget_dependent_tactical(
                 strategic_objective=objective_by_id[item.strategic_objective.objective_id],
                 updated_at=timezone.now(),
             )
+        for manager, goals in goal_links:
+            if any(goal.plan_revision_id == revision.predecessor_id for goal in goals):
+                manager.set(
+                    strategic_goals[(goal.strategic_objective.objective_id, goal.code)]
+                    if goal.plan_revision_id == revision.predecessor_id
+                    else goal
+                    for goal in goals
+                )
         retargeted_tactical_revisions.append(tactical_revision)
 
     invalidated_plan_ids: list = []

@@ -19087,8 +19087,9 @@ msgstr "Escolha necessidades aceitas do inventário deste plano."
 msgid "A need already belongs to another solution in this revision."
 msgstr "Uma necessidade já pertence a outra solução nesta revisão."
 
-msgid "Choose goals from this plan or its authorizing strategic revision."
-msgstr "Escolha metas deste plano ou da revisão estratégica que o autoriza."
+#, python-format
+msgid "Choose goals of solution %(code)s from this plan or its authorizing strategic revision."
+msgstr "Escolha metas da solução %(code)s deste plano ou da revisão estratégica que o autoriza."
 
 msgid "The solution must preserve the visibility of its needs."
 msgstr "A solução deve preservar a visibilidade de suas necessidades."
@@ -19133,8 +19134,9 @@ msgstr "Escolha a solução antes de consolidar suas ações."
 msgid "An action can only address needs of its solution."
 msgstr "Uma ação só pode atender necessidades de sua solução."
 
-msgid "Link the action to measurable goals of its solution."
-msgstr "Vincule a ação a metas mensuráveis de sua solução."
+#, python-format
+msgid "Link action %(code)s to measurable goals of its solution."
+msgstr "Vincule a ação %(code)s a metas mensuráveis de sua solução."
 
 msgid "Describe the authorized execution scope."
 msgstr "Descreva o escopo autorizado de execução."

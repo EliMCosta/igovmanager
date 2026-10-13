@@ -103,7 +103,10 @@ def validate_links(solution, needs, goals):
             raise ValidationError(_("A need already belongs to another solution in this revision."))
     allowed_revisions = {solution.plan_revision_id, solution.plan_revision.strategic_plan_revision_id}
     if any(goal.plan_revision_id not in allowed_revisions for goal in goals):
-        raise ValidationError(_("Choose goals from this plan or its authorizing strategic revision."))
+        raise ValidationError(
+            _("Choose goals of solution %(code)s from this plan or its authorizing strategic revision.")
+            % {"code": solution.code}
+        )
     levels = {"PUBLIC": 0, "INTERNAL": 1, "RESTRICTED": 2}
     if any(levels[need.visibility] > levels[solution.visibility] for need in needs):
         raise ValidationError(_("The solution must preserve the visibility of its needs."))
@@ -115,7 +118,12 @@ def _decision_basis(solution, needs, goals):
         solution.significant_change,
         solution.high_risk,
         {need.pk for need in needs},
-        {goal.pk for goal in goals},
+        # A strategic goal and its successor in a newer strategic revision are the same choice: the
+        # revision copy and the tactical realignment match them by objective lineage and code (R6-PLAN-01).
+        {
+            (goal.strategic_objective.objective_id, goal.code) if goal.strategic_objective_id else goal.pk
+            for goal in goals
+        },
     )
 
 
@@ -261,7 +269,12 @@ def action_issues(action):
     if action.goal_id:
         goals.add(action.goal_id)
     if not goals or (solution and goals - set(solution.goals.values_list("pk", flat=True))):
-        issues.append(Issue(_("Link the action to measurable goals of its solution."), url=edit))
+        issues.append(
+            Issue(
+                _("Link action %(code)s to measurable goals of its solution.") % {"code": action.code},
+                url=edit,
+            )
+        )
     if not action.execution_scope.strip():
         issues.append(Issue(_("Describe the authorized execution scope."), url=edit))
     return issues
