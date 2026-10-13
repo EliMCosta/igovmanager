@@ -51,16 +51,17 @@ DIMENSIONS = {
 
 def visible_assessments(actor):
     cycles = planning_access.scoped_planning_cycles(actor)
-    rows = m.PlanningSolutionAssessment.objects.filter(plan_revision__plan__cycle__in=cycles).select_related(
-        "plan_revision__plan__cycle"
-    )
-    rows = rows.filter(
-        pk__in=[
-            r.pk
-            for r in rows
-            if planning_access.can_view_cycle(actor, r.plan_revision.plan.cycle, restricted=True)
-        ]
-    )
+    # One visibility check per cycle with assessments, not per assessment (R15 review).
+    allowed = [
+        cycle.pk
+        for cycle in cycles.filter(
+            pk__in=m.PlanningSolutionAssessment.objects.values("plan_revision__plan__cycle")
+        )
+        if planning_access.can_view_cycle(actor, cycle, restricted=True)
+    ]
+    rows = m.PlanningSolutionAssessment.objects.filter(
+        plan_revision__plan__cycle__in=allowed
+    ).select_related("plan_revision__plan__cycle")
 
     rows = rows.filter(
         Q(solution__in=visible_solutions(actor))
