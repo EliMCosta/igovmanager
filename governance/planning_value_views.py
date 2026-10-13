@@ -587,6 +587,7 @@ def detail(request, kind, pk):
             can_triage=editable and record.state not in {"SATISFIED", "WITHDRAWN"},
             # Proposing takes a cycle manager (adopt_demand), not the unit capability alone.
             can_appraise=record.state not in {"SATISFIED", "WITHDRAWN"}
+            and services.proposed_need(record) is None
             and bool(services.adoption_cycles(request.user, record)),
             # Linking creates a procurement, which require() lets only planning managers do.
             can_link_procurement=record.state not in {"SATISFIED", "WITHDRAWN"}
@@ -696,6 +697,22 @@ def command(request, pk, operation):
             ),
         }
     elif operation == "adopt":
+        need = services.proposed_need(demand)
+        if need is not None:
+            # Already in a cycle's hands: name the need when the reader may see it (R17-PLAN-01).
+            if (
+                request.user.is_superuser
+                or need.visibility != "RESTRICTED"
+                or need.requester_id == request.user.pk
+            ):
+                messages.info(
+                    request,
+                    _("This demand is already proposed as need %(code)s of cycle %(cycle)s.")
+                    % {"code": need.code, "cycle": need.campaign.foundation.cycle.code},
+                )
+            else:
+                messages.info(request, _("This demand is already proposed to a needs collection."))
+            return redirect(url("needs", demand.pk))
         cycles = services.adoption_cycles(request.user, demand)
         campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="OPEN")
         description, heading_links, _responsible = services.collection_guidance(request.user, demand)

@@ -87,6 +87,91 @@ def test_demand_and_adopted_need_link_to_each_other(client, planning_case):
     assert f"#need-{adopted.pk}" in client.get(demand_url).content.decode()
 
 
+def test_an_already_proposed_demand_is_not_offered_the_proposal_again(client, planning_case):
+    actor, _, cycle, foundation, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    detail = reverse("management:planning-value-detail", args=["needs", item.pk])
+    adopt = reverse("management:planning-value-command", args=[item.pk, "adopt"])
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    client.force_login(actor)
+    assert adopt in client.get(detail).content.decode()
+
+    adopted = value.adopt_demand(actor, item, foundation.need_campaign, "ADOPTED-NEED")
+    # Proposed or already covered by a plan: proposing it again is not offered (R17-PLAN-01).
+    for state in ("OPEN", "PLANNED"):
+        m.PlanningDemand.objects.filter(pk=item.pk).update(state=state)
+        assert adopt not in client.get(detail).content.decode()
+        response = client.get(adopt, follow=True)
+        assert response.redirect_chain[0][0].split("?")[0] == detail
+        assert [f"This demand is already proposed as need {adopted.code} of cycle {cycle.code}."] == [
+            str(message) for message in response.context["messages"]
+        ]
+
+
+def test_a_rejected_need_lets_the_demand_be_proposed_again(client, planning_case):
+    actor, _, _, foundation, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    adopted = value.adopt_demand(actor, item, foundation.need_campaign, "ADOPTED-NEED")
+    m.PlanningNeed.objects.filter(pk=adopted.pk).update(state="REJECTED")
+    client.force_login(actor)
+    detail = reverse("management:planning-value-detail", args=["needs", item.pk])
+    adopt = reverse("management:planning-value-command", args=[item.pk, "adopt"])
+    assert adopt in client.get(detail).content.decode()
+    assert client.get(adopt).status_code == 200
+
+
+def test_a_reopened_demand_covered_by_an_approved_plan_may_be_proposed_again(client, planning_case):
+    actor, _, _, foundation, original, revision, action = planning_case
+    item = demand(actor, original.unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    adopted = value.adopt_demand(actor, item, foundation.need_campaign, "ADOPTED-NEED")
+    # Reopened after its need landed in an approved plan: a new collection may take it (R17-PLAN-01).
+    m.PlanningNeed.objects.filter(pk=adopted.pk).update(state="ACCEPTED")
+    m.PlanningAction.needs.through.objects.create(planningaction=action, planningneed=adopted)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    assert value.proposed_need(m.PlanningDemand.objects.get(pk=item.pk)) is None
+    client.force_login(actor)
+    detail = reverse("management:planning-value-detail", args=["needs", item.pk])
+    adopt = reverse("management:planning-value-command", args=[item.pk, "adopt"])
+    assert adopt in client.get(detail).content.decode()
+
+
+def test_a_live_need_blocks_proposing_the_demand_to_another_campaign(planning_case):
+    actor, _, cycle, foundation, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    adopted = value.adopt_demand(actor, item, foundation.need_campaign, "ADOPTED-NEED")
+    today = timezone.localdate()
+    second = m.PlanningFoundationRevision.objects.create(
+        cycle=cycle,
+        revision=2,
+        state="DIAGNOSIS_DRAFT",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today + timedelta(days=120),
+        created_by=actor,
+    )
+    campaign = m.PlanningNeedCampaign.objects.create(
+        foundation=second,
+        title="Second collection",
+        instructions="Describe the problem and the expected result.",
+        starts_on=today,
+        ends_on=today + timedelta(days=30),
+        state="OPEN",
+        created_by=actor,
+    )
+    with pytest.raises(ValidationError) as error:
+        value.adopt_demand(actor, item, campaign, "SECOND-NEED")
+    assert error.value.messages == [
+        f"This demand is already proposed as need {adopted.code} of cycle {cycle.code}."
+    ]
+    # A re-post to the same campaign stays idempotent.
+    assert value.adopt_demand(actor, item, foundation.need_campaign, "IGNORED").pk == adopted.pk
+
+
 def test_solution_and_intake_reject_cross_scope(planning_case, other_unit, user_factory):
     actor, _, cycle, foundation, original, _, _ = planning_case
     first = demand(actor, original.unit)

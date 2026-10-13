@@ -19339,6 +19339,13 @@ msgstr "Reabra esta demanda antes de propor outro compromisso."
 msgid "The requesting unit is outside the campaign."
 msgstr "A unidade demandante está fora da campanha."
 
+#, python-format
+msgid "This demand is already proposed as need %(code)s of cycle %(cycle)s."
+msgstr "Esta demanda já foi proposta como necessidade %(code)s do ciclo %(cycle)s."
+
+msgid "This demand is already proposed to a needs collection."
+msgstr "Esta demanda já foi proposta a uma coleta de necessidades."
+
 msgid "Enter a need code for this campaign."
 msgstr "Informe um código de necessidade para esta campanha."
 

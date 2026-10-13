@@ -415,6 +415,32 @@ def plan_solution_choices(revision, *, public=False, restricted=True):
     return payload(revision, public=public, restricted=restricted)
 
 
+def proposed_need(demand):
+    """The demand's newest need still in a cycle's hands — in its collection, or accepted (or merged)
+    and awaiting or covered by a plan — or None once the demand may be proposed again: its newest
+    need rejected, or the demand reopened after an approved plan covered it (R17-PLAN-01)."""
+    need = (
+        demand.plan_entries.select_related("campaign__foundation__cycle", "merged_into")
+        .order_by("-created_at")
+        .first()
+    )
+    if need is None or need.state == "REJECTED":
+        return None
+    if need.state in {"ACCEPTED", "MERGED"} and demand.state == "OPEN":
+        target = need.merged_into if need.state == "MERGED" and need.merged_into_id else need
+        covered = (
+            m.PlanningNeed.objects.filter(pk=target.pk)
+            .filter(
+                Q(planning_actions__plan_revision__state__in=["APPROVED", "SUPERSEDED"])
+                | Q(planning_personnel_actions__plan_revision__state__in=["APPROVED", "SUPERSEDED"])
+            )
+            .exists()
+        )
+        if covered:
+            return None
+    return need
+
+
 @transaction.atomic
 def adopt_demand(actor, demand, campaign, code):
     # Match the campaign -> need lock order of collection and triage.
@@ -438,6 +464,12 @@ def adopt_demand(actor, demand, campaign, code):
     existing = m.PlanningNeed.objects.filter(campaign=campaign, inventory_item=demand).first()
     if existing:
         return existing
+    need = proposed_need(demand)
+    if need is not None and need.campaign_id != campaign.pk:
+        raise ValidationError(
+            _("This demand is already proposed as need %(code)s of cycle %(cycle)s.")
+            % {"code": need.code, "cycle": need.campaign.foundation.cycle.code}
+        )
     if not code.strip():
         raise ValidationError(_("Enter a need code for this campaign."))
     need = m.PlanningNeed.objects.create(
