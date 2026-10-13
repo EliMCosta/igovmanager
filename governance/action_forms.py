@@ -89,4 +89,19 @@ class PlanningActionForm(StyledModelForm):
             ):
                 if name in self.fields:
                     data[name] = self.fields[name].queryset.get(pk=pk) if level == key else None
+        if macro := data.get("strategic_action"):
+            # The same window the plan submission checks, refused on the dates (R10-PLAN-01).
+            from core.localization import localized_date
+            from governance.services.planning import strategic_window_overruns
+
+            for name in strategic_window_overruns(data.get("planned_start"), data.get("planned_end"), macro):
+                self.add_error(
+                    name,
+                    _("Strategic action %(code)s runs from %(start)s to %(end)s.")
+                    % {
+                        "code": macro.code,
+                        "start": localized_date(macro.planned_start),
+                        "end": localized_date(macro.planned_end),
+                    },
+                )
         return data

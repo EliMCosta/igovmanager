@@ -540,6 +540,35 @@ def test_tactical_solutions_offer_the_strategic_choices_to_detail_here(client, t
     assert form.initial["alignment_objective"] == f"STRATEGIC:{goal.strategic_objective_id}"
     assert form.initial["goal"] == goal.pk
 
+    # Its suggested dates fall inside the macro-action's window, and dates outside it are refused on
+    # the field (R10-PLAN-01).
+    from core.localization import localized_date
+
+    PlanningAction.objects.filter(pk=macro.pk).update(
+        planned_start=tactical.start_date + timedelta(days=30),
+        planned_end=tactical.end_date - timedelta(days=30),
+    )
+    macro.refresh_from_db()
+    create = reverse("management:planning-content-create", args=["action", tactical.pk])
+    form = client.get(create, {"solution": derived.pk}).context["form"]
+    assert (form.initial["planned_start"], form.initial["planned_end"]) == (
+        macro.planned_start,
+        macro.planned_end,
+    )
+    assert f"Within the window of strategic action {macro.code}." in str(
+        form.fields["planned_start"].help_text
+    )
+    response = client.post(
+        f"{create}?solution={derived.pk}",
+        _payload(form)
+        | {"code": "AT-01", "title": "Detail", "description": "Detail", "planned_start": tactical.start_date},
+    )
+    window = f"Strategic action {macro.code} runs from {localized_date(macro.planned_start)} to "
+    assert response.context["form"].errors["planned_start"] == [
+        f"{window}{localized_date(macro.planned_end)}."
+    ]
+    assert "planned_end" not in response.context["form"].errors
+
 
 @pytest.mark.django_db
 def test_forms_mark_what_the_plan_submission_requires_before_saving(client, planning_case):

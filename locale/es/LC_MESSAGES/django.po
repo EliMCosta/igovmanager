@@ -57885,3 +57885,11 @@ msgstr "El plan ahora permite iniciar el %(date)s: ajuste el inicio previsto."
 
 msgid "No version in force since the strategy changed: open its draft."
 msgstr "Sin versión vigente desde el cambio de la estrategia: abra el borrador del plan."
+
+#, python-format
+msgid "Within the window of strategic action %(code)s."
+msgstr "Dentro de la ventana de la acción estratégica %(code)s."
+
+#, python-format
+msgid "Strategic action %(code)s runs from %(start)s to %(end)s."
+msgstr "La acción estratégica %(code)s va del %(start)s al %(end)s."

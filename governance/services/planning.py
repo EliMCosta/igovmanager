@@ -3504,6 +3504,18 @@ def _tactical_issues(revision):
     return errors
 
 
+def strategic_window_overruns(start, end, macro) -> list[str]:
+    """The dates of a tactical action outside the window of the strategic action authorizing it (R5-PLAN-03)."""
+    return [
+        name
+        for name, outside in (
+            ("planned_start", start is not None and start < macro.planned_start),
+            ("planned_end", end is not None and end > macro.planned_end),
+        )
+        if outside
+    ]
+
+
 def _strategic_window_issues(revision):
     """A tactical action runs within the window of the strategic action that authorizes it (R5-PLAN-03)."""
     errors = []
@@ -3513,7 +3525,8 @@ def _strategic_window_issues(revision):
         macro = action.strategic_action
         url = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
         values = {"code": action.code, "strategic": macro.code}
-        if action.planned_start < macro.planned_start:
+        overruns = strategic_window_overruns(action.planned_start, action.planned_end, macro)
+        if "planned_start" in overruns:
             errors.append(
                 Issue(
                     gettext(
@@ -3524,7 +3537,7 @@ def _strategic_window_issues(revision):
                     url=url,
                 )
             )
-        if action.planned_end > macro.planned_end:
+        if "planned_end" in overruns:
             errors.append(
                 Issue(
                     gettext(

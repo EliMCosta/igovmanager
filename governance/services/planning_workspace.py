@@ -105,6 +105,9 @@ def suggest_content_defaults(form, parent, actor):
         elif name in ("objective", "tactical_objective", "operational_objective") and candidate:
             objective = candidate
 
+    macro = None
+    if "strategic_action" in form.fields and form.initial.get("strategic_action"):
+        macro = form.fields["strategic_action"].queryset.filter(pk=form.initial["strategic_action"]).first()
     if isinstance(form.instance, m.PlanningGoal) and context is not None:
         deadline = min(context.target_date, parent.end_date)
         if deadline >= parent.start_date:
@@ -113,6 +116,12 @@ def suggest_content_defaults(form, parent, actor):
                 deadline,
                 gettext("The proposed deadline from the objective and duration of the plan."),
             )
+    elif macro is not None:
+        # Inside the window of the strategic action that authorizes it (R10-PLAN-01).
+        window = gettext("Within the window of strategic action %(code)s.") % {"code": macro.code}
+        suggest("planned_start", max(parent.start_date, macro.planned_start), window)
+        target = getattr(context, "target_date", None)
+        suggest("planned_end", min(target, macro.planned_end) if target else macro.planned_end, window)
     elif isinstance(form.instance, m.PlanningAction) and context is not None:
         suggest("planned_start", parent.start_date, gettext("Suggested start from the duration of the plan."))
         suggest("planned_end", context.target_date, gettext("Suggested deadline from the finish line."))
