@@ -328,6 +328,11 @@ def test_a_tactical_plan_taken_out_of_force_by_the_strategy_leads_to_its_draft(c
         html = client.get(cycle_url(cycle, tab, plan=plan)).content.decode()
         assert "No version in force since the strategy changed: open its draft." in html
         assert f'href="{create}?' in html and "After you approve the inventory" not in html
+    # Inside the open draft, the card only says what brings the plan back (R10-PLAN-03).
+    create_plan_revision(plan, manager)
+    html = client.get(cycle_url(cycle, "overview", plan=plan)).content.decode()
+    assert "No version in force until this draft is approved." in html
+    assert "Open tactical draft" not in html
 
 
 def test_new_routes_retire_moved_paths(client, separate_case):

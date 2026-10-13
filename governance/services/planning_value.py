@@ -513,8 +513,23 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
     if demand.state == "VERIFY":
         return {"action": _("Verify the outcome"), "responsible": person_label(demand.owner), "step": 4}
     if demand.state == "PLANNED":
+        # An in-force action to execute with no project yet: that comes first (R10-PLAN-03).
+        unlinked = (
+            m.PlanningAction.objects.filter(
+                needs__inventory_item=demand,
+                plan_revision__plan__kind__in=["TACTICAL", "CONSOLIDATED"],
+                plan_revision__plan__current_revision=F("plan_revision"),
+                project_links__isnull=True,
+            )
+            .exclude(visibility=PlanningVisibility.RESTRICTED)
+            .order_by("code")
+            .values_list("code", flat=True)
+            .distinct()
+        )
         return {
-            "action": _("Deliver the plan actions; then verify the outcome"),
+            "action": _("Create or link a project for action %(code)s") % {"code": ", ".join(unlinked)}
+            if unlinked
+            else _("Deliver the plan actions; then verify the outcome"),
             "responsible": _("Owners of the plan actions"),
             "step": 3,
         }
@@ -551,7 +566,9 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
         }
         message, links, responsible = collection_guidance(actor, demand) if actor else (None, [], None)
         if links:
-            step["pending"] = [Issue(message, url=links[0]["url"])]
+            issue = Issue(message, url=links[0]["url"])
+            issue.link_text = links[0]["text"]
+            step["pending"] = [issue]
         if responsible:
             step["responsible"] = responsible
         return step
@@ -652,7 +669,11 @@ def collection_guidance(actor, demand):
     ``(message, links, responsible)``; no message when one of theirs is open.
     ``responsible`` names who acts when it is not ``demand_coordination(demand)``. The adopt page
     and the demand's next action say the same (R6-PLAN-03)."""
-    from governance.services.planning import plan_revisions_in_progress, revision_in_progress_message
+    from governance.services.planning import (
+        plan_revisions_in_progress,
+        revision_in_progress_message,
+        revision_reference,
+    )
     from governance.services.planning_workspace import cycle_url
 
     cycles = adoption_cycles(actor, demand)
@@ -675,11 +696,18 @@ def collection_guidance(actor, demand):
     if draft := campaigns.filter(state="DRAFT").select_related("foundation__cycle").first():
         # The reader coordinates that cycle: opening its collection comes first (R7-PLAN-02).
         cycle = draft.foundation.cycle
+        message = _("The collection of your cycle %(cycle)s is a draft: open the collection.") % {
+            "cycle": cycle.code
+        }
         return (
-            _("The collection of your cycle %(cycle)s is a draft: open the collection.")
-            % {"cycle": cycle.code}
-            + alternative,
-            [{"url": cycle_url(cycle, "needs", foundation=draft.foundation), "label": _("Open collection")}],
+            message + alternative,
+            [
+                {
+                    "url": cycle_url(cycle, "needs", foundation=draft.foundation),
+                    "label": _("Open collection"),
+                    "text": message,
+                }
+            ],
             demand_coordination(demand, cycles=[cycle]),
         )
     # Mid-term, a new collection opens with the annual review of a cycle the reader coordinates, even
@@ -693,6 +721,8 @@ def collection_guidance(actor, demand):
                     {
                         "url": cycle_url(cycle, "plan", revision=revision, section="approvals"),
                         "label": f"{revision.plan.code} · {_('Review and submit')}",
+                        # Only the revision is the link, not the alternative after it (R10-PLAN-03).
+                        "text": revision_reference(revision),
                     }
                     for revision in pending
                 ],
@@ -704,13 +734,14 @@ def collection_guidance(actor, demand):
             )
             if collecting
             else _("No collection is open: start the annual review of %(cycle)s to open a new collection.")
-        )
+        ) % {"cycle": cycle.code}
         return (
-            message % {"cycle": cycle.code} + alternative,
+            message + alternative,
             [
                 {
                     "url": reverse("management:planning-clone-annual", args=[cycle.pk]),
                     "label": _("Annual review"),
+                    "text": message,
                 }
             ],
             demand_coordination(demand, cycles=[cycle]),
@@ -1059,6 +1090,8 @@ def traceability(actor, demand, *, grouped=True):
         )
     )
     projects = project_queryset_for_user(actor)
+    # Where its projects are created or linked, for whoever may open it (R10-PLAN-03).
+    execution_cycles = set(planning_access.scoped_planning_cycles(actor).values_list("pk", flat=True))
     rows = []
 
     def shown(item, restricted):
@@ -1078,7 +1111,10 @@ def traceability(actor, demand, *, grouped=True):
                 "objective": shown(action.strategic_objective, restricted),
                 "projects": list(links),
                 "official": updates.first(),
-                "url": planning_access._planning_cycle_link(
+                "url": reverse("management:planning-action-projects", args=[action.pk])
+                if action.plan_revision.plan.cycle_id in execution_cycles
+                and (restricted or action.visibility != "RESTRICTED")
+                else planning_access._planning_cycle_link(
                     action.plan_revision.plan.cycle_id, "plan", revision=action.plan_revision_id
                 ),
             }

@@ -302,7 +302,18 @@ def test_revision_differences_list_added_and_removed_items_and_a_first_version(p
 
     assert ("Added", "Capacity", str(envelope)) in rows
     assert ("Removed", "Capacity", str(previous)) in rows
-    assert not any(kind == "Action" for _, kind, _ in rows)
+    assert not any(kind in {"Action", "Goal", "Budget item"} for _, kind, _ in rows)
+    # Goals and budget items too (R10-PLAN-03).
+    goal = m.PlanningGoal.objects.filter(plan_revision=successor).first()
+    m.PlanningGoal.objects.filter(pk=goal.pk).update(title="Reworked goal")
+    goal.refresh_from_db()
+    item = m.PlanningBudgetItem.objects.filter(plan_revision=successor).first()
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(fiscal_year=item.fiscal_year + 1)
+    item.refresh_from_db()
+    rows = revision_differences(successor, manager)
+    assert ("Changed", "Goal", str(goal)) in rows
+    assert ("Added", "Budget item", str(item)) in rows
+    assert sum(kind == "Budget item" for _, kind, _ in rows) == 2
     assert ("Added", "Action", str(action)) in first
     assert {change for change, _, _ in first} == {"Added"}
 

@@ -127,7 +127,18 @@ def portfolio_issues(project, actor):
     if not names:
         return []
     if not any(getattr(project, name).exists() for name in names):
-        return [gettext("Select at least one product or service before starting or resuming the project.")]
+        from core.issues import Issue
+        from work.permissions import can_manage_project
+
+        # Leads to the settings' product section, for whoever may change it (R10-PLAN-03).
+        return [
+            Issue(
+                gettext("Select at least one product or service before starting or resuming the project."),
+                url=reverse("management:project-edit", args=[project.pk]) + "#id_version_links_group"
+                if actor and can_manage_project(actor, project)
+                else None,
+            )
+        ]
     issues = []
     for name in names:
         invalid = getattr(project, name).filter(Q(owner__isnull=True) | Q(owner__is_active=False))

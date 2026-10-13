@@ -115,6 +115,9 @@ def test_activation_and_active_link_changes_require_portfolio(setup_project):
     project.products.clear()
     with pytest.raises(ValidationError, match="product"):
         transition_project(actor=actor, project=project, target_status="ACTIVE")
+    # The pending item leads to the settings' product section (R10-PLAN-03).
+    (issue,) = portfolio_issues(project, actor)
+    assert issue.url == reverse("management:project-edit", args=[project.pk]) + "#id_version_links_group"
     service = service_for(project)
     project = update_project(actor=actor, project=project, services=[service])
     with pytest.raises(ValidationError, match=service.name):

@@ -2043,6 +2043,11 @@ def planning_action_project_create(request, pk):
     form.fields["institutional_objective"].queryset = scope_queryset(
         form.fields["institutional_objective"].queryset, request.user, field="document__unit_id"
     )
+    if not initial["products"] and not initial["services"]:
+        # Nothing to preselect from the action: starting the project needs one all the same (R10-PLAN-03).
+        form.fields["version_links"].help_text = gettext(
+            "Required to start the project: the plan action links no product or service, so select at least one."
+        )
     if not form.is_bound:
         from core.permissions import active_unit_scope_id
 

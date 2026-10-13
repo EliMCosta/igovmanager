@@ -1754,6 +1754,9 @@ def planning_need_alignment_edit(
     form.fields["institutional_objective_version"].queryset = queryset.order_by(
         "document_revision__document__code", "sort_order", "objective__code"
     )
+    if item is None and not form.is_bound and len(options := list(queryset[:2])) == 1:
+        # The only objective offered comes chosen (R10-PLAN-03).
+        form.initial["institutional_objective_version"] = options[0].pk
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.need = need
@@ -2501,7 +2504,10 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
         )
         for revision in plan_revisions_in_progress(cycle)
     ]
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and pending:
+        # Save is disabled meanwhile; a POST anyway is refused with the same message (R10-PLAN-03).
+        form.add_error(None, " ".join(pending))
+    elif request.method == "POST" and form.is_valid():
         try:
             foundation, revisions = clone_annual_cycle(
                 cycle,

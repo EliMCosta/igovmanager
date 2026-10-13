@@ -819,11 +819,23 @@ def test_need_offers_goal_link_only_while_a_goal_is_left(client, planning_case):
     linked = set(
         adopted.institutional_alignments.values_list("institutional_objective_version_id", flat=True)
     )
-    m.PlanningNeedAlignment.objects.bulk_create(  # The fixture's inventory is already consolidated.
-        m.PlanningNeedAlignment(need=adopted, institutional_objective_version=version, rationale="Linked")
-        for version in m.InstitutionalObjectiveVersion.objects.filter(
+    remaining = list(
+        m.InstitutionalObjectiveVersion.objects.filter(
             document_revision__planning_sources__foundation=foundation
         ).exclude(pk__in=linked)
+    )
+    m.PlanningNeedAlignment.objects.bulk_create(  # The fixture's inventory is already consolidated.
+        m.PlanningNeedAlignment(need=adopted, institutional_objective_version=version, rationale="Linked")
+        for version in remaining[1:]
+    )
+    # The only objective left comes chosen (R10-PLAN-03).
+    assert client.get(link).context["form"].initial["institutional_objective_version"] == remaining[0].pk
+    m.PlanningNeedAlignment.objects.bulk_create(
+        [
+            m.PlanningNeedAlignment(
+                need=adopted, institutional_objective_version=remaining[0], rationale="Linked"
+            )
+        ]
     )
     page = needs_tab().content.decode()
     assert link not in page

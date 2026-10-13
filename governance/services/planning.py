@@ -6066,12 +6066,16 @@ def plan_revisions_in_progress(cycle):
     )
 
 
-def revision_in_progress_message(revision) -> str:
-    return gettext(
-        "Revision %(revision)s of %(plan)s is in progress: approve or discard it before the annual review."
-    ) % {
+def revision_reference(revision) -> str:
+    return gettext("Revision %(revision)s of %(plan)s") % {
         "revision": revision.revision,
         "plan": revision.plan.code,
+    }
+
+
+def revision_in_progress_message(revision) -> str:
+    return gettext("%(reference)s is in progress: approve or discard it before the annual review.") % {
+        "reference": revision_reference(revision)
     }
 
 

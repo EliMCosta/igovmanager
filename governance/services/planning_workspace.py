@@ -329,19 +329,21 @@ def inventory_summary(foundation, user):
 
 
 def revision_differences(revision, user):
-    """What the revision adds, removes or changes in actions, solutions and capacity against the one it revises."""
+    """What the revision adds, removes or changes in actions, solutions, goals, budget and capacity against the
+    one it revises."""
     previous, cycle = revision.predecessor, revision.plan.cycle
     rows = []
 
-    def compare(model, kind, link, fields, own=lambda item: item.pk):
+    def compare(model, kind, link, fields, own=lambda item: item.pk, related=()):
         """``link`` maps an item to the key its origin has under ``own``."""
+        items = model.objects.select_related(*related)
         before = (
-            {own(item): item for item in visible(model.objects.filter(plan_revision=previous), user, cycle)}
+            {own(item): item for item in visible(items.filter(plan_revision=previous), user, cycle)}
             if previous
             else {}
         )
         kept = set()
-        for item in visible(model.objects.filter(plan_revision=revision), user, cycle):
+        for item in visible(items.filter(plan_revision=revision), user, cycle):
             origin = before.get(link(item))
             if origin is None:
                 rows.append((pgettext("plan difference", "Added"), kind, str(item)))
@@ -366,6 +368,25 @@ def revision_differences(revision, user):
         gettext("Solution"),
         lambda item: item.predecessor_id,
         ("title", "description", "analysis_level"),
+    )
+
+    # Goals and budget items carry no lineage: a code, and an action's year and category, are the same
+    # item across revisions (R10-PLAN-03).
+    def code(item):
+        return item.code
+
+    compare(m.PlanningGoal, gettext("Goal"), code, ("title", "target_description", "target_date"), own=code)
+
+    def budget_key(item):
+        return (item.action.code if item.action_id else None), item.fiscal_year, item.category
+
+    compare(
+        m.PlanningBudgetItem,
+        gettext("Budget item"),
+        budget_key,
+        ("planned_amount", "expense_nature", "funding_source"),
+        own=budget_key,
+        related=("action",),
     )
 
     def envelope_key(item):
@@ -851,6 +872,13 @@ def workspace(request, cycle):
             None,
         )
     revisions = [r for r in revisions if focused_plan and r.plan_id == focused_plan.pk]
+    for plan in plans:
+        # Inside its own open draft, the out-of-force card has nothing to open (R10-PLAN-03).
+        plan.draft_shown = (
+            bool(revision)
+            and revision.plan_id == plan.pk
+            and revision.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+        )
     if revision:
         revision.plan.visible_portfolio = portfolios.get(revision.plan_id)
     foundations = list(cycle.foundation_revisions.all())

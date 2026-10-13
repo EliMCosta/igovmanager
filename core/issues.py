@@ -13,6 +13,8 @@ class Issue(str):
     linked = False
     # Set on the "ask a planning manager" entry: the coverage request is offered only beside it.
     asks = False
+    # The words of the message that carry its link, when not all of them do (R10-PLAN-03).
+    link_text = ""
 
     def __new__(cls, message, *, section=None, anchor=None, url=None):
         self = super().__new__(cls, str(message))
@@ -22,3 +24,9 @@ class Issue(str):
         self.anchor = anchor
         self.url = url
         return self
+
+    @property
+    def link_parts(self):
+        """``(before, linked, after)``: only ``link_text`` is the link when the message holds it."""
+        before, linked, after = self.partition(self.link_text) if self.link_text else ("", "", "")
+        return (before, linked, after) if linked else ("", str(self), "")

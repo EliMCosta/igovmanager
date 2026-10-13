@@ -507,15 +507,19 @@ def test_planning_project_unit_is_selected_only_when_unambiguous(client, plannin
         purpose="Execute the plan",
         expected_results="Deliveries",
     )
-    action.products.add(product)
     role = AccessRole.objects.get(code="PLANNING_WORK_MANAGER_TEST")
     role.capabilities.add(
         *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PRODUCTS_MANAGE))
     )
     client.force_login(manager)
     url = reverse("management:planning-action-project-create", args=[action.pk])
+    # An action with no product or service to preselect: the field says starting needs one (R10-PLAN-03).
+    help_text = client.get(url).context["form"].fields["version_links"].help_text
+    assert help_text.startswith("Required to start the project:")
+    action.products.add(product)
     response = client.get(url)
     form = response.context["form"]
+    assert form.fields["version_links"].help_text.startswith("Select at least one product or service")
     assert not form["unit"].value()
     assert [item["id"] for item in form.fields["version_links"].widget.items if item["item_only"]] == [
         str(product.pk)
@@ -697,6 +701,13 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
     PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=3))
     submit_plan_revision(revision, manager, approver)
     _approve_plan(revision, approver, **_decision("ATA-LATER"))
+    # The demand leads to the action's execution page, and says a project comes next (R10-PLAN-03).
+    from governance.services.planning_value import demand_next_action
+
+    demand = type(need.inventory_item).objects.get(pk=need.inventory_item_id)
+    (row,) = traceability(manager, demand)
+    assert row["url"] == reverse("management:planning-action-projects", args=[action.pk])
+    assert demand_next_action(demand, [])["action"] == f"Create or link a project for action {action.code}"
     project_manager = user_factory(superuser=True)
     project_manager.set_unusable_password()  # an SSO account: no local MFA enrollment
     project_manager.save(update_fields=["password"])
@@ -712,6 +723,7 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
         planned_end=action.planned_end,
     )
     link_project(actor=manager, action=action, project=project)
+    assert demand_next_action(demand, [])["action"] == "Deliver the plan actions; then verify the outcome"
     # Linked ahead of its window: the notice says when execution starts, not that it covers it (R4-PLAN-04).
     linked = Notification.objects.get(
         recipient=project_manager, dedup_key__startswith="planning-project-link:"

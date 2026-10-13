@@ -3,7 +3,7 @@
 <div class="ui-alert ui-alert-warning" role="status">
   <strong>{% translate "Portfolio configuration pending" %}</strong>
   <ul>
-    {% for issue in portfolio_issues %}<li>{{ issue }}</li>{% endfor %}
+    {% for issue in portfolio_issues %}<li>{{ issue }}{% if issue.url %} {% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% translate "Fix" %}</a>{% endmodule_link %}{% endif %}</li>{% endfor %}
   </ul>
   {% if can_manage %}<a href="{% scope_link %}{% url 'management:project-edit' project.pk %}{% endscope_link %}">{% translate "Project settings" %}</a>{% endif %}
 </div>

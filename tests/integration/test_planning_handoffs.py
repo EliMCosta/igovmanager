@@ -176,8 +176,10 @@ def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, clie
     )
     approvals = escape(cycle_url(cycle, "plan", revision=revision, section="approvals"))
     annual = reverse("management:planning-clone-annual", args=[cycle.pk])
-    for page in (html, client.get(adopt).content.decode()):
+    for page in (html.replace("</a>", ""), client.get(adopt).content.decode()):
         assert pending in page and f'href="{approvals}' in page and f'href="{annual}' not in page
+    # On the demand only the revision is the link, not the rest of the guidance (R10-PLAN-03).
+    assert f'">Revision {revision.revision} of {revision.plan.code}</a> is in progress: ' in html
     page = client.get(annual).content.decode()
     assert (
         pending in page
@@ -327,6 +329,8 @@ def test_before_the_annual_review_another_cycles_open_collection_is_the_alternat
     assert f'href="{annual}' in html and 'name="campaign"' not in html
     step = value.demand_next_action(item, [], actor=manager)
     assert step["pending"][0].url == annual
+    # The alternative is not part of the link (R10-PLAN-03).
+    assert step["pending"][0].link_parts[2].startswith(" Alternatively, the coordination")
     assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}:")
     # Whoever is sent to the collecting cycle, or coordinates it, sees only it named next (R8 review I1).
     for reader in (user_factory(role=Role.VIEWER, unit=need.unit), other_owner):

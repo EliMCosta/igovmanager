@@ -662,3 +662,21 @@ def test_demand_form_names_organizational_objectives_by_title(client, planning_c
     field = form.fields["institutional_objective"]
     version = InstitutionalObjectiveVersion.objects.filter(objective__in=field.queryset).first()
     assert field.label_from_instance(version.objective) == f"{version.objective.code} — {version.title}"
+
+
+@pytest.mark.django_db
+def test_annual_review_refuses_while_any_plan_revision_is_in_progress(client, tactical_case):
+    manager, _strategic, tactical = tactical_case
+    cycle = tactical.plan.cycle
+    foundations = cycle.foundation_revisions.count()
+    _login(client, manager)
+    annual = reverse("management:planning-clone-annual", args=[cycle.pk])
+    today = timezone.localdate()
+    # Save is disabled while the tactical draft is open; a POST anyway is refused with the same message,
+    # even when the review would not open that plan's draft (R10-PLAN-03).
+    page = client.post(annual, {"starts_on": today, "ends_on": today + timedelta(days=30)}).content.decode()
+    assert (
+        f"Revision {tactical.revision} of {tactical.plan.code} is in progress: "
+        "approve or discard it before the annual review."
+    ) in page
+    assert cycle.foundation_revisions.count() == foundations

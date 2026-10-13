@@ -57550,8 +57550,8 @@ msgid "For “%(reuse)s”, choose “%(existing)s”; for “%(improve)s”, �
 msgstr "Para “%(reuse)s”, escolha “%(existing)s”; para “%(improve)s”, “%(adapt)s”; nos demais casos, “%(gap)s”."
 
 #, python-format
-msgid "Revision %(revision)s of %(plan)s is in progress: approve or discard it before the annual review."
-msgstr "A revisão %(revision)s de %(plan)s está em andamento: aprove-a ou descarte-a antes da revisão anual."
+msgid "%(reference)s is in progress: approve or discard it before the annual review."
+msgstr "%(reference)s está em andamento: aprove-a ou descarte-a antes da revisão anual."
 
 msgid "Plan revisions in progress"
 msgstr "Revisões do plano em andamento"
@@ -57594,3 +57594,17 @@ msgstr "Revise as alterações do cronograma abaixo e confirme para salvar."
 
 msgid "Confirm schedule changes"
 msgstr "Confirmar alterações do cronograma"
+
+#, python-format
+msgid "Revision %(revision)s of %(plan)s"
+msgstr "Revisão %(revision)s de %(plan)s"
+
+#, python-format
+msgid "Create or link a project for action %(code)s"
+msgstr "Crie ou vincule um projeto para a ação %(code)s"
+
+msgid "Required to start the project: the plan action links no product or service, so select at least one."
+msgstr "Obrigatório para iniciar o projeto: a ação do plano não vincula produto nem serviço, então selecione ao menos um."
+
+msgid "No version in force until this draft is approved."
+msgstr "Sem versão em vigor até a aprovação desta minuta."

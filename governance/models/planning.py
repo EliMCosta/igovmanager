@@ -3336,6 +3336,13 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
             ),
         ]
 
+    def __str__(self) -> str:
+        return " · ".join(
+            part
+            for part in (self.action.code if self.action_id else "", str(self.fiscal_year), self.category)
+            if part
+        )
+
     def clean(self) -> None:
         from governance.expense_nature import normalize_expense_nature
 
