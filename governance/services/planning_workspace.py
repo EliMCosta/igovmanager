@@ -411,9 +411,10 @@ def unsolved_need_notices(revision, user, cycle):
 
 
 def tactical_supersession_notices(revision, user, cycle):
-    """The in-force tactical plans that approving the strategic ``revision`` takes out of force, having no
-    draft open to follow the new strategy (``_retarget_dependent_tactical``), each with the way to open one
-    for whoever may (R9-PLAN-02). A notice, not a submission issue: the approval stays allowed."""
+    """The in-force tactical plans that approving the strategic ``revision`` takes out of force
+    (``_retarget_dependent_tactical``) until a new tactical revision is approved, each without a draft with
+    the way to open one for whoever may (R9-PLAN-02). A notice, not a submission issue: the approval stays
+    allowed."""
     if (
         revision.plan.kind != ICTPlanKind.STRATEGIC
         or not revision.predecessor_id
@@ -426,22 +427,36 @@ def tactical_supersession_notices(revision, user, cycle):
             kind=ICTPlanKind.TACTICAL,
             current_revision__strategic_plan_revision=revision.predecessor_id,
         )
-        .exclude(revisions__state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"])
         .select_related("current_revision")
         .order_by("code")
     )
     can_open = managers(user, cycle, action="create")
-    return [
-        Issue(
-            gettext(
-                "Approving this revision takes %(plan)s revision %(revision)s out of force: open its draft first "
-                "so it follows the new strategy."
+    notices = []
+    for plan in plans:
+        values = {"plan": plan.code, "revision": plan.current_revision.revision}
+        # A draft follows the new strategy, but the plan stays out of force until that draft is approved.
+        if plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]).exists():
+            notices.append(
+                Issue(
+                    gettext(
+                        "Approving this revision takes %(plan)s revision %(revision)s out of force until its "
+                        "draft, which follows the new strategy, is approved."
+                    )
+                    % values
+                )
             )
-            % {"plan": plan.code, "revision": plan.current_revision.revision},
-            url=reverse("management:planning-plan-revision-create", args=[plan.pk]) if can_open else None,
+            continue
+        notices.append(
+            Issue(
+                gettext(
+                    "Approving this revision takes %(plan)s revision %(revision)s out of force until a new "
+                    "tactical revision is approved: open its draft first so it follows the new strategy."
+                )
+                % values,
+                url=reverse("management:planning-plan-revision-create", args=[plan.pk]) if can_open else None,
+            )
         )
-        for plan in plans
-    ]
+    return notices
 
 
 def managers(user, cycle, action="update"):

@@ -57557,14 +57557,18 @@ msgid "Plan revisions in progress"
 msgstr "Revisões do plano em andamento"
 
 #, python-format
-msgid "Approving this revision takes %(plan)s revision %(revision)s out of force: open its draft first so it follows the new strategy."
-msgstr "Aprovar esta revisão tira de vigor a revisão %(revision)s de %(plan)s: abra antes a minuta desse plano para que ela acompanhe a nova estratégia."
+msgid "Approving this revision takes %(plan)s revision %(revision)s out of force until a new tactical revision is approved: open its draft first so it follows the new strategy."
+msgstr "Aprovar esta revisão tira de vigor a revisão %(revision)s de %(plan)s até que uma nova revisão tática seja aprovada: abra antes a minuta desse plano para que ela acompanhe a nova estratégia."
+
+#, python-format
+msgid "Approving this revision takes %(plan)s revision %(revision)s out of force until its draft, which follows the new strategy, is approved."
+msgstr "Aprovar esta revisão tira de vigor a revisão %(revision)s de %(plan)s até que a minuta dele, que acompanha a nova estratégia, seja aprovada."
 
 msgid "Open tactical draft"
 msgstr "Abrir minuta do plano tático"
 
-msgid "Opens the tactical plans' drafts too, so they follow the new strategy; without them, approving the strategy takes the tactical plans out of force."
-msgstr "Abre também as minutas dos planos táticos, para que acompanhem a nova estratégia; sem elas, aprovar a estratégia tira os planos táticos de vigor."
+msgid "Opens the tactical plans' drafts too, so they follow the new strategy. Approving the strategy takes the tactical plans in force out of force until their new revisions are approved."
+msgstr "Abre também as minutas dos planos táticos, para que acompanhem a nova estratégia. Aprovar a estratégia tira de vigor os planos táticos vigentes até que as novas revisões deles sejam aprovadas."
 
 #, python-format
 msgid "Revision %(revision)s of %(plan)s is in preparation: open it."

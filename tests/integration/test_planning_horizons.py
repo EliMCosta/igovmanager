@@ -299,14 +299,19 @@ def test_a_strategy_draft_says_its_approval_takes_the_tactical_plan_without_draf
     strategy = create_plan_revision(cycle.plans.get(kind="STRATEGIC"), manager)
     approvals = cycle_url(cycle, "plan", revision=strategy, section="approvals")
     notice = (
-        f"Approving this revision takes {plan.code} revision {tactical.revision} out of force: "
-        "open its draft first so it follows the new strategy."
+        f"Approving this revision takes {plan.code} revision {tactical.revision} out of force until a new "
+        "tactical revision is approved: open its draft first so it follows the new strategy."
     )
     page = client.get(approvals).content.decode()
     assert notice in page and reverse("management:planning-plan-revision-create", args=[plan.pk]) in page
-    # Its draft open, the tactical plan follows the new strategy: nothing to say.
+    # Its draft open, the draft follows the new strategy; the plan is still out of force until it is approved.
     create_plan_revision(plan, manager)
-    assert notice not in client.get(approvals).content.decode()
+    page = client.get(approvals).content.decode()
+    assert notice not in page
+    assert (
+        f"Approving this revision takes {plan.code} revision {tactical.revision} out of force until its draft, "
+        "which follows the new strategy, is approved."
+    ) in page
 
 
 def test_a_tactical_plan_taken_out_of_force_by_the_strategy_leads_to_its_draft(client, separate_case):
