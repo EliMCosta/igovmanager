@@ -878,6 +878,33 @@ def test_a_macro_action_and_its_tactical_detail_count_once_in_the_resource_posit
 
 
 @pytest.mark.django_db
+def test_a_macro_action_detailed_by_an_approved_tactical_action_reads_as_covered(unit, user_factory):
+    from governance.models import ICTPlan
+    from governance.services.pdca import action_coverage
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="COVERED")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind=ICTPlanKind.STRATEGIC), foundation, manager)
+    objective, _ = _strategic_content(strategic, manager)
+    macro = strategic.planningactions.get()
+    assert "Detail the strategic macro action" in action_coverage(macro)["reason"]
+    submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("STRAT-COVERED"))
+    strategic.refresh_from_db()
+    tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
+    detail, _, _ = _tactical_content(tactical, objective, need, manager)
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state=ICTPlanRevisionState.APPROVED)
+    ICTPlan.objects.filter(pk=tactical.plan_id).update(current_revision=tactical)
+
+    # Executed through its approved detail, named (R6-PLAN-06).
+    coverage = action_coverage(macro)
+    assert coverage["authorized"] is True
+    assert coverage["notice"] == f"Covered through tactical action {detail.code} ({tactical.plan.code})."
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("missing_macro", [False, True])
 def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     unit, user_factory, missing_macro, monkeypatch

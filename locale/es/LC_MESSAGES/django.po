@@ -57716,3 +57716,15 @@ msgstr "Para mover la ventana de una acción estratégica, revise primero el pla
 
 msgid "Register an alternative to assess it."
 msgstr "Registre una alternativa para evaluarla."
+
+#, python-format
+msgid "Action %(code)s starts on %(start)s."
+msgstr "La acción %(code)s comienza el %(start)s."
+
+#, python-format
+msgid "Covered through tactical action %(actions)s."
+msgstr "Cubierta por la acción táctica %(actions)s."
+
+#, python-format
+msgid "Starts on %(date)s."
+msgstr "Comienza el %(date)s."

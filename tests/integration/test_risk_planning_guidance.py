@@ -148,7 +148,7 @@ def test_window_and_urgency_remain_required_and_actionable(planning_case):
     action.planned_start = timezone.localdate() + timedelta(days=2)
     action.save()
     row = coverage(risk, manager)["rows"][0]
-    assert "outside" in row["reason"]
+    assert f"Action {action.code} starts on" in row["reason"]
     assert row["resolution_url"] == row["edit_url"]
 
 
@@ -638,7 +638,7 @@ def test_started_revision_note_keeps_the_action_edit_link(planning_case):
     m.PlanningAction.objects.filter(pk=action.pk).update(
         planned_start=timezone.localdate() + timedelta(days=2)
     )
-    note = next(path for path in planning_paths(manager, risk=risk) if "outside" in path)
+    note = next(path for path in planning_paths(manager, risk=risk) if f"{action.code} starts on" in path)
     assert note.url == reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
 
 
@@ -1207,7 +1207,7 @@ def test_coverage_checklist_keeps_the_authorization_cause_beside_the_fixes(plann
         f"Define operational handover requirements for action {action.code}.",
         str(row["reason"]),
     ]
-    assert "outside" in row["reason"] and row["pending"][-1].url == row["reason"].url
+    assert "starts on" in row["reason"] and row["pending"][-1].url == row["reason"].url
 
 
 def test_draft_revision_reason_stays_reachable_for_non_planners(

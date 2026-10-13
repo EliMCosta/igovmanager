@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Count, Min, Q
+from django.db.models import Count, F, Min, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import Truncator, format_lazy
@@ -339,7 +339,16 @@ def authorization_reason(action, on_date=None) -> Issue | None:
             % {"code": action.code, "start": localized_date(action.planned_start)},
             url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
         )
-    if not (action.planned_start <= on_date <= action.planned_end):
+    strategic = revision.plan.kind == ICTPlanKind.STRATEGIC
+    # A macro-action runs only through its tactical detail: that is its blocker, whatever its window.
+    if not strategic and on_date < action.planned_start:
+        # Not started is not out of the window (R6-PLAN-06).
+        return Issue(
+            gettext("Action %(code)s starts on %(start)s.")
+            % {"code": action.code, "start": localized_date(action.planned_start)},
+            url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+        )
+    if not strategic and on_date > action.planned_end:
         return Issue(
             gettext("Action %(code)s is outside its planned execution window (%(start)s–%(end)s).")
             % {
@@ -352,7 +361,7 @@ def authorization_reason(action, on_date=None) -> Issue | None:
     from governance.services.planning_solutions import action_issues
 
     issues = action_issues(action)
-    if revision.plan.kind == ICTPlanKind.STRATEGIC:
+    if strategic:
         issues.insert(
             0, gettext("Detail the strategic macro action in a tactical plan before linking execution.")
         )
@@ -474,6 +483,28 @@ def require_actions(actions, *, on_date=None, missing_message=None):
 
 
 def action_coverage(action):
+    if action.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
+        # A macro-action is covered through the tactical actions of approved, current revisions that
+        # detail it; name them (R6-PLAN-06).
+        details = (
+            m.PlanningAction.objects.filter(
+                strategic_action__plan_revision__plan_id=action.plan_revision.plan_id,
+                strategic_action__code=action.code,
+                plan_revision__state="APPROVED",
+                plan_revision__plan__current_revision=F("plan_revision"),
+            )
+            .select_related("plan_revision__plan")
+            .order_by("code")
+        )
+        if details:
+            notice = gettext("Covered through tactical action %(actions)s.") % {
+                "actions": ", ".join(f"{item.code} ({item.plan_revision.plan.code})" for item in details)
+            }
+            if timezone.localdate() < action.planned_start:
+                notice += " " + gettext("Starts on %(date)s.") % {
+                    "date": localized_date(action.planned_start)
+                }
+            return {"action_id": str(action.pk), "authorized": True, "reason": "", "notice": notice}
     if not action_authorized(action):
         return {
             "action_id": str(action.pk),

@@ -128,6 +128,12 @@ def test_authorization_reason_explains_each_cause_and_links_to_the_fix(planning_
         "management:planning-content-edit", args=["action", revision.pk, action.pk]
     )
 
+    # Not started yet is not out of the window (R6-PLAN-06).
+    from core.localization import localized_date
+
+    before = pdca.authorization_reason(action, on_date=action.planned_start - timedelta(days=1))
+    assert before == f"Action {action.code} starts on {localized_date(action.planned_start)}."
+
     # Cause 2: the revision is still a draft: submit it for deliberation (or request an urgent start).
     draft_issue = pdca.authorization_reason(action)
     assert draft_issue == (

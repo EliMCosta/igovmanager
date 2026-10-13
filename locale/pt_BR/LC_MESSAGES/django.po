@@ -57411,3 +57411,15 @@ msgstr "Para mudar a janela de uma ação estratégica, revise primeiro o plano 
 
 msgid "Register an alternative to assess it."
 msgstr "Cadastre uma alternativa para avaliá-la."
+
+#, python-format
+msgid "Action %(code)s starts on %(start)s."
+msgstr "A ação %(code)s começa em %(start)s."
+
+#, python-format
+msgid "Covered through tactical action %(actions)s."
+msgstr "Coberta pela ação tática %(actions)s."
+
+#, python-format
+msgid "Starts on %(date)s."
+msgstr "Começa em %(date)s."
