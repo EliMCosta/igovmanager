@@ -576,6 +576,8 @@ def detail(request, kind, pk):
             editable and record.state == "OPEN" and procurement_state not in {"CONTRACTED", "CANCELLED"}
         )
     if kind == "needs":
+        from governance.services import planning_assurance
+
         context.update(
             options=record.options.all(),
             procurements=m.PlanningProcurement.objects.filter(
@@ -584,7 +586,9 @@ def detail(request, kind, pk):
             trace=services.traceability(request.user, record),
             reviews=services.visible(request.user, m.PlanningResultReview).filter(demand=record),
             can_control=editable,
-            can_triage=editable and record.state not in {"SATISFIED", "WITHDRAWN"},
+            can_triage=editable
+            and record.state not in {"SATISFIED", "WITHDRAWN"}
+            and planning_assurance.can_triage(request.user, record),
             # Proposing takes a cycle manager (adopt_demand), not the unit capability alone.
             can_appraise=record.state not in {"SATISFIED", "WITHDRAWN"}
             and services.proposed_need(record) is None

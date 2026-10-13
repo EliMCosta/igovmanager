@@ -715,7 +715,7 @@ def test_new_plan_evidence_clones_without_changing_history(planning_case):
     assert revision.snapshot_sha256 == frozen_hash
 
 
-def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, other_unit, user_factory):
+def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, other_unit, user_factory, client):
     from core.models import AccessRole, CapabilityCode, Role, RoleAssignment
     from tests.support.planning import _grant_legacy_capability
 
@@ -726,6 +726,14 @@ def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, o
     RoleAssignment.objects.create(user=contributor, role=role, unit=original.unit)
     item = demand(contributor, original.unit)
     assert value.visible_demands(contributor).filter(pk=item.pk).exists()
+    # The requester edits the demand but its triage is the planning managers' decision.
+    from governance.services import planning_assurance
+
+    with pytest.raises(PermissionDenied):
+        planning_assurance.triage(contributor, item, "DEFERRED", "Next budget year")
+    client.force_login(contributor)
+    page = client.get(reverse("management:planning-value-detail", args=["needs", item.pk]))
+    assert page.status_code == 200 and not page.context["can_triage"]
     with pytest.raises(PermissionDenied):
         demand(contributor, other_unit)
     RoleAssignment.objects.get_or_create(user=manager, role_id=Role.SERVICE_ARCHITECT, unit=None)

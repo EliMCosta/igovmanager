@@ -1003,12 +1003,19 @@ def delete_allocation(actor, instance):
     instance.delete()
 
 
+def can_triage(actor, demand):
+    # Contributors hold planning "update" too: routing the demand (the triage task) takes "execute".
+    return has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(demand.unit_id))
+
+
 @transaction.atomic
 def triage(actor, demand, disposition, reason, *, service=None, project=None):
     arch.lock()
 
     demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
     require(actor, demand)
+    if not can_triage(actor, demand):
+        raise PermissionDenied(_("Only the unit's planning managers triage demands."))
     if (
         disposition not in {"OPERATION", "IMPROVEMENT", "EXISTING", "PLANNING", "DEFERRED"}
         or not reason.strip()

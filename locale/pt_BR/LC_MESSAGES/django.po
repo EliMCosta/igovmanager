@@ -57721,3 +57721,6 @@ msgstr "Delibere a revisão %(n)s de %(plan)s"
 
 msgid "Replaced by a follow-up cycle against the current baseline."
 msgstr "Substituído por um ciclo de acompanhamento em relação à linha de base atual."
+
+msgid "Only the unit's planning managers triage demands."
+msgstr "Somente os gestores de planejamento da unidade fazem a triagem de demandas."

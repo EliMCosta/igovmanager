@@ -131,7 +131,7 @@
   "demand-solutions": {
     "governance/services/pdca.py#decide_authorization": "932e16b4fd03cd4ce036aaba765b3a55712028fb511f736357ebd70db681444d",
     "governance/services/planning.py#decide_plan_revision": "6c2e0eb041dcd1906dd15aa3165b0d8badf3a1822484fea0b87e8489c660413b",
-    "governance/services/planning_assurance.py#triage": "b872c4b057b4d289c1b82365d05ab82c60cc43ea35209d006ecd47f526655c72",
+    "governance/services/planning_assurance.py#triage": "d226dd8fcf32f8a28d722ea936cb5bef7c0c56a53d73c97e0ce6e2357d40d09f",
     "governance/services/planning_solutions.py": "eb44c56a723a226ae8c2729be0d7760648145b36c3bdb51fdd6b69933daab708",
     "governance/services/planning_solutions.py#select_option": "26981e47f1c4c3f8d115e1469ccb9da2df10f923c1172970f8cdb763aceb1a75",
     "governance/services/planning_value.py#adopt_demand": "7b4ec76a503277035ada36f383e37cc861ce33ea84ad9f89b9eee085938a3a16",
@@ -209,7 +209,7 @@
     "governance/services/planning.py#triage_need": "b4120d8095f143e04646d209051b6666e1035f880631f2462f005caef89d9d50"
   },
   "planning-assurance": {
-    "governance/services/planning_assurance.py": "e5ff8e3cdc5ac1b032e4be454e68501b339618ef0384773ac2bd3ef58e6b3846",
+    "governance/services/planning_assurance.py": "9bfb71ea2ab40a1308da460953d6ef8bd1fbda0b09b5bac2217a411daf1473ea",
     "governance/services/planning_assurance.py#complete_assessment": "cc85ca43ce2a2428642fb224fea230ffe11341c89a83d06d256eaed9415a80ec",
     "governance/services/planning_assurance.py#require_procurement": "37e2f02b445ebdc1c8a92c646a529fb683e62bb01fa3fd42e5adc8e449b1ba23",
     "governance/services/planning_assurance.py#save_allocation": "88c84a0148f51c5083b91cb09c5d6ea6b4d4d89ce802a3525bab07e630bd6f21"
@@ -329,7 +329,7 @@
     "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944"
   },
   "service-handover": {
-    "governance/services/planning_assurance.py": "e5ff8e3cdc5ac1b032e4be454e68501b339618ef0384773ac2bd3ef58e6b3846",
+    "governance/services/planning_assurance.py": "9bfb71ea2ab40a1308da460953d6ef8bd1fbda0b09b5bac2217a411daf1473ea",
     "governance/services/planning_assurance.py#accept_handover": "1bb485771bda5e708ec94eeb7794be2f2a92caca9a68168dee3572684ab004c5",
     "governance/services/planning_assurance.py#delivery_issues": "838183e9038f17a1b3be390fef248d167258571569b4881096ed4bacfcdfe6ff",
     "governance/services/planning_assurance.py#save_handover": "9a633839634405db1b2acf52cfd0632e46cb19195abc19691b6f9330b6784db9"

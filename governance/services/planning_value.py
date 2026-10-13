@@ -332,7 +332,7 @@ def notify_triage(demand, actor):
     """Tell who triages the demand (``demand_handlers``) that it awaits them."""
     from core.forms import person_label
 
-    for user in demand_handlers(demand)[1]:
+    for user in demand_handlers(demand, "execute")[1]:
         # A restricted demand stays with its owner and requester (superusers see it, but are not told).
         private = demand.visibility == PlanningVisibility.RESTRICTED
         if private and user.pk not in {demand.owner_id, demand.requester_id}:
@@ -612,7 +612,7 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
         return {
             "action": _("Triage the demand"),
             # The people notify_triage told.
-            "responsible": demand_coordination(demand, "update"),
+            "responsible": demand_coordination(demand, "execute"),
             "step": 1,
             "pending": [_("Awaiting triage since %(date)s") % {"date": format_date(demand.created_at)}],
         }

@@ -1305,12 +1305,12 @@ def _workflow_task_candidates(
             due_date=latest_review.next_review if latest_review else None,
         )
 
-    # Untriaged demands wait on the planning managers of their unit (the triage permission).
+    # Untriaged demands wait on the planning managers of their unit (planning_assurance.can_triage).
     from governance.services.planning_access import awaiting_triage, visible_demands
 
     @cache
     def can_triage(unit_id):
-        return has_action_capability(user, CapabilityCode.PLANNING_MANAGE, "update", unit_id=str(unit_id))
+        return has_action_capability(user, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(unit_id))
 
     untriaged = awaiting_triage(visible_demands(user)).select_related("unit")
     if selected_unit is not None:
