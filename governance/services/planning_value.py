@@ -591,11 +591,21 @@ def _scoped(actor, cycle):
     return bool(actor) and planning_access.scoped_planning_cycles(actor).filter(pk=cycle.pk).exists()
 
 
+def _most_advanced(revisions):
+    """Of the plan ``revisions`` in progress, the furthest towards approval — review before appraisal,
+    drafts last, then the lowest plan code — the one whose next step the demand waits for
+    (R16-PLAN-01)."""
+    rank = {"REVIEW": 0, "APPRAISAL": 1, "DRAFT": 2, "RETURNED": 2}
+    return min(revisions, key=lambda revision: (rank[revision.state], revision.plan.code), default=None)
+
+
 def _need_step(demand, need, actor):
     """The next step of the demand's newest need in its collection, named as the needs list names it: its
-    sender while it is to be sent, the cycle's coordination after (R14-PLAN-03)."""
+    sender while it is to be sent, the cycle's coordination after (R14-PLAN-03); an accepted need then
+    waits on the inventory's deliberation or on the plan revision answering it, whose recorder is named
+    (R16-PLAN-01)."""
     from core.forms import person_label
-    from governance.services.planning_workspace import cycle_url
+    from governance.services.planning_workspace import cycle_url, managers
 
     campaign = need.campaign
     cycle = campaign.foundation.cycle
@@ -618,29 +628,63 @@ def _need_step(demand, need, actor):
             "responsible": demand_coordination(demand, cycles=[cycle]),
             "step": 3,
         }
-        # Inventory approved, the accepted need waits for its solution in the plan being prepared, as the
-        # plan's overview asks (R15-PLAN-01).
-        draft = (
-            m.ICTPlanRevision.objects.filter(
-                plan__cycle=cycle,
-                plan__kind__in=["STRATEGIC", "CONSOLIDATED"],
-                foundation=campaign.foundation_id,
-                state__in=["DRAFT", "RETURNED"],
-            )
-            .order_by("plan__code")
-            .first()
-            if need.state == "ACCEPTED"
-            and need.category != "PERSONNEL"
-            and campaign.foundation.state == "READY"
-            else None
-        )
-        if draft and not need.solutions.filter(plan_revision=draft).exists():
-            step["action"] = _("Create the solution for need %(code)s") % values
-            if _scoped(actor, cycle):
-                create = reverse("management:planning-value-create", args=["solutions"])
-                step["action_url"] = f"{create}?{urlencode({'revision': draft.pk, 'need': need.pk})}"
-                return step
-    if _scoped(actor, cycle):
+        # The accepted need waits on the cycle's strategic work: the inventory's consolidation and
+        # deliberation, then the revision answering it, to finish or deliberate (R15-PLAN-01, R16-PLAN-01).
+        if need.state == "ACCEPTED" and need.category != "PERSONNEL":
+            foundation = campaign.foundation
+            if foundation.state == "INVENTORY_REVIEW":
+                step["action"] = _("Deliberate the needs inventory of cycle %(cycle)s") % {
+                    "cycle": cycle.code
+                }
+                if foundation.decision_recorder_id:
+                    step["responsible"] = person_label(foundation.decision_recorder)
+            elif foundation.state != "READY":
+                step["action"] = _("Consolidate and submit the needs inventory of cycle %(cycle)s") % {
+                    "cycle": cycle.code
+                }
+            else:
+                revision = _most_advanced(
+                    m.ICTPlanRevision.objects.filter(
+                        plan__cycle=cycle,
+                        plan__kind__in=["STRATEGIC", "CONSOLIDATED"],
+                        foundation=campaign.foundation_id,
+                        state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"],
+                    ).select_related("plan", "decision_recorder")
+                )
+                solved = revision is not None and need.solutions.filter(plan_revision=revision).exists()
+                if revision and not solved and revision.state in {"DRAFT", "RETURNED"}:
+                    step["action"] = _("Create the solution for need %(code)s") % values
+                    # Only who may create the solution gets its form: a reader without that grant
+                    # gets no link at all (R15-PLAN-01).
+                    if actor and managers(actor, cycle, action="create"):
+                        create = reverse("management:planning-value-create", args=["solutions"])
+                        step["action_url"] = (
+                            f"{create}?{urlencode({'revision': revision.pk, 'need': need.pk})}"
+                        )
+                    return step
+                if solved:
+                    detail = {"n": revision.revision, "plan": revision.plan.code}
+                    if revision.state in {"DRAFT", "RETURNED"}:
+                        step["action"] = (
+                            _("Finish strategic revision %(n)s of %(plan)s and submit it for deliberation")
+                            if revision.plan.kind == "STRATEGIC"
+                            else _("Finish revision %(n)s of %(plan)s and submit it for deliberation")
+                        ) % detail
+                        if _scoped(actor, cycle):
+                            step["action_url"] = cycle_url(cycle, "overview", revision=revision)
+                    else:
+                        step["action"] = (
+                            _("Deliberate strategic revision %(n)s of %(plan)s")
+                            if revision.plan.kind == "STRATEGIC"
+                            else _("Deliberate revision %(n)s of %(plan)s")
+                        ) % detail
+                        if revision.decision_recorder_id:
+                            step["responsible"] = person_label(revision.decision_recorder)
+                        if _scoped(actor, cycle):
+                            step["action_url"] = cycle_url(
+                                cycle, "plan", revision=revision, section="approvals"
+                            )
+    if _scoped(actor, cycle) and "action_url" not in step:
         step["action_url"] = cycle_url(cycle, "needs", foundation=campaign.foundation_id) + f"#need-{need.pk}"
     return step
 
@@ -672,17 +716,15 @@ def _tactical_detail_step(demand, actor):
         plan__kind="TACTICAL",
         state__in=["DRAFT", "RETURNED"],
     )
-    # In deliberation too: then the deliberation is what remains (R15-PLAN-02).
-    detailed = (
+    # In deliberation too: then the deliberation is what remains (R15-PLAN-02). With several tactical
+    # plans detailing it, the most advanced leads: a draft must not hide one awaiting decision.
+    detailed = _most_advanced(
         m.ICTPlanRevision.objects.filter(
             strategic_plan_revision=solution.plan_revision,
             plan__kind="TACTICAL",
             state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"],
             planningsolutions__code=solution.code,
-        )
-        .select_related("plan", "decision_recorder")
-        .order_by("plan__code")
-        .first()
+        ).select_related("plan", "decision_recorder")
     )
     values = {"n": detailed.revision, "plan": detailed.plan.code} if detailed else {"code": solution.code}
     if detailed and detailed.state in {"APPRAISAL", "REVIEW"}:
@@ -703,7 +745,9 @@ def _tactical_detail_step(demand, actor):
         }
     if _scoped(actor, cycle):
         tactical = cycle.plans.filter(kind="TACTICAL").order_by("code").first()
-        if detailed:
+        if detailed and detailed.state in {"APPRAISAL", "REVIEW"}:
+            step["action_url"] = cycle_url(cycle, "plan", revision=detailed, section="approvals")
+        elif detailed:
             step["action_url"] = cycle_url(cycle, "overview", revision=detailed)
         elif drafts.exists() or tactical is None:
             step["action_url"] = reverse("management:planning-value-detail", args=["solutions", solution.pk])

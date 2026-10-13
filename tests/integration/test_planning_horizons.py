@@ -870,3 +870,78 @@ def test_a_demand_covered_only_by_the_strategy_asks_to_detail_its_solution(separ
     assert demand_next_action(item, [], actor=manager)["action"] == (
         "Deliver the plan actions; then verify the outcome"
     )
+
+
+def _covered_demand(separate_case):
+    """A demand only the in-force strategy covers, with its selected solution (as above)."""
+    from governance.models import PlanningDemand, PlanningSolution
+    from tests.support.planning import _strategic_content
+    from tests.support.planning_value import demand as make_demand
+
+    manager, cycle, foundation = separate_case
+    need = foundation.need_campaign.needs.get()
+    item = make_demand(manager, need.unit, title="Covered by the strategy")
+    type(need).objects.filter(pk=need.pk).update(inventory_item=item)
+    PlanningDemand.objects.filter(pk=item.pk).update(state="PLANNED")
+    item.refresh_from_db()
+    strategic_plan = cycle.plans.get(kind="STRATEGIC")
+    strategy = create_plan_revision(
+        strategic_plan,
+        manager,
+        start_date=date(2026, 1, 1),
+        presentation="Strategy",
+        introduction="Direction",
+    )
+    _strategic_content(strategy, manager)
+    ICTPlanRevision.objects.filter(pk=strategy.pk).update(state="APPROVED")
+    strategic_plan.current_revision = strategy
+    strategic_plan.save()
+    return manager, cycle, item, PlanningSolution.objects.get(plan_revision=strategy)
+
+
+def test_a_tactical_revision_in_review_is_what_the_demand_awaits(separate_case):
+    from core.forms import person_label
+    from governance.services.planning_solutions import derive_from_strategic
+    from governance.services.planning_value import demand_next_action
+
+    manager, cycle, item, solution = _covered_demand(separate_case)
+    tactical_plan = _tactical_plan(cycle)
+    tactical = create_plan_revision(tactical_plan, manager, presentation="Annual", introduction="Delivery")
+    derive_from_strategic(manager, solution, tactical)
+
+    # In the final review its deliberation is what remains, led there and named by its recorder
+    # (R15-PLAN-02).
+    recorder = cycle.appraisal_body.chair
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="REVIEW", decision_recorder=recorder)
+    step = demand_next_action(item, [], actor=manager)
+    assert step["action"] == (f"Deliberate tactical revision {tactical.revision} of {tactical_plan.code}")
+    assert step["responsible"] == person_label(recorder)
+    assert step["action_url"] == cycle_url(cycle, "plan", revision=tactical, section="approvals")
+    # A legacy revision without a recorder names the coordination instead.
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(decision_recorder=None)
+    step = demand_next_action(item, [], actor=manager)
+    assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}")
+
+
+def test_with_several_tactical_plans_the_one_in_deliberation_leads(separate_case, unit, other_unit):
+    from governance.services.planning_solutions import derive_from_strategic
+    from governance.services.planning_value import demand_next_action
+
+    manager, cycle, item, solution = _covered_demand(separate_case)
+    # A draft of a lower-coded plan must not hide the revision already in deliberation (R16-PLAN-01).
+    low = create_tactical_plan(manager, cycle, f"{cycle.code}-TACT-A", "Tactical A", cycle.final_body, unit)
+    high = create_tactical_plan(
+        manager, cycle, f"{cycle.code}-TACT-Z", "Tactical Z", cycle.final_body, other_unit
+    )
+    low_revision = create_plan_revision(low, manager, presentation="Annual", introduction="Delivery")
+    high_revision = create_plan_revision(high, manager, presentation="Annual", introduction="Delivery")
+    derive_from_strategic(manager, solution, low_revision)
+    derive_from_strategic(manager, solution, high_revision)
+    ICTPlanRevision.objects.filter(pk=high_revision.pk).update(
+        state="APPRAISAL", decision_recorder=cycle.appraisal_body.chair
+    )
+
+    step = demand_next_action(item, [], actor=manager)
+
+    assert step["action"] == (f"Deliberate tactical revision {high_revision.revision} of {high.code}")
+    assert step["action_url"] == cycle_url(cycle, "plan", revision=high_revision, section="approvals")

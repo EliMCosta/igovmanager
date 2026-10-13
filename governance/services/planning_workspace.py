@@ -1286,7 +1286,9 @@ def workspace(request, cycle):
         else [],
         "start_notices": start_notices,
         "need_notices": unsolved_need_notices(revision, user, cycle)
-        if editable and revision.foundation_id and revision.plan.kind == ICTPlanKind.STRATEGIC
+        if editable
+        and revision.foundation_id
+        and revision.plan.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}
         else [],
         "derivable_solutions": derivable_solutions(user, revision)
         if editable and section == "solutions" and managers(user, cycle, action="create")

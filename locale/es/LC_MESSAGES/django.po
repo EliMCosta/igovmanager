@@ -57976,3 +57976,27 @@ msgstr "Cree la solución para la necesidad %(code)s"
 #, python-format
 msgid "Deliberate tactical revision %(n)s of %(plan)s"
 msgstr "Delibere la revisión táctica %(n)s de %(plan)s"
+
+#, python-format
+msgid "Deliberate the needs inventory of cycle %(cycle)s"
+msgstr "Delibere el inventario de necesidades del ciclo %(cycle)s"
+
+#, python-format
+msgid "Consolidate and submit the needs inventory of cycle %(cycle)s"
+msgstr "Consolide y envíe el inventario de necesidades del ciclo %(cycle)s"
+
+#, python-format
+msgid "Finish strategic revision %(n)s of %(plan)s and submit it for deliberation"
+msgstr "Complete la revisión estratégica %(n)s de %(plan)s y preséntela a deliberación"
+
+#, python-format
+msgid "Deliberate strategic revision %(n)s of %(plan)s"
+msgstr "Delibere la revisión estratégica %(n)s de %(plan)s"
+
+#, python-format
+msgid "Finish revision %(n)s of %(plan)s and submit it for deliberation"
+msgstr "Complete la revisión %(n)s de %(plan)s y preséntela a deliberación"
+
+#, python-format
+msgid "Deliberate revision %(n)s of %(plan)s"
+msgstr "Delibere la revisión %(n)s de %(plan)s"

@@ -636,10 +636,13 @@ def test_a_proposed_demand_names_who_sends_and_who_accepts_its_need(planning_cas
     assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}")
     m.PlanningNeed.objects.filter(pk=need.pk).update(state="ACCEPTED")
     need.refresh_from_db()
-    assert value.demand_next_action(item, [need], actor=manager)["action"] == (
-        "Assess the linked needs in the planning cycle"
+    # The draft already answers it: finish and submit it for deliberation (R16-PLAN-01).
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action"] == (
+        f"Finish revision {planning_case[5].revision} of {planning_case[5].plan.code} "
+        "and submit it for deliberation"
     )
-    # Inventory approved and no solution of the plan being prepared answers it: create one (R15-PLAN-01).
+    # Without that solution in the plan being prepared, creating it is next (R15-PLAN-01).
     revision = planning_case[5]
     assert revision.state == "DRAFT" and need.campaign.foundation.state == "READY"
     for solution in m.PlanningSolution.objects.filter(plan_revision=revision, needs=need):
@@ -648,6 +651,103 @@ def test_a_proposed_demand_names_who_sends_and_who_accepts_its_need(planning_cas
     assert step["action"] == f"Create the solution for need {need.code}"
     create = reverse("management:planning-value-create", args=["solutions"])
     assert step["action_url"] == f"{create}?revision={revision.pk}&need={need.pk}"
+
+
+def test_an_accepted_need_names_the_inventory_step_it_waits_for(planning_case):
+    from governance.services.planning import submit_inventory
+
+    manager, approver, cycle, foundation, need, _, _ = planning_case
+    item = need.inventory_item
+    needs_tab = cycle_url(cycle, "needs", foundation=foundation.pk) + f"#need-{need.pk}"
+    # Still consolidating: submit the inventory, then deliberate it; its recorder is named (R16-PLAN-01).
+    m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(state="DIAGNOSIS_DRAFT")
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action"] == f"Consolidate and submit the needs inventory of cycle {cycle.code}"
+    assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}")
+    assert step["action_url"] == needs_tab
+    foundation.refresh_from_db()
+    submit_inventory(foundation, manager, approver)
+    need.refresh_from_db()
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action"] == f"Deliberate the needs inventory of cycle {cycle.code}"
+    assert step["responsible"] == person_label(approver)
+    assert step["action_url"] == needs_tab
+
+
+def _strategic_case(user_factory, unit):
+    """A SEPARATE cycle whose approved inventory's need the strategic draft already answers."""
+    from tests.support.planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+    )
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, unit=unit, suffix="STRAT-STEP")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(kind="STRATEGIC"), foundation, manager)
+    _strategic_content(revision, manager)
+    return manager, approver, cycle, need, revision
+
+
+def test_an_accepted_need_solved_by_the_strategic_draft_asks_to_finish_it(user_factory, unit):
+    manager, _, cycle, need, revision = _strategic_case(user_factory, unit)
+
+    step = value.demand_next_action(need.inventory_item, [need], actor=manager)
+
+    assert step["action"] == (
+        f"Finish strategic revision {revision.revision} of {revision.plan.code} "
+        "and submit it for deliberation"
+    )
+    assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}")
+    assert step["action_url"] == cycle_url(cycle, "overview", revision=revision)
+
+
+def test_an_accepted_need_solved_by_a_strategic_revision_awaits_its_deliberation(user_factory, unit):
+    _, approver, cycle, need, revision = _strategic_case(user_factory, unit)
+
+    # Submitted or in the final review: deliberate it, and the recorder is named (R16-PLAN-01).
+    for state in ("APPRAISAL", "REVIEW"):
+        m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state=state, decision_recorder=approver)
+        step = value.demand_next_action(need.inventory_item, [need], actor=approver)
+        assert step["action"] == (
+            f"Deliberate strategic revision {revision.revision} of {revision.plan.code}"
+        )
+        assert step["responsible"] == person_label(approver)
+        assert step["action_url"] == cycle_url(cycle, "plan", revision=revision, section="approvals")
+
+
+def test_the_create_solution_link_only_reaches_who_may_create(planning_case, user_factory):
+    manager, _, cycle, _, need, revision, _ = planning_case
+    item = need.inventory_item
+    for solution in m.PlanningSolution.objects.filter(plan_revision=revision, needs=need):
+        solution.needs.remove(need)
+
+    # Scoped or not, a reader who cannot create the solution gets no link at all (R15-PLAN-01).
+    for reader in (user_factory(role=None), user_factory(role=Role.VIEWER, unit=need.unit)):
+        step = value.demand_next_action(item, [need], actor=reader)
+        assert step["action"] == f"Create the solution for need {need.code}"
+        assert "action_url" not in step
+    create = reverse("management:planning-value-create", args=["solutions"])
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action_url"] == f"{create}?revision={revision.pk}&need={need.pk}"
+
+
+def test_a_consolidated_plan_flags_the_accepted_need_without_a_solution(planning_case, client):
+    manager, _, cycle, _, need, revision, _ = planning_case
+    item = need.inventory_item
+    for solution in m.PlanningSolution.objects.filter(plan_revision=revision, needs=need):
+        solution.needs.remove(need)
+
+    step = value.demand_next_action(item, [need], actor=manager)
+    assert step["action"] == f"Create the solution for need {need.code}"
+
+    # A consolidated plan flags the unsolved need on its overview, as a strategic one does (R16-PLAN-01).
+    client.force_login(manager)
+    html = client.get(cycle_url(cycle, "overview", revision=revision)).content.decode()
+    assert f"Need {need.code}, accepted in the inventory, has no strategic solution yet: create one." in html
 
 
 def test_an_old_deliberation_link_of_a_decided_revision_leads_back_to_the_plan(planning_case, client):
