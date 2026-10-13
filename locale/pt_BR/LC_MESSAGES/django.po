@@ -57626,3 +57626,6 @@ msgstr "O objetivo e a meta principal pertencem a outro nível: escolha-os novam
 
 msgid "Review the schedule changes, then confirm to save."
 msgstr "Revise as alterações do cronograma e confirme para salvar."
+
+msgid "Change {reference} awaits your decision: {title}."
+msgstr "A mudança {reference} aguarda a sua decisão: {title}."

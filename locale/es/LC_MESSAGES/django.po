@@ -10929,7 +10929,7 @@ msgid "End of new collection"
 msgstr "Fin de la nueva colección"
 
 msgid "Annual review initiated with preserved lineage."
-msgstr "Examen anual iniciado con linaje preservado."
+msgstr "Revisión anual iniciada con linaje preservado."
 
 #, python-brace-format
 msgid ""
@@ -10940,7 +10940,7 @@ msgstr ""
 "prevista de {value4}"
 
 msgid "Start annual review"
-msgstr "Examen anual inicial"
+msgstr "Revisión anual inicial"
 
 #, python-brace-format
 msgid ""
@@ -19001,10 +19001,10 @@ msgstr ""
 "El siguiente período táctico debe comenzar después del final de este plan."
 
 msgid "The cycle needs an approved basis to start the annual review."
-msgstr "El ciclo necesita una base aprobada para iniciar el examen anual."
+msgstr "El ciclo necesita una base aprobada para iniciar la revisión anual."
 
 msgid "The cycle already has an annual review in progress."
-msgstr "El ciclo ya tiene un examen anual en curso."
+msgstr "El ciclo ya tiene una revisión anual en curso."
 
 msgid "The end of the campaign cannot precede the beginning."
 msgstr "El fin de la campaña no puede preceder al comienzo."
@@ -29596,7 +29596,7 @@ msgid "Evidence requirements"
 msgstr "Requisitos de evidencia"
 
 msgid "Annual review"
-msgstr "Examen anual"
+msgstr "Revisión anual"
 
 msgid ""
 "Consolidated plan: strategy and tactics share this document and its period."
@@ -57704,7 +57704,7 @@ msgstr "Una macroacción estratégica y las acciones tácticas que la detallan c
 
 #, python-format
 msgid "No collection is open: start the annual review of %(cycle)s to open a new collection."
-msgstr "No hay ninguna recolección abierta: inicie el examen anual de %(cycle)s para abrir una nueva recolección."
+msgstr "No hay ninguna recolección abierta: inicie la revisión anual de %(cycle)s para abrir una nueva recolección."
 
 #, python-brace-format
 msgid "{person} asks to bring the planned start ({start}) forward. Open drafts of the strategic plan ({action} starts on {action_start}) and of the tactical plan, approve the strategic one first, then the tactical one, changing the planned starts. {reason}"
@@ -57840,7 +57840,7 @@ msgstr "La versión de entrega no integra la etapa."
 
 #, python-format
 msgid "No collection is open in your cycle %(cycle)s: start its annual review to open a new collection."
-msgstr "No hay ninguna recolección abierta en su ciclo %(cycle)s: inicie su examen anual para abrir una nueva recolección."
+msgstr "No hay ninguna recolección abierta en su ciclo %(cycle)s: inicie su revisión anual para abrir una nueva recolección."
 
 #, python-format
 msgid "Need %(code)s, accepted in the inventory, has no strategic solution yet: create one."
@@ -57931,3 +57931,6 @@ msgstr "El objetivo y la meta principal pertenecen a otro nivel: vuelva a elegir
 
 msgid "Review the schedule changes, then confirm to save."
 msgstr "Revise los cambios del cronograma y confirme para guardar."
+
+msgid "Change {reference} awaits your decision: {title}."
+msgstr "El cambio {reference} espera su decisión: {title}."

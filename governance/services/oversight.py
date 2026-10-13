@@ -331,7 +331,9 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
                 "Change {reference} awaits your decision: {title} ({count} release stage).",
                 "Change {reference} awaits your decision: {title} ({count} release stages).",
                 stages,
-            ),
+            )
+            if stages
+            else gettext_lazy("Change {reference} awaits your decision: {title}."),
             reference=change.external_reference,
             title=change.title,
             count=stages,
