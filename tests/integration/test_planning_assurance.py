@@ -641,6 +641,61 @@ def test_tactical_plans_share_the_strategic_annual_authorization(unit, other_uni
     assert second.state == "APPRAISAL"
 
 
+def test_a_tactical_plan_counts_against_the_authorization_by_lineage(unit, other_unit, user_factory):
+    from tests.support.planning import (
+        _approve_plan,
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+
+    actor, approver = user_factory(superuser=True), user_factory(superuser=True)
+    cycle = _cycle(mode="SEPARATE", manager=actor, approver=approver, suffix="LINEAGE")
+    foundation, need = _approved_foundation(cycle, actor, approver, unit)
+    strategic_plan = cycle.plans.get(kind="STRATEGIC")
+    strategic_v1 = _revision(strategic_plan, foundation, actor)
+    objective, _ = _strategic_content(strategic_v1, actor)
+    planning.submit_plan_revision(strategic_v1, actor, approver)
+    _approve_plan(strategic_v1, approver, **_decision("STRAT-V1"))
+    strategic_v1.refresh_from_db()
+    macro_v1 = strategic_v1.planningactions.get()
+    first = _revision(_tactical_plan(cycle, unit), foundation, actor, strategic=strategic_v1)
+    action, budget, _ = _tactical_content(first, objective, need, actor)
+    action.estimated_cost = budget.planned_amount = 60000
+    action.save()
+    budget.save()
+    planning.submit_plan_revision(first, actor, approver)
+    _approve_plan(first, approver, **_decision("FIRST"))
+
+    # A later revision supersedes the macro-action; the in-force detail still names its earlier version.
+    strategic_v2 = _revision(strategic_plan, foundation, actor, predecessor=strategic_v1)
+    objective_v2, _ = _strategic_content(strategic_v2, actor)
+    macro_v2 = strategic_v2.planningactions.get()
+    assert macro_v2.predecessor_action_id == macro_v1.pk
+    m.ICTPlanRevision.objects.filter(pk=strategic_v1.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=strategic_v2.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=strategic_plan.pk).update(current_revision=strategic_v2)
+    strategic_v2.refresh_from_db()
+
+    second_plan = assurance.create_tactical_plan(
+        actor, cycle, "SECOND", "Second tactical plan", cycle.final_body, other_unit
+    )
+    second = _revision(second_plan, foundation, actor, strategic=strategic_v2)
+    action2, budget2, _ = _tactical_content(second, objective_v2, need, actor)
+    action2.estimated_cost = budget2.planned_amount = 60000
+    action2.save()
+    budget2.save()
+
+    # The other plan's 60000 counts through the earlier version: 120000 over the 100000 authorization.
+    assert "Tactical allocations exceed the strategic authorization" in " ".join(
+        str(issue) for issue in assurance.strategic_budget_issues(second)
+    )
+    with pytest.raises(ValidationError, match="exceed the strategic authorization"):
+        planning.submit_plan_revision(second, actor, approver)
+
+
 @pytest.mark.parametrize("compliance_read", [True, False])
 def test_assessment_controls_follow_scoped_compliance_programs(
     planning_case, user_factory, unit, other_unit, catalog_factory, compliance_read
@@ -1032,6 +1087,15 @@ def test_a_complete_analysis_with_one_alternative_asks_why_before_consolidating(
     )
 
 
+def test_consolidation_refuses_a_single_unexplained_alternative_in_a_complete_analysis(planning_case):
+    _, assessment, *_ = investment(planning_case, approve=False)
+    solution = assessment.solution
+    solution.options.exclude(pk=assessment.option_id).delete()
+    m.PlanningSolution.objects.filter(pk=solution.pk).update(single_option_reason="")
+    with pytest.raises(ValidationError, match="only one is viable"):
+        assurance.complete_assessment(planning_case[0], assessment)
+
+
 def test_an_assessment_offers_its_own_target_scenario_beside_other_solutions_ones(planning_case, client):
     from django.urls import reverse
 
@@ -1053,3 +1117,109 @@ def test_an_assessment_offers_its_own_target_scenario_beside_other_solutions_one
     assessment.refresh_from_db()
     (issue,) = [issue for issue in assurance.assessment_issues(assessment) if "target architecture" in issue]
     assert issue.url == edit
+
+
+def test_a_scenario_label_names_only_the_solutions_the_reader_may_see(planning_case, client, user_factory):
+    from django.urls import reverse
+
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode
+    from governance.services import planning_solutions as solutions
+    from tests.support.planning_workspace import add_team_member
+
+    manager, _, cycle, _, need, revision, _ = planning_case
+    _, assessment, *_ = investment(planning_case, approve=False)
+    scenario = assessment.scenario
+    # The other assessment belongs to a solution of a restricted demand (R12 review).
+    restricted_demand = m.PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=manager,
+        requester=manager,
+        title="Confidential restructuring",
+        category=need.category,
+        description="Sensitive restructuring need.",
+        justification="Confidential.",
+        expected_outcome="Restructured service.",
+        visibility="RESTRICTED",
+    )
+    restricted_need = m.PlanningNeed.objects.create(
+        campaign=need.campaign,
+        code="NEC-HIDDEN",
+        unit=need.unit,
+        requester=manager,
+        category=need.category,
+        title="Confidential restructuring",
+        description="Sensitive restructuring need.",
+        justification="Confidential.",
+        expected_outcome="Restructured service.",
+        alignment_rationale="Confidential.",
+        inventory_item=restricted_demand,
+        visibility="RESTRICTED",
+        state="ACCEPTED",
+    )
+    hidden = solutions.save_solution(
+        manager,
+        m.PlanningSolution(),
+        {
+            "plan_revision": revision,
+            "code": "SOL-HIDDEN",
+            "title": "Restricted response",
+            "description": "Restricted scope",
+            "owner": manager,
+            "unit": need.unit,
+            "needs": [restricted_need],
+            "analysis_reason": "Sensitive analysis",
+            "visibility": "RESTRICTED",
+        },
+    )
+    choice = m.PlanningSolutionOption.objects.create(
+        solution=hidden,
+        title="Only option",
+        approach="NO_CHANGE",
+        description="Keeps the current service.",
+        expected_benefit="Continuity",
+        risks="Managed",
+        person_days=1,
+        assumptions="Documented",
+    )
+    assurance.save_assessment(
+        manager,
+        m.PlanningSolutionAssessment(),
+        {
+            "plan_revision": revision,
+            "solution": hidden,
+            "option": choice,
+            "scenario": scenario,
+            "requirements": "Restructuring requirements",
+            "catalog_analysis": "Alternatives assessed",
+            "conclusion": "GAP",
+            "dimensions": {
+                key: {"applicable": True, "conclusion": "Done", "evidence": "Evidence"}
+                for key in assurance.DIMENSIONS
+            },
+        },
+    )
+
+    role = AccessRole.objects.create(code="PLAN_TEAM", name="Plan team member")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.ARCHITECTURE_MANAGE),
+            }
+        )
+    )
+    edit = reverse("management:planning-assessment-edit", args=[revision.pk, assessment.pk])
+    editor = user_factory(role=role, unit=None)
+    add_team_member(cycle, editor)
+    client.force_login(editor)
+    labels = dict(client.get(edit).context["form"].fields["scenario"].choices)
+    assert labels[scenario.pk] == str(scenario)
+
+    # The restricted demand's requester sees the solution's code.
+    requester = user_factory(role=role, unit=None)
+    add_team_member(cycle, requester)
+    m.PlanningDemand.objects.filter(pk=restricted_demand.pk).update(requester=requester)
+    client.force_login(requester)
+    labels = dict(client.get(edit).context["form"].fields["scenario"].choices)
+    assert labels[scenario.pk] == f"{scenario} — {hidden.code}"

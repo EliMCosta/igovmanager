@@ -445,6 +445,23 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
 
 
 @pytest.mark.django_db
+def test_a_second_review_with_a_changed_work_plan_is_decided_again(planning_case):
+    manager, approver, cycle, foundation, _, revision, _ = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-FIRST"))
+    cloned, _ = clone_annual_cycle(cycle, manager, coordinated=True)
+    assert cloned.predecessor_id == foundation.pk
+    # A changed work plan does not reuse the previous decision (R13-PLAN-04 review).
+    cloned.work_plan = "A changed work plan for the new period."
+    cloned.save(update_fields=["work_plan"])
+    submit_work_plan(cloned, manager, approver)
+    cloned.refresh_from_db()
+    assert cloned.state == PlanningFoundationState.PREPARATION_REVIEW
+    assert cloned.preparation_carried_from is None
+    assert not cloned.decisions.exists()
+
+
+@pytest.mark.django_db
 def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(client, unit, user_factory):
     manager = user_factory(superuser=True, username="separate.manager")
     approver = user_factory(superuser=True, username="separate.approver")

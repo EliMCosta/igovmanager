@@ -971,6 +971,15 @@ def test_a_draft_change_plans_every_stage_before_its_one_decision(release_setup,
     assert f'href="{add}' not in client.get(change_url).content.decode()
 
 
+def test_a_change_without_release_stages_asks_for_a_decision_without_a_stage_count(release_setup, unit):
+    s = release_setup
+    change = assess_change(make_change(s, unit), s["actor"], s["reviewer"])
+    assert change.release_stages.count() == 0
+    assert Notification.objects.get(
+        recipient=s["reviewer"], dedup_key__startswith=f"change-submitted:{change.pk}:"
+    ).message == (f"Change {change.external_reference} awaits your decision: {change.title}.")
+
+
 def test_linking_a_stage_to_an_approved_change_warns_before_saving(release_setup, unit, client):
     """R4-XCUT-02: the picker lists the approved changes it warns about; a re-displayed form says it."""
     s = release_setup
