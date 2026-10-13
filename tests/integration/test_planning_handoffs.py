@@ -192,7 +192,58 @@ def test_a_demand_names_only_the_cycles_collecting_needs(planning_case):
     # One collects: the demand goes there, and only its coordination is named (R5-PLAN-05).
     m.PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="OPEN")
     assert value.demand_handlers(item)[0] == [cycle]
-    assert value.demand_coordination(item).startswith(f"Coordination of cycle {cycle.code}:")
+    # Its author coordinates the cycle, but is not named as next (R7-PLAN-05).
+    assert value.demand_coordination(item) == f"Coordination of cycle {cycle.code}"
+
+
+def test_own_draft_collection_comes_before_another_cycles_open_one(planning_case, client, user_factory):
+    from tests.support.planning import _cycle
+
+    manager, approver, cycle, _, need, _, _ = planning_case
+    m.PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="DRAFT")
+    # Another cycle covering the unit collects; the demand's author contributes to it.
+    other_owner, author = (
+        user_factory(role=Role.GOVERNANCE_MANAGER),
+        user_factory(role=Role.GOVERNANCE_MANAGER),
+    )
+    other = _cycle(mode="CONSOLIDATED", manager=other_owner, approver=approver, suffix="OTHER")
+    planning_cases.add_team_member(other, author, role="COLLABORATOR")
+    today = timezone.localdate()
+    foundation = m.PlanningFoundationRevision.objects.create(
+        cycle=other,
+        revision=1,
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today,
+        created_by=other_owner,
+    )
+    m.PlanningNeedCampaign.objects.create(
+        foundation=foundation,
+        title="Other collection",
+        instructions="Instructions",
+        starts_on=today,
+        ends_on=today,
+        state="OPEN",
+        created_by=other_owner,
+    )
+    item = demand(author, need.unit, title="Shared storage")
+    m.PlanningDemand.objects.filter(pk=item.pk).update(triage="PLANNING")
+    item.refresh_from_db()
+
+    # The coordination named is the owner, not the contributor who wrote the demand (R7-PLAN-05).
+    assert (
+        value.demand_coordination(item) == f"Coordination of cycle {other.code}: {person_label(other_owner)}"
+    )
+    # The reader's own draft collection comes first, the other cycle as the alternative (R7-PLAN-02).
+    client.force_login(manager)
+    html = client.get(reverse("management:planning-value-command", args=[item.pk, "adopt"])).content.decode()
+    assert f"The collection of your cycle {cycle.code} is a draft: open the collection." in html
+    assert "Alternatively, the coordination of the open collection can propose it." in html
+    step = value.demand_next_action(item, [], actor=manager)
+    assert step["responsible"].startswith(f"Coordination of cycle {cycle.code}:")
+    assert "?tab=needs" in step["pending"][0].url
 
 
 def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):

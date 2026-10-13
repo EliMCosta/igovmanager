@@ -277,10 +277,21 @@ def demand_handlers(demand, action="update"):
     )
     cycles = list(collecting) or list(covering)
     if cycles:
-        return cycles, planning_access.cycle_managers(cycles, action=action)
+        return cycles, cycle_coordination(cycles, action)
     return [], list(
         eligible_users({demand.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action=action)
     )
+
+
+def cycle_coordination(cycles, action="update"):
+    """The cycles' managers (``cycle_managers``) who coordinate them: the owner or a team member
+    other than a collaborator, who contributes even when holding planning management (R7-PLAN-05)."""
+    coordination = {cycle.owner_id for cycle in cycles} | set(
+        m.PlanningTeamMember.objects.filter(cycle__in=cycles, active=True)
+        .exclude(role=m.PlanningTeamRole.COLLABORATOR)
+        .values_list("user_id", flat=True)
+    )
+    return [user for user in planning_access.cycle_managers(cycles, action=action) if user.pk in coordination]
 
 
 def notify_triage(demand, actor):
@@ -505,9 +516,11 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
             "responsible": demand_coordination(demand),
             "step": 2,
         }
-        message, links = collection_guidance(actor, demand) if actor else (None, [])
+        message, links, responsible = collection_guidance(actor, demand) if actor else (None, [], None)
         if links:
             step["pending"] = [Issue(message, url=links[0]["url"])]
+        if responsible:
+            step["responsible"] = responsible
         return step
     return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
 
@@ -571,17 +584,21 @@ def restricted_triage_demands(actor, rows=None):
     return rows.filter(pk__in=blocked)
 
 
-def demand_coordination(demand, action="create"):
-    """Name ``demand_handlers``: the coordination of its cycles, else the unit's planning managers."""
+def demand_coordination(demand, action="create", cycles=None):
+    """Name ``demand_handlers``, or the coordination of ``cycles`` when given: the coordination of
+    its cycles, else the unit's planning managers. The demand's author is not named as next."""
     from core.forms import person_label
 
-    cycles, users = demand_handlers(demand, action)
+    if cycles is None:
+        cycles, users = demand_handlers(demand, action)
+    else:
+        users = cycle_coordination(cycles, action)
     if cycles:
         group = _("Coordination of cycle %(cycle)s") % {"cycle": ", ".join(cycle.code for cycle in cycles)}
     else:
         group = _("Planning managers of %(unit)s") % {"unit": demand.unit}
     # ponytail: the first five names, as planning_contacts.
-    names = [person_label(user) for user in users[:5]]
+    names = [person_label(user) for user in users if user.pk != demand.requester_id][:5]
     return f"{group}: {', '.join(names)}" if names else group
 
 
@@ -599,29 +616,43 @@ def adoption_cycles(actor, demand) -> list:
 
 def collection_guidance(actor, demand):
     """Why ``actor`` has no open collection to propose the demand to, and the way forward, as
-    ``(message, links)``; ``(None, [])`` when one of theirs is open. The adopt page and the demand's
-    next action say the same (R6-PLAN-03)."""
+    ``(message, links, responsible)``; ``(None, [], None)`` when one of theirs is open.
+    ``responsible`` names who acts when it is not ``demand_coordination(demand)``. The adopt page
+    and the demand's next action say the same (R6-PLAN-03)."""
     from governance.services.planning import annual_review_in_progress
     from governance.services.planning_workspace import cycle_url
 
     cycles = adoption_cycles(actor, demand)
     campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles)
     if campaigns.filter(state="OPEN").exists():
-        return None, []
+        return None, [], None
     covering = planning_access.covering_cycles({demand.unit_id})
-    if m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=covering, state="OPEN").exists():
-        # Open, but in cycles the user does not manage: name who does.
-        return _(
-            "Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s."
-        ) % {"names": demand_coordination(demand)}, []
+    open_elsewhere = m.PlanningNeedCampaign.objects.filter(
+        foundation__cycle__in=covering, state="OPEN"
+    ).exists()
     if draft := campaigns.filter(state="DRAFT").select_related("foundation__cycle").first():
-        # The reader coordinates that cycle: opening the collection is theirs to do.
-        return _("The campaign is a draft: open the collection."), [
-            {
-                "url": cycle_url(draft.foundation.cycle, "needs", foundation=draft.foundation),
-                "label": _("Open collection"),
-            }
-        ]
+        # The reader coordinates that cycle: opening its collection comes first (R7-PLAN-02).
+        cycle = draft.foundation.cycle
+        message = _("The collection of your cycle %(cycle)s is a draft: open the collection.") % {
+            "cycle": cycle.code
+        }
+        if open_elsewhere:
+            message += " " + _(
+                "Alternatively, the coordination of the open collection can propose it. Ask: %(names)s."
+            ) % {"names": demand_coordination(demand)}
+        return (
+            message,
+            [{"url": cycle_url(cycle, "needs", foundation=draft.foundation), "label": _("Open collection")}],
+            demand_coordination(demand, cycles=[cycle]),
+        )
+    if open_elsewhere:
+        # Open, but in cycles the user does not manage: name who does.
+        return (
+            _("Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s.")
+            % {"names": demand_coordination(demand)},
+            [],
+            None,
+        )
     # Mid-term, a new collection opens with the annual review of a cycle the reader coordinates.
     reviewable = [
         cycle
@@ -632,14 +663,23 @@ def collection_guidance(actor, demand):
     ]
     if reviewable:
         cycle = max(reviewable, key=lambda item: item.created_at)
-        return _("No collection is open: start the annual review of %(cycle)s to open a new collection.") % {
-            "cycle": cycle.code
-        }, [
-            {"url": reverse("management:planning-clone-annual", args=[cycle.pk]), "label": _("Annual review")}
-        ]
-    return _("No needs collection is open. Ask the coordination of cycle %(cycle)s.") % {
-        "cycle": ", ".join(cycle.code for cycle in cycles or covering) or "—"
-    }, []
+        return (
+            _("No collection is open: start the annual review of %(cycle)s to open a new collection.")
+            % {"cycle": cycle.code},
+            [
+                {
+                    "url": reverse("management:planning-clone-annual", args=[cycle.pk]),
+                    "label": _("Annual review"),
+                }
+            ],
+            None,
+        )
+    return (
+        _("No needs collection is open. Ask the coordination of cycle %(cycle)s.")
+        % {"cycle": ", ".join(cycle.code for cycle in cycles or covering) or "—"},
+        [],
+        None,
+    )
 
 
 def can_refer(actor, source, field):

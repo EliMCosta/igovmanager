@@ -688,7 +688,7 @@ def command(request, pk, operation):
     elif operation == "adopt":
         cycles = services.adoption_cycles(request.user, demand)
         campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="OPEN")
-        description, heading_links = services.collection_guidance(request.user, demand)
+        description, heading_links, _responsible = services.collection_guidance(request.user, demand)
         # Suggest the unit's next free code; codes are unique per campaign and unit.
         taken = set(
             m.PlanningNeed.objects.filter(campaign__in=campaigns, unit=demand.unit).values_list(

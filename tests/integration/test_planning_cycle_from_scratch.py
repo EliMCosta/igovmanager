@@ -350,7 +350,7 @@ def test_coordinator_proposing_to_a_draft_campaign_is_told_to_open_it(client, pl
     PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="DRAFT")
     client.force_login(manager)
     html = client.get(reverse("management:planning-value-command", args=[item.pk, "adopt"])).content.decode()
-    assert "The campaign is a draft: open the collection." in html
+    assert f"The collection of your cycle {cycle.code} is a draft: open the collection." in html
     assert "Ask the coordination" not in html
     assert reverse("management:planning-cycle-detail", args=[cycle.pk]) + "?tab=needs" in html
 

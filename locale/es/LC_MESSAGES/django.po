@@ -57747,3 +57747,11 @@ msgstr "Deliberar sobre el inventario de necesidades: {value0} · revisión {val
 
 msgid "Select the related contracts."
 msgstr "Seleccione los contratos relacionados."
+
+#, python-format
+msgid "The collection of your cycle %(cycle)s is a draft: open the collection."
+msgstr "La recopilación de su ciclo %(cycle)s está en borrador: abra la recopilación."
+
+#, python-format
+msgid "Alternatively, the coordination of the open collection can propose it. Ask: %(names)s."
+msgstr "Como alternativa, la coordinación de la recolección abierta puede proponerla. Solicite a: %(names)s."
