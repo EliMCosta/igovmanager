@@ -5972,7 +5972,6 @@ def create_next_tactical_plan(plan, actor, *, code, title, start_date=None, end_
     return revision
 
 
-@transaction.atomic
 def annual_review_in_progress(cycle) -> bool:
     return cycle.foundation_revisions.filter(
         state__in=[
@@ -5986,6 +5985,7 @@ def annual_review_in_progress(cycle) -> bool:
     ).exists()
 
 
+@transaction.atomic
 def clone_annual_cycle(
     cycle: PlanningCycle,
     actor,
