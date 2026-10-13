@@ -291,6 +291,25 @@ def test_before_the_annual_review_another_cycles_open_collection_is_the_alternat
 
     # The in-force cycle's coordinator hears of it too: their annual review would collect it (R8-PLAN-01).
     assert {cycle, other} <= set(value.demand_handlers(item)[0])
+    # Of the in-force cycles, only the most recent, as the guidance names it (R9-PLAN-05).
+    from tests.support.planning import _cycle
+
+    older = _cycle(mode="CONSOLIDATED", manager=other_owner, approver=approver, suffix="OLDER")
+    base = m.PlanningFoundationRevision.objects.create(
+        cycle=older,
+        revision=1,
+        state="READY",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=timezone.localdate(),
+        work_end=timezone.localdate(),
+        created_by=other_owner,
+    )
+    m.PlanningCycle.objects.filter(pk=older.pk).update(
+        current_foundation=base, created_at=cycle.created_at - timedelta(days=1)
+    )
+    assert value.demand_handlers(item)[0] == [other, cycle]
     assert Notification.objects.filter(
         recipient=manager, dedup_key=f"planning-demand-registered:{item.pk}:{manager.pk}"
     ).exists()

@@ -268,17 +268,17 @@ def demand_handlers(demand, action="update"):
     """Who acts on the demand next: the managers of the active cycles covering its unit, or with no
     such cycle the unit's planning managers (as ``planning_contacts``). Returns ``(cycles, users)``.
 
-    Of the covering cycles, those collecting needs now are where the demand goes (R5-PLAN-05), and
-    those whose annual review would open a collection (``review_cycle``) may take it too (R8-PLAN-01)."""
+    Of the covering cycles, those collecting needs now are where the demand goes (R5-PLAN-05), and the
+    one whose annual review would open a collection may take it too (R8-PLAN-01): the most recent, as
+    ``collection_guidance`` names (R9-PLAN-05)."""
     from work.permissions import eligible_users
 
     covering = list(planning_access.covering_cycles({demand.unit_id}))
-    collecting = collecting_cycles(covering)
-    cycles = (
-        collecting + [cycle for cycle in covering if cycle not in collecting and review_cycle([cycle])]
-        if collecting
-        else covering
-    )
+    if collecting := collecting_cycles(covering):
+        reviewing = review_cycle(cycle for cycle in covering if cycle not in collecting)
+        cycles = collecting + ([reviewing] if reviewing else [])
+    else:
+        cycles = covering
     if cycles:
         return cycles, cycle_coordination(cycles, action)
     return [], list(

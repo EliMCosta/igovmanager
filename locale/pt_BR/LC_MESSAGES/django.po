@@ -57573,3 +57573,6 @@ msgstr "A revisão %(revision)s de %(plan)s está em elaboração: abra-a."
 #, python-format
 msgid "The plan now allows starting on %(date)s: adjust the planned start."
 msgstr "O plano agora permite iniciar em %(date)s: ajuste o início previsto."
+
+msgid "No version in force since the strategy changed: open its draft."
+msgstr "Sem versão em vigor desde a mudança da estratégia: abra a minuta do plano."

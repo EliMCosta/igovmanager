@@ -131,6 +131,7 @@
       <h2>{{ plan.code }}</h2>
       {% include "management/_planning_portfolio.html" %}{% if plan.current_revision %}
       <p>{% translate "Version" %} {{ plan.current_revision.revision }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
+      {% elif plan.out_of_force %}{% include "management/_planning_out_of_force.html" %}
       {% else %}
       <p>{% translate "No version approved." %}</p>
       {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}
@@ -239,7 +240,7 @@
 </nav>
 {% if revision %}{% include "management/_planning_plan.html" %}{% else %}
 <div class="empty-state">
-  <p>{% translate "After you approve the inventory, create a revision of the plan in the Overview." %}</p>
+  {% if out_of_force_plan %}{% include "management/_planning_out_of_force.html" with plan=out_of_force_plan %}{% else %}<p>{% translate "After you approve the inventory, create a revision of the plan in the Overview." %}</p>{% endif %}
 </div>
 {% endif %}
 {% endif %}

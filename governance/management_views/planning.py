@@ -1387,6 +1387,25 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                     )
                     if len(macros) == 1:
                         form.initial["strategic_action"] = macros[0]
+                # The objective every goal of the solution belongs to, and its single goal (R9-PLAN-05).
+                goals = list(form.fields["goal"].queryset)
+                objectives = {
+                    ("STRATEGIC", "objective", goal.strategic_objective_id)
+                    if goal.strategic_objective_id
+                    else ("TACTICAL", "tactical_objective", goal.tactical_objective_id)
+                    if goal.tactical_objective_id
+                    else ("OPERATIONAL", "operational_objective", goal.operational_objective_id)
+                    for goal in goals
+                }
+                if len(objectives) == 1:
+                    level, name, objective = objectives.pop()
+                    choice = f"{level}:{objective}"
+                    if choice in dict(form.fields["alignment_objective"].choices):
+                        form.initial.update(
+                            {name: objective, "alignment_level": level, "alignment_objective": choice}
+                        )
+                        if len(goals) == 1:
+                            form.initial["goal"] = goals[0].pk
     suggest_content_defaults(form, parent, request.user)
     if model in {PlanningAction, PlanningGoal}:
         from governance.services.planning import resource_limits_apply

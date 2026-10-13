@@ -315,8 +315,20 @@ def test_strategic_plan_flags_an_accepted_need_without_a_solution(planning_case,
         assert f'href="{link}' in html and notice in html
     form = client.get(f"{create}?revision={revision.pk}&need={need.pk}").context["form"]
     assert form["needs"].value() == [str(need.pk)]
+    # Coordinated by the need's unit unless changed (R9-PLAN-05).
+    assert form["unit"].value() == need.unit_id
     # A notice, not a submission issue (R8-PLAN-02).
     assert notice not in [str(issue) for issue in plan_content_issues(revision)]
+
+
+def test_breaking_a_solution_down_comes_with_its_goals_objective_and_single_goal(planning_case, client):
+    actor, *_, revision, action = planning_case
+    client.force_login(actor)
+    create = reverse("management:planning-content-create", args=["action", revision.pk])
+    form = client.get(create, {"solution": action.solution_id}).context["form"]
+    # Without the objective the goal list stays empty: both come chosen (R9-PLAN-05).
+    assert form.initial["alignment_objective"] == f"OPERATIONAL:{action.goal.operational_objective_id}"
+    assert form.initial["goal"] == action.goal_id
 
 
 def test_solution_edit_form_keeps_the_owner_and_rejects_malformed_ids(planning_case, client, user_factory):

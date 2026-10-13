@@ -535,6 +535,10 @@ def test_tactical_solutions_offer_the_strategic_choices_to_detail_here(client, t
         reverse("management:planning-content-create", args=["action", tactical.pk]), {"solution": derived.pk}
     ).context["form"]
     assert form.initial["strategic_action"] == macro.pk
+    # ...and the objective of its goals, with its single goal (R9-PLAN-05).
+    (goal,) = derived.goals.all()
+    assert form.initial["alignment_objective"] == f"STRATEGIC:{goal.strategic_objective_id}"
+    assert form.initial["goal"] == goal.pk
 
 
 @pytest.mark.django_db

@@ -791,6 +791,13 @@ def workspace(request, cycle):
             r.plan_id == plan.pk and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
             for r in revisions
         )
+        # Taken out of force by a strategy approval: a draft that follows the new strategy brings it back
+        # (R9-PLAN-05).
+        plan.out_of_force = (
+            plan.kind == ICTPlanKind.TACTICAL
+            and not plan.current_revision_id
+            and any(r.plan_id == plan.pk and r.state == "SUPERSEDED" for r in revisions)
+        )
     drafts = [r for r in revisions if r.state in {"DRAFT", "RETURNED"}]
     selected_id = request.GET.get("revision")
     revision = next((r for r in revisions if str(r.pk) == selected_id), None)
@@ -1242,6 +1249,9 @@ def workspace(request, cycle):
         if revision is None and foundation
         else [],
         "plans": [p for p in plans if focused_plan and p.pk == focused_plan.pk],
+        "out_of_force_plan": next(
+            (p for p in plans if p.out_of_force and focused_plan and p.pk == focused_plan.pk), None
+        ),
         # Next steps once the base is approved: draft a plan never approved, then the tactical plans.
         "draft_plan": next(
             (

@@ -309,6 +309,22 @@ def test_a_strategy_draft_says_its_approval_takes_the_tactical_plan_without_draf
     assert notice not in client.get(approvals).content.decode()
 
 
+def test_a_tactical_plan_taken_out_of_force_by_the_strategy_leads_to_its_draft(client, separate_case):
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = _tactical_plan(cycle)
+    tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
+    # Seed: superseded with no version in force, as a strategy approval leaves it (R9-PLAN-02).
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="SUPERSEDED")
+    client.force_login(manager)
+    create = reverse("management:planning-plan-revision-create", args=[plan.pk])
+    # Its card and its plan tab say why and lead to the draft, not to the inventory (R9-PLAN-05).
+    for tab in ("overview", "plan"):
+        html = client.get(cycle_url(cycle, tab, plan=plan)).content.decode()
+        assert "No version in force since the strategy changed: open its draft." in html
+        assert f'href="{create}?' in html and "After you approve the inventory" not in html
+
+
 def test_new_routes_retire_moved_paths(client, separate_case):
     manager, _, _ = separate_case
     client.force_login(manager)

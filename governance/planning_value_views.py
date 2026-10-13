@@ -229,6 +229,13 @@ def edit(request, kind, pk=None):
                 initial["owner"] = request.user.pk
                 if request.GET.get("need"):  # "New solution" from a need without one (R8-PLAN-02)
                     initial["needs"] = [request.GET["need"]]
+                    # Coordinated by the need's unit unless changed (R9-PLAN-05).
+                    initial["unit"] = (
+                        services.related(request.user, m.PlanningNeed)
+                        .filter(pk=request.GET["need"])
+                        .values_list("unit", flat=True)
+                        .first()
+                    )
             revision_id = (
                 request.POST.get("plan_revision") or request.GET.get("revision") or instance.plan_revision_id
             )
