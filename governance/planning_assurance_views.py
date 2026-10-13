@@ -268,9 +268,26 @@ def edit(request, revision_pk, pk=None):
     form.fields["plan_revision"].queryset = form.fields["plan_revision"].queryset.filter(pk=revision.pk)
     form.fields["solution"].queryset = form.fields["solution"].queryset.filter(plan_revision=revision)
     form.fields["option"].queryset = form.fields["option"].queryset.filter(solution__plan_revision=revision)
-    # The target scenario belongs to this revision; offer to create it when a complete analysis lacks one.
-    scenarios = form.fields["scenario"].queryset.filter(plan_revision=revision)
+    # The target scenario belongs to this revision; each one names the solutions whose assessment uses it, so
+    # another solution's scenario, copied with the revision, is not taken for this one (R14-PLAN-01).
+    scenarios = (
+        form.fields["scenario"]
+        .queryset.filter(plan_revision=revision)
+        .prefetch_related("planningsolutionassessment_set__solution")
+    )
     form.fields["scenario"].queryset = scenarios
+
+    def scenario_label(scenario):
+        codes = sorted(
+            {
+                assessment.solution.code
+                for assessment in scenario.planningsolutionassessment_set.all()
+                if assessment.solution_id and assessment.pk != item.pk
+            }
+        )
+        return f"{scenario} — {', '.join(codes)}" if codes else str(scenario)
+
+    form.fields["scenario"].label_from_instance = scenario_label
     # Back from "Create the target scenario": the new scenario comes chosen.
     created = request.GET.get("scenario")
     if created and not form.is_bound:
@@ -291,10 +308,18 @@ def edit(request, revision_pk, pk=None):
         option = None
     form.fields["conclusion"].help_text = service.conclusion_help(option)
     heading_links, description = [], ""
-    if not scenarios.exists() and not (item.solution_id and item.solution.analysis_level == "SIMPLIFIED"):
-        description = _(
-            "A complete analysis of a change needs a target scenario of this plan revision in Enterprise "
-            "architecture."
+    if not (item.solution_id and item.solution.analysis_level == "SIMPLIFIED"):
+        # Offered even when the revision has scenarios: they may all be other solutions' (R14-PLAN-01).
+        description = (
+            _(
+                "A complete analysis of a change needs a target scenario of this plan revision: choose this "
+                "solution's, or create it when those listed belong to other solutions."
+            )
+            if scenarios.exists()
+            else _(
+                "A complete analysis of a change needs a target scenario of this plan revision in Enterprise "
+                "architecture."
+            )
         )
         link = _scenario_link(request, item, request.get_full_path())
         if link:

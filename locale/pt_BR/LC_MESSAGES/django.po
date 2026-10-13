@@ -57637,3 +57637,6 @@ msgstr "Aprovar uma nova revisão estratégica mantém a revisão tática em vig
 
 msgid "since superseded"
 msgstr "já substituída"
+
+msgid "A complete analysis of a change needs a target scenario of this plan revision: choose this solution's, or create it when those listed belong to other solutions."
+msgstr "Uma análise completa de uma mudança precisa de um cenário pretendido desta revisão do plano: escolha o desta solução ou crie-o quando os listados forem de outras soluções."

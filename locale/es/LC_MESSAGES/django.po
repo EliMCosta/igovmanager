@@ -57942,3 +57942,6 @@ msgstr "Aprobar una nueva revisión estratégica mantiene en vigor la revisión 
 
 msgid "since superseded"
 msgstr "ya sustituida"
+
+msgid "A complete analysis of a change needs a target scenario of this plan revision: choose this solution's, or create it when those listed belong to other solutions."
+msgstr "Un análisis completo de un cambio necesita un escenario objetivo de esta revisión del plan: elija el de esta solución o créelo cuando los listados sean de otras soluciones."

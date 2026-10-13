@@ -1030,3 +1030,26 @@ def test_a_complete_analysis_with_one_alternative_asks_why_before_consolidating(
     assert issue.url == reverse(
         "management:planning-content-edit", args=["goal", goal.plan_revision_id, goal.pk]
     )
+
+
+def test_an_assessment_offers_its_own_target_scenario_beside_other_solutions_ones(planning_case, client):
+    from django.urls import reverse
+
+    _, assessment, *_ = investment(planning_case, approve=False)
+    solution, scenario = assessment.solution, assessment.scenario
+    client.force_login(planning_case[0])
+    # Another assessment of the revision sees the scenario named by the solution using it, and may still
+    # create its own (R14-PLAN-01).
+    create = reverse("management:planning-assessment-create", args=[assessment.plan_revision_id])
+    response = client.get(create, {"solution": solution.pk})
+    labels = dict(response.context["form"].fields["scenario"].choices)
+    assert labels[scenario.pk] == f"{scenario} — {solution.code}"
+    assert "Create the target scenario" in response.content.decode()
+    # Its own assessment lists it plainly.
+    edit = reverse("management:planning-assessment-edit", args=[assessment.plan_revision_id, assessment.pk])
+    assert dict(client.get(edit).context["form"].fields["scenario"].choices)[scenario.pk] == str(scenario)
+    # Without a scenario, the pendency leads to the form that creates it.
+    m.PlanningSolutionAssessment.objects.filter(pk=assessment.pk).update(scenario=None)
+    assessment.refresh_from_db()
+    (issue,) = [issue for issue in assurance.assessment_issues(assessment) if "target architecture" in issue]
+    assert issue.url == edit

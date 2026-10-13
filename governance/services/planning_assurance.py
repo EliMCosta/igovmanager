@@ -543,7 +543,15 @@ def assessment_issues(item, *, current=False):
         and item.conclusion != "EXISTING"
         and not item.scenario_id
     ):
-        issues.append(_("Describe the target architecture and transition for the proposed change."))
+        # Leads to the assessment form, which offers to create the scenario (R14-PLAN-01).
+        issues.append(
+            Issue(
+                _("Describe the target architecture and transition for the proposed change."),
+                url=reverse("management:planning-assessment-edit", args=[item.plan_revision_id, item.pk])
+                if item.pk
+                else None,
+            )
+        )
     for element in item.elements.all():
         if not arch.is_current(element):
             issues.append(_("Verify or refresh the linked architecture evidence."))
