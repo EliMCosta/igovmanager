@@ -548,8 +548,9 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     tactical_v1.refresh_from_db()
     tactical_v2.refresh_from_db()
     retargeted = PlanningTacticalObjective.objects.get(plan_revision=tactical_v2, code="OT-001")
-    assert tactical_plan.current_revision is None
-    assert tactical_v1.state == ICTPlanRevisionState.SUPERSEDED
+    # The new strategy holds all it names: it stays in force until its successor is approved.
+    assert tactical_plan.current_revision == tactical_v1
+    assert tactical_v1.state == ICTPlanRevisionState.APPROVED
     assert tactical_v2.state == ICTPlanRevisionState.RETURNED
     assert tactical_v2.strategic_plan_revision == strategic_v2
     # Remapped by objective identity, not by the (duplicated) code.
@@ -570,17 +571,14 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         args=["indicator", tactical_v2.pk],
     ) in without_analysis_html(strategy_page.content.decode())
 
-    # The owner is asked to review the invalidated plan until a revision of it is resubmitted.
-    review_request = Notification.objects.get(
+    assert not Notification.objects.filter(
         dedup_key=f"planning-tactical-invalidated:{tactical_plan.pk}:{strategic_v2.pk}"
-    )
-    assert review_request.recipient == manager and review_request.read_at is None
-    assert review_request.about == f"governance.ictplan:{tactical_plan.pk}"
+    ).exists()
     submit_plan_revision(tactical_v2, manager, approver)
-    review_request.refresh_from_db()
-    assert review_request.read_at is not None
     _approve_plan(tactical_v2, approver, **_decision("ATA-TACT-2"))
     tactical_plan.refresh_from_db()
+    tactical_v1.refresh_from_db()
+    assert tactical_v1.state == ICTPlanRevisionState.SUPERSEDED
     strategic_v2.refresh_from_db()
     assert tactical_plan.current_revision == tactical_v2
 
@@ -614,6 +612,15 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     )
     assert correction.recipient == manager and correction.read_at is None
     assert correction.about == f"governance.ictplanrevision:{tactical_v3.pk}"
+    # Its objective gone from the new strategy, the plan in force leaves force: the owner is asked to review
+    # it until a revision of it is resubmitted.
+    tactical_plan.refresh_from_db()
+    assert tactical_plan.current_revision is None
+    review_request = Notification.objects.get(
+        dedup_key=f"planning-tactical-invalidated:{tactical_plan.pk}:{strategic_v3.pk}"
+    )
+    assert review_request.recipient == manager and review_request.read_at is None
+    assert review_request.about == f"governance.ictplan:{tactical_plan.pk}"
 
     tactical_v3.strategic_plan_revision = strategic_v3
     tactical_v3.save()
@@ -632,6 +639,8 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     submit_plan_revision(tactical_v3, manager, approver)
     correction.refresh_from_db()
     assert correction.read_at is not None
+    review_request.refresh_from_db()
+    assert review_request.read_at is not None
 
 
 @pytest.mark.django_db

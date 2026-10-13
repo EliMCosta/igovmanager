@@ -57629,3 +57629,7 @@ msgstr "Revise as alterações do cronograma e confirme para salvar."
 
 msgid "Change {reference} awaits your decision: {title}."
 msgstr "A mudança {reference} aguarda a sua decisão: {title}."
+
+msgctxt "process reference"
+msgid "Approving a new strategic revision keeps the tactical revision in force until its successor is approved, while the new strategy still holds its period, objectives, goals and strategic actions with their windows; otherwise the tactical plan leaves force and the cycle owner is asked to review it."
+msgstr "Aprovar uma nova revisão estratégica mantém a revisão tática em vigor até a aprovação da sucessora, enquanto a nova estratégia mantiver seu período, objetivos, metas e ações estratégicas com suas janelas; caso contrário, o plano tático sai de vigor e o responsável pelo ciclo é chamado a revisá-lo."

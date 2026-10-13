@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -298,6 +298,10 @@ def test_a_strategy_draft_says_its_approval_takes_the_tactical_plan_without_draf
     assert re.search(r'<input[^>]*name="coordinated"[^>]*checked', page)
     strategy = create_plan_revision(cycle.plans.get(kind="STRATEGIC"), manager)
     approvals = cycle_url(cycle, "plan", revision=strategy, section="approvals")
+    # A tactical plan the new strategy holds stays in force until its successor is approved: nothing to warn.
+    assert "out of force" not in client.get(approvals).content.decode()
+    # One it no longer holds (here, its period overruns the new strategy's) leaves force on approval.
+    ICTPlanRevision.objects.filter(pk=strategy.pk).update(end_date=tactical.end_date - timedelta(days=1))
     notice = (
         f"Approving this revision takes {plan.code} revision {tactical.revision} out of force until a new "
         "tactical revision is approved: open its draft first so it follows the new strategy."
@@ -555,7 +559,8 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
     strategic_plan.save()
     _retarget_dependent_tactical(replacement, manager)
     tactical_plan.refresh_from_db()
-    assert tactical_plan.current_revision_id is None
+    # It stays in force while the new strategy holds its macro-action; without it, it leaves force.
+    assert tactical_plan.current_revision_id == (None if missing_macro else source.pk)
 
     client.force_login(manager)
     form = client.get(reverse("management:planning-plan-revision-create", args=[tactical_plan.pk])).context[
@@ -571,6 +576,14 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
         reverse("ictplan-revise", args=[tactical_plan.pk]), {"semver": "0.1.0-alpha.2"}, format="json"
     )
     if missing_macro:
+        # The owner is asked to review the plan taken out of force.
+        from core.models import Notification
+
+        review_request = Notification.objects.get(
+            dedup_key=f"planning-tactical-invalidated:{tactical_plan.pk}:{replacement.pk}"
+        )
+        assert review_request.recipient == cycle.owner and review_request.read_at is None
+        assert review_request.about == f"governance.ictplan:{tactical_plan.pk}"
         assert result.status_code == 400, result.data
         assert "strategic_action" in result.data["error"]["detail"]
         assert not tactical_plan.revisions.filter(state="DRAFT").exists()
@@ -595,7 +608,8 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
     ]
     assert list(cloned_action.needs.all()) == [need]
     source.refresh_from_db()
-    assert source.state == "SUPERSEDED"
+    # In force until its successor is approved, still following the strategy it was approved under.
+    assert source.state == "APPROVED"
     assert source.strategic_plan_revision_id == strategy.pk
     action.refresh_from_db()
     assert action.strategic_action.plan_revision_id == strategy.pk

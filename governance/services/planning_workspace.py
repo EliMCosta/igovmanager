@@ -471,7 +471,7 @@ def unsolved_need_notices(revision, user, cycle):
 
 def tactical_supersession_notices(revision, user, cycle):
     """The in-force tactical plans that approving the strategic ``revision`` takes out of force
-    (``_retarget_dependent_tactical``) until a new tactical revision is approved, each without a draft with
+    (``_retarget_dependent_tactical``: those it does not hold, ``tactical_holds``) until a new tactical revision is approved, each without a draft with
     the way to open one for whoever may (R9-PLAN-02). A notice, not a submission issue: the approval stays
     allowed."""
     if (
@@ -484,11 +484,13 @@ def tactical_supersession_notices(revision, user, cycle):
         m.ICTPlan.objects.filter(
             cycle=cycle,
             kind=ICTPlanKind.TACTICAL,
-            current_revision__strategic_plan_revision=revision.predecessor_id,
+            current_revision__strategic_plan_revision__plan=revision.plan,
         )
         .select_related("current_revision")
         .order_by("code")
     )
+    # The others stay in force until their successor is approved.
+    plans = [plan for plan in plans if not domain.tactical_holds(plan.current_revision, revision)]
     can_open = managers(user, cycle, action="create")
     notices = []
     for plan in plans:
