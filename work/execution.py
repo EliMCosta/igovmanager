@@ -15,7 +15,7 @@ from work.project_services import lock_graph
 
 from .models import TERMINAL_TASK_STATUSES, PlanningActionRoutineLink, PlanningActionTaskLink, Routine, Task
 from .permissions import task_queryset_for_user
-from .planning import action_for_user
+from .planning import action_for_user, current_action_links
 from .routines import occurrence_summary, visible_routines
 
 
@@ -381,8 +381,9 @@ def mark_awaiting_project(tasks):
         and task.project.status in {ProjectStatus.PLANNED, ProjectStatus.ACTIVE}
     ]
     windows = {}
-    for project_id, start, end in PlanningActionProjectLink.objects.filter(
-        project_id__in={task.project_id for task in waiting}
+    # The revision in force sets the window, as at the project's start gate (R8-PLAN-03).
+    for project_id, start, end in current_action_links(
+        PlanningActionProjectLink.objects.filter(project_id__in={task.project_id for task in waiting})
     ).values_list("project_id", "action__planned_start", "action__planned_end"):
         windows.setdefault(project_id, []).append((start, end))
     today = timezone.localdate()

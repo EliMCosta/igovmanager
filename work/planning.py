@@ -145,7 +145,7 @@ def linked_actions(project, user):
     """Current plan actions the project executes that the user may read; ``url`` set when it may open them."""
     actions = [
         link.action
-        for link in _current_action_links(project).select_related(
+        for link in current_action_links(project.planning_action_links).select_related(
             "action__goal__strategic_objective",
             "action__operational_objective__tactical_objective__strategic_objective",
             "action__plan_revision__plan__cycle",
@@ -200,7 +200,9 @@ def earlier_start_actions(project, user):
     today = timezone.localdate()
     actions = [
         link.action
-        for link in _current_action_links(project).select_related("action__plan_revision__plan__cycle__owner")
+        for link in current_action_links(project.planning_action_links).select_related(
+            "action__plan_revision__plan__cycle__owner"
+        )
         if today < link.action.planned_start
         and action_authorized(link.action, on_date=link.action.planned_start)
     ]
@@ -298,15 +300,14 @@ def request_earlier_start(*, actor, project, action, reason=""):
     )
 
 
-def _current_action_links(project):
-    """Links to actions of each plan's current revision; draft copies do not commit the project."""
-    return project.planning_action_links.filter(
-        action__plan_revision=F("action__plan_revision__plan__current_revision")
-    )
+def current_action_links(links):
+    """Of the project links, those to actions of each plan's current revision; draft and superseded
+    copies do not commit the project."""
+    return links.filter(action__plan_revision=F("action__plan_revision__plan__current_revision"))
 
 
 def aligned_objective_ids(project):
-    actions = _current_action_links(project).values("action")
+    actions = current_action_links(project.planning_action_links).values("action")
     return set(
         ICTObjectiveAlignment.objects.filter(
             Q(ict_objective_version__direct_actions__in=actions)

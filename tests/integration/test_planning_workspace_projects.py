@@ -787,6 +787,55 @@ def test_a_waiting_project_asks_for_an_earlier_start_and_hears_when_it_can_start
 
 
 @pytest.mark.django_db
+def test_a_waiting_task_shows_the_start_of_the_revision_in_force(planning_case, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from governance.models import PlanningAction
+    from governance.services.planning import create_plan_revision
+    from work.execution import mark_awaiting_project
+    from work.models import Task
+    from work.services import create_task
+
+    manager, approver, _, _, _, revision, action = planning_case
+    today = timezone.localdate()
+    PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=10))
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-WAIT"))
+    project_manager = user_factory(superuser=True)
+    _grant_work_management(project_manager)
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="WAITS-FROM",
+        title=action.title,
+        description=action.description,
+        manager=project_manager,
+        planned_start=today,
+        planned_end=action.planned_end,
+    )
+    root = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
+    existing = create_task(
+        actor=project_manager, project=project, assignee=project_manager, title="Survey the site", parent=root
+    )
+    # The coordination brings the start forward: the superseded revision's date no longer counts (R8-PLAN-03).
+    draft = create_plan_revision(revision.plan, manager)
+    PlanningAction.objects.filter(plan_revision=draft, predecessor_action=action).update(
+        planned_start=today + timedelta(days=3)
+    )
+    submit_plan_revision(draft, manager, approver)
+    _approve_plan(draft, approver, **_decision("ATA-WAIT-EARLIER"))
+    new = create_task(
+        actor=project_manager, project=project, assignee=project_manager, title="Map the route", parent=root
+    )
+
+    tasks = list(Task.objects.filter(pk__in=[existing.pk, new.pk]).select_related("project"))
+    mark_awaiting_project(tasks)
+    assert [task.awaiting_project for task in tasks] == [{"from": today + timedelta(days=3)}] * 2
+
+
+@pytest.mark.django_db
 @pytest.mark.locale("en")
 def test_an_approved_revision_that_keeps_the_window_still_answers_the_earlier_start_request(
     planning_case, user_factory
