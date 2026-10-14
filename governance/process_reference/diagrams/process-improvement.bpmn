@@ -60,7 +60,7 @@
       <bpmn:outgoing>Flow_29</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_analyze" name="Analyze current process" calledElement="Process_process-improvement-analyze">
-      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.</bpmn:documentation>
+      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
@@ -264,7 +264,7 @@
     <bpmn:participant id="process-improvement-analyze__Pool" name="Analyze current process" processRef="Process_process-improvement-analyze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-analyze" isExecutable="false">
-    <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.</bpmn:documentation>
+    <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.</bpmn:documentation>
     <bpmn:laneSet id="process-improvement-analyze__LaneSet">
       <bpmn:lane id="process-improvement-analyze__Lane_0" name="Authorized process analyst">
         <bpmn:flowNodeRef>process-improvement-analyze__Event_start</bpmn:flowNodeRef>
@@ -277,7 +277,7 @@
       <bpmn:outgoing>process-improvement-analyze__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="process-improvement-analyze__Activity_process_improvement_analyze_1" name="Analyze current process">
-      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.</bpmn:documentation>
+      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.</bpmn:documentation>
       <bpmn:incoming>process-improvement-analyze__Flow_1</bpmn:incoming>
       <bpmn:outgoing>process-improvement-analyze__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

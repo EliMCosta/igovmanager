@@ -148,6 +148,13 @@ class ProcessCycle(ValidatedRecord):
             or self.origin_measurement.indicator.process_id != self.process_id
         ):
             raise ValidationError(_("Use an approved measurement of this process as the origin."))
+        if (
+            previous is None  # the process may later stop listing the workflow; the origin stays
+            and self.origin_snapshot.get("kind") == "operational"
+            and self.process_id
+            and self.origin_snapshot.get("process_key") not in self.process.workflow_keys
+        ):
+            raise ValidationError(_("Use a workflow that supports this process as the origin."))
         if previous:
             if (
                 previous.origin_measurement_id != self.origin_measurement_id

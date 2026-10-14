@@ -206,6 +206,12 @@ The daily job `process_monitoring.alerts` (`alert_overdue`) looks at the open wo
 
 Without a target there is no alert, so the domains' own deadline reminders are not repeated. Alerts don't depend on the reader's scope: they go to the people who hold the work.
 
+## Improvement from a deviation
+
+When the selected period has work past a target, compliance below 100% or returns, the process page offers **Open improvement** for each organizational process that lists the workflow in `workflow_keys`, if the reader may start an improvement in its unit. The reader chooses the measure, and the improvement form opens prefilled.
+
+On start, `operational_origin` computes the measure over the population a prepared measurement uses (the workflow's executions in the process unit's branch) and freezes it in `ProcessCycle.origin_snapshot`: `kind: "operational"`, workflow, measure, period, value, execution target, population and excluded counts, the computation time, and the same digest as `MeasurementComputation`. The cycle page shows this evidence in the reader's language. The snapshot cannot change afterwards, and the workflow must support the process when the cycle is created. A process that already has an open cycle continues it, as before.
+
 ## Institutional measurements
 
 A `PerformanceIndicator` of an organizational process whose `workflow_keys` includes an instrumented workflow can be linked to one operational measure (`IndicatorOperationalSource`) from the workflow monitoring page. The source records its selected `workflow_key`, so a process supported by multiple workflows still has an unambiguous measurement population. Linking requires indicator update permission. An indicator prepared from another supporting workflow says so; choosing a measure for it moves its source to the new workflow (with an "Operational source moved to this workflow." message), and only clearing the choice leaves it intact. The process page links monitoring only for supporting workflows the reader can monitor, and marks those not observed. Existing reference process sources are preserved by migration `0062_process_workflow_links`.

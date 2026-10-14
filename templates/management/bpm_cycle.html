@@ -28,6 +28,9 @@
   <h3>{% translate "Originating measurement" %}</h3>
   <p>
     <a href="{% scope_link %}{% url 'management:indicator-detail' cycle.origin_measurement.indicator_id %}{% endscope_link %}">{{ cycle.origin_snapshot.name }}</a> · {{ cycle.origin_snapshot.period_end }} · {{ cycle.origin_snapshot.actual }} / {% translate "Target at origin" %}: {{ cycle.origin_snapshot.target }}</p>
+  {% endif %}{% if origin_operation %}
+  <h3>{% translate "Originating workflow evidence" %}</h3>
+  <p><a href="{% scope_link %}{% url 'management:process-monitoring-detail' cycle.origin_snapshot.process_key %}{% endscope_link %}">{{ origin_operation }}</a> <span class="text-muted text-sm" title="{% translate 'Digest of the measure, value and executions at the origin' %}">{{ cycle.origin_snapshot.digest|slice:":12" }}</span></p>
   {% endif %}
 </section>
 <section class="panel mb-4">

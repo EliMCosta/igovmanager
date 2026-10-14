@@ -1319,6 +1319,70 @@ def monthly_series(queryset, months: int = 12, *, today: date | None = None) -> 
 # Institutional measurements --------------------------------------------------
 
 
+def _digest(measure, value: Decimal, population) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            {"measure": measure, "value": str(value), "population": sorted(population)},
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+
+
+def operational_origin(actor, process, key: str, measure: str, start: date, end: date) -> dict:
+    """Frozen evidence of a workflow measure, to open an improvement of the organizational process it supports.
+
+    The population is the one a prepared measurement uses: the workflow's executions in the process unit's branch.
+    """
+    if key not in BY_PROCESS or getattr(BY_PROCESS[key], "volume", False) or key not in process.workflow_keys:
+        raise ValidationError(gettext("Choose a monitored workflow that supports this process."))
+    if measure not in OperationalMeasure.values:
+        raise ValidationError(gettext("Choose a measure."))
+    if not any(
+        has_action_capability(actor, role, "read", unit_id=str(process.unit_id))
+        for role in BY_PROCESS[key].roles
+    ):
+        raise PermissionDenied(gettext("You cannot read the executions this measurement is based on."))
+    if end < start or end > timezone.localdate():
+        raise ValidationError(gettext("Choose a period that has already started and ends by today."))
+    target = targets(key).get("")
+    result = compute(institutional_population(process, key), measure, start, end, target=target)
+    if result["value"] is None:
+        raise ValidationError(
+            gettext("No observed executions support this measure in the period; there is nothing to measure.")
+        )
+    value = Decimal(str(round(result["value"], 4)))
+    return {
+        "kind": "operational",
+        "process_key": key,
+        "measure": measure,
+        "period": [start.isoformat(), end.isoformat()],
+        "value": str(value),
+        "target": target,
+        "population": result["denominator"],
+        "excluded": result["excluded"],
+        "computed_at": timezone.now().isoformat(),
+        "digest": _digest(measure, value, result["population"]),
+    }
+
+
+def origin_text(snapshot: dict) -> str:
+    """The frozen operational evidence of an improvement, in the reader's language."""
+    entry = reference.get(snapshot["process_key"])
+    text = gettext(
+        "%(measure)s of %(workflow)s from %(start)s to %(end)s: %(value)s over %(population)s executions."
+    ) % {
+        "measure": OperationalMeasure(snapshot["measure"]).label,
+        "workflow": reference.localized(entry)["name"] if entry else snapshot["process_key"],
+        "start": snapshot["period"][0],
+        "end": snapshot["period"][1],
+        "value": snapshot["value"],
+        "population": snapshot["population"],
+    }
+    if snapshot["measure"] == OperationalMeasure.DEADLINE_COMPLIANCE:
+        text += " " + gettext("Execution target: %(target)s days.") % {"target": snapshot["target"]}
+    return text
+
+
 def institutional_population(process, workflow_key=None):
     """Executions of a supporting workflow in the organizational unit's branch."""
     return ProcessExecution.objects.filter(
@@ -1374,12 +1438,7 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
         "catalog_version": definition_for(key).catalog_version,
     }
     value = Decimal(str(round(result["value"], 4)))
-    digest = hashlib.sha256(
-        json.dumps(
-            {"measure": source.measure, "value": str(value), "population": sorted(result["population"])},
-            sort_keys=True,
-        ).encode()
-    ).hexdigest()
+    digest = _digest(source.measure, value, result["population"])
     notes = gettext(
         "Prepared from observed executions. Formula: %(formula)s Denominator: %(denominator)s."
     ) % {

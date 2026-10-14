@@ -106,6 +106,24 @@
 </section>
 {% endwith %}
 
+{% if improvement %}
+<section class="panel mb-4" aria-labelledby="improvement-heading">
+  <div class="panel-heading">
+    <h2 id="improvement-heading">{% translate "Improve the supported process" %}</h2>
+    <p class="text-muted">{% translate "This period shows work past a target or returns. Open an improvement of an organizational process this workflow supports; the measure is frozen as its origin, over the executions of the process unit and its subunits." %}</p>
+  </div>
+  {% for process in improvement.processes %}
+  <form method="get" class="flex flex-wrap items-end gap-3 mb-2" action="{% url 'management:bpm-start' process.pk %}" aria-label="{% blocktranslate with name=process.name %}Open improvement of {{ name }}{% endblocktranslate %}">
+    {% scope_fields %}<input type="hidden" name="workflow" value="{{ key }}"><input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">
+    <div>
+      <label class="block text-sm" for="improvement-measure-{{ forloop.counter }}">{% translate "Measure" %}</label><select class="ui-select" id="improvement-measure-{{ forloop.counter }}" name="measure">{% for value, label in improvement.measures %}<option value="{{ value }}"{% if value == improvement.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    <button class="ui-button ui-button-secondary">{% blocktranslate with name=process.name %}Open improvement of {{ name }}{% endblocktranslate %}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
 <section class="panel mb-4" aria-labelledby="queues-heading">
   <div class="panel-heading"><h2 id="queues-heading">{% translate "Queues and time in each activity" %}</h2></div>
   {% if stays %}

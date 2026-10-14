@@ -389,7 +389,10 @@ def start(
     priority_reason="",
     value_stream=None,
     origin_measurement=None,
+    origin_operation=None,
 ):
+    """``origin_operation`` is (workflow key, measure, start, end): a deviation seen in execution monitoring."""
+    from governance.services import process_execution
     from work.catalog_links import lock_catalog_links
 
     architecture.lock()
@@ -470,6 +473,9 @@ def start(
             "target": str(cycle.indicator.target_value),
             "result": origin_measurement.result,
         }
+    if origin_operation and not origin_measurement:
+        cycle.origin_snapshot = process_execution.operational_origin(actor, process, *origin_operation)
+        cycle.baseline_evidence = process_execution.origin_text(cycle.origin_snapshot)
     cycle.baseline = latest_baseline(process)
     if cycle.baseline and not visible(actor).filter(pk=cycle.baseline.cycle_id).exists():
         raise PermissionDenied(_("The current baseline includes a restricted process scope."))

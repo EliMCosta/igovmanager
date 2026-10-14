@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "version": "2.4.0",
-  "verified_against": "Execution monitoring targets and overdue alerts, 2026-10-14",
+  "verified_against": "Execution monitoring targets, overdue alerts and improvement from deviations, 2026-10-14",
   "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -32656,7 +32656,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.",
+      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
@@ -32710,7 +32710,7 @@
       "level_label": "Task",
       "parent": "process-improvement-analyze",
       "operational_category": "MANAGEMENT",
-      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.",
+      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
@@ -32722,7 +32722,7 @@
         "governance/services/bpm.py#save_revision",
         "governance/services/bpm.py#model_decision"
       ],
-      "instructions": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.",
+      "instructions": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to analyze current process: Problem and baseline evidence.",
@@ -46736,6 +46736,7 @@
         "governance/services/process_execution.py#ingest",
         "governance/services/process_execution.py#maintain",
         "governance/services/process_execution.py#observe",
+        "governance/services/process_execution.py#operational_origin",
         "governance/services/process_execution.py#prepare_measurement",
         "governance/services/process_execution.py#rebuild",
         "governance/services/process_execution.py#rebuild_pending",
@@ -46759,7 +46760,7 @@
         "Execution and authorization remain in the owning domain services. Documentation does not grant access or start work."
       ],
       "decisions": [
-        "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Targets revised → Set activity targets."
+        "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Targets revised → Set activity targets; Improve → Open improvement from a deviation."
       ],
       "measures": [],
       "related": [],
@@ -46878,6 +46879,18 @@
           "type": "endEvent",
           "actor": "Worker",
           "name": "Overdue notices updated"
+        },
+        {
+          "id": "improve",
+          "type": "userTask",
+          "actor": "Authorized process analyst",
+          "name": "Open improvement from a deviation"
+        },
+        {
+          "id": "improvement_opened",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Improvement cycle opened"
         }
       ],
       "flows": [
@@ -46952,6 +46965,17 @@
         {
           "source": "alert",
           "target": "alerted",
+          "label": ""
+        },
+        {
+          "source": "operation",
+          "target": "improve",
+          "label": "Improve",
+          "condition": "Monitoring action? — Improve"
+        },
+        {
+          "source": "improve",
+          "target": "improvement_opened",
           "label": ""
         }
       ]
@@ -47620,6 +47644,90 @@
         "governance/services/process_execution.py#alert_overdue"
       ],
       "element_id": "Activity_execution_monitoring_maintenance_alert_alert",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "execution-monitoring-maintenance-improve",
+      "code": "GOVTIC-6.1.4.8",
+      "name": "Open improvement from a deviation",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "execution-monitoring-maintenance",
+      "operational_category": "MANAGEMENT",
+      "description": "From a period with work past a target or returns, choose the measure and an organizational process this workflow supports; the measure is computed over the executions of the process unit's branch and frozen as the improvement cycle's origin. A process with an open cycle continues it.",
+      "purpose": "Open improvement from a deviation",
+      "inputs": "Workflow deviation in the period",
+      "outputs": "Improvement cycle with operational origin",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_improve",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Workflow deviation in the period",
+          "documentation": "Workflow deviation in the period"
+        },
+        {
+          "id": "improve",
+          "task_key": "execution-monitoring-maintenance-improve-improve"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Improvement cycle with operational origin",
+          "documentation": "Improvement cycle with operational origin"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "improve",
+          "label": ""
+        },
+        {
+          "source": "improve",
+          "target": "end",
+          "label": ""
+        }
+      ],
+      "sources": [
+        "governance/services/process_execution.py#operational_origin"
+      ]
+    },
+    {
+      "key": "execution-monitoring-maintenance-improve-improve",
+      "code": "GOVTIC-6.1.4.8.1",
+      "name": "Freeze the deviation as improvement origin",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "execution-monitoring-maintenance-improve",
+      "operational_category": "MANAGEMENT",
+      "description": "From a period with work past a target or returns, choose the measure and an organizational process this workflow supports; the measure is computed over the executions of the process unit's branch and frozen as the improvement cycle's origin. A process with an open cycle continues it.",
+      "purpose": "Freeze the deviation as improvement origin",
+      "actor": "Authorized process analyst",
+      "instructions": "From a period with work past a target or returns, choose the measure and an organizational process this workflow supports; the measure is computed over the executions of the process unit's branch and frozen as the improvement cycle's origin. A process with an open cycle continues it.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Workflow deviation in the period available.",
+      "inputs": "Workflow deviation in the period",
+      "outputs": "Improvement cycle with operational origin",
+      "prerequisites": "Read authority over the workflow's executions in the process unit and process management create authority there; the organizational process lists the workflow.",
+      "completion_evidence": "Improvement cycle with operational origin. Retain the source record and supporting evidence.",
+      "destinations": [
+        {
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
+          "args": []
+        }
+      ],
+      "sources": [
+        "governance/services/process_execution.py#operational_origin"
+      ],
+      "element_id": "Activity_execution_monitoring_maintenance_improve_improve",
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -52557,7 +52665,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 363,
-    "TASK": 468
+    "ACTIVITY": 364,
+    "TASK": 469
   }
 }

@@ -275,6 +275,34 @@ def _institutional(request, key):
     return rows
 
 
+def _improvement(user, key, summary, started) -> dict | None:
+    """A deviation in the period offers an improvement of the organizational processes the workflow supports."""
+    measures = summary["measures"]
+    compliance = measures[OperationalMeasure.DEADLINE_COMPLIANCE]["value"]
+    rework = measures[OperationalMeasure.REWORK_RATE]["value"]
+    if not started or not (summary["overdue"] or (compliance is not None and compliance < 100) or rework):
+        return None
+    processes = [
+        process
+        for process in bpm.processes(user).order_by("name")
+        if key in process.workflow_keys
+        and has_action_capability(user, bpm.CAP, "create", unit_id=str(process.unit_id))
+    ]
+    if not processes:
+        return None
+    return {
+        "processes": processes,
+        "measures": [
+            (value, label)
+            for value, label in OperationalMeasure.choices
+            if measures[value]["value"] is not None
+        ],
+        "selected": OperationalMeasure.DEADLINE_COMPLIANCE
+        if compliance is not None and compliance < 100
+        else OperationalMeasure.REWORK_RATE,
+    }
+
+
 def _counted_by_volume(key) -> bool:
     return getattr(monitoring.BY_PROCESS[key], "volume", False)
 
@@ -384,6 +412,7 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
             "rework_definition": monitoring.BY_PROCESS[key].rework_definition,
             "target_fields": target_fields,
             "can_set_targets": monitoring.can_set_targets(request.user),
+            "improvement": _improvement(request.user, key, summary, end <= today),
             "definition": definition,
             "editor_config": {"xml": snapshot.get("xml", ""), "editable": False, "overlays": overlays},
             "period_form": form,

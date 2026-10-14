@@ -68627,9 +68627,6 @@ msgctxt "process reference"
 msgid "Monitoring action? — Targets revised"
 msgstr "¿Acción de seguimiento? — Metas revisadas"
 
-msgctxt "process reference"
-msgid "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Targets revised → Set activity targets."
-msgstr "¿Acción de seguimiento?: Corrección justificada → Corregir la hora del evento observado; Preparar medición → Preparar la evidencia de seguimiento; Metas revisadas → Definir metas por actividad."
 
 msgid "Alerts for work past its target"
 msgstr "Alertas de trabajo más allá de la meta"
@@ -68644,3 +68641,95 @@ msgstr "Trabajo más allá de la meta: %(record)s"
 #, python-format
 msgid "%(where)s has taken %(elapsed)s days; the target is %(target)s days."
 msgstr "%(where)s ha tardado %(elapsed)s días; la meta es de %(target)s días."
+
+msgctxt "process reference"
+msgid "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence."
+msgstr "Sin línea base operativa el ciclo comienza aquí: registre el problema, el análisis y la evidencia de línea base, modele el AS IS y envíelo a revisión independiente. Un ciclo sobre una línea base existente comienza en el diseño. Un proceso tiene un único ciclo de mejora abierto a la vez. Un ciclo abierto desde una desviación del flujo en la supervisión de la ejecución conserva la medida, el período, el valor y el resumen de las ejecuciones como evidencia de origen congelada."
+
+msgctxt "process reference"
+msgid "Open improvement from a deviation"
+msgstr "Abrir mejora desde una desviación"
+
+msgctxt "process reference"
+msgid "Freeze the deviation as improvement origin"
+msgstr "Congelar la desviación como origen de la mejora"
+
+msgctxt "process reference"
+msgid "From a period with work past a target or returns, choose the measure and an organizational process this workflow supports; the measure is computed over the executions of the process unit's branch and frozen as the improvement cycle's origin. A process with an open cycle continues it."
+msgstr "Desde un período con trabajo más allá de la meta o devoluciones, elija la medida y un proceso organizacional que este flujo apoya; la medida se calcula sobre las ejecuciones de la rama de la unidad del proceso y se congela como origen del ciclo de mejora. Un proceso con un ciclo abierto lo continúa."
+
+msgctxt "process reference"
+msgid "Workflow deviation in the period"
+msgstr "Desviación del flujo en el período"
+
+msgctxt "process reference"
+msgid "Workflow deviation in the period available."
+msgstr "Desviación del flujo en el período disponible."
+
+msgctxt "process reference"
+msgid "Improvement cycle with operational origin"
+msgstr "Ciclo de mejora con origen operativo"
+
+msgctxt "process reference"
+msgid "Improvement cycle with operational origin. Retain the source record and supporting evidence."
+msgstr "Ciclo de mejora con origen operativo. Conserve el registro de origen y la evidencia de soporte."
+
+msgctxt "process reference"
+msgid "Read authority over the workflow's executions in the process unit and process management create authority there; the organizational process lists the workflow."
+msgstr "Autoridad de lectura sobre las ejecuciones del flujo en la unidad del proceso y autoridad de creación en la gestión de procesos allí; el proceso organizacional incluye el flujo."
+
+msgctxt "process reference"
+msgid "Improvement cycle opened"
+msgstr "Ciclo de mejora abierto"
+
+msgctxt "process reference"
+msgid "Improve"
+msgstr "Mejorar"
+
+msgctxt "process reference"
+msgid "Monitoring action? — Improve"
+msgstr "¿Acción de seguimiento? — Mejorar"
+
+msgctxt "process reference"
+msgid "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Targets revised → Set activity targets; Improve → Open improvement from a deviation."
+msgstr "¿Acción de seguimiento?: Corrección justificada → Corregir la hora del evento observado; Preparar medición → Preparar la evidencia de seguimiento; Metas revisadas → Definir metas por actividad; Mejorar → Abrir mejora desde una desviación."
+
+msgid "Choose a monitored workflow that supports this process."
+msgstr "Elija un flujo monitoreado que apoye este proceso."
+
+msgid "Choose a measure."
+msgstr "Elija una medida."
+
+msgid "Choose a period that has already started and ends by today."
+msgstr "Elija un período que ya haya comenzado y termine a más tardar hoy."
+
+#, python-format
+msgid "%(measure)s of %(workflow)s from %(start)s to %(end)s: %(value)s over %(population)s executions."
+msgstr "%(measure)s de %(workflow)s del %(start)s al %(end)s: %(value)s sobre %(population)s ejecuciones."
+
+#, python-format
+msgid "Execution target: %(target)s days."
+msgstr "Meta de la ejecución: %(target)s días."
+
+msgid "Use a workflow that supports this process as the origin."
+msgstr "Use como origen un flujo que apoye este proceso."
+
+#, python-format
+msgid "Improve %(process)s"
+msgstr "Mejorar %(process)s"
+
+msgid "Improve the supported process"
+msgstr "Mejorar el proceso apoyado"
+
+msgid "This period shows work past a target or returns. Open an improvement of an organizational process this workflow supports; the measure is frozen as its origin, over the executions of the process unit and its subunits."
+msgstr "Este período muestra trabajo más allá de la meta o devoluciones. Abra una mejora de un proceso organizacional que este flujo apoya; la medida se congela como su origen, sobre las ejecuciones de la unidad del proceso y sus subunidades."
+
+#, python-format
+msgid "Open improvement of %(name)s"
+msgstr "Abrir mejora de %(name)s"
+
+msgid "Originating workflow evidence"
+msgstr "Evidencia del flujo de origen"
+
+msgid "Digest of the measure, value and executions at the origin"
+msgstr "Resumen de la medida, el valor y las ejecuciones en el origen"

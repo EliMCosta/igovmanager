@@ -1,7 +1,7 @@
 """Process workspace: inherit context, expose next steps, retain domain authority."""
 
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
@@ -25,7 +25,7 @@ from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
-from governance.services import bpm
+from governance.services import bpm, process_execution
 from governance.templatetags.semantic_versions import semver_order
 
 
@@ -377,6 +377,28 @@ def start(request, pk):
     if current and current != previous:
         messages.info(request, _("This process already has an open improvement cycle."))
         return redirect(cycle_url(current))
+    operation = None
+    if request.GET.get("workflow") and not origin:
+        try:
+            operation = (
+                request.GET["workflow"],
+                request.GET.get("measure", ""),
+                date.fromisoformat(request.GET.get("start", "")),
+                date.fromisoformat(request.GET.get("end", "")),
+            )
+        except ValueError as exc:
+            raise Http404 from exc
+        if operation[0] not in process_execution.BY_PROCESS:
+            raise Http404
+        try:
+            evidence = process_execution.operational_origin(request.user, process, *operation)
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+            return redirect("management:process-monitoring-detail", operation[0])
+        initial.update(
+            title=_("Improve %(process)s") % {"process": process.name},
+            problem=process_execution.origin_text(evidence),
+        )
     form = cycle_form(request.user, request.POST or None, instance=instance, initial=initial, create=True)
     if origin:
         form.fields["indicator"].disabled = True
@@ -386,7 +408,12 @@ def start(request, pk):
         try:
             with transaction.atomic():
                 cycle = bpm.start(
-                    request.user, process, **form.cleaned_data, previous=previous, origin_measurement=origin
+                    request.user,
+                    process,
+                    **form.cleaned_data,
+                    previous=previous,
+                    origin_measurement=origin,
+                    origin_operation=operation,
                 )
                 if source:
                     bpm.refer(
@@ -690,6 +717,11 @@ def detail(request, pk):
         cycle.origin_measurement_id
         and bpm.related(request.user, m.IndicatorMeasurement).filter(pk=cycle.origin_measurement_id).exists()
     )
+    origin_operation = (
+        process_execution.origin_text(cycle.origin_snapshot)
+        if cycle.origin_snapshot.get("kind") == "operational"
+        else ""
+    )
     stream_visible = (
         cycle.value_stream_id
         and bpm.planning_value.visible(request.user, m.ValueStream).filter(pk=cycle.value_stream_id).exists()
@@ -720,6 +752,7 @@ def detail(request, pk):
         {
             "cycle": cycle,
             "origin_visible": origin_visible,
+            "origin_operation": origin_operation,
             "stream_visible": stream_visible,
             "readiness_areas": ProcessDelivery.ReadinessArea.choices,
             "models": [

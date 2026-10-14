@@ -983,3 +983,56 @@ def test_work_past_its_target_alerts_the_responsible_then_the_owner(unit, user_f
     approve_revision(revision, reviewer)
     assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 0, "settled": 3}
     assert not Notification.objects.filter(read_at=None, dedup_key__startswith="process-overdue:").exists()
+
+
+def test_a_deviation_opens_an_improvement_with_frozen_operational_evidence(
+    client, unit, user_factory, document_case
+):
+    from django.urls import reverse
+
+    from governance.bpm_models import ProcessCycle
+    from tests.support.it_processes import make_process
+
+    author, reviewer, release, control, document = document_case
+    _approved_document(unit, author, reviewer, "POL-DONE", "85")
+    late = _execution(_draft_revision(document, release, control, author))
+    ActivityOccurrence.objects.filter(execution=late).update(entered_at=timezone.now() - timedelta(days=10))
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    monitoring.set_targets(manager, "guiding-documents", {"prepare": 5})
+    process = make_process(unit, reviewer, code="GD-IMPROVE", workflow_keys=["guiding-documents"])
+    today = timezone.localdate()
+
+    client.force_login(manager)
+    page = client.get(reverse("management:process-monitoring-detail", args=["guiding-documents"]))
+    offer = page.context["improvement"]
+    assert offer["processes"] == [process] and "COMPLETED" in dict(offer["measures"])
+    start_url = reverse("management:bpm-start", args=[process.pk]) + (
+        f"?workflow=guiding-documents&measure=COMPLETED&start={today - timedelta(days=30)}&end={today}"
+    )
+    form = client.get(start_url).context["form"]
+    data = {
+        name: form[name].value() for name in ("title", "problem", "expected_outcome", "due_date", "priority")
+    }
+    assert "1" in data["problem"]
+    response = client.post(start_url, data)
+    cycle = ProcessCycle.objects.get(process=process)
+    assert response.status_code == 302
+    snapshot = cycle.origin_snapshot
+    assert (snapshot["kind"], snapshot["process_key"], snapshot["measure"]) == (
+        "operational",
+        "guiding-documents",
+        "COMPLETED",
+    )
+    assert (snapshot["value"], snapshot["population"], len(snapshot["digest"])) == ("1", 1, 64)
+    assert (
+        snapshot["digest"][:12]
+        in client.get(reverse("management:bpm-cycle", args=[cycle.pk])).content.decode()
+    )
+    # One open cycle per process: the next deviation continues it.
+    assert str(cycle.pk) in client.get(start_url)["Location"]
+
+    with pytest.raises(ValidationError):  # the workflow must support the process
+        monitoring.operational_origin(manager, process, "strategic-plan", "COMPLETED", today, today)
+    cycle.origin_snapshot = {**snapshot, "value": "9"}
+    with pytest.raises(ValidationError):  # frozen
+        cycle.full_clean()
