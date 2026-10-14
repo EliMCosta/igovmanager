@@ -73,6 +73,7 @@ from governance.services.guiding_documents import (
     approve_revision,
     can_download_revision,
     create_revision,
+    discard_revision,
     downloadable_revisions,
     guiding_document_next_action,
     has_review_in_progress,
@@ -705,6 +706,19 @@ def guiding_document_revision_reassign(request: HttpRequest, pk) -> HttpResponse
         messages.success(request, gettext("Reviewer of the revised document."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
+    return redirect("management:guiding-document-detail", pk=revision.document_id)
+
+
+@login_required
+@require_POST
+def guiding_document_revision_discard(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    try:
+        discard_revision(revision, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Draft revision discarded."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
 
 

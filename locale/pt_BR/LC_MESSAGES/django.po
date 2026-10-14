@@ -57736,3 +57736,6 @@ msgstr "Um lançamento registrado mantém valor, tipo, imputações e datas e nu
 
 msgid "A procurement of this demand ended every lot without an award. Cancel it or register a new procurement for the remaining scope."
 msgstr "Uma contratação desta demanda encerrou todos os lotes sem adjudicação. Cancele-a ou registre uma nova contratação para o escopo restante."
+
+msgid "Discard this draft revision? Its content and file are removed."
+msgstr "Descartar esta revisão em rascunho? O conteúdo e o arquivo serão removidos."

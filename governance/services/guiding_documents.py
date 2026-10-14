@@ -688,6 +688,28 @@ def reassign_revision(
 
 
 @transaction.atomic
+def discard_revision(revision: GuidingDocumentRevision, actor) -> None:
+    """Remove a draft or returned revision, so the document can take a new one."""
+    lock_graph()
+    revision = (
+        GuidingDocumentRevision.objects.select_for_update(of=("self",))
+        .select_related("document")
+        .get(pk=revision.pk)
+    )
+    unit_id = "" if revision.document.unit_id is None else str(revision.document.unit_id)
+    if not has_action_capability(actor, CapabilityCode.GUIDING_DOCUMENTS_MANAGE, "delete", unit_id=unit_id):
+        raise PermissionDenied(gettext("The review of the document is beyond its scope."))
+    if revision.state not in EDITABLE_REVISION_STATES:
+        raise ValidationError(gettext("Only editable revisions can be deleted."))
+    record_transition(revision, actor, "DISCARD")
+    file_name = revision.file.name if revision.file else ""
+    storage = revision.file.storage if file_name else None
+    revision.delete()
+    if file_name:
+        transaction.on_commit(lambda: storage.delete(file_name))
+
+
+@transaction.atomic
 def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) -> GuidingDocumentRevision:
     lock_graph()
     document = GuidingDocument.objects.select_for_update().get(pk=revision.document_id)

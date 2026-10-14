@@ -2525,6 +2525,12 @@ urlpatterns = [
         item="guiding_documents",
     ),
     nav_path(
+        "governance/guiding-documents/revisions/<uuid:pk>/discard/",
+        documents.guiding_document_revision_discard,
+        name="guiding-document-revision-discard",
+        item="guiding_documents",
+    ),
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:pk>/revoke/",
         documents.guiding_document_revision_revoke,
         name="guiding-document-revision-revoke",

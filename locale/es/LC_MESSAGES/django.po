@@ -58041,3 +58041,6 @@ msgstr "Un asiento registrado conserva su importe, tipo, imputaciones y fechas y
 
 msgid "A procurement of this demand ended every lot without an award. Cancel it or register a new procurement for the remaining scope."
 msgstr "Una contratación de esta demanda cerró todos los lotes sin adjudicación. Cancélela o registre una nueva contratación para el alcance restante."
+
+msgid "Discard this draft revision? Its content and file are removed."
+msgstr "¿Descartar esta revisión en borrador? Se eliminarán su contenido y su archivo."

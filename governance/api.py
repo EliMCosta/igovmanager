@@ -224,6 +224,7 @@ from governance.services.guiding_documents import (
     approve_revision,
     can_download_revision,
     create_revision,
+    discard_revision,
     reassign_revision,
     return_revision,
     revoke_revision,
@@ -2251,24 +2252,10 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
         )
 
     def perform_destroy(self, instance):
-        with transaction.atomic():
-            lock_graph()
-            revision = (
-                GuidingDocumentRevision.objects.select_for_update()
-                .select_related("document")
-                .get(pk=instance.pk)
-            )
-            self._ensure_manageable(revision.document, action="delete")
-            if revision.state not in {
-                GuidingDocumentRevisionState.DRAFT,
-                GuidingDocumentRevisionState.RETURNED,
-            }:
-                raise serializers.ValidationError(gettext("Only editable revisions can be deleted."))
-            file_name = revision.file.name if revision.file else ""
-            storage = revision.file.storage if file_name else None
-            revision.delete()
-            if file_name:
-                transaction.on_commit(lambda: storage.delete(file_name))
+        try:
+            discard_revision(instance, self.request.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):

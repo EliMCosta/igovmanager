@@ -848,6 +848,20 @@ def test_normative_api_deletes_draft_pdf_from_storage(
 
         assert deleted.status_code == 204
         assert not revision.file.storage.exists(file_name)
+    # The detail page discards a draft too, and the document then takes a new revision.
+    draft = _draft_revision(document, release, control, author)
+    detail = reverse("management:guiding-document-detail", args=[document.pk])
+    discard = reverse("management:guiding-document-revision-discard", args=[draft.pk])
+    assert discard in client.get(detail).content.decode()
+    assert client.post(discard).status_code == 302
+    assert not document.revisions.exists()
+    submitted = _draft_revision(document, release, control, author)
+    submit_revision(submitted, author, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+    assert (
+        client.post(reverse("management:guiding-document-revision-discard", args=[submitted.pk])).status_code
+        == 302
+    )
+    assert document.revisions.get() == submitted
 
 
 @pytest.mark.django_db

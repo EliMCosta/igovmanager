@@ -179,7 +179,7 @@
   },
   "guiding-documents": {
     "governance/jobs.py#guiding_document_alerts": "fc552a9c2d6b18eff34a9d7f3df5e617d4b9727b46b001201e33e7e22d39279f",
-    "governance/services/guiding_documents.py": "e51e7360c883fa0ca18b53dbfcbb0c19c2c9fe1a8f87ced406adfcd2a7db8e14",
+    "governance/services/guiding_documents.py": "343b9b1b13e9c6d6353b89d711025f557e0f1b52a559fb4e4fe54118e066b0ea",
     "governance/services/guiding_documents.py#approve_revision": "9ff5626684ff84d1d83e370dd53fd7efe3ee3e019cbeb07216f40a000fccc69d",
     "governance/services/guiding_documents.py#revoke_revision": "6184405cfcb94aa725954df155ab4614a356c81669baf599d78520f86ca60905",
     "governance/services/guiding_documents.py#schedule_guiding_document_alerts": "e72041aaeb36a158a99400768fec9872d8865fa2e0d4c97e78ca87d4550a6709",
