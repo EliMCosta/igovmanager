@@ -67738,3 +67738,9 @@ msgstr "El proyecto aún no tiene línea base del cronograma: un gerente del pro
 msgctxt "process reference"
 msgid "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope. When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists."
 msgstr "Active un proyecto planificado cuando sus productos y servicios tengan responsables activos. Se aplica el requisito de autorización de la planificación: una acción del plan vinculada debe estar autorizada, por su revisión aprobada dentro de la ventana de ejecución o por una autorización urgente válida, y cubrir el alcance de ejecución del proyecto. Cuando un proyecto se activa por primera vez sin línea base del cronograma, registre su cronograma actual como línea base de activación, con justificación automática. Si quien lo activa no puede ver todas las tareas, no se registra ninguna: quien lo activa recibe un aviso, y la página del proyecto pide a sus gerentes que registren la línea base hasta que exista una."
+
+msgid "Implement the decision by {value0}; a governance manager records the evidence"
+msgstr "Implementar la decisión hasta {value0}; un gestor de gobernanza registra la evidencia"
+
+msgid "Implement the decision; a governance manager records the evidence"
+msgstr "Implementar la decisión; un gestor de gobernanza registra la evidencia"

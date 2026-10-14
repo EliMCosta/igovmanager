@@ -1936,7 +1936,8 @@ DECISION_STEPS = (
 
 
 def decision_next_action(decision: GovernanceDecision, *, can_act: bool) -> dict:
-    """Its owner implements the decision and records the evidence; a closed decision names nobody."""
+    """Its owner implements the decision and a governance manager records the evidence; a closed decision
+    names nobody."""
     from core.forms import person_label
     from core.localization import format_date
 
@@ -1945,11 +1946,11 @@ def decision_next_action(decision: GovernanceDecision, *, can_act: bool) -> dict
     if decision.status == DecisionStatus.CANCELLED:
         return {"action": gettext("Decision cancelled"), "responsible": "", "step": 0}
     return {
-        "action": gettext("Implement the decision by {value0} and record the evidence").format(
-            value0=format_date(decision.due_date)
-        )
+        "action": gettext(
+            "Implement the decision by {value0}; a governance manager records the evidence"
+        ).format(value0=format_date(decision.due_date))
         if decision.due_date
-        else gettext("Implement the decision and record the evidence"),
+        else gettext("Implement the decision; a governance manager records the evidence"),
         "responsible": person_label(decision.owner),
         "step": 1 if decision.status == DecisionStatus.OPEN else 2,
         "can_act": can_act,
