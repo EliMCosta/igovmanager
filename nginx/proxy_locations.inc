@@ -67,7 +67,7 @@ location ~ ^/(account/login|admin/login)/$ {
     proxy_read_timeout 30s;
 }
 
-location ~ ^/(api/|mcp$) {
+location ~ ^/(api/|mcp$|oauth/) {
     limit_req zone=api_limit burst=60 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;

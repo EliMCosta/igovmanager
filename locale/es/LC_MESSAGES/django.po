@@ -68321,3 +68321,25 @@ msgstr "Esa clave ya se creó y su secreto se muestra una sola vez. Revóquela s
 
 msgid "Its tokens were revoked, but the account stays active: {reason}"
 msgstr "Sus tokens se revocaron, pero la cuenta sigue activa: {reason}"
+
+msgid "This connection request is invalid. Start again from your assistant."
+msgstr "Esta solicitud de conexión no es válida. Empiece de nuevo desde su asistente."
+
+msgid "MCP access is turned off for the organization. Ask an administrator to enable it."
+msgstr "El acceso MCP está desactivado para la organización. Pida a un administrador que lo active."
+
+msgid "You already have the maximum number of active MCP keys. Revoke one you no longer use."
+msgstr "Ya tiene el número máximo de claves MCP activas. Revoque una que ya no use."
+
+msgid "Access for the assistant"
+msgstr "Acceso del asistente"
+
+msgid "Connect an AI assistant"
+msgstr "Conectar un asistente de IA"
+
+#, python-format
+msgid "\"%(name)s\" asks to use GovTIC with your permissions. The access is sent to %(host)s."
+msgstr "\"%(name)s\" pide usar GovTIC con sus permisos. El acceso se envía a %(host)s."
+
+msgid "This creates a key in My MCP keys. Revoke it there to disconnect the assistant."
+msgstr "Esto crea una clave en Mis claves MCP. Revóquela allí para desconectar el asistente."

@@ -1,0 +1,40 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Connect an AI assistant" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "My MCP keys" %}</span>
+    <h1>{% translate "Connect an AI assistant" %}</h1>
+    {% if client_name %}
+    <p class="page-header-description">{% blocktranslate with name=client_name host=redirect_host %}"{{ name }}" asks to use GovTIC with your permissions. The access is sent to {{ host }}.{% endblocktranslate %}</p>
+    {% endif %}
+  </div>
+</header>
+
+{% if error %}
+<div class="ui-alert ui-alert-warning" role="alert">{{ error }}</div>
+{% elif refusal %}
+<div class="ui-alert ui-alert-warning mb-4" role="alert">{{ refusal }}</div>
+<form method="post" class="flex gap-2">
+  {% csrf_token %}
+  <a class="ui-button" href="{% url 'management:my-mcp-keys' %}">{% translate "My MCP keys" %}</a>
+  {# Tells the waiting assistant the request was refused instead of leaving it to time out. #}
+  <button class="ui-button" type="submit" name="deny" value="1">{% translate "Cancel" %}</button>
+</form>
+{% else %}
+<section class="panel">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "management/_form_fields.html" %}
+    <p class="text-sm text-muted">{% translate "This creates a key in My MCP keys. Revoke it there to disconnect the assistant." %}</p>
+    <div class="flex gap-2">
+      <button class="ui-button ui-button-primary" type="submit">{% translate "Allow" %}</button>
+      <button class="ui-button" type="submit" name="deny" value="1" formnovalidate>{% translate "Cancel" %}</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

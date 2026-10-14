@@ -8,6 +8,7 @@ from core.forms import TotpAdminAuthenticationForm
 from core.mcp import mcp_endpoint
 from core.translation_catalog import JavaScriptCatalog
 from core.views import organization_logo
+from governance import mcp_oauth
 from integrations.release_transport import release_artifact, release_callback
 
 handler403 = "core.views.error_403"
@@ -37,4 +38,13 @@ urlpatterns = [
     path("account/", include("core.urls")),
     path("api/v1/", include("config.api_urls")),
     path("mcp", mcp_endpoint, name="mcp"),
+    path(
+        ".well-known/oauth-protected-resource",
+        mcp_oauth.protected_resource_metadata,
+        name="oauth-protected-resource",
+    ),
+    path(".well-known/oauth-protected-resource/mcp", mcp_oauth.protected_resource_metadata),
+    path(".well-known/oauth-authorization-server", mcp_oauth.authorization_server_metadata),
+    path("oauth/register", mcp_oauth.register, name="oauth-register"),
+    path("oauth/token", mcp_oauth.token, name="oauth-token"),
 ]

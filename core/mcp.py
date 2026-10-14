@@ -21,7 +21,7 @@ from django.utils.translation import get_language, gettext
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .middleware import INTERNAL_TOKEN_KEY
+from .middleware import INTERNAL_TOKEN_KEY, mcp_challenge
 from .models import API_PREFIX, MCP_DENIED_API_PREFIXES, AccessTokenKind
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
@@ -238,7 +238,7 @@ def mcp_endpoint(request):
     token = getattr(request, "access_token", None)
     if token is None or token.kind != AccessTokenKind.MCP:
         response = JsonResponse({"detail": gettext("An MCP key is required.")}, status=401)
-        response["WWW-Authenticate"] = 'Bearer realm="govtic"'
+        response["WWW-Authenticate"] = mcp_challenge(request)
         return response
     origin = request.headers.get("Origin")
     if origin and not validate_host(urlsplit(origin).hostname or "", settings.ALLOWED_HOSTS):

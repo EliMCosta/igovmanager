@@ -4,18 +4,9 @@ import pytest
 from django.urls import reverse
 
 from core.models import AuditEvent, GovernanceSettings, Role
-from tests.support.access_tokens import bearer, mcp_key
+from tests.support.access_tokens import bearer, mcp_key, rpc
 
 pytestmark = pytest.mark.django_db
-
-
-def rpc(client, raw, method, params=None, *, message_id=1, **headers):
-    message = {"jsonrpc": "2.0", "method": method, "params": params or {}}
-    if message_id is not None:
-        message["id"] = message_id
-    return client.post(
-        reverse("mcp"), json.dumps(message), content_type="application/json", **bearer(raw), **headers
-    )
 
 
 def call(client, raw, name, **arguments):

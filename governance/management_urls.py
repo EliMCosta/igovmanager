@@ -7,6 +7,7 @@ from governance import (
     architecture_views,
     bpm_views,
     grc_views,
+    mcp_oauth,
     pdca_views,
     planning_assurance_views,
     planning_value_views,
@@ -988,6 +989,13 @@ urlpatterns = [
     nav_path("help/", overview.help_center, name="help", item="help"),
     nav_path("my-access/", overview.my_access, name="my-access", item="my-access"),
     nav_path("my-access/mcp-keys/", access_tokens.my_mcp_keys, name="my-mcp-keys", item="my-mcp-keys"),
+    nav_path(
+        "my-access/mcp-keys/authorize/",
+        mcp_oauth.authorize,
+        name="mcp-oauth-authorize",
+        item="my-mcp-keys",
+        label=gettext_lazy("Connect an AI assistant"),
+    ),
     nav_path(
         "my-access/mcp-keys/<int:pk>/revoke/",
         access_tokens.my_mcp_key_revoke,

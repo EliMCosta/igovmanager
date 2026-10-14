@@ -1,3 +1,7 @@
+import json
+
+from django.urls import reverse
+
 from core.models import AccessToken, AccessTokenKind, GovernanceSettings, Role, RoleAssignment, ServiceAccount
 
 
@@ -24,3 +28,12 @@ def mcp_key(user, *, allow_write=False):
 
 def bearer(raw):
     return {"HTTP_AUTHORIZATION": f"Bearer {raw}"}
+
+
+def rpc(client, raw, method, params=None, *, message_id=1, **headers):
+    message = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+    if message_id is not None:
+        message["id"] = message_id
+    return client.post(
+        reverse("mcp"), json.dumps(message), content_type="application/json", **bearer(raw), **headers
+    )

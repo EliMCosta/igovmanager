@@ -20,7 +20,11 @@ claude mcp add --transport http govtic https://govtic.example/mcp \
   "headers": {"Authorization": "Bearer gtc_mcp_<key id>_<secret>"}}}}
 ```
 
-Clients that only accept OAuth connectors (for example web-based connector directories) are not supported; use a client that can send a header.
+### Connecting with OAuth
+
+Clients that sign in with OAuth (for example the Codex app, or connector directories) need only the server address, `https://govtic.example/mcp`, with authentication set to OAuth. The client discovers the rest and registers itself; leave the advanced OAuth settings at their defaults. GovTIC then opens in the browser: the person signs in, chooses the key name, expiry and **Allow changes**, and selects **Allow**. This creates an ordinary key in **My MCP keys**, with the same limits; revoke it there to disconnect the client. When the key expires, the client asks the person to sign in again.
+
+The server is a minimal OAuth 2.1 authorization server: protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource`, authorization server metadata (RFC 8414) at `/.well-known/oauth-authorization-server`, dynamic client registration (RFC 7591) at `/oauth/register`, the consent page at `/manage/my-access/mcp-keys/authorize/` and the token endpoint at `/oauth/token`. Only public clients with PKCE S256 and the authorization code grant are supported; there are no refresh tokens, and the access token is the MCP key. Redirect URIs must be https, http on `localhost` or `127.0.0.1`, or a reverse-domain app scheme, with a plain host and port (no user info). A request that is invalid before consent shows an error page rather than redirecting to the client. Client registrations and authorization codes are signed rather than stored; a code is valid for two minutes and once, and a replayed code revokes the key it issued.
 
 ## Tools
 

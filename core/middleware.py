@@ -45,6 +45,14 @@ class ModuleAvailabilityMiddleware:
 INTERNAL_TOKEN_KEY = "govtic.access_token"
 
 
+def mcp_challenge(request, extra: str = "") -> str:
+    """Points OAuth clients of /mcp to its protected resource metadata (RFC 9728)."""
+    from django.urls import reverse
+
+    metadata = request.build_absolute_uri(reverse("oauth-protected-resource"))
+    return ", ".join(filter(None, ['Bearer realm="govtic"', f'resource_metadata="{metadata}"', extra]))
+
+
 class AccessTokenMiddleware:
     """Authenticate bearer tokens on the API and the MCP endpoint.
 
@@ -109,6 +117,7 @@ class AccessTokenMiddleware:
 
     @staticmethod
     def _reject(request, reason, status, token=None) -> JsonResponse:
+        from .models import MCP_PATH
         from .security_events import security_event
 
         security_event(
@@ -123,7 +132,9 @@ class AccessTokenMiddleware:
             403: gettext("This access token does not allow this request."),
         }
         response = JsonResponse({"detail": messages_by_status[status]}, status=status)
-        if status == 401:
+        if status == 401 and request.path == MCP_PATH:
+            response["WWW-Authenticate"] = mcp_challenge(request, 'error="invalid_token"')
+        elif status == 401:
             response["WWW-Authenticate"] = 'Bearer realm="govtic", error="invalid_token"'
         return response
 
@@ -297,19 +308,22 @@ class TotpEnforcementMiddleware:
         return ""
 
 
+# form-action stays last: the MCP OAuth consent page appends the client's redirect origin to it.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+    "base-uri 'self'; form-action 'self'"
+)
+
+
 class SecurityHeadersMiddleware:
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
         response = self.get_response(request)
-        response.setdefault(
-            "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; "
-            "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
-            "base-uri 'self'; form-action 'self'",
-        )
+        response.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         return response
