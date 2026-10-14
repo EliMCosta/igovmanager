@@ -1,43 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_control-assessment" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_control-assessment" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_control-assessment">
     <bpmn:participant id="Pool" name="Execute and review control assessments" processRef="Process_control-assessment" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment" isExecutable="false">
     <bpmn:documentation>Use campaigns to collect first-line evidence and obtain second-line assessment approval.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Program manager">
-        <bpmn:flowNodeRef>Event_campaign_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_campaign</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Worker">
-        <bpmn:flowNodeRef>Event_campaign_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="First-line executor">
+      <bpmn:lane id="Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_pending</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_withdraw</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Second-line reviewer">
+      <bpmn:lane id="Lane_1" name="Second-line reviewer">
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="GovTIC">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Program manager">
+        <bpmn:flowNodeRef>Event_campaign_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_campaign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_campaign_end</bpmn:flowNodeRef>
+      </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Campaign starts or recurring assessment is due">
-      <bpmn:documentation>Campaign starts or recurring assessment is due</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Control assessment created">
+      <bpmn:documentation>Control assessment created</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Execute assessment and tests" calledElement="Process_control-assessment-prepare">
-      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Execute assessment and tests" calledElement="Process_control-assessment-prepare">
+      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Validate and submit assessment" calledElement="Process_control-assessment-submit">
@@ -79,6 +83,9 @@
     <bpmn:startEvent id="Event_campaign_start" name="Maintenance due">
       <bpmn:documentation>Maintenance due</bpmn:documentation>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_campaign_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Maintenance due</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_campaign" name="Manage assessment campaigns" calledElement="Process_control-assessment-campaign">
       <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
@@ -89,172 +96,844 @@
       <bpmn:documentation>Maintenance recorded</bpmn:documentation>
       <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_submit" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Gateway_pending" />
-    <bpmn:sequenceFlow id="Flow_4" name="Withdrawn by the executor" sourceRef="Gateway_pending" targetRef="Activity_withdraw" />
-    <bpmn:sequenceFlow id="Flow_5" name="Left for review" sourceRef="Gateway_pending" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_withdraw" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_4" name="Withdrawn by the executor" sourceRef="Gateway_pending" targetRef="Activity_withdraw">
+      <bpmn:conditionExpression>Withdrawn before review? — Withdrawn by the executor</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" name="Left for review" sourceRef="Gateway_pending" targetRef="Activity_review">
+      <bpmn:conditionExpression>Withdrawn before review? — Left for review</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_withdraw" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_8" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_9" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
+    <bpmn:sequenceFlow id="Flow_8" name="Return with reason" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Approve or return? — Return with reason</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze">
+      <bpmn:conditionExpression>Approve or return? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_freeze" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Event_campaign_start" targetRef="Activity_campaign" />
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_campaign" targetRef="Event_campaign_end" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>The assessment lifecycle begins with an existing record. Manual campaigns and the daily scheduler create the same kind of assessment; the timer is documented in Manage assessment campaigns.</bpmn:text>
+    </bpmn:textAnnotation>
+  </bpmn:process>
+  <bpmn:collaboration id="control-assessment-prepare__Collaboration_control-assessment-prepare">
+    <bpmn:participant id="control-assessment-prepare__Pool" name="Execute assessment and tests" processRef="Process_control-assessment-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-assessment-prepare" isExecutable="false">
+    <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+    <bpmn:laneSet id="control-assessment-prepare__LaneSet">
+      <bpmn:lane id="control-assessment-prepare__Lane_0" name="First-line executor">
+        <bpmn:flowNodeRef>control-assessment-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-prepare__Activity_control_assessment_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-prepare__Activity_control_assessment_prepare_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-assessment-prepare__Event_start" name="Assigned control and approved test procedures">
+      <bpmn:documentation>Ready to execute assessment and tests: Assigned control and approved test procedures.</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-assessment-prepare__Activity_control_assessment_prepare_1" name="Execute control tests">
+      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="control-assessment-prepare__Activity_control_assessment_prepare_2" name="Record assessment evidence">
+      <bpmn:documentation>Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-prepare__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-prepare__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-assessment-prepare__Event_end" name="Assessment results and evidence">
+      <bpmn:documentation>Assessment results and evidence</bpmn:documentation>
+      <bpmn:incoming>control-assessment-prepare__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-assessment-prepare__Flow_1" sourceRef="control-assessment-prepare__Event_start" targetRef="control-assessment-prepare__Activity_control_assessment_prepare_1" />
+    <bpmn:sequenceFlow id="control-assessment-prepare__Flow_2" sourceRef="control-assessment-prepare__Activity_control_assessment_prepare_1" targetRef="control-assessment-prepare__Activity_control_assessment_prepare_2" />
+    <bpmn:sequenceFlow id="control-assessment-prepare__Flow_3" sourceRef="control-assessment-prepare__Activity_control_assessment_prepare_2" targetRef="control-assessment-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-assessment-submit__Collaboration_control-assessment-submit">
+    <bpmn:participant id="control-assessment-submit__Pool" name="Validate and submit assessment" processRef="Process_control-assessment-submit" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-assessment-submit" isExecutable="false">
+    <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
+    <bpmn:laneSet id="control-assessment-submit__LaneSet">
+      <bpmn:lane id="control-assessment-submit__Lane_0" name="First-line executor">
+        <bpmn:flowNodeRef>control-assessment-submit__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-submit__Activity_control_assessment_submit_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-submit__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-assessment-submit__Event_start" name="Assessment results and passing applicable tests">
+      <bpmn:documentation>Ready to validate and submit assessment: Assessment results and passing applicable tests.</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-submit__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-assessment-submit__Activity_control_assessment_submit_1" name="Validate and submit assessment">
+      <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-submit__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-submit__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-assessment-submit__Event_end" name="Submitted assessment">
+      <bpmn:documentation>Submitted assessment</bpmn:documentation>
+      <bpmn:incoming>control-assessment-submit__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-assessment-submit__Flow_1" sourceRef="control-assessment-submit__Event_start" targetRef="control-assessment-submit__Activity_control_assessment_submit_1" />
+    <bpmn:sequenceFlow id="control-assessment-submit__Flow_2" sourceRef="control-assessment-submit__Activity_control_assessment_submit_1" targetRef="control-assessment-submit__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-assessment-review__Collaboration_control-assessment-review">
+    <bpmn:participant id="control-assessment-review__Pool" name="Review assessment independently" processRef="Process_control-assessment-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-assessment-review" isExecutable="false">
+    <bpmn:documentation>A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.</bpmn:documentation>
+    <bpmn:laneSet id="control-assessment-review__LaneSet">
+      <bpmn:lane id="control-assessment-review__Lane_0" name="Second-line reviewer">
+        <bpmn:flowNodeRef>control-assessment-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-review__Activity_control_assessment_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-assessment-review__Event_start" name="Submitted evidence and test results">
+      <bpmn:documentation>Ready to review assessment independently: Submitted evidence and test results.</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-assessment-review__Activity_control_assessment_review_1" name="Review assessment independently">
+      <bpmn:documentation>A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-assessment-review__Event_end" name="Approved or returned assessment">
+      <bpmn:documentation>Approved or returned assessment</bpmn:documentation>
+      <bpmn:incoming>control-assessment-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-assessment-review__Flow_1" sourceRef="control-assessment-review__Event_start" targetRef="control-assessment-review__Activity_control_assessment_review_1" />
+    <bpmn:sequenceFlow id="control-assessment-review__Flow_2" sourceRef="control-assessment-review__Activity_control_assessment_review_1" targetRef="control-assessment-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-assessment-freeze__Collaboration_control-assessment-freeze">
+    <bpmn:participant id="control-assessment-freeze__Pool" name="Preserve assessment and update campaign" processRef="Process_control-assessment-freeze" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-assessment-freeze" isExecutable="false">
+    <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
+    <bpmn:laneSet id="control-assessment-freeze__LaneSet">
+      <bpmn:lane id="control-assessment-freeze__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>control-assessment-freeze__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-freeze__Activity_control_assessment_freeze_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-freeze__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-assessment-freeze__Event_start" name="Approved assessment">
+      <bpmn:documentation>Ready to preserve assessment and update campaign: Approved assessment.</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-freeze__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="control-assessment-freeze__Activity_control_assessment_freeze_1" name="Preserve assessment and update campaign">
+      <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-freeze__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-freeze__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="control-assessment-freeze__Event_end" name="Immutable assessment, finding follow-up, next due date and…">
+      <bpmn:documentation>Immutable assessment, finding follow-up, next due date and campaign state</bpmn:documentation>
+      <bpmn:incoming>control-assessment-freeze__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-assessment-freeze__Flow_1" sourceRef="control-assessment-freeze__Event_start" targetRef="control-assessment-freeze__Activity_control_assessment_freeze_1" />
+    <bpmn:sequenceFlow id="control-assessment-freeze__Flow_2" sourceRef="control-assessment-freeze__Activity_control_assessment_freeze_1" targetRef="control-assessment-freeze__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-assessment-campaign__Collaboration_control-assessment-campaign">
+    <bpmn:participant id="control-assessment-campaign__Pool" name="Manage assessment campaigns" processRef="Process_control-assessment-campaign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-assessment-campaign" isExecutable="false">
+    <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
+    <bpmn:laneSet id="control-assessment-campaign__LaneSet">
+      <bpmn:lane id="control-assessment-campaign__Lane_0" name="Program manager">
+        <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_recurrence</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_remove</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_end_start_campaign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_end_remove</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_end_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_end_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_request_recurrence</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_request_start_campaign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_request_remove</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_request_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_request_cancel</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="control-assessment-campaign__Lane_1" name="Authorized program manager">
+        <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_reassign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_end_reassign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_request_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="control-assessment-campaign__Lane_2" name="Worker">
+        <bpmn:flowNodeRef>control-assessment-campaign__Activity_control_assessment_campaign_schedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_daily</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-campaign__Event_end_schedule</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="control-assessment-campaign__Activity_control_assessment_campaign_start" name="Start a control campaign">
+      <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_10</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-campaign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="control-assessment-campaign__Activity_control_assessment_campaign_reassign" name="Reassign assessment executor or reviewer">
+      <bpmn:documentation>Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_11</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-campaign__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="control-assessment-campaign__Activity_control_assessment_campaign_cancel" name="Cancel a campaign">
+      <bpmn:documentation>Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_14</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-campaign__Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="control-assessment-campaign__Activity_control_assessment_campaign_schedule" name="Schedule due compliance work">
+      <bpmn:documentation>Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_8</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-campaign__Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="control-assessment-campaign__Activity_control_assessment_campaign_recurrence" name="Schedule recurring assessments">
+      <bpmn:documentation>Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_9</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-campaign__Flow_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="control-assessment-campaign__Activity_control_assessment_campaign_remove" name="Remove an assessment from a campaign">
+      <bpmn:documentation>Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_12</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-campaign__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="control-assessment-campaign__Activity_control_assessment_campaign_close" name="Close a campaign with open assessments">
+      <bpmn:documentation>Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_13</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-campaign__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-assessment-campaign__Event_end" name="Next due dates for recurring controls">
+      <bpmn:documentation>Next due dates for recurring controls</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="control-assessment-campaign__Event_daily" name="Daily compliance scheduling">
+      <bpmn:documentation>Daily compliance scheduling</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-campaign__Flow_8</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="control-assessment-campaign__Timer_daily">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="control-assessment-campaign__Event_end_start_campaign" name="Campaign and assessment responsibilities">
+      <bpmn:documentation>Campaign and assessment responsibilities</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="control-assessment-campaign__Event_end_reassign" name="Updated assessment responsibility">
+      <bpmn:documentation>Updated assessment responsibility</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="control-assessment-campaign__Event_end_remove" name="Removed assessment">
+      <bpmn:documentation>Removed assessment</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="control-assessment-campaign__Event_end_close" name="Completed campaign">
+      <bpmn:documentation>Completed campaign</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="control-assessment-campaign__Event_end_cancel" name="Cancelled campaign">
+      <bpmn:documentation>Cancelled campaign</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="control-assessment-campaign__Event_end_schedule" name="Scheduled compliance work">
+      <bpmn:documentation>Scheduled compliance work</bpmn:documentation>
+      <bpmn:incoming>control-assessment-campaign__Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="control-assessment-campaign__Event_request_recurrence" name="Active baseline with recurring controls">
+      <bpmn:documentation>Active baseline with recurring controls</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-campaign__Flow_9</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="control-assessment-campaign__Event_request_start_campaign" name="Active baseline and campaign scope available">
+      <bpmn:documentation>Active baseline and campaign scope available.</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-campaign__Flow_10</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="control-assessment-campaign__Condition_request_start_campaign">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Active baseline and campaign scope available</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="control-assessment-campaign__Event_request_reassign" name="Open assessment and eligible executor or reviewer available">
+      <bpmn:documentation>Open assessment and eligible executor or reviewer available.</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-campaign__Flow_11</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="control-assessment-campaign__Condition_request_reassign">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Open assessment and eligible executor or reviewer available</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="control-assessment-campaign__Event_request_remove" name="Open assessment that will not be carried out">
+      <bpmn:documentation>Open assessment that will not be carried out</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-campaign__Flow_12</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="control-assessment-campaign__Condition_request_remove">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Open assessment that will not be carried out</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="control-assessment-campaign__Event_request_close" name="Campaign whose remaining assessments will not be finished">
+      <bpmn:documentation>Campaign whose remaining assessments will not be finished</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-campaign__Flow_13</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="control-assessment-campaign__Condition_request_close">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Campaign whose remaining assessments will not be finished</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="control-assessment-campaign__Event_request_cancel" name="Open campaign and cancellation reason available">
+      <bpmn:documentation>Open campaign and cancellation reason available.</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-campaign__Flow_14</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="control-assessment-campaign__Condition_request_cancel">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Open campaign and cancellation reason available</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_1" sourceRef="control-assessment-campaign__Activity_control_assessment_campaign_recurrence" targetRef="control-assessment-campaign__Event_end" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_2" sourceRef="control-assessment-campaign__Activity_control_assessment_campaign_start" targetRef="control-assessment-campaign__Event_end_start_campaign" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_3" sourceRef="control-assessment-campaign__Activity_control_assessment_campaign_reassign" targetRef="control-assessment-campaign__Event_end_reassign" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_4" sourceRef="control-assessment-campaign__Activity_control_assessment_campaign_remove" targetRef="control-assessment-campaign__Event_end_remove" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_5" sourceRef="control-assessment-campaign__Activity_control_assessment_campaign_close" targetRef="control-assessment-campaign__Event_end_close" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_6" sourceRef="control-assessment-campaign__Activity_control_assessment_campaign_cancel" targetRef="control-assessment-campaign__Event_end_cancel" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_7" sourceRef="control-assessment-campaign__Activity_control_assessment_campaign_schedule" targetRef="control-assessment-campaign__Event_end_schedule" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_8" sourceRef="control-assessment-campaign__Event_daily" targetRef="control-assessment-campaign__Activity_control_assessment_campaign_schedule" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_9" sourceRef="control-assessment-campaign__Event_request_recurrence" targetRef="control-assessment-campaign__Activity_control_assessment_campaign_recurrence" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_10" sourceRef="control-assessment-campaign__Event_request_start_campaign" targetRef="control-assessment-campaign__Activity_control_assessment_campaign_start" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_11" sourceRef="control-assessment-campaign__Event_request_reassign" targetRef="control-assessment-campaign__Activity_control_assessment_campaign_reassign" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_12" sourceRef="control-assessment-campaign__Event_request_remove" targetRef="control-assessment-campaign__Activity_control_assessment_campaign_remove" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_13" sourceRef="control-assessment-campaign__Event_request_close" targetRef="control-assessment-campaign__Activity_control_assessment_campaign_close" />
+    <bpmn:sequenceFlow id="control-assessment-campaign__Flow_14" sourceRef="control-assessment-campaign__Event_request_cancel" targetRef="control-assessment-campaign__Activity_control_assessment_campaign_cancel" />
+    <bpmn:textAnnotation id="control-assessment-campaign__Note_1">
+      <bpmn:text>The manual entry performs one authorized campaign-management command. The daily timer documents the existing compliance scheduler entry; it is independent of manual campaign commands.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="control-assessment-campaign__Note_2">
+      <bpmn:text>Each manual entry is one independent command on an existing source record. The source service validates its prerequisites; the entries do not run in parallel as one process instance.</bpmn:text>
+    </bpmn:textAnnotation>
+  </bpmn:process>
+  <bpmn:collaboration id="control-assessment-withdraw__Collaboration_control-assessment-withdraw">
+    <bpmn:participant id="control-assessment-withdraw__Pool" name="Withdraw a submitted assessment" processRef="Process_control-assessment-withdraw" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-assessment-withdraw" isExecutable="false">
+    <bpmn:documentation>Before the review, the assigned executor pulls the submitted assessment back with a reason to adjust it; the designated reviewer is notified and the review leaves the queue.</bpmn:documentation>
+    <bpmn:laneSet id="control-assessment-withdraw__LaneSet">
+      <bpmn:lane id="control-assessment-withdraw__Lane_0" name="First-line executor">
+        <bpmn:flowNodeRef>control-assessment-withdraw__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-withdraw__Activity_control_assessment_withdraw_withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-assessment-withdraw__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-assessment-withdraw__Event_start" name="Submitted assessment and reason">
+      <bpmn:documentation>Submitted assessment needs adjustment</bpmn:documentation>
+      <bpmn:outgoing>control-assessment-withdraw__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-assessment-withdraw__Activity_control_assessment_withdraw_withdraw" name="Withdraw a submitted assessment">
+      <bpmn:documentation>Before the review, the assigned executor pulls the submitted assessment back with a reason to adjust it; the designated reviewer is notified and the review leaves the queue.</bpmn:documentation>
+      <bpmn:incoming>control-assessment-withdraw__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-assessment-withdraw__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-assessment-withdraw__Event_end" name="Assessment back with the executor">
+      <bpmn:documentation>Assessment back with the executor</bpmn:documentation>
+      <bpmn:incoming>control-assessment-withdraw__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-assessment-withdraw__Flow_1" sourceRef="control-assessment-withdraw__Event_start" targetRef="control-assessment-withdraw__Activity_control_assessment_withdraw_withdraw" />
+    <bpmn:sequenceFlow id="control-assessment-withdraw__Flow_2" sourceRef="control-assessment-withdraw__Activity_control_assessment_withdraw_withdraw" targetRef="control-assessment-withdraw__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_control-assessment">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2760" height="1400" />
+        <dc:Bounds x="40" y="40" width="2580" height="880" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2730" height="280" />
+        <dc:Bounds x="70" y="40" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2730" height="280" />
+        <dc:Bounds x="70" y="260" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2730" height="280" />
+        <dc:Bounds x="70" y="480" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2730" height="280" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1160" width="2730" height="280" />
+        <dc:Bounds x="70" y="700" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="757" y="772" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="820" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="906" y="746" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
-        <dc:Bounds x="1116" y="746" width="158" height="88" />
+        <dc:Bounds x="940" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_pending_di" bpmnElement="Gateway_pending">
-        <dc:Bounds x="1380" y="765" width="50" height="50" />
+        <dc:Bounds x="1300" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="827" width="110" height="42" />
+          <dc:Bounds x="1162" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_withdraw_di" bpmnElement="Activity_withdraw" isExpanded="false">
-        <dc:Bounds x="1536" y="746" width="158" height="88" />
+        <dc:Bounds x="1480" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1746" y="1026" width="158" height="88" />
+        <dc:Bounds x="1480" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="2010" y="1045" width="50" height="50" />
+        <dc:Bounds x="1840" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="1107" width="110" height="42" />
+          <dc:Bounds x="1702" y="288" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze" isExpanded="false">
-        <dc:Bounds x="2166" y="1306" width="158" height="88" />
+        <dc:Bounds x="2020" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2437" y="1332" width="36" height="36" />
+        <dc:Bounds x="2380" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="1380" width="110" height="42" />
+          <dc:Bounds x="2325" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_campaign_start_di" bpmnElement="Event_campaign_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_campaign_di" bpmnElement="Activity_campaign" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_campaign_end_di" bpmnElement="Event_campaign_end">
-        <dc:Bounds x="547" y="492" width="36" height="36" />
+        <dc:Bounds x="700" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="540" width="110" height="42" />
+          <dc:Bounds x="645" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="793" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1064" y="790" />
-        <di:waypoint x="1116" y="790" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="940" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1274" y="790" />
-        <di:waypoint x="1380" y="790" />
+        <di:waypoint x="1100" y="140" />
+        <di:waypoint x="1300" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1430" y="790" />
-        <di:waypoint x="1536" y="790" />
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1480" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1425" y="716" width="170" height="26" />
+          <dc:Bounds x="1367.5" y="99" width="85" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1430" y="790" />
-        <di:waypoint x="1446" y="790" />
-        <di:waypoint x="1446" y="640" />
-        <di:waypoint x="1730" y="640" />
-        <di:waypoint x="1730" y="1070" />
-        <di:waypoint x="1746" y="1070" />
+        <di:waypoint x="1320" y="160" />
+        <di:waypoint x="1320" y="360" />
+        <di:waypoint x="1480" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1562.5" y="610" width="105" height="26" />
+          <dc:Bounds x="1233" y="294.5" width="77" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1694" y="790" />
-        <di:waypoint x="1710" y="790" />
-        <di:waypoint x="1710" y="676" />
-        <di:waypoint x="890" y="676" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="1640" y="140" />
+        <di:waypoint x="1660" y="140" />
+        <di:waypoint x="1660" y="60" />
+        <di:waypoint x="420" y="60" />
+        <di:waypoint x="420" y="120" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1904" y="1070" />
-        <di:waypoint x="2010" y="1070" />
+        <di:waypoint x="1640" y="360" />
+        <di:waypoint x="1840" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2060" y="1070" />
-        <di:waypoint x="2076" y="1070" />
-        <di:waypoint x="2076" y="690" />
-        <di:waypoint x="890" y="690" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="1860" y="340" />
+        <di:waypoint x="1860" y="200" />
+        <di:waypoint x="420" y="200" />
+        <di:waypoint x="420" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1447" y="660" width="126" height="26" />
+          <dc:Bounds x="1106" y="159" width="68" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2060" y="1070" />
-        <di:waypoint x="2076" y="1070" />
-        <di:waypoint x="2076" y="920" />
-        <di:waypoint x="2150" y="920" />
-        <di:waypoint x="2150" y="1350" />
-        <di:waypoint x="2166" y="1350" />
+        <di:waypoint x="1860" y="380" />
+        <di:waypoint x="1860" y="580" />
+        <di:waypoint x="2020" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2110" y="890" width="60" height="26" />
+          <dc:Bounds x="1809" y="421" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2324" y="1350" />
-        <di:waypoint x="2437" y="1350" />
+        <di:waypoint x="2180" y="580" />
+        <di:waypoint x="2380" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="800" />
+        <di:waypoint x="340" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="531" y="80" />
-        <di:waypoint x="531" y="510" />
-        <di:waypoint x="547" y="510" />
+        <di:waypoint x="500" y="800" />
+        <di:waypoint x="700" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="980" width="720" height="80" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-assessment-prepare__Diagram">
+    <bpmndi:BPMNPlane id="control-assessment-prepare__Plane" bpmnElement="control-assessment-prepare__Collaboration_control-assessment-prepare">
+      <bpmndi:BPMNShape id="control-assessment-prepare__Pool_di" bpmnElement="control-assessment-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-prepare__Lane_0_di" bpmnElement="control-assessment-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-prepare__Event_start_di" bpmnElement="control-assessment-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-prepare__Activity_control_assessment_prepare_1_di" bpmnElement="control-assessment-prepare__Activity_control_assessment_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-prepare__Activity_control_assessment_prepare_2_di" bpmnElement="control-assessment-prepare__Activity_control_assessment_prepare_2">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-prepare__Event_end_di" bpmnElement="control-assessment-prepare__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-assessment-prepare__Flow_1_di" bpmnElement="control-assessment-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-prepare__Flow_2_di" bpmnElement="control-assessment-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-prepare__Flow_3_di" bpmnElement="control-assessment-prepare__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-assessment-submit__Diagram">
+    <bpmndi:BPMNPlane id="control-assessment-submit__Plane" bpmnElement="control-assessment-submit__Collaboration_control-assessment-submit">
+      <bpmndi:BPMNShape id="control-assessment-submit__Pool_di" bpmnElement="control-assessment-submit__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-submit__Lane_0_di" bpmnElement="control-assessment-submit__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-submit__Event_start_di" bpmnElement="control-assessment-submit__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-submit__Activity_control_assessment_submit_1_di" bpmnElement="control-assessment-submit__Activity_control_assessment_submit_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-submit__Event_end_di" bpmnElement="control-assessment-submit__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-assessment-submit__Flow_1_di" bpmnElement="control-assessment-submit__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-submit__Flow_2_di" bpmnElement="control-assessment-submit__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-assessment-review__Diagram">
+    <bpmndi:BPMNPlane id="control-assessment-review__Plane" bpmnElement="control-assessment-review__Collaboration_control-assessment-review">
+      <bpmndi:BPMNShape id="control-assessment-review__Pool_di" bpmnElement="control-assessment-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-review__Lane_0_di" bpmnElement="control-assessment-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-review__Event_start_di" bpmnElement="control-assessment-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-review__Activity_control_assessment_review_1_di" bpmnElement="control-assessment-review__Activity_control_assessment_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-review__Event_end_di" bpmnElement="control-assessment-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-assessment-review__Flow_1_di" bpmnElement="control-assessment-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-review__Flow_2_di" bpmnElement="control-assessment-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-assessment-freeze__Diagram">
+    <bpmndi:BPMNPlane id="control-assessment-freeze__Plane" bpmnElement="control-assessment-freeze__Collaboration_control-assessment-freeze">
+      <bpmndi:BPMNShape id="control-assessment-freeze__Pool_di" bpmnElement="control-assessment-freeze__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-freeze__Lane_0_di" bpmnElement="control-assessment-freeze__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-freeze__Event_start_di" bpmnElement="control-assessment-freeze__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-freeze__Activity_control_assessment_freeze_1_di" bpmnElement="control-assessment-freeze__Activity_control_assessment_freeze_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-freeze__Event_end_di" bpmnElement="control-assessment-freeze__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-assessment-freeze__Flow_1_di" bpmnElement="control-assessment-freeze__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-freeze__Flow_2_di" bpmnElement="control-assessment-freeze__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-assessment-campaign__Diagram">
+    <bpmndi:BPMNPlane id="control-assessment-campaign__Plane" bpmnElement="control-assessment-campaign__Collaboration_control-assessment-campaign">
+      <bpmndi:BPMNShape id="control-assessment-campaign__Pool_di" bpmnElement="control-assessment-campaign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="1380" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Lane_0_di" bpmnElement="control-assessment-campaign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="940" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Lane_1_di" bpmnElement="control-assessment-campaign__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="980" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Lane_2_di" bpmnElement="control-assessment-campaign__Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="1200" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Activity_control_assessment_campaign_start_di" bpmnElement="control-assessment-campaign__Activity_control_assessment_campaign_start">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Activity_control_assessment_campaign_reassign_di" bpmnElement="control-assessment-campaign__Activity_control_assessment_campaign_reassign">
+        <dc:Bounds x="340" y="1040" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Activity_control_assessment_campaign_cancel_di" bpmnElement="control-assessment-campaign__Activity_control_assessment_campaign_cancel">
+        <dc:Bounds x="340" y="280" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Activity_control_assessment_campaign_schedule_di" bpmnElement="control-assessment-campaign__Activity_control_assessment_campaign_schedule">
+        <dc:Bounds x="340" y="1260" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Activity_control_assessment_campaign_recurrence_di" bpmnElement="control-assessment-campaign__Activity_control_assessment_campaign_recurrence">
+        <dc:Bounds x="340" y="460" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Activity_control_assessment_campaign_remove_di" bpmnElement="control-assessment-campaign__Activity_control_assessment_campaign_remove">
+        <dc:Bounds x="340" y="640" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Activity_control_assessment_campaign_close_di" bpmnElement="control-assessment-campaign__Activity_control_assessment_campaign_close">
+        <dc:Bounds x="340" y="820" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_end_di" bpmnElement="control-assessment-campaign__Event_end">
+        <dc:Bounds x="700" y="480" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="530" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_daily_di" bpmnElement="control-assessment-campaign__Event_daily">
+        <dc:Bounds x="160" y="1280" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="1330" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_end_start_campaign_di" bpmnElement="control-assessment-campaign__Event_end_start_campaign">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_end_reassign_di" bpmnElement="control-assessment-campaign__Event_end_reassign">
+        <dc:Bounds x="700" y="1060" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="1110" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_end_remove_di" bpmnElement="control-assessment-campaign__Event_end_remove">
+        <dc:Bounds x="700" y="660" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="710" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_end_close_di" bpmnElement="control-assessment-campaign__Event_end_close">
+        <dc:Bounds x="700" y="840" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="890" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_end_cancel_di" bpmnElement="control-assessment-campaign__Event_end_cancel">
+        <dc:Bounds x="700" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_end_schedule_di" bpmnElement="control-assessment-campaign__Event_end_schedule">
+        <dc:Bounds x="700" y="1280" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="1330" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_request_recurrence_di" bpmnElement="control-assessment-campaign__Event_request_recurrence">
+        <dc:Bounds x="160" y="480" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="530" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_request_start_campaign_di" bpmnElement="control-assessment-campaign__Event_request_start_campaign">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_request_reassign_di" bpmnElement="control-assessment-campaign__Event_request_reassign">
+        <dc:Bounds x="160" y="1060" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="1110" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_request_remove_di" bpmnElement="control-assessment-campaign__Event_request_remove">
+        <dc:Bounds x="160" y="660" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="710" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_request_close_di" bpmnElement="control-assessment-campaign__Event_request_close">
+        <dc:Bounds x="160" y="840" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="890" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Event_request_cancel_di" bpmnElement="control-assessment-campaign__Event_request_cancel">
+        <dc:Bounds x="160" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_1_di" bpmnElement="control-assessment-campaign__Flow_1">
+        <di:waypoint x="500" y="500" />
+        <di:waypoint x="700" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_2_di" bpmnElement="control-assessment-campaign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_3_di" bpmnElement="control-assessment-campaign__Flow_3">
+        <di:waypoint x="500" y="1080" />
+        <di:waypoint x="700" y="1080" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_4_di" bpmnElement="control-assessment-campaign__Flow_4">
+        <di:waypoint x="500" y="680" />
+        <di:waypoint x="700" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_5_di" bpmnElement="control-assessment-campaign__Flow_5">
+        <di:waypoint x="500" y="860" />
+        <di:waypoint x="700" y="860" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_6_di" bpmnElement="control-assessment-campaign__Flow_6">
+        <di:waypoint x="500" y="320" />
+        <di:waypoint x="700" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_7_di" bpmnElement="control-assessment-campaign__Flow_7">
+        <di:waypoint x="500" y="1300" />
+        <di:waypoint x="700" y="1300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_8_di" bpmnElement="control-assessment-campaign__Flow_8">
+        <di:waypoint x="200" y="1300" />
+        <di:waypoint x="340" y="1300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_9_di" bpmnElement="control-assessment-campaign__Flow_9">
+        <di:waypoint x="200" y="500" />
+        <di:waypoint x="340" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_10_di" bpmnElement="control-assessment-campaign__Flow_10">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_11_di" bpmnElement="control-assessment-campaign__Flow_11">
+        <di:waypoint x="200" y="1080" />
+        <di:waypoint x="340" y="1080" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_12_di" bpmnElement="control-assessment-campaign__Flow_12">
+        <di:waypoint x="200" y="680" />
+        <di:waypoint x="340" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_13_di" bpmnElement="control-assessment-campaign__Flow_13">
+        <di:waypoint x="200" y="860" />
+        <di:waypoint x="340" y="860" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-campaign__Flow_14_di" bpmnElement="control-assessment-campaign__Flow_14">
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="340" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Note_1_di" bpmnElement="control-assessment-campaign__Note_1">
+        <dc:Bounds x="100" y="1480" width="720" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-campaign__Note_2_di" bpmnElement="control-assessment-campaign__Note_2">
+        <dc:Bounds x="100" y="1580" width="720" height="80" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-assessment-withdraw__Diagram">
+    <bpmndi:BPMNPlane id="control-assessment-withdraw__Plane" bpmnElement="control-assessment-withdraw__Collaboration_control-assessment-withdraw">
+      <bpmndi:BPMNShape id="control-assessment-withdraw__Pool_di" bpmnElement="control-assessment-withdraw__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-withdraw__Lane_0_di" bpmnElement="control-assessment-withdraw__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-withdraw__Event_start_di" bpmnElement="control-assessment-withdraw__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-withdraw__Activity_control_assessment_withdraw_withdraw_di" bpmnElement="control-assessment-withdraw__Activity_control_assessment_withdraw_withdraw">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-assessment-withdraw__Event_end_di" bpmnElement="control-assessment-withdraw__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-assessment-withdraw__Flow_1_di" bpmnElement="control-assessment-withdraw__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-assessment-withdraw__Flow_2_di" bpmnElement="control-assessment-withdraw__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

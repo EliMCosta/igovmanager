@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_routine-lifecycle" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_routine-lifecycle" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_routine-lifecycle">
     <bpmn:participant id="Pool" name="Recurring work and routine lifecycle" processRef="Process_routine-lifecycle" />
   </bpmn:collaboration>
@@ -8,31 +8,42 @@
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Routine manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_define</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_define</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_activate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_pause</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_resume</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_choice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_operation</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_operation</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_paused_operation</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Worker">
         <bpmn:flowNodeRef>Activity_generate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_due</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Assigned executor">
         <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_occurrence_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_occurrence_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Work requested">
       <bpmn:documentation>Work requested</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_join_define">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_define" name="Define and preview the routine" calledElement="Process_routine-lifecycle-define">
       <bpmn:documentation>Define unit, time zone, owner, assignment and schedule. After activation preserve unit and time zone; schedule changes take effect on a future date. Inspect expected dates using the saved time zone, schedule versions and pauses before activation.</bpmn:documentation>
-      <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_activate" name="Activate scheduled work" calledElement="Process_routine-lifecycle-activate">
@@ -42,276 +53,873 @@
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_generate" name="Generate task occurrences" calledElement="Process_routine-lifecycle-generate">
       <bpmn:documentation>Generate each eligible nominal date once and freeze its schedule definition in the occurrence. Honor pauses and closure, process catch-up in bounded batches and record errors without replacing prior tasks.</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:incoming>Flow_15</bpmn:incoming>
-      <bpmn:incoming>Flow_17</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_execute" name="Perform recurring work" calledElement="Process_routine-lifecycle-execute">
       <bpmn:documentation>Open the generated task and record the real work and completion evidence through the task workflow.</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_pause" name="Pause generation" calledElement="Process_routine-lifecycle-pause">
       <bpmn:documentation>Pause active generation with a reason; keep already generated tasks. While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes.</bpmn:documentation>
-      <bpmn:incoming>Flow_10</bpmn:incoming>
-      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_resume" name="Resume generation" calledElement="Process_routine-lifecycle-resume">
       <bpmn:documentation>Close the pause through today. Emission resumes tomorrow without backfilling the paused dates.</bpmn:documentation>
-      <bpmn:incoming>Flow_13</bpmn:incoming>
-      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_join_close">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_close" name="Close the routine" calledElement="Process_routine-lifecycle-close">
       <bpmn:documentation>Close a draft, active or paused routine with a reason. Preserve occurrence history and generated work; closed definitions are read-only.</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:incoming>Flow_11</bpmn:incoming>
-      <bpmn:incoming>Flow_14</bpmn:incoming>
-      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_choice" name="Activate or close?">
       <bpmn:documentation>Activate or close?</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_join_operation">
+      <bpmn:documentation />
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:exclusiveGateway id="Gateway_operation" name="Next lifecycle operation?">
       <bpmn:documentation>Next lifecycle operation?</bpmn:documentation>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
-      <bpmn:outgoing>Flow_10</bpmn:outgoing>
-      <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:exclusiveGateway id="Gateway_paused_operation" name="Resume or close?">
       <bpmn:documentation>Resume or close?</bpmn:documentation>
-      <bpmn:incoming>Flow_12</bpmn:incoming>
-      <bpmn:outgoing>Flow_13</bpmn:outgoing>
-      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:endEvent id="Event_end" name="Work concluded">
       <bpmn:documentation>Work concluded</bpmn:documentation>
-      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_define" />
+    <bpmn:intermediateCatchEvent id="Event_due" name="Next eligible local date">
+      <bpmn:documentation>Wait for the next eligible nominal date in the routine timezone. The existing scheduler checks due occurrences in 15-minute slots; resumption starts tomorrow and does not backfill paused dates.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_due">
+        <bpmn:timeDate>$routine/nextEligibleDate</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:startEvent id="Event_occurrence_start" name="Occurrence task created">
+      <bpmn:documentation>Occurrence task created</bpmn:documentation>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_occurrence_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Occurrence task created</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="Event_occurrence_end" name="Occurrence work concluded">
+      <bpmn:documentation>Occurrence work concluded</bpmn:documentation>
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_define" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_define" targetRef="Gateway_choice" />
-    <bpmn:sequenceFlow id="Flow_3" name="Activate draft" sourceRef="Gateway_choice" targetRef="Activity_activate" />
-    <bpmn:sequenceFlow id="Flow_4" name="Close draft" sourceRef="Gateway_choice" targetRef="Activity_close" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_activate" targetRef="Activity_generate" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_generate" targetRef="Activity_execute" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_execute" targetRef="Gateway_operation" />
-    <bpmn:sequenceFlow id="Flow_8" name="Next eligible date" sourceRef="Gateway_operation" targetRef="Activity_generate" />
-    <bpmn:sequenceFlow id="Flow_9" name="Future schedule change" sourceRef="Gateway_operation" targetRef="Activity_define" />
-    <bpmn:sequenceFlow id="Flow_10" name="Pause" sourceRef="Gateway_operation" targetRef="Activity_pause" />
-    <bpmn:sequenceFlow id="Flow_11" name="Close" sourceRef="Gateway_operation" targetRef="Activity_close" />
-    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_pause" targetRef="Gateway_paused_operation" />
-    <bpmn:sequenceFlow id="Flow_13" name="Resume" sourceRef="Gateway_paused_operation" targetRef="Activity_resume" />
-    <bpmn:sequenceFlow id="Flow_14" name="Close while paused" sourceRef="Gateway_paused_operation" targetRef="Activity_close" />
-    <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_resume" targetRef="Activity_generate" />
-    <bpmn:sequenceFlow id="Flow_16" sourceRef="Activity_close" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_17" name="Active routine updated" sourceRef="Gateway_choice" targetRef="Activity_generate" />
+    <bpmn:sequenceFlow id="Flow_3" name="Activate draft" sourceRef="Gateway_choice" targetRef="Activity_activate">
+      <bpmn:conditionExpression>Activate or close? — Activate draft</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="Close draft" sourceRef="Gateway_choice" targetRef="Gateway_join_close">
+      <bpmn:conditionExpression>Activate or close? — Close draft</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_activate" targetRef="Gateway_join_operation" />
+    <bpmn:sequenceFlow id="Flow_6" name="Next eligible date" sourceRef="Gateway_operation" targetRef="Event_due">
+      <bpmn:conditionExpression>Next lifecycle operation? — Next eligible date</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" name="Future schedule change" sourceRef="Gateway_operation" targetRef="Gateway_join_define">
+      <bpmn:conditionExpression>Next lifecycle operation? — Future schedule change</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="Pause" sourceRef="Gateway_operation" targetRef="Activity_pause">
+      <bpmn:conditionExpression>Next lifecycle operation? — Pause</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Close" sourceRef="Gateway_operation" targetRef="Gateway_join_close">
+      <bpmn:conditionExpression>Next lifecycle operation? — Close</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_pause" targetRef="Gateway_paused_operation" />
+    <bpmn:sequenceFlow id="Flow_11" name="Resume" sourceRef="Gateway_paused_operation" targetRef="Activity_resume">
+      <bpmn:conditionExpression>Resume or close? — Resume</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_12" name="Close while paused" sourceRef="Gateway_paused_operation" targetRef="Gateway_join_close">
+      <bpmn:conditionExpression>Resume or close? — Close while paused</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_resume" targetRef="Gateway_join_operation" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Activity_close" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_15" name="Active routine updated" sourceRef="Gateway_choice" targetRef="Gateway_join_operation">
+      <bpmn:conditionExpression>Activate or close? — Active routine updated</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Event_due" targetRef="Activity_generate" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_generate" targetRef="Gateway_join_operation" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Event_occurrence_start" targetRef="Activity_execute" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Activity_execute" targetRef="Event_occurrence_end" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Gateway_join_define" targetRef="Activity_define" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Gateway_join_close" targetRef="Activity_close" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Gateway_join_operation" targetRef="Gateway_operation" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>The routine owns its versioned schedule. Occurrence tasks execute independently: an unfinished task does not block emission at the next eligible local date. The existing worker checks due dates every 15 minutes; resumption does not backfill paused dates.</bpmn:text>
+    </bpmn:textAnnotation>
+  </bpmn:process>
+  <bpmn:collaboration id="routine-lifecycle-define__Collaboration_routine-lifecycle-define">
+    <bpmn:participant id="routine-lifecycle-define__Pool" name="Define and preview the routine" processRef="Process_routine-lifecycle-define" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_routine-lifecycle-define" isExecutable="false">
+    <bpmn:documentation>Define unit, time zone, owner, assignment and schedule. After activation preserve unit and time zone; schedule changes take effect on a future date. Inspect expected dates using the saved time zone, schedule versions and pauses before activation.</bpmn:documentation>
+    <bpmn:laneSet id="routine-lifecycle-define__LaneSet">
+      <bpmn:lane id="routine-lifecycle-define__Lane_0" name="Routine manager">
+        <bpmn:flowNodeRef>routine-lifecycle-define__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-define__Activity_routine_lifecycle_define_save</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-define__Activity_routine_lifecycle_define_preview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-define__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="routine-lifecycle-define__Event_start" name="Recurring work requirement and eligible owner">
+      <bpmn:documentation>Recurring work requirement and eligible owner</bpmn:documentation>
+      <bpmn:outgoing>routine-lifecycle-define__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="routine-lifecycle-define__Activity_routine_lifecycle_define_save" name="Save routine and schedule">
+      <bpmn:documentation>Define unit, time zone, owner, assignment and schedule. After activation preserve unit and time zone; schedule changes take effect on a future date.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-define__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-define__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="routine-lifecycle-define__Activity_routine_lifecycle_define_preview" name="Preview expected occurrences">
+      <bpmn:documentation>Inspect expected dates using the saved time zone, schedule versions and pauses before activation.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-define__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-define__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="routine-lifecycle-define__Event_end" name="Occurrence preview">
+      <bpmn:documentation>Occurrence preview</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-define__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="routine-lifecycle-define__Flow_1" sourceRef="routine-lifecycle-define__Event_start" targetRef="routine-lifecycle-define__Activity_routine_lifecycle_define_save" />
+    <bpmn:sequenceFlow id="routine-lifecycle-define__Flow_2" sourceRef="routine-lifecycle-define__Activity_routine_lifecycle_define_save" targetRef="routine-lifecycle-define__Activity_routine_lifecycle_define_preview" />
+    <bpmn:sequenceFlow id="routine-lifecycle-define__Flow_3" sourceRef="routine-lifecycle-define__Activity_routine_lifecycle_define_preview" targetRef="routine-lifecycle-define__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="routine-lifecycle-activate__Collaboration_routine-lifecycle-activate">
+    <bpmn:participant id="routine-lifecycle-activate__Pool" name="Activate scheduled work" processRef="Process_routine-lifecycle-activate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_routine-lifecycle-activate" isExecutable="false">
+    <bpmn:documentation>Activate a draft with a valid schedule and eligible owner. Activation queues generation.</bpmn:documentation>
+    <bpmn:laneSet id="routine-lifecycle-activate__LaneSet">
+      <bpmn:lane id="routine-lifecycle-activate__Lane_0" name="Routine manager">
+        <bpmn:flowNodeRef>routine-lifecycle-activate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-activate__Activity_routine_lifecycle_activate_activate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-activate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="routine-lifecycle-activate__Event_start" name="Draft routine with schedule">
+      <bpmn:documentation>Draft routine with schedule</bpmn:documentation>
+      <bpmn:outgoing>routine-lifecycle-activate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="routine-lifecycle-activate__Activity_routine_lifecycle_activate_activate" name="Activate the routine">
+      <bpmn:documentation>Activate a draft with a valid schedule and eligible owner. Activation queues generation.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-activate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-activate__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="routine-lifecycle-activate__Event_end" name="Active routine and generation request">
+      <bpmn:documentation>Active routine and generation request</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-activate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="routine-lifecycle-activate__Flow_1" sourceRef="routine-lifecycle-activate__Event_start" targetRef="routine-lifecycle-activate__Activity_routine_lifecycle_activate_activate" />
+    <bpmn:sequenceFlow id="routine-lifecycle-activate__Flow_2" sourceRef="routine-lifecycle-activate__Activity_routine_lifecycle_activate_activate" targetRef="routine-lifecycle-activate__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="routine-lifecycle-generate__Collaboration_routine-lifecycle-generate">
+    <bpmn:participant id="routine-lifecycle-generate__Pool" name="Generate task occurrences" processRef="Process_routine-lifecycle-generate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_routine-lifecycle-generate" isExecutable="false">
+    <bpmn:documentation>Generate each eligible nominal date once and freeze its schedule definition in the occurrence. Honor pauses and closure, process catch-up in bounded batches and record errors without replacing prior tasks.</bpmn:documentation>
+    <bpmn:laneSet id="routine-lifecycle-generate__LaneSet">
+      <bpmn:lane id="routine-lifecycle-generate__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>routine-lifecycle-generate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-generate__Activity_routine_lifecycle_generate_generate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-generate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="routine-lifecycle-generate__Event_start" name="Due local dates and versioned schedule">
+      <bpmn:documentation>Due local dates and versioned schedule</bpmn:documentation>
+      <bpmn:outgoing>routine-lifecycle-generate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="routine-lifecycle-generate__Activity_routine_lifecycle_generate_generate" name="Generate due occurrences">
+      <bpmn:documentation>Generate each eligible nominal date once and freeze its schedule definition in the occurrence. Honor pauses and closure, process catch-up in bounded batches and record errors without replacing prior tasks.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-generate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-generate__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="routine-lifecycle-generate__Event_end" name="Occurrence records and real tasks">
+      <bpmn:documentation>Occurrence records and real tasks</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-generate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="routine-lifecycle-generate__Flow_1" sourceRef="routine-lifecycle-generate__Event_start" targetRef="routine-lifecycle-generate__Activity_routine_lifecycle_generate_generate" />
+    <bpmn:sequenceFlow id="routine-lifecycle-generate__Flow_2" sourceRef="routine-lifecycle-generate__Activity_routine_lifecycle_generate_generate" targetRef="routine-lifecycle-generate__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="routine-lifecycle-execute__Collaboration_routine-lifecycle-execute">
+    <bpmn:participant id="routine-lifecycle-execute__Pool" name="Perform recurring work" processRef="Process_routine-lifecycle-execute" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_routine-lifecycle-execute" isExecutable="false">
+    <bpmn:documentation>Open the generated task and record the real work and completion evidence through the task workflow.</bpmn:documentation>
+    <bpmn:laneSet id="routine-lifecycle-execute__LaneSet">
+      <bpmn:lane id="routine-lifecycle-execute__Lane_0" name="Assigned executor">
+        <bpmn:flowNodeRef>routine-lifecycle-execute__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-execute__Activity_routine_lifecycle_execute_execute</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-execute__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="routine-lifecycle-execute__Event_start" name="Generated occurrence task">
+      <bpmn:documentation>Generated occurrence task</bpmn:documentation>
+      <bpmn:outgoing>routine-lifecycle-execute__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="routine-lifecycle-execute__Activity_routine_lifecycle_execute_execute" name="Execute the occurrence task">
+      <bpmn:documentation>Open the generated task and record the real work and completion evidence through the task workflow.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-execute__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-execute__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="routine-lifecycle-execute__Event_end" name="Task outcome and execution evidence">
+      <bpmn:documentation>Task outcome and execution evidence</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-execute__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="routine-lifecycle-execute__Flow_1" sourceRef="routine-lifecycle-execute__Event_start" targetRef="routine-lifecycle-execute__Activity_routine_lifecycle_execute_execute" />
+    <bpmn:sequenceFlow id="routine-lifecycle-execute__Flow_2" sourceRef="routine-lifecycle-execute__Activity_routine_lifecycle_execute_execute" targetRef="routine-lifecycle-execute__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="routine-lifecycle-pause__Collaboration_routine-lifecycle-pause">
+    <bpmn:participant id="routine-lifecycle-pause__Pool" name="Pause generation" processRef="Process_routine-lifecycle-pause" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_routine-lifecycle-pause" isExecutable="false">
+    <bpmn:documentation>Pause active generation with a reason; keep already generated tasks. While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes.</bpmn:documentation>
+    <bpmn:laneSet id="routine-lifecycle-pause__LaneSet">
+      <bpmn:lane id="routine-lifecycle-pause__Lane_0" name="Routine manager">
+        <bpmn:flowNodeRef>routine-lifecycle-pause__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-pause__Activity_routine_lifecycle_pause_pause</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-pause__Gateway_change</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-pause__Activity_routine_lifecycle_pause_edit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-pause__Gateway_join_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-pause__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="routine-lifecycle-pause__Event_start" name="Active routine and pause reason">
+      <bpmn:documentation>Active routine and pause reason</bpmn:documentation>
+      <bpmn:outgoing>routine-lifecycle-pause__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="routine-lifecycle-pause__Activity_routine_lifecycle_pause_pause" name="Pause a routine">
+      <bpmn:documentation>Pause active generation with a reason; keep already generated tasks.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-pause__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-pause__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="routine-lifecycle-pause__Gateway_change" name="Change the paused routine?">
+      <bpmn:documentation>Change the paused routine?</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-pause__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-pause__Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>routine-lifecycle-pause__Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="routine-lifecycle-pause__Activity_routine_lifecycle_pause_edit" name="Edit a paused routine">
+      <bpmn:documentation>While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-pause__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-pause__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="routine-lifecycle-pause__Gateway_join_end">
+      <bpmn:documentation />
+      <bpmn:incoming>routine-lifecycle-pause__Flow_4</bpmn:incoming>
+      <bpmn:incoming>routine-lifecycle-pause__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-pause__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="routine-lifecycle-pause__Event_end" name="Open pause interval and updated routine">
+      <bpmn:documentation>Open pause interval and updated routine</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-pause__Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="routine-lifecycle-pause__Flow_1" sourceRef="routine-lifecycle-pause__Event_start" targetRef="routine-lifecycle-pause__Activity_routine_lifecycle_pause_pause" />
+    <bpmn:sequenceFlow id="routine-lifecycle-pause__Flow_2" sourceRef="routine-lifecycle-pause__Activity_routine_lifecycle_pause_pause" targetRef="routine-lifecycle-pause__Gateway_change" />
+    <bpmn:sequenceFlow id="routine-lifecycle-pause__Flow_3" name="Edit routine" sourceRef="routine-lifecycle-pause__Gateway_change" targetRef="routine-lifecycle-pause__Activity_routine_lifecycle_pause_edit">
+      <bpmn:conditionExpression>Change the paused routine? — Edit routine</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="routine-lifecycle-pause__Flow_4" name="No change" sourceRef="routine-lifecycle-pause__Gateway_change" targetRef="routine-lifecycle-pause__Gateway_join_end">
+      <bpmn:conditionExpression>Change the paused routine? — No change</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="routine-lifecycle-pause__Flow_5" sourceRef="routine-lifecycle-pause__Activity_routine_lifecycle_pause_edit" targetRef="routine-lifecycle-pause__Gateway_join_end" />
+    <bpmn:sequenceFlow id="routine-lifecycle-pause__Flow_6" sourceRef="routine-lifecycle-pause__Gateway_join_end" targetRef="routine-lifecycle-pause__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="routine-lifecycle-resume__Collaboration_routine-lifecycle-resume">
+    <bpmn:participant id="routine-lifecycle-resume__Pool" name="Resume generation" processRef="Process_routine-lifecycle-resume" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_routine-lifecycle-resume" isExecutable="false">
+    <bpmn:documentation>Close the pause through today. Emission resumes tomorrow without backfilling the paused dates.</bpmn:documentation>
+    <bpmn:laneSet id="routine-lifecycle-resume__LaneSet">
+      <bpmn:lane id="routine-lifecycle-resume__Lane_0" name="Routine manager">
+        <bpmn:flowNodeRef>routine-lifecycle-resume__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-resume__Activity_routine_lifecycle_resume_resume</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-resume__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="routine-lifecycle-resume__Event_start" name="Paused routine">
+      <bpmn:documentation>Paused routine</bpmn:documentation>
+      <bpmn:outgoing>routine-lifecycle-resume__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="routine-lifecycle-resume__Activity_routine_lifecycle_resume_resume" name="Resume a paused routine">
+      <bpmn:documentation>Close the pause through today. Emission resumes tomorrow without backfilling the paused dates.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-resume__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-resume__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="routine-lifecycle-resume__Event_end" name="Active routine with closed pause interval">
+      <bpmn:documentation>Active routine with closed pause interval</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-resume__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="routine-lifecycle-resume__Flow_1" sourceRef="routine-lifecycle-resume__Event_start" targetRef="routine-lifecycle-resume__Activity_routine_lifecycle_resume_resume" />
+    <bpmn:sequenceFlow id="routine-lifecycle-resume__Flow_2" sourceRef="routine-lifecycle-resume__Activity_routine_lifecycle_resume_resume" targetRef="routine-lifecycle-resume__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="routine-lifecycle-close__Collaboration_routine-lifecycle-close">
+    <bpmn:participant id="routine-lifecycle-close__Pool" name="Close the routine" processRef="Process_routine-lifecycle-close" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_routine-lifecycle-close" isExecutable="false">
+    <bpmn:documentation>Close a draft, active or paused routine with a reason. Preserve occurrence history and generated work; closed definitions are read-only.</bpmn:documentation>
+    <bpmn:laneSet id="routine-lifecycle-close__LaneSet">
+      <bpmn:lane id="routine-lifecycle-close__Lane_0" name="Routine manager">
+        <bpmn:flowNodeRef>routine-lifecycle-close__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-close__Activity_routine_lifecycle_close_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>routine-lifecycle-close__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="routine-lifecycle-close__Event_start" name="Routine and closure reason">
+      <bpmn:documentation>Routine and closure reason</bpmn:documentation>
+      <bpmn:outgoing>routine-lifecycle-close__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="routine-lifecycle-close__Activity_routine_lifecycle_close_close" name="Close recurring generation">
+      <bpmn:documentation>Close a draft, active or paused routine with a reason. Preserve occurrence history and generated work; closed definitions are read-only.</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-close__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>routine-lifecycle-close__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="routine-lifecycle-close__Event_end" name="Closed routine and preserved occurrences">
+      <bpmn:documentation>Closed routine and preserved occurrences</bpmn:documentation>
+      <bpmn:incoming>routine-lifecycle-close__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="routine-lifecycle-close__Flow_1" sourceRef="routine-lifecycle-close__Event_start" targetRef="routine-lifecycle-close__Activity_routine_lifecycle_close_close" />
+    <bpmn:sequenceFlow id="routine-lifecycle-close__Flow_2" sourceRef="routine-lifecycle-close__Activity_routine_lifecycle_close_close" targetRef="routine-lifecycle-close__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_routine-lifecycle">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2760" height="1314" />
+        <dc:Bounds x="40" y="40" width="3660" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2730" height="438" />
+        <dc:Bounds x="70" y="40" width="3630" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="478" width="2730" height="438" />
+        <dc:Bounds x="70" y="260" width="3630" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="916" width="2730" height="438" />
+        <dc:Bounds x="70" y="480" width="3630" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="370" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="418" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_define_di" bpmnElement="Gateway_join_define">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_define_di" bpmnElement="Activity_define" isExpanded="false">
-        <dc:Bounds x="276" y="344" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_activate_di" bpmnElement="Activity_activate" isExpanded="false">
-        <dc:Bounds x="696" y="344" width="158" height="88" />
+        <dc:Bounds x="1180" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_generate_di" bpmnElement="Activity_generate" isExpanded="false">
-        <dc:Bounds x="906" y="782" width="158" height="88" />
+        <dc:Bounds x="2260" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
-        <dc:Bounds x="1116" y="1220" width="158" height="88" />
+        <dc:Bounds x="340" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_pause_di" bpmnElement="Activity_pause" isExpanded="false">
-        <dc:Bounds x="1536" y="344" width="158" height="88" />
+        <dc:Bounds x="1960" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_resume_di" bpmnElement="Activity_resume" isExpanded="false">
-        <dc:Bounds x="1956" y="344" width="158" height="88" />
+        <dc:Bounds x="2560" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_close_di" bpmnElement="Gateway_join_close">
+        <dc:Bounds x="2920" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="2166" y="344" width="158" height="88" />
+        <dc:Bounds x="3100" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_choice_di" bpmnElement="Gateway_choice">
-        <dc:Bounds x="540" y="363" width="50" height="50" />
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="425" width="110" height="42" />
+          <dc:Bounds x="945" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_operation_di" bpmnElement="Gateway_join_operation">
+        <dc:Bounds x="1540" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_operation_di" bpmnElement="Gateway_operation">
-        <dc:Bounds x="1380" y="363" width="50" height="50" />
+        <dc:Bounds x="1780" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="425" width="110" height="42" />
+          <dc:Bounds x="1642" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_paused_operation_di" bpmnElement="Gateway_paused_operation">
-        <dc:Bounds x="1800" y="363" width="50" height="50" />
+        <dc:Bounds x="2320" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="425" width="110" height="42" />
+          <dc:Bounds x="2265" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2437" y="370" width="36" height="36" />
+        <dc:Bounds x="3460" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="418" width="110" height="42" />
+          <dc:Bounds x="3405" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_due_di" bpmnElement="Event_due">
+        <dc:Bounds x="2020" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1965" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_occurrence_start_di" bpmnElement="Event_occurrence_start">
+        <dc:Bounds x="160" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_occurrence_end_di" bpmnElement="Event_occurrence_end">
+        <dc:Bounds x="700" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="388" />
-        <di:waypoint x="276" y="388" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="388" />
-        <di:waypoint x="540" y="388" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="590" y="388" />
-        <di:waypoint x="696" y="388" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1180" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="621" y="314" width="98" height="26" />
+          <dc:Bounds x="1090.5" y="112" width="79" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="590" y="388" />
-        <di:waypoint x="606" y="388" />
-        <di:waypoint x="606" y="80" />
-        <di:waypoint x="2150" y="80" />
-        <di:waypoint x="2150" y="388" />
-        <di:waypoint x="2166" y="388" />
+        <di:waypoint x="1031" y="131" />
+        <di:waypoint x="1060" y="131" />
+        <di:waypoint x="1060" y="60" />
+        <di:waypoint x="2940" y="60" />
+        <di:waypoint x="2940" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1366.5" y="50" width="77" height="26" />
+          <dc:Bounds x="1532" y="70" width="76" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="854" y="388" />
-        <di:waypoint x="870" y="388" />
-        <di:waypoint x="870" y="116" />
-        <di:waypoint x="890" y="116" />
-        <di:waypoint x="890" y="826" />
-        <di:waypoint x="906" y="826" />
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1540" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1064" y="826" />
-        <di:waypoint x="1080" y="826" />
-        <di:waypoint x="1080" y="518" />
-        <di:waypoint x="1100" y="518" />
-        <di:waypoint x="1100" y="1264" />
-        <di:waypoint x="1116" y="1264" />
+        <di:waypoint x="1800" y="160" />
+        <di:waypoint x="1800" y="360" />
+        <di:waypoint x="2020" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1867.5" y="319" width="85" height="31" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1274" y="1264" />
-        <di:waypoint x="1290" y="1264" />
-        <di:waypoint x="1290" y="130" />
-        <di:waypoint x="1364" y="130" />
-        <di:waypoint x="1364" y="388" />
-        <di:waypoint x="1380" y="388" />
+        <di:waypoint x="1811" y="149" />
+        <di:waypoint x="1860" y="149" />
+        <di:waypoint x="1860" y="240" />
+        <di:waypoint x="420" y="240" />
+        <di:waypoint x="420" y="160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="737.5" y="199" width="85" height="31" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1430" y="388" />
-        <di:waypoint x="1446" y="388" />
-        <di:waypoint x="1446" y="144" />
-        <di:waypoint x="890" y="144" />
-        <di:waypoint x="890" y="826" />
-        <di:waypoint x="906" y="826" />
+        <di:waypoint x="1820" y="140" />
+        <di:waypoint x="1960" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1132" y="114" width="126" height="26" />
+          <dc:Bounds x="1870" y="112" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1430" y="388" />
-        <di:waypoint x="1446" y="388" />
-        <di:waypoint x="1446" y="180" />
-        <di:waypoint x="260" y="180" />
-        <di:waypoint x="260" y="388" />
-        <di:waypoint x="276" y="388" />
+        <di:waypoint x="1801" y="121" />
+        <di:waypoint x="1840" y="121" />
+        <di:waypoint x="1840" y="80" />
+        <di:waypoint x="2900" y="80" />
+        <di:waypoint x="2900" y="140" />
+        <di:waypoint x="2920" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="803" y="150" width="154" height="26" />
+          <dc:Bounds x="2128.5" y="90" width="43" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1430" y="388" />
-        <di:waypoint x="1536" y="388" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1480" y="314" width="60" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="2120" y="140" />
+        <di:waypoint x="2320" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="1430" y="388" />
-        <di:waypoint x="1446" y="388" />
-        <di:waypoint x="1446" y="216" />
-        <di:waypoint x="2150" y="216" />
-        <di:waypoint x="2150" y="388" />
-        <di:waypoint x="2166" y="388" />
+        <di:waypoint x="2360" y="140" />
+        <di:waypoint x="2560" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1795" y="186" width="60" height="26" />
+          <dc:Bounds x="2435.5" y="150" width="49" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="1694" y="388" />
-        <di:waypoint x="1800" y="388" />
+        <di:waypoint x="2341" y="121" />
+        <di:waypoint x="2380" y="121" />
+        <di:waypoint x="2380" y="120" />
+        <di:waypoint x="2520" y="120" />
+        <di:waypoint x="2520" y="200" />
+        <di:waypoint x="2940" y="200" />
+        <di:waypoint x="2940" y="160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2796.5" y="146" width="77" height="44" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="1850" y="388" />
-        <di:waypoint x="1956" y="388" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1900" y="314" width="60" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="2720" y="140" />
+        <di:waypoint x="2740" y="140" />
+        <di:waypoint x="2740" y="260" />
+        <di:waypoint x="1500" y="260" />
+        <di:waypoint x="1500" y="149" />
+        <di:waypoint x="1549" y="149" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="1850" y="388" />
-        <di:waypoint x="1866" y="388" />
-        <di:waypoint x="1866" y="252" />
-        <di:waypoint x="2150" y="252" />
-        <di:waypoint x="2150" y="388" />
-        <di:waypoint x="2166" y="388" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1972" y="222" width="126" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="3260" y="140" />
+        <di:waypoint x="3460" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="2114" y="388" />
-        <di:waypoint x="2130" y="388" />
-        <di:waypoint x="2130" y="288" />
-        <di:waypoint x="890" y="288" />
-        <di:waypoint x="890" y="826" />
-        <di:waypoint x="906" y="826" />
+        <di:waypoint x="1020" y="120" />
+        <di:waypoint x="1020" y="80" />
+        <di:waypoint x="1520" y="80" />
+        <di:waypoint x="1520" y="121" />
+        <di:waypoint x="1559" y="121" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1361.5" y="90" width="67" height="31" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="2324" y="388" />
-        <di:waypoint x="2437" y="388" />
+        <di:waypoint x="2060" y="360" />
+        <di:waypoint x="2260" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="590" y="388" />
-        <di:waypoint x="606" y="388" />
-        <di:waypoint x="606" y="302" />
-        <di:waypoint x="890" y="302" />
-        <di:waypoint x="890" y="826" />
-        <di:waypoint x="906" y="826" />
+        <di:waypoint x="2420" y="360" />
+        <di:waypoint x="2440" y="360" />
+        <di:waypoint x="2440" y="460" />
+        <di:waypoint x="1560" y="460" />
+        <di:waypoint x="1560" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="340" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="500" y="580" />
+        <di:waypoint x="700" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="2960" y="140" />
+        <di:waypoint x="3100" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="1580" y="140" />
+        <di:waypoint x="1780" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="760" width="720" height="80" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="routine-lifecycle-define__Diagram">
+    <bpmndi:BPMNPlane id="routine-lifecycle-define__Plane" bpmnElement="routine-lifecycle-define__Collaboration_routine-lifecycle-define">
+      <bpmndi:BPMNShape id="routine-lifecycle-define__Pool_di" bpmnElement="routine-lifecycle-define__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-define__Lane_0_di" bpmnElement="routine-lifecycle-define__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-define__Event_start_di" bpmnElement="routine-lifecycle-define__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="698" y="272" width="154" height="26" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-define__Activity_routine_lifecycle_define_save_di" bpmnElement="routine-lifecycle-define__Activity_routine_lifecycle_define_save">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-define__Activity_routine_lifecycle_define_preview_di" bpmnElement="routine-lifecycle-define__Activity_routine_lifecycle_define_preview">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-define__Event_end_di" bpmnElement="routine-lifecycle-define__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="routine-lifecycle-define__Flow_1_di" bpmnElement="routine-lifecycle-define__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-define__Flow_2_di" bpmnElement="routine-lifecycle-define__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-define__Flow_3_di" bpmnElement="routine-lifecycle-define__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="routine-lifecycle-activate__Diagram">
+    <bpmndi:BPMNPlane id="routine-lifecycle-activate__Plane" bpmnElement="routine-lifecycle-activate__Collaboration_routine-lifecycle-activate">
+      <bpmndi:BPMNShape id="routine-lifecycle-activate__Pool_di" bpmnElement="routine-lifecycle-activate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-activate__Lane_0_di" bpmnElement="routine-lifecycle-activate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-activate__Event_start_di" bpmnElement="routine-lifecycle-activate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-activate__Activity_routine_lifecycle_activate_activate_di" bpmnElement="routine-lifecycle-activate__Activity_routine_lifecycle_activate_activate">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-activate__Event_end_di" bpmnElement="routine-lifecycle-activate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="routine-lifecycle-activate__Flow_1_di" bpmnElement="routine-lifecycle-activate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-activate__Flow_2_di" bpmnElement="routine-lifecycle-activate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="routine-lifecycle-generate__Diagram">
+    <bpmndi:BPMNPlane id="routine-lifecycle-generate__Plane" bpmnElement="routine-lifecycle-generate__Collaboration_routine-lifecycle-generate">
+      <bpmndi:BPMNShape id="routine-lifecycle-generate__Pool_di" bpmnElement="routine-lifecycle-generate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-generate__Lane_0_di" bpmnElement="routine-lifecycle-generate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-generate__Event_start_di" bpmnElement="routine-lifecycle-generate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-generate__Activity_routine_lifecycle_generate_generate_di" bpmnElement="routine-lifecycle-generate__Activity_routine_lifecycle_generate_generate">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-generate__Event_end_di" bpmnElement="routine-lifecycle-generate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="routine-lifecycle-generate__Flow_1_di" bpmnElement="routine-lifecycle-generate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-generate__Flow_2_di" bpmnElement="routine-lifecycle-generate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="routine-lifecycle-execute__Diagram">
+    <bpmndi:BPMNPlane id="routine-lifecycle-execute__Plane" bpmnElement="routine-lifecycle-execute__Collaboration_routine-lifecycle-execute">
+      <bpmndi:BPMNShape id="routine-lifecycle-execute__Pool_di" bpmnElement="routine-lifecycle-execute__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-execute__Lane_0_di" bpmnElement="routine-lifecycle-execute__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-execute__Event_start_di" bpmnElement="routine-lifecycle-execute__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-execute__Activity_routine_lifecycle_execute_execute_di" bpmnElement="routine-lifecycle-execute__Activity_routine_lifecycle_execute_execute">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-execute__Event_end_di" bpmnElement="routine-lifecycle-execute__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="routine-lifecycle-execute__Flow_1_di" bpmnElement="routine-lifecycle-execute__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-execute__Flow_2_di" bpmnElement="routine-lifecycle-execute__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="routine-lifecycle-pause__Diagram">
+    <bpmndi:BPMNPlane id="routine-lifecycle-pause__Plane" bpmnElement="routine-lifecycle-pause__Collaboration_routine-lifecycle-pause">
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Pool_di" bpmnElement="routine-lifecycle-pause__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Lane_0_di" bpmnElement="routine-lifecycle-pause__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Event_start_di" bpmnElement="routine-lifecycle-pause__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Activity_routine_lifecycle_pause_pause_di" bpmnElement="routine-lifecycle-pause__Activity_routine_lifecycle_pause_pause">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Gateway_change_di" bpmnElement="routine-lifecycle-pause__Gateway_change">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Activity_routine_lifecycle_pause_edit_di" bpmnElement="routine-lifecycle-pause__Activity_routine_lifecycle_pause_edit">
+        <dc:Bounds x="880" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Gateway_join_end_di" bpmnElement="routine-lifecycle-pause__Gateway_join_end">
+        <dc:Bounds x="1240" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-pause__Event_end_di" bpmnElement="routine-lifecycle-pause__Event_end">
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="routine-lifecycle-pause__Flow_1_di" bpmnElement="routine-lifecycle-pause__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-pause__Flow_2_di" bpmnElement="routine-lifecycle-pause__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-pause__Flow_3_di" bpmnElement="routine-lifecycle-pause__Flow_3">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="880" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="794.5" y="112" width="71" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-pause__Flow_4_di" bpmnElement="routine-lifecycle-pause__Flow_4">
+        <di:waypoint x="721" y="121" />
+        <di:waypoint x="760" y="121" />
+        <di:waypoint x="760" y="80" />
+        <di:waypoint x="1260" y="80" />
+        <di:waypoint x="1260" y="120" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="974.5" y="52" width="71" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-pause__Flow_5_di" bpmnElement="routine-lifecycle-pause__Flow_5">
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1240" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-pause__Flow_6_di" bpmnElement="routine-lifecycle-pause__Flow_6">
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="routine-lifecycle-resume__Diagram">
+    <bpmndi:BPMNPlane id="routine-lifecycle-resume__Plane" bpmnElement="routine-lifecycle-resume__Collaboration_routine-lifecycle-resume">
+      <bpmndi:BPMNShape id="routine-lifecycle-resume__Pool_di" bpmnElement="routine-lifecycle-resume__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-resume__Lane_0_di" bpmnElement="routine-lifecycle-resume__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-resume__Event_start_di" bpmnElement="routine-lifecycle-resume__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-resume__Activity_routine_lifecycle_resume_resume_di" bpmnElement="routine-lifecycle-resume__Activity_routine_lifecycle_resume_resume">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-resume__Event_end_di" bpmnElement="routine-lifecycle-resume__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="routine-lifecycle-resume__Flow_1_di" bpmnElement="routine-lifecycle-resume__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-resume__Flow_2_di" bpmnElement="routine-lifecycle-resume__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="routine-lifecycle-close__Diagram">
+    <bpmndi:BPMNPlane id="routine-lifecycle-close__Plane" bpmnElement="routine-lifecycle-close__Collaboration_routine-lifecycle-close">
+      <bpmndi:BPMNShape id="routine-lifecycle-close__Pool_di" bpmnElement="routine-lifecycle-close__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-close__Lane_0_di" bpmnElement="routine-lifecycle-close__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-close__Event_start_di" bpmnElement="routine-lifecycle-close__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-close__Activity_routine_lifecycle_close_close_di" bpmnElement="routine-lifecycle-close__Activity_routine_lifecycle_close_close">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routine-lifecycle-close__Event_end_di" bpmnElement="routine-lifecycle-close__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="routine-lifecycle-close__Flow_1_di" bpmnElement="routine-lifecycle-close__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="routine-lifecycle-close__Flow_2_di" bpmnElement="routine-lifecycle-close__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

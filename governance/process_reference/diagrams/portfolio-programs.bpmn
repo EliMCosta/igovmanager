@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_portfolio-programs" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_portfolio-programs" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_portfolio-programs">
     <bpmn:participant id="Pool" name="Coordinate portfolios and programs" processRef="Process_portfolio-programs" />
   </bpmn:collaboration>
@@ -9,6 +9,7 @@
       <bpmn:lane id="Lane_0" name="Portfolio manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_scope</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_associate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_associate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_inspect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_report</bpmn:flowNodeRef>
@@ -27,10 +28,15 @@
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_associate" name="Associate delivery records" calledElement="Process_portfolio-programs-associate">
-      <bpmn:documentation>Associate programs or projects with a portfolio, or projects with a program, and record justified related or dependency relations between projects and programs. A completed or cancelled group takes no new members; a dependency cannot form a cycle or link a program with its own project. Dissociate a program or project from the group, or remove a relation it takes part in. The removal is audited.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_associate">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_associate" name="Associate delivery records" calledElement="Process_portfolio-programs-associate">
+      <bpmn:documentation>Associate programs or projects with a portfolio, or projects with a program, and record justified related or dependency relations between projects and programs. A completed or cancelled group takes no new members; a dependency cannot form a cycle or link a program with its own project. Dissociate a program or project from the group, or remove a relation it takes part in. The removal is audited.</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_inspect" name="Inspect aggregate delivery" calledElement="Process_portfolio-programs-inspect">
@@ -64,115 +70,691 @@
       <bpmn:incoming>Flow_9</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_scope" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_scope" targetRef="Activity_associate" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_scope" targetRef="Gateway_join_associate" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_associate" targetRef="Activity_inspect" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_inspect" targetRef="Activity_report" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_report" targetRef="Activity_status" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_status" targetRef="Gateway_state" />
-    <bpmn:sequenceFlow id="Flow_7" name="Still open" sourceRef="Gateway_state" targetRef="Activity_associate" />
-    <bpmn:sequenceFlow id="Flow_8" name="Completed" sourceRef="Gateway_state" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_9" name="Cancelled" sourceRef="Gateway_state" targetRef="Event_cancelled" />
+    <bpmn:sequenceFlow id="Flow_7" name="Still open" sourceRef="Gateway_state" targetRef="Gateway_join_associate">
+      <bpmn:conditionExpression>Group status? — Still open</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="Completed" sourceRef="Gateway_state" targetRef="Event_end">
+      <bpmn:conditionExpression>Group status? — Completed</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Cancelled" sourceRef="Gateway_state" targetRef="Event_cancelled">
+      <bpmn:conditionExpression>Group status? — Cancelled</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Gateway_join_associate" targetRef="Activity_associate" />
+  </bpmn:process>
+  <bpmn:collaboration id="portfolio-programs-scope__Collaboration_portfolio-programs-scope">
+    <bpmn:participant id="portfolio-programs-scope__Pool" name="Define portfolio or program" processRef="Process_portfolio-programs-scope" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_portfolio-programs-scope" isExecutable="false">
+    <bpmn:documentation>Create the program or portfolio with its code, title, objective, unit, manager and planned dates. It starts PLANNED; the creator is its manager until another active person with read access in the unit is named. The unit and code cannot change afterwards. From the IT tactical plan, associate an existing portfolio of the plan's unit (or of the cycle unit; an organizational portfolio for cycles with several units), or create the plan's portfolio. A plan and a portfolio have at most one association.</bpmn:documentation>
+    <bpmn:laneSet id="portfolio-programs-scope__LaneSet">
+      <bpmn:lane id="portfolio-programs-scope__Lane_0" name="Portfolio manager">
+        <bpmn:flowNodeRef>portfolio-programs-scope__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-scope__Activity_portfolio_programs_scope_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-scope__Gateway_plan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-scope__Activity_portfolio_programs_scope_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-scope__Gateway_join_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-scope__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="portfolio-programs-scope__Event_start" name="Group purpose, responsible unit and manager">
+      <bpmn:documentation>An investment grouping is needed.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-scope__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="portfolio-programs-scope__Activity_portfolio_programs_scope_1" name="Define portfolio or program">
+      <bpmn:documentation>Create the program or portfolio with its code, title, objective, unit, manager and planned dates. It starts PLANNED; the creator is its manager until another active person with read access in the unit is named. The unit and code cannot change afterwards.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-scope__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-scope__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="portfolio-programs-scope__Gateway_plan" name="Portfolio of an IT tactical plan?">
+      <bpmn:documentation>Portfolio of an IT tactical plan?</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-scope__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-scope__Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>portfolio-programs-scope__Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="portfolio-programs-scope__Activity_portfolio_programs_scope_2" name="Associate the portfolio with the IT tactical plan">
+      <bpmn:documentation>From the IT tactical plan, associate an existing portfolio of the plan's unit (or of the cycle unit; an organizational portfolio for cycles with several units), or create the plan's portfolio. A plan and a portfolio have at most one association.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-scope__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-scope__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="portfolio-programs-scope__Gateway_join_end">
+      <bpmn:documentation />
+      <bpmn:incoming>portfolio-programs-scope__Flow_4</bpmn:incoming>
+      <bpmn:incoming>portfolio-programs-scope__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-scope__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="portfolio-programs-scope__Event_end" name="Portfolio or program definition">
+      <bpmn:documentation>Portfolio or program definition</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-scope__Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="portfolio-programs-scope__Flow_1" sourceRef="portfolio-programs-scope__Event_start" targetRef="portfolio-programs-scope__Activity_portfolio_programs_scope_1" />
+    <bpmn:sequenceFlow id="portfolio-programs-scope__Flow_2" sourceRef="portfolio-programs-scope__Activity_portfolio_programs_scope_1" targetRef="portfolio-programs-scope__Gateway_plan" />
+    <bpmn:sequenceFlow id="portfolio-programs-scope__Flow_3" name="Yes" sourceRef="portfolio-programs-scope__Gateway_plan" targetRef="portfolio-programs-scope__Activity_portfolio_programs_scope_2">
+      <bpmn:conditionExpression>Portfolio of an IT tactical plan? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="portfolio-programs-scope__Flow_4" name="No" sourceRef="portfolio-programs-scope__Gateway_plan" targetRef="portfolio-programs-scope__Gateway_join_end">
+      <bpmn:conditionExpression>Portfolio of an IT tactical plan? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="portfolio-programs-scope__Flow_5" sourceRef="portfolio-programs-scope__Activity_portfolio_programs_scope_2" targetRef="portfolio-programs-scope__Gateway_join_end" />
+    <bpmn:sequenceFlow id="portfolio-programs-scope__Flow_6" sourceRef="portfolio-programs-scope__Gateway_join_end" targetRef="portfolio-programs-scope__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="portfolio-programs-associate__Collaboration_portfolio-programs-associate">
+    <bpmn:participant id="portfolio-programs-associate__Pool" name="Associate delivery records" processRef="Process_portfolio-programs-associate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_portfolio-programs-associate" isExecutable="false">
+    <bpmn:documentation>Associate programs or projects with a portfolio, or projects with a program, and record justified related or dependency relations between projects and programs. A completed or cancelled group takes no new members; a dependency cannot form a cycle or link a program with its own project. Dissociate a program or project from the group, or remove a relation it takes part in. The removal is audited.</bpmn:documentation>
+    <bpmn:laneSet id="portfolio-programs-associate__LaneSet">
+      <bpmn:lane id="portfolio-programs-associate__Lane_0" name="Portfolio manager">
+        <bpmn:flowNodeRef>portfolio-programs-associate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-associate__Gateway_change</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-associate__Activity_portfolio_programs_associate_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-associate__Activity_portfolio_programs_associate_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-associate__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-associate__Event_end_remove</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="portfolio-programs-associate__Event_start" name="Eligible programs, projects and justification">
+      <bpmn:documentation>Members or relations of the group change.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-associate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="portfolio-programs-associate__Gateway_change" name="Membership change?">
+      <bpmn:documentation>Membership change?</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-associate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-associate__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>portfolio-programs-associate__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="portfolio-programs-associate__Activity_portfolio_programs_associate_1" name="Associate delivery records">
+      <bpmn:documentation>Associate programs or projects with a portfolio, or projects with a program, and record justified related or dependency relations between projects and programs. A completed or cancelled group takes no new members; a dependency cannot form a cycle or link a program with its own project.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-associate__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-associate__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="portfolio-programs-associate__Activity_portfolio_programs_associate_2" name="Remove members or relations">
+      <bpmn:documentation>Dissociate a program or project from the group, or remove a relation it takes part in. The removal is audited.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-associate__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-associate__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="portfolio-programs-associate__Event_end" name="Delivery associations">
+      <bpmn:documentation>Delivery associations</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-associate__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="portfolio-programs-associate__Event_end_remove" name="Membership or relation removed">
+      <bpmn:documentation>Membership or relation removed</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-associate__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="portfolio-programs-associate__Flow_1" sourceRef="portfolio-programs-associate__Event_start" targetRef="portfolio-programs-associate__Gateway_change" />
+    <bpmn:sequenceFlow id="portfolio-programs-associate__Flow_2" name="Add members or relations" sourceRef="portfolio-programs-associate__Gateway_change" targetRef="portfolio-programs-associate__Activity_portfolio_programs_associate_1">
+      <bpmn:conditionExpression>Membership change? — Add members or relations</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="portfolio-programs-associate__Flow_3" name="Remove members or relations" sourceRef="portfolio-programs-associate__Gateway_change" targetRef="portfolio-programs-associate__Activity_portfolio_programs_associate_2">
+      <bpmn:conditionExpression>Membership change? — Remove members or relations</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="portfolio-programs-associate__Flow_4" sourceRef="portfolio-programs-associate__Activity_portfolio_programs_associate_1" targetRef="portfolio-programs-associate__Event_end" />
+    <bpmn:sequenceFlow id="portfolio-programs-associate__Flow_5" sourceRef="portfolio-programs-associate__Activity_portfolio_programs_associate_2" targetRef="portfolio-programs-associate__Event_end_remove" />
+  </bpmn:process>
+  <bpmn:collaboration id="portfolio-programs-inspect__Collaboration_portfolio-programs-inspect">
+    <bpmn:participant id="portfolio-programs-inspect__Pool" name="Inspect aggregate delivery" processRef="Process_portfolio-programs-inspect" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_portfolio-programs-inspect" isExecutable="false">
+    <bpmn:documentation>Review progress, dates, deliveries, overdue work and costs in the portfolio or program workspace.</bpmn:documentation>
+    <bpmn:laneSet id="portfolio-programs-inspect__LaneSet">
+      <bpmn:lane id="portfolio-programs-inspect__Lane_0" name="Portfolio manager">
+        <bpmn:flowNodeRef>portfolio-programs-inspect__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-inspect__Activity_portfolio_programs_inspect_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-inspect__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="portfolio-programs-inspect__Event_start" name="Associated progress, dates and health">
+      <bpmn:documentation>Ready to inspect aggregate delivery: Associated progress, dates and health.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-inspect__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="portfolio-programs-inspect__Activity_portfolio_programs_inspect_1" name="Inspect aggregate delivery">
+      <bpmn:documentation>Review progress, dates, deliveries, overdue work and costs in the portfolio or program workspace.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-inspect__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-inspect__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="portfolio-programs-inspect__Event_end" name="Portfolio delivery assessment">
+      <bpmn:documentation>Portfolio delivery assessment</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-inspect__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="portfolio-programs-inspect__Flow_1" sourceRef="portfolio-programs-inspect__Event_start" targetRef="portfolio-programs-inspect__Activity_portfolio_programs_inspect_1" />
+    <bpmn:sequenceFlow id="portfolio-programs-inspect__Flow_2" sourceRef="portfolio-programs-inspect__Activity_portfolio_programs_inspect_1" targetRef="portfolio-programs-inspect__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="portfolio-programs-report__Collaboration_portfolio-programs-report">
+    <bpmn:participant id="portfolio-programs-report__Pool" name="Publish management report" processRef="Process_portfolio-programs-report" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_portfolio-programs-report" isExecutable="false">
+    <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
+    <bpmn:laneSet id="portfolio-programs-report__LaneSet">
+      <bpmn:lane id="portfolio-programs-report__Lane_0" name="Portfolio manager">
+        <bpmn:flowNodeRef>portfolio-programs-report__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-report__Activity_portfolio_programs_report_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-report__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="portfolio-programs-report__Event_start" name="Reporting commentary and health assessment">
+      <bpmn:documentation>Ready to publish management report: Reporting commentary and health assessment.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-report__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="portfolio-programs-report__Activity_portfolio_programs_report_1" name="Publish management report">
+      <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-report__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-report__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="portfolio-programs-report__Event_end" name="Published management report">
+      <bpmn:documentation>Published management report</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-report__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="portfolio-programs-report__Flow_1" sourceRef="portfolio-programs-report__Event_start" targetRef="portfolio-programs-report__Activity_portfolio_programs_report_1" />
+    <bpmn:sequenceFlow id="portfolio-programs-report__Flow_2" sourceRef="portfolio-programs-report__Activity_portfolio_programs_report_1" targetRef="portfolio-programs-report__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="portfolio-programs-status__Collaboration_portfolio-programs-status">
+    <bpmn:participant id="portfolio-programs-status__Pool" name="Change the group status" processRef="Process_portfolio-programs-status" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_portfolio-programs-status" isExecutable="false">
+    <bpmn:documentation>Activate a planned group, pause an active one with a justification, or resume a paused one. Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused. Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members. Reopen a completed group with a justification; it returns to ACTIVE.</bpmn:documentation>
+    <bpmn:laneSet id="portfolio-programs-status__LaneSet">
+      <bpmn:lane id="portfolio-programs-status__Lane_0" name="Portfolio manager">
+        <bpmn:flowNodeRef>portfolio-programs-status__Activity_portfolio_programs_status_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Activity_portfolio_programs_status_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Activity_portfolio_programs_status_3</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Activity_portfolio_programs_status_4</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_end_complete</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_end_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_end_reopen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_request_activate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_request_complete</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_request_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>portfolio-programs-status__Event_request_reopen</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="portfolio-programs-status__Activity_portfolio_programs_status_1" name="Activate, pause or resume the group">
+      <bpmn:documentation>Activate a planned group, pause an active one with a justification, or resume a paused one.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-status__Flow_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="portfolio-programs-status__Activity_portfolio_programs_status_2" name="Complete the group">
+      <bpmn:documentation>Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-status__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="portfolio-programs-status__Activity_portfolio_programs_status_3" name="Cancel the group">
+      <bpmn:documentation>Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_7</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-status__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="portfolio-programs-status__Activity_portfolio_programs_status_4" name="Reopen a completed group">
+      <bpmn:documentation>Reopen a completed group with a justification; it returns to ACTIVE.</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_8</bpmn:incoming>
+      <bpmn:outgoing>portfolio-programs-status__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="portfolio-programs-status__Event_end" name="ACTIVE or PAUSED group">
+      <bpmn:documentation>ACTIVE or PAUSED group</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="portfolio-programs-status__Event_end_complete" name="COMPLETED group">
+      <bpmn:documentation>COMPLETED group</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="portfolio-programs-status__Event_end_cancel" name="CANCELLED group">
+      <bpmn:documentation>CANCELLED group</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="portfolio-programs-status__Event_end_reopen" name="ACTIVE group">
+      <bpmn:documentation>ACTIVE group</bpmn:documentation>
+      <bpmn:incoming>portfolio-programs-status__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="portfolio-programs-status__Event_request_activate" name="Group work starts, is suspended or continues">
+      <bpmn:documentation>Group work starts, is suspended or continues.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-status__Flow_5</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="portfolio-programs-status__Event_request_complete" name="Every grouped program and project is closed">
+      <bpmn:documentation>Every grouped program and project is closed.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-status__Flow_6</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="portfolio-programs-status__Condition_request_complete">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Every grouped program and project is closed</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="portfolio-programs-status__Event_request_cancel" name="The group is no longer pursued">
+      <bpmn:documentation>The group is no longer pursued.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-status__Flow_7</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="portfolio-programs-status__Condition_request_cancel">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">The group is no longer pursued</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="portfolio-programs-status__Event_request_reopen" name="A completed group needs further coordination">
+      <bpmn:documentation>A completed group needs further coordination.</bpmn:documentation>
+      <bpmn:outgoing>portfolio-programs-status__Flow_8</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="portfolio-programs-status__Condition_request_reopen">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">A completed group needs further coordination</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_1" sourceRef="portfolio-programs-status__Activity_portfolio_programs_status_1" targetRef="portfolio-programs-status__Event_end" />
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_2" sourceRef="portfolio-programs-status__Activity_portfolio_programs_status_2" targetRef="portfolio-programs-status__Event_end_complete" />
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_3" sourceRef="portfolio-programs-status__Activity_portfolio_programs_status_3" targetRef="portfolio-programs-status__Event_end_cancel" />
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_4" sourceRef="portfolio-programs-status__Activity_portfolio_programs_status_4" targetRef="portfolio-programs-status__Event_end_reopen" />
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_5" sourceRef="portfolio-programs-status__Event_request_activate" targetRef="portfolio-programs-status__Activity_portfolio_programs_status_1" />
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_6" sourceRef="portfolio-programs-status__Event_request_complete" targetRef="portfolio-programs-status__Activity_portfolio_programs_status_2" />
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_7" sourceRef="portfolio-programs-status__Event_request_cancel" targetRef="portfolio-programs-status__Activity_portfolio_programs_status_3" />
+    <bpmn:sequenceFlow id="portfolio-programs-status__Flow_8" sourceRef="portfolio-programs-status__Event_request_reopen" targetRef="portfolio-programs-status__Activity_portfolio_programs_status_4" />
+    <bpmn:textAnnotation id="portfolio-programs-status__Note_1">
+      <bpmn:text>Each manual entry is one independent command on an existing source record. The source service validates its prerequisites; the entries do not run in parallel as one process instance.</bpmn:text>
+    </bpmn:textAnnotation>
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_portfolio-programs">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2130" height="280" />
+        <dc:Bounds x="40" y="40" width="2580" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2100" height="280" />
+        <dc:Bounds x="70" y="40" width="2550" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_scope_di" bpmnElement="Activity_scope" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_associate_di" bpmnElement="Gateway_join_associate">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_associate_di" bpmnElement="Activity_associate" isExpanded="false">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
+        <dc:Bounds x="880" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_inspect_di" bpmnElement="Activity_inspect" isExpanded="false">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="1180" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_report_di" bpmnElement="Activity_report" isExpanded="false">
-        <dc:Bounds x="906" y="186" width="158" height="88" />
+        <dc:Bounds x="1480" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_status_di" bpmnElement="Activity_status" isExpanded="false">
-        <dc:Bounds x="1116" y="186" width="158" height="88" />
+        <dc:Bounds x="1780" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_state_di" bpmnElement="Gateway_state">
-        <dc:Bounds x="1380" y="205" width="50" height="50" />
+        <dc:Bounds x="2140" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="267" width="110" height="42" />
+          <dc:Bounds x="2002" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1597" y="212" width="36" height="36" />
+        <dc:Bounds x="2380" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="260" width="110" height="42" />
+          <dc:Bounds x="2325" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_cancelled_di" bpmnElement="Event_cancelled">
-        <dc:Bounds x="1807" y="212" width="36" height="36" />
+        <dc:Bounds x="2380" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="260" width="110" height="42" />
+          <dc:Bounds x="2325" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1180" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="906" y="230" />
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1480" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1064" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="1640" y="140" />
+        <di:waypoint x="1780" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1274" y="230" />
-        <di:waypoint x="1380" y="230" />
+        <di:waypoint x="1940" y="140" />
+        <di:waypoint x="2140" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1430" y="230" />
-        <di:waypoint x="1446" y="230" />
-        <di:waypoint x="1446" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="2160" y="120" />
+        <di:waypoint x="2160" y="60" />
+        <di:waypoint x="720" y="60" />
+        <di:waypoint x="720" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="950" y="50" width="70" height="26" />
+          <dc:Bounds x="1402" y="70" width="76" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1430" y="230" />
-        <di:waypoint x="1597" y="230" />
+        <di:waypoint x="2180" y="140" />
+        <di:waypoint x="2380" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1478.5" y="156" width="63" height="26" />
+          <dc:Bounds x="2250" y="112" width="60" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1430" y="230" />
-        <di:waypoint x="1446" y="230" />
-        <di:waypoint x="1446" y="116" />
-        <di:waypoint x="1791" y="116" />
-        <di:waypoint x="1791" y="230" />
-        <di:waypoint x="1807" y="230" />
+        <di:waypoint x="2160" y="160" />
+        <di:waypoint x="2160" y="320" />
+        <di:waypoint x="2380" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1583.5" y="86" width="63" height="26" />
+          <dc:Bounds x="2243.5" y="292" width="53" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="880" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="portfolio-programs-scope__Diagram">
+    <bpmndi:BPMNPlane id="portfolio-programs-scope__Plane" bpmnElement="portfolio-programs-scope__Collaboration_portfolio-programs-scope">
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Pool_di" bpmnElement="portfolio-programs-scope__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Lane_0_di" bpmnElement="portfolio-programs-scope__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Event_start_di" bpmnElement="portfolio-programs-scope__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Activity_portfolio_programs_scope_1_di" bpmnElement="portfolio-programs-scope__Activity_portfolio_programs_scope_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Gateway_plan_di" bpmnElement="portfolio-programs-scope__Gateway_plan">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Activity_portfolio_programs_scope_2_di" bpmnElement="portfolio-programs-scope__Activity_portfolio_programs_scope_2">
+        <dc:Bounds x="880" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Gateway_join_end_di" bpmnElement="portfolio-programs-scope__Gateway_join_end">
+        <dc:Bounds x="1240" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-scope__Event_end_di" bpmnElement="portfolio-programs-scope__Event_end">
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="portfolio-programs-scope__Flow_1_di" bpmnElement="portfolio-programs-scope__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-scope__Flow_2_di" bpmnElement="portfolio-programs-scope__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-scope__Flow_3_di" bpmnElement="portfolio-programs-scope__Flow_3">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="880" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="790" y="112" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-scope__Flow_4_di" bpmnElement="portfolio-programs-scope__Flow_4">
+        <di:waypoint x="721" y="121" />
+        <di:waypoint x="760" y="121" />
+        <di:waypoint x="760" y="80" />
+        <di:waypoint x="1260" y="80" />
+        <di:waypoint x="1260" y="120" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="990" y="52" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-scope__Flow_5_di" bpmnElement="portfolio-programs-scope__Flow_5">
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1240" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-scope__Flow_6_di" bpmnElement="portfolio-programs-scope__Flow_6">
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="portfolio-programs-associate__Diagram">
+    <bpmndi:BPMNPlane id="portfolio-programs-associate__Plane" bpmnElement="portfolio-programs-associate__Collaboration_portfolio-programs-associate">
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Pool_di" bpmnElement="portfolio-programs-associate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1140" height="400" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Lane_0_di" bpmnElement="portfolio-programs-associate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1110" height="400" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Event_start_di" bpmnElement="portfolio-programs-associate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Gateway_change_di" bpmnElement="portfolio-programs-associate__Gateway_change">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Activity_portfolio_programs_associate_1_di" bpmnElement="portfolio-programs-associate__Activity_portfolio_programs_associate_1">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Activity_portfolio_programs_associate_2_di" bpmnElement="portfolio-programs-associate__Activity_portfolio_programs_associate_2">
+        <dc:Bounds x="580" y="280" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Event_end_di" bpmnElement="portfolio-programs-associate__Event_end">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-associate__Event_end_remove_di" bpmnElement="portfolio-programs-associate__Event_end_remove">
+        <dc:Bounds x="940" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="portfolio-programs-associate__Flow_1_di" bpmnElement="portfolio-programs-associate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-associate__Flow_2_di" bpmnElement="portfolio-programs-associate__Flow_2">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="469" y="86" width="82" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-associate__Flow_3_di" bpmnElement="portfolio-programs-associate__Flow_3">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="320" />
+        <di:waypoint x="580" y="320" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="320" y="218" width="90" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-associate__Flow_4_di" bpmnElement="portfolio-programs-associate__Flow_4">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-associate__Flow_5_di" bpmnElement="portfolio-programs-associate__Flow_5">
+        <di:waypoint x="740" y="320" />
+        <di:waypoint x="940" y="320" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="portfolio-programs-inspect__Diagram">
+    <bpmndi:BPMNPlane id="portfolio-programs-inspect__Plane" bpmnElement="portfolio-programs-inspect__Collaboration_portfolio-programs-inspect">
+      <bpmndi:BPMNShape id="portfolio-programs-inspect__Pool_di" bpmnElement="portfolio-programs-inspect__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-inspect__Lane_0_di" bpmnElement="portfolio-programs-inspect__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-inspect__Event_start_di" bpmnElement="portfolio-programs-inspect__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-inspect__Activity_portfolio_programs_inspect_1_di" bpmnElement="portfolio-programs-inspect__Activity_portfolio_programs_inspect_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-inspect__Event_end_di" bpmnElement="portfolio-programs-inspect__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="portfolio-programs-inspect__Flow_1_di" bpmnElement="portfolio-programs-inspect__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-inspect__Flow_2_di" bpmnElement="portfolio-programs-inspect__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="portfolio-programs-report__Diagram">
+    <bpmndi:BPMNPlane id="portfolio-programs-report__Plane" bpmnElement="portfolio-programs-report__Collaboration_portfolio-programs-report">
+      <bpmndi:BPMNShape id="portfolio-programs-report__Pool_di" bpmnElement="portfolio-programs-report__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-report__Lane_0_di" bpmnElement="portfolio-programs-report__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-report__Event_start_di" bpmnElement="portfolio-programs-report__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-report__Activity_portfolio_programs_report_1_di" bpmnElement="portfolio-programs-report__Activity_portfolio_programs_report_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-report__Event_end_di" bpmnElement="portfolio-programs-report__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="portfolio-programs-report__Flow_1_di" bpmnElement="portfolio-programs-report__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-report__Flow_2_di" bpmnElement="portfolio-programs-report__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="portfolio-programs-status__Diagram">
+    <bpmndi:BPMNPlane id="portfolio-programs-status__Plane" bpmnElement="portfolio-programs-status__Collaboration_portfolio-programs-status">
+      <bpmndi:BPMNShape id="portfolio-programs-status__Pool_di" bpmnElement="portfolio-programs-status__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="760" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Lane_0_di" bpmnElement="portfolio-programs-status__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="760" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Activity_portfolio_programs_status_1_di" bpmnElement="portfolio-programs-status__Activity_portfolio_programs_status_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Activity_portfolio_programs_status_2_di" bpmnElement="portfolio-programs-status__Activity_portfolio_programs_status_2">
+        <dc:Bounds x="340" y="280" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Activity_portfolio_programs_status_3_di" bpmnElement="portfolio-programs-status__Activity_portfolio_programs_status_3">
+        <dc:Bounds x="340" y="460" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Activity_portfolio_programs_status_4_di" bpmnElement="portfolio-programs-status__Activity_portfolio_programs_status_4">
+        <dc:Bounds x="340" y="640" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_end_di" bpmnElement="portfolio-programs-status__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_end_complete_di" bpmnElement="portfolio-programs-status__Event_end_complete">
+        <dc:Bounds x="700" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_end_cancel_di" bpmnElement="portfolio-programs-status__Event_end_cancel">
+        <dc:Bounds x="700" y="480" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="530" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_end_reopen_di" bpmnElement="portfolio-programs-status__Event_end_reopen">
+        <dc:Bounds x="700" y="660" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="710" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_request_activate_di" bpmnElement="portfolio-programs-status__Event_request_activate">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_request_complete_di" bpmnElement="portfolio-programs-status__Event_request_complete">
+        <dc:Bounds x="160" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_request_cancel_di" bpmnElement="portfolio-programs-status__Event_request_cancel">
+        <dc:Bounds x="160" y="480" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="530" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Event_request_reopen_di" bpmnElement="portfolio-programs-status__Event_request_reopen">
+        <dc:Bounds x="160" y="660" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="710" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_1_di" bpmnElement="portfolio-programs-status__Flow_1">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_2_di" bpmnElement="portfolio-programs-status__Flow_2">
+        <di:waypoint x="500" y="320" />
+        <di:waypoint x="700" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_3_di" bpmnElement="portfolio-programs-status__Flow_3">
+        <di:waypoint x="500" y="500" />
+        <di:waypoint x="700" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_4_di" bpmnElement="portfolio-programs-status__Flow_4">
+        <di:waypoint x="500" y="680" />
+        <di:waypoint x="700" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_5_di" bpmnElement="portfolio-programs-status__Flow_5">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_6_di" bpmnElement="portfolio-programs-status__Flow_6">
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="340" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_7_di" bpmnElement="portfolio-programs-status__Flow_7">
+        <di:waypoint x="200" y="500" />
+        <di:waypoint x="340" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="portfolio-programs-status__Flow_8_di" bpmnElement="portfolio-programs-status__Flow_8">
+        <di:waypoint x="200" y="680" />
+        <di:waypoint x="340" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="portfolio-programs-status__Note_1_di" bpmnElement="portfolio-programs-status__Note_1">
+        <dc:Bounds x="100" y="860" width="720" height="80" />
+      </bpmndi:BPMNShape>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>

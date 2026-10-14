@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_supplier-evaluation-complete" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_supplier-evaluation-complete" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_supplier-evaluation-complete">
     <bpmn:participant id="Pool" name="Complete supplier improvement action" processRef="Process_supplier-evaluation-complete" />
   </bpmn:collaboration>
@@ -31,33 +31,33 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_supplier-evaluation-complete">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="900" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="840" height="280" />
+        <dc:Bounds x="70" y="40" width="870" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_supplier_evaluation_complete_complete_di" bpmnElement="Activity_supplier_evaluation_complete_complete">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="700" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="645" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

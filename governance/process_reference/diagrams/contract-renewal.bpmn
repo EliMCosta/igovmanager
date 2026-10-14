@@ -1,20 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_contract-renewal" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_contract-renewal" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_contract-renewal">
     <bpmn:participant id="Pool" name="Contract renewal and configured flow" processRef="Process_contract-renewal" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal" isExecutable="false">
     <bpmn:documentation>Decide and carry out the renewal of a contract term, with its optional configured flow.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Worker">
-        <bpmn:flowNodeRef>Activity_project</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_status</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_autocancel</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_alerts_begin</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_alerts</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_alerts_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Contract manager">
+      <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_begin</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
@@ -25,16 +17,27 @@
         <bpmn:flowNodeRef>Activity_cancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_flow_cancelled</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Assigned executor or eligible pool member">
-        <bpmn:flowNodeRef>Activity_perform</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Contract inspector">
-        <bpmn:flowNodeRef>Activity_extend</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Planning manager">
+      <bpmn:lane id="Lane_1" name="Planning manager">
         <bpmn:flowNodeRef>Activity_plan</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_new_procurement</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Assigned executor or eligible pool member">
+        <bpmn:flowNodeRef>Gateway_join_perform</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_perform</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Worker">
+        <bpmn:flowNodeRef>Activity_project</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_status</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_autocancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_alerts_begin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_alerts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_alerts_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_flow_cancelled_autocancel</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Contract inspector">
+        <bpmn:flowNodeRef>Gateway_join_extend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_extend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_begin" name="Renewal window opens">
@@ -82,10 +85,15 @@
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_perform" name="Perform the configured tasks" calledElement="Process_contract-renewal-perform">
-      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_perform">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_perform" name="Perform the configured tasks" calledElement="Process_contract-renewal-perform">
+      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_project" name="Project progress and completion" calledElement="Process_contract-renewal-project">
@@ -111,15 +119,19 @@
       <bpmn:incoming>Flow_16</bpmn:incoming>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_flow_cancelled" name="Renewal flow cancelled">
-      <bpmn:documentation>Renewal flow cancelled</bpmn:documentation>
+    <bpmn:endEvent id="Event_flow_cancelled" name="Cancelled flow and recorded reason">
+      <bpmn:documentation>Cancelled flow and recorded reason</bpmn:documentation>
       <bpmn:incoming>Flow_17</bpmn:incoming>
-      <bpmn:incoming>Flow_18</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:callActivity id="Activity_extend" name="Formalize the term extension" calledElement="Process_contract-renewal-extend">
-      <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_extend">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_9</bpmn:incoming>
       <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_extend" name="Formalize the term extension" calledElement="Process_contract-renewal-extend">
+      <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:outgoing>Flow_19</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Term extended; next renewal cycle">
@@ -129,6 +141,9 @@
     <bpmn:startEvent id="Event_alerts_begin" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_alerts_begin">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_alerts" name="Monitor renewal deadlines" calledElement="Process_contract-renewal-alerts">
       <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
@@ -139,292 +154,1071 @@
       <bpmn:documentation>Renewal alerts issued</bpmn:documentation>
       <bpmn:incoming>Flow_21</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:endEvent id="Event_flow_cancelled_autocancel" name="Cancelled flow">
+      <bpmn:documentation>Cancelled flow</bpmn:documentation>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_begin" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_decide" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_decide" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_4" name="Renew" sourceRef="Gateway_decision" targetRef="Gateway_route" />
-    <bpmn:sequenceFlow id="Flow_5" name="New procurement" sourceRef="Gateway_decision" targetRef="Activity_plan" />
-    <bpmn:sequenceFlow id="Flow_6" name="No renewal" sourceRef="Gateway_decision" targetRef="Event_no_renewal" />
+    <bpmn:sequenceFlow id="Flow_4" name="Renew" sourceRef="Gateway_decision" targetRef="Gateway_route">
+      <bpmn:conditionExpression>Renewal decision? — Renew</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" name="New procurement" sourceRef="Gateway_decision" targetRef="Activity_plan">
+      <bpmn:conditionExpression>Renewal decision? — New procurement</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" name="No renewal" sourceRef="Gateway_decision" targetRef="Event_no_renewal">
+      <bpmn:conditionExpression>Renewal decision? — No renewal</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_plan" targetRef="Event_new_procurement" />
-    <bpmn:sequenceFlow id="Flow_8" name="Start configured flow" sourceRef="Gateway_route" targetRef="Activity_start" />
-    <bpmn:sequenceFlow id="Flow_9" name="Formalize without a flow" sourceRef="Gateway_route" targetRef="Activity_extend" />
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_start" targetRef="Activity_perform" />
+    <bpmn:sequenceFlow id="Flow_8" name="Start configured flow" sourceRef="Gateway_route" targetRef="Activity_start">
+      <bpmn:conditionExpression>Use a configured flow? — Start configured flow</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Formalize without a flow" sourceRef="Gateway_route" targetRef="Gateway_join_extend">
+      <bpmn:conditionExpression>Use a configured flow? — Formalize without a flow</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_start" targetRef="Gateway_join_perform" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_perform" targetRef="Activity_project" />
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_project" targetRef="Gateway_status" />
-    <bpmn:sequenceFlow id="Flow_13" name="More steps" sourceRef="Gateway_status" targetRef="Activity_perform" />
-    <bpmn:sequenceFlow id="Flow_14" name="Cancel flow" sourceRef="Gateway_status" targetRef="Activity_cancel" />
-    <bpmn:sequenceFlow id="Flow_15" name="Flow complete" sourceRef="Gateway_status" targetRef="Activity_extend" />
-    <bpmn:sequenceFlow id="Flow_16" name="Steps cancelled or renewal ended" sourceRef="Gateway_status" targetRef="Activity_autocancel" />
+    <bpmn:sequenceFlow id="Flow_13" name="More steps" sourceRef="Gateway_status" targetRef="Gateway_join_perform">
+      <bpmn:conditionExpression>Flow outcome? — More steps</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_14" name="Cancel flow" sourceRef="Gateway_status" targetRef="Activity_cancel">
+      <bpmn:conditionExpression>Flow outcome? — Cancel flow</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_15" name="Flow complete" sourceRef="Gateway_status" targetRef="Gateway_join_extend">
+      <bpmn:conditionExpression>Flow outcome? — Flow complete</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_16" name="Steps cancelled or renewal ended" sourceRef="Gateway_status" targetRef="Activity_autocancel">
+      <bpmn:conditionExpression>Flow outcome? — Steps cancelled or renewal ended</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_cancel" targetRef="Event_flow_cancelled" />
-    <bpmn:sequenceFlow id="Flow_18" sourceRef="Activity_autocancel" targetRef="Event_flow_cancelled" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Activity_autocancel" targetRef="Event_flow_cancelled_autocancel" />
     <bpmn:sequenceFlow id="Flow_19" sourceRef="Activity_extend" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_20" sourceRef="Event_alerts_begin" targetRef="Activity_alerts" />
     <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_alerts" targetRef="Event_alerts_end" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Gateway_join_perform" targetRef="Activity_perform" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Gateway_join_extend" targetRef="Activity_extend" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-prepare__Collaboration_contract-renewal-prepare">
+    <bpmn:participant id="contract-renewal-prepare__Pool" name="Prepare the renewal decision" processRef="Process_contract-renewal-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-prepare" isExecutable="false">
+    <bpmn:documentation>From the configured number of days before the term ends, the contract's designated people see it in their work queue as renewal decision due, then overdue. Check the term and the responsible people, and that an approved performance evaluation of this contract from the last 12 months exists; start one in supplier evaluation when it is missing.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-prepare__LaneSet">
+      <bpmn:lane id="contract-renewal-prepare__Lane_0" name="Contract manager">
+        <bpmn:flowNodeRef>contract-renewal-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-prepare__Activity_contract_renewal_prepare_prepare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-prepare__Event_start" name="Contract term, designations and supplier evaluations">
+      <bpmn:documentation>Contract term enters the renewal window.</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare" name="Review renewal eligibility">
+      <bpmn:documentation>From the configured number of days before the term ends, the contract's designated people see it in their work queue as renewal decision due, then overdue. Check the term and the responsible people, and that an approved performance evaluation of this contract from the last 12 months exists; start one in supplier evaluation when it is missing.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="contract-renewal-prepare__Event_end" name="Contract ready for the renewal decision">
+      <bpmn:documentation>Contract ready for the renewal decision</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-prepare__Flow_1" sourceRef="contract-renewal-prepare__Event_start" targetRef="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare" />
+    <bpmn:sequenceFlow id="contract-renewal-prepare__Flow_2" sourceRef="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare" targetRef="contract-renewal-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-start__Collaboration_contract-renewal-start">
+    <bpmn:participant id="contract-renewal-start__Pool" name="Start the configured flow" processRef="Process_contract-renewal-start" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-start" isExecutable="false">
+    <bpmn:documentation>Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-start__LaneSet">
+      <bpmn:lane id="contract-renewal-start__Lane_0" name="Contract manager">
+        <bpmn:flowNodeRef>contract-renewal-start__Event_begin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-start__Activity_contract_renewal_start_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-start__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-start__Event_begin" name="Eligible subject and active matching template">
+      <bpmn:documentation>Eligible subject and active matching template</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-start__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="contract-renewal-start__Activity_contract_renewal_start_start" name="Start a saved template">
+      <bpmn:documentation>Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-start__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-start__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="contract-renewal-start__Event_end" name="Running flow and frozen task steps">
+      <bpmn:documentation>Running flow and frozen task steps</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-start__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-start__Flow_1" sourceRef="contract-renewal-start__Event_begin" targetRef="contract-renewal-start__Activity_contract_renewal_start_start" />
+    <bpmn:sequenceFlow id="contract-renewal-start__Flow_2" sourceRef="contract-renewal-start__Activity_contract_renewal_start_start" targetRef="contract-renewal-start__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-perform__Collaboration_contract-renewal-perform">
+    <bpmn:participant id="contract-renewal-perform__Pool" name="Perform the configured tasks" processRef="Process_contract-renewal-perform" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-perform" isExecutable="false">
+    <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-perform__LaneSet">
+      <bpmn:lane id="contract-renewal-perform__Lane_0" name="Assigned executor or eligible pool member">
+        <bpmn:flowNodeRef>contract-renewal-perform__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-perform__Activity_contract_renewal_perform_perform</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-perform__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-perform__Event_start" name="Frozen run step and completed prerequisites">
+      <bpmn:documentation>Frozen run step and completed prerequisites</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-perform__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="contract-renewal-perform__Activity_contract_renewal_perform_perform" name="Execute a saved flow step">
+      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-perform__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-perform__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="contract-renewal-perform__Event_end" name="Step result and task evidence">
+      <bpmn:documentation>Step result and task evidence</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-perform__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-perform__Flow_1" sourceRef="contract-renewal-perform__Event_start" targetRef="contract-renewal-perform__Activity_contract_renewal_perform_perform" />
+    <bpmn:sequenceFlow id="contract-renewal-perform__Flow_2" sourceRef="contract-renewal-perform__Activity_contract_renewal_perform_perform" targetRef="contract-renewal-perform__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-project__Collaboration_contract-renewal-project">
+    <bpmn:participant id="contract-renewal-project__Pool" name="Project progress and completion" processRef="Process_contract-renewal-project" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-project" isExecutable="false">
+    <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-project__LaneSet">
+      <bpmn:lane id="contract-renewal-project__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>contract-renewal-project__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-project__Activity_contract_renewal_project_project</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-project__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-project__Event_start" name="Running flow and actual step dates">
+      <bpmn:documentation>Running flow and actual step dates</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-project__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="contract-renewal-project__Activity_contract_renewal_project_project" name="Reproject the running flow">
+      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-project__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-project__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="contract-renewal-project__Event_end" name="Projection, alerts or completed run">
+      <bpmn:documentation>Projection, alerts or completed run</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-project__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-project__Flow_1" sourceRef="contract-renewal-project__Event_start" targetRef="contract-renewal-project__Activity_contract_renewal_project_project" />
+    <bpmn:sequenceFlow id="contract-renewal-project__Flow_2" sourceRef="contract-renewal-project__Activity_contract_renewal_project_project" targetRef="contract-renewal-project__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-cancel__Collaboration_contract-renewal-cancel">
+    <bpmn:participant id="contract-renewal-cancel__Pool" name="Cancel an open flow" processRef="Process_contract-renewal-cancel" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-cancel" isExecutable="false">
+    <bpmn:documentation>Provide a reason and use the subject-authorized cancellation action. Open step tasks are cancelled, and the renewal start date this run set is cleared; the Renew decision stays.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-cancel__LaneSet">
+      <bpmn:lane id="contract-renewal-cancel__Lane_0" name="Contract manager">
+        <bpmn:flowNodeRef>contract-renewal-cancel__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-cancel__Activity_contract_renewal_cancel_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-cancel__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-cancel__Event_start" name="Running flow and cancellation reason">
+      <bpmn:documentation>Running flow and cancellation reason</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-cancel__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="contract-renewal-cancel__Activity_contract_renewal_cancel_cancel" name="Request flow cancellation">
+      <bpmn:documentation>Provide a reason and use the subject-authorized cancellation action. Open step tasks are cancelled, and the renewal start date this run set is cleared; the Renew decision stays.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-cancel__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-cancel__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="contract-renewal-cancel__Event_end" name="Cancelled flow and recorded reason">
+      <bpmn:documentation>Cancelled flow and recorded reason</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-cancel__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-cancel__Flow_1" sourceRef="contract-renewal-cancel__Event_start" targetRef="contract-renewal-cancel__Activity_contract_renewal_cancel_cancel" />
+    <bpmn:sequenceFlow id="contract-renewal-cancel__Flow_2" sourceRef="contract-renewal-cancel__Activity_contract_renewal_cancel_cancel" targetRef="contract-renewal-cancel__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-alerts__Collaboration_contract-renewal-alerts">
+    <bpmn:participant id="contract-renewal-alerts__Pool" name="Monitor renewal deadlines" processRef="Process_contract-renewal-alerts" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-alerts" isExecutable="false">
+    <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-alerts__LaneSet">
+      <bpmn:lane id="contract-renewal-alerts__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>contract-renewal-alerts__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-alerts__Activity_contract_renewal_alerts_alerts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-alerts__Activity_contract_renewal_alerts_latest</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-alerts__Gateway_job</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-alerts__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-alerts__Event_end_latest</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-alerts__Event_start" name="Term, renewal decision and configured template duration">
+      <bpmn:documentation>Daily schedule.</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-alerts__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="contract-renewal-alerts__Activity_contract_renewal_alerts_alerts" name="Issue contract term alerts">
+      <bpmn:documentation>Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-alerts__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-alerts__Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="contract-renewal-alerts__Activity_contract_renewal_alerts_latest" name="Issue latest flow start alerts">
+      <bpmn:documentation>In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-alerts__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-alerts__Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="contract-renewal-alerts__Gateway_job" name="Daily job?">
+      <bpmn:documentation>Daily job?</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-alerts__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-alerts__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>contract-renewal-alerts__Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="contract-renewal-alerts__Event_end" name="Deduplicated term alerts">
+      <bpmn:documentation>Deduplicated term alerts</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-alerts__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="contract-renewal-alerts__Event_end_latest" name="Deduplicated start alerts">
+      <bpmn:documentation>Deduplicated start alerts</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-alerts__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-alerts__Flow_1" sourceRef="contract-renewal-alerts__Event_start" targetRef="contract-renewal-alerts__Gateway_job" />
+    <bpmn:sequenceFlow id="contract-renewal-alerts__Flow_2" name="Term alerts" sourceRef="contract-renewal-alerts__Gateway_job" targetRef="contract-renewal-alerts__Activity_contract_renewal_alerts_alerts">
+      <bpmn:conditionExpression>Daily job? — Term alerts</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="contract-renewal-alerts__Flow_3" sourceRef="contract-renewal-alerts__Activity_contract_renewal_alerts_alerts" targetRef="contract-renewal-alerts__Event_end" />
+    <bpmn:sequenceFlow id="contract-renewal-alerts__Flow_4" name="Flow start alerts" sourceRef="contract-renewal-alerts__Gateway_job" targetRef="contract-renewal-alerts__Activity_contract_renewal_alerts_latest">
+      <bpmn:conditionExpression>Daily job? — Flow start alerts</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="contract-renewal-alerts__Flow_5" sourceRef="contract-renewal-alerts__Activity_contract_renewal_alerts_latest" targetRef="contract-renewal-alerts__Event_end_latest" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-decide__Collaboration_contract-renewal-decide">
+    <bpmn:participant id="contract-renewal-decide__Pool" name="Record the renewal decision" processRef="Process_contract-renewal-decide" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-decide" isExecutable="false">
+    <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-decide__LaneSet">
+      <bpmn:lane id="contract-renewal-decide__Lane_0" name="Contract manager">
+        <bpmn:flowNodeRef>contract-renewal-decide__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-decide__Activity_contract_renewal_decide_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-decide__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-decide__Event_start" name="Contract term and approved evaluation">
+      <bpmn:documentation>Approved recent evaluation available.</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-decide__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="contract-renewal-decide__Activity_contract_renewal_decide_decide" name="Record the renewal decision">
+      <bpmn:documentation>On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-decide__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-decide__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="contract-renewal-decide__Event_end" name="Recorded renewal decision">
+      <bpmn:documentation>Recorded renewal decision</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-decide__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-decide__Flow_1" sourceRef="contract-renewal-decide__Event_start" targetRef="contract-renewal-decide__Activity_contract_renewal_decide_decide" />
+    <bpmn:sequenceFlow id="contract-renewal-decide__Flow_2" sourceRef="contract-renewal-decide__Activity_contract_renewal_decide_decide" targetRef="contract-renewal-decide__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-plan__Collaboration_contract-renewal-plan">
+    <bpmn:participant id="contract-renewal-plan__Pool" name="Plan the renewal or new procurement demand" processRef="Process_contract-renewal-plan" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-plan" isExecutable="false">
+    <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-plan__LaneSet">
+      <bpmn:lane id="contract-renewal-plan__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>contract-renewal-plan__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-plan__Gateway_who</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-plan__Gateway_join_register</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-plan__Activity_contract_renewal_plan_register</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-plan__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="contract-renewal-plan__Lane_1" name="Contract manager">
+        <bpmn:flowNodeRef>contract-renewal-plan__Activity_contract_renewal_plan_request</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-plan__Event_start" name="Contract with a Renew or new-procurement decision">
+      <bpmn:documentation>Renew or new-procurement decision recorded.</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-plan__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="contract-renewal-plan__Gateway_who" name="Who registers?">
+      <bpmn:documentation>Who registers?</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-plan__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-plan__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>contract-renewal-plan__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="contract-renewal-plan__Activity_contract_renewal_plan_request" name="Request the demand from planning">
+      <bpmn:documentation>A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-plan__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-plan__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="contract-renewal-plan__Gateway_join_register">
+      <bpmn:documentation />
+      <bpmn:incoming>contract-renewal-plan__Flow_3</bpmn:incoming>
+      <bpmn:incoming>contract-renewal-plan__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-plan__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="contract-renewal-plan__Activity_contract_renewal_plan_register" name="Register the renewal or new procurement demand">
+      <bpmn:documentation>From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-plan__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-plan__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="contract-renewal-plan__Event_end" name="Registered planning demand">
+      <bpmn:documentation>Registered planning demand</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-plan__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-plan__Flow_1" sourceRef="contract-renewal-plan__Event_start" targetRef="contract-renewal-plan__Gateway_who" />
+    <bpmn:sequenceFlow id="contract-renewal-plan__Flow_2" name="Contract manager without planning access" sourceRef="contract-renewal-plan__Gateway_who" targetRef="contract-renewal-plan__Activity_contract_renewal_plan_request">
+      <bpmn:conditionExpression>Who registers? — Contract manager without planning access</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="contract-renewal-plan__Flow_3" name="Planning manager" sourceRef="contract-renewal-plan__Gateway_who" targetRef="contract-renewal-plan__Gateway_join_register">
+      <bpmn:conditionExpression>Who registers? — Planning manager</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="contract-renewal-plan__Flow_4" sourceRef="contract-renewal-plan__Activity_contract_renewal_plan_request" targetRef="contract-renewal-plan__Gateway_join_register" />
+    <bpmn:sequenceFlow id="contract-renewal-plan__Flow_5" sourceRef="contract-renewal-plan__Activity_contract_renewal_plan_register" targetRef="contract-renewal-plan__Event_end" />
+    <bpmn:sequenceFlow id="contract-renewal-plan__Flow_6" sourceRef="contract-renewal-plan__Gateway_join_register" targetRef="contract-renewal-plan__Activity_contract_renewal_plan_register" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-autocancel__Collaboration_contract-renewal-autocancel">
+    <bpmn:participant id="contract-renewal-autocancel__Pool" name="Cancel the flow automatically" processRef="Process_contract-renewal-autocancel" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-autocancel" isExecutable="false">
+    <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-autocancel__LaneSet">
+      <bpmn:lane id="contract-renewal-autocancel__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>contract-renewal-autocancel__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-autocancel__Activity_contract_renewal_autocancel_autocancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-autocancel__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-autocancel__Event_start" name="Running flow">
+      <bpmn:documentation>All steps cancelled or contract closed.</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-autocancel__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="contract-renewal-autocancel__Activity_contract_renewal_autocancel_autocancel" name="Cancel the flow automatically">
+      <bpmn:documentation>Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-autocancel__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-autocancel__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="contract-renewal-autocancel__Event_end" name="Cancelled flow">
+      <bpmn:documentation>Cancelled flow</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-autocancel__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-autocancel__Flow_1" sourceRef="contract-renewal-autocancel__Event_start" targetRef="contract-renewal-autocancel__Activity_contract_renewal_autocancel_autocancel" />
+    <bpmn:sequenceFlow id="contract-renewal-autocancel__Flow_2" sourceRef="contract-renewal-autocancel__Activity_contract_renewal_autocancel_autocancel" targetRef="contract-renewal-autocancel__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="contract-renewal-extend__Collaboration_contract-renewal-extend">
+    <bpmn:participant id="contract-renewal-extend__Pool" name="Formalize the term extension" processRef="Process_contract-renewal-extend" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_contract-renewal-extend" isExecutable="false">
+    <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+    <bpmn:laneSet id="contract-renewal-extend__LaneSet">
+      <bpmn:lane id="contract-renewal-extend__Lane_0" name="Contract inspector">
+        <bpmn:flowNodeRef>contract-renewal-extend__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-extend__Activity_contract_renewal_extend_addendum</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="contract-renewal-extend__Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>contract-renewal-extend__Activity_contract_renewal_extend_reset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>contract-renewal-extend__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="contract-renewal-extend__Event_start" name="Signed term-extension addendum">
+      <bpmn:documentation>Renewal ready to formalize.</bpmn:documentation>
+      <bpmn:outgoing>contract-renewal-extend__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="contract-renewal-extend__Activity_contract_renewal_extend_addendum" name="Add the term-extension addendum">
+      <bpmn:documentation>Record the signed addendum whose end date extends the term, from the contract's next action.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-extend__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-extend__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="contract-renewal-extend__Activity_contract_renewal_extend_reset" name="Start the next renewal cycle">
+      <bpmn:documentation>When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle.</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-extend__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>contract-renewal-extend__Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="contract-renewal-extend__Event_end" name="Extended term and reset renewal decision">
+      <bpmn:documentation>Extended term and reset renewal decision</bpmn:documentation>
+      <bpmn:incoming>contract-renewal-extend__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="contract-renewal-extend__Flow_1" sourceRef="contract-renewal-extend__Event_start" targetRef="contract-renewal-extend__Activity_contract_renewal_extend_addendum" />
+    <bpmn:sequenceFlow id="contract-renewal-extend__Flow_2" sourceRef="contract-renewal-extend__Activity_contract_renewal_extend_addendum" targetRef="contract-renewal-extend__Activity_contract_renewal_extend_reset" />
+    <bpmn:sequenceFlow id="contract-renewal-extend__Flow_3" sourceRef="contract-renewal-extend__Activity_contract_renewal_extend_reset" targetRef="contract-renewal-extend__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_contract-renewal">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="4440" height="1760" />
+        <dc:Bounds x="40" y="40" width="3840" height="1360" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="4410" height="352" />
+        <dc:Bounds x="70" y="40" width="3810" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="392" width="4410" height="352" />
+        <dc:Bounds x="70" y="440" width="3810" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="744" width="4410" height="352" />
+        <dc:Bounds x="70" y="660" width="3810" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="1096" width="4410" height="352" />
+        <dc:Bounds x="70" y="880" width="3810" height="300" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1448" width="4410" height="352" />
+        <dc:Bounds x="70" y="1180" width="3810" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_begin_di" bpmnElement="Event_begin">
-        <dc:Bounds x="757" y="636" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="684" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="906" y="610" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
-        <dc:Bounds x="1116" y="610" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1380" y="629" width="50" height="50" />
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="691" width="110" height="42" />
+          <dc:Bounds x="862" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_plan_di" bpmnElement="Activity_plan" isExpanded="false">
-        <dc:Bounds x="3636" y="1666" width="158" height="88" />
+        <dc:Bounds x="1180" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_new_procurement_di" bpmnElement="Event_new_procurement">
-        <dc:Bounds x="3907" y="1692" width="36" height="36" />
+        <dc:Bounds x="1540" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3870" y="1740" width="110" height="42" />
+          <dc:Bounds x="1485" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_no_renewal_di" bpmnElement="Event_no_renewal">
-        <dc:Bounds x="4117" y="636" width="36" height="36" />
+        <dc:Bounds x="1240" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4080" y="684" width="110" height="42" />
+          <dc:Bounds x="1185" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_route_di" bpmnElement="Gateway_route">
-        <dc:Bounds x="1590" y="629" width="50" height="50" />
+        <dc:Bounds x="1240" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="691" width="110" height="42" />
+          <dc:Bounds x="1102" y="248" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_start_di" bpmnElement="Activity_start" isExpanded="false">
-        <dc:Bounds x="1746" y="610" width="158" height="88" />
+        <dc:Bounds x="1480" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_perform_di" bpmnElement="Gateway_join_perform">
+        <dc:Bounds x="1840" y="740" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_perform_di" bpmnElement="Activity_perform" isExpanded="false">
-        <dc:Bounds x="1956" y="962" width="158" height="88" />
+        <dc:Bounds x="2020" y="720" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_project_di" bpmnElement="Activity_project" isExpanded="false">
-        <dc:Bounds x="2166" y="258" width="158" height="88" />
+        <dc:Bounds x="2320" y="980" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_status_di" bpmnElement="Gateway_status">
-        <dc:Bounds x="2430" y="277" width="50" height="50" />
+        <dc:Bounds x="2680" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="339" width="110" height="42" />
+          <dc:Bounds x="2542" y="948" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_cancel_di" bpmnElement="Activity_cancel" isExpanded="false">
-        <dc:Bounds x="2586" y="610" width="158" height="88" />
+        <dc:Bounds x="2980" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_autocancel_di" bpmnElement="Activity_autocancel" isExpanded="false">
-        <dc:Bounds x="2796" y="258" width="158" height="88" />
+        <dc:Bounds x="2980" y="980" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_flow_cancelled_di" bpmnElement="Event_flow_cancelled">
-        <dc:Bounds x="3067" y="636" width="36" height="36" />
+        <dc:Bounds x="3340" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3030" y="684" width="110" height="42" />
+          <dc:Bounds x="3285" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_extend_di" bpmnElement="Gateway_join_extend">
+        <dc:Bounds x="3040" y="1260" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_extend_di" bpmnElement="Activity_extend" isExpanded="false">
-        <dc:Bounds x="3216" y="1314" width="158" height="88" />
+        <dc:Bounds x="3280" y="1240" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="3487" y="1340" width="36" height="36" />
+        <dc:Bounds x="3640" y="1260" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3450" y="1388" width="110" height="42" />
+          <dc:Bounds x="3585" y="1310" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_alerts_begin_di" bpmnElement="Event_alerts_begin">
-        <dc:Bounds x="127" y="284" width="36" height="36" />
+        <dc:Bounds x="160" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="332" width="110" height="42" />
+          <dc:Bounds x="105" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_alerts_di" bpmnElement="Activity_alerts" isExpanded="false">
-        <dc:Bounds x="276" y="258" width="158" height="88" />
+        <dc:Bounds x="340" y="980" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_alerts_end_di" bpmnElement="Event_alerts_end">
-        <dc:Bounds x="547" y="284" width="36" height="36" />
+        <dc:Bounds x="700" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="332" width="110" height="42" />
+          <dc:Bounds x="645" y="1050" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_flow_cancelled_autocancel_di" bpmnElement="Event_flow_cancelled_autocancel">
+        <dc:Bounds x="3340" y="1000" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3285" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="793" y="654" />
-        <di:waypoint x="906" y="654" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1064" y="654" />
-        <di:waypoint x="1116" y="654" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1274" y="654" />
-        <di:waypoint x="1380" y="654" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1430" y="654" />
-        <di:waypoint x="1590" y="654" />
+        <di:waypoint x="1034" y="146" />
+        <di:waypoint x="1060" y="146" />
+        <di:waypoint x="1060" y="320" />
+        <di:waypoint x="1240" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1480" y="580" width="60" height="26" />
+          <dc:Bounds x="1129" y="330" width="42" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1430" y="654" />
-        <di:waypoint x="1446" y="654" />
-        <di:waypoint x="1446" y="432" />
-        <di:waypoint x="3620" y="432" />
-        <di:waypoint x="3620" y="1710" />
-        <di:waypoint x="3636" y="1710" />
+        <di:waypoint x="1020" y="160" />
+        <di:waypoint x="1020" y="540" />
+        <di:waypoint x="1180" y="540" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2507.5" y="402" width="105" height="26" />
+          <dc:Bounds x="923" y="334.5" width="87" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1430" y="654" />
-        <di:waypoint x="1446" y="654" />
-        <di:waypoint x="1446" y="468" />
-        <di:waypoint x="4101" y="468" />
-        <di:waypoint x="4101" y="654" />
-        <di:waypoint x="4117" y="654" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1240" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2735" y="438" width="70" height="26" />
+          <dc:Bounds x="1101" y="112" width="78" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="3794" y="1710" />
-        <di:waypoint x="3907" y="1710" />
+        <di:waypoint x="1340" y="540" />
+        <di:waypoint x="1540" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1640" y="654" />
-        <di:waypoint x="1746" y="654" />
+        <di:waypoint x="1260" y="300" />
+        <di:waypoint x="1260" y="240" />
+        <di:waypoint x="1440" y="240" />
+        <di:waypoint x="1440" y="140" />
+        <di:waypoint x="1480" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1646.5" y="580" width="147" height="26" />
+          <dc:Bounds x="1311" y="250" width="78" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1640" y="654" />
-        <di:waypoint x="1656" y="654" />
-        <di:waypoint x="1656" y="504" />
-        <di:waypoint x="3200" y="504" />
-        <di:waypoint x="3200" y="1358" />
-        <di:waypoint x="3216" y="1358" />
+        <di:waypoint x="1260" y="340" />
+        <di:waypoint x="1260" y="480" />
+        <di:waypoint x="2940" y="480" />
+        <di:waypoint x="2940" y="1240" />
+        <di:waypoint x="3060" y="1240" />
+        <di:waypoint x="3060" y="1260" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2371" y="474" width="168" height="26" />
+          <dc:Bounds x="2056.5" y="490" width="87" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1904" y="654" />
-        <di:waypoint x="1920" y="654" />
-        <di:waypoint x="1920" y="540" />
-        <di:waypoint x="1940" y="540" />
-        <di:waypoint x="1940" y="1006" />
-        <di:waypoint x="1956" y="1006" />
+        <di:waypoint x="1640" y="140" />
+        <di:waypoint x="1860" y="140" />
+        <di:waypoint x="1860" y="740" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="2114" y="1006" />
-        <di:waypoint x="2130" y="1006" />
-        <di:waypoint x="2130" y="80" />
-        <di:waypoint x="2150" y="80" />
-        <di:waypoint x="2150" y="302" />
-        <di:waypoint x="2166" y="302" />
+        <di:waypoint x="2180" y="760" />
+        <di:waypoint x="2300" y="760" />
+        <di:waypoint x="2300" y="1020" />
+        <di:waypoint x="2320" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="2324" y="302" />
-        <di:waypoint x="2430" y="302" />
+        <di:waypoint x="2480" y="1020" />
+        <di:waypoint x="2680" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="2480" y="302" />
-        <di:waypoint x="2496" y="302" />
-        <di:waypoint x="2496" y="94" />
-        <di:waypoint x="1940" y="94" />
-        <di:waypoint x="1940" y="1006" />
-        <di:waypoint x="1956" y="1006" />
+        <di:waypoint x="2714" y="1014" />
+        <di:waypoint x="2740" y="1014" />
+        <di:waypoint x="2740" y="820" />
+        <di:waypoint x="1860" y="820" />
+        <di:waypoint x="1860" y="780" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2210" y="64" width="70" height="26" />
+          <dc:Bounds x="2490" y="792" width="60" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="2480" y="302" />
-        <di:waypoint x="2496" y="302" />
-        <di:waypoint x="2496" y="130" />
-        <di:waypoint x="2570" y="130" />
-        <di:waypoint x="2570" y="654" />
-        <di:waypoint x="2586" y="654" />
+        <di:waypoint x="2700" y="1000" />
+        <di:waypoint x="2700" y="140" />
+        <di:waypoint x="2980" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2521.5" y="100" width="77" height="26" />
+          <dc:Bounds x="2619" y="561" width="71" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="2480" y="302" />
-        <di:waypoint x="2496" y="302" />
-        <di:waypoint x="2496" y="166" />
-        <di:waypoint x="3200" y="166" />
-        <di:waypoint x="3200" y="1358" />
-        <di:waypoint x="3216" y="1358" />
+        <di:waypoint x="2700" y="1040" />
+        <di:waypoint x="2700" y="1260" />
+        <di:waypoint x="3020" y="1260" />
+        <di:waypoint x="3020" y="1274" />
+        <di:waypoint x="3046" y="1274" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2829.5" y="136" width="91" height="26" />
+          <dc:Bounds x="2818" y="1232" width="84" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="2480" y="302" />
-        <di:waypoint x="2496" y="302" />
-        <di:waypoint x="2496" y="202" />
-        <di:waypoint x="2780" y="202" />
-        <di:waypoint x="2780" y="302" />
-        <di:waypoint x="2796" y="302" />
+        <di:waypoint x="2720" y="1020" />
+        <di:waypoint x="2980" y="1020" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2580" y="172" width="170" height="26" />
+          <dc:Bounds x="2805" y="953" width="90" height="57" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="2744" y="654" />
-        <di:waypoint x="2760" y="654" />
-        <di:waypoint x="2760" y="554" />
-        <di:waypoint x="3051" y="554" />
-        <di:waypoint x="3051" y="654" />
-        <di:waypoint x="3067" y="654" />
+        <di:waypoint x="3140" y="140" />
+        <di:waypoint x="3340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
-        <di:waypoint x="2954" y="302" />
-        <di:waypoint x="2970" y="302" />
-        <di:waypoint x="2970" y="238" />
-        <di:waypoint x="3051" y="238" />
-        <di:waypoint x="3051" y="654" />
-        <di:waypoint x="3067" y="654" />
+        <di:waypoint x="3140" y="1020" />
+        <di:waypoint x="3340" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="3374" y="1358" />
-        <di:waypoint x="3487" y="1358" />
+        <di:waypoint x="3440" y="1280" />
+        <di:waypoint x="3640" y="1280" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
-        <di:waypoint x="163" y="302" />
-        <di:waypoint x="276" y="302" />
+        <di:waypoint x="200" y="1020" />
+        <di:waypoint x="340" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
-        <di:waypoint x="434" y="302" />
-        <di:waypoint x="547" y="302" />
+        <di:waypoint x="500" y="1020" />
+        <di:waypoint x="700" y="1020" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="1880" y="760" />
+        <di:waypoint x="2020" y="760" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="3080" y="1280" />
+        <di:waypoint x="3280" y="1280" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-prepare__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-prepare__Plane" bpmnElement="contract-renewal-prepare__Collaboration_contract-renewal-prepare">
+      <bpmndi:BPMNShape id="contract-renewal-prepare__Pool_di" bpmnElement="contract-renewal-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-prepare__Lane_0_di" bpmnElement="contract-renewal-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-prepare__Event_start_di" bpmnElement="contract-renewal-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare_di" bpmnElement="contract-renewal-prepare__Activity_contract_renewal_prepare_prepare">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-prepare__Event_end_di" bpmnElement="contract-renewal-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-prepare__Flow_1_di" bpmnElement="contract-renewal-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-prepare__Flow_2_di" bpmnElement="contract-renewal-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-start__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-start__Plane" bpmnElement="contract-renewal-start__Collaboration_contract-renewal-start">
+      <bpmndi:BPMNShape id="contract-renewal-start__Pool_di" bpmnElement="contract-renewal-start__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-start__Lane_0_di" bpmnElement="contract-renewal-start__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-start__Event_begin_di" bpmnElement="contract-renewal-start__Event_begin">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-start__Activity_contract_renewal_start_start_di" bpmnElement="contract-renewal-start__Activity_contract_renewal_start_start">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-start__Event_end_di" bpmnElement="contract-renewal-start__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-start__Flow_1_di" bpmnElement="contract-renewal-start__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-start__Flow_2_di" bpmnElement="contract-renewal-start__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-perform__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-perform__Plane" bpmnElement="contract-renewal-perform__Collaboration_contract-renewal-perform">
+      <bpmndi:BPMNShape id="contract-renewal-perform__Pool_di" bpmnElement="contract-renewal-perform__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-perform__Lane_0_di" bpmnElement="contract-renewal-perform__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-perform__Event_start_di" bpmnElement="contract-renewal-perform__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-perform__Activity_contract_renewal_perform_perform_di" bpmnElement="contract-renewal-perform__Activity_contract_renewal_perform_perform">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-perform__Event_end_di" bpmnElement="contract-renewal-perform__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-perform__Flow_1_di" bpmnElement="contract-renewal-perform__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-perform__Flow_2_di" bpmnElement="contract-renewal-perform__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-project__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-project__Plane" bpmnElement="contract-renewal-project__Collaboration_contract-renewal-project">
+      <bpmndi:BPMNShape id="contract-renewal-project__Pool_di" bpmnElement="contract-renewal-project__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-project__Lane_0_di" bpmnElement="contract-renewal-project__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-project__Event_start_di" bpmnElement="contract-renewal-project__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-project__Activity_contract_renewal_project_project_di" bpmnElement="contract-renewal-project__Activity_contract_renewal_project_project">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-project__Event_end_di" bpmnElement="contract-renewal-project__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-project__Flow_1_di" bpmnElement="contract-renewal-project__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-project__Flow_2_di" bpmnElement="contract-renewal-project__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-cancel__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-cancel__Plane" bpmnElement="contract-renewal-cancel__Collaboration_contract-renewal-cancel">
+      <bpmndi:BPMNShape id="contract-renewal-cancel__Pool_di" bpmnElement="contract-renewal-cancel__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-cancel__Lane_0_di" bpmnElement="contract-renewal-cancel__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-cancel__Event_start_di" bpmnElement="contract-renewal-cancel__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-cancel__Activity_contract_renewal_cancel_cancel_di" bpmnElement="contract-renewal-cancel__Activity_contract_renewal_cancel_cancel">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-cancel__Event_end_di" bpmnElement="contract-renewal-cancel__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-cancel__Flow_1_di" bpmnElement="contract-renewal-cancel__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-cancel__Flow_2_di" bpmnElement="contract-renewal-cancel__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-alerts__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-alerts__Plane" bpmnElement="contract-renewal-alerts__Collaboration_contract-renewal-alerts">
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Pool_di" bpmnElement="contract-renewal-alerts__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1140" height="400" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Lane_0_di" bpmnElement="contract-renewal-alerts__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1110" height="400" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Event_start_di" bpmnElement="contract-renewal-alerts__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Activity_contract_renewal_alerts_alerts_di" bpmnElement="contract-renewal-alerts__Activity_contract_renewal_alerts_alerts">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Activity_contract_renewal_alerts_latest_di" bpmnElement="contract-renewal-alerts__Activity_contract_renewal_alerts_latest">
+        <dc:Bounds x="580" y="280" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Gateway_job_di" bpmnElement="contract-renewal-alerts__Gateway_job">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Event_end_di" bpmnElement="contract-renewal-alerts__Event_end">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-alerts__Event_end_latest_di" bpmnElement="contract-renewal-alerts__Event_end_latest">
+        <dc:Bounds x="940" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-alerts__Flow_1_di" bpmnElement="contract-renewal-alerts__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-alerts__Flow_2_di" bpmnElement="contract-renewal-alerts__Flow_2">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="482.5" y="99" width="55" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-alerts__Flow_3_di" bpmnElement="contract-renewal-alerts__Flow_3">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-alerts__Flow_4_di" bpmnElement="contract-renewal-alerts__Flow_4">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="320" />
+        <di:waypoint x="580" y="320" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="331" y="224.5" width="79" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-alerts__Flow_5_di" bpmnElement="contract-renewal-alerts__Flow_5">
+        <di:waypoint x="740" y="320" />
+        <di:waypoint x="940" y="320" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-decide__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-decide__Plane" bpmnElement="contract-renewal-decide__Collaboration_contract-renewal-decide">
+      <bpmndi:BPMNShape id="contract-renewal-decide__Pool_di" bpmnElement="contract-renewal-decide__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-decide__Lane_0_di" bpmnElement="contract-renewal-decide__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-decide__Event_start_di" bpmnElement="contract-renewal-decide__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-decide__Activity_contract_renewal_decide_decide_di" bpmnElement="contract-renewal-decide__Activity_contract_renewal_decide_decide">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-decide__Event_end_di" bpmnElement="contract-renewal-decide__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-decide__Flow_1_di" bpmnElement="contract-renewal-decide__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-decide__Flow_2_di" bpmnElement="contract-renewal-decide__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-plan__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-plan__Plane" bpmnElement="contract-renewal-plan__Collaboration_contract-renewal-plan">
+      <bpmndi:BPMNShape id="contract-renewal-plan__Pool_di" bpmnElement="contract-renewal-plan__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Lane_0_di" bpmnElement="contract-renewal-plan__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Lane_1_di" bpmnElement="contract-renewal-plan__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Event_start_di" bpmnElement="contract-renewal-plan__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Gateway_who_di" bpmnElement="contract-renewal-plan__Gateway_who">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Activity_contract_renewal_plan_request_di" bpmnElement="contract-renewal-plan__Activity_contract_renewal_plan_request">
+        <dc:Bounds x="580" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Gateway_join_register_di" bpmnElement="contract-renewal-plan__Gateway_join_register">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Activity_contract_renewal_plan_register_di" bpmnElement="contract-renewal-plan__Activity_contract_renewal_plan_register">
+        <dc:Bounds x="1120" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-plan__Event_end_di" bpmnElement="contract-renewal-plan__Event_end">
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-plan__Flow_1_di" bpmnElement="contract-renewal-plan__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-plan__Flow_2_di" bpmnElement="contract-renewal-plan__Flow_2">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="360" />
+        <di:waypoint x="580" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="321" y="181.5" width="89" height="57" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-plan__Flow_3_di" bpmnElement="contract-renewal-plan__Flow_3">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="940" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="99" width="90" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-plan__Flow_4_di" bpmnElement="contract-renewal-plan__Flow_4">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="960" y="360" />
+        <di:waypoint x="960" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-plan__Flow_5_di" bpmnElement="contract-renewal-plan__Flow_5">
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-plan__Flow_6_di" bpmnElement="contract-renewal-plan__Flow_6">
+        <di:waypoint x="980" y="140" />
+        <di:waypoint x="1120" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-autocancel__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-autocancel__Plane" bpmnElement="contract-renewal-autocancel__Collaboration_contract-renewal-autocancel">
+      <bpmndi:BPMNShape id="contract-renewal-autocancel__Pool_di" bpmnElement="contract-renewal-autocancel__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-autocancel__Lane_0_di" bpmnElement="contract-renewal-autocancel__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-autocancel__Event_start_di" bpmnElement="contract-renewal-autocancel__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-autocancel__Activity_contract_renewal_autocancel_autocancel_di" bpmnElement="contract-renewal-autocancel__Activity_contract_renewal_autocancel_autocancel">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-autocancel__Event_end_di" bpmnElement="contract-renewal-autocancel__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-autocancel__Flow_1_di" bpmnElement="contract-renewal-autocancel__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-autocancel__Flow_2_di" bpmnElement="contract-renewal-autocancel__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="contract-renewal-extend__Diagram">
+    <bpmndi:BPMNPlane id="contract-renewal-extend__Plane" bpmnElement="contract-renewal-extend__Collaboration_contract-renewal-extend">
+      <bpmndi:BPMNShape id="contract-renewal-extend__Pool_di" bpmnElement="contract-renewal-extend__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-extend__Lane_0_di" bpmnElement="contract-renewal-extend__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-extend__Lane_1_di" bpmnElement="contract-renewal-extend__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-extend__Event_start_di" bpmnElement="contract-renewal-extend__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-extend__Activity_contract_renewal_extend_addendum_di" bpmnElement="contract-renewal-extend__Activity_contract_renewal_extend_addendum">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-extend__Activity_contract_renewal_extend_reset_di" bpmnElement="contract-renewal-extend__Activity_contract_renewal_extend_reset">
+        <dc:Bounds x="640" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contract-renewal-extend__Event_end_di" bpmnElement="contract-renewal-extend__Event_end">
+        <dc:Bounds x="1000" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="contract-renewal-extend__Flow_1_di" bpmnElement="contract-renewal-extend__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-extend__Flow_2_di" bpmnElement="contract-renewal-extend__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="600" y="140" />
+        <di:waypoint x="600" y="360" />
+        <di:waypoint x="640" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="contract-renewal-extend__Flow_3_di" bpmnElement="contract-renewal-extend__Flow_3">
+        <di:waypoint x="800" y="360" />
+        <di:waypoint x="1000" y="360" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

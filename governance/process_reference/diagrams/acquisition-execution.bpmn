@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_acquisition-execution" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_acquisition-execution" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_acquisition-execution">
     <bpmn:participant id="Pool" name="Record acquisition supply and consumption" processRef="Process_acquisition-execution" />
   </bpmn:collaboration>
@@ -10,6 +10,7 @@
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_kind</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_inspect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_inspect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -19,6 +20,7 @@
         <bpmn:flowNodeRef>Activity_reverse</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_join_authorize</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_authorize</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -37,10 +39,15 @@
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_authorize" name="Validate execution context" calledElement="Process_acquisition-execution-authorize">
-      <bpmn:documentation>Before each command, confirm the item is in the actor's scope and refuse lot items. Contract items need contract update permission, or contract inspection to record a receipt; action items need the planning cycle manager; need items the cycle manager or the need's requester. The operation's acquisition permission is checked in the same unit.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_authorize">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_authorize" name="Validate execution context" calledElement="Process_acquisition-execution-authorize">
+      <bpmn:documentation>Before each command, confirm the item is in the actor's scope and refuse lot items. Contract items need contract update permission, or contract inspection to record a receipt; action items need the planning cycle manager; need items the cycle manager or the need's requester. The operation's acquisition permission is checked in the same unit.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_record" name="Record receipt, acceptance or operation" calledElement="Process_acquisition-execution-record">
@@ -59,10 +66,15 @@
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_inspect" name="Inspect dated position" calledElement="Process_acquisition-execution-inspect">
-      <bpmn:documentation>Review net receipts, acceptances, coverage and the position at the relevant reporting date in the acquisition items portfolio.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_inspect">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_inspect" name="Inspect dated position" calledElement="Process_acquisition-execution-inspect">
+      <bpmn:documentation>Review net receipts, acceptances, coverage and the position at the relevant reporting date in the acquisition items portfolio.</bpmn:documentation>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Traceable acquisition position">
@@ -70,148 +82,570 @@
       <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_kind" />
-    <bpmn:sequenceFlow id="Flow_2" name="Contract item" sourceRef="Gateway_kind" targetRef="Activity_terms" />
-    <bpmn:sequenceFlow id="Flow_3" name="Action or need item" sourceRef="Gateway_kind" targetRef="Activity_authorize" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_terms" targetRef="Activity_authorize" />
+    <bpmn:sequenceFlow id="Flow_2" name="Contract item" sourceRef="Gateway_kind" targetRef="Activity_terms">
+      <bpmn:conditionExpression>Item kind? — Contract item</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_3" name="Action or need item" sourceRef="Gateway_kind" targetRef="Gateway_join_authorize">
+      <bpmn:conditionExpression>Item kind? — Action or need item</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_terms" targetRef="Gateway_join_authorize" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_authorize" targetRef="Activity_record" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_record" targetRef="Gateway_correction" />
-    <bpmn:sequenceFlow id="Flow_7" name="Yes" sourceRef="Gateway_correction" targetRef="Activity_reverse" />
-    <bpmn:sequenceFlow id="Flow_8" name="No" sourceRef="Gateway_correction" targetRef="Activity_inspect" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_reverse" targetRef="Activity_inspect" />
+    <bpmn:sequenceFlow id="Flow_7" name="Yes" sourceRef="Gateway_correction" targetRef="Activity_reverse">
+      <bpmn:conditionExpression>Correction required? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="No" sourceRef="Gateway_correction" targetRef="Gateway_join_inspect">
+      <bpmn:conditionExpression>Correction required? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_reverse" targetRef="Gateway_join_inspect" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_inspect" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_join_authorize" targetRef="Activity_authorize" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Gateway_join_inspect" targetRef="Activity_inspect" />
+  </bpmn:process>
+  <bpmn:collaboration id="acquisition-execution-terms__Collaboration_acquisition-execution-terms">
+    <bpmn:participant id="acquisition-execution-terms__Pool" name="Record terms and contract ceiling" processRef="Process_acquisition-execution-terms" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_acquisition-execution-terms" isExecutable="false">
+    <bpmn:documentation>On a contract item, formalize or revise the supply conditions against an instrument signed on or before the effective date, and declare the shared contract ceiling, including when no ceiling is stipulated.</bpmn:documentation>
+    <bpmn:laneSet id="acquisition-execution-terms__LaneSet">
+      <bpmn:lane id="acquisition-execution-terms__Lane_0" name="Contract manager">
+        <bpmn:flowNodeRef>acquisition-execution-terms__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-terms__Activity_acquisition_execution_terms_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-terms__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="acquisition-execution-terms__Event_start" name="Acquisition item and supply agreement">
+      <bpmn:documentation>Ready to record terms and contract ceiling: Acquisition item and supply agreement.</bpmn:documentation>
+      <bpmn:outgoing>acquisition-execution-terms__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="acquisition-execution-terms__Activity_acquisition_execution_terms_1" name="Record terms and contract ceiling">
+      <bpmn:documentation>On a contract item, formalize or revise the supply conditions against an instrument signed on or before the effective date, and declare the shared contract ceiling, including when no ceiling is stipulated.</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-terms__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-terms__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="acquisition-execution-terms__Event_end" name="Supply terms and contract ceiling">
+      <bpmn:documentation>Supply terms and contract ceiling</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-terms__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="acquisition-execution-terms__Flow_1" sourceRef="acquisition-execution-terms__Event_start" targetRef="acquisition-execution-terms__Activity_acquisition_execution_terms_1" />
+    <bpmn:sequenceFlow id="acquisition-execution-terms__Flow_2" sourceRef="acquisition-execution-terms__Activity_acquisition_execution_terms_1" targetRef="acquisition-execution-terms__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="acquisition-execution-authorize__Collaboration_acquisition-execution-authorize">
+    <bpmn:participant id="acquisition-execution-authorize__Pool" name="Validate execution context" processRef="Process_acquisition-execution-authorize" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_acquisition-execution-authorize" isExecutable="false">
+    <bpmn:documentation>Before each command, confirm the item is in the actor's scope and refuse lot items. Contract items need contract update permission, or contract inspection to record a receipt; action items need the planning cycle manager; need items the cycle manager or the need's requester. The operation's acquisition permission is checked in the same unit.</bpmn:documentation>
+    <bpmn:laneSet id="acquisition-execution-authorize__LaneSet">
+      <bpmn:lane id="acquisition-execution-authorize__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>acquisition-execution-authorize__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-authorize__Activity_acquisition_execution_authorize_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-authorize__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="acquisition-execution-authorize__Event_start" name="Operation, actor and planning coverage">
+      <bpmn:documentation>Ready to validate execution context: Operation, actor and planning coverage.</bpmn:documentation>
+      <bpmn:outgoing>acquisition-execution-authorize__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="acquisition-execution-authorize__Activity_acquisition_execution_authorize_1" name="Validate execution context">
+      <bpmn:documentation>Before each command, confirm the item is in the actor's scope and refuse lot items. Contract items need contract update permission, or contract inspection to record a receipt; action items need the planning cycle manager; need items the cycle manager or the need's requester. The operation's acquisition permission is checked in the same unit.</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-authorize__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-authorize__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="acquisition-execution-authorize__Event_end" name="Validated execution context">
+      <bpmn:documentation>Validated execution context</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-authorize__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="acquisition-execution-authorize__Flow_1" sourceRef="acquisition-execution-authorize__Event_start" targetRef="acquisition-execution-authorize__Activity_acquisition_execution_authorize_1" />
+    <bpmn:sequenceFlow id="acquisition-execution-authorize__Flow_2" sourceRef="acquisition-execution-authorize__Activity_acquisition_execution_authorize_1" targetRef="acquisition-execution-authorize__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="acquisition-execution-record__Collaboration_acquisition-execution-record">
+    <bpmn:participant id="acquisition-execution-record__Pool" name="Record receipt, acceptance or operation" processRef="Process_acquisition-execution-record" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_acquisition-execution-record" isExecutable="false">
+    <bpmn:documentation>Record the dated provisional delivery and its evidence on a contract item with supply terms in effect. A receipt cannot be in the future, and one dated today or later needs an active contract that is not suspended. The contract's designated managers are notified to accept it. Accept a standing provisional receipt of the item, not reversed or already accepted, with dated evidence. Someone other than the person who recorded the receipt accepts it. Record the item's dated operational status: open, suspended, closed or cancelled. An open or suspended status queues the item's catalog compatibility check.</bpmn:documentation>
+    <bpmn:laneSet id="acquisition-execution-record__LaneSet">
+      <bpmn:lane id="acquisition-execution-record__Lane_0" name="Contract inspector">
+        <bpmn:flowNodeRef>acquisition-execution-record__Activity_acquisition_execution_record_receive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-record__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="acquisition-execution-record__Lane_1" name="Contract manager">
+        <bpmn:flowNodeRef>acquisition-execution-record__Activity_acquisition_execution_record_accept</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-record__Event_end_accept</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="acquisition-execution-record__Lane_2" name="Acquisition manager">
+        <bpmn:flowNodeRef>acquisition-execution-record__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-record__Activity_acquisition_execution_record_operate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-record__Gateway_kind</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-record__Event_end_operate</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="acquisition-execution-record__Event_start" name="Delivery or operational evidence">
+      <bpmn:documentation>Ready to record receipt, acceptance or operation: Delivery or operational evidence.</bpmn:documentation>
+      <bpmn:outgoing>acquisition-execution-record__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="acquisition-execution-record__Activity_acquisition_execution_record_receive" name="Record provisional receipt">
+      <bpmn:documentation>Record the dated provisional delivery and its evidence on a contract item with supply terms in effect. A receipt cannot be in the future, and one dated today or later needs an active contract that is not suspended. The contract's designated managers are notified to accept it.</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-record__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-record__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="acquisition-execution-record__Activity_acquisition_execution_record_accept" name="Record definitive acceptance">
+      <bpmn:documentation>Accept a standing provisional receipt of the item, not reversed or already accepted, with dated evidence. Someone other than the person who recorded the receipt accepts it.</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-record__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-record__Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="acquisition-execution-record__Activity_acquisition_execution_record_operate" name="Record an operational status event">
+      <bpmn:documentation>Record the item's dated operational status: open, suspended, closed or cancelled. An open or suspended status queues the item's catalog compatibility check.</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-record__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-record__Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="acquisition-execution-record__Gateway_kind" name="Acquisition event?">
+      <bpmn:documentation>Acquisition event?</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-record__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-record__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>acquisition-execution-record__Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>acquisition-execution-record__Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="acquisition-execution-record__Event_end" name="Provisional receipt event">
+      <bpmn:documentation>Provisional receipt event</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-record__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="acquisition-execution-record__Event_end_accept" name="Definitive acceptance event">
+      <bpmn:documentation>Definitive acceptance event</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-record__Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="acquisition-execution-record__Event_end_operate" name="Operational status event">
+      <bpmn:documentation>Operational status event</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-record__Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="acquisition-execution-record__Flow_1" sourceRef="acquisition-execution-record__Event_start" targetRef="acquisition-execution-record__Gateway_kind" />
+    <bpmn:sequenceFlow id="acquisition-execution-record__Flow_2" name="Receipt" sourceRef="acquisition-execution-record__Gateway_kind" targetRef="acquisition-execution-record__Activity_acquisition_execution_record_receive">
+      <bpmn:conditionExpression>Acquisition event? — Receipt</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="acquisition-execution-record__Flow_3" name="Acceptance" sourceRef="acquisition-execution-record__Gateway_kind" targetRef="acquisition-execution-record__Activity_acquisition_execution_record_accept">
+      <bpmn:conditionExpression>Acquisition event? — Acceptance</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="acquisition-execution-record__Flow_4" name="Operation" sourceRef="acquisition-execution-record__Gateway_kind" targetRef="acquisition-execution-record__Activity_acquisition_execution_record_operate">
+      <bpmn:conditionExpression>Acquisition event? — Operation</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="acquisition-execution-record__Flow_5" sourceRef="acquisition-execution-record__Activity_acquisition_execution_record_receive" targetRef="acquisition-execution-record__Event_end" />
+    <bpmn:sequenceFlow id="acquisition-execution-record__Flow_6" sourceRef="acquisition-execution-record__Activity_acquisition_execution_record_accept" targetRef="acquisition-execution-record__Event_end_accept" />
+    <bpmn:sequenceFlow id="acquisition-execution-record__Flow_7" sourceRef="acquisition-execution-record__Activity_acquisition_execution_record_operate" targetRef="acquisition-execution-record__Event_end_operate" />
+  </bpmn:process>
+  <bpmn:collaboration id="acquisition-execution-reverse__Collaboration_acquisition-execution-reverse">
+    <bpmn:participant id="acquisition-execution-reverse__Pool" name="Record linked reversal" processRef="Process_acquisition-execution-reverse" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_acquisition-execution-reverse" isExecutable="false">
+    <bpmn:documentation>Reverse a provisional receipt through its explicit reversal action: the reversal copies the original quantity, unit, amount and evidence, is dated between the original date and today, and keeps the original record.</bpmn:documentation>
+    <bpmn:laneSet id="acquisition-execution-reverse__LaneSet">
+      <bpmn:lane id="acquisition-execution-reverse__Lane_0" name="Contract manager">
+        <bpmn:flowNodeRef>acquisition-execution-reverse__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-reverse__Activity_acquisition_execution_reverse_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-reverse__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="acquisition-execution-reverse__Event_start" name="Original event and reversal evidence">
+      <bpmn:documentation>Ready to record linked reversal: Original event and reversal evidence.</bpmn:documentation>
+      <bpmn:outgoing>acquisition-execution-reverse__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="acquisition-execution-reverse__Activity_acquisition_execution_reverse_1" name="Record linked reversal">
+      <bpmn:documentation>Reverse a provisional receipt through its explicit reversal action: the reversal copies the original quantity, unit, amount and evidence, is dated between the original date and today, and keeps the original record.</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-reverse__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-reverse__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="acquisition-execution-reverse__Event_end" name="Linked reversal event">
+      <bpmn:documentation>Linked reversal event</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-reverse__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="acquisition-execution-reverse__Flow_1" sourceRef="acquisition-execution-reverse__Event_start" targetRef="acquisition-execution-reverse__Activity_acquisition_execution_reverse_1" />
+    <bpmn:sequenceFlow id="acquisition-execution-reverse__Flow_2" sourceRef="acquisition-execution-reverse__Activity_acquisition_execution_reverse_1" targetRef="acquisition-execution-reverse__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="acquisition-execution-inspect__Collaboration_acquisition-execution-inspect">
+    <bpmn:participant id="acquisition-execution-inspect__Pool" name="Inspect dated position" processRef="Process_acquisition-execution-inspect" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_acquisition-execution-inspect" isExecutable="false">
+    <bpmn:documentation>Review net receipts, acceptances, coverage and the position at the relevant reporting date in the acquisition items portfolio.</bpmn:documentation>
+    <bpmn:laneSet id="acquisition-execution-inspect__LaneSet">
+      <bpmn:lane id="acquisition-execution-inspect__Lane_0" name="Acquisition manager">
+        <bpmn:flowNodeRef>acquisition-execution-inspect__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-inspect__Activity_acquisition_execution_inspect_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>acquisition-execution-inspect__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="acquisition-execution-inspect__Event_start" name="Receipts and reversals at reporting date">
+      <bpmn:documentation>Ready to inspect dated position: Receipts and reversals at reporting date.</bpmn:documentation>
+      <bpmn:outgoing>acquisition-execution-inspect__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="acquisition-execution-inspect__Activity_acquisition_execution_inspect_1" name="Inspect dated position">
+      <bpmn:documentation>Review net receipts, acceptances, coverage and the position at the relevant reporting date in the acquisition items portfolio.</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-inspect__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>acquisition-execution-inspect__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="acquisition-execution-inspect__Event_end" name="Net acquisition position">
+      <bpmn:documentation>Net acquisition position</bpmn:documentation>
+      <bpmn:incoming>acquisition-execution-inspect__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="acquisition-execution-inspect__Flow_1" sourceRef="acquisition-execution-inspect__Event_start" targetRef="acquisition-execution-inspect__Activity_acquisition_execution_inspect_1" />
+    <bpmn:sequenceFlow id="acquisition-execution-inspect__Flow_2" sourceRef="acquisition-execution-inspect__Activity_acquisition_execution_inspect_1" targetRef="acquisition-execution-inspect__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_acquisition-execution">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2130" height="990" />
+        <dc:Bounds x="40" y="40" width="3060" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2100" height="330" />
+        <dc:Bounds x="70" y="40" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="370" width="2100" height="330" />
+        <dc:Bounds x="70" y="260" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="700" width="2100" height="330" />
+        <dc:Bounds x="70" y="480" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="262" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="310" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_kind_di" bpmnElement="Gateway_kind">
-        <dc:Bounds x="330" y="255" width="50" height="50" />
+        <dc:Bounds x="400" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="300" y="317" width="110" height="42" />
+          <dc:Bounds x="262" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_terms_di" bpmnElement="Activity_terms" isExpanded="false">
-        <dc:Bounds x="486" y="566" width="158" height="88" />
+        <dc:Bounds x="580" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_authorize_di" bpmnElement="Gateway_join_authorize">
+        <dc:Bounds x="940" y="560" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_authorize_di" bpmnElement="Activity_authorize" isExpanded="false">
-        <dc:Bounds x="696" y="896" width="158" height="88" />
+        <dc:Bounds x="1120" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_record_di" bpmnElement="Activity_record" isExpanded="false">
-        <dc:Bounds x="906" y="236" width="158" height="88" />
+        <dc:Bounds x="1420" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_correction_di" bpmnElement="Gateway_correction">
-        <dc:Bounds x="1170" y="585" width="50" height="50" />
+        <dc:Bounds x="1780" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="647" width="110" height="42" />
+          <dc:Bounds x="1725" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reverse_di" bpmnElement="Activity_reverse" isExpanded="false">
-        <dc:Bounds x="1326" y="566" width="158" height="88" />
+        <dc:Bounds x="1960" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_inspect_di" bpmnElement="Gateway_join_inspect">
+        <dc:Bounds x="2320" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_inspect_di" bpmnElement="Activity_inspect" isExpanded="false">
-        <dc:Bounds x="1536" y="236" width="158" height="88" />
+        <dc:Bounds x="2500" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1807" y="262" width="36" height="36" />
+        <dc:Bounds x="2860" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="310" width="110" height="42" />
+          <dc:Bounds x="2805" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="280" />
-        <di:waypoint x="330" y="280" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="380" y="280" />
-        <di:waypoint x="396" y="280" />
-        <di:waypoint x="396" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="610" />
-        <di:waypoint x="486" y="610" />
+        <di:waypoint x="434" y="146" />
+        <di:waypoint x="460" y="146" />
+        <di:waypoint x="460" y="360" />
+        <di:waypoint x="580" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="414.5" y="50" width="91" height="26" />
+          <dc:Bounds x="470" y="184" width="80" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="380" y="280" />
-        <di:waypoint x="396" y="280" />
-        <di:waypoint x="396" y="116" />
-        <di:waypoint x="680" y="116" />
-        <di:waypoint x="680" y="940" />
-        <di:waypoint x="696" y="940" />
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="520" />
+        <di:waypoint x="960" y="520" />
+        <di:waypoint x="960" y="560" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="498.5" y="86" width="133" height="26" />
+          <dc:Bounds x="646" y="530" width="88" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="644" y="610" />
-        <di:waypoint x="660" y="610" />
-        <di:waypoint x="660" y="410" />
-        <di:waypoint x="680" y="410" />
-        <di:waypoint x="680" y="940" />
-        <di:waypoint x="696" y="940" />
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="920" y="360" />
+        <di:waypoint x="920" y="574" />
+        <di:waypoint x="946" y="574" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="854" y="940" />
-        <di:waypoint x="870" y="940" />
-        <di:waypoint x="870" y="152" />
-        <di:waypoint x="890" y="152" />
-        <di:waypoint x="890" y="280" />
-        <di:waypoint x="906" y="280" />
+        <di:waypoint x="1280" y="580" />
+        <di:waypoint x="1400" y="580" />
+        <di:waypoint x="1400" y="140" />
+        <di:waypoint x="1420" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1064" y="280" />
-        <di:waypoint x="1080" y="280" />
-        <di:waypoint x="1080" y="166" />
-        <di:waypoint x="1154" y="166" />
-        <di:waypoint x="1154" y="610" />
-        <di:waypoint x="1170" y="610" />
+        <di:waypoint x="1580" y="140" />
+        <di:waypoint x="1760" y="140" />
+        <di:waypoint x="1760" y="354" />
+        <di:waypoint x="1786" y="354" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1220" y="610" />
-        <di:waypoint x="1326" y="610" />
+        <di:waypoint x="1820" y="360" />
+        <di:waypoint x="1960" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="536" width="60" height="26" />
+          <dc:Bounds x="1870" y="332" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1220" y="610" />
-        <di:waypoint x="1236" y="610" />
-        <di:waypoint x="1236" y="180" />
-        <di:waypoint x="1520" y="180" />
-        <di:waypoint x="1520" y="280" />
-        <di:waypoint x="1536" y="280" />
+        <di:waypoint x="1800" y="340" />
+        <di:waypoint x="1800" y="200" />
+        <di:waypoint x="2340" y="200" />
+        <di:waypoint x="2340" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1375" y="150" width="60" height="26" />
+          <dc:Bounds x="2050" y="172" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1484" y="610" />
-        <di:waypoint x="1500" y="610" />
-        <di:waypoint x="1500" y="216" />
-        <di:waypoint x="1520" y="216" />
-        <di:waypoint x="1520" y="280" />
-        <di:waypoint x="1536" y="280" />
+        <di:waypoint x="2120" y="360" />
+        <di:waypoint x="2300" y="360" />
+        <di:waypoint x="2300" y="146" />
+        <di:waypoint x="2326" y="146" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1694" y="280" />
-        <di:waypoint x="1807" y="280" />
+        <di:waypoint x="2660" y="140" />
+        <di:waypoint x="2860" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="980" y="580" />
+        <di:waypoint x="1120" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="2360" y="140" />
+        <di:waypoint x="2500" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="acquisition-execution-terms__Diagram">
+    <bpmndi:BPMNPlane id="acquisition-execution-terms__Plane" bpmnElement="acquisition-execution-terms__Collaboration_acquisition-execution-terms">
+      <bpmndi:BPMNShape id="acquisition-execution-terms__Pool_di" bpmnElement="acquisition-execution-terms__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-terms__Lane_0_di" bpmnElement="acquisition-execution-terms__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-terms__Event_start_di" bpmnElement="acquisition-execution-terms__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-terms__Activity_acquisition_execution_terms_1_di" bpmnElement="acquisition-execution-terms__Activity_acquisition_execution_terms_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-terms__Event_end_di" bpmnElement="acquisition-execution-terms__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="acquisition-execution-terms__Flow_1_di" bpmnElement="acquisition-execution-terms__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-terms__Flow_2_di" bpmnElement="acquisition-execution-terms__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="acquisition-execution-authorize__Diagram">
+    <bpmndi:BPMNPlane id="acquisition-execution-authorize__Plane" bpmnElement="acquisition-execution-authorize__Collaboration_acquisition-execution-authorize">
+      <bpmndi:BPMNShape id="acquisition-execution-authorize__Pool_di" bpmnElement="acquisition-execution-authorize__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-authorize__Lane_0_di" bpmnElement="acquisition-execution-authorize__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-authorize__Event_start_di" bpmnElement="acquisition-execution-authorize__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-authorize__Activity_acquisition_execution_authorize_1_di" bpmnElement="acquisition-execution-authorize__Activity_acquisition_execution_authorize_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-authorize__Event_end_di" bpmnElement="acquisition-execution-authorize__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="acquisition-execution-authorize__Flow_1_di" bpmnElement="acquisition-execution-authorize__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-authorize__Flow_2_di" bpmnElement="acquisition-execution-authorize__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="acquisition-execution-record__Diagram">
+    <bpmndi:BPMNPlane id="acquisition-execution-record__Plane" bpmnElement="acquisition-execution-record__Collaboration_acquisition-execution-record">
+      <bpmndi:BPMNShape id="acquisition-execution-record__Pool_di" bpmnElement="acquisition-execution-record__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1140" height="660" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Lane_0_di" bpmnElement="acquisition-execution-record__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Lane_1_di" bpmnElement="acquisition-execution-record__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Lane_2_di" bpmnElement="acquisition-execution-record__Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="480" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Event_start_di" bpmnElement="acquisition-execution-record__Event_start">
+        <dc:Bounds x="160" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Activity_acquisition_execution_record_receive_di" bpmnElement="acquisition-execution-record__Activity_acquisition_execution_record_receive">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Activity_acquisition_execution_record_accept_di" bpmnElement="acquisition-execution-record__Activity_acquisition_execution_record_accept">
+        <dc:Bounds x="580" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Activity_acquisition_execution_record_operate_di" bpmnElement="acquisition-execution-record__Activity_acquisition_execution_record_operate">
+        <dc:Bounds x="580" y="540" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Gateway_kind_di" bpmnElement="acquisition-execution-record__Gateway_kind">
+        <dc:Bounds x="400" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="345" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Event_end_di" bpmnElement="acquisition-execution-record__Event_end">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Event_end_accept_di" bpmnElement="acquisition-execution-record__Event_end_accept">
+        <dc:Bounds x="940" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-record__Event_end_operate_di" bpmnElement="acquisition-execution-record__Event_end_operate">
+        <dc:Bounds x="940" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="acquisition-execution-record__Flow_1_di" bpmnElement="acquisition-execution-record__Flow_1">
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="400" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-record__Flow_2_di" bpmnElement="acquisition-execution-record__Flow_2">
+        <di:waypoint x="420" y="560" />
+        <di:waypoint x="420" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="345" y="341" width="65" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-record__Flow_3_di" bpmnElement="acquisition-execution-record__Flow_3">
+        <di:waypoint x="434" y="574" />
+        <di:waypoint x="460" y="574" />
+        <di:waypoint x="460" y="360" />
+        <di:waypoint x="580" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="470" y="458" width="58" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-record__Flow_4_di" bpmnElement="acquisition-execution-record__Flow_4">
+        <di:waypoint x="440" y="580" />
+        <di:waypoint x="580" y="580" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="484.5" y="552" width="51" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-record__Flow_5_di" bpmnElement="acquisition-execution-record__Flow_5">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-record__Flow_6_di" bpmnElement="acquisition-execution-record__Flow_6">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="940" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-record__Flow_7_di" bpmnElement="acquisition-execution-record__Flow_7">
+        <di:waypoint x="740" y="580" />
+        <di:waypoint x="940" y="580" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="acquisition-execution-reverse__Diagram">
+    <bpmndi:BPMNPlane id="acquisition-execution-reverse__Plane" bpmnElement="acquisition-execution-reverse__Collaboration_acquisition-execution-reverse">
+      <bpmndi:BPMNShape id="acquisition-execution-reverse__Pool_di" bpmnElement="acquisition-execution-reverse__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-reverse__Lane_0_di" bpmnElement="acquisition-execution-reverse__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-reverse__Event_start_di" bpmnElement="acquisition-execution-reverse__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-reverse__Activity_acquisition_execution_reverse_1_di" bpmnElement="acquisition-execution-reverse__Activity_acquisition_execution_reverse_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-reverse__Event_end_di" bpmnElement="acquisition-execution-reverse__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="acquisition-execution-reverse__Flow_1_di" bpmnElement="acquisition-execution-reverse__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-reverse__Flow_2_di" bpmnElement="acquisition-execution-reverse__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="acquisition-execution-inspect__Diagram">
+    <bpmndi:BPMNPlane id="acquisition-execution-inspect__Plane" bpmnElement="acquisition-execution-inspect__Collaboration_acquisition-execution-inspect">
+      <bpmndi:BPMNShape id="acquisition-execution-inspect__Pool_di" bpmnElement="acquisition-execution-inspect__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-inspect__Lane_0_di" bpmnElement="acquisition-execution-inspect__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-inspect__Event_start_di" bpmnElement="acquisition-execution-inspect__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-inspect__Activity_acquisition_execution_inspect_1_di" bpmnElement="acquisition-execution-inspect__Activity_acquisition_execution_inspect_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acquisition-execution-inspect__Event_end_di" bpmnElement="acquisition-execution-inspect__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="acquisition-execution-inspect__Flow_1_di" bpmnElement="acquisition-execution-inspect__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="acquisition-execution-inspect__Flow_2_di" bpmnElement="acquisition-execution-inspect__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

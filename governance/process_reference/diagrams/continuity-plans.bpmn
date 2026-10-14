@@ -1,45 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_continuity-plans" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_continuity-plans" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_continuity-plans">
     <bpmn:participant id="Pool" name="Approve continuity plans" processRef="Process_continuity-plans" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-plans" isExecutable="false">
     <bpmn:documentation>Define recovery arrangements and obtain independent plan approval before governed exercises.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Authorized reassigner">
-        <bpmn:flowNodeRef>Event_reassign_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_0" name="Continuity owner">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="Designated reviewer">
+        <bpmn:flowNodeRef>Gateway_join_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="GovTIC">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_revise_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_flag</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Continuity manager">
+      <bpmn:lane id="Lane_3" name="Continuity manager">
         <bpmn:flowNodeRef>Event_retire_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_retire</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_retire_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Continuity owner">
-        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Designated reviewer">
-        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_4" name="Authorized reassigner">
+        <bpmn:flowNodeRef>Event_reassign_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Continuity plan created or revised">
       <bpmn:documentation>Continuity plan created or revised</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Prepare recovery arrangements" calledElement="Process_continuity-plans-prepare">
-      <bpmn:documentation>Define recovery strategy, responsible actors, RTO/RPO and supporting plans.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Prepare recovery arrangements" calledElement="Process_continuity-plans-prepare">
+      <bpmn:documentation>Define recovery strategy, responsible actors, RTO/RPO and supporting plans.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Submit plan for review" calledElement="Process_continuity-plans-submit">
@@ -47,10 +54,15 @@
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review continuity plan" calledElement="Process_continuity-plans-review">
-      <bpmn:documentation>The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_review">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_review" name="Review continuity plan" calledElement="Process_continuity-plans-review">
+      <bpmn:documentation>The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.</bpmn:documentation>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Approve or return?">
@@ -71,6 +83,9 @@
     <bpmn:startEvent id="Event_retire_start" name="Plan retirement requested">
       <bpmn:documentation>Plan retirement requested</bpmn:documentation>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_retire_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Plan retirement requested</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_retire" name="Retire a continuity plan" calledElement="Process_continuity-plans-retire">
       <bpmn:documentation>Complete or cancel planned exercises before retiring the plan. Record the withdrawal reason; the service preserves who retired the plan and when, and rejects repeated retirement.</bpmn:documentation>
@@ -84,6 +99,9 @@
     <bpmn:startEvent id="Event_revise_start" name="Approved plan edited or exercise fell short">
       <bpmn:documentation>Approved plan edited or exercise fell short</bpmn:documentation>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_revise_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Approved plan edited or exercise fell short</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_flag" name="Require renewed plan review" calledElement="Process_continuity-plans-flag">
       <bpmn:documentation>An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.</bpmn:documentation>
@@ -93,186 +111,622 @@
     <bpmn:startEvent id="Event_reassign_start" name="Designated reviewer unavailable">
       <bpmn:documentation>Designated reviewer unavailable</bpmn:documentation>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_reassign_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Designated reviewer unavailable</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_reassign" name="Reassign the plan reviewer" calledElement="Process_continuity-plans-reassign">
       <bpmn:documentation>Hand a plan under review to another eligible reviewer with a reason; the new reviewer is notified.</bpmn:documentation>
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_submit" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_5" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
+    <bpmn:sequenceFlow id="Flow_5" name="Return with reason" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Approve or return? — Return with reason</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze">
+      <bpmn:conditionExpression>Approve or return? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_freeze" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Event_retire_start" targetRef="Activity_retire" />
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_retire" targetRef="Event_retire_end" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Event_revise_start" targetRef="Activity_flag" />
-    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_flag" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_flag" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Event_reassign_start" targetRef="Activity_reassign" />
-    <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_reassign" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_reassign" targetRef="Gateway_join_review" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Gateway_join_review" targetRef="Activity_review" />
+  </bpmn:process>
+  <bpmn:collaboration id="continuity-plans-prepare__Collaboration_continuity-plans-prepare">
+    <bpmn:participant id="continuity-plans-prepare__Pool" name="Prepare recovery arrangements" processRef="Process_continuity-plans-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_continuity-plans-prepare" isExecutable="false">
+    <bpmn:documentation>Define recovery strategy, responsible actors, RTO/RPO and supporting plans.</bpmn:documentation>
+    <bpmn:laneSet id="continuity-plans-prepare__LaneSet">
+      <bpmn:lane id="continuity-plans-prepare__Lane_0" name="Continuity owner">
+        <bpmn:flowNodeRef>continuity-plans-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-prepare__Activity_continuity_plans_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="continuity-plans-prepare__Event_start" name="Recovery scope, actors and RTO/RPO">
+      <bpmn:documentation>Ready to prepare recovery arrangements: Recovery scope, actors and RTO/RPO.</bpmn:documentation>
+      <bpmn:outgoing>continuity-plans-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="continuity-plans-prepare__Activity_continuity_plans_prepare_1" name="Prepare recovery arrangements">
+      <bpmn:documentation>Define recovery strategy, responsible actors, RTO/RPO and supporting plans.</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>continuity-plans-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="continuity-plans-prepare__Event_end" name="Draft continuity plan">
+      <bpmn:documentation>Draft continuity plan</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="continuity-plans-prepare__Flow_1" sourceRef="continuity-plans-prepare__Event_start" targetRef="continuity-plans-prepare__Activity_continuity_plans_prepare_1" />
+    <bpmn:sequenceFlow id="continuity-plans-prepare__Flow_2" sourceRef="continuity-plans-prepare__Activity_continuity_plans_prepare_1" targetRef="continuity-plans-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="continuity-plans-submit__Collaboration_continuity-plans-submit">
+    <bpmn:participant id="continuity-plans-submit__Pool" name="Submit plan for review" processRef="Process_continuity-plans-submit" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_continuity-plans-submit" isExecutable="false">
+    <bpmn:documentation>Check scope and content, then select an independent designated reviewer.</bpmn:documentation>
+    <bpmn:laneSet id="continuity-plans-submit__LaneSet">
+      <bpmn:lane id="continuity-plans-submit__Lane_0" name="Continuity owner">
+        <bpmn:flowNodeRef>continuity-plans-submit__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-submit__Activity_continuity_plans_submit_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-submit__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="continuity-plans-submit__Event_start" name="Complete plan and independent reviewer">
+      <bpmn:documentation>Ready to submit plan for review: Complete plan and independent reviewer.</bpmn:documentation>
+      <bpmn:outgoing>continuity-plans-submit__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="continuity-plans-submit__Activity_continuity_plans_submit_1" name="Submit plan for review">
+      <bpmn:documentation>Check scope and content, then select an independent designated reviewer.</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-submit__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>continuity-plans-submit__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="continuity-plans-submit__Event_end" name="Submitted continuity plan">
+      <bpmn:documentation>Submitted continuity plan</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-submit__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="continuity-plans-submit__Flow_1" sourceRef="continuity-plans-submit__Event_start" targetRef="continuity-plans-submit__Activity_continuity_plans_submit_1" />
+    <bpmn:sequenceFlow id="continuity-plans-submit__Flow_2" sourceRef="continuity-plans-submit__Activity_continuity_plans_submit_1" targetRef="continuity-plans-submit__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="continuity-plans-review__Collaboration_continuity-plans-review">
+    <bpmn:participant id="continuity-plans-review__Pool" name="Review continuity plan" processRef="Process_continuity-plans-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_continuity-plans-review" isExecutable="false">
+    <bpmn:documentation>The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.</bpmn:documentation>
+    <bpmn:laneSet id="continuity-plans-review__LaneSet">
+      <bpmn:lane id="continuity-plans-review__Lane_0" name="Designated reviewer">
+        <bpmn:flowNodeRef>continuity-plans-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-review__Activity_continuity_plans_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="continuity-plans-review__Event_start" name="Submitted recovery arrangements">
+      <bpmn:documentation>Ready to review continuity plan: Submitted recovery arrangements.</bpmn:documentation>
+      <bpmn:outgoing>continuity-plans-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="continuity-plans-review__Activity_continuity_plans_review_1" name="Review continuity plan">
+      <bpmn:documentation>The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>continuity-plans-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="continuity-plans-review__Event_end" name="Approved or returned plan">
+      <bpmn:documentation>Approved or returned plan</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="continuity-plans-review__Flow_1" sourceRef="continuity-plans-review__Event_start" targetRef="continuity-plans-review__Activity_continuity_plans_review_1" />
+    <bpmn:sequenceFlow id="continuity-plans-review__Flow_2" sourceRef="continuity-plans-review__Activity_continuity_plans_review_1" targetRef="continuity-plans-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="continuity-plans-freeze__Collaboration_continuity-plans-freeze">
+    <bpmn:participant id="continuity-plans-freeze__Pool" name="Record approved plan" processRef="Process_continuity-plans-freeze" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_continuity-plans-freeze" isExecutable="false">
+    <bpmn:documentation>Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.</bpmn:documentation>
+    <bpmn:laneSet id="continuity-plans-freeze__LaneSet">
+      <bpmn:lane id="continuity-plans-freeze__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>continuity-plans-freeze__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-freeze__Activity_continuity_plans_freeze_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-freeze__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="continuity-plans-freeze__Event_start" name="Approved continuity decision">
+      <bpmn:documentation>Ready to record approved plan: Approved continuity decision.</bpmn:documentation>
+      <bpmn:outgoing>continuity-plans-freeze__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="continuity-plans-freeze__Activity_continuity_plans_freeze_1" name="Record approved plan">
+      <bpmn:documentation>Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-freeze__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>continuity-plans-freeze__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="continuity-plans-freeze__Event_end" name="Plan available for exercise preparation">
+      <bpmn:documentation>Plan available for exercise preparation</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-freeze__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="continuity-plans-freeze__Flow_1" sourceRef="continuity-plans-freeze__Event_start" targetRef="continuity-plans-freeze__Activity_continuity_plans_freeze_1" />
+    <bpmn:sequenceFlow id="continuity-plans-freeze__Flow_2" sourceRef="continuity-plans-freeze__Activity_continuity_plans_freeze_1" targetRef="continuity-plans-freeze__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="continuity-plans-retire__Collaboration_continuity-plans-retire">
+    <bpmn:participant id="continuity-plans-retire__Pool" name="Retire a continuity plan" processRef="Process_continuity-plans-retire" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_continuity-plans-retire" isExecutable="false">
+    <bpmn:documentation>Complete or cancel planned exercises before retiring the plan. Record the withdrawal reason; the service preserves who retired the plan and when, and rejects repeated retirement.</bpmn:documentation>
+    <bpmn:laneSet id="continuity-plans-retire__LaneSet">
+      <bpmn:lane id="continuity-plans-retire__Lane_0" name="Continuity manager">
+        <bpmn:flowNodeRef>continuity-plans-retire__Activity_continuity_plans_retire_retire</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-retire__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-retire__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="continuity-plans-retire__Activity_continuity_plans_retire_retire" name="Retire the continuity plan">
+      <bpmn:documentation>Complete or cancel planned exercises before retiring the plan. Record the withdrawal reason; the service preserves who retired the plan and when, and rejects repeated retirement.</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-retire__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>continuity-plans-retire__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:startEvent id="continuity-plans-retire__Event_start" name="Plan retirement requested">
+      <bpmn:documentation>Plan retirement requested</bpmn:documentation>
+      <bpmn:outgoing>continuity-plans-retire__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="continuity-plans-retire__Event_end" name="Retired continuity plan">
+      <bpmn:documentation>Retired continuity plan</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-retire__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="continuity-plans-retire__Flow_1" sourceRef="continuity-plans-retire__Event_start" targetRef="continuity-plans-retire__Activity_continuity_plans_retire_retire" />
+    <bpmn:sequenceFlow id="continuity-plans-retire__Flow_2" sourceRef="continuity-plans-retire__Activity_continuity_plans_retire_retire" targetRef="continuity-plans-retire__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="continuity-plans-flag__Collaboration_continuity-plans-flag">
+    <bpmn:participant id="continuity-plans-flag__Pool" name="Require renewed plan review" processRef="Process_continuity-plans-flag" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_continuity-plans-flag" isExecutable="false">
+    <bpmn:documentation>An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.</bpmn:documentation>
+    <bpmn:laneSet id="continuity-plans-flag__LaneSet">
+      <bpmn:lane id="continuity-plans-flag__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>continuity-plans-flag__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-flag__Activity_continuity_plans_flag_flag</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-flag__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="continuity-plans-flag__Event_start" name="Approved plan and the edit or exercise result">
+      <bpmn:documentation>Approved plan edited or exercise fell short</bpmn:documentation>
+      <bpmn:outgoing>continuity-plans-flag__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="continuity-plans-flag__Activity_continuity_plans_flag_flag" name="Require renewed plan review">
+      <bpmn:documentation>An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-flag__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>continuity-plans-flag__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="continuity-plans-flag__Event_end" name="Plan requiring review">
+      <bpmn:documentation>Plan requiring review</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-flag__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="continuity-plans-flag__Flow_1" sourceRef="continuity-plans-flag__Event_start" targetRef="continuity-plans-flag__Activity_continuity_plans_flag_flag" />
+    <bpmn:sequenceFlow id="continuity-plans-flag__Flow_2" sourceRef="continuity-plans-flag__Activity_continuity_plans_flag_flag" targetRef="continuity-plans-flag__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="continuity-plans-reassign__Collaboration_continuity-plans-reassign">
+    <bpmn:participant id="continuity-plans-reassign__Pool" name="Reassign the plan reviewer" processRef="Process_continuity-plans-reassign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_continuity-plans-reassign" isExecutable="false">
+    <bpmn:documentation>Hand a plan under review to another eligible reviewer with a reason; the new reviewer is notified.</bpmn:documentation>
+    <bpmn:laneSet id="continuity-plans-reassign__LaneSet">
+      <bpmn:lane id="continuity-plans-reassign__Lane_0" name="Authorized reassigner">
+        <bpmn:flowNodeRef>continuity-plans-reassign__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-reassign__Activity_continuity_plans_reassign_reassign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>continuity-plans-reassign__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="continuity-plans-reassign__Event_start" name="Plan under review, new reviewer and reason">
+      <bpmn:documentation>Designated reviewer unavailable</bpmn:documentation>
+      <bpmn:outgoing>continuity-plans-reassign__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="continuity-plans-reassign__Activity_continuity_plans_reassign_reassign" name="Reassign the plan reviewer">
+      <bpmn:documentation>Hand a plan under review to another eligible reviewer with a reason; the new reviewer is notified.</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-reassign__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>continuity-plans-reassign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="continuity-plans-reassign__Event_end" name="Plan with its new reviewer">
+      <bpmn:documentation>Plan with its new reviewer</bpmn:documentation>
+      <bpmn:incoming>continuity-plans-reassign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="continuity-plans-reassign__Flow_1" sourceRef="continuity-plans-reassign__Event_start" targetRef="continuity-plans-reassign__Activity_continuity_plans_reassign_reassign" />
+    <bpmn:sequenceFlow id="continuity-plans-reassign__Flow_2" sourceRef="continuity-plans-reassign__Activity_continuity_plans_reassign_reassign" targetRef="continuity-plans-reassign__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_continuity-plans">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="3180" height="1400" />
+        <dc:Bounds x="40" y="40" width="2820" height="1100" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="3150" height="280" />
+        <dc:Bounds x="70" y="40" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="3150" height="280" />
+        <dc:Bounds x="70" y="260" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="3150" height="280" />
+        <dc:Bounds x="70" y="480" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="3150" height="280" />
+        <dc:Bounds x="70" y="700" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1160" width="3150" height="280" />
+        <dc:Bounds x="70" y="920" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="1597" y="1052" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="1100" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="1746" y="1026" width="158" height="88" />
+        <dc:Bounds x="880" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
-        <dc:Bounds x="1956" y="1026" width="158" height="88" />
+        <dc:Bounds x="1180" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
+        <dc:Bounds x="1540" y="340" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="2166" y="1306" width="158" height="88" />
+        <dc:Bounds x="1720" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="2430" y="1325" width="50" height="50" />
+        <dc:Bounds x="2080" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="1387" width="110" height="42" />
+          <dc:Bounds x="1942" y="288" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze" isExpanded="false">
-        <dc:Bounds x="2586" y="466" width="158" height="88" />
+        <dc:Bounds x="2260" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2857" y="492" width="36" height="36" />
+        <dc:Bounds x="2620" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2820" y="540" width="110" height="42" />
+          <dc:Bounds x="2565" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_retire_start_di" bpmnElement="Event_retire_start">
-        <dc:Bounds x="967" y="772" width="36" height="36" />
+        <dc:Bounds x="160" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="820" width="110" height="42" />
+          <dc:Bounds x="105" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_retire_di" bpmnElement="Activity_retire" isExpanded="false">
-        <dc:Bounds x="1116" y="746" width="158" height="88" />
+        <dc:Bounds x="340" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_retire_end_di" bpmnElement="Event_retire_end">
-        <dc:Bounds x="1387" y="772" width="36" height="36" />
+        <dc:Bounds x="700" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="820" width="110" height="42" />
+          <dc:Bounds x="645" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_revise_start_di" bpmnElement="Event_revise_start">
-        <dc:Bounds x="547" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_flag_di" bpmnElement="Activity_flag" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_reassign_start_di" bpmnElement="Event_reassign_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reassign_di" bpmnElement="Activity_reassign" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="980" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1633" y="1070" />
-        <di:waypoint x="1746" y="1070" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1904" y="1070" />
-        <di:waypoint x="1956" y="1070" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1180" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="2114" y="1070" />
-        <di:waypoint x="2130" y="1070" />
-        <di:waypoint x="2130" y="920" />
-        <di:waypoint x="2150" y="920" />
-        <di:waypoint x="2150" y="1350" />
-        <di:waypoint x="2166" y="1350" />
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1560" y="140" />
+        <di:waypoint x="1560" y="340" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="2324" y="1350" />
-        <di:waypoint x="2430" y="1350" />
+        <di:waypoint x="1880" y="360" />
+        <di:waypoint x="2080" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2480" y="1350" />
-        <di:waypoint x="2496" y="1350" />
-        <di:waypoint x="2496" y="934" />
-        <di:waypoint x="1730" y="934" />
-        <di:waypoint x="1730" y="1070" />
-        <di:waypoint x="1746" y="1070" />
+        <di:waypoint x="2100" y="340" />
+        <di:waypoint x="2100" y="80" />
+        <di:waypoint x="720" y="80" />
+        <di:waypoint x="720" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2077" y="904" width="126" height="26" />
+          <dc:Bounds x="1376" y="90" width="68" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2480" y="1350" />
-        <di:waypoint x="2496" y="1350" />
-        <di:waypoint x="2496" y="360" />
-        <di:waypoint x="2570" y="360" />
-        <di:waypoint x="2570" y="510" />
-        <di:waypoint x="2586" y="510" />
+        <di:waypoint x="2100" y="380" />
+        <di:waypoint x="2100" y="580" />
+        <di:waypoint x="2260" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2530" y="330" width="60" height="26" />
+          <dc:Bounds x="2049" y="421" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2744" y="510" />
-        <di:waypoint x="2857" y="510" />
+        <di:waypoint x="2420" y="580" />
+        <di:waypoint x="2620" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1003" y="790" />
-        <di:waypoint x="1116" y="790" />
+        <di:waypoint x="200" y="800" />
+        <di:waypoint x="340" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1274" y="790" />
-        <di:waypoint x="1387" y="790" />
+        <di:waypoint x="500" y="800" />
+        <di:waypoint x="700" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="583" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="340" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="870" y="510" />
-        <di:waypoint x="870" y="396" />
-        <di:waypoint x="1730" y="396" />
-        <di:waypoint x="1730" y="1070" />
-        <di:waypoint x="1746" y="1070" />
+        <di:waypoint x="500" y="580" />
+        <di:waypoint x="720" y="580" />
+        <di:waypoint x="720" y="160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="1020" />
+        <di:waypoint x="340" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="2150" y="80" />
-        <di:waypoint x="2150" y="1350" />
-        <di:waypoint x="2166" y="1350" />
+        <di:waypoint x="500" y="1020" />
+        <di:waypoint x="1560" y="1020" />
+        <di:waypoint x="1560" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="880" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1580" y="360" />
+        <di:waypoint x="1720" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="continuity-plans-prepare__Diagram">
+    <bpmndi:BPMNPlane id="continuity-plans-prepare__Plane" bpmnElement="continuity-plans-prepare__Collaboration_continuity-plans-prepare">
+      <bpmndi:BPMNShape id="continuity-plans-prepare__Pool_di" bpmnElement="continuity-plans-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-prepare__Lane_0_di" bpmnElement="continuity-plans-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-prepare__Event_start_di" bpmnElement="continuity-plans-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-prepare__Activity_continuity_plans_prepare_1_di" bpmnElement="continuity-plans-prepare__Activity_continuity_plans_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-prepare__Event_end_di" bpmnElement="continuity-plans-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="continuity-plans-prepare__Flow_1_di" bpmnElement="continuity-plans-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="continuity-plans-prepare__Flow_2_di" bpmnElement="continuity-plans-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="continuity-plans-submit__Diagram">
+    <bpmndi:BPMNPlane id="continuity-plans-submit__Plane" bpmnElement="continuity-plans-submit__Collaboration_continuity-plans-submit">
+      <bpmndi:BPMNShape id="continuity-plans-submit__Pool_di" bpmnElement="continuity-plans-submit__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-submit__Lane_0_di" bpmnElement="continuity-plans-submit__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-submit__Event_start_di" bpmnElement="continuity-plans-submit__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-submit__Activity_continuity_plans_submit_1_di" bpmnElement="continuity-plans-submit__Activity_continuity_plans_submit_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-submit__Event_end_di" bpmnElement="continuity-plans-submit__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="continuity-plans-submit__Flow_1_di" bpmnElement="continuity-plans-submit__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="continuity-plans-submit__Flow_2_di" bpmnElement="continuity-plans-submit__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="continuity-plans-review__Diagram">
+    <bpmndi:BPMNPlane id="continuity-plans-review__Plane" bpmnElement="continuity-plans-review__Collaboration_continuity-plans-review">
+      <bpmndi:BPMNShape id="continuity-plans-review__Pool_di" bpmnElement="continuity-plans-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-review__Lane_0_di" bpmnElement="continuity-plans-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-review__Event_start_di" bpmnElement="continuity-plans-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-review__Activity_continuity_plans_review_1_di" bpmnElement="continuity-plans-review__Activity_continuity_plans_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-review__Event_end_di" bpmnElement="continuity-plans-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="continuity-plans-review__Flow_1_di" bpmnElement="continuity-plans-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="continuity-plans-review__Flow_2_di" bpmnElement="continuity-plans-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="continuity-plans-freeze__Diagram">
+    <bpmndi:BPMNPlane id="continuity-plans-freeze__Plane" bpmnElement="continuity-plans-freeze__Collaboration_continuity-plans-freeze">
+      <bpmndi:BPMNShape id="continuity-plans-freeze__Pool_di" bpmnElement="continuity-plans-freeze__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-freeze__Lane_0_di" bpmnElement="continuity-plans-freeze__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-freeze__Event_start_di" bpmnElement="continuity-plans-freeze__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-freeze__Activity_continuity_plans_freeze_1_di" bpmnElement="continuity-plans-freeze__Activity_continuity_plans_freeze_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-freeze__Event_end_di" bpmnElement="continuity-plans-freeze__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="continuity-plans-freeze__Flow_1_di" bpmnElement="continuity-plans-freeze__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="continuity-plans-freeze__Flow_2_di" bpmnElement="continuity-plans-freeze__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="continuity-plans-retire__Diagram">
+    <bpmndi:BPMNPlane id="continuity-plans-retire__Plane" bpmnElement="continuity-plans-retire__Collaboration_continuity-plans-retire">
+      <bpmndi:BPMNShape id="continuity-plans-retire__Pool_di" bpmnElement="continuity-plans-retire__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-retire__Lane_0_di" bpmnElement="continuity-plans-retire__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-retire__Activity_continuity_plans_retire_retire_di" bpmnElement="continuity-plans-retire__Activity_continuity_plans_retire_retire">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-retire__Event_start_di" bpmnElement="continuity-plans-retire__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-retire__Event_end_di" bpmnElement="continuity-plans-retire__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="continuity-plans-retire__Flow_1_di" bpmnElement="continuity-plans-retire__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="continuity-plans-retire__Flow_2_di" bpmnElement="continuity-plans-retire__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="continuity-plans-flag__Diagram">
+    <bpmndi:BPMNPlane id="continuity-plans-flag__Plane" bpmnElement="continuity-plans-flag__Collaboration_continuity-plans-flag">
+      <bpmndi:BPMNShape id="continuity-plans-flag__Pool_di" bpmnElement="continuity-plans-flag__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-flag__Lane_0_di" bpmnElement="continuity-plans-flag__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-flag__Event_start_di" bpmnElement="continuity-plans-flag__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-flag__Activity_continuity_plans_flag_flag_di" bpmnElement="continuity-plans-flag__Activity_continuity_plans_flag_flag">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-flag__Event_end_di" bpmnElement="continuity-plans-flag__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="continuity-plans-flag__Flow_1_di" bpmnElement="continuity-plans-flag__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="continuity-plans-flag__Flow_2_di" bpmnElement="continuity-plans-flag__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="continuity-plans-reassign__Diagram">
+    <bpmndi:BPMNPlane id="continuity-plans-reassign__Plane" bpmnElement="continuity-plans-reassign__Collaboration_continuity-plans-reassign">
+      <bpmndi:BPMNShape id="continuity-plans-reassign__Pool_di" bpmnElement="continuity-plans-reassign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-reassign__Lane_0_di" bpmnElement="continuity-plans-reassign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-reassign__Event_start_di" bpmnElement="continuity-plans-reassign__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-reassign__Activity_continuity_plans_reassign_reassign_di" bpmnElement="continuity-plans-reassign__Activity_continuity_plans_reassign_reassign">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="continuity-plans-reassign__Event_end_di" bpmnElement="continuity-plans-reassign__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="continuity-plans-reassign__Flow_1_di" bpmnElement="continuity-plans-reassign__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="continuity-plans-reassign__Flow_2_di" bpmnElement="continuity-plans-reassign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

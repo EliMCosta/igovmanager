@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_compliance-reports" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_compliance-reports" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_compliance-reports">
     <bpmn:participant id="Pool" name="Generate assurance and risk reports" processRef="Process_compliance-reports" />
   </bpmn:collaboration>
@@ -8,6 +8,7 @@
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_request</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_request</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_kind</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_revise_start</bpmn:flowNodeRef>
@@ -16,42 +17,51 @@
         <bpmn:flowNodeRef>Activity_correspond</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_correspond_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Authorized reassigner">
-        <bpmn:flowNodeRef>Event_reassign_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_1" name="Report drafter">
+        <bpmn:flowNodeRef>Gateway_join_submit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Worker">
+      <bpmn:lane id="Lane_2" name="Designated reviewer">
+        <bpmn:flowNodeRef>Gateway_join_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_join_queue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_queue</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Worker">
+        <bpmn:flowNodeRef>Gateway_join_generate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_generate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_result</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_schedule_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_schedule</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Report drafter">
-        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Designated reviewer">
-        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_5" name="GovTIC">
-        <bpmn:flowNodeRef>Activity_queue</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_5" name="Authorized operator">
+        <bpmn:flowNodeRef>Activity_retry</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_6" name="Authorized reader">
         <bpmn:flowNodeRef>Activity_download</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_7" name="Authorized operator">
-        <bpmn:flowNodeRef>Activity_retry</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_7" name="Authorized reassigner">
+        <bpmn:flowNodeRef>Event_reassign_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Authorized reporting request">
       <bpmn:documentation>Authorized reporting request</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_request" name="Request report" calledElement="Process_compliance-reports-request">
-      <bpmn:documentation>Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_request">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_request" name="Request report" calledElement="Process_compliance-reports-request">
+      <bpmn:documentation>Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.</bpmn:documentation>
+      <bpmn:incoming>Flow_24</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_kind" name="Periodic GRC report?">
@@ -60,17 +70,27 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_submit" name="Submit report snapshot" calledElement="Process_compliance-reports-submit">
-      <bpmn:documentation>The drafter submits a draft or returned GRC report to another active authorized reviewer, freezing its snapshot and hash.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_submit">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_submit" name="Submit report snapshot" calledElement="Process_compliance-reports-submit">
+      <bpmn:documentation>The drafter submits a draft or returned GRC report to another active authorized reviewer, freezing its snapshot and hash.</bpmn:documentation>
+      <bpmn:incoming>Flow_25</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review report snapshot" calledElement="Process_compliance-reports-review">
-      <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_review">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_review" name="Review report snapshot" calledElement="Process_compliance-reports-review">
+      <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.</bpmn:documentation>
+      <bpmn:incoming>Flow_26</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Report validated?">
@@ -79,17 +99,27 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_queue" name="Queue report generation" calledElement="Process_compliance-reports-queue">
-      <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_queue">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_27</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_queue" name="Queue report generation" calledElement="Process_compliance-reports-queue">
+      <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
+      <bpmn:incoming>Flow_27</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_generate" name="Generate scoped artifact" calledElement="Process_compliance-reports-generate">
-      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_generate">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_9</bpmn:incoming>
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_generate" name="Generate scoped artifact" calledElement="Process_compliance-reports-generate">
+      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
+      <bpmn:incoming>Flow_28</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_result" name="Generation succeeded?">
@@ -116,6 +146,9 @@
     <bpmn:startEvent id="Event_schedule_start" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_schedule_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_schedule" name="Create due periodic report drafts" calledElement="Process_compliance-reports-schedule">
       <bpmn:documentation>Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.</bpmn:documentation>
@@ -125,6 +158,9 @@
     <bpmn:startEvent id="Event_reassign_start" name="Designated reviewer unavailable">
       <bpmn:documentation>Designated reviewer unavailable</bpmn:documentation>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_reassign_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Designated reviewer unavailable</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_reassign" name="Reassign the report reviewer" calledElement="Process_compliance-reports-reassign">
       <bpmn:documentation>Hand a report under review to another active reviewer with report authority, with a reason; the new reviewer receives the review task.</bpmn:documentation>
@@ -134,6 +170,9 @@
     <bpmn:startEvent id="Event_revise_start" name="Validated report needs a new version">
       <bpmn:documentation>Validated report needs a new version</bpmn:documentation>
       <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_revise_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Validated report needs a new version</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_revise" name="Create a new report version" calledElement="Process_compliance-reports-revise">
       <bpmn:documentation>Create the next version of a validated report; it copies scope, period, columns, filters and recipients into a new draft that its creator prepares and submits. A report has at most one next version.</bpmn:documentation>
@@ -143,6 +182,9 @@
     <bpmn:startEvent id="Event_correspond_start" name="Validated report sent to or received from an authority">
       <bpmn:documentation>Validated report sent to or received from an authority</bpmn:documentation>
       <bpmn:outgoing>Flow_22</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_correspond_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Validated report sent to or received from an authority</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_correspond" name="Record correspondence with the authority" calledElement="Process_compliance-reports-correspond">
       <bpmn:documentation>Record each dispatch of a validated report to an authority, or each reply received, with authority, reference, date, notes, an optional PDF and an optional related task in scope.</bpmn:documentation>
@@ -153,319 +195,1021 @@
       <bpmn:documentation>Correspondence recorded</bpmn:documentation>
       <bpmn:incoming>Flow_23</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_request" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_request" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_request" targetRef="Gateway_kind" />
-    <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_kind" targetRef="Activity_submit" />
-    <bpmn:sequenceFlow id="Flow_4" name="Compliance export or approved RTA" sourceRef="Gateway_kind" targetRef="Activity_queue" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_submit" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_kind" targetRef="Gateway_join_submit">
+      <bpmn:conditionExpression>Periodic GRC report? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="Compliance export or approved RTA" sourceRef="Gateway_kind" targetRef="Gateway_join_queue">
+      <bpmn:conditionExpression>Periodic GRC report? — Compliance export or approved RTA</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_submit" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_7" name="Return" sourceRef="Gateway_decision" targetRef="Activity_request" />
-    <bpmn:sequenceFlow id="Flow_8" name="Validate" sourceRef="Gateway_decision" targetRef="Activity_queue" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_queue" targetRef="Activity_generate" />
+    <bpmn:sequenceFlow id="Flow_7" name="Return" sourceRef="Gateway_decision" targetRef="Gateway_join_request">
+      <bpmn:conditionExpression>Report validated? — Return</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="Validate" sourceRef="Gateway_decision" targetRef="Gateway_join_queue">
+      <bpmn:conditionExpression>Report validated? — Validate</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_queue" targetRef="Gateway_join_generate" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_generate" targetRef="Gateway_result" />
-    <bpmn:sequenceFlow id="Flow_11" name="Yes" sourceRef="Gateway_result" targetRef="Activity_download" />
-    <bpmn:sequenceFlow id="Flow_12" name="Failed; attempts remain" sourceRef="Gateway_result" targetRef="Activity_generate" />
-    <bpmn:sequenceFlow id="Flow_13" name="Failed; attempts exhausted" sourceRef="Gateway_result" targetRef="Activity_retry" />
-    <bpmn:sequenceFlow id="Flow_14" name="Retry" sourceRef="Activity_retry" targetRef="Activity_generate" />
+    <bpmn:sequenceFlow id="Flow_11" name="Yes" sourceRef="Gateway_result" targetRef="Activity_download">
+      <bpmn:conditionExpression>Generation succeeded? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_12" name="Failed; attempts remain" sourceRef="Gateway_result" targetRef="Gateway_join_generate">
+      <bpmn:conditionExpression>Generation succeeded? — Failed; attempts remain</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_13" name="Failed; attempts exhausted" sourceRef="Gateway_result" targetRef="Activity_retry">
+      <bpmn:conditionExpression>Generation succeeded? — Failed; attempts exhausted</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Activity_retry" targetRef="Gateway_join_generate" />
     <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_download" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_16" sourceRef="Event_schedule_start" targetRef="Activity_schedule" />
-    <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_schedule" targetRef="Activity_submit" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_schedule" targetRef="Gateway_join_submit" />
     <bpmn:sequenceFlow id="Flow_18" sourceRef="Event_reassign_start" targetRef="Activity_reassign" />
-    <bpmn:sequenceFlow id="Flow_19" sourceRef="Activity_reassign" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Activity_reassign" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_20" sourceRef="Event_revise_start" targetRef="Activity_revise" />
-    <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_revise" targetRef="Activity_submit" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_revise" targetRef="Gateway_join_submit" />
     <bpmn:sequenceFlow id="Flow_22" sourceRef="Event_correspond_start" targetRef="Activity_correspond" />
     <bpmn:sequenceFlow id="Flow_23" sourceRef="Activity_correspond" targetRef="Event_correspond_end" />
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Gateway_join_request" targetRef="Activity_request" />
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Gateway_join_submit" targetRef="Activity_submit" />
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Gateway_join_review" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Gateway_join_queue" targetRef="Activity_queue" />
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Gateway_join_generate" targetRef="Activity_generate" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-request__Collaboration_compliance-reports-request">
+    <bpmn:participant id="compliance-reports-request__Pool" name="Request report" processRef="Process_compliance-reports-request" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-request" isExecutable="false">
+    <bpmn:documentation>Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-request__LaneSet">
+      <bpmn:lane id="compliance-reports-request__Lane_0" name="Authorized manager">
+        <bpmn:flowNodeRef>compliance-reports-request__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-request__Activity_compliance_reports_request_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-request__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-request__Event_start" name="Authorized scope and report parameters">
+      <bpmn:documentation>Ready to request report: Authorized scope and report parameters.</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-request__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-request__Activity_compliance_reports_request_1" name="Request report">
+      <bpmn:documentation>Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-request__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-request__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-request__Event_end" name="Report request">
+      <bpmn:documentation>Report request</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-request__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-request__Flow_1" sourceRef="compliance-reports-request__Event_start" targetRef="compliance-reports-request__Activity_compliance_reports_request_1" />
+    <bpmn:sequenceFlow id="compliance-reports-request__Flow_2" sourceRef="compliance-reports-request__Activity_compliance_reports_request_1" targetRef="compliance-reports-request__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-queue__Collaboration_compliance-reports-queue">
+    <bpmn:participant id="compliance-reports-queue__Pool" name="Queue report generation" processRef="Process_compliance-reports-queue" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-queue" isExecutable="false">
+    <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-queue__LaneSet">
+      <bpmn:lane id="compliance-reports-queue__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>compliance-reports-queue__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-queue__Activity_compliance_reports_queue_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-queue__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-queue__Event_start" name="Persisted report request">
+      <bpmn:documentation>Ready to queue report generation: Persisted report request.</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-queue__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="compliance-reports-queue__Activity_compliance_reports_queue_1" name="Queue report generation">
+      <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-queue__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-queue__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="compliance-reports-queue__Event_end" name="Generation job">
+      <bpmn:documentation>Generation job</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-queue__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-queue__Flow_1" sourceRef="compliance-reports-queue__Event_start" targetRef="compliance-reports-queue__Activity_compliance_reports_queue_1" />
+    <bpmn:sequenceFlow id="compliance-reports-queue__Flow_2" sourceRef="compliance-reports-queue__Activity_compliance_reports_queue_1" targetRef="compliance-reports-queue__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-generate__Collaboration_compliance-reports-generate">
+    <bpmn:participant id="compliance-reports-generate__Pool" name="Generate scoped artifact" processRef="Process_compliance-reports-generate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-generate" isExecutable="false">
+    <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-generate__LaneSet">
+      <bpmn:lane id="compliance-reports-generate__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>compliance-reports-generate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-generate__Activity_compliance_reports_generate_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-generate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-generate__Event_start" name="Authorized source records and format">
+      <bpmn:documentation>Ready to generate scoped artifact: Authorized source records and format.</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-generate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="compliance-reports-generate__Activity_compliance_reports_generate_1" name="Generate scoped artifact">
+      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-generate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-generate__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="compliance-reports-generate__Event_end" name="Generated report artifact">
+      <bpmn:documentation>Generated report artifact</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-generate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-generate__Flow_1" sourceRef="compliance-reports-generate__Event_start" targetRef="compliance-reports-generate__Activity_compliance_reports_generate_1" />
+    <bpmn:sequenceFlow id="compliance-reports-generate__Flow_2" sourceRef="compliance-reports-generate__Activity_compliance_reports_generate_1" targetRef="compliance-reports-generate__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-retry__Collaboration_compliance-reports-retry">
+    <bpmn:participant id="compliance-reports-retry__Pool" name="Handle failed generation" processRef="Process_compliance-reports-retry" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-retry" isExecutable="false">
+    <bpmn:documentation>Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-retry__LaneSet">
+      <bpmn:lane id="compliance-reports-retry__Lane_0" name="Authorized operator">
+        <bpmn:flowNodeRef>compliance-reports-retry__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-retry__Activity_compliance_reports_retry_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-retry__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-retry__Event_start" name="Failed job and corrected cause">
+      <bpmn:documentation>Generation job failed after its last attempt</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-retry__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-retry__Activity_compliance_reports_retry_1" name="Handle failed generation">
+      <bpmn:documentation>Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-retry__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-retry__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-retry__Event_end" name="Retried background job">
+      <bpmn:documentation>Retried background job</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-retry__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-retry__Flow_1" sourceRef="compliance-reports-retry__Event_start" targetRef="compliance-reports-retry__Activity_compliance_reports_retry_1" />
+    <bpmn:sequenceFlow id="compliance-reports-retry__Flow_2" sourceRef="compliance-reports-retry__Activity_compliance_reports_retry_1" targetRef="compliance-reports-retry__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-download__Collaboration_compliance-reports-download">
+    <bpmn:participant id="compliance-reports-download__Pool" name="Access completed report" processRef="Process_compliance-reports-download" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-download" isExecutable="false">
+    <bpmn:documentation>Download the ready file: compliance exports from the compliance report list, GRC reports as CSV or PDF from the report page, within report read scope.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-download__LaneSet">
+      <bpmn:lane id="compliance-reports-download__Lane_0" name="Authorized reader">
+        <bpmn:flowNodeRef>compliance-reports-download__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-download__Activity_compliance_reports_download_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-download__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-download__Event_start" name="Ready report and current read authority">
+      <bpmn:documentation>Ready to access completed report: Ready report and current read authority.</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-download__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-download__Activity_compliance_reports_download_1" name="Access completed report">
+      <bpmn:documentation>Download the ready file: compliance exports from the compliance report list, GRC reports as CSV or PDF from the report page, within report read scope.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-download__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-download__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-download__Event_end" name="Authorized report download">
+      <bpmn:documentation>Authorized report download</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-download__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-download__Flow_1" sourceRef="compliance-reports-download__Event_start" targetRef="compliance-reports-download__Activity_compliance_reports_download_1" />
+    <bpmn:sequenceFlow id="compliance-reports-download__Flow_2" sourceRef="compliance-reports-download__Activity_compliance_reports_download_1" targetRef="compliance-reports-download__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-submit__Collaboration_compliance-reports-submit">
+    <bpmn:participant id="compliance-reports-submit__Pool" name="Submit report snapshot" processRef="Process_compliance-reports-submit" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-submit" isExecutable="false">
+    <bpmn:documentation>The drafter submits a draft or returned GRC report to another active authorized reviewer, freezing its snapshot and hash.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-submit__LaneSet">
+      <bpmn:lane id="compliance-reports-submit__Lane_0" name="Report drafter">
+        <bpmn:flowNodeRef>compliance-reports-submit__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-submit__Activity_compliance_reports_submit_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-submit__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-submit__Event_start" name="Draft or returned GRC report and reviewer">
+      <bpmn:documentation>Ready to submit report snapshot: Draft or returned GRC report and reviewer.</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-submit__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-submit__Activity_compliance_reports_submit_1" name="Submit report snapshot">
+      <bpmn:documentation>The drafter submits a draft or returned GRC report to another active authorized reviewer, freezing its snapshot and hash.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-submit__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-submit__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-submit__Event_end" name="Frozen submitted snapshot and hash">
+      <bpmn:documentation>Frozen submitted snapshot and hash</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-submit__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-submit__Flow_1" sourceRef="compliance-reports-submit__Event_start" targetRef="compliance-reports-submit__Activity_compliance_reports_submit_1" />
+    <bpmn:sequenceFlow id="compliance-reports-submit__Flow_2" sourceRef="compliance-reports-submit__Activity_compliance_reports_submit_1" targetRef="compliance-reports-submit__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-review__Collaboration_compliance-reports-review">
+    <bpmn:participant id="compliance-reports-review__Pool" name="Review report snapshot" processRef="Process_compliance-reports-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-review" isExecutable="false">
+    <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-review__LaneSet">
+      <bpmn:lane id="compliance-reports-review__Lane_0" name="Designated reviewer">
+        <bpmn:flowNodeRef>compliance-reports-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-review__Activity_compliance_reports_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-review__Event_start" name="Submitted intact snapshot">
+      <bpmn:documentation>Ready to review report snapshot: Submitted intact snapshot.</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-review__Activity_compliance_reports_review_1" name="Review report snapshot">
+      <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-review__Event_end" name="Approved or returned report">
+      <bpmn:documentation>Approved or returned report</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-review__Flow_1" sourceRef="compliance-reports-review__Event_start" targetRef="compliance-reports-review__Activity_compliance_reports_review_1" />
+    <bpmn:sequenceFlow id="compliance-reports-review__Flow_2" sourceRef="compliance-reports-review__Activity_compliance_reports_review_1" targetRef="compliance-reports-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-schedule__Collaboration_compliance-reports-schedule">
+    <bpmn:participant id="compliance-reports-schedule__Pool" name="Create due periodic report drafts" processRef="Process_compliance-reports-schedule" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-schedule" isExecutable="false">
+    <bpmn:documentation>Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-schedule__LaneSet">
+      <bpmn:lane id="compliance-reports-schedule__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>compliance-reports-schedule__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-schedule__Activity_compliance_reports_schedule_schedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-schedule__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-schedule__Event_start" name="Daily schedule">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-schedule__Flow_1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="compliance-reports-schedule__Timer_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="compliance-reports-schedule__Activity_compliance_reports_schedule_schedule" name="Create due periodic report drafts">
+      <bpmn:documentation>Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-schedule__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-schedule__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="compliance-reports-schedule__Event_end" name="Draft reports assigned to profile owners">
+      <bpmn:documentation>Draft reports assigned to profile owners</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-schedule__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-schedule__Flow_1" sourceRef="compliance-reports-schedule__Event_start" targetRef="compliance-reports-schedule__Activity_compliance_reports_schedule_schedule" />
+    <bpmn:sequenceFlow id="compliance-reports-schedule__Flow_2" sourceRef="compliance-reports-schedule__Activity_compliance_reports_schedule_schedule" targetRef="compliance-reports-schedule__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-reassign__Collaboration_compliance-reports-reassign">
+    <bpmn:participant id="compliance-reports-reassign__Pool" name="Reassign the report reviewer" processRef="Process_compliance-reports-reassign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-reassign" isExecutable="false">
+    <bpmn:documentation>Hand a report under review to another active reviewer with report authority, with a reason; the new reviewer receives the review task.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-reassign__LaneSet">
+      <bpmn:lane id="compliance-reports-reassign__Lane_0" name="Authorized reassigner">
+        <bpmn:flowNodeRef>compliance-reports-reassign__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-reassign__Activity_compliance_reports_reassign_reassign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-reassign__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-reassign__Event_start" name="Report under review, new reviewer and reason">
+      <bpmn:documentation>Designated reviewer unavailable</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-reassign__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-reassign__Activity_compliance_reports_reassign_reassign" name="Reassign the report reviewer">
+      <bpmn:documentation>Hand a report under review to another active reviewer with report authority, with a reason; the new reviewer receives the review task.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-reassign__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-reassign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-reassign__Event_end" name="Report with its new reviewer">
+      <bpmn:documentation>Report with its new reviewer</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-reassign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-reassign__Flow_1" sourceRef="compliance-reports-reassign__Event_start" targetRef="compliance-reports-reassign__Activity_compliance_reports_reassign_reassign" />
+    <bpmn:sequenceFlow id="compliance-reports-reassign__Flow_2" sourceRef="compliance-reports-reassign__Activity_compliance_reports_reassign_reassign" targetRef="compliance-reports-reassign__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-revise__Collaboration_compliance-reports-revise">
+    <bpmn:participant id="compliance-reports-revise__Pool" name="Create a new report version" processRef="Process_compliance-reports-revise" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-revise" isExecutable="false">
+    <bpmn:documentation>Create the next version of a validated report; it copies scope, period, columns, filters and recipients into a new draft that its creator prepares and submits. A report has at most one next version.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-revise__LaneSet">
+      <bpmn:lane id="compliance-reports-revise__Lane_0" name="Authorized manager">
+        <bpmn:flowNodeRef>compliance-reports-revise__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-revise__Activity_compliance_reports_revise_revise</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-revise__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-revise__Event_start" name="Validated report">
+      <bpmn:documentation>Validated report needs a new version</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-revise__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-revise__Activity_compliance_reports_revise_revise" name="Create a new report version">
+      <bpmn:documentation>Create the next version of a validated report; it copies scope, period, columns, filters and recipients into a new draft that its creator prepares and submits. A report has at most one next version.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-revise__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-revise__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-revise__Event_end" name="Draft of the next report version">
+      <bpmn:documentation>Draft of the next report version</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-revise__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-revise__Flow_1" sourceRef="compliance-reports-revise__Event_start" targetRef="compliance-reports-revise__Activity_compliance_reports_revise_revise" />
+    <bpmn:sequenceFlow id="compliance-reports-revise__Flow_2" sourceRef="compliance-reports-revise__Activity_compliance_reports_revise_revise" targetRef="compliance-reports-revise__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="compliance-reports-correspond__Collaboration_compliance-reports-correspond">
+    <bpmn:participant id="compliance-reports-correspond__Pool" name="Record correspondence with the authority" processRef="Process_compliance-reports-correspond" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_compliance-reports-correspond" isExecutable="false">
+    <bpmn:documentation>Record each dispatch of a validated report to an authority, or each reply received, with authority, reference, date, notes, an optional PDF and an optional related task in scope.</bpmn:documentation>
+    <bpmn:laneSet id="compliance-reports-correspond__LaneSet">
+      <bpmn:lane id="compliance-reports-correspond__Lane_0" name="Authorized manager">
+        <bpmn:flowNodeRef>compliance-reports-correspond__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-correspond__Activity_compliance_reports_correspond_correspond</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compliance-reports-correspond__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="compliance-reports-correspond__Event_start" name="Validated report and correspondence details">
+      <bpmn:documentation>Validated report sent to or received from an authority</bpmn:documentation>
+      <bpmn:outgoing>compliance-reports-correspond__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compliance-reports-correspond__Activity_compliance_reports_correspond_correspond" name="Record correspondence with the authority">
+      <bpmn:documentation>Record each dispatch of a validated report to an authority, or each reply received, with authority, reference, date, notes, an optional PDF and an optional related task in scope.</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-correspond__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>compliance-reports-correspond__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="compliance-reports-correspond__Event_end" name="Correspondence record">
+      <bpmn:documentation>Correspondence record</bpmn:documentation>
+      <bpmn:incoming>compliance-reports-correspond__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="compliance-reports-correspond__Flow_1" sourceRef="compliance-reports-correspond__Event_start" targetRef="compliance-reports-correspond__Activity_compliance_reports_correspond_correspond" />
+    <bpmn:sequenceFlow id="compliance-reports-correspond__Flow_2" sourceRef="compliance-reports-correspond__Activity_compliance_reports_correspond_correspond" targetRef="compliance-reports-correspond__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_compliance-reports">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="4650" height="2816" />
+        <dc:Bounds x="40" y="40" width="4380" height="2120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="4620" height="352" />
+        <dc:Bounds x="70" y="40" width="4350" height="580" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="392" width="4620" height="352" />
+        <dc:Bounds x="70" y="620" width="4350" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="744" width="4620" height="352" />
+        <dc:Bounds x="70" y="840" width="4350" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="1096" width="4620" height="352" />
+        <dc:Bounds x="70" y="1060" width="4350" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1448" width="4620" height="352" />
+        <dc:Bounds x="70" y="1280" width="4350" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
-        <dc:Bounds x="70" y="1800" width="4620" height="352" />
+        <dc:Bounds x="70" y="1500" width="4350" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_6_di" bpmnElement="Lane_6" isHorizontal="true">
-        <dc:Bounds x="70" y="2152" width="4620" height="352" />
+        <dc:Bounds x="70" y="1720" width="4350" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_7_di" bpmnElement="Lane_7" isHorizontal="true">
-        <dc:Bounds x="70" y="2504" width="4620" height="352" />
+        <dc:Bounds x="70" y="1940" width="4350" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="2017" y="284" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="332" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_request_di" bpmnElement="Gateway_join_request">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_request_di" bpmnElement="Activity_request" isExpanded="false">
-        <dc:Bounds x="2166" y="258" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_kind_di" bpmnElement="Gateway_kind">
-        <dc:Bounds x="2430" y="277" width="50" height="50" />
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="339" width="110" height="42" />
+          <dc:Bounds x="945" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_submit_di" bpmnElement="Gateway_join_submit">
+        <dc:Bounds x="1240" y="700" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
-        <dc:Bounds x="2586" y="1314" width="158" height="88" />
+        <dc:Bounds x="1420" y="680" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
+        <dc:Bounds x="1780" y="920" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="2796" y="1666" width="158" height="88" />
+        <dc:Bounds x="1960" y="900" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="3060" y="1685" width="50" height="50" />
+        <dc:Bounds x="2320" y="920" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3030" y="1747" width="110" height="42" />
+          <dc:Bounds x="2182" y="868" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_queue_di" bpmnElement="Gateway_join_queue">
+        <dc:Bounds x="2560" y="1140" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_queue_di" bpmnElement="Activity_queue" isExpanded="false">
-        <dc:Bounds x="3216" y="2018" width="158" height="88" />
+        <dc:Bounds x="2740" y="1120" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_generate_di" bpmnElement="Gateway_join_generate">
+        <dc:Bounds x="3100" y="1360" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_generate_di" bpmnElement="Activity_generate" isExpanded="false">
-        <dc:Bounds x="3426" y="962" width="158" height="88" />
+        <dc:Bounds x="3280" y="1340" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_result_di" bpmnElement="Gateway_result">
-        <dc:Bounds x="3690" y="981" width="50" height="50" />
+        <dc:Bounds x="3640" y="1360" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3660" y="1043" width="110" height="42" />
+          <dc:Bounds x="3502" y="1308" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_retry_di" bpmnElement="Activity_retry" isExpanded="false">
-        <dc:Bounds x="4266" y="2722" width="158" height="88" />
+        <dc:Bounds x="3820" y="1560" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_download_di" bpmnElement="Activity_download" isExpanded="false">
-        <dc:Bounds x="3846" y="2370" width="158" height="88" />
+        <dc:Bounds x="3820" y="1780" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="4117" y="2396" width="36" height="36" />
+        <dc:Bounds x="4180" y="1800" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4080" y="2444" width="110" height="42" />
+          <dc:Bounds x="4125" y="1850" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_schedule_start_di" bpmnElement="Event_schedule_start">
-        <dc:Bounds x="1597" y="988" width="36" height="36" />
+        <dc:Bounds x="160" y="1360" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="1036" width="110" height="42" />
+          <dc:Bounds x="105" y="1410" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_schedule_di" bpmnElement="Activity_schedule" isExpanded="false">
-        <dc:Bounds x="1746" y="962" width="158" height="88" />
+        <dc:Bounds x="340" y="1340" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_reassign_start_di" bpmnElement="Event_reassign_start">
-        <dc:Bounds x="1177" y="636" width="36" height="36" />
+        <dc:Bounds x="160" y="2020" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="684" width="110" height="42" />
+          <dc:Bounds x="105" y="2070" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reassign_di" bpmnElement="Activity_reassign" isExpanded="false">
-        <dc:Bounds x="1326" y="610" width="158" height="88" />
+        <dc:Bounds x="340" y="2000" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_revise_start_di" bpmnElement="Event_revise_start">
-        <dc:Bounds x="757" y="284" width="36" height="36" />
+        <dc:Bounds x="160" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="332" width="110" height="42" />
+          <dc:Bounds x="105" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_revise_di" bpmnElement="Activity_revise" isExpanded="false">
-        <dc:Bounds x="906" y="258" width="158" height="88" />
+        <dc:Bounds x="340" y="280" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_correspond_start_di" bpmnElement="Event_correspond_start">
-        <dc:Bounds x="127" y="284" width="36" height="36" />
+        <dc:Bounds x="160" y="480" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="332" width="110" height="42" />
+          <dc:Bounds x="105" y="530" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_correspond_di" bpmnElement="Activity_correspond" isExpanded="false">
-        <dc:Bounds x="276" y="258" width="158" height="88" />
+        <dc:Bounds x="340" y="460" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_correspond_end_di" bpmnElement="Event_correspond_end">
-        <dc:Bounds x="547" y="284" width="36" height="36" />
+        <dc:Bounds x="700" y="480" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="332" width="110" height="42" />
+          <dc:Bounds x="645" y="530" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="2053" y="302" />
-        <di:waypoint x="2166" y="302" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="2324" y="302" />
-        <di:waypoint x="2430" y="302" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="2480" y="302" />
-        <di:waypoint x="2496" y="302" />
-        <di:waypoint x="2496" y="80" />
-        <di:waypoint x="2570" y="80" />
-        <di:waypoint x="2570" y="1358" />
-        <di:waypoint x="2586" y="1358" />
+        <di:waypoint x="1034" y="146" />
+        <di:waypoint x="1060" y="146" />
+        <di:waypoint x="1060" y="160" />
+        <di:waypoint x="1260" y="160" />
+        <di:waypoint x="1260" y="700" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2530" y="50" width="60" height="26" />
+          <dc:Bounds x="1270" y="421" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="2480" y="302" />
-        <di:waypoint x="2496" y="302" />
-        <di:waypoint x="2496" y="116" />
-        <di:waypoint x="3200" y="116" />
-        <di:waypoint x="3200" y="2062" />
-        <di:waypoint x="3216" y="2062" />
+        <di:waypoint x="1020" y="120" />
+        <di:waypoint x="1020" y="100" />
+        <di:waypoint x="2580" y="100" />
+        <di:waypoint x="2580" y="1140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2790" y="86" width="170" height="26" />
+          <dc:Bounds x="1759" y="46" width="82" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2744" y="1358" />
-        <di:waypoint x="2760" y="1358" />
-        <di:waypoint x="2760" y="1136" />
-        <di:waypoint x="2780" y="1136" />
-        <di:waypoint x="2780" y="1710" />
-        <di:waypoint x="2796" y="1710" />
+        <di:waypoint x="1580" y="720" />
+        <di:waypoint x="1800" y="720" />
+        <di:waypoint x="1800" y="920" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2954" y="1710" />
-        <di:waypoint x="3060" y="1710" />
+        <di:waypoint x="2120" y="940" />
+        <di:waypoint x="2320" y="940" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="3110" y="1710" />
-        <di:waypoint x="3126" y="1710" />
-        <di:waypoint x="3126" y="152" />
-        <di:waypoint x="2150" y="152" />
-        <di:waypoint x="2150" y="302" />
-        <di:waypoint x="2166" y="302" />
+        <di:waypoint x="2340" y="920" />
+        <di:waypoint x="2340" y="240" />
+        <di:waypoint x="420" y="240" />
+        <di:waypoint x="420" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2635" y="122" width="60" height="26" />
+          <dc:Bounds x="1358" y="212" width="44" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="3110" y="1710" />
-        <di:waypoint x="3126" y="1710" />
-        <di:waypoint x="3126" y="1488" />
-        <di:waypoint x="3200" y="1488" />
-        <di:waypoint x="3200" y="2062" />
-        <di:waypoint x="3216" y="2062" />
+        <di:waypoint x="2340" y="960" />
+        <di:waypoint x="2340" y="1140" />
+        <di:waypoint x="2540" y="1140" />
+        <di:waypoint x="2540" y="1154" />
+        <di:waypoint x="2566" y="1154" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3160" y="1458" width="60" height="26" />
+          <dc:Bounds x="2420" y="1112" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="3374" y="2062" />
-        <di:waypoint x="3390" y="2062" />
-        <di:waypoint x="3390" y="784" />
-        <di:waypoint x="3410" y="784" />
-        <di:waypoint x="3410" y="1006" />
-        <di:waypoint x="3426" y="1006" />
+        <di:waypoint x="2900" y="1160" />
+        <di:waypoint x="3120" y="1160" />
+        <di:waypoint x="3120" y="1360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="3584" y="1006" />
-        <di:waypoint x="3690" y="1006" />
+        <di:waypoint x="3440" y="1380" />
+        <di:waypoint x="3640" y="1380" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="3740" y="1006" />
-        <di:waypoint x="3756" y="1006" />
-        <di:waypoint x="3756" y="798" />
-        <di:waypoint x="3830" y="798" />
-        <di:waypoint x="3830" y="2414" />
-        <di:waypoint x="3846" y="2414" />
+        <di:waypoint x="3660" y="1400" />
+        <di:waypoint x="3660" y="1820" />
+        <di:waypoint x="3820" y="1820" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3790" y="768" width="60" height="26" />
+          <dc:Bounds x="3610" y="1601" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="3740" y="1006" />
-        <di:waypoint x="3756" y="1006" />
-        <di:waypoint x="3756" y="834" />
-        <di:waypoint x="3410" y="834" />
-        <di:waypoint x="3410" y="1006" />
-        <di:waypoint x="3426" y="1006" />
+        <di:waypoint x="3680" y="1380" />
+        <di:waypoint x="3700" y="1380" />
+        <di:waypoint x="3700" y="1440" />
+        <di:waypoint x="3080" y="1440" />
+        <di:waypoint x="3080" y="1380" />
+        <di:waypoint x="3100" y="1380" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3529.5" y="804" width="161" height="26" />
+          <dc:Bounds x="3350.5" y="1450" width="79" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="3740" y="1006" />
-        <di:waypoint x="3756" y="1006" />
-        <di:waypoint x="3756" y="870" />
-        <di:waypoint x="4250" y="870" />
-        <di:waypoint x="4250" y="2766" />
-        <di:waypoint x="4266" y="2766" />
+        <di:waypoint x="3660" y="1360" />
+        <di:waypoint x="3660" y="1340" />
+        <di:waypoint x="3800" y="1340" />
+        <di:waypoint x="3800" y="1600" />
+        <di:waypoint x="3820" y="1600" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3945" y="840" width="170" height="26" />
+          <dc:Bounds x="3703" y="1454.5" width="87" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="4424" y="2766" />
-        <di:waypoint x="4440" y="2766" />
-        <di:waypoint x="4440" y="906" />
-        <di:waypoint x="3410" y="906" />
-        <di:waypoint x="3410" y="1006" />
-        <di:waypoint x="3426" y="1006" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="3895" y="876" width="60" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="3980" y="1600" />
+        <di:waypoint x="4000" y="1600" />
+        <di:waypoint x="4000" y="1300" />
+        <di:waypoint x="3180" y="1300" />
+        <di:waypoint x="3180" y="1420" />
+        <di:waypoint x="3120" y="1420" />
+        <di:waypoint x="3120" y="1400" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="4004" y="2414" />
-        <di:waypoint x="4117" y="2414" />
+        <di:waypoint x="3980" y="1820" />
+        <di:waypoint x="4180" y="1820" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="1633" y="1006" />
-        <di:waypoint x="1746" y="1006" />
+        <di:waypoint x="200" y="1380" />
+        <di:waypoint x="340" y="1380" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="1904" y="1006" />
-        <di:waypoint x="1920" y="1006" />
-        <di:waypoint x="1920" y="942" />
-        <di:waypoint x="2570" y="942" />
-        <di:waypoint x="2570" y="1358" />
-        <di:waypoint x="2586" y="1358" />
+        <di:waypoint x="500" y="1380" />
+        <di:waypoint x="1260" y="1380" />
+        <di:waypoint x="1260" y="740" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
-        <di:waypoint x="1213" y="654" />
-        <di:waypoint x="1326" y="654" />
+        <di:waypoint x="200" y="2040" />
+        <di:waypoint x="340" y="2040" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="1484" y="654" />
-        <di:waypoint x="1500" y="654" />
-        <di:waypoint x="1500" y="432" />
-        <di:waypoint x="2780" y="432" />
-        <di:waypoint x="2780" y="1710" />
-        <di:waypoint x="2796" y="1710" />
+        <di:waypoint x="500" y="2040" />
+        <di:waypoint x="1800" y="2040" />
+        <di:waypoint x="1800" y="960" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
-        <di:waypoint x="793" y="302" />
-        <di:waypoint x="906" y="302" />
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="340" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
-        <di:waypoint x="1064" y="302" />
-        <di:waypoint x="1080" y="302" />
-        <di:waypoint x="1080" y="188" />
-        <di:waypoint x="2570" y="188" />
-        <di:waypoint x="2570" y="1358" />
-        <di:waypoint x="2586" y="1358" />
+        <di:waypoint x="500" y="320" />
+        <di:waypoint x="1220" y="320" />
+        <di:waypoint x="1220" y="714" />
+        <di:waypoint x="1246" y="714" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
-        <di:waypoint x="163" y="302" />
-        <di:waypoint x="276" y="302" />
+        <di:waypoint x="200" y="500" />
+        <di:waypoint x="340" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
-        <di:waypoint x="434" y="302" />
-        <di:waypoint x="547" y="302" />
+        <di:waypoint x="500" y="500" />
+        <di:waypoint x="700" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="1280" y="720" />
+        <di:waypoint x="1420" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
+        <di:waypoint x="1820" y="940" />
+        <di:waypoint x="1960" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
+        <di:waypoint x="2600" y="1160" />
+        <di:waypoint x="2740" y="1160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
+        <di:waypoint x="3140" y="1380" />
+        <di:waypoint x="3280" y="1380" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-request__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-request__Plane" bpmnElement="compliance-reports-request__Collaboration_compliance-reports-request">
+      <bpmndi:BPMNShape id="compliance-reports-request__Pool_di" bpmnElement="compliance-reports-request__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-request__Lane_0_di" bpmnElement="compliance-reports-request__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-request__Event_start_di" bpmnElement="compliance-reports-request__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-request__Activity_compliance_reports_request_1_di" bpmnElement="compliance-reports-request__Activity_compliance_reports_request_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-request__Event_end_di" bpmnElement="compliance-reports-request__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-request__Flow_1_di" bpmnElement="compliance-reports-request__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-request__Flow_2_di" bpmnElement="compliance-reports-request__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-queue__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-queue__Plane" bpmnElement="compliance-reports-queue__Collaboration_compliance-reports-queue">
+      <bpmndi:BPMNShape id="compliance-reports-queue__Pool_di" bpmnElement="compliance-reports-queue__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-queue__Lane_0_di" bpmnElement="compliance-reports-queue__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-queue__Event_start_di" bpmnElement="compliance-reports-queue__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-queue__Activity_compliance_reports_queue_1_di" bpmnElement="compliance-reports-queue__Activity_compliance_reports_queue_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-queue__Event_end_di" bpmnElement="compliance-reports-queue__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-queue__Flow_1_di" bpmnElement="compliance-reports-queue__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-queue__Flow_2_di" bpmnElement="compliance-reports-queue__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-generate__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-generate__Plane" bpmnElement="compliance-reports-generate__Collaboration_compliance-reports-generate">
+      <bpmndi:BPMNShape id="compliance-reports-generate__Pool_di" bpmnElement="compliance-reports-generate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-generate__Lane_0_di" bpmnElement="compliance-reports-generate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-generate__Event_start_di" bpmnElement="compliance-reports-generate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-generate__Activity_compliance_reports_generate_1_di" bpmnElement="compliance-reports-generate__Activity_compliance_reports_generate_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-generate__Event_end_di" bpmnElement="compliance-reports-generate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-generate__Flow_1_di" bpmnElement="compliance-reports-generate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-generate__Flow_2_di" bpmnElement="compliance-reports-generate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-retry__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-retry__Plane" bpmnElement="compliance-reports-retry__Collaboration_compliance-reports-retry">
+      <bpmndi:BPMNShape id="compliance-reports-retry__Pool_di" bpmnElement="compliance-reports-retry__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-retry__Lane_0_di" bpmnElement="compliance-reports-retry__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-retry__Event_start_di" bpmnElement="compliance-reports-retry__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-retry__Activity_compliance_reports_retry_1_di" bpmnElement="compliance-reports-retry__Activity_compliance_reports_retry_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-retry__Event_end_di" bpmnElement="compliance-reports-retry__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-retry__Flow_1_di" bpmnElement="compliance-reports-retry__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-retry__Flow_2_di" bpmnElement="compliance-reports-retry__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-download__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-download__Plane" bpmnElement="compliance-reports-download__Collaboration_compliance-reports-download">
+      <bpmndi:BPMNShape id="compliance-reports-download__Pool_di" bpmnElement="compliance-reports-download__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-download__Lane_0_di" bpmnElement="compliance-reports-download__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-download__Event_start_di" bpmnElement="compliance-reports-download__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-download__Activity_compliance_reports_download_1_di" bpmnElement="compliance-reports-download__Activity_compliance_reports_download_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-download__Event_end_di" bpmnElement="compliance-reports-download__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-download__Flow_1_di" bpmnElement="compliance-reports-download__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-download__Flow_2_di" bpmnElement="compliance-reports-download__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-submit__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-submit__Plane" bpmnElement="compliance-reports-submit__Collaboration_compliance-reports-submit">
+      <bpmndi:BPMNShape id="compliance-reports-submit__Pool_di" bpmnElement="compliance-reports-submit__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-submit__Lane_0_di" bpmnElement="compliance-reports-submit__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-submit__Event_start_di" bpmnElement="compliance-reports-submit__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-submit__Activity_compliance_reports_submit_1_di" bpmnElement="compliance-reports-submit__Activity_compliance_reports_submit_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-submit__Event_end_di" bpmnElement="compliance-reports-submit__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-submit__Flow_1_di" bpmnElement="compliance-reports-submit__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-submit__Flow_2_di" bpmnElement="compliance-reports-submit__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-review__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-review__Plane" bpmnElement="compliance-reports-review__Collaboration_compliance-reports-review">
+      <bpmndi:BPMNShape id="compliance-reports-review__Pool_di" bpmnElement="compliance-reports-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-review__Lane_0_di" bpmnElement="compliance-reports-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-review__Event_start_di" bpmnElement="compliance-reports-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-review__Activity_compliance_reports_review_1_di" bpmnElement="compliance-reports-review__Activity_compliance_reports_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-review__Event_end_di" bpmnElement="compliance-reports-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-review__Flow_1_di" bpmnElement="compliance-reports-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-review__Flow_2_di" bpmnElement="compliance-reports-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-schedule__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-schedule__Plane" bpmnElement="compliance-reports-schedule__Collaboration_compliance-reports-schedule">
+      <bpmndi:BPMNShape id="compliance-reports-schedule__Pool_di" bpmnElement="compliance-reports-schedule__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-schedule__Lane_0_di" bpmnElement="compliance-reports-schedule__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-schedule__Event_start_di" bpmnElement="compliance-reports-schedule__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-schedule__Activity_compliance_reports_schedule_schedule_di" bpmnElement="compliance-reports-schedule__Activity_compliance_reports_schedule_schedule">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-schedule__Event_end_di" bpmnElement="compliance-reports-schedule__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-schedule__Flow_1_di" bpmnElement="compliance-reports-schedule__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-schedule__Flow_2_di" bpmnElement="compliance-reports-schedule__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-reassign__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-reassign__Plane" bpmnElement="compliance-reports-reassign__Collaboration_compliance-reports-reassign">
+      <bpmndi:BPMNShape id="compliance-reports-reassign__Pool_di" bpmnElement="compliance-reports-reassign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-reassign__Lane_0_di" bpmnElement="compliance-reports-reassign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-reassign__Event_start_di" bpmnElement="compliance-reports-reassign__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-reassign__Activity_compliance_reports_reassign_reassign_di" bpmnElement="compliance-reports-reassign__Activity_compliance_reports_reassign_reassign">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-reassign__Event_end_di" bpmnElement="compliance-reports-reassign__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-reassign__Flow_1_di" bpmnElement="compliance-reports-reassign__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-reassign__Flow_2_di" bpmnElement="compliance-reports-reassign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-revise__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-revise__Plane" bpmnElement="compliance-reports-revise__Collaboration_compliance-reports-revise">
+      <bpmndi:BPMNShape id="compliance-reports-revise__Pool_di" bpmnElement="compliance-reports-revise__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-revise__Lane_0_di" bpmnElement="compliance-reports-revise__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-revise__Event_start_di" bpmnElement="compliance-reports-revise__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-revise__Activity_compliance_reports_revise_revise_di" bpmnElement="compliance-reports-revise__Activity_compliance_reports_revise_revise">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-revise__Event_end_di" bpmnElement="compliance-reports-revise__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-revise__Flow_1_di" bpmnElement="compliance-reports-revise__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-revise__Flow_2_di" bpmnElement="compliance-reports-revise__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="compliance-reports-correspond__Diagram">
+    <bpmndi:BPMNPlane id="compliance-reports-correspond__Plane" bpmnElement="compliance-reports-correspond__Collaboration_compliance-reports-correspond">
+      <bpmndi:BPMNShape id="compliance-reports-correspond__Pool_di" bpmnElement="compliance-reports-correspond__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-correspond__Lane_0_di" bpmnElement="compliance-reports-correspond__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-correspond__Event_start_di" bpmnElement="compliance-reports-correspond__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-correspond__Activity_compliance_reports_correspond_correspond_di" bpmnElement="compliance-reports-correspond__Activity_compliance_reports_correspond_correspond">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="compliance-reports-correspond__Event_end_di" bpmnElement="compliance-reports-correspond__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="compliance-reports-correspond__Flow_1_di" bpmnElement="compliance-reports-correspond__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="compliance-reports-correspond__Flow_2_di" bpmnElement="compliance-reports-correspond__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

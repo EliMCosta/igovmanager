@@ -1,25 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_project-changes" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_project-changes" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_project-changes">
     <bpmn:participant id="Pool" name="Decide project change requests" processRef="Process_project-changes" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-changes" isExecutable="false">
     <bpmn:documentation>Review project scope, dates and budget changes and apply only validated decisions.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
-        <bpmn:flowNodeRef>Activity_apply</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_project_closed</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_expire</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Project team">
+      <bpmn:lane id="Lane_0" name="Project team">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_request</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Project manager or portfolio approver">
+      <bpmn:lane id="Lane_1" name="Project manager or portfolio approver">
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_apply</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_project_closed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_expire</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end_apply</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end_expire</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Project change request recorded">
@@ -55,138 +57,455 @@
     <bpmn:startEvent id="Event_project_closed" name="Project completed or cancelled">
       <bpmn:documentation>Project completed or cancelled</bpmn:documentation>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_project_closed">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Project completed or cancelled</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_expire" name="Reject pending requests with the project" calledElement="Process_project-changes-expire">
       <bpmn:documentation>When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Decided project change">
-      <bpmn:documentation>Decided project change</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Rejected change request">
+      <bpmn:documentation>Rejected change request</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_end_apply" name="Applied baseline values and decision">
+      <bpmn:documentation>Applied baseline values and decision</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_end_expire" name="Rejected pending requests">
+      <bpmn:documentation>Rejected pending requests</bpmn:documentation>
       <bpmn:incoming>Flow_9</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_request" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_request" targetRef="Activity_review" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_decision" targetRef="Activity_reject" />
+    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_decision" targetRef="Activity_reject">
+      <bpmn:conditionExpression>Approve requested change? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_reject" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_6" name="Yes" sourceRef="Gateway_decision" targetRef="Activity_apply" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_apply" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_6" name="Yes" sourceRef="Gateway_decision" targetRef="Activity_apply">
+      <bpmn:conditionExpression>Approve requested change? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_apply" targetRef="Event_end_apply" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Event_project_closed" targetRef="Activity_expire" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_expire" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_expire" targetRef="Event_end_expire" />
+  </bpmn:process>
+  <bpmn:collaboration id="project-changes-request__Collaboration_project-changes-request">
+    <bpmn:participant id="project-changes-request__Pool" name="Record project change request" processRef="Process_project-changes-request" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_project-changes-request" isExecutable="false">
+    <bpmn:documentation>Any project member, the manager included, registers requested scope, schedule or budget changes with a justification while the project is open. Requests cannot be edited once saved; the deciders are notified, and the baseline of an active or paused project changes only this way.</bpmn:documentation>
+    <bpmn:laneSet id="project-changes-request__LaneSet">
+      <bpmn:lane id="project-changes-request__Lane_0" name="Project team">
+        <bpmn:flowNodeRef>project-changes-request__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-request__Activity_project_changes_request_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-request__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="project-changes-request__Event_start" name="Proposed scope, schedule or budget change">
+      <bpmn:documentation>Ready to record project change request: Proposed scope, schedule or budget change.</bpmn:documentation>
+      <bpmn:outgoing>project-changes-request__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="project-changes-request__Activity_project_changes_request_1" name="Record project change request">
+      <bpmn:documentation>Any project member, the manager included, registers requested scope, schedule or budget changes with a justification while the project is open. Requests cannot be edited once saved; the deciders are notified, and the baseline of an active or paused project changes only this way.</bpmn:documentation>
+      <bpmn:incoming>project-changes-request__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>project-changes-request__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="project-changes-request__Event_end" name="Pending justified change request">
+      <bpmn:documentation>Pending justified change request</bpmn:documentation>
+      <bpmn:incoming>project-changes-request__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="project-changes-request__Flow_1" sourceRef="project-changes-request__Event_start" targetRef="project-changes-request__Activity_project_changes_request_1" />
+    <bpmn:sequenceFlow id="project-changes-request__Flow_2" sourceRef="project-changes-request__Activity_project_changes_request_1" targetRef="project-changes-request__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="project-changes-review__Collaboration_project-changes-review">
+    <bpmn:participant id="project-changes-review__Pool" name="Review impact and schedule" processRef="Process_project-changes-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_project-changes-review" isExecutable="false">
+    <bpmn:documentation>Assess the requested change and preview any affected schedule before deciding. Someone other than the requester decides: the project's manager or creator with project management authority, or a portfolio approver of the project unit.</bpmn:documentation>
+    <bpmn:laneSet id="project-changes-review__LaneSet">
+      <bpmn:lane id="project-changes-review__Lane_0" name="Project manager or portfolio approver">
+        <bpmn:flowNodeRef>project-changes-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-review__Activity_project_changes_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="project-changes-review__Event_start" name="Pending request and current schedule">
+      <bpmn:documentation>Ready to review impact and schedule: Pending request and current schedule.</bpmn:documentation>
+      <bpmn:outgoing>project-changes-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="project-changes-review__Activity_project_changes_review_1" name="Review impact and schedule">
+      <bpmn:documentation>Assess the requested change and preview any affected schedule before deciding. Someone other than the requester decides: the project's manager or creator with project management authority, or a portfolio approver of the project unit.</bpmn:documentation>
+      <bpmn:incoming>project-changes-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>project-changes-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="project-changes-review__Event_end" name="Independent impact assessment">
+      <bpmn:documentation>Independent impact assessment</bpmn:documentation>
+      <bpmn:incoming>project-changes-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="project-changes-review__Flow_1" sourceRef="project-changes-review__Event_start" targetRef="project-changes-review__Activity_project_changes_review_1" />
+    <bpmn:sequenceFlow id="project-changes-review__Flow_2" sourceRef="project-changes-review__Activity_project_changes_review_1" targetRef="project-changes-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="project-changes-reject__Collaboration_project-changes-reject">
+    <bpmn:participant id="project-changes-reject__Pool" name="Record rejection" processRef="Process_project-changes-reject" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_project-changes-reject" isExecutable="false">
+    <bpmn:documentation>Reject the pending request with the required justification; the requester is notified.</bpmn:documentation>
+    <bpmn:laneSet id="project-changes-reject__LaneSet">
+      <bpmn:lane id="project-changes-reject__Lane_0" name="Project manager or portfolio approver">
+        <bpmn:flowNodeRef>project-changes-reject__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-reject__Activity_project_changes_reject_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-reject__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="project-changes-reject__Event_start" name="Pending request and rejection reason">
+      <bpmn:documentation>Ready to record rejection: Pending request and rejection reason.</bpmn:documentation>
+      <bpmn:outgoing>project-changes-reject__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="project-changes-reject__Activity_project_changes_reject_1" name="Record rejection">
+      <bpmn:documentation>Reject the pending request with the required justification; the requester is notified.</bpmn:documentation>
+      <bpmn:incoming>project-changes-reject__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>project-changes-reject__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="project-changes-reject__Event_end" name="Rejected change request">
+      <bpmn:documentation>Rejected change request</bpmn:documentation>
+      <bpmn:incoming>project-changes-reject__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="project-changes-reject__Flow_1" sourceRef="project-changes-reject__Event_start" targetRef="project-changes-reject__Activity_project_changes_reject_1" />
+    <bpmn:sequenceFlow id="project-changes-reject__Flow_2" sourceRef="project-changes-reject__Activity_project_changes_reject_1" targetRef="project-changes-reject__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="project-changes-apply__Collaboration_project-changes-apply">
+    <bpmn:participant id="project-changes-apply__Pool" name="Apply validated change" processRef="Process_project-changes-apply" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_project-changes-apply" isExecutable="false">
+    <bpmn:documentation>Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter.</bpmn:documentation>
+    <bpmn:laneSet id="project-changes-apply__LaneSet">
+      <bpmn:lane id="project-changes-apply__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>project-changes-apply__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-apply__Activity_project_changes_apply_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-apply__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="project-changes-apply__Event_start" name="Approved change and schedule calculation">
+      <bpmn:documentation>Ready to apply validated change: Approved change and schedule calculation.</bpmn:documentation>
+      <bpmn:outgoing>project-changes-apply__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="project-changes-apply__Activity_project_changes_apply_1" name="Apply validated change">
+      <bpmn:documentation>Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter.</bpmn:documentation>
+      <bpmn:incoming>project-changes-apply__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>project-changes-apply__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="project-changes-apply__Event_end" name="Applied baseline values and decision">
+      <bpmn:documentation>Applied baseline values and decision</bpmn:documentation>
+      <bpmn:incoming>project-changes-apply__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="project-changes-apply__Flow_1" sourceRef="project-changes-apply__Event_start" targetRef="project-changes-apply__Activity_project_changes_apply_1" />
+    <bpmn:sequenceFlow id="project-changes-apply__Flow_2" sourceRef="project-changes-apply__Activity_project_changes_apply_1" targetRef="project-changes-apply__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="project-changes-expire__Collaboration_project-changes-expire">
+    <bpmn:participant id="project-changes-expire__Pool" name="Reject pending requests with the project" processRef="Process_project-changes-expire" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_project-changes-expire" isExecutable="false">
+    <bpmn:documentation>When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.</bpmn:documentation>
+    <bpmn:laneSet id="project-changes-expire__LaneSet">
+      <bpmn:lane id="project-changes-expire__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>project-changes-expire__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-expire__Activity_project_changes_expire_reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>project-changes-expire__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="project-changes-expire__Event_start" name="Completed or cancelled project and its pending requests">
+      <bpmn:documentation>Ready to reject pending requests with the project: Completed or cancelled project.</bpmn:documentation>
+      <bpmn:outgoing>project-changes-expire__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="project-changes-expire__Activity_project_changes_expire_reject" name="Reject pending requests with the project">
+      <bpmn:documentation>When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.</bpmn:documentation>
+      <bpmn:incoming>project-changes-expire__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>project-changes-expire__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="project-changes-expire__Event_end" name="Rejected pending requests">
+      <bpmn:documentation>Rejected pending requests</bpmn:documentation>
+      <bpmn:incoming>project-changes-expire__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="project-changes-expire__Flow_1" sourceRef="project-changes-expire__Event_start" targetRef="project-changes-expire__Activity_project_changes_expire_reject" />
+    <bpmn:sequenceFlow id="project-changes-expire__Flow_2" sourceRef="project-changes-expire__Activity_project_changes_expire_reject" targetRef="project-changes-expire__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_project-changes">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2130" height="840" />
+        <dc:Bounds x="40" y="40" width="1740" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2100" height="280" />
+        <dc:Bounds x="70" y="40" width="1710" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2100" height="280" />
+        <dc:Bounds x="70" y="260" width="1710" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2100" height="280" />
+        <dc:Bounds x="70" y="480" width="1710" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="547" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_request_di" bpmnElement="Activity_request" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="906" y="746" width="158" height="88" />
+        <dc:Bounds x="640" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1170" y="765" width="50" height="50" />
+        <dc:Bounds x="1000" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="827" width="110" height="42" />
+          <dc:Bounds x="862" y="288" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reject_di" bpmnElement="Activity_reject" isExpanded="false">
-        <dc:Bounds x="1326" y="746" width="158" height="88" />
+        <dc:Bounds x="1180" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_apply_di" bpmnElement="Activity_apply" isExpanded="false">
-        <dc:Bounds x="1536" y="186" width="158" height="88" />
+        <dc:Bounds x="1180" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_project_closed_di" bpmnElement="Event_project_closed">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_expire_di" bpmnElement="Activity_expire" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1807" y="212" width="36" height="36" />
+        <dc:Bounds x="1540" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="260" width="110" height="42" />
+          <dc:Bounds x="1485" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_apply_di" bpmnElement="Event_end_apply">
+        <dc:Bounds x="1540" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1485" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_expire_di" bpmnElement="Event_end_expire">
+        <dc:Bounds x="700" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="583" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="870" y="510" />
-        <di:waypoint x="870" y="360" />
-        <di:waypoint x="890" y="360" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="600" y="140" />
+        <di:waypoint x="600" y="360" />
+        <di:waypoint x="640" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1064" y="790" />
-        <di:waypoint x="1170" y="790" />
+        <di:waypoint x="800" y="360" />
+        <di:waypoint x="1000" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1220" y="790" />
-        <di:waypoint x="1326" y="790" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1180" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="716" width="60" height="26" />
+          <dc:Bounds x="1090" y="332" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1484" y="790" />
-        <di:waypoint x="1500" y="790" />
-        <di:waypoint x="1500" y="80" />
-        <di:waypoint x="1791" y="80" />
-        <di:waypoint x="1791" y="230" />
-        <di:waypoint x="1807" y="230" />
+        <di:waypoint x="1340" y="360" />
+        <di:waypoint x="1540" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1220" y="790" />
-        <di:waypoint x="1236" y="790" />
-        <di:waypoint x="1236" y="94" />
-        <di:waypoint x="1520" y="94" />
-        <di:waypoint x="1520" y="230" />
-        <di:waypoint x="1536" y="230" />
+        <di:waypoint x="1020" y="380" />
+        <di:waypoint x="1020" y="580" />
+        <di:waypoint x="1180" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1375" y="64" width="60" height="26" />
+          <dc:Bounds x="970" y="421" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1694" y="230" />
-        <di:waypoint x="1807" y="230" />
+        <di:waypoint x="1340" y="580" />
+        <di:waypoint x="1540" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="340" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="130" />
-        <di:waypoint x="1791" y="130" />
-        <di:waypoint x="1791" y="230" />
-        <di:waypoint x="1807" y="230" />
+        <di:waypoint x="500" y="580" />
+        <di:waypoint x="700" y="580" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="project-changes-request__Diagram">
+    <bpmndi:BPMNPlane id="project-changes-request__Plane" bpmnElement="project-changes-request__Collaboration_project-changes-request">
+      <bpmndi:BPMNShape id="project-changes-request__Pool_di" bpmnElement="project-changes-request__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-request__Lane_0_di" bpmnElement="project-changes-request__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-request__Event_start_di" bpmnElement="project-changes-request__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-request__Activity_project_changes_request_1_di" bpmnElement="project-changes-request__Activity_project_changes_request_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-request__Event_end_di" bpmnElement="project-changes-request__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="project-changes-request__Flow_1_di" bpmnElement="project-changes-request__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="project-changes-request__Flow_2_di" bpmnElement="project-changes-request__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="project-changes-review__Diagram">
+    <bpmndi:BPMNPlane id="project-changes-review__Plane" bpmnElement="project-changes-review__Collaboration_project-changes-review">
+      <bpmndi:BPMNShape id="project-changes-review__Pool_di" bpmnElement="project-changes-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-review__Lane_0_di" bpmnElement="project-changes-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-review__Event_start_di" bpmnElement="project-changes-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-review__Activity_project_changes_review_1_di" bpmnElement="project-changes-review__Activity_project_changes_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-review__Event_end_di" bpmnElement="project-changes-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="project-changes-review__Flow_1_di" bpmnElement="project-changes-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="project-changes-review__Flow_2_di" bpmnElement="project-changes-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="project-changes-reject__Diagram">
+    <bpmndi:BPMNPlane id="project-changes-reject__Plane" bpmnElement="project-changes-reject__Collaboration_project-changes-reject">
+      <bpmndi:BPMNShape id="project-changes-reject__Pool_di" bpmnElement="project-changes-reject__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-reject__Lane_0_di" bpmnElement="project-changes-reject__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-reject__Event_start_di" bpmnElement="project-changes-reject__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-reject__Activity_project_changes_reject_1_di" bpmnElement="project-changes-reject__Activity_project_changes_reject_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-reject__Event_end_di" bpmnElement="project-changes-reject__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="project-changes-reject__Flow_1_di" bpmnElement="project-changes-reject__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="project-changes-reject__Flow_2_di" bpmnElement="project-changes-reject__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="project-changes-apply__Diagram">
+    <bpmndi:BPMNPlane id="project-changes-apply__Plane" bpmnElement="project-changes-apply__Collaboration_project-changes-apply">
+      <bpmndi:BPMNShape id="project-changes-apply__Pool_di" bpmnElement="project-changes-apply__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-apply__Lane_0_di" bpmnElement="project-changes-apply__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-apply__Event_start_di" bpmnElement="project-changes-apply__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-apply__Activity_project_changes_apply_1_di" bpmnElement="project-changes-apply__Activity_project_changes_apply_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-apply__Event_end_di" bpmnElement="project-changes-apply__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="project-changes-apply__Flow_1_di" bpmnElement="project-changes-apply__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="project-changes-apply__Flow_2_di" bpmnElement="project-changes-apply__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="project-changes-expire__Diagram">
+    <bpmndi:BPMNPlane id="project-changes-expire__Plane" bpmnElement="project-changes-expire__Collaboration_project-changes-expire">
+      <bpmndi:BPMNShape id="project-changes-expire__Pool_di" bpmnElement="project-changes-expire__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-expire__Lane_0_di" bpmnElement="project-changes-expire__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-expire__Event_start_di" bpmnElement="project-changes-expire__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-expire__Activity_project_changes_expire_reject_di" bpmnElement="project-changes-expire__Activity_project_changes_expire_reject">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="project-changes-expire__Event_end_di" bpmnElement="project-changes-expire__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="project-changes-expire__Flow_1_di" bpmnElement="project-changes-expire__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="project-changes-expire__Flow_2_di" bpmnElement="project-changes-expire__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

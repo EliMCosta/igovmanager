@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_configuration-verification" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_configuration-verification" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_configuration-verification">
     <bpmn:participant id="Pool" name="Detect and reconcile configuration drift" processRef="Process_configuration-verification" />
   </bpmn:collaboration>
@@ -16,9 +16,11 @@
         <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Improvement owner">
+        <bpmn:flowNodeRef>Gateway_join_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_3" name="Authorized verifier">
+        <bpmn:flowNodeRef>Gateway_join_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_verify</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_effective</bpmn:flowNodeRef>
@@ -49,16 +51,26 @@
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_follow" name="Reconcile through improvement work" calledElement="Process_configuration-verification-follow">
-      <bpmn:documentation>The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_follow">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_follow" name="Reconcile through improvement work" calledElement="Process_configuration-verification-follow">
+      <bpmn:documentation>The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Configuration observation and drift record">
-      <bpmn:documentation>Configuration observation and drift record</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_end">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Configuration observation and drift record">
+      <bpmn:documentation>Configuration observation and drift record</bpmn:documentation>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:callActivity id="Activity_verify" name="Verify reconciliation effectiveness" calledElement="Process_configuration-verification-verify">
       <bpmn:documentation>A holder of governance review authority other than the owner verifies the recorded action with evidence: effective closes the improvement; further improvement required returns it to its owner for another action.</bpmn:documentation>
@@ -74,141 +86,459 @@
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_observe" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_observe" targetRef="Activity_compare" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_compare" targetRef="Gateway_drift" />
-    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_drift" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_drift" targetRef="Activity_refer" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_refer" targetRef="Activity_follow" />
+    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_drift" targetRef="Gateway_join_end">
+      <bpmn:conditionExpression>Configuration drift found? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_drift" targetRef="Activity_refer">
+      <bpmn:conditionExpression>Configuration drift found? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_refer" targetRef="Gateway_join_follow" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_follow" targetRef="Activity_verify" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_verify" targetRef="Gateway_effective" />
-    <bpmn:sequenceFlow id="Flow_9" name="Effective" sourceRef="Gateway_effective" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_10" name="Further improvement required" sourceRef="Gateway_effective" targetRef="Activity_follow" />
+    <bpmn:sequenceFlow id="Flow_9" name="Effective" sourceRef="Gateway_effective" targetRef="Gateway_join_end">
+      <bpmn:conditionExpression>Effective? — Effective</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_10" name="Further improvement required" sourceRef="Gateway_effective" targetRef="Gateway_join_follow">
+      <bpmn:conditionExpression>Effective? — Further improvement required</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_join_follow" targetRef="Activity_follow" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Gateway_join_end" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="configuration-verification-observe__Collaboration_configuration-verification-observe">
+    <bpmn:participant id="configuration-verification-observe__Pool" name="Record observed version" processRef="Process_configuration-verification-observe" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_configuration-verification-observe" isExecutable="false">
+    <bpmn:documentation>Record the deployment, observed version, evidence and source event identity.</bpmn:documentation>
+    <bpmn:laneSet id="configuration-verification-observe__LaneSet">
+      <bpmn:lane id="configuration-verification-observe__Lane_0" name="Authorized configuration recorder">
+        <bpmn:flowNodeRef>configuration-verification-observe__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-observe__Activity_configuration_verification_observe_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-observe__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="configuration-verification-observe__Event_start" name="Deployment, observed version and event identity">
+      <bpmn:documentation>Ready to record observed version: Deployment, observed version and event identity.</bpmn:documentation>
+      <bpmn:outgoing>configuration-verification-observe__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="configuration-verification-observe__Activity_configuration_verification_observe_1" name="Record observed version">
+      <bpmn:documentation>Record the deployment, observed version, evidence and source event identity.</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-observe__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>configuration-verification-observe__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="configuration-verification-observe__Event_end" name="Configuration observation">
+      <bpmn:documentation>Configuration observation</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-observe__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="configuration-verification-observe__Flow_1" sourceRef="configuration-verification-observe__Event_start" targetRef="configuration-verification-observe__Activity_configuration_verification_observe_1" />
+    <bpmn:sequenceFlow id="configuration-verification-observe__Flow_2" sourceRef="configuration-verification-observe__Activity_configuration_verification_observe_1" targetRef="configuration-verification-observe__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="configuration-verification-compare__Collaboration_configuration-verification-compare">
+    <bpmn:participant id="configuration-verification-compare__Pool" name="Compare installed and observed versions" processRef="Process_configuration-verification-compare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_configuration-verification-compare" isExecutable="false">
+    <bpmn:documentation>Lock the deployment state and compare the observed version with the expected installed version.</bpmn:documentation>
+    <bpmn:laneSet id="configuration-verification-compare__LaneSet">
+      <bpmn:lane id="configuration-verification-compare__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>configuration-verification-compare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-compare__Activity_configuration_verification_compare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-compare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="configuration-verification-compare__Event_start" name="Observation and expected installed version">
+      <bpmn:documentation>Ready to compare installed and observed versions: Observation and expected installed version.</bpmn:documentation>
+      <bpmn:outgoing>configuration-verification-compare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="configuration-verification-compare__Activity_configuration_verification_compare_1" name="Compare installed and observed versions">
+      <bpmn:documentation>Lock the deployment state and compare the observed version with the expected installed version.</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-compare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>configuration-verification-compare__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="configuration-verification-compare__Event_end" name="Version match or drift result">
+      <bpmn:documentation>Version match or drift result</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-compare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="configuration-verification-compare__Flow_1" sourceRef="configuration-verification-compare__Event_start" targetRef="configuration-verification-compare__Activity_configuration_verification_compare_1" />
+    <bpmn:sequenceFlow id="configuration-verification-compare__Flow_2" sourceRef="configuration-verification-compare__Activity_configuration_verification_compare_1" targetRef="configuration-verification-compare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="configuration-verification-refer__Collaboration_configuration-verification-refer">
+    <bpmn:participant id="configuration-verification-refer__Pool" name="Create reconciliation improvement" processRef="Process_configuration-verification-refer" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_configuration-verification-refer" isExecutable="false">
+    <bpmn:documentation>Open one service improvement per drifting observation, keyed by the observation (source key configuration:&lt;observation&gt;), owned by the observation owner and due in two days. The owner is notified.</bpmn:documentation>
+    <bpmn:laneSet id="configuration-verification-refer__LaneSet">
+      <bpmn:lane id="configuration-verification-refer__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>configuration-verification-refer__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-refer__Activity_configuration_verification_refer_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-refer__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="configuration-verification-refer__Event_start" name="Detected drift and observation evidence">
+      <bpmn:documentation>Ready to create reconciliation improvement: Detected drift and observation evidence.</bpmn:documentation>
+      <bpmn:outgoing>configuration-verification-refer__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="configuration-verification-refer__Activity_configuration_verification_refer_1" name="Create reconciliation improvement">
+      <bpmn:documentation>Open one service improvement per drifting observation, keyed by the observation (source key configuration:&lt;observation&gt;), owned by the observation owner and due in two days. The owner is notified.</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-refer__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>configuration-verification-refer__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="configuration-verification-refer__Event_end" name="Idempotent improvement referral">
+      <bpmn:documentation>Idempotent improvement referral</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-refer__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="configuration-verification-refer__Flow_1" sourceRef="configuration-verification-refer__Event_start" targetRef="configuration-verification-refer__Activity_configuration_verification_refer_1" />
+    <bpmn:sequenceFlow id="configuration-verification-refer__Flow_2" sourceRef="configuration-verification-refer__Activity_configuration_verification_refer_1" targetRef="configuration-verification-refer__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="configuration-verification-follow__Collaboration_configuration-verification-follow">
+    <bpmn:participant id="configuration-verification-follow__Pool" name="Reconcile through improvement work" processRef="Process_configuration-verification-follow" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_configuration-verification-follow" isExecutable="false">
+    <bpmn:documentation>The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.</bpmn:documentation>
+    <bpmn:laneSet id="configuration-verification-follow__LaneSet">
+      <bpmn:lane id="configuration-verification-follow__Lane_0" name="Improvement owner">
+        <bpmn:flowNodeRef>configuration-verification-follow__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-follow__Activity_configuration_verification_follow_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-follow__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="configuration-verification-follow__Event_start" name="Configuration improvement and delivery evidence">
+      <bpmn:documentation>Ready to reconcile through improvement work: Configuration improvement and delivery evidence.</bpmn:documentation>
+      <bpmn:outgoing>configuration-verification-follow__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="configuration-verification-follow__Activity_configuration_verification_follow_1" name="Treat the reconciliation improvement">
+      <bpmn:documentation>The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-follow__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>configuration-verification-follow__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="configuration-verification-follow__Event_end" name="Action taken awaiting verification">
+      <bpmn:documentation>Action taken awaiting verification</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-follow__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="configuration-verification-follow__Flow_1" sourceRef="configuration-verification-follow__Event_start" targetRef="configuration-verification-follow__Activity_configuration_verification_follow_1" />
+    <bpmn:sequenceFlow id="configuration-verification-follow__Flow_2" sourceRef="configuration-verification-follow__Activity_configuration_verification_follow_1" targetRef="configuration-verification-follow__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="configuration-verification-verify__Collaboration_configuration-verification-verify">
+    <bpmn:participant id="configuration-verification-verify__Pool" name="Verify reconciliation effectiveness" processRef="Process_configuration-verification-verify" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_configuration-verification-verify" isExecutable="false">
+    <bpmn:documentation>A holder of governance review authority other than the owner verifies the recorded action with evidence: effective closes the improvement; further improvement required returns it to its owner for another action.</bpmn:documentation>
+    <bpmn:laneSet id="configuration-verification-verify__LaneSet">
+      <bpmn:lane id="configuration-verification-verify__Lane_0" name="Authorized verifier">
+        <bpmn:flowNodeRef>configuration-verification-verify__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-verify__Activity_configuration_verification_verify_verify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>configuration-verification-verify__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="configuration-verification-verify__Event_start" name="Recorded action and reconciliation evidence">
+      <bpmn:documentation>Improvement action recorded.</bpmn:documentation>
+      <bpmn:outgoing>configuration-verification-verify__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="configuration-verification-verify__Activity_configuration_verification_verify_verify" name="Verify reconciliation effectiveness">
+      <bpmn:documentation>A holder of governance review authority other than the owner verifies the recorded action with evidence: effective closes the improvement; further improvement required returns it to its owner for another action.</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-verify__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>configuration-verification-verify__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="configuration-verification-verify__Event_end" name="Effective or returned improvement">
+      <bpmn:documentation>Effective or returned improvement</bpmn:documentation>
+      <bpmn:incoming>configuration-verification-verify__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="configuration-verification-verify__Flow_1" sourceRef="configuration-verification-verify__Event_start" targetRef="configuration-verification-verify__Activity_configuration_verification_verify_verify" />
+    <bpmn:sequenceFlow id="configuration-verification-verify__Flow_2" sourceRef="configuration-verification-verify__Activity_configuration_verification_verify_verify" targetRef="configuration-verification-verify__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_configuration-verification">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2130" height="1120" />
+        <dc:Bounds x="40" y="40" width="3060" height="880" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2100" height="280" />
+        <dc:Bounds x="70" y="40" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2100" height="280" />
+        <dc:Bounds x="70" y="260" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2100" height="280" />
+        <dc:Bounds x="70" y="480" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2100" height="280" />
+        <dc:Bounds x="70" y="700" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_observe_di" bpmnElement="Activity_observe" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_compare_di" bpmnElement="Activity_compare" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="640" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_drift_di" bpmnElement="Gateway_drift">
-        <dc:Bounds x="750" y="485" width="50" height="50" />
+        <dc:Bounds x="1000" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="547" width="110" height="42" />
+          <dc:Bounds x="862" y="288" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_refer_di" bpmnElement="Activity_refer" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="1180" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_follow_di" bpmnElement="Gateway_join_follow">
+        <dc:Bounds x="1540" y="560" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_follow_di" bpmnElement="Activity_follow" isExpanded="false">
-        <dc:Bounds x="1116" y="746" width="158" height="88" />
+        <dc:Bounds x="1720" y="540" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_end_di" bpmnElement="Gateway_join_end">
+        <dc:Bounds x="2620" y="780" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1807" y="1052" width="36" height="36" />
+        <dc:Bounds x="2860" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="1100" width="110" height="42" />
+          <dc:Bounds x="2805" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_verify_di" bpmnElement="Activity_verify" isExpanded="false">
-        <dc:Bounds x="1326" y="1026" width="158" height="88" />
+        <dc:Bounds x="2020" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_effective_di" bpmnElement="Gateway_effective">
-        <dc:Bounds x="1590" y="1045" width="50" height="50" />
+        <dc:Bounds x="2380" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="1107" width="110" height="42" />
+          <dc:Bounds x="2325" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="600" y="140" />
+        <di:waypoint x="600" y="360" />
+        <di:waypoint x="640" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="750" y="510" />
+        <di:waypoint x="800" y="360" />
+        <di:waypoint x="1000" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="800" y="510" />
-        <di:waypoint x="816" y="510" />
-        <di:waypoint x="816" y="360" />
-        <di:waypoint x="1791" y="360" />
-        <di:waypoint x="1791" y="1070" />
-        <di:waypoint x="1807" y="1070" />
+        <di:waypoint x="1020" y="380" />
+        <di:waypoint x="1020" y="740" />
+        <di:waypoint x="2640" y="740" />
+        <di:waypoint x="2640" y="780" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="330" width="60" height="26" />
+          <dc:Bounds x="1810" y="712" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="800" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1180" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="436" width="60" height="26" />
+          <dc:Bounds x="1090" y="332" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1080" y="510" />
-        <di:waypoint x="1080" y="396" />
-        <di:waypoint x="1100" y="396" />
-        <di:waypoint x="1100" y="790" />
-        <di:waypoint x="1116" y="790" />
+        <di:waypoint x="1340" y="360" />
+        <di:waypoint x="1560" y="360" />
+        <di:waypoint x="1560" y="560" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1274" y="790" />
-        <di:waypoint x="1290" y="790" />
-        <di:waypoint x="1290" y="640" />
-        <di:waypoint x="1310" y="640" />
-        <di:waypoint x="1310" y="1070" />
-        <di:waypoint x="1326" y="1070" />
+        <di:waypoint x="1880" y="580" />
+        <di:waypoint x="1980" y="580" />
+        <di:waypoint x="1980" y="800" />
+        <di:waypoint x="2020" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1484" y="1070" />
-        <di:waypoint x="1590" y="1070" />
+        <di:waypoint x="2180" y="800" />
+        <di:waypoint x="2380" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1640" y="1070" />
-        <di:waypoint x="1807" y="1070" />
+        <di:waypoint x="2420" y="800" />
+        <di:waypoint x="2620" y="800" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1688.5" y="996" width="63" height="26" />
+          <dc:Bounds x="2499" y="772" width="42" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1640" y="1070" />
-        <di:waypoint x="1656" y="1070" />
-        <di:waypoint x="1656" y="654" />
-        <di:waypoint x="1100" y="654" />
-        <di:waypoint x="1100" y="790" />
-        <di:waypoint x="1116" y="790" />
+        <di:waypoint x="2400" y="780" />
+        <di:waypoint x="2400" y="640" />
+        <di:waypoint x="1560" y="640" />
+        <di:waypoint x="1560" y="600" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1320" y="624" width="170" height="26" />
+          <dc:Bounds x="2145.5" y="586" width="89" height="44" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1580" y="580" />
+        <di:waypoint x="1720" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="2660" y="800" />
+        <di:waypoint x="2860" y="800" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="configuration-verification-observe__Diagram">
+    <bpmndi:BPMNPlane id="configuration-verification-observe__Plane" bpmnElement="configuration-verification-observe__Collaboration_configuration-verification-observe">
+      <bpmndi:BPMNShape id="configuration-verification-observe__Pool_di" bpmnElement="configuration-verification-observe__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-observe__Lane_0_di" bpmnElement="configuration-verification-observe__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-observe__Event_start_di" bpmnElement="configuration-verification-observe__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-observe__Activity_configuration_verification_observe_1_di" bpmnElement="configuration-verification-observe__Activity_configuration_verification_observe_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-observe__Event_end_di" bpmnElement="configuration-verification-observe__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="configuration-verification-observe__Flow_1_di" bpmnElement="configuration-verification-observe__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="configuration-verification-observe__Flow_2_di" bpmnElement="configuration-verification-observe__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="configuration-verification-compare__Diagram">
+    <bpmndi:BPMNPlane id="configuration-verification-compare__Plane" bpmnElement="configuration-verification-compare__Collaboration_configuration-verification-compare">
+      <bpmndi:BPMNShape id="configuration-verification-compare__Pool_di" bpmnElement="configuration-verification-compare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-compare__Lane_0_di" bpmnElement="configuration-verification-compare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-compare__Event_start_di" bpmnElement="configuration-verification-compare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-compare__Activity_configuration_verification_compare_1_di" bpmnElement="configuration-verification-compare__Activity_configuration_verification_compare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-compare__Event_end_di" bpmnElement="configuration-verification-compare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="configuration-verification-compare__Flow_1_di" bpmnElement="configuration-verification-compare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="configuration-verification-compare__Flow_2_di" bpmnElement="configuration-verification-compare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="configuration-verification-refer__Diagram">
+    <bpmndi:BPMNPlane id="configuration-verification-refer__Plane" bpmnElement="configuration-verification-refer__Collaboration_configuration-verification-refer">
+      <bpmndi:BPMNShape id="configuration-verification-refer__Pool_di" bpmnElement="configuration-verification-refer__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-refer__Lane_0_di" bpmnElement="configuration-verification-refer__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-refer__Event_start_di" bpmnElement="configuration-verification-refer__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-refer__Activity_configuration_verification_refer_1_di" bpmnElement="configuration-verification-refer__Activity_configuration_verification_refer_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-refer__Event_end_di" bpmnElement="configuration-verification-refer__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="configuration-verification-refer__Flow_1_di" bpmnElement="configuration-verification-refer__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="configuration-verification-refer__Flow_2_di" bpmnElement="configuration-verification-refer__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="configuration-verification-follow__Diagram">
+    <bpmndi:BPMNPlane id="configuration-verification-follow__Plane" bpmnElement="configuration-verification-follow__Collaboration_configuration-verification-follow">
+      <bpmndi:BPMNShape id="configuration-verification-follow__Pool_di" bpmnElement="configuration-verification-follow__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-follow__Lane_0_di" bpmnElement="configuration-verification-follow__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-follow__Event_start_di" bpmnElement="configuration-verification-follow__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-follow__Activity_configuration_verification_follow_1_di" bpmnElement="configuration-verification-follow__Activity_configuration_verification_follow_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-follow__Event_end_di" bpmnElement="configuration-verification-follow__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="configuration-verification-follow__Flow_1_di" bpmnElement="configuration-verification-follow__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="configuration-verification-follow__Flow_2_di" bpmnElement="configuration-verification-follow__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="configuration-verification-verify__Diagram">
+    <bpmndi:BPMNPlane id="configuration-verification-verify__Plane" bpmnElement="configuration-verification-verify__Collaboration_configuration-verification-verify">
+      <bpmndi:BPMNShape id="configuration-verification-verify__Pool_di" bpmnElement="configuration-verification-verify__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-verify__Lane_0_di" bpmnElement="configuration-verification-verify__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-verify__Event_start_di" bpmnElement="configuration-verification-verify__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-verify__Activity_configuration_verification_verify_verify_di" bpmnElement="configuration-verification-verify__Activity_configuration_verification_verify_verify">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="configuration-verification-verify__Event_end_di" bpmnElement="configuration-verification-verify__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="configuration-verification-verify__Flow_1_di" bpmnElement="configuration-verification-verify__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="configuration-verification-verify__Flow_2_di" bpmnElement="configuration-verification-verify__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

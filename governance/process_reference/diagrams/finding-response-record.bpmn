@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_finding-response-record" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_finding-response-record" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_finding-response-record">
     <bpmn:participant id="Pool" name="Register finding, owner and risk links" processRef="Process_finding-response-record" />
   </bpmn:collaboration>
@@ -9,8 +9,10 @@
       <bpmn:lane id="Lane_0" name="Finding coordinator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_origin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_owned</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_owned</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_finding_response_record_assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_finding-response-record-1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_finding_response_record_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -21,8 +23,8 @@
         <bpmn:flowNodeRef>Activity_finding_response_record_external</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Activity ready">
-      <bpmn:documentation>Activity ready</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Approved deficient assessment or external audit report, owner…">
+      <bpmn:documentation>Finding raised by an assessment or an audit report</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:exclusiveGateway id="Gateway_origin" name="Finding source?">
@@ -41,10 +43,15 @@
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:exclusiveGateway id="Gateway_owned" name="Owner set?">
-      <bpmn:documentation>Owner set?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_owned">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_owned" name="Owner set?">
+      <bpmn:documentation>Owner set?</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -53,143 +60,161 @@
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_finding_response_record_1" name="Link the finding to central risks">
-      <bpmn:documentation>Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_finding-response-record-1">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_finding_response_record_1" name="Link the finding to central risks">
+      <bpmn:documentation>Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:endEvent id="Event_end" name="Activity completed">
-      <bpmn:documentation>Activity completed</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Owned finding with risk lineage">
+      <bpmn:documentation>Owned finding with risk lineage</bpmn:documentation>
       <bpmn:incoming>Flow_9</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_origin" />
-    <bpmn:sequenceFlow id="Flow_2" name="Approved assessment with deficiency" sourceRef="Gateway_origin" targetRef="Activity_finding_response_record_raise" />
-    <bpmn:sequenceFlow id="Flow_3" name="External audit report" sourceRef="Gateway_origin" targetRef="Activity_finding_response_record_external" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_finding_response_record_raise" targetRef="Gateway_owned" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_finding_response_record_external" targetRef="Gateway_owned" />
-    <bpmn:sequenceFlow id="Flow_6" name="No" sourceRef="Gateway_owned" targetRef="Activity_finding_response_record_assign" />
-    <bpmn:sequenceFlow id="Flow_7" name="Yes" sourceRef="Gateway_owned" targetRef="Activity_finding_response_record_1" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_finding_response_record_assign" targetRef="Activity_finding_response_record_1" />
+    <bpmn:sequenceFlow id="Flow_2" name="Approved assessment with deficiency" sourceRef="Gateway_origin" targetRef="Activity_finding_response_record_raise">
+      <bpmn:conditionExpression>Finding source? — Approved assessment with deficiency</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_3" name="External audit report" sourceRef="Gateway_origin" targetRef="Activity_finding_response_record_external">
+      <bpmn:conditionExpression>Finding source? — External audit report</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_finding_response_record_raise" targetRef="Gateway_join_owned" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_finding_response_record_external" targetRef="Gateway_join_owned" />
+    <bpmn:sequenceFlow id="Flow_6" name="No" sourceRef="Gateway_owned" targetRef="Activity_finding_response_record_assign">
+      <bpmn:conditionExpression>Owner set? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" name="Yes" sourceRef="Gateway_owned" targetRef="Gateway_join_finding-response-record-1">
+      <bpmn:conditionExpression>Owner set? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_finding_response_record_assign" targetRef="Gateway_join_finding-response-record-1" />
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_finding_response_record_1" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Gateway_join_owned" targetRef="Gateway_owned" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_join_finding-response-record-1" targetRef="Activity_finding_response_record_1" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_finding-response-record">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1920" height="948" />
+        <dc:Bounds x="40" y="40" width="2460" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1890" height="316" />
+        <dc:Bounds x="70" y="40" width="2430" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="356" width="1890" height="316" />
+        <dc:Bounds x="70" y="260" width="2430" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="672" width="1890" height="316" />
+        <dc:Bounds x="70" y="480" width="2430" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="248" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="296" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_origin_di" bpmnElement="Gateway_origin">
-        <dc:Bounds x="330" y="241" width="50" height="50" />
+        <dc:Bounds x="400" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="300" y="303" width="110" height="42" />
+          <dc:Bounds x="262" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_finding_response_record_raise_di" bpmnElement="Activity_finding_response_record_raise">
-        <dc:Bounds x="486" y="538" width="158" height="88" />
+        <dc:Bounds x="580" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_finding_response_record_external_di" bpmnElement="Activity_finding_response_record_external">
-        <dc:Bounds x="696" y="854" width="158" height="88" />
+        <dc:Bounds x="580" y="540" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_owned_di" bpmnElement="Gateway_join_owned">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_owned_di" bpmnElement="Gateway_owned">
-        <dc:Bounds x="960" y="241" width="50" height="50" />
+        <dc:Bounds x="1180" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="303" width="110" height="42" />
+          <dc:Bounds x="1125" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_finding_response_record_assign_di" bpmnElement="Activity_finding_response_record_assign">
-        <dc:Bounds x="1116" y="222" width="158" height="88" />
+        <dc:Bounds x="1360" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_finding-response-record-1_di" bpmnElement="Gateway_join_finding-response-record-1">
+        <dc:Bounds x="1720" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_finding_response_record_1_di" bpmnElement="Activity_finding_response_record_1">
-        <dc:Bounds x="1326" y="222" width="158" height="88" />
+        <dc:Bounds x="1900" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1597" y="248" width="36" height="36" />
+        <dc:Bounds x="2260" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="296" width="110" height="42" />
+          <dc:Bounds x="2205" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="266" />
-        <di:waypoint x="330" y="266" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="380" y="266" />
-        <di:waypoint x="396" y="266" />
-        <di:waypoint x="396" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="582" />
-        <di:waypoint x="486" y="582" />
+        <di:waypoint x="434" y="146" />
+        <di:waypoint x="460" y="146" />
+        <di:waypoint x="460" y="360" />
+        <di:waypoint x="580" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="375" y="50" width="170" height="26" />
+          <dc:Bounds x="470" y="177.5" width="82" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="380" y="266" />
-        <di:waypoint x="396" y="266" />
-        <di:waypoint x="396" y="116" />
-        <di:waypoint x="680" y="116" />
-        <di:waypoint x="680" y="898" />
-        <di:waypoint x="696" y="898" />
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="580" />
+        <di:waypoint x="580" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="491.5" y="86" width="147" height="26" />
+          <dc:Bounds x="327" y="354.5" width="83" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="644" y="582" />
-        <di:waypoint x="660" y="582" />
-        <di:waypoint x="660" y="152" />
-        <di:waypoint x="944" y="152" />
-        <di:waypoint x="944" y="266" />
-        <di:waypoint x="960" y="266" />
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="920" y="360" />
+        <di:waypoint x="920" y="146" />
+        <di:waypoint x="946" y="146" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="854" y="898" />
-        <di:waypoint x="870" y="898" />
-        <di:waypoint x="870" y="166" />
-        <di:waypoint x="944" y="166" />
-        <di:waypoint x="944" y="266" />
-        <di:waypoint x="960" y="266" />
+        <di:waypoint x="740" y="580" />
+        <di:waypoint x="960" y="580" />
+        <di:waypoint x="960" y="160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1010" y="266" />
-        <di:waypoint x="1116" y="266" />
+        <di:waypoint x="1220" y="140" />
+        <di:waypoint x="1360" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1060" y="192" width="60" height="26" />
+          <dc:Bounds x="1270" y="112" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1010" y="266" />
-        <di:waypoint x="1026" y="266" />
-        <di:waypoint x="1026" y="180" />
-        <di:waypoint x="1310" y="180" />
-        <di:waypoint x="1310" y="266" />
-        <di:waypoint x="1326" y="266" />
+        <di:waypoint x="1201" y="121" />
+        <di:waypoint x="1240" y="121" />
+        <di:waypoint x="1240" y="80" />
+        <di:waypoint x="1740" y="80" />
+        <di:waypoint x="1740" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1165" y="150" width="60" height="26" />
+          <dc:Bounds x="1470" y="52" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1274" y="266" />
-        <di:waypoint x="1326" y="266" />
+        <di:waypoint x="1520" y="140" />
+        <di:waypoint x="1720" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1484" y="266" />
-        <di:waypoint x="1597" y="266" />
+        <di:waypoint x="2060" y="140" />
+        <di:waypoint x="2260" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="980" y="140" />
+        <di:waypoint x="1180" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1760" y="140" />
+        <di:waypoint x="1900" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

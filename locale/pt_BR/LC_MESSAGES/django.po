@@ -67644,3 +67644,258 @@ msgstr "Abra a coleta dentro do período, depois de aprovado o plano de trabalho
 msgctxt "process reference"
 msgid "Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline."
 msgstr "Elabore cada necessidade de uma unidade abrangida, vincule-a a um objetivo organizacional do ciclo e envie-a enquanto a coleta estiver aberta; quem a solicitou ou um coordenador da unidade a envia. Corrija e reenvie as necessidades devolvidas, também após o encerramento da coleta. Aceite, devolva, mescle ou rejeite cada necessidade enviada, informando o motivo, exceto na aceitação; a aceitação verifica de novo o alinhamento e uma necessidade só se mescla a uma necessidade aceita da mesma campanha. Após a devolução do inventário, as necessidades já decididas podem ser triadas novamente. Abra a coleta dentro do período, depois de aprovado o plano de trabalho; os contribuidores são notificados, e as demandas adiadas das unidades cobertas voltam à triagem. Prorrogue uma coleta aberta para uma data posterior com justificativa, que é informada aos contribuidores. Todos os dias, lembre o responsável pelo ciclo das coletas que se encerram em até 15 dias e, nos últimos 3 dias, todos os contribuidores, uma vez por prazo."
+
+
+# BPMN notation and visual refinements, 2026-10-14.
+
+msgctxt "process reference"
+msgid "Daily maintenance"
+msgstr "Manutenção diária"
+
+msgctxt "process reference"
+msgid "Immutable current revision, superseded predecessor and…"
+msgstr "Revisão vigente imutável, antecessora substituída e…"
+
+msgctxt "process reference"
+msgid "Solution chosen in the strategic revision and a tactical draft…"
+msgstr "Solução escolhida na revisão estratégica e rascunho tático…"
+
+msgctxt "process reference"
+msgid "Solution with accepted needs, selected option, architecture…"
+msgstr "Solução com necessidades aceitas, opção escolhida, arquitetura…"
+
+msgctxt "process reference"
+msgid "Plan revision, its consolidated assessments, budget items and…"
+msgstr "Revisão do plano, avaliações consolidadas, itens orçamentários e…"
+
+msgctxt "process reference"
+msgid "Group work starts, is suspended or continues"
+msgstr "O trabalho do grupo começa, é suspenso ou continua"
+
+msgctxt "process reference"
+msgid "Every grouped program and project is closed"
+msgstr "Todos os programas e projetos do grupo estão encerrados"
+
+msgctxt "process reference"
+msgid "The group is no longer pursued"
+msgstr "O grupo não terá continuidade"
+
+msgctxt "process reference"
+msgid "A completed group needs further coordination"
+msgstr "Um grupo concluído precisa de nova coordenação"
+
+msgctxt "process reference"
+msgid "Each manual entry is one independent command on an existing source record. The source service validates its prerequisites; the entries do not run in parallel as one process instance."
+msgstr "Cada entrada manual é um comando independente sobre um registro existente. O serviço de origem valida os pré-requisitos; as entradas não executam em paralelo como uma única instância de processo."
+
+msgctxt "process reference"
+msgid "Dispatch outcome?"
+msgstr "Resultado do envio?"
+
+msgctxt "process reference"
+msgid "Await callback or deadline"
+msgstr "Aguardar retorno ou prazo"
+
+msgctxt "process reference"
+msgid "Executor callback received"
+msgstr "Retorno do executor recebido"
+
+msgctxt "process reference"
+msgid "Operation deadline reached"
+msgstr "Prazo da operação atingido"
+
+msgctxt "process reference"
+msgid "Executor accepted the request"
+msgstr "O executor aceitou a solicitação"
+
+msgctxt "process reference"
+msgid "Communication failed; result uncertain"
+msgstr "Falha de comunicação; resultado incerto"
+
+msgctxt "process reference"
+msgid "Queued or blocked stage operations and overdue operations…"
+msgstr "Operações de etapas na fila ou bloqueadas e operações vencidas…"
+
+msgctxt "process reference"
+msgid "External executor callbacks are correlated to the operation by execution_id. The deadline comes from the configured executor timeout, not a fixed duration. Communication failure requires confirmation because the executor may have received the request."
+msgstr "Os retornos do executor externo são associados à operação pelo execution_id. O prazo vem do tempo limite configurado para o executor. Falhas de comunicação exigem confirmação, pois o executor pode ter recebido a solicitação."
+
+msgctxt "process reference"
+msgid "Contracts, suppliers, designations and instruments registered…"
+msgstr "Contratos, fornecedores, designações e instrumentos registrados…"
+
+msgctxt "process reference"
+msgid "Immutable assessment, finding follow-up, next due date and…"
+msgstr "Avaliação imutável, acompanhamento do achado, próximo vencimento e…"
+
+msgctxt "process reference"
+msgid "Daily compliance scheduling"
+msgstr "Agendamento diário de conformidade"
+
+msgctxt "process reference"
+msgid "Active baseline and campaign scope available"
+msgstr "Baseline ativa e escopo da campanha disponíveis"
+
+msgctxt "process reference"
+msgid "Open assessment and eligible executor or reviewer available"
+msgstr "Avaliação aberta e executor ou revisor elegível disponíveis"
+
+msgctxt "process reference"
+msgid "Open campaign and cancellation reason available"
+msgstr "Campanha aberta e motivo do cancelamento disponíveis"
+
+msgctxt "process reference"
+msgid "The manual entry performs one authorized campaign-management command. The daily timer documents the existing compliance scheduler entry; it is independent of manual campaign commands."
+msgstr "A entrada manual executa um comando autorizado de gestão de campanha. O temporizador diário documenta a entrada do agendador de conformidade existente e independe dos comandos manuais da campanha."
+
+msgctxt "process reference"
+msgid "Approved deficient assessment or external audit report, owner…"
+msgstr "Avaliação deficiente aprovada ou relatório de auditoria externa, responsável…"
+
+msgctxt "process reference"
+msgid "Proceed with the exercise?: Proceed → Carry out the exercise; Cancel before execution → Cancel the exercise."
+msgstr "Prosseguir com o exercício?: Prosseguir → Realizar o exercício; Cancelar antes da execução → Cancelar o exercício."
+
+msgctxt "process reference"
+msgid "Proceed with the exercise?"
+msgstr "Prosseguir com o exercício?"
+
+msgctxt "process reference"
+msgid "Proceed"
+msgstr "Prosseguir"
+
+msgctxt "process reference"
+msgid "Cancel before execution"
+msgstr "Cancelar antes da execução"
+
+msgctxt "process reference"
+msgid "Pending requests and approved authorizations with their…"
+msgstr "Solicitações pendentes e autorizações aprovadas com suas…"
+
+msgctxt "process reference"
+msgid "This reference shows operations on a persisted improvement cycle, not an executable orchestration. The separate command entry acts on that same source record. Defer stores ANALYZE, DESIGN or IMPLEMENT; resume restores that saved state; cancel closes the cycle. It does not create, interrupt or resume a separate BPMN token."
+msgstr "Esta referência mostra operações sobre um ciclo de melhoria persistido. Não é uma orquestração executável. A entrada de comando atua sobre o mesmo registro de origem. Adiar preserva a etapa de análise, desenho ou implementação; retomar restaura essa etapa; cancelar encerra o ciclo. O comando não cria, interrompe nem retoma um token BPMN separado."
+
+msgctxt "process reference"
+msgid "Command for an existing cycle"
+msgstr "Comando para um ciclo existente"
+
+msgctxt "process reference"
+msgid "Saved stage restored; command complete"
+msgstr "Etapa preservada restaurada; comando concluído"
+
+msgctxt "process reference"
+msgid "Activate or close?: Activate draft → Activate scheduled work; Close draft → Close the routine; Active routine updated → Next eligible local date."
+msgstr "Ativar ou encerrar?: Ativar rascunho → Ativar trabalho agendado; Encerrar rascunho → Encerrar a rotina; Rotina ativa atualizada → Próxima data local elegível."
+
+msgctxt "process reference"
+msgid "Next lifecycle operation?: Next eligible date → Next eligible local date; Future schedule change → Define and preview the routine; Pause → Pause generation; Close → Close the routine."
+msgstr "Próxima operação do ciclo de vida?: Próxima data elegível → Próxima data local elegível; Alteração futura da agenda → Definir e visualizar a rotina; Pausar → Pausar a geração; Encerrar → Encerrar a rotina."
+
+msgctxt "process reference"
+msgid "The routine owns its versioned schedule; each generated occurrence is an ordinary task. Waiting for the next eligible local date does not generate a new occurrence immediately. The existing worker checks due dates every 15 minutes."
+msgstr "A rotina possui sua agenda versionada; cada ocorrência gerada é uma tarefa comum. A espera pela próxima data local elegível não gera uma nova ocorrência imediatamente. O worker existente verifica as datas devidas a cada 15 minutos."
+
+msgctxt "process reference"
+msgid "Next eligible local date"
+msgstr "Próxima data local elegível"
+
+msgctxt "process reference"
+msgid "Request: Record commitment or adjustment"
+msgstr "Solicitação: registrar empenho ou ajuste"
+
+msgctxt "process reference"
+msgid "Request: Recognize the obligation"
+msgstr "Solicitação: reconhecer a obrigação"
+
+msgctxt "process reference"
+msgid "Request: Record payment"
+msgstr "Solicitação: registrar pagamento"
+
+msgctxt "process reference"
+msgid "Request: Correct through a linked reversal"
+msgstr "Solicitação: corrigir por estorno vinculado"
+
+msgctxt "process reference"
+msgid "A recorded entry's references or notes are wrong or incomplete"
+msgstr "As referências ou observações de um lançamento estão incorretas ou incompletas"
+
+msgctxt "process reference"
+msgid "The accounting system exported ledger entries"
+msgstr "O sistema contábil exportou lançamentos financeiros"
+
+msgctxt "process reference"
+msgid "The ledger must be shared or reconciled"
+msgstr "Os lançamentos precisam ser compartilhados ou conciliados"
+
+msgctxt "process reference"
+msgid "Apply the recorded disposition"
+msgstr "Aplicar a destinação registrada"
+
+msgctxt "process reference"
+msgid "Recorded disposition?"
+msgstr "Destinação registrada?"
+
+msgctxt "process reference"
+msgid "Corrective action linked"
+msgstr "Ação corretiva vinculada"
+
+msgctxt "process reference"
+msgid "Action and draft baseline linked"
+msgstr "Ação e baseline em rascunho vinculadas"
+
+msgctxt "process reference"
+msgid "Control retained with rationale"
+msgstr "Controle mantido com justificativa"
+
+msgctxt "process reference"
+msgid "CORRECT"
+msgstr "CORRIGIR"
+
+msgctxt "process reference"
+msgid "REPLAN"
+msgstr "REPLANEJAR"
+
+msgctxt "process reference"
+msgid "KEEP"
+msgstr "MANTER"
+
+msgctxt "process reference"
+msgid "Assessment created by a manual campaign or the daily scheduler"
+msgstr "Avaliação criada por uma campanha manual ou pelo agendador diário"
+
+msgctxt "process reference"
+msgid "Control assessment created"
+msgstr "Avaliação de controle criada"
+
+msgctxt "process reference"
+msgid "The assessment lifecycle begins with an existing record. Manual campaigns and the daily scheduler create the same kind of assessment; the timer is documented in Manage assessment campaigns."
+msgstr "O ciclo de avaliação começa com um registro existente. Campanhas manuais e o agendador diário criam o mesmo tipo de avaliação; o temporizador está documentado em Gerenciar campanhas de avaliação."
+
+msgctxt "process reference"
+msgid "Release scheduling pass requested"
+msgstr "Rodada de agendamento de release solicitada"
+
+msgctxt "process reference"
+msgid "The platform scheduler invokes release maintenance outside this lifecycle. This entry documents one scheduling pass over eligible stage operations, not the creation of another release. The dispatch deadline is configured per executor."
+msgstr "O agendador da plataforma aciona a manutenção de releases fora deste ciclo de vida. Esta entrada documenta uma rodada de agendamento das operações de etapas elegíveis, sem criar outro release. O prazo de envio é configurado por executor."
+
+msgctxt "process reference"
+msgid "Occurrence task created"
+msgstr "Tarefa de ocorrência criada"
+
+msgctxt "process reference"
+msgid "Occurrence work concluded"
+msgstr "Trabalho da ocorrência concluído"
+
+msgctxt "process reference"
+msgid "The routine owns its versioned schedule. Occurrence tasks execute independently: an unfinished task does not block emission at the next eligible local date. The existing worker checks due dates every 15 minutes; resumption does not backfill paused dates."
+msgstr "A rotina possui sua agenda versionada. As tarefas de ocorrência são executadas independentemente: uma tarefa não concluída não bloqueia a emissão na próxima data local elegível. O worker existente verifica as datas devidas a cada 15 minutos; a retomada não repõe datas pausadas."
+
+msgctxt "process reference"
+msgid "Activate or close?: Activate draft → Activate scheduled work; Close draft → Close the routine; Active routine updated → Next lifecycle operation?."
+msgstr "Ativar ou encerrar?: Ativar rascunho → Ativar trabalho agendado; Encerrar rascunho → Encerrar a rotina; Rotina ativa atualizada → Próxima operação do ciclo de vida?."
+
+msgctxt "process reference"
+msgid "Authority response received"
+msgstr "Resposta da autoridade recebida"

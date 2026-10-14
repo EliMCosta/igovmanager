@@ -1,38 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-improvement" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-improvement" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_service-improvement">
     <bpmn:participant id="Pool" name="Verify service improvements and capability" processRef="Process_service-improvement" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-improvement" isExecutable="false">
     <bpmn:documentation>Turn service deviations and capability assessments into accountable corrective work and verified results.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Worker">
-        <bpmn:flowNodeRef>Event_overdue_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_overdue</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_overdue_end</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_0" name="Governance manager">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_task_needed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_task_needed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Service manager">
+      <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Event_auto_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_open</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Delivery owner">
+        <bpmn:flowNodeRef>Gateway_join_deliver</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_deliver</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Authorized verifier">
+        <bpmn:flowNodeRef>Activity_verify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_effective</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Service manager">
         <bpmn:flowNodeRef>Event_follow_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_follow_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
-        <bpmn:flowNodeRef>Event_auto_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_open</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Governance manager">
-        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_task_needed</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Delivery owner">
-        <bpmn:flowNodeRef>Activity_deliver</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_5" name="Authorized verifier">
-        <bpmn:flowNodeRef>Activity_verify</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_effective</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_5" name="Worker">
+        <bpmn:flowNodeRef>Event_overdue_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_overdue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_overdue_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Service deviation or capability review">
@@ -47,16 +49,24 @@
     <bpmn:startEvent id="Event_auto_start" name="Monitored deviation detected">
       <bpmn:documentation>Monitored deviation detected</bpmn:documentation>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_auto_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Monitored deviation detected</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_open" name="Open improvement from a monitored deviation" calledElement="Process_service-improvement-open">
       <bpmn:documentation>Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_task_needed" name="Create linked task?">
-      <bpmn:documentation>Create linked task?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_task_needed">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_task_needed" name="Create linked task?">
+      <bpmn:documentation>Create linked task?</bpmn:documentation>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -65,11 +75,16 @@
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_deliver" name="Carry out corrective work" calledElement="Process_service-improvement-deliver">
-      <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_deliver">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_deliver" name="Carry out corrective work" calledElement="Process_service-improvement-deliver">
+      <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.</bpmn:documentation>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_verify" name="Verify effectiveness" calledElement="Process_service-improvement-verify">
@@ -90,6 +105,9 @@
     <bpmn:startEvent id="Event_follow_start" name="Pending improvements reviewed">
       <bpmn:documentation>Pending improvements reviewed</bpmn:documentation>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_follow_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Pending improvements reviewed</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_follow" name="Review remaining gaps" calledElement="Process_service-improvement-follow">
       <bpmn:documentation>Use the improvement queue to follow unresolved or ineffective work.</bpmn:documentation>
@@ -103,6 +121,9 @@
     <bpmn:startEvent id="Event_overdue_start" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_overdue_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_overdue" name="Alert overdue improvements" calledElement="Process_service-improvement-overdue">
       <bpmn:documentation>Each day, notify the owner of every improvement not yet verified effective whose due date has passed, once per overdue milestone.</bpmn:documentation>
@@ -114,210 +135,650 @@
       <bpmn:incoming>Flow_15</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_assess" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_assess" targetRef="Gateway_task_needed" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_assess" targetRef="Gateway_join_task_needed" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_auto_start" targetRef="Activity_open" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_open" targetRef="Gateway_task_needed" />
-    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_task_needed" targetRef="Activity_assign" />
-    <bpmn:sequenceFlow id="Flow_6" name="No" sourceRef="Gateway_task_needed" targetRef="Activity_deliver" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_assign" targetRef="Activity_deliver" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_open" targetRef="Gateway_join_task_needed" />
+    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_task_needed" targetRef="Activity_assign">
+      <bpmn:conditionExpression>Create linked task? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" name="No" sourceRef="Gateway_task_needed" targetRef="Gateway_join_deliver">
+      <bpmn:conditionExpression>Create linked task? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_assign" targetRef="Gateway_join_deliver" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_deliver" targetRef="Activity_verify" />
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_verify" targetRef="Gateway_effective" />
-    <bpmn:sequenceFlow id="Flow_10" name="Effective" sourceRef="Gateway_effective" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_11" name="Further improvement required" sourceRef="Gateway_effective" targetRef="Activity_deliver" />
+    <bpmn:sequenceFlow id="Flow_10" name="Effective" sourceRef="Gateway_effective" targetRef="Event_end">
+      <bpmn:conditionExpression>Effective? — Effective</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" name="Further improvement required" sourceRef="Gateway_effective" targetRef="Gateway_join_deliver">
+      <bpmn:conditionExpression>Effective? — Further improvement required</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Event_follow_start" targetRef="Activity_follow" />
     <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_follow" targetRef="Event_follow_end" />
     <bpmn:sequenceFlow id="Flow_14" sourceRef="Event_overdue_start" targetRef="Activity_overdue" />
     <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_overdue" targetRef="Event_overdue_end" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Gateway_join_task_needed" targetRef="Gateway_task_needed" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Gateway_join_deliver" targetRef="Activity_deliver" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-improvement-assess__Collaboration_service-improvement-assess">
+    <bpmn:participant id="service-improvement-assess__Pool" name="Record capability or improvement" processRef="Process_service-improvement-assess" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-improvement-assess" isExecutable="false">
+    <bpmn:documentation>Record the improvement with owner, unit, expected result and due date, or the capability assessment; the owner is notified to treat it. Improvements also arrive from planning-need triage and process improvement referrals.</bpmn:documentation>
+    <bpmn:laneSet id="service-improvement-assess__LaneSet">
+      <bpmn:lane id="service-improvement-assess__Lane_0" name="Governance manager">
+        <bpmn:flowNodeRef>service-improvement-assess__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-assess__Activity_service_improvement_assess_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-assess__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-improvement-assess__Event_start" name="Capability gap and expected result">
+      <bpmn:documentation>Ready to record capability or improvement: Capability gap and expected result.</bpmn:documentation>
+      <bpmn:outgoing>service-improvement-assess__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-improvement-assess__Activity_service_improvement_assess_1" name="Record capability or improvement">
+      <bpmn:documentation>Record the improvement with owner, unit, expected result and due date, or the capability assessment; the owner is notified to treat it. Improvements also arrive from planning-need triage and process improvement referrals.</bpmn:documentation>
+      <bpmn:incoming>service-improvement-assess__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-improvement-assess__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-improvement-assess__Event_end" name="Service improvement definition">
+      <bpmn:documentation>Service improvement definition</bpmn:documentation>
+      <bpmn:incoming>service-improvement-assess__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-improvement-assess__Flow_1" sourceRef="service-improvement-assess__Event_start" targetRef="service-improvement-assess__Activity_service_improvement_assess_1" />
+    <bpmn:sequenceFlow id="service-improvement-assess__Flow_2" sourceRef="service-improvement-assess__Activity_service_improvement_assess_1" targetRef="service-improvement-assess__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-improvement-assign__Collaboration_service-improvement-assign">
+    <bpmn:participant id="service-improvement-assign__Pool" name="Create improvement work" processRef="Process_service-improvement-assign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-improvement-assign" isExecutable="false">
+    <bpmn:documentation>Create the linked task for the improvement owner through the service-management action, once per improvement and before it is verified effective.</bpmn:documentation>
+    <bpmn:laneSet id="service-improvement-assign__LaneSet">
+      <bpmn:lane id="service-improvement-assign__Lane_0" name="Governance manager">
+        <bpmn:flowNodeRef>service-improvement-assign__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-assign__Activity_service_improvement_assign_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-assign__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-improvement-assign__Event_start" name="Improvement and accountable delivery owner">
+      <bpmn:documentation>Ready to create improvement work: Improvement and accountable delivery owner.</bpmn:documentation>
+      <bpmn:outgoing>service-improvement-assign__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-improvement-assign__Activity_service_improvement_assign_1" name="Create improvement work">
+      <bpmn:documentation>Create the linked task for the improvement owner through the service-management action, once per improvement and before it is verified effective.</bpmn:documentation>
+      <bpmn:incoming>service-improvement-assign__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-improvement-assign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-improvement-assign__Event_end" name="Linked delivery task">
+      <bpmn:documentation>Linked delivery task</bpmn:documentation>
+      <bpmn:incoming>service-improvement-assign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-improvement-assign__Flow_1" sourceRef="service-improvement-assign__Event_start" targetRef="service-improvement-assign__Activity_service_improvement_assign_1" />
+    <bpmn:sequenceFlow id="service-improvement-assign__Flow_2" sourceRef="service-improvement-assign__Activity_service_improvement_assign_1" targetRef="service-improvement-assign__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-improvement-deliver__Collaboration_service-improvement-deliver">
+    <bpmn:participant id="service-improvement-deliver__Pool" name="Carry out corrective work" processRef="Process_service-improvement-deliver" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-improvement-deliver" isExecutable="false">
+    <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.</bpmn:documentation>
+    <bpmn:laneSet id="service-improvement-deliver__LaneSet">
+      <bpmn:lane id="service-improvement-deliver__Lane_0" name="Delivery owner">
+        <bpmn:flowNodeRef>service-improvement-deliver__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-deliver__Activity_service_improvement_deliver_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-deliver__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-improvement-deliver__Event_start" name="Assigned improvement work">
+      <bpmn:documentation>Ready to carry out corrective work: Assigned improvement work.</bpmn:documentation>
+      <bpmn:outgoing>service-improvement-deliver__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-improvement-deliver__Activity_service_improvement_deliver_1" name="Carry out corrective work">
+      <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.</bpmn:documentation>
+      <bpmn:incoming>service-improvement-deliver__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-improvement-deliver__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-improvement-deliver__Event_end" name="Implementation evidence">
+      <bpmn:documentation>Implementation evidence</bpmn:documentation>
+      <bpmn:incoming>service-improvement-deliver__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-improvement-deliver__Flow_1" sourceRef="service-improvement-deliver__Event_start" targetRef="service-improvement-deliver__Activity_service_improvement_deliver_1" />
+    <bpmn:sequenceFlow id="service-improvement-deliver__Flow_2" sourceRef="service-improvement-deliver__Activity_service_improvement_deliver_1" targetRef="service-improvement-deliver__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-improvement-verify__Collaboration_service-improvement-verify">
+    <bpmn:participant id="service-improvement-verify__Pool" name="Verify effectiveness" processRef="Process_service-improvement-verify" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-improvement-verify" isExecutable="false">
+    <bpmn:documentation>Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements.</bpmn:documentation>
+    <bpmn:laneSet id="service-improvement-verify__LaneSet">
+      <bpmn:lane id="service-improvement-verify__Lane_0" name="Authorized verifier">
+        <bpmn:flowNodeRef>service-improvement-verify__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-verify__Activity_service_improvement_verify_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-verify__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-improvement-verify__Event_start" name="Implementation evidence and independent reviewer">
+      <bpmn:documentation>Ready to verify effectiveness: Implementation evidence and independent reviewer.</bpmn:documentation>
+      <bpmn:outgoing>service-improvement-verify__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-improvement-verify__Activity_service_improvement_verify_1" name="Verify effectiveness">
+      <bpmn:documentation>Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements.</bpmn:documentation>
+      <bpmn:incoming>service-improvement-verify__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-improvement-verify__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-improvement-verify__Event_end" name="Effectiveness verification">
+      <bpmn:documentation>Effectiveness verification</bpmn:documentation>
+      <bpmn:incoming>service-improvement-verify__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-improvement-verify__Flow_1" sourceRef="service-improvement-verify__Event_start" targetRef="service-improvement-verify__Activity_service_improvement_verify_1" />
+    <bpmn:sequenceFlow id="service-improvement-verify__Flow_2" sourceRef="service-improvement-verify__Activity_service_improvement_verify_1" targetRef="service-improvement-verify__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-improvement-follow__Collaboration_service-improvement-follow">
+    <bpmn:participant id="service-improvement-follow__Pool" name="Review remaining gaps" processRef="Process_service-improvement-follow" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-improvement-follow" isExecutable="false">
+    <bpmn:documentation>Use the improvement queue to follow unresolved or ineffective work.</bpmn:documentation>
+    <bpmn:laneSet id="service-improvement-follow__LaneSet">
+      <bpmn:lane id="service-improvement-follow__Lane_0" name="Service manager">
+        <bpmn:flowNodeRef>service-improvement-follow__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-follow__Activity_service_improvement_follow_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-follow__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-improvement-follow__Event_start" name="Unresolved or ineffective improvements">
+      <bpmn:documentation>Ready to review remaining gaps: Unresolved or ineffective improvements.</bpmn:documentation>
+      <bpmn:outgoing>service-improvement-follow__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-improvement-follow__Activity_service_improvement_follow_1" name="Review remaining gaps">
+      <bpmn:documentation>Use the improvement queue to follow unresolved or ineffective work.</bpmn:documentation>
+      <bpmn:incoming>service-improvement-follow__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-improvement-follow__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-improvement-follow__Event_end" name="Reviewed improvement queue">
+      <bpmn:documentation>Reviewed improvement queue</bpmn:documentation>
+      <bpmn:incoming>service-improvement-follow__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-improvement-follow__Flow_1" sourceRef="service-improvement-follow__Event_start" targetRef="service-improvement-follow__Activity_service_improvement_follow_1" />
+    <bpmn:sequenceFlow id="service-improvement-follow__Flow_2" sourceRef="service-improvement-follow__Activity_service_improvement_follow_1" targetRef="service-improvement-follow__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-improvement-open__Collaboration_service-improvement-open">
+    <bpmn:participant id="service-improvement-open__Pool" name="Open improvement from a monitored deviation" processRef="Process_service-improvement-open" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-improvement-open" isExecutable="false">
+    <bpmn:documentation>Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO.</bpmn:documentation>
+    <bpmn:laneSet id="service-improvement-open__LaneSet">
+      <bpmn:lane id="service-improvement-open__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>service-improvement-open__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-open__Activity_service_improvement_open_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-open__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-improvement-open__Event_start" name="Recorded deviation and its configured owner">
+      <bpmn:documentation>A monitored service, capacity, configuration, operation or continuity deviation is recorded.</bpmn:documentation>
+      <bpmn:outgoing>service-improvement-open__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="service-improvement-open__Activity_service_improvement_open_1" name="Open improvement from a monitored deviation">
+      <bpmn:documentation>Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO.</bpmn:documentation>
+      <bpmn:incoming>service-improvement-open__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-improvement-open__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="service-improvement-open__Event_end" name="Open service improvement">
+      <bpmn:documentation>Open service improvement</bpmn:documentation>
+      <bpmn:incoming>service-improvement-open__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-improvement-open__Flow_1" sourceRef="service-improvement-open__Event_start" targetRef="service-improvement-open__Activity_service_improvement_open_1" />
+    <bpmn:sequenceFlow id="service-improvement-open__Flow_2" sourceRef="service-improvement-open__Activity_service_improvement_open_1" targetRef="service-improvement-open__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-improvement-overdue__Collaboration_service-improvement-overdue">
+    <bpmn:participant id="service-improvement-overdue__Pool" name="Alert overdue improvements" processRef="Process_service-improvement-overdue" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-improvement-overdue" isExecutable="false">
+    <bpmn:documentation>Each day, notify the owner of every improvement not yet verified effective whose due date has passed, once per overdue milestone.</bpmn:documentation>
+    <bpmn:laneSet id="service-improvement-overdue__LaneSet">
+      <bpmn:lane id="service-improvement-overdue__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>service-improvement-overdue__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-overdue__Activity_service_improvement_overdue_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-improvement-overdue__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-improvement-overdue__Event_start" name="Improvements not yet effective and their due dates">
+      <bpmn:documentation>Daily service-management reviews run.</bpmn:documentation>
+      <bpmn:outgoing>service-improvement-overdue__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="service-improvement-overdue__Activity_service_improvement_overdue_1" name="Alert overdue improvements">
+      <bpmn:documentation>Each day, notify the owner of every improvement not yet verified effective whose due date has passed, once per overdue milestone.</bpmn:documentation>
+      <bpmn:incoming>service-improvement-overdue__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-improvement-overdue__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="service-improvement-overdue__Event_end" name="Overdue improvement alerts">
+      <bpmn:documentation>Overdue improvement alerts</bpmn:documentation>
+      <bpmn:incoming>service-improvement-overdue__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-improvement-overdue__Flow_1" sourceRef="service-improvement-overdue__Event_start" targetRef="service-improvement-overdue__Activity_service_improvement_overdue_1" />
+    <bpmn:sequenceFlow id="service-improvement-overdue__Flow_2" sourceRef="service-improvement-overdue__Activity_service_improvement_overdue_1" targetRef="service-improvement-overdue__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_service-improvement">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="3600" height="1680" />
+        <dc:Bounds x="40" y="40" width="2760" height="1320" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="3570" height="280" />
+        <dc:Bounds x="70" y="40" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="3570" height="280" />
+        <dc:Bounds x="70" y="260" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="3570" height="280" />
+        <dc:Bounds x="70" y="480" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="3570" height="280" />
+        <dc:Bounds x="70" y="700" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1160" width="3570" height="280" />
+        <dc:Bounds x="70" y="920" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
-        <dc:Bounds x="70" y="1440" width="3570" height="280" />
+        <dc:Bounds x="70" y="1140" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="1807" y="1052" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="1100" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assess_di" bpmnElement="Activity_assess" isExpanded="false">
-        <dc:Bounds x="1956" y="1026" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_auto_start_di" bpmnElement="Event_auto_start">
-        <dc:Bounds x="1387" y="772" width="36" height="36" />
+        <dc:Bounds x="160" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="820" width="110" height="42" />
+          <dc:Bounds x="105" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_open_di" bpmnElement="Activity_open" isExpanded="false">
-        <dc:Bounds x="1536" y="746" width="158" height="88" />
+        <dc:Bounds x="340" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_task_needed_di" bpmnElement="Gateway_join_task_needed">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_task_needed_di" bpmnElement="Gateway_task_needed">
-        <dc:Bounds x="2220" y="1045" width="50" height="50" />
+        <dc:Bounds x="940" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="1107" width="110" height="42" />
+          <dc:Bounds x="802" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign" isExpanded="false">
-        <dc:Bounds x="2376" y="1026" width="158" height="88" />
+        <dc:Bounds x="1120" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_deliver_di" bpmnElement="Gateway_join_deliver">
+        <dc:Bounds x="1480" y="560" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_deliver_di" bpmnElement="Activity_deliver" isExpanded="false">
-        <dc:Bounds x="2586" y="1306" width="158" height="88" />
+        <dc:Bounds x="1660" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_verify_di" bpmnElement="Activity_verify" isExpanded="false">
-        <dc:Bounds x="2796" y="1586" width="158" height="88" />
+        <dc:Bounds x="1960" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_effective_di" bpmnElement="Gateway_effective">
-        <dc:Bounds x="3060" y="1605" width="50" height="50" />
+        <dc:Bounds x="2320" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3030" y="1667" width="110" height="42" />
+          <dc:Bounds x="2265" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="3277" y="1612" width="36" height="36" />
+        <dc:Bounds x="2560" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3240" y="1660" width="110" height="42" />
+          <dc:Bounds x="2505" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_follow_start_di" bpmnElement="Event_follow_start">
-        <dc:Bounds x="757" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_follow_di" bpmnElement="Activity_follow" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="980" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_follow_end_di" bpmnElement="Event_follow_end">
-        <dc:Bounds x="1177" y="492" width="36" height="36" />
+        <dc:Bounds x="700" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="540" width="110" height="42" />
+          <dc:Bounds x="645" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_overdue_start_di" bpmnElement="Event_overdue_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="1220" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="1270" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_overdue_di" bpmnElement="Activity_overdue" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="1200" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_overdue_end_di" bpmnElement="Event_overdue_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="700" y="1220" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="645" y="1270" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1843" y="1070" />
-        <di:waypoint x="1956" y="1070" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="2114" y="1070" />
-        <di:waypoint x="2220" y="1070" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1423" y="790" />
-        <di:waypoint x="1536" y="790" />
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="340" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1694" y="790" />
-        <di:waypoint x="1710" y="790" />
-        <di:waypoint x="1710" y="640" />
-        <di:waypoint x="2204" y="640" />
-        <di:waypoint x="2204" y="1070" />
-        <di:waypoint x="2220" y="1070" />
+        <di:waypoint x="500" y="360" />
+        <di:waypoint x="720" y="360" />
+        <di:waypoint x="720" y="160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2270" y="1070" />
-        <di:waypoint x="2376" y="1070" />
+        <di:waypoint x="980" y="140" />
+        <di:waypoint x="1120" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2320" y="996" width="60" height="26" />
+          <dc:Bounds x="1030" y="112" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2270" y="1070" />
-        <di:waypoint x="2286" y="1070" />
-        <di:waypoint x="2286" y="920" />
-        <di:waypoint x="2570" y="920" />
-        <di:waypoint x="2570" y="1350" />
-        <di:waypoint x="2586" y="1350" />
+        <di:waypoint x="960" y="160" />
+        <di:waypoint x="960" y="520" />
+        <di:waypoint x="1500" y="520" />
+        <di:waypoint x="1500" y="560" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2425" y="890" width="60" height="26" />
+          <dc:Bounds x="1210" y="492" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2534" y="1070" />
-        <di:waypoint x="2550" y="1070" />
-        <di:waypoint x="2550" y="956" />
-        <di:waypoint x="2570" y="956" />
-        <di:waypoint x="2570" y="1350" />
-        <di:waypoint x="2586" y="1350" />
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1460" y="140" />
+        <di:waypoint x="1460" y="574" />
+        <di:waypoint x="1486" y="574" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2744" y="1350" />
-        <di:waypoint x="2760" y="1350" />
-        <di:waypoint x="2760" y="1200" />
-        <di:waypoint x="2780" y="1200" />
-        <di:waypoint x="2780" y="1630" />
-        <di:waypoint x="2796" y="1630" />
+        <di:waypoint x="1820" y="580" />
+        <di:waypoint x="1920" y="580" />
+        <di:waypoint x="1920" y="800" />
+        <di:waypoint x="1960" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2954" y="1630" />
-        <di:waypoint x="3060" y="1630" />
+        <di:waypoint x="2120" y="800" />
+        <di:waypoint x="2320" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="3110" y="1630" />
-        <di:waypoint x="3277" y="1630" />
+        <di:waypoint x="2360" y="800" />
+        <di:waypoint x="2560" y="800" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3158.5" y="1556" width="63" height="26" />
+          <dc:Bounds x="2439" y="772" width="42" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="3110" y="1630" />
-        <di:waypoint x="3126" y="1630" />
-        <di:waypoint x="3126" y="1214" />
-        <di:waypoint x="2570" y="1214" />
-        <di:waypoint x="2570" y="1350" />
-        <di:waypoint x="2586" y="1350" />
+        <di:waypoint x="2340" y="780" />
+        <di:waypoint x="2340" y="640" />
+        <di:waypoint x="1500" y="640" />
+        <di:waypoint x="1500" y="600" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2790" y="1184" width="170" height="26" />
+          <dc:Bounds x="2085.5" y="586" width="89" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="793" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="200" y="1020" />
+        <di:waypoint x="340" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1177" y="510" />
+        <di:waypoint x="500" y="1020" />
+        <di:waypoint x="700" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="1240" />
+        <di:waypoint x="340" y="1240" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="500" y="1240" />
+        <di:waypoint x="700" y="1240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1520" y="580" />
+        <di:waypoint x="1660" y="580" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-improvement-assess__Diagram">
+    <bpmndi:BPMNPlane id="service-improvement-assess__Plane" bpmnElement="service-improvement-assess__Collaboration_service-improvement-assess">
+      <bpmndi:BPMNShape id="service-improvement-assess__Pool_di" bpmnElement="service-improvement-assess__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assess__Lane_0_di" bpmnElement="service-improvement-assess__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assess__Event_start_di" bpmnElement="service-improvement-assess__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assess__Activity_service_improvement_assess_1_di" bpmnElement="service-improvement-assess__Activity_service_improvement_assess_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assess__Event_end_di" bpmnElement="service-improvement-assess__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-improvement-assess__Flow_1_di" bpmnElement="service-improvement-assess__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-improvement-assess__Flow_2_di" bpmnElement="service-improvement-assess__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-improvement-assign__Diagram">
+    <bpmndi:BPMNPlane id="service-improvement-assign__Plane" bpmnElement="service-improvement-assign__Collaboration_service-improvement-assign">
+      <bpmndi:BPMNShape id="service-improvement-assign__Pool_di" bpmnElement="service-improvement-assign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assign__Lane_0_di" bpmnElement="service-improvement-assign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assign__Event_start_di" bpmnElement="service-improvement-assign__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assign__Activity_service_improvement_assign_1_di" bpmnElement="service-improvement-assign__Activity_service_improvement_assign_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-assign__Event_end_di" bpmnElement="service-improvement-assign__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-improvement-assign__Flow_1_di" bpmnElement="service-improvement-assign__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-improvement-assign__Flow_2_di" bpmnElement="service-improvement-assign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-improvement-deliver__Diagram">
+    <bpmndi:BPMNPlane id="service-improvement-deliver__Plane" bpmnElement="service-improvement-deliver__Collaboration_service-improvement-deliver">
+      <bpmndi:BPMNShape id="service-improvement-deliver__Pool_di" bpmnElement="service-improvement-deliver__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-deliver__Lane_0_di" bpmnElement="service-improvement-deliver__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-deliver__Event_start_di" bpmnElement="service-improvement-deliver__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-deliver__Activity_service_improvement_deliver_1_di" bpmnElement="service-improvement-deliver__Activity_service_improvement_deliver_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-deliver__Event_end_di" bpmnElement="service-improvement-deliver__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-improvement-deliver__Flow_1_di" bpmnElement="service-improvement-deliver__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-improvement-deliver__Flow_2_di" bpmnElement="service-improvement-deliver__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-improvement-verify__Diagram">
+    <bpmndi:BPMNPlane id="service-improvement-verify__Plane" bpmnElement="service-improvement-verify__Collaboration_service-improvement-verify">
+      <bpmndi:BPMNShape id="service-improvement-verify__Pool_di" bpmnElement="service-improvement-verify__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-verify__Lane_0_di" bpmnElement="service-improvement-verify__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-verify__Event_start_di" bpmnElement="service-improvement-verify__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-verify__Activity_service_improvement_verify_1_di" bpmnElement="service-improvement-verify__Activity_service_improvement_verify_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-verify__Event_end_di" bpmnElement="service-improvement-verify__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-improvement-verify__Flow_1_di" bpmnElement="service-improvement-verify__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-improvement-verify__Flow_2_di" bpmnElement="service-improvement-verify__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-improvement-follow__Diagram">
+    <bpmndi:BPMNPlane id="service-improvement-follow__Plane" bpmnElement="service-improvement-follow__Collaboration_service-improvement-follow">
+      <bpmndi:BPMNShape id="service-improvement-follow__Pool_di" bpmnElement="service-improvement-follow__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-follow__Lane_0_di" bpmnElement="service-improvement-follow__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-follow__Event_start_di" bpmnElement="service-improvement-follow__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-follow__Activity_service_improvement_follow_1_di" bpmnElement="service-improvement-follow__Activity_service_improvement_follow_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-follow__Event_end_di" bpmnElement="service-improvement-follow__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-improvement-follow__Flow_1_di" bpmnElement="service-improvement-follow__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-improvement-follow__Flow_2_di" bpmnElement="service-improvement-follow__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-improvement-open__Diagram">
+    <bpmndi:BPMNPlane id="service-improvement-open__Plane" bpmnElement="service-improvement-open__Collaboration_service-improvement-open">
+      <bpmndi:BPMNShape id="service-improvement-open__Pool_di" bpmnElement="service-improvement-open__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-open__Lane_0_di" bpmnElement="service-improvement-open__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-open__Event_start_di" bpmnElement="service-improvement-open__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-open__Activity_service_improvement_open_1_di" bpmnElement="service-improvement-open__Activity_service_improvement_open_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-open__Event_end_di" bpmnElement="service-improvement-open__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-improvement-open__Flow_1_di" bpmnElement="service-improvement-open__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-improvement-open__Flow_2_di" bpmnElement="service-improvement-open__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-improvement-overdue__Diagram">
+    <bpmndi:BPMNPlane id="service-improvement-overdue__Plane" bpmnElement="service-improvement-overdue__Collaboration_service-improvement-overdue">
+      <bpmndi:BPMNShape id="service-improvement-overdue__Pool_di" bpmnElement="service-improvement-overdue__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-overdue__Lane_0_di" bpmnElement="service-improvement-overdue__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-overdue__Event_start_di" bpmnElement="service-improvement-overdue__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-overdue__Activity_service_improvement_overdue_1_di" bpmnElement="service-improvement-overdue__Activity_service_improvement_overdue_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-improvement-overdue__Event_end_di" bpmnElement="service-improvement-overdue__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-improvement-overdue__Flow_1_di" bpmnElement="service-improvement-overdue__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-improvement-overdue__Flow_2_di" bpmnElement="service-improvement-overdue__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

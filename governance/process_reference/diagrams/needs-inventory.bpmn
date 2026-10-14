@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_needs-inventory" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_needs-inventory" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_needs-inventory">
     <bpmn:participant id="Pool" name="Collect and prioritize planning needs" processRef="Process_needs-inventory" />
   </bpmn:collaboration>
   <bpmn:process id="Process_needs-inventory" isExecutable="false">
     <bpmn:documentation>Collect unit needs, triage them and approve a reproducible prioritized inventory.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Planning manager">
+      <bpmn:lane id="Lane_0" name="Planning team">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Planning team">
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Planning manager">
+        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="GovTIC">
         <bpmn:flowNodeRef>Gateway_reuse</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -27,10 +29,15 @@
       <bpmn:documentation>Work plan approved</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Collect and triage needs" calledElement="Process_needs-inventory-prepare">
-      <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Collect and triage needs" calledElement="Process_needs-inventory-prepare">
+      <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Score and consolidate inventory" calledElement="Process_needs-inventory-submit">
@@ -55,154 +62,620 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_freeze" name="Freeze inventory decision" calledElement="Process_needs-inventory-freeze">
-      <bpmn:documentation>Preserve the approved or reused inventory decision as the cycle's current base for subsequent plans and retain source need lineage.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_freeze">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_freeze" name="Freeze inventory decision" calledElement="Process_needs-inventory-freeze">
+      <bpmn:documentation>Preserve the approved or reused inventory decision as the cycle's current base for subsequent plans and retain source need lineage.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Approved needs inventory">
       <bpmn:documentation>Approved needs inventory</bpmn:documentation>
       <bpmn:incoming>Flow_9</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_submit" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Gateway_reuse" />
-    <bpmn:sequenceFlow id="Flow_4" name="Yes; same approved content" sourceRef="Gateway_reuse" targetRef="Activity_freeze" />
-    <bpmn:sequenceFlow id="Flow_5" name="No" sourceRef="Gateway_reuse" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_4" name="Yes; same approved content" sourceRef="Gateway_reuse" targetRef="Gateway_join_freeze">
+      <bpmn:conditionExpression>Equivalent approved inventory? — Yes; same approved content</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" name="No" sourceRef="Gateway_reuse" targetRef="Activity_review">
+      <bpmn:conditionExpression>Equivalent approved inventory? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_7" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_8" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
+    <bpmn:sequenceFlow id="Flow_7" name="Return with reason" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Approve or return? — Return with reason</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="Approve" sourceRef="Gateway_decision" targetRef="Gateway_join_freeze">
+      <bpmn:conditionExpression>Approve or return? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_freeze" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_join_freeze" targetRef="Activity_freeze" />
+  </bpmn:process>
+  <bpmn:collaboration id="needs-inventory-prepare__Collaboration_needs-inventory-prepare">
+    <bpmn:participant id="needs-inventory-prepare__Pool" name="Collect and triage needs" processRef="Process_needs-inventory-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_needs-inventory-prepare" isExecutable="false">
+    <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
+    <bpmn:laneSet id="needs-inventory-prepare__LaneSet">
+      <bpmn:lane id="needs-inventory-prepare__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>needs-inventory-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-prepare__Activity_needs_inventory_prepare_open</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-prepare__Activity_needs_inventory_prepare_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-prepare__Gateway_triaged</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="needs-inventory-prepare__Lane_1" name="Planning team">
+        <bpmn:flowNodeRef>needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-prepare__Activity_needs_inventory_prepare_1</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="needs-inventory-prepare__Lane_2" name="Worker">
+        <bpmn:flowNodeRef>needs-inventory-prepare__Event_daily</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-prepare__Activity_needs_inventory_prepare_alerts</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="needs-inventory-prepare__Event_start" name="Unit needs and institutional objectives">
+      <bpmn:documentation>Ready to collect and triage needs: Unit needs and institutional objectives.</bpmn:documentation>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="needs-inventory-prepare__Event_daily" name="Daily schedule">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_3</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="needs-inventory-prepare__Timer_daily">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:userTask id="needs-inventory-prepare__Activity_needs_inventory_prepare_open" name="Open and extend the collection">
+      <bpmn:documentation>Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1">
+      <bpmn:documentation />
+      <bpmn:incoming>needs-inventory-prepare__Flow_2</bpmn:incoming>
+      <bpmn:incoming>needs-inventory-prepare__Flow_4</bpmn:incoming>
+      <bpmn:incoming>needs-inventory-prepare__Flow_7</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="needs-inventory-prepare__Activity_needs_inventory_prepare_1" name="Collect unit needs">
+      <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-prepare__Flow_9</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="needs-inventory-prepare__Activity_needs_inventory_prepare_2" name="Triage submitted needs">
+      <bpmn:documentation>Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-prepare__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="needs-inventory-prepare__Gateway_triaged" name="Triage outcome?">
+      <bpmn:documentation>Triage outcome?</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-prepare__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts" name="Remind of the collection deadline">
+      <bpmn:documentation>Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-prepare__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-prepare__Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="needs-inventory-prepare__Event_end" name="Triaged needs with source lineage">
+      <bpmn:documentation>Triaged needs with source lineage</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-prepare__Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_1" sourceRef="needs-inventory-prepare__Event_start" targetRef="needs-inventory-prepare__Activity_needs_inventory_prepare_open" />
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_2" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_open" targetRef="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1" />
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_3" sourceRef="needs-inventory-prepare__Event_daily" targetRef="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts" />
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_4" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts" targetRef="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1" />
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_5" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_1" targetRef="needs-inventory-prepare__Activity_needs_inventory_prepare_2" />
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_6" sourceRef="needs-inventory-prepare__Activity_needs_inventory_prepare_2" targetRef="needs-inventory-prepare__Gateway_triaged" />
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_7" name="Returned" sourceRef="needs-inventory-prepare__Gateway_triaged" targetRef="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1">
+      <bpmn:conditionExpression>Triage outcome? — Returned</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_8" name="Accepted, merged or rejected" sourceRef="needs-inventory-prepare__Gateway_triaged" targetRef="needs-inventory-prepare__Event_end">
+      <bpmn:conditionExpression>Triage outcome? — Accepted, merged or rejected</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="needs-inventory-prepare__Flow_9" sourceRef="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1" targetRef="needs-inventory-prepare__Activity_needs_inventory_prepare_1" />
+  </bpmn:process>
+  <bpmn:collaboration id="needs-inventory-submit__Collaboration_needs-inventory-submit">
+    <bpmn:participant id="needs-inventory-submit__Pool" name="Score and consolidate inventory" processRef="Process_needs-inventory-submit" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_needs-inventory-submit" isExecutable="false">
+    <bpmn:documentation>Close the collection, then score each accepted need from 0 to 5 on every criterion, with weights totaling 100%, and justify manual rank changes. Consolidate once no need is submitted or returned and every accepted need is scored, then submit the inventory with an eligible decision recorder; an unchanged inventory reuses its predecessor's approval.</bpmn:documentation>
+    <bpmn:laneSet id="needs-inventory-submit__LaneSet">
+      <bpmn:lane id="needs-inventory-submit__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>needs-inventory-submit__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-submit__Activity_needs_inventory_submit_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-submit__Activity_needs_inventory_submit_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-submit__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="needs-inventory-submit__Event_start" name="Closed campaign, weights and accepted needs">
+      <bpmn:documentation>Ready to score and consolidate inventory: Closed campaign, weights and accepted needs.</bpmn:documentation>
+      <bpmn:outgoing>needs-inventory-submit__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="needs-inventory-submit__Activity_needs_inventory_submit_1" name="Close and score the campaign">
+      <bpmn:documentation>Close the collection, then score each accepted need from 0 to 5 on every criterion, with weights totaling 100%, and justify manual rank changes.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-submit__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-submit__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="needs-inventory-submit__Activity_needs_inventory_submit_2" name="Consolidate and submit inventory">
+      <bpmn:documentation>Consolidate once no need is submitted or returned and every accepted need is scored, then submit the inventory with an eligible decision recorder; an unchanged inventory reuses its predecessor's approval.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-submit__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-submit__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="needs-inventory-submit__Event_end" name="Scored and consolidated inventory">
+      <bpmn:documentation>Scored and consolidated inventory</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-submit__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="needs-inventory-submit__Flow_1" sourceRef="needs-inventory-submit__Event_start" targetRef="needs-inventory-submit__Activity_needs_inventory_submit_1" />
+    <bpmn:sequenceFlow id="needs-inventory-submit__Flow_2" sourceRef="needs-inventory-submit__Activity_needs_inventory_submit_1" targetRef="needs-inventory-submit__Activity_needs_inventory_submit_2" />
+    <bpmn:sequenceFlow id="needs-inventory-submit__Flow_3" sourceRef="needs-inventory-submit__Activity_needs_inventory_submit_2" targetRef="needs-inventory-submit__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="needs-inventory-review__Collaboration_needs-inventory-review">
+    <bpmn:participant id="needs-inventory-review__Pool" name="Review inventory decision" processRef="Process_needs-inventory-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_needs-inventory-review" isExecutable="false">
+    <bpmn:documentation>Check the prioritized needs and record approval or justified return; a return closes the consolidation for rework. Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled.</bpmn:documentation>
+    <bpmn:laneSet id="needs-inventory-review__LaneSet">
+      <bpmn:lane id="needs-inventory-review__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>needs-inventory-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-review__Gateway_replace</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-review__Activity_needs_inventory_review_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="needs-inventory-review__Lane_1" name="Decision recorder">
+        <bpmn:flowNodeRef>needs-inventory-review__Gateway_join_needs-inventory-review-1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-review__Activity_needs_inventory_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="needs-inventory-review__Event_start" name="Submitted prioritized inventory">
+      <bpmn:documentation>Ready to review inventory decision: Submitted prioritized inventory.</bpmn:documentation>
+      <bpmn:outgoing>needs-inventory-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="needs-inventory-review__Gateway_replace" name="Replace the recorder?">
+      <bpmn:documentation>Replace the recorder?</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-review__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>needs-inventory-review__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="needs-inventory-review__Activity_needs_inventory_review_reassign" name="Reassign the decision recorder">
+      <bpmn:documentation>Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-review__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-review__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="needs-inventory-review__Gateway_join_needs-inventory-review-1">
+      <bpmn:documentation />
+      <bpmn:incoming>needs-inventory-review__Flow_2</bpmn:incoming>
+      <bpmn:incoming>needs-inventory-review__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-review__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="needs-inventory-review__Activity_needs_inventory_review_1" name="Review inventory decision">
+      <bpmn:documentation>Check the prioritized needs and record approval or justified return; a return closes the consolidation for rework.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-review__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-review__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="needs-inventory-review__Event_end" name="Inventory decision and rationale">
+      <bpmn:documentation>Inventory decision and rationale</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-review__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="needs-inventory-review__Flow_1" sourceRef="needs-inventory-review__Event_start" targetRef="needs-inventory-review__Gateway_replace" />
+    <bpmn:sequenceFlow id="needs-inventory-review__Flow_2" name="No" sourceRef="needs-inventory-review__Gateway_replace" targetRef="needs-inventory-review__Gateway_join_needs-inventory-review-1">
+      <bpmn:conditionExpression>Replace the recorder? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="needs-inventory-review__Flow_3" name="Yes" sourceRef="needs-inventory-review__Gateway_replace" targetRef="needs-inventory-review__Activity_needs_inventory_review_reassign">
+      <bpmn:conditionExpression>Replace the recorder? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="needs-inventory-review__Flow_4" sourceRef="needs-inventory-review__Activity_needs_inventory_review_reassign" targetRef="needs-inventory-review__Gateway_join_needs-inventory-review-1" />
+    <bpmn:sequenceFlow id="needs-inventory-review__Flow_5" sourceRef="needs-inventory-review__Activity_needs_inventory_review_1" targetRef="needs-inventory-review__Event_end" />
+    <bpmn:sequenceFlow id="needs-inventory-review__Flow_6" sourceRef="needs-inventory-review__Gateway_join_needs-inventory-review-1" targetRef="needs-inventory-review__Activity_needs_inventory_review_1" />
+  </bpmn:process>
+  <bpmn:collaboration id="needs-inventory-freeze__Collaboration_needs-inventory-freeze">
+    <bpmn:participant id="needs-inventory-freeze__Pool" name="Freeze inventory decision" processRef="Process_needs-inventory-freeze" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_needs-inventory-freeze" isExecutable="false">
+    <bpmn:documentation>Preserve the approved or reused inventory decision as the cycle's current base for subsequent plans and retain source need lineage.</bpmn:documentation>
+    <bpmn:laneSet id="needs-inventory-freeze__LaneSet">
+      <bpmn:lane id="needs-inventory-freeze__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>needs-inventory-freeze__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-freeze__Activity_needs_inventory_freeze_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>needs-inventory-freeze__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="needs-inventory-freeze__Event_start" name="Approved inventory">
+      <bpmn:documentation>Ready to freeze inventory decision: Approved inventory.</bpmn:documentation>
+      <bpmn:outgoing>needs-inventory-freeze__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="needs-inventory-freeze__Activity_needs_inventory_freeze_1" name="Freeze inventory decision">
+      <bpmn:documentation>Preserve the approved or reused inventory decision as the cycle's current base for subsequent plans and retain source need lineage.</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-freeze__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>needs-inventory-freeze__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="needs-inventory-freeze__Event_end" name="Frozen needs inventory">
+      <bpmn:documentation>Frozen needs inventory</bpmn:documentation>
+      <bpmn:incoming>needs-inventory-freeze__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="needs-inventory-freeze__Flow_1" sourceRef="needs-inventory-freeze__Event_start" targetRef="needs-inventory-freeze__Activity_needs_inventory_freeze_1" />
+    <bpmn:sequenceFlow id="needs-inventory-freeze__Flow_2" sourceRef="needs-inventory-freeze__Activity_needs_inventory_freeze_1" targetRef="needs-inventory-freeze__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_needs-inventory">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1920" height="1152" />
+        <dc:Bounds x="40" y="40" width="2760" height="880" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1890" height="288" />
+        <dc:Bounds x="70" y="40" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="328" width="1890" height="288" />
+        <dc:Bounds x="70" y="260" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="616" width="1890" height="288" />
+        <dc:Bounds x="70" y="480" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="904" width="1890" height="288" />
+        <dc:Bounds x="70" y="700" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="220" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="268" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="276" y="482" width="158" height="88" />
+        <dc:Bounds x="580" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
-        <dc:Bounds x="486" y="194" width="158" height="88" />
+        <dc:Bounds x="880" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_reuse_di" bpmnElement="Gateway_reuse">
-        <dc:Bounds x="750" y="789" width="50" height="50" />
+        <dc:Bounds x="1240" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="851" width="110" height="42" />
+          <dc:Bounds x="1102" y="508" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="906" y="1058" width="158" height="88" />
+        <dc:Bounds x="1420" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1170" y="1077" width="50" height="50" />
+        <dc:Bounds x="1780" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="1139" width="110" height="42" />
+          <dc:Bounds x="1725" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_freeze_di" bpmnElement="Gateway_join_freeze">
+        <dc:Bounds x="2020" y="560" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze" isExpanded="false">
-        <dc:Bounds x="1326" y="770" width="158" height="88" />
+        <dc:Bounds x="2200" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1597" y="796" width="36" height="36" />
+        <dc:Bounds x="2560" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="844" width="110" height="42" />
+          <dc:Bounds x="2505" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="238" />
-        <di:waypoint x="179" y="238" />
-        <di:waypoint x="179" y="80" />
-        <di:waypoint x="260" y="80" />
-        <di:waypoint x="260" y="526" />
-        <di:waypoint x="276" y="526" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="526" />
-        <di:waypoint x="450" y="526" />
-        <di:waypoint x="450" y="94" />
-        <di:waypoint x="470" y="94" />
-        <di:waypoint x="470" y="238" />
-        <di:waypoint x="486" y="238" />
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="840" y="140" />
+        <di:waypoint x="840" y="360" />
+        <di:waypoint x="880" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="238" />
-        <di:waypoint x="660" y="238" />
-        <di:waypoint x="660" y="108" />
-        <di:waypoint x="734" y="108" />
-        <di:waypoint x="734" y="814" />
-        <di:waypoint x="750" y="814" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1260" y="360" />
+        <di:waypoint x="1260" y="560" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="800" y="814" />
-        <di:waypoint x="816" y="814" />
-        <di:waypoint x="816" y="656" />
-        <di:waypoint x="1310" y="656" />
-        <di:waypoint x="1310" y="814" />
-        <di:waypoint x="1326" y="814" />
+        <di:waypoint x="1280" y="580" />
+        <di:waypoint x="2020" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1005" y="626" width="170" height="26" />
+          <dc:Bounds x="1607" y="526" width="86" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="800" y="814" />
-        <di:waypoint x="816" y="814" />
-        <di:waypoint x="816" y="692" />
-        <di:waypoint x="890" y="692" />
-        <di:waypoint x="890" y="1102" />
-        <di:waypoint x="906" y="1102" />
+        <di:waypoint x="1260" y="600" />
+        <di:waypoint x="1260" y="800" />
+        <di:waypoint x="1420" y="800" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="662" width="60" height="26" />
+          <dc:Bounds x="1210" y="741" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1064" y="1102" />
-        <di:waypoint x="1170" y="1102" />
+        <di:waypoint x="1580" y="800" />
+        <di:waypoint x="1780" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1220" y="1102" />
-        <di:waypoint x="1236" y="1102" />
-        <di:waypoint x="1236" y="368" />
-        <di:waypoint x="260" y="368" />
-        <di:waypoint x="260" y="526" />
-        <di:waypoint x="276" y="526" />
+        <di:waypoint x="1800" y="780" />
+        <di:waypoint x="1800" y="640" />
+        <di:waypoint x="420" y="640" />
+        <di:waypoint x="420" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="712" y="338" width="126" height="26" />
+          <dc:Bounds x="1076" y="599" width="68" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1220" y="1102" />
-        <di:waypoint x="1236" y="1102" />
-        <di:waypoint x="1236" y="728" />
-        <di:waypoint x="1310" y="728" />
-        <di:waypoint x="1310" y="814" />
-        <di:waypoint x="1326" y="814" />
+        <di:waypoint x="1814" y="794" />
+        <di:waypoint x="1840" y="794" />
+        <di:waypoint x="1840" y="620" />
+        <di:waypoint x="2040" y="620" />
+        <di:waypoint x="2040" y="600" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="698" width="60" height="26" />
+          <dc:Bounds x="1919.5" y="592" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1484" y="814" />
-        <di:waypoint x="1597" y="814" />
+        <di:waypoint x="2360" y="580" />
+        <di:waypoint x="2560" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="2060" y="580" />
+        <di:waypoint x="2200" y="580" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="needs-inventory-prepare__Diagram">
+    <bpmndi:BPMNPlane id="needs-inventory-prepare__Plane" bpmnElement="needs-inventory-prepare__Collaboration_needs-inventory-prepare">
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Pool_di" bpmnElement="needs-inventory-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1980" height="660" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Lane_0_di" bpmnElement="needs-inventory-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1950" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Lane_1_di" bpmnElement="needs-inventory-prepare__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1950" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Lane_2_di" bpmnElement="needs-inventory-prepare__Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="480" width="1950" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Event_start_di" bpmnElement="needs-inventory-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Event_daily_di" bpmnElement="needs-inventory-prepare__Event_daily">
+        <dc:Bounds x="160" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Activity_needs_inventory_prepare_open_di" bpmnElement="needs-inventory-prepare__Activity_needs_inventory_prepare_open">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1_di" bpmnElement="needs-inventory-prepare__Gateway_join_needs-inventory-prepare-1">
+        <dc:Bounds x="700" y="340" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Activity_needs_inventory_prepare_1_di" bpmnElement="needs-inventory-prepare__Activity_needs_inventory_prepare_1">
+        <dc:Bounds x="880" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Activity_needs_inventory_prepare_2_di" bpmnElement="needs-inventory-prepare__Activity_needs_inventory_prepare_2">
+        <dc:Bounds x="1180" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Gateway_triaged_di" bpmnElement="needs-inventory-prepare__Gateway_triaged">
+        <dc:Bounds x="1540" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1485" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts_di" bpmnElement="needs-inventory-prepare__Activity_needs_inventory_prepare_alerts">
+        <dc:Bounds x="340" y="540" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-prepare__Event_end_di" bpmnElement="needs-inventory-prepare__Event_end">
+        <dc:Bounds x="1780" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1725" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_1_di" bpmnElement="needs-inventory-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_2_di" bpmnElement="needs-inventory-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="720" y="140" />
+        <di:waypoint x="720" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_3_di" bpmnElement="needs-inventory-prepare__Flow_3">
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="340" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_4_di" bpmnElement="needs-inventory-prepare__Flow_4">
+        <di:waypoint x="500" y="580" />
+        <di:waypoint x="720" y="580" />
+        <di:waypoint x="720" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_5_di" bpmnElement="needs-inventory-prepare__Flow_5">
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1140" y="360" />
+        <di:waypoint x="1140" y="140" />
+        <di:waypoint x="1180" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_6_di" bpmnElement="needs-inventory-prepare__Flow_6">
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1540" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_7_di" bpmnElement="needs-inventory-prepare__Flow_7">
+        <di:waypoint x="1560" y="120" />
+        <di:waypoint x="1560" y="80" />
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="680" y="354" />
+        <di:waypoint x="706" y="354" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1095.5" y="52" width="49" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_8_di" bpmnElement="needs-inventory-prepare__Flow_8">
+        <di:waypoint x="1580" y="140" />
+        <di:waypoint x="1780" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1635" y="86" width="90" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-prepare__Flow_9_di" bpmnElement="needs-inventory-prepare__Flow_9">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="880" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="needs-inventory-submit__Diagram">
+    <bpmndi:BPMNPlane id="needs-inventory-submit__Plane" bpmnElement="needs-inventory-submit__Collaboration_needs-inventory-submit">
+      <bpmndi:BPMNShape id="needs-inventory-submit__Pool_di" bpmnElement="needs-inventory-submit__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-submit__Lane_0_di" bpmnElement="needs-inventory-submit__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-submit__Event_start_di" bpmnElement="needs-inventory-submit__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-submit__Activity_needs_inventory_submit_1_di" bpmnElement="needs-inventory-submit__Activity_needs_inventory_submit_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-submit__Activity_needs_inventory_submit_2_di" bpmnElement="needs-inventory-submit__Activity_needs_inventory_submit_2">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-submit__Event_end_di" bpmnElement="needs-inventory-submit__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="needs-inventory-submit__Flow_1_di" bpmnElement="needs-inventory-submit__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-submit__Flow_2_di" bpmnElement="needs-inventory-submit__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-submit__Flow_3_di" bpmnElement="needs-inventory-submit__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="needs-inventory-review__Diagram">
+    <bpmndi:BPMNPlane id="needs-inventory-review__Plane" bpmnElement="needs-inventory-review__Collaboration_needs-inventory-review">
+      <bpmndi:BPMNShape id="needs-inventory-review__Pool_di" bpmnElement="needs-inventory-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Lane_0_di" bpmnElement="needs-inventory-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Lane_1_di" bpmnElement="needs-inventory-review__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Event_start_di" bpmnElement="needs-inventory-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Gateway_replace_di" bpmnElement="needs-inventory-review__Gateway_replace">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Activity_needs_inventory_review_reassign_di" bpmnElement="needs-inventory-review__Activity_needs_inventory_review_reassign">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Gateway_join_needs-inventory-review-1_di" bpmnElement="needs-inventory-review__Gateway_join_needs-inventory-review-1">
+        <dc:Bounds x="940" y="340" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Activity_needs_inventory_review_1_di" bpmnElement="needs-inventory-review__Activity_needs_inventory_review_1">
+        <dc:Bounds x="1120" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-review__Event_end_di" bpmnElement="needs-inventory-review__Event_end">
+        <dc:Bounds x="1480" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="needs-inventory-review__Flow_1_di" bpmnElement="needs-inventory-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-review__Flow_2_di" bpmnElement="needs-inventory-review__Flow_2">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="320" />
+        <di:waypoint x="960" y="320" />
+        <di:waypoint x="960" y="340" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="670" y="292" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-review__Flow_3_di" bpmnElement="needs-inventory-review__Flow_3">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="490" y="112" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-review__Flow_4_di" bpmnElement="needs-inventory-review__Flow_4">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="920" y="140" />
+        <di:waypoint x="920" y="354" />
+        <di:waypoint x="946" y="354" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-review__Flow_5_di" bpmnElement="needs-inventory-review__Flow_5">
+        <di:waypoint x="1280" y="360" />
+        <di:waypoint x="1480" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-review__Flow_6_di" bpmnElement="needs-inventory-review__Flow_6">
+        <di:waypoint x="980" y="360" />
+        <di:waypoint x="1120" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="needs-inventory-freeze__Diagram">
+    <bpmndi:BPMNPlane id="needs-inventory-freeze__Plane" bpmnElement="needs-inventory-freeze__Collaboration_needs-inventory-freeze">
+      <bpmndi:BPMNShape id="needs-inventory-freeze__Pool_di" bpmnElement="needs-inventory-freeze__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-freeze__Lane_0_di" bpmnElement="needs-inventory-freeze__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-freeze__Event_start_di" bpmnElement="needs-inventory-freeze__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-freeze__Activity_needs_inventory_freeze_1_di" bpmnElement="needs-inventory-freeze__Activity_needs_inventory_freeze_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs-inventory-freeze__Event_end_di" bpmnElement="needs-inventory-freeze__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="needs-inventory-freeze__Flow_1_di" bpmnElement="needs-inventory-freeze__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-inventory-freeze__Flow_2_di" bpmnElement="needs-inventory-freeze__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,28 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-practices" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-practices" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_service-practices">
     <bpmn:participant id="Pool" name="Govern service practices and policies" processRef="Process_service-practices" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-practices" isExecutable="false">
     <bpmn:documentation>Maintain service practice definitions and approve the policies that govern repeatable operational work.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Worker">
-        <bpmn:flowNodeRef>Event_schedule_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_schedule</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_schedule_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Service manager">
+      <bpmn:lane id="Lane_0" name="Service manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_policy</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_operate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_operate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_obsolete</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Authorized approver">
+      <bpmn:lane id="Lane_1" name="Authorized approver">
         <bpmn:flowNodeRef>Activity_approve</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_revoke</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Worker">
+        <bpmn:flowNodeRef>Event_schedule_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_schedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_schedule_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Practice or policy needs definition">
@@ -45,10 +47,15 @@
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_operate" name="Apply governed practice" calledElement="Process_service-practices-operate">
-      <bpmn:documentation>Use the documented practice and current approved policies in service operation and change authorization.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_operate">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_operate" name="Apply governed practice" calledElement="Process_service-practices-operate">
+      <bpmn:documentation>Use the documented practice and current approved policies in service operation and change authorization.</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_review" name="Review practice or policy" calledElement="Process_service-practices-review">
@@ -56,14 +63,22 @@
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Practice or policy reviewed">
-      <bpmn:documentation>Practice or policy reviewed</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_end">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Practice or policy reviewed">
+      <bpmn:documentation>Practice or policy reviewed</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:startEvent id="Event_schedule_start" name="Maintenance due">
-      <bpmn:documentation>Maintenance due</bpmn:documentation>
+    <bpmn:startEvent id="Event_schedule_start" name="Daily maintenance">
+      <bpmn:documentation>Daily maintenance</bpmn:documentation>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_schedule_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_schedule" name="Schedule practice reviews" calledElement="Process_service-practices-schedule">
       <bpmn:documentation>Schedule review notifications for due service-management records and their responsible actors.</bpmn:documentation>
@@ -87,168 +102,538 @@
     </bpmn:callActivity>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_policy" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_approve" targetRef="Activity_operate" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_approve" targetRef="Gateway_join_operate" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_operate" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_policy" targetRef="Activity_approve" />
-    <bpmn:sequenceFlow id="Flow_6" name="Practice only" sourceRef="Gateway_policy" targetRef="Activity_operate" />
+    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_policy" targetRef="Activity_approve">
+      <bpmn:conditionExpression>Change policy? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" name="Practice only" sourceRef="Gateway_policy" targetRef="Gateway_join_operate">
+      <bpmn:conditionExpression>Change policy? — Practice only</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Event_schedule_start" targetRef="Activity_schedule" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_schedule" targetRef="Event_schedule_end" />
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_review" targetRef="Gateway_obsolete" />
-    <bpmn:sequenceFlow id="Flow_10" name="Obsolete policy" sourceRef="Gateway_obsolete" targetRef="Activity_revoke" />
-    <bpmn:sequenceFlow id="Flow_11" name="Practice or policy kept" sourceRef="Gateway_obsolete" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_revoke" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_10" name="Obsolete policy" sourceRef="Gateway_obsolete" targetRef="Activity_revoke">
+      <bpmn:conditionExpression>Revoke the policy? — Obsolete policy</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" name="Practice or policy kept" sourceRef="Gateway_obsolete" targetRef="Gateway_join_end">
+      <bpmn:conditionExpression>Revoke the policy? — Practice or policy kept</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_revoke" targetRef="Gateway_join_end" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Gateway_join_operate" targetRef="Activity_operate" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_join_end" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-practices-prepare__Collaboration_service-practices-prepare">
+    <bpmn:participant id="service-practices-prepare__Pool" name="Define practice or policy" processRef="Process_service-practices-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-practices-prepare" isExecutable="false">
+    <bpmn:documentation>Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).</bpmn:documentation>
+    <bpmn:laneSet id="service-practices-prepare__LaneSet">
+      <bpmn:lane id="service-practices-prepare__Lane_0" name="Service manager">
+        <bpmn:flowNodeRef>service-practices-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-prepare__Activity_service_practices_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-practices-prepare__Event_start" name="Operational scope and practice evidence">
+      <bpmn:documentation>Ready to define practice or policy: Operational scope and practice evidence.</bpmn:documentation>
+      <bpmn:outgoing>service-practices-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-practices-prepare__Activity_service_practices_prepare_1" name="Define practice or policy">
+      <bpmn:documentation>Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).</bpmn:documentation>
+      <bpmn:incoming>service-practices-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-practices-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-practices-prepare__Event_end" name="Practice or draft policy">
+      <bpmn:documentation>Practice or draft policy</bpmn:documentation>
+      <bpmn:incoming>service-practices-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-practices-prepare__Flow_1" sourceRef="service-practices-prepare__Event_start" targetRef="service-practices-prepare__Activity_service_practices_prepare_1" />
+    <bpmn:sequenceFlow id="service-practices-prepare__Flow_2" sourceRef="service-practices-prepare__Activity_service_practices_prepare_1" targetRef="service-practices-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-practices-approve__Collaboration_service-practices-approve">
+    <bpmn:participant id="service-practices-approve__Pool" name="Approve eligible record" processRef="Process_service-practices-approve" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-practices-approve" isExecutable="false">
+    <bpmn:documentation>A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.</bpmn:documentation>
+    <bpmn:laneSet id="service-practices-approve__LaneSet">
+      <bpmn:lane id="service-practices-approve__Lane_0" name="Authorized approver">
+        <bpmn:flowNodeRef>service-practices-approve__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-approve__Activity_service_practices_approve_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-approve__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-practices-approve__Event_start" name="Draft policy and independent authority">
+      <bpmn:documentation>Ready to approve eligible record: Draft policy and independent authority.</bpmn:documentation>
+      <bpmn:outgoing>service-practices-approve__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-practices-approve__Activity_service_practices_approve_1" name="Approve eligible record">
+      <bpmn:documentation>A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.</bpmn:documentation>
+      <bpmn:incoming>service-practices-approve__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-practices-approve__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-practices-approve__Event_end" name="Approved policy">
+      <bpmn:documentation>Approved policy</bpmn:documentation>
+      <bpmn:incoming>service-practices-approve__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-practices-approve__Flow_1" sourceRef="service-practices-approve__Event_start" targetRef="service-practices-approve__Activity_service_practices_approve_1" />
+    <bpmn:sequenceFlow id="service-practices-approve__Flow_2" sourceRef="service-practices-approve__Activity_service_practices_approve_1" targetRef="service-practices-approve__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-practices-operate__Collaboration_service-practices-operate">
+    <bpmn:participant id="service-practices-operate__Pool" name="Apply governed practice" processRef="Process_service-practices-operate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-practices-operate" isExecutable="false">
+    <bpmn:documentation>Use the documented practice and current approved policies in service operation and change authorization.</bpmn:documentation>
+    <bpmn:laneSet id="service-practices-operate__LaneSet">
+      <bpmn:lane id="service-practices-operate__Lane_0" name="Service manager">
+        <bpmn:flowNodeRef>service-practices-operate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-operate__Activity_service_practices_operate_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-operate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-practices-operate__Event_start" name="Current approved policy and operational context">
+      <bpmn:documentation>Ready to apply governed practice: Current approved policy and operational context.</bpmn:documentation>
+      <bpmn:outgoing>service-practices-operate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-practices-operate__Activity_service_practices_operate_1" name="Apply governed practice">
+      <bpmn:documentation>Use the documented practice and current approved policies in service operation and change authorization.</bpmn:documentation>
+      <bpmn:incoming>service-practices-operate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-practices-operate__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-practices-operate__Event_end" name="Governed operational decision">
+      <bpmn:documentation>Governed operational decision</bpmn:documentation>
+      <bpmn:incoming>service-practices-operate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-practices-operate__Flow_1" sourceRef="service-practices-operate__Event_start" targetRef="service-practices-operate__Activity_service_practices_operate_1" />
+    <bpmn:sequenceFlow id="service-practices-operate__Flow_2" sourceRef="service-practices-operate__Activity_service_practices_operate_1" targetRef="service-practices-operate__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-practices-review__Collaboration_service-practices-review">
+    <bpmn:participant id="service-practices-review__Pool" name="Review practice or policy" processRef="Process_service-practices-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-practices-review" isExecutable="false">
+    <bpmn:documentation>When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.</bpmn:documentation>
+    <bpmn:laneSet id="service-practices-review__LaneSet">
+      <bpmn:lane id="service-practices-review__Lane_0" name="Service manager">
+        <bpmn:flowNodeRef>service-practices-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-review__Activity_service_practices_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-practices-review__Event_start" name="Policy validity and effectiveness evidence">
+      <bpmn:documentation>Ready to review or revoke policy: Policy validity and effectiveness evidence.</bpmn:documentation>
+      <bpmn:outgoing>service-practices-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-practices-review__Activity_service_practices_review_1" name="Review practice or policy">
+      <bpmn:documentation>When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.</bpmn:documentation>
+      <bpmn:incoming>service-practices-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-practices-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-practices-review__Event_end" name="Reviewed practice or policy">
+      <bpmn:documentation>Reviewed practice or policy</bpmn:documentation>
+      <bpmn:incoming>service-practices-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-practices-review__Flow_1" sourceRef="service-practices-review__Event_start" targetRef="service-practices-review__Activity_service_practices_review_1" />
+    <bpmn:sequenceFlow id="service-practices-review__Flow_2" sourceRef="service-practices-review__Activity_service_practices_review_1" targetRef="service-practices-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-practices-schedule__Collaboration_service-practices-schedule">
+    <bpmn:participant id="service-practices-schedule__Pool" name="Schedule practice reviews" processRef="Process_service-practices-schedule" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-practices-schedule" isExecutable="false">
+    <bpmn:documentation>Schedule review notifications for due service-management records and their responsible actors.</bpmn:documentation>
+    <bpmn:laneSet id="service-practices-schedule__LaneSet">
+      <bpmn:lane id="service-practices-schedule__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>service-practices-schedule__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-schedule__Activity_service_practices_schedule_schedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-schedule__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-practices-schedule__Event_start" name="Due service records">
+      <bpmn:documentation>Due service records</bpmn:documentation>
+      <bpmn:outgoing>service-practices-schedule__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="service-practices-schedule__Activity_service_practices_schedule_schedule" name="Issue service review responsibilities">
+      <bpmn:documentation>Schedule review notifications for due service-management records and their responsible actors.</bpmn:documentation>
+      <bpmn:incoming>service-practices-schedule__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-practices-schedule__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="service-practices-schedule__Event_end" name="Review notifications">
+      <bpmn:documentation>Review notifications</bpmn:documentation>
+      <bpmn:incoming>service-practices-schedule__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-practices-schedule__Flow_1" sourceRef="service-practices-schedule__Event_start" targetRef="service-practices-schedule__Activity_service_practices_schedule_schedule" />
+    <bpmn:sequenceFlow id="service-practices-schedule__Flow_2" sourceRef="service-practices-schedule__Activity_service_practices_schedule_schedule" targetRef="service-practices-schedule__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-practices-revoke__Collaboration_service-practices-revoke">
+    <bpmn:participant id="service-practices-revoke__Pool" name="Revoke obsolete policy" processRef="Process_service-practices-revoke" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-practices-revoke" isExecutable="false">
+    <bpmn:documentation>A holder of change review approval authority revokes the approved policy with a reason. Standard changes can no longer be authorized by it, and changes it authorized lose their authorization.</bpmn:documentation>
+    <bpmn:laneSet id="service-practices-revoke__LaneSet">
+      <bpmn:lane id="service-practices-revoke__Lane_0" name="Authorized approver">
+        <bpmn:flowNodeRef>service-practices-revoke__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-revoke__Activity_service_practices_revoke_revoke</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-practices-revoke__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-practices-revoke__Event_start" name="Approved policy and revocation reason">
+      <bpmn:documentation>Approved change policy is obsolete.</bpmn:documentation>
+      <bpmn:outgoing>service-practices-revoke__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-practices-revoke__Activity_service_practices_revoke_revoke" name="Revoke obsolete policy">
+      <bpmn:documentation>A holder of change review approval authority revokes the approved policy with a reason. Standard changes can no longer be authorized by it, and changes it authorized lose their authorization.</bpmn:documentation>
+      <bpmn:incoming>service-practices-revoke__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-practices-revoke__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-practices-revoke__Event_end" name="Revoked policy">
+      <bpmn:documentation>Revoked policy</bpmn:documentation>
+      <bpmn:incoming>service-practices-revoke__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-practices-revoke__Flow_1" sourceRef="service-practices-revoke__Event_start" targetRef="service-practices-revoke__Activity_service_practices_revoke_revoke" />
+    <bpmn:sequenceFlow id="service-practices-revoke__Flow_2" sourceRef="service-practices-revoke__Activity_service_practices_revoke_revoke" targetRef="service-practices-revoke__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_service-practices">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2760" height="1056" />
+        <dc:Bounds x="40" y="40" width="3060" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2730" height="352" />
+        <dc:Bounds x="70" y="40" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="392" width="2730" height="352" />
+        <dc:Bounds x="70" y="260" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="744" width="2730" height="352" />
+        <dc:Bounds x="70" y="480" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="757" y="636" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="684" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="906" y="610" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_policy_di" bpmnElement="Gateway_policy">
-        <dc:Bounds x="1170" y="629" width="50" height="50" />
+        <dc:Bounds x="700" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="691" width="110" height="42" />
+          <dc:Bounds x="562" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_approve_di" bpmnElement="Activity_approve" isExpanded="false">
-        <dc:Bounds x="1326" y="962" width="158" height="88" />
+        <dc:Bounds x="880" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_operate_di" bpmnElement="Gateway_join_operate">
+        <dc:Bounds x="1240" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_operate_di" bpmnElement="Activity_operate" isExpanded="false">
-        <dc:Bounds x="1536" y="610" width="158" height="88" />
+        <dc:Bounds x="1420" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1746" y="610" width="158" height="88" />
+        <dc:Bounds x="1720" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_end_di" bpmnElement="Gateway_join_end">
+        <dc:Bounds x="2620" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2437" y="636" width="36" height="36" />
+        <dc:Bounds x="2860" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="684" width="110" height="42" />
+          <dc:Bounds x="2805" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_schedule_start_di" bpmnElement="Event_schedule_start">
-        <dc:Bounds x="127" y="284" width="36" height="36" />
+        <dc:Bounds x="160" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="332" width="110" height="42" />
+          <dc:Bounds x="105" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_schedule_di" bpmnElement="Activity_schedule" isExpanded="false">
-        <dc:Bounds x="276" y="258" width="158" height="88" />
+        <dc:Bounds x="340" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_schedule_end_di" bpmnElement="Event_schedule_end">
-        <dc:Bounds x="547" y="284" width="36" height="36" />
+        <dc:Bounds x="700" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="332" width="110" height="42" />
+          <dc:Bounds x="645" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_obsolete_di" bpmnElement="Gateway_obsolete">
-        <dc:Bounds x="2010" y="629" width="50" height="50" />
+        <dc:Bounds x="2080" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="691" width="110" height="42" />
+          <dc:Bounds x="1942" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_revoke_di" bpmnElement="Activity_revoke" isExpanded="false">
-        <dc:Bounds x="2166" y="962" width="158" height="88" />
+        <dc:Bounds x="2260" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="793" y="654" />
-        <di:waypoint x="906" y="654" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1064" y="654" />
-        <di:waypoint x="1170" y="654" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1484" y="1006" />
-        <di:waypoint x="1500" y="1006" />
-        <di:waypoint x="1500" y="432" />
-        <di:waypoint x="1520" y="432" />
-        <di:waypoint x="1520" y="654" />
-        <di:waypoint x="1536" y="654" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1260" y="360" />
+        <di:waypoint x="1260" y="160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1694" y="654" />
-        <di:waypoint x="1746" y="654" />
+        <di:waypoint x="1580" y="140" />
+        <di:waypoint x="1720" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1220" y="654" />
-        <di:waypoint x="1236" y="654" />
-        <di:waypoint x="1236" y="446" />
-        <di:waypoint x="1310" y="446" />
-        <di:waypoint x="1310" y="1006" />
-        <di:waypoint x="1326" y="1006" />
+        <di:waypoint x="720" y="160" />
+        <di:waypoint x="720" y="360" />
+        <di:waypoint x="880" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="416" width="60" height="26" />
+          <dc:Bounds x="670" y="201" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1220" y="654" />
-        <di:waypoint x="1236" y="654" />
-        <di:waypoint x="1236" y="482" />
-        <di:waypoint x="1520" y="482" />
-        <di:waypoint x="1520" y="654" />
-        <di:waypoint x="1536" y="654" />
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="1240" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1359.5" y="452" width="91" height="26" />
+          <dc:Bounds x="949.5" y="112" width="81" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="163" y="302" />
-        <di:waypoint x="276" y="302" />
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="340" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="434" y="302" />
-        <di:waypoint x="547" y="302" />
+        <di:waypoint x="500" y="580" />
+        <di:waypoint x="700" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1904" y="654" />
-        <di:waypoint x="2010" y="654" />
+        <di:waypoint x="1880" y="140" />
+        <di:waypoint x="2080" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2060" y="654" />
-        <di:waypoint x="2076" y="654" />
-        <di:waypoint x="2076" y="518" />
-        <di:waypoint x="2150" y="518" />
-        <di:waypoint x="2150" y="1006" />
-        <di:waypoint x="2166" y="1006" />
+        <di:waypoint x="2100" y="160" />
+        <di:waypoint x="2100" y="360" />
+        <di:waypoint x="2260" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2087.5" y="488" width="105" height="26" />
+          <dc:Bounds x="2009" y="201" width="81" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="2060" y="654" />
-        <di:waypoint x="2076" y="654" />
-        <di:waypoint x="2076" y="554" />
-        <di:waypoint x="2421" y="554" />
-        <di:waypoint x="2421" y="654" />
-        <di:waypoint x="2437" y="654" />
+        <di:waypoint x="2120" y="140" />
+        <di:waypoint x="2620" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2164.5" y="524" width="161" height="26" />
+          <dc:Bounds x="2326" y="99" width="88" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="2324" y="1006" />
-        <di:waypoint x="2340" y="1006" />
-        <di:waypoint x="2340" y="590" />
-        <di:waypoint x="2421" y="590" />
-        <di:waypoint x="2421" y="654" />
-        <di:waypoint x="2437" y="654" />
+        <di:waypoint x="2420" y="360" />
+        <di:waypoint x="2640" y="360" />
+        <di:waypoint x="2640" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1420" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="2660" y="140" />
+        <di:waypoint x="2860" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-practices-prepare__Diagram">
+    <bpmndi:BPMNPlane id="service-practices-prepare__Plane" bpmnElement="service-practices-prepare__Collaboration_service-practices-prepare">
+      <bpmndi:BPMNShape id="service-practices-prepare__Pool_di" bpmnElement="service-practices-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-prepare__Lane_0_di" bpmnElement="service-practices-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-prepare__Event_start_di" bpmnElement="service-practices-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-prepare__Activity_service_practices_prepare_1_di" bpmnElement="service-practices-prepare__Activity_service_practices_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-prepare__Event_end_di" bpmnElement="service-practices-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-practices-prepare__Flow_1_di" bpmnElement="service-practices-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-practices-prepare__Flow_2_di" bpmnElement="service-practices-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-practices-approve__Diagram">
+    <bpmndi:BPMNPlane id="service-practices-approve__Plane" bpmnElement="service-practices-approve__Collaboration_service-practices-approve">
+      <bpmndi:BPMNShape id="service-practices-approve__Pool_di" bpmnElement="service-practices-approve__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-approve__Lane_0_di" bpmnElement="service-practices-approve__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-approve__Event_start_di" bpmnElement="service-practices-approve__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-approve__Activity_service_practices_approve_1_di" bpmnElement="service-practices-approve__Activity_service_practices_approve_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-approve__Event_end_di" bpmnElement="service-practices-approve__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-practices-approve__Flow_1_di" bpmnElement="service-practices-approve__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-practices-approve__Flow_2_di" bpmnElement="service-practices-approve__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-practices-operate__Diagram">
+    <bpmndi:BPMNPlane id="service-practices-operate__Plane" bpmnElement="service-practices-operate__Collaboration_service-practices-operate">
+      <bpmndi:BPMNShape id="service-practices-operate__Pool_di" bpmnElement="service-practices-operate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-operate__Lane_0_di" bpmnElement="service-practices-operate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-operate__Event_start_di" bpmnElement="service-practices-operate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-operate__Activity_service_practices_operate_1_di" bpmnElement="service-practices-operate__Activity_service_practices_operate_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-operate__Event_end_di" bpmnElement="service-practices-operate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-practices-operate__Flow_1_di" bpmnElement="service-practices-operate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-practices-operate__Flow_2_di" bpmnElement="service-practices-operate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-practices-review__Diagram">
+    <bpmndi:BPMNPlane id="service-practices-review__Plane" bpmnElement="service-practices-review__Collaboration_service-practices-review">
+      <bpmndi:BPMNShape id="service-practices-review__Pool_di" bpmnElement="service-practices-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-review__Lane_0_di" bpmnElement="service-practices-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-review__Event_start_di" bpmnElement="service-practices-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-review__Activity_service_practices_review_1_di" bpmnElement="service-practices-review__Activity_service_practices_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-review__Event_end_di" bpmnElement="service-practices-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-practices-review__Flow_1_di" bpmnElement="service-practices-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-practices-review__Flow_2_di" bpmnElement="service-practices-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-practices-schedule__Diagram">
+    <bpmndi:BPMNPlane id="service-practices-schedule__Plane" bpmnElement="service-practices-schedule__Collaboration_service-practices-schedule">
+      <bpmndi:BPMNShape id="service-practices-schedule__Pool_di" bpmnElement="service-practices-schedule__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-schedule__Lane_0_di" bpmnElement="service-practices-schedule__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-schedule__Event_start_di" bpmnElement="service-practices-schedule__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-schedule__Activity_service_practices_schedule_schedule_di" bpmnElement="service-practices-schedule__Activity_service_practices_schedule_schedule">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-schedule__Event_end_di" bpmnElement="service-practices-schedule__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-practices-schedule__Flow_1_di" bpmnElement="service-practices-schedule__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-practices-schedule__Flow_2_di" bpmnElement="service-practices-schedule__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-practices-revoke__Diagram">
+    <bpmndi:BPMNPlane id="service-practices-revoke__Plane" bpmnElement="service-practices-revoke__Collaboration_service-practices-revoke">
+      <bpmndi:BPMNShape id="service-practices-revoke__Pool_di" bpmnElement="service-practices-revoke__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-revoke__Lane_0_di" bpmnElement="service-practices-revoke__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-revoke__Event_start_di" bpmnElement="service-practices-revoke__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-revoke__Activity_service_practices_revoke_revoke_di" bpmnElement="service-practices-revoke__Activity_service_practices_revoke_revoke">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-practices-revoke__Event_end_di" bpmnElement="service-practices-revoke__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-practices-revoke__Flow_1_di" bpmnElement="service-practices-revoke__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-practices-revoke__Flow_2_di" bpmnElement="service-practices-revoke__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

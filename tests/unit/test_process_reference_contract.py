@@ -37,6 +37,25 @@ def reachable(seeds, edges):
         seen = expanded
 
 
+def past_merges(flows, target):
+    """Follow a flow through pure XOR merges, which join paths and never decide."""
+    while True:
+        merge = [f["target"] for f in flows if f["source"] == target and target.startswith("join_")]
+        if len(merge) != 1:
+            return target
+        target = merge[0]
+
+
+def rendered_past_merges(process, target):
+    """The same for a rendered process: an exclusive gateway with one outgoing flow only merges."""
+    while process.find(f"b:exclusiveGateway[@id='{target}']", NS) is not None:
+        outgoing = [f for f in process.findall("b:sequenceFlow", NS) if f.get("sourceRef") == target]
+        if len(outgoing) != 1:
+            return target
+        target = outgoing[0].get("targetRef")
+    return target
+
+
 def graph_of(key):
     """Resolve canonical task content like resolveCatalogGraph in process-diagram-builder.js."""
     entry = reference.get(key)
@@ -102,9 +121,18 @@ def test_diagram_and_classification_match_catalog(entry):
             assert reference.get(target)["level"] == "ACTIVITY"
             assert rendered.get("calledElement") == f"Process_{target}"
             assert reference.diagram(target)
-        if node["type"] == "exclusiveGateway":
-            labels = [f["label"] for f in flows if f["source"] == node["id"]]
-            assert len(labels) >= 2 and all(labels) and len(set(labels)) == len(labels)
+        labels = [f["label"] for f in flows if f["source"] == node["id"]]
+        entering = sum(f["target"] == node["id"] for f in flows)
+        if node["type"] == "exclusiveGateway" and len(labels) > 1:
+            assert all(labels) and len(set(labels)) == len(labels) and entering == 1
+        elif node["type"].endswith("Gateway") and node["type"] != "eventBasedGateway":
+            # A merge joins exclusive paths explicitly: unnamed, at least two entries, one unlabelled exit.
+            assert node["name"] == "" and entering > 1 and labels == [""], node["id"]
+        else:
+            assert entering <= 1, f"{node['id']} merges {entering} flows without a gateway"
+    assert (
+        sum(n["type"] == "startEvent" and not n.get("timer") and not n.get("event_kind") for n in nodes) <= 1
+    )
     actual = Counter(
         (f.get("sourceRef"), f.get("targetRef"), f.get("name", ""))
         for f in process.findall("b:sequenceFlow", NS)
@@ -145,7 +173,7 @@ def test_independent_business_and_registry_coverage():
     from work.flow_types import flow_types
 
     assert reference.catalog()["schema_version"] == 2
-    assert reference.catalog()["version"] == "2.2.0"
+    assert reference.catalog()["version"] == "2.3.0"
     assert {r["workflow"] for r in INVENTORY["business_operations"]} == {p["key"] for p in PROCESSES}
     for operation in INVENTORY["business_operations"]:
         task = reference.get(operation["task"])
@@ -224,7 +252,10 @@ def test_separate_actors_and_semantic_operations():
         "Authorized decision recorder",
         "Authorized approver",
     }
-    assert any(f["label"] == "Returned" and f["target"] == "derive" for f in route["flows"])
+    assert any(
+        f["label"] == "Returned" and past_merges(route["flows"], f["target"]) == "derive"
+        for f in route["flows"]
+    )
     assert task("routine-lifecycle-generate-generate")["task_type"] == "automated"
     assert "without backfilling" in task("routine-lifecycle-resume-resume")["instructions"]
     assert "versioned" in task("routine-lifecycle-generate-generate")["inputs"]
@@ -258,7 +289,7 @@ def test_paused_routine_resumes_or_closes_exclusively():
     decision = process.find(f"b:exclusiveGateway[@id='{outgoing[0].get('targetRef')}']", NS)
     assert decision is not None
     assert {
-        (flow.get("targetRef"), flow.get("name"))
+        (rendered_past_merges(process, flow.get("targetRef")), flow.get("name"))
         for flow in flows
         if flow.get("sourceRef") == decision.get("id")
     } == {("Activity_resume", "Resume"), ("Activity_close", "Close while paused")}
@@ -292,13 +323,34 @@ def test_diagram_labels_do_not_cover_flow_nodes(entry):
         xx, yy, ww, hh = b
         return x < xx + ww and x + w > xx and y < yy + hh and y + h > yy
 
-    nodes = [
-        box(shape.find(bounds_tag))
-        for shape in root.iter(di + "BPMNShape")
-        if not shape.get("bpmnElement").startswith(("Lane_", "Pool"))
-    ]
-    for label in root.iter(di + "BPMNLabel"):
-        assert not any(overlaps(box(label.find(bounds_tag)), node) for node in nodes)
+    by_id = {element.get("id"): element for element in root.iter() if element.get("id")}
+    for plane in root.iter(di + "BPMNPlane"):
+        # A self-contained export has several diagrams, each with its own coordinate space.
+        nodes = [
+            box(shape.find(bounds_tag))
+            for shape in plane.findall(di + "BPMNShape")
+            if by_id[shape.get("bpmnElement")].tag.rsplit("}", 1)[-1] not in {"lane", "participant"}
+        ]
+        for label in plane.iter(di + "BPMNLabel"):
+            assert not any(overlaps(box(label.find(bounds_tag)), node) for node in nodes)
+            x, y, w, h = box(label.find(bounds_tag))
+            for edge in plane.findall(di + "BPMNEdge"):
+                points = [
+                    (float(point.get("x")), float(point.get("y")))
+                    for point in edge.findall("{http://www.omg.org/spec/DD/20100524/DI}waypoint")
+                ]
+                for (ax, ay), (bx, by) in zip(points, points[1:], strict=False):
+                    if abs(ay - by) < 0.01:
+                        crosses = y + 1 < ay < y + h - 1 and min(max(ax, bx), x + w - 1) > max(
+                            min(ax, bx), x + 1
+                        )
+                    elif abs(ax - bx) < 0.01:
+                        crosses = x + 1 < ax < x + w - 1 and min(max(ay, by), y + h - 1) > max(
+                            min(ay, by), y + 1
+                        )
+                    else:
+                        crosses = False
+                    assert not crosses, "A sequence flow must not run through a label."
     edge_points = {
         edge.get("bpmnElement"): [
             (float(point.get("x")), float(point.get("y")))
@@ -312,3 +364,95 @@ def test_diagram_labels_do_not_cover_flow_nodes(entry):
         incoming = {edge_points[flow.text][-1] for flow in task.findall("b:incoming", NS)}
         outgoing = {edge_points[flow.text][0] for flow in task.findall("b:outgoing", NS)}
         assert incoming.isdisjoint(outgoing), "Task input/output arrows must not obscure one another."
+
+
+@pytest.mark.parametrize("entry", DRAWINGS, ids=lambda entry: entry["key"])
+def test_bpmn_documentary_conditions_timers_and_self_contained_calls(entry):
+    graph = graph_of(entry["key"])
+    root = ET.fromstring(reference.diagram(entry["key"]))
+    by_id = {element.get("id"): element for element in root.iter() if element.get("id")}
+    assert len(by_id) == sum(bool(element.get("id")) for element in root.iter())
+    process = root.find("b:process", NS)
+    for node in graph["nodes"]:
+        rendered = by_id[element_id(node)]
+        if timer := node.get("timer"):
+            definition = rendered.find("b:timerEventDefinition", NS)
+            assert definition is not None
+            assert {child.tag.rsplit("}", 1)[-1]: child.text for child in definition} == timer
+        if node.get("event_kind") == "message":
+            assert rendered.find("b:messageEventDefinition", NS) is not None
+        if node.get("event_kind") == "conditional":
+            assert rendered.find("b:conditionalEventDefinition/b:condition", NS).text == node["name"]
+    flows = process.findall("b:sequenceFlow", NS)
+    for flow in flows:
+        source = by_id[flow.get("sourceRef")]
+        condition = flow.find("b:conditionExpression", NS)
+        diverging = sum(other.get("sourceRef") == flow.get("sourceRef") for other in flows) > 1
+        if source.tag.endswith(("exclusiveGateway", "inclusiveGateway")) and diverging:
+            assert condition is not None and condition.text.strip()
+        elif source.tag.endswith(("exclusiveGateway", "inclusiveGateway")):
+            assert condition is None
+        elif source.tag.endswith("eventBasedGateway"):
+            assert condition is None
+            assert by_id[flow.get("targetRef")].tag.endswith("intermediateCatchEvent")
+    assert not root.findall("b:import", NS)
+    for call in root.iter(f"{{{NS['b']}}}callActivity"):
+        target = by_id[call.get("calledElement")]
+        assert target.tag == f"{{{NS['b']}}}process"
+        assert target.find("b:startEvent", NS) is not None
+        assert target.find("b:endEvent", NS) is not None
+
+
+def test_callback_waits_for_executor_or_its_configured_deadline():
+    root = ET.fromstring(reference.diagram("release-delivery-activate"))
+    process = root.find("b:process", NS)
+    wait = process.find("b:eventBasedGateway[@id='Gateway_wait_result']", NS)
+    assert wait is not None
+    targets = {
+        flow.get("targetRef")
+        for flow in process.findall("b:sequenceFlow", NS)
+        if flow.get("sourceRef") == wait.get("id")
+    }
+    assert targets == {"Event_callback", "Event_deadline"}
+    timer = process.find("b:intermediateCatchEvent[@id='Event_deadline']/b:timerEventDefinition", NS)
+    assert timer.find("b:timeDate", NS).text == "$operation/deadline"
+
+
+def test_routine_waits_for_the_next_eligible_local_date_before_generating():
+    process = ET.fromstring(reference.diagram("routine-lifecycle")).find("b:process", NS)
+    wait = process.find("b:intermediateCatchEvent[@id='Event_due']", NS)
+    assert wait.find("b:timerEventDefinition/b:timeDate", NS).text == "$routine/nextEligibleDate"
+    assert {
+        flow.get("sourceRef")
+        for flow in process.findall("b:sequenceFlow", NS)
+        if flow.get("targetRef") == "Activity_generate"
+    } == {"Event_due"}
+
+
+def test_disposition_results_keep_without_an_action_and_replan_with_a_baseline():
+    process = ET.fromstring(reference.diagram("finding-dispositions-apply")).find("b:process", NS)
+    flows = process.findall("b:sequenceFlow", NS)
+    assert {
+        flow.get("name"): flow.get("targetRef")
+        for flow in flows
+        if flow.get("sourceRef") == "Gateway_outcome"
+    } == {"CORRECT": "Event_end_correct", "REPLAN": "Event_end_replan", "KEEP": "Event_end_keep"}
+    assert (
+        process.find("b:endEvent[@id='Event_end_keep']", NS).get("name") == "Control retained with rationale"
+    )
+
+
+def test_unfinished_occurrences_do_not_block_recurring_emission():
+    process = ET.fromstring(reference.diagram("routine-lifecycle")).find("b:process", NS)
+    flows = process.findall("b:sequenceFlow", NS)
+    assert {f.get("sourceRef") for f in flows if f.get("targetRef") == "Activity_execute"} == {
+        "Event_occurrence_start"
+    }
+    assert {
+        rendered_past_merges(process, f.get("targetRef"))
+        for f in flows
+        if f.get("sourceRef") == "Activity_generate"
+    } == {"Gateway_operation"}
+    assert {f.get("targetRef") for f in flows if f.get("sourceRef") == "Activity_execute"} == {
+        "Event_occurrence_end"
+    }

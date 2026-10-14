@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_process-improvement" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_process-improvement" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_process-improvement">
     <bpmn:participant id="Pool" name="Analyze, redesign and improve processes" processRef="Process_process-improvement" />
   </bpmn:collaboration>
@@ -9,15 +9,20 @@
       <bpmn:lane id="Lane_0" name="Authorized process analyst">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_hasbaseline</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_analyze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_analyze</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_design</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_design</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_hold_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_hold</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_defer</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_deferred</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_resume</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_resumed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_cancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_cancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_cancelled</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -48,10 +53,15 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_analyze" name="Analyze current process" calledElement="Process_process-improvement-analyze">
-      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_analyze">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_29</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_analyze" name="Analyze current process" calledElement="Process_process-improvement-analyze">
+      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.</bpmn:documentation>
+      <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_baseline" name="Review AS IS baseline" calledElement="Process_process-improvement-baseline">
@@ -65,12 +75,17 @@
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_design" name="Design TO BE and delivery scope" calledElement="Process_process-improvement-design">
-      <bpmn:documentation>Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_design">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_30</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_design" name="Design TO BE and delivery scope" calledElement="Process_process-improvement-design">
+      <bpmn:documentation>Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here.</bpmn:documentation>
+      <bpmn:incoming>Flow_30</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_approve" name="Review TO BE and scope" calledElement="Process_process-improvement-approve">
@@ -112,20 +127,31 @@
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
       <bpmn:outgoing>Flow_19</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_follow" name="Start linked follow-up" calledElement="Process_process-improvement-follow">
-      <bpmn:documentation>Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_follow">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_15</bpmn:incoming>
       <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_follow" name="Start linked follow-up" calledElement="Process_process-improvement-follow">
+      <bpmn:documentation>Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle.</bpmn:documentation>
+      <bpmn:incoming>Flow_31</bpmn:incoming>
       <bpmn:outgoing>Flow_20</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Reviewed improvement outcome">
       <bpmn:documentation>Reviewed improvement outcome</bpmn:documentation>
       <bpmn:incoming>Flow_18</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_end_follow" name="Follow-up linked">
+      <bpmn:documentation>Follow-up linked</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:startEvent id="Event_hold_start" name="Open cycle must stop">
-      <bpmn:documentation>Open cycle must stop</bpmn:documentation>
+    <bpmn:startEvent id="Event_hold_start" name="Command for an existing cycle">
+      <bpmn:documentation>Command for an existing cycle</bpmn:documentation>
       <bpmn:outgoing>Flow_21</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_hold_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Command for an existing cycle</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:exclusiveGateway id="Gateway_hold" name="Defer or cancel?">
       <bpmn:documentation>Defer or cancel?</bpmn:documentation>
@@ -149,14 +175,19 @@
       <bpmn:incoming>Flow_25</bpmn:incoming>
       <bpmn:outgoing>Flow_27</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_resumed" name="Cycle resumed at its saved stage">
-      <bpmn:documentation>Cycle resumed at its saved stage</bpmn:documentation>
+    <bpmn:endEvent id="Event_resumed" name="Saved stage restored; command complete">
+      <bpmn:documentation>Saved stage restored; command complete</bpmn:documentation>
       <bpmn:incoming>Flow_27</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:callActivity id="Activity_cancel" name="Cancel improvement cycle" calledElement="Process_process-improvement-cancel">
-      <bpmn:documentation>Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_cancel">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:incoming>Flow_26</bpmn:incoming>
+      <bpmn:outgoing>Flow_32</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_cancel" name="Cancel improvement cycle" calledElement="Process_process-improvement-cancel">
+      <bpmn:documentation>Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically.</bpmn:documentation>
+      <bpmn:incoming>Flow_32</bpmn:incoming>
       <bpmn:outgoing>Flow_28</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_cancelled" name="Cycle cancelled">
@@ -164,383 +195,1175 @@
       <bpmn:incoming>Flow_28</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_hasbaseline" />
-    <bpmn:sequenceFlow id="Flow_2" name="Yes" sourceRef="Gateway_hasbaseline" targetRef="Activity_design" />
-    <bpmn:sequenceFlow id="Flow_3" name="No" sourceRef="Gateway_hasbaseline" targetRef="Activity_analyze" />
+    <bpmn:sequenceFlow id="Flow_2" name="Yes" sourceRef="Gateway_hasbaseline" targetRef="Gateway_join_design">
+      <bpmn:conditionExpression>Operational baseline exists? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_3" name="No" sourceRef="Gateway_hasbaseline" targetRef="Gateway_join_analyze">
+      <bpmn:conditionExpression>Operational baseline exists? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_analyze" targetRef="Activity_baseline" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_baseline" targetRef="Gateway_baseline_decision" />
-    <bpmn:sequenceFlow id="Flow_6" name="Return" sourceRef="Gateway_baseline_decision" targetRef="Activity_analyze" />
-    <bpmn:sequenceFlow id="Flow_7" name="Approve" sourceRef="Gateway_baseline_decision" targetRef="Activity_design" />
+    <bpmn:sequenceFlow id="Flow_6" name="Return" sourceRef="Gateway_baseline_decision" targetRef="Gateway_join_analyze">
+      <bpmn:conditionExpression>AS IS approved? — Return</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" name="Approve" sourceRef="Gateway_baseline_decision" targetRef="Gateway_join_design">
+      <bpmn:conditionExpression>AS IS approved? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_design" targetRef="Activity_approve" />
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_approve" targetRef="Gateway_design_decision" />
-    <bpmn:sequenceFlow id="Flow_10" name="Return" sourceRef="Gateway_design_decision" targetRef="Activity_design" />
-    <bpmn:sequenceFlow id="Flow_11" name="Approve" sourceRef="Gateway_design_decision" targetRef="Activity_implement" />
+    <bpmn:sequenceFlow id="Flow_10" name="Return" sourceRef="Gateway_design_decision" targetRef="Gateway_join_design">
+      <bpmn:conditionExpression>TO BE approved? — Return</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" name="Approve" sourceRef="Gateway_design_decision" targetRef="Activity_implement">
+      <bpmn:conditionExpression>TO BE approved? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_implement" targetRef="Gateway_implemented" />
-    <bpmn:sequenceFlow id="Flow_13" name="Ready to adopt" sourceRef="Gateway_implemented" targetRef="Activity_adopt" />
-    <bpmn:sequenceFlow id="Flow_14" name="Return to design" sourceRef="Gateway_implemented" targetRef="Activity_design" />
-    <bpmn:sequenceFlow id="Flow_15" name="Baseline changed" sourceRef="Gateway_implemented" targetRef="Activity_follow" />
+    <bpmn:sequenceFlow id="Flow_13" name="Ready to adopt" sourceRef="Gateway_implemented" targetRef="Activity_adopt">
+      <bpmn:conditionExpression>Implementation outcome? — Ready to adopt</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_14" name="Return to design" sourceRef="Gateway_implemented" targetRef="Gateway_join_design">
+      <bpmn:conditionExpression>Implementation outcome? — Return to design</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_15" name="Baseline changed" sourceRef="Gateway_implemented" targetRef="Gateway_join_follow">
+      <bpmn:conditionExpression>Implementation outcome? — Baseline changed</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_16" sourceRef="Activity_adopt" targetRef="Activity_measure" />
     <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_measure" targetRef="Gateway_followup" />
-    <bpmn:sequenceFlow id="Flow_18" name="Reviewed" sourceRef="Gateway_followup" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_19" name="Yes" sourceRef="Gateway_followup" targetRef="Activity_follow" />
-    <bpmn:sequenceFlow id="Flow_20" name="Follow-up linked" sourceRef="Activity_follow" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_18" name="Reviewed" sourceRef="Gateway_followup" targetRef="Event_end">
+      <bpmn:conditionExpression>Further improvement needed? — Reviewed</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_19" name="Yes" sourceRef="Gateway_followup" targetRef="Gateway_join_follow">
+      <bpmn:conditionExpression>Further improvement needed? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Activity_follow" targetRef="Event_end_follow" />
     <bpmn:sequenceFlow id="Flow_21" sourceRef="Event_hold_start" targetRef="Gateway_hold" />
-    <bpmn:sequenceFlow id="Flow_22" name="Defer" sourceRef="Gateway_hold" targetRef="Activity_defer" />
-    <bpmn:sequenceFlow id="Flow_23" name="Cancel" sourceRef="Gateway_hold" targetRef="Activity_cancel" />
+    <bpmn:sequenceFlow id="Flow_22" name="Defer" sourceRef="Gateway_hold" targetRef="Activity_defer">
+      <bpmn:conditionExpression>Defer or cancel? — Defer</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_23" name="Cancel" sourceRef="Gateway_hold" targetRef="Gateway_join_cancel">
+      <bpmn:conditionExpression>Defer or cancel? — Cancel</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_24" sourceRef="Activity_defer" targetRef="Gateway_deferred" />
-    <bpmn:sequenceFlow id="Flow_25" name="Resume" sourceRef="Gateway_deferred" targetRef="Activity_resume" />
-    <bpmn:sequenceFlow id="Flow_26" name="Cancel while deferred" sourceRef="Gateway_deferred" targetRef="Activity_cancel" />
+    <bpmn:sequenceFlow id="Flow_25" name="Resume" sourceRef="Gateway_deferred" targetRef="Activity_resume">
+      <bpmn:conditionExpression>Deferred cycle outcome? — Resume</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_26" name="Cancel while deferred" sourceRef="Gateway_deferred" targetRef="Gateway_join_cancel">
+      <bpmn:conditionExpression>Deferred cycle outcome? — Cancel while deferred</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_27" sourceRef="Activity_resume" targetRef="Event_resumed" />
     <bpmn:sequenceFlow id="Flow_28" sourceRef="Activity_cancel" targetRef="Event_cancelled" />
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="Gateway_join_analyze" targetRef="Activity_analyze" />
+    <bpmn:sequenceFlow id="Flow_30" sourceRef="Gateway_join_design" targetRef="Activity_design" />
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="Gateway_join_follow" targetRef="Activity_follow" />
+    <bpmn:sequenceFlow id="Flow_32" sourceRef="Gateway_join_cancel" targetRef="Activity_cancel" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:text>This reference shows operations on a persisted improvement cycle, not an executable orchestration. The separate command entry acts on that same source record. Defer stores ANALYZE, DESIGN or IMPLEMENT; resume restores that saved state; cancel closes the cycle. It does not create, interrupt or resume a separate BPMN token.</bpmn:text>
+    </bpmn:textAnnotation>
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-analyze__Collaboration_process-improvement-analyze">
+    <bpmn:participant id="process-improvement-analyze__Pool" name="Analyze current process" processRef="Process_process-improvement-analyze" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-analyze" isExecutable="false">
+    <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-analyze__LaneSet">
+      <bpmn:lane id="process-improvement-analyze__Lane_0" name="Authorized process analyst">
+        <bpmn:flowNodeRef>process-improvement-analyze__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-analyze__Activity_process_improvement_analyze_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-analyze__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-analyze__Event_start" name="Problem and baseline evidence">
+      <bpmn:documentation>Ready to analyze current process: Problem and baseline evidence.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-analyze__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-analyze__Activity_process_improvement_analyze_1" name="Analyze current process">
+      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-analyze__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-analyze__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-analyze__Event_end" name="Process analysis and AS IS draft">
+      <bpmn:documentation>Process analysis and AS IS draft</bpmn:documentation>
+      <bpmn:incoming>process-improvement-analyze__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-analyze__Flow_1" sourceRef="process-improvement-analyze__Event_start" targetRef="process-improvement-analyze__Activity_process_improvement_analyze_1" />
+    <bpmn:sequenceFlow id="process-improvement-analyze__Flow_2" sourceRef="process-improvement-analyze__Activity_process_improvement_analyze_1" targetRef="process-improvement-analyze__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-baseline__Collaboration_process-improvement-baseline">
+    <bpmn:participant id="process-improvement-baseline__Pool" name="Review AS IS baseline" processRef="Process_process-improvement-baseline" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-baseline" isExecutable="false">
+    <bpmn:documentation>A process manager with approval authority in every participating unit who did not create, save, submit or link context to the model approves the AS IS as the operational baseline, moving the cycle to design, or returns it, with decision evidence.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-baseline__LaneSet">
+      <bpmn:lane id="process-improvement-baseline__Lane_0" name="Independent reviewer">
+        <bpmn:flowNodeRef>process-improvement-baseline__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-baseline__Activity_process_improvement_baseline_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-baseline__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-baseline__Event_start" name="Submitted AS IS model">
+      <bpmn:documentation>Ready to review AS IS baseline: Submitted AS IS model.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-baseline__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-baseline__Activity_process_improvement_baseline_1" name="Review AS IS baseline">
+      <bpmn:documentation>A process manager with approval authority in every participating unit who did not create, save, submit or link context to the model approves the AS IS as the operational baseline, moving the cycle to design, or returns it, with decision evidence.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-baseline__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-baseline__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-baseline__Event_end" name="Independent baseline decision">
+      <bpmn:documentation>Independent baseline decision</bpmn:documentation>
+      <bpmn:incoming>process-improvement-baseline__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-baseline__Flow_1" sourceRef="process-improvement-baseline__Event_start" targetRef="process-improvement-baseline__Activity_process_improvement_baseline_1" />
+    <bpmn:sequenceFlow id="process-improvement-baseline__Flow_2" sourceRef="process-improvement-baseline__Activity_process_improvement_baseline_1" targetRef="process-improvement-baseline__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-design__Collaboration_process-improvement-design">
+    <bpmn:participant id="process-improvement-design__Pool" name="Design TO BE and delivery scope" processRef="Process_process-improvement-design" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-design" isExecutable="false">
+    <bpmn:documentation>Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-design__LaneSet">
+      <bpmn:lane id="process-improvement-design__Lane_0" name="Authorized process analyst">
+        <bpmn:flowNodeRef>process-improvement-design__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-design__Activity_process_improvement_design_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-design__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-design__Event_start" name="Alternatives and delivery scope">
+      <bpmn:documentation>Ready to design TO BE and delivery scope: Alternatives and delivery scope.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-design__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-design__Activity_process_improvement_design_1" name="Design TO BE and delivery scope">
+      <bpmn:documentation>Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-design__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-design__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-design__Event_end" name="TO BE model and linked work">
+      <bpmn:documentation>TO BE model and linked work</bpmn:documentation>
+      <bpmn:incoming>process-improvement-design__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-design__Flow_1" sourceRef="process-improvement-design__Event_start" targetRef="process-improvement-design__Activity_process_improvement_design_1" />
+    <bpmn:sequenceFlow id="process-improvement-design__Flow_2" sourceRef="process-improvement-design__Activity_process_improvement_design_1" targetRef="process-improvement-design__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-approve__Collaboration_process-improvement-approve">
+    <bpmn:participant id="process-improvement-approve__Pool" name="Review TO BE and scope" processRef="Process_process-improvement-approve" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-approve" isExecutable="false">
+    <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-approve__LaneSet">
+      <bpmn:lane id="process-improvement-approve__Lane_0" name="Independent reviewer">
+        <bpmn:flowNodeRef>process-improvement-approve__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-approve__Activity_process_improvement_approve_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-approve__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-approve__Event_start" name="Submitted TO BE and scope">
+      <bpmn:documentation>Ready to review TO BE and scope: Submitted TO BE and scope.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-approve__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-approve__Activity_process_improvement_approve_1" name="Review TO BE and scope">
+      <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-approve__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-approve__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-approve__Event_end" name="Independent model decision">
+      <bpmn:documentation>Independent model decision</bpmn:documentation>
+      <bpmn:incoming>process-improvement-approve__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-approve__Flow_1" sourceRef="process-improvement-approve__Event_start" targetRef="process-improvement-approve__Activity_process_improvement_approve_1" />
+    <bpmn:sequenceFlow id="process-improvement-approve__Flow_2" sourceRef="process-improvement-approve__Activity_process_improvement_approve_1" targetRef="process-improvement-approve__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-implement__Collaboration_process-improvement-implement">
+    <bpmn:participant id="process-improvement-implement__Pool" name="Implement and satisfy readiness" processRef="Process_process-improvement-implement" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-implement" isExecutable="false">
+    <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-implement__LaneSet">
+      <bpmn:lane id="process-improvement-implement__Lane_0" name="Delivery owners">
+        <bpmn:flowNodeRef>process-improvement-implement__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-implement__Activity_process_improvement_implement_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-implement__Gateway_join_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-implement__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="process-improvement-implement__Lane_1" name="Authorized process analyst">
+        <bpmn:flowNodeRef>process-improvement-implement__Gateway_declined</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-implement__Activity_process_improvement_implement_2</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-implement__Event_start" name="Approved scope and required deliveries">
+      <bpmn:documentation>Ready to implement and satisfy readiness: Approved scope and required deliveries.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-implement__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-implement__Activity_process_improvement_implement_1" name="Implement and satisfy readiness">
+      <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-implement__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-implement__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="process-improvement-implement__Gateway_declined" name="Declined referral to waive?">
+      <bpmn:documentation>Declined referral to waive?</bpmn:documentation>
+      <bpmn:incoming>process-improvement-implement__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-implement__Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>process-improvement-implement__Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="process-improvement-implement__Activity_process_improvement_implement_2" name="Waive a declined referral">
+      <bpmn:documentation>Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-implement__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-implement__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="process-improvement-implement__Gateway_join_end">
+      <bpmn:documentation />
+      <bpmn:incoming>process-improvement-implement__Flow_4</bpmn:incoming>
+      <bpmn:incoming>process-improvement-implement__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-implement__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="process-improvement-implement__Event_end" name="Operational readiness evidence">
+      <bpmn:documentation>Operational readiness evidence</bpmn:documentation>
+      <bpmn:incoming>process-improvement-implement__Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-implement__Flow_1" sourceRef="process-improvement-implement__Event_start" targetRef="process-improvement-implement__Activity_process_improvement_implement_1" />
+    <bpmn:sequenceFlow id="process-improvement-implement__Flow_2" sourceRef="process-improvement-implement__Activity_process_improvement_implement_1" targetRef="process-improvement-implement__Gateway_declined" />
+    <bpmn:sequenceFlow id="process-improvement-implement__Flow_3" name="Yes" sourceRef="process-improvement-implement__Gateway_declined" targetRef="process-improvement-implement__Activity_process_improvement_implement_2">
+      <bpmn:conditionExpression>Declined referral to waive? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="process-improvement-implement__Flow_4" name="No" sourceRef="process-improvement-implement__Gateway_declined" targetRef="process-improvement-implement__Gateway_join_end">
+      <bpmn:conditionExpression>Declined referral to waive? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="process-improvement-implement__Flow_5" sourceRef="process-improvement-implement__Activity_process_improvement_implement_2" targetRef="process-improvement-implement__Gateway_join_end" />
+    <bpmn:sequenceFlow id="process-improvement-implement__Flow_6" sourceRef="process-improvement-implement__Gateway_join_end" targetRef="process-improvement-implement__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-adopt__Collaboration_process-improvement-adopt">
+    <bpmn:participant id="process-improvement-adopt__Pool" name="Adopt implemented baseline" processRef="Process_process-improvement-adopt" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-adopt" isExecutable="false">
+    <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-adopt__LaneSet">
+      <bpmn:lane id="process-improvement-adopt__Lane_0" name="Process owner">
+        <bpmn:flowNodeRef>process-improvement-adopt__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-adopt__Activity_process_improvement_adopt_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-adopt__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-adopt__Event_start" name="Ready implementation and approved model">
+      <bpmn:documentation>Ready to adopt implemented baseline: Ready implementation and approved model.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-adopt__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-adopt__Activity_process_improvement_adopt_1" name="Adopt implemented baseline">
+      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-adopt__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-adopt__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-adopt__Event_end" name="Adopted baseline and measurement phase">
+      <bpmn:documentation>Adopted baseline and measurement phase</bpmn:documentation>
+      <bpmn:incoming>process-improvement-adopt__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-adopt__Flow_1" sourceRef="process-improvement-adopt__Event_start" targetRef="process-improvement-adopt__Activity_process_improvement_adopt_1" />
+    <bpmn:sequenceFlow id="process-improvement-adopt__Flow_2" sourceRef="process-improvement-adopt__Activity_process_improvement_adopt_1" targetRef="process-improvement-adopt__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-measure__Collaboration_process-improvement-measure">
+    <bpmn:participant id="process-improvement-measure__Pool" name="Verify effectiveness" processRef="Process_process-improvement-measure" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-measure" isExecutable="false">
+    <bpmn:documentation>Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-measure__LaneSet">
+      <bpmn:lane id="process-improvement-measure__Lane_0" name="Independent reviewer">
+        <bpmn:flowNodeRef>process-improvement-measure__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-measure__Activity_process_improvement_measure_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-measure__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-measure__Event_start" name="Adoption and approved measurement or qualitative evidence">
+      <bpmn:documentation>Ready to verify effectiveness: Adoption and approved measurement or qualitative evidence.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-measure__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-measure__Activity_process_improvement_measure_1" name="Verify effectiveness">
+      <bpmn:documentation>Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-measure__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-measure__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-measure__Event_end" name="Independent effectiveness decision">
+      <bpmn:documentation>Independent effectiveness decision</bpmn:documentation>
+      <bpmn:incoming>process-improvement-measure__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-measure__Flow_1" sourceRef="process-improvement-measure__Event_start" targetRef="process-improvement-measure__Activity_process_improvement_measure_1" />
+    <bpmn:sequenceFlow id="process-improvement-measure__Flow_2" sourceRef="process-improvement-measure__Activity_process_improvement_measure_1" targetRef="process-improvement-measure__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-follow__Collaboration_process-improvement-follow">
+    <bpmn:participant id="process-improvement-follow__Pool" name="Start linked follow-up" processRef="Process_process-improvement-follow" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-follow" isExecutable="false">
+    <bpmn:documentation>Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-follow__LaneSet">
+      <bpmn:lane id="process-improvement-follow__Lane_0" name="Authorized process analyst">
+        <bpmn:flowNodeRef>process-improvement-follow__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-follow__Activity_process_improvement_follow_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-follow__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-follow__Event_start" name="Effectiveness result and current baseline">
+      <bpmn:documentation>Ready to start linked follow-up: Effectiveness result and current baseline.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-follow__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-follow__Activity_process_improvement_follow_1" name="Start linked follow-up">
+      <bpmn:documentation>Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-follow__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-follow__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-follow__Event_end" name="Linked follow-up cycle">
+      <bpmn:documentation>Linked follow-up cycle</bpmn:documentation>
+      <bpmn:incoming>process-improvement-follow__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-follow__Flow_1" sourceRef="process-improvement-follow__Event_start" targetRef="process-improvement-follow__Activity_process_improvement_follow_1" />
+    <bpmn:sequenceFlow id="process-improvement-follow__Flow_2" sourceRef="process-improvement-follow__Activity_process_improvement_follow_1" targetRef="process-improvement-follow__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-defer__Collaboration_process-improvement-defer">
+    <bpmn:participant id="process-improvement-defer__Pool" name="Defer improvement cycle" processRef="Process_process-improvement-defer" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-defer" isExecutable="false">
+    <bpmn:documentation>Defer a cycle in analysis, design or implementation with evidence. It keeps the stage to resume, and models under review lose their pending decision.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-defer__LaneSet">
+      <bpmn:lane id="process-improvement-defer__Lane_0" name="Authorized process analyst">
+        <bpmn:flowNodeRef>process-improvement-defer__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-defer__Activity_process_improvement_defer_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-defer__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-defer__Event_start" name="Open cycle and deferral evidence">
+      <bpmn:documentation>Cycle must pause.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-defer__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-defer__Activity_process_improvement_defer_1" name="Defer improvement cycle">
+      <bpmn:documentation>Defer a cycle in analysis, design or implementation with evidence. It keeps the stage to resume, and models under review lose their pending decision.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-defer__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-defer__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-defer__Event_end" name="Deferred cycle">
+      <bpmn:documentation>Deferred cycle</bpmn:documentation>
+      <bpmn:incoming>process-improvement-defer__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-defer__Flow_1" sourceRef="process-improvement-defer__Event_start" targetRef="process-improvement-defer__Activity_process_improvement_defer_1" />
+    <bpmn:sequenceFlow id="process-improvement-defer__Flow_2" sourceRef="process-improvement-defer__Activity_process_improvement_defer_1" targetRef="process-improvement-defer__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-resume__Collaboration_process-improvement-resume">
+    <bpmn:participant id="process-improvement-resume__Pool" name="Resume deferred cycle" processRef="Process_process-improvement-resume" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-resume" isExecutable="false">
+    <bpmn:documentation>Resume a deferred cycle with evidence; it returns to the stage it was deferred from.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-resume__LaneSet">
+      <bpmn:lane id="process-improvement-resume__Lane_0" name="Authorized process analyst">
+        <bpmn:flowNodeRef>process-improvement-resume__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-resume__Activity_process_improvement_resume_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-resume__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-resume__Event_start" name="Deferred cycle and evidence">
+      <bpmn:documentation>Deferred cycle can continue.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-resume__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-resume__Activity_process_improvement_resume_1" name="Resume deferred cycle">
+      <bpmn:documentation>Resume a deferred cycle with evidence; it returns to the stage it was deferred from.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-resume__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-resume__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-resume__Event_end" name="Cycle at its saved stage">
+      <bpmn:documentation>Cycle at its saved stage</bpmn:documentation>
+      <bpmn:incoming>process-improvement-resume__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-resume__Flow_1" sourceRef="process-improvement-resume__Event_start" targetRef="process-improvement-resume__Activity_process_improvement_resume_1" />
+    <bpmn:sequenceFlow id="process-improvement-resume__Flow_2" sourceRef="process-improvement-resume__Activity_process_improvement_resume_1" targetRef="process-improvement-resume__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="process-improvement-cancel__Collaboration_process-improvement-cancel">
+    <bpmn:participant id="process-improvement-cancel__Pool" name="Cancel improvement cycle" processRef="Process_process-improvement-cancel" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_process-improvement-cancel" isExecutable="false">
+    <bpmn:documentation>Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically.</bpmn:documentation>
+    <bpmn:laneSet id="process-improvement-cancel__LaneSet">
+      <bpmn:lane id="process-improvement-cancel__Lane_0" name="Authorized process analyst">
+        <bpmn:flowNodeRef>process-improvement-cancel__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-cancel__Activity_process_improvement_cancel_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>process-improvement-cancel__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="process-improvement-cancel__Event_start" name="Open cycle and cancellation evidence">
+      <bpmn:documentation>Cycle will not continue.</bpmn:documentation>
+      <bpmn:outgoing>process-improvement-cancel__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="process-improvement-cancel__Activity_process_improvement_cancel_1" name="Cancel improvement cycle">
+      <bpmn:documentation>Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically.</bpmn:documentation>
+      <bpmn:incoming>process-improvement-cancel__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>process-improvement-cancel__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="process-improvement-cancel__Event_end" name="Cancelled cycle">
+      <bpmn:documentation>Cancelled cycle</bpmn:documentation>
+      <bpmn:incoming>process-improvement-cancel__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="process-improvement-cancel__Flow_1" sourceRef="process-improvement-cancel__Event_start" targetRef="process-improvement-cancel__Activity_process_improvement_cancel_1" />
+    <bpmn:sequenceFlow id="process-improvement-cancel__Flow_2" sourceRef="process-improvement-cancel__Activity_process_improvement_cancel_1" targetRef="process-improvement-cancel__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_process-improvement">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="5070" height="2272" />
+        <dc:Bounds x="40" y="40" width="5040" height="1060" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="5040" height="568" />
+        <dc:Bounds x="70" y="40" width="5010" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="608" width="5040" height="568" />
+        <dc:Bounds x="70" y="440" width="5010" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="1176" width="5040" height="568" />
+        <dc:Bounds x="70" y="660" width="5010" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="1744" width="5040" height="568" />
+        <dc:Bounds x="70" y="880" width="5010" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="1807" y="500" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="548" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_hasbaseline_di" bpmnElement="Gateway_hasbaseline">
-        <dc:Bounds x="2010" y="493" width="50" height="50" />
+        <dc:Bounds x="400" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="555" width="110" height="42" />
+          <dc:Bounds x="345" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_analyze_di" bpmnElement="Gateway_join_analyze">
+        <dc:Bounds x="640" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_analyze_di" bpmnElement="Activity_analyze" isExpanded="false">
-        <dc:Bounds x="2166" y="474" width="158" height="88" />
+        <dc:Bounds x="880" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_baseline_di" bpmnElement="Activity_baseline" isExpanded="false">
-        <dc:Bounds x="2376" y="1042" width="158" height="88" />
+        <dc:Bounds x="1180" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_baseline_decision_di" bpmnElement="Gateway_baseline_decision">
-        <dc:Bounds x="2640" y="1061" width="50" height="50" />
+        <dc:Bounds x="1540" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2610" y="1123" width="110" height="42" />
+          <dc:Bounds x="1485" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_design_di" bpmnElement="Gateway_join_design">
+        <dc:Bounds x="1840" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_design_di" bpmnElement="Activity_design" isExpanded="false">
-        <dc:Bounds x="2796" y="474" width="158" height="88" />
+        <dc:Bounds x="2020" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_approve_di" bpmnElement="Activity_approve" isExpanded="false">
-        <dc:Bounds x="3006" y="1042" width="158" height="88" />
+        <dc:Bounds x="2320" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_design_decision_di" bpmnElement="Gateway_design_decision">
-        <dc:Bounds x="3270" y="1061" width="50" height="50" />
+        <dc:Bounds x="2680" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3240" y="1123" width="110" height="42" />
+          <dc:Bounds x="2542" y="468" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_implement_di" bpmnElement="Activity_implement" isExpanded="false">
-        <dc:Bounds x="3426" y="1610" width="158" height="88" />
+        <dc:Bounds x="2860" y="720" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_implemented_di" bpmnElement="Gateway_implemented">
-        <dc:Bounds x="3690" y="2197" width="50" height="50" />
+        <dc:Bounds x="3220" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3660" y="2259" width="110" height="42" />
+          <dc:Bounds x="3165" y="1010" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_adopt_di" bpmnElement="Activity_adopt" isExpanded="false">
-        <dc:Bounds x="3846" y="2178" width="158" height="88" />
+        <dc:Bounds x="3400" y="940" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_measure_di" bpmnElement="Activity_measure" isExpanded="false">
-        <dc:Bounds x="4056" y="1042" width="158" height="88" />
+        <dc:Bounds x="3700" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_followup_di" bpmnElement="Gateway_followup">
-        <dc:Bounds x="4320" y="2197" width="50" height="50" />
+        <dc:Bounds x="4060" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4290" y="2259" width="110" height="42" />
+          <dc:Bounds x="4005" y="1010" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_follow_di" bpmnElement="Gateway_join_follow">
+        <dc:Bounds x="4300" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_follow_di" bpmnElement="Activity_follow" isExpanded="false">
-        <dc:Bounds x="4476" y="474" width="158" height="88" />
+        <dc:Bounds x="4480" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="4747" y="2204" width="36" height="36" />
+        <dc:Bounds x="4300" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4710" y="2252" width="110" height="42" />
+          <dc:Bounds x="4245" y="1010" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_follow_di" bpmnElement="Event_end_follow">
+        <dc:Bounds x="4840" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4785" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_hold_start_di" bpmnElement="Event_hold_start">
-        <dc:Bounds x="127" y="500" width="36" height="36" />
+        <dc:Bounds x="160" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="548" width="110" height="42" />
+          <dc:Bounds x="105" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_hold_di" bpmnElement="Gateway_hold">
-        <dc:Bounds x="330" y="493" width="50" height="50" />
+        <dc:Bounds x="400" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="300" y="555" width="110" height="42" />
+          <dc:Bounds x="345" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_defer_di" bpmnElement="Activity_defer" isExpanded="false">
-        <dc:Bounds x="486" y="474" width="158" height="88" />
+        <dc:Bounds x="580" y="280" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_deferred_di" bpmnElement="Gateway_deferred">
-        <dc:Bounds x="750" y="493" width="50" height="50" />
+        <dc:Bounds x="940" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="555" width="110" height="42" />
+          <dc:Bounds x="885" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_resume_di" bpmnElement="Activity_resume" isExpanded="false">
-        <dc:Bounds x="906" y="474" width="158" height="88" />
+        <dc:Bounds x="1180" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_resumed_di" bpmnElement="Event_resumed">
-        <dc:Bounds x="1177" y="500" width="36" height="36" />
+        <dc:Bounds x="1540" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="548" width="110" height="42" />
+          <dc:Bounds x="1485" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_cancel_di" bpmnElement="Gateway_join_cancel">
+        <dc:Bounds x="1240" y="300" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_cancel_di" bpmnElement="Activity_cancel" isExpanded="false">
-        <dc:Bounds x="1326" y="474" width="158" height="88" />
+        <dc:Bounds x="1480" y="280" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_cancelled_di" bpmnElement="Event_cancelled">
-        <dc:Bounds x="1597" y="500" width="36" height="36" />
+        <dc:Bounds x="1840" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="548" width="110" height="42" />
+          <dc:Bounds x="1785" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1843" y="518" />
-        <di:waypoint x="2010" y="518" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="2060" y="518" />
-        <di:waypoint x="2076" y="518" />
-        <di:waypoint x="2076" y="80" />
-        <di:waypoint x="2780" y="80" />
-        <di:waypoint x="2780" y="518" />
-        <di:waypoint x="2796" y="518" />
+        <di:waypoint x="420" y="120" />
+        <di:waypoint x="420" y="80" />
+        <di:waypoint x="1780" y="80" />
+        <di:waypoint x="1780" y="140" />
+        <di:waypoint x="1840" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2425" y="50" width="60" height="26" />
+          <dc:Bounds x="1080" y="52" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="2060" y="518" />
-        <di:waypoint x="2166" y="518" />
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="620" y="140" />
+        <di:waypoint x="620" y="100" />
+        <di:waypoint x="660" y="100" />
+        <di:waypoint x="660" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2110" y="444" width="60" height="26" />
+          <dc:Bounds x="510" y="112" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="2324" y="518" />
-        <di:waypoint x="2340" y="518" />
-        <di:waypoint x="2340" y="116" />
-        <di:waypoint x="2360" y="116" />
-        <di:waypoint x="2360" y="1086" />
-        <di:waypoint x="2376" y="1086" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1140" y="140" />
+        <di:waypoint x="1140" y="540" />
+        <di:waypoint x="1180" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2534" y="1086" />
-        <di:waypoint x="2640" y="1086" />
+        <di:waypoint x="1340" y="540" />
+        <di:waypoint x="1540" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2690" y="1086" />
-        <di:waypoint x="2706" y="1086" />
-        <di:waypoint x="2706" y="130" />
-        <di:waypoint x="2150" y="130" />
-        <di:waypoint x="2150" y="518" />
-        <di:waypoint x="2166" y="518" />
+        <di:waypoint x="1560" y="520" />
+        <di:waypoint x="1560" y="420" />
+        <di:waypoint x="780" y="420" />
+        <di:waypoint x="780" y="200" />
+        <di:waypoint x="660" y="200" />
+        <di:waypoint x="660" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2425" y="100" width="60" height="26" />
+          <dc:Bounds x="1343" y="392" width="44" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2690" y="1086" />
-        <di:waypoint x="2706" y="1086" />
-        <di:waypoint x="2706" y="166" />
-        <di:waypoint x="2780" y="166" />
-        <di:waypoint x="2780" y="518" />
-        <di:waypoint x="2796" y="518" />
+        <di:waypoint x="1574" y="534" />
+        <di:waypoint x="1600" y="534" />
+        <di:waypoint x="1600" y="380" />
+        <di:waypoint x="1760" y="380" />
+        <di:waypoint x="1760" y="180" />
+        <di:waypoint x="1820" y="180" />
+        <di:waypoint x="1820" y="146" />
+        <di:waypoint x="1846" y="146" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2740" y="136" width="60" height="26" />
+          <dc:Bounds x="1709" y="271" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2954" y="518" />
-        <di:waypoint x="2970" y="518" />
-        <di:waypoint x="2970" y="202" />
-        <di:waypoint x="2990" y="202" />
-        <di:waypoint x="2990" y="1086" />
-        <di:waypoint x="3006" y="1086" />
+        <di:waypoint x="2180" y="140" />
+        <di:waypoint x="2280" y="140" />
+        <di:waypoint x="2280" y="540" />
+        <di:waypoint x="2320" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="3164" y="1086" />
-        <di:waypoint x="3270" y="1086" />
+        <di:waypoint x="2480" y="540" />
+        <di:waypoint x="2680" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="3320" y="1086" />
-        <di:waypoint x="3336" y="1086" />
-        <di:waypoint x="3336" y="216" />
-        <di:waypoint x="2780" y="216" />
-        <di:waypoint x="2780" y="518" />
-        <di:waypoint x="2796" y="518" />
+        <di:waypoint x="2700" y="520" />
+        <di:waypoint x="2700" y="80" />
+        <di:waypoint x="1860" y="80" />
+        <di:waypoint x="1860" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3055" y="186" width="60" height="26" />
+          <dc:Bounds x="2258" y="52" width="44" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="3320" y="1086" />
-        <di:waypoint x="3336" y="1086" />
-        <di:waypoint x="3336" y="648" />
-        <di:waypoint x="3410" y="648" />
-        <di:waypoint x="3410" y="1654" />
-        <di:waypoint x="3426" y="1654" />
+        <di:waypoint x="2700" y="560" />
+        <di:waypoint x="2700" y="760" />
+        <di:waypoint x="2860" y="760" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3370" y="618" width="60" height="26" />
+          <dc:Bounds x="2649" y="701" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="3584" y="1654" />
-        <di:waypoint x="3600" y="1654" />
-        <di:waypoint x="3600" y="1216" />
-        <di:waypoint x="3674" y="1216" />
-        <di:waypoint x="3674" y="2222" />
-        <di:waypoint x="3690" y="2222" />
+        <di:waypoint x="3020" y="760" />
+        <di:waypoint x="3200" y="760" />
+        <di:waypoint x="3200" y="974" />
+        <di:waypoint x="3226" y="974" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="3740" y="2222" />
-        <di:waypoint x="3846" y="2222" />
+        <di:waypoint x="3260" y="980" />
+        <di:waypoint x="3400" y="980" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3771" y="2148" width="98" height="26" />
+          <dc:Bounds x="3312.5" y="939" width="75" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="3740" y="2222" />
-        <di:waypoint x="3756" y="2222" />
-        <di:waypoint x="3756" y="252" />
-        <di:waypoint x="2780" y="252" />
-        <di:waypoint x="2780" y="518" />
-        <di:waypoint x="2796" y="518" />
+        <di:waypoint x="3240" y="960" />
+        <di:waypoint x="3240" y="600" />
+        <di:waypoint x="1960" y="600" />
+        <di:waypoint x="1960" y="180" />
+        <di:waypoint x="1860" y="180" />
+        <di:waypoint x="1860" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3239" y="222" width="112" height="26" />
+          <dc:Bounds x="2555.5" y="572" width="89" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="3740" y="2222" />
-        <di:waypoint x="3756" y="2222" />
-        <di:waypoint x="3756" y="288" />
-        <di:waypoint x="4460" y="288" />
-        <di:waypoint x="4460" y="518" />
-        <di:waypoint x="4476" y="518" />
+        <di:waypoint x="3254" y="974" />
+        <di:waypoint x="3280" y="974" />
+        <di:waypoint x="3280" y="180" />
+        <di:waypoint x="4320" y="180" />
+        <di:waypoint x="4320" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4079" y="258" width="112" height="26" />
+          <dc:Bounds x="3756" y="139" width="88" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="4004" y="2222" />
-        <di:waypoint x="4020" y="2222" />
-        <di:waypoint x="4020" y="684" />
-        <di:waypoint x="4040" y="684" />
-        <di:waypoint x="4040" y="1086" />
-        <di:waypoint x="4056" y="1086" />
+        <di:waypoint x="3560" y="980" />
+        <di:waypoint x="3680" y="980" />
+        <di:waypoint x="3680" y="540" />
+        <di:waypoint x="3700" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="4214" y="1086" />
-        <di:waypoint x="4230" y="1086" />
-        <di:waypoint x="4230" y="698" />
-        <di:waypoint x="4304" y="698" />
-        <di:waypoint x="4304" y="2222" />
-        <di:waypoint x="4320" y="2222" />
+        <di:waypoint x="3860" y="540" />
+        <di:waypoint x="4040" y="540" />
+        <di:waypoint x="4040" y="974" />
+        <di:waypoint x="4066" y="974" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
-        <di:waypoint x="4370" y="2222" />
-        <di:waypoint x="4386" y="2222" />
-        <di:waypoint x="4386" y="1784" />
-        <di:waypoint x="4731" y="1784" />
-        <di:waypoint x="4731" y="2222" />
-        <di:waypoint x="4747" y="2222" />
+        <di:waypoint x="4100" y="980" />
+        <di:waypoint x="4300" y="980" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4525" y="1754" width="60" height="26" />
+          <dc:Bounds x="4175.5" y="952" width="49" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="4370" y="2222" />
-        <di:waypoint x="4386" y="2222" />
-        <di:waypoint x="4386" y="324" />
-        <di:waypoint x="4460" y="324" />
-        <di:waypoint x="4460" y="518" />
-        <di:waypoint x="4476" y="518" />
+        <di:waypoint x="4080" y="960" />
+        <di:waypoint x="4080" y="160" />
+        <di:waypoint x="4280" y="160" />
+        <di:waypoint x="4280" y="146" />
+        <di:waypoint x="4306" y="146" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4420" y="294" width="60" height="26" />
+          <dc:Bounds x="4090" y="551" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
-        <di:waypoint x="4634" y="518" />
-        <di:waypoint x="4650" y="518" />
-        <di:waypoint x="4650" y="360" />
-        <di:waypoint x="4731" y="360" />
-        <di:waypoint x="4731" y="2222" />
-        <di:waypoint x="4747" y="2222" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="4604" y="330" width="112" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="4640" y="140" />
+        <di:waypoint x="4840" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
-        <di:waypoint x="163" y="518" />
-        <di:waypoint x="330" y="518" />
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="400" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
-        <di:waypoint x="380" y="518" />
-        <di:waypoint x="486" y="518" />
+        <di:waypoint x="440" y="320" />
+        <di:waypoint x="580" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="430" y="444" width="60" height="26" />
+          <dc:Bounds x="490" y="292" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
-        <di:waypoint x="380" y="518" />
-        <di:waypoint x="396" y="518" />
-        <di:waypoint x="396" y="396" />
-        <di:waypoint x="1310" y="396" />
-        <di:waypoint x="1310" y="518" />
-        <di:waypoint x="1326" y="518" />
+        <di:waypoint x="421" y="301" />
+        <di:waypoint x="460" y="301" />
+        <di:waypoint x="460" y="260" />
+        <di:waypoint x="1260" y="260" />
+        <di:waypoint x="1260" y="300" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="366" width="60" height="26" />
+          <dc:Bounds x="837.5" y="232" width="45" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
-        <di:waypoint x="644" y="518" />
-        <di:waypoint x="750" y="518" />
+        <di:waypoint x="740" y="320" />
+        <di:waypoint x="940" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
-        <di:waypoint x="800" y="518" />
-        <di:waypoint x="906" y="518" />
+        <di:waypoint x="960" y="300" />
+        <di:waypoint x="960" y="200" />
+        <di:waypoint x="1160" y="200" />
+        <di:waypoint x="1160" y="140" />
+        <di:waypoint x="1180" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="444" width="60" height="26" />
+          <dc:Bounds x="1035.5" y="210" width="49" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
-        <di:waypoint x="800" y="518" />
-        <di:waypoint x="816" y="518" />
-        <di:waypoint x="816" y="432" />
-        <di:waypoint x="1310" y="432" />
-        <di:waypoint x="1310" y="518" />
-        <di:waypoint x="1326" y="518" />
+        <di:waypoint x="980" y="320" />
+        <di:waypoint x="1240" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1016.5" y="402" width="147" height="26" />
+          <dc:Bounds x="1000" y="279" width="90" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
-        <di:waypoint x="1064" y="518" />
-        <di:waypoint x="1177" y="518" />
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1540" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
-        <di:waypoint x="1484" y="518" />
-        <di:waypoint x="1597" y="518" />
+        <di:waypoint x="1640" y="320" />
+        <di:waypoint x="1840" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_29_di" bpmnElement="Flow_29">
+        <di:waypoint x="680" y="140" />
+        <di:waypoint x="880" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_30_di" bpmnElement="Flow_30">
+        <di:waypoint x="1880" y="140" />
+        <di:waypoint x="2020" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_31_di" bpmnElement="Flow_31">
+        <di:waypoint x="4340" y="140" />
+        <di:waypoint x="4480" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_32_di" bpmnElement="Flow_32">
+        <di:waypoint x="1280" y="320" />
+        <di:waypoint x="1480" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Note_1_di" bpmnElement="Note_1">
+        <dc:Bounds x="100" y="1160" width="720" height="80" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-analyze__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-analyze__Plane" bpmnElement="process-improvement-analyze__Collaboration_process-improvement-analyze">
+      <bpmndi:BPMNShape id="process-improvement-analyze__Pool_di" bpmnElement="process-improvement-analyze__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-analyze__Lane_0_di" bpmnElement="process-improvement-analyze__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-analyze__Event_start_di" bpmnElement="process-improvement-analyze__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-analyze__Activity_process_improvement_analyze_1_di" bpmnElement="process-improvement-analyze__Activity_process_improvement_analyze_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-analyze__Event_end_di" bpmnElement="process-improvement-analyze__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-analyze__Flow_1_di" bpmnElement="process-improvement-analyze__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-analyze__Flow_2_di" bpmnElement="process-improvement-analyze__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-baseline__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-baseline__Plane" bpmnElement="process-improvement-baseline__Collaboration_process-improvement-baseline">
+      <bpmndi:BPMNShape id="process-improvement-baseline__Pool_di" bpmnElement="process-improvement-baseline__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-baseline__Lane_0_di" bpmnElement="process-improvement-baseline__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-baseline__Event_start_di" bpmnElement="process-improvement-baseline__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-baseline__Activity_process_improvement_baseline_1_di" bpmnElement="process-improvement-baseline__Activity_process_improvement_baseline_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-baseline__Event_end_di" bpmnElement="process-improvement-baseline__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-baseline__Flow_1_di" bpmnElement="process-improvement-baseline__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-baseline__Flow_2_di" bpmnElement="process-improvement-baseline__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-design__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-design__Plane" bpmnElement="process-improvement-design__Collaboration_process-improvement-design">
+      <bpmndi:BPMNShape id="process-improvement-design__Pool_di" bpmnElement="process-improvement-design__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-design__Lane_0_di" bpmnElement="process-improvement-design__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-design__Event_start_di" bpmnElement="process-improvement-design__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-design__Activity_process_improvement_design_1_di" bpmnElement="process-improvement-design__Activity_process_improvement_design_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-design__Event_end_di" bpmnElement="process-improvement-design__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-design__Flow_1_di" bpmnElement="process-improvement-design__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-design__Flow_2_di" bpmnElement="process-improvement-design__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-approve__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-approve__Plane" bpmnElement="process-improvement-approve__Collaboration_process-improvement-approve">
+      <bpmndi:BPMNShape id="process-improvement-approve__Pool_di" bpmnElement="process-improvement-approve__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-approve__Lane_0_di" bpmnElement="process-improvement-approve__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-approve__Event_start_di" bpmnElement="process-improvement-approve__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-approve__Activity_process_improvement_approve_1_di" bpmnElement="process-improvement-approve__Activity_process_improvement_approve_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-approve__Event_end_di" bpmnElement="process-improvement-approve__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-approve__Flow_1_di" bpmnElement="process-improvement-approve__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-approve__Flow_2_di" bpmnElement="process-improvement-approve__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-implement__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-implement__Plane" bpmnElement="process-improvement-implement__Collaboration_process-improvement-implement">
+      <bpmndi:BPMNShape id="process-improvement-implement__Pool_di" bpmnElement="process-improvement-implement__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Lane_0_di" bpmnElement="process-improvement-implement__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Lane_1_di" bpmnElement="process-improvement-implement__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Event_start_di" bpmnElement="process-improvement-implement__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Activity_process_improvement_implement_1_di" bpmnElement="process-improvement-implement__Activity_process_improvement_implement_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Gateway_declined_di" bpmnElement="process-improvement-implement__Gateway_declined">
+        <dc:Bounds x="700" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Activity_process_improvement_implement_2_di" bpmnElement="process-improvement-implement__Activity_process_improvement_implement_2">
+        <dc:Bounds x="880" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Gateway_join_end_di" bpmnElement="process-improvement-implement__Gateway_join_end">
+        <dc:Bounds x="1240" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-implement__Event_end_di" bpmnElement="process-improvement-implement__Event_end">
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-implement__Flow_1_di" bpmnElement="process-improvement-implement__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-implement__Flow_2_di" bpmnElement="process-improvement-implement__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="680" y="140" />
+        <di:waypoint x="680" y="354" />
+        <di:waypoint x="706" y="354" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-implement__Flow_3_di" bpmnElement="process-improvement-implement__Flow_3">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="880" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="790" y="332" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-implement__Flow_4_di" bpmnElement="process-improvement-implement__Flow_4">
+        <di:waypoint x="720" y="340" />
+        <di:waypoint x="720" y="200" />
+        <di:waypoint x="1260" y="200" />
+        <di:waypoint x="1260" y="160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="970" y="172" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-implement__Flow_5_di" bpmnElement="process-improvement-implement__Flow_5">
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1220" y="360" />
+        <di:waypoint x="1220" y="146" />
+        <di:waypoint x="1246" y="146" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-implement__Flow_6_di" bpmnElement="process-improvement-implement__Flow_6">
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-adopt__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-adopt__Plane" bpmnElement="process-improvement-adopt__Collaboration_process-improvement-adopt">
+      <bpmndi:BPMNShape id="process-improvement-adopt__Pool_di" bpmnElement="process-improvement-adopt__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-adopt__Lane_0_di" bpmnElement="process-improvement-adopt__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-adopt__Event_start_di" bpmnElement="process-improvement-adopt__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-adopt__Activity_process_improvement_adopt_1_di" bpmnElement="process-improvement-adopt__Activity_process_improvement_adopt_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-adopt__Event_end_di" bpmnElement="process-improvement-adopt__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-adopt__Flow_1_di" bpmnElement="process-improvement-adopt__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-adopt__Flow_2_di" bpmnElement="process-improvement-adopt__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-measure__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-measure__Plane" bpmnElement="process-improvement-measure__Collaboration_process-improvement-measure">
+      <bpmndi:BPMNShape id="process-improvement-measure__Pool_di" bpmnElement="process-improvement-measure__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-measure__Lane_0_di" bpmnElement="process-improvement-measure__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-measure__Event_start_di" bpmnElement="process-improvement-measure__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-measure__Activity_process_improvement_measure_1_di" bpmnElement="process-improvement-measure__Activity_process_improvement_measure_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-measure__Event_end_di" bpmnElement="process-improvement-measure__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-measure__Flow_1_di" bpmnElement="process-improvement-measure__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-measure__Flow_2_di" bpmnElement="process-improvement-measure__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-follow__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-follow__Plane" bpmnElement="process-improvement-follow__Collaboration_process-improvement-follow">
+      <bpmndi:BPMNShape id="process-improvement-follow__Pool_di" bpmnElement="process-improvement-follow__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-follow__Lane_0_di" bpmnElement="process-improvement-follow__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-follow__Event_start_di" bpmnElement="process-improvement-follow__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-follow__Activity_process_improvement_follow_1_di" bpmnElement="process-improvement-follow__Activity_process_improvement_follow_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-follow__Event_end_di" bpmnElement="process-improvement-follow__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-follow__Flow_1_di" bpmnElement="process-improvement-follow__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-follow__Flow_2_di" bpmnElement="process-improvement-follow__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-defer__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-defer__Plane" bpmnElement="process-improvement-defer__Collaboration_process-improvement-defer">
+      <bpmndi:BPMNShape id="process-improvement-defer__Pool_di" bpmnElement="process-improvement-defer__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-defer__Lane_0_di" bpmnElement="process-improvement-defer__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-defer__Event_start_di" bpmnElement="process-improvement-defer__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-defer__Activity_process_improvement_defer_1_di" bpmnElement="process-improvement-defer__Activity_process_improvement_defer_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-defer__Event_end_di" bpmnElement="process-improvement-defer__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-defer__Flow_1_di" bpmnElement="process-improvement-defer__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-defer__Flow_2_di" bpmnElement="process-improvement-defer__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-resume__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-resume__Plane" bpmnElement="process-improvement-resume__Collaboration_process-improvement-resume">
+      <bpmndi:BPMNShape id="process-improvement-resume__Pool_di" bpmnElement="process-improvement-resume__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-resume__Lane_0_di" bpmnElement="process-improvement-resume__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-resume__Event_start_di" bpmnElement="process-improvement-resume__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-resume__Activity_process_improvement_resume_1_di" bpmnElement="process-improvement-resume__Activity_process_improvement_resume_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-resume__Event_end_di" bpmnElement="process-improvement-resume__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-resume__Flow_1_di" bpmnElement="process-improvement-resume__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-resume__Flow_2_di" bpmnElement="process-improvement-resume__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="process-improvement-cancel__Diagram">
+    <bpmndi:BPMNPlane id="process-improvement-cancel__Plane" bpmnElement="process-improvement-cancel__Collaboration_process-improvement-cancel">
+      <bpmndi:BPMNShape id="process-improvement-cancel__Pool_di" bpmnElement="process-improvement-cancel__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-cancel__Lane_0_di" bpmnElement="process-improvement-cancel__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-cancel__Event_start_di" bpmnElement="process-improvement-cancel__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-cancel__Activity_process_improvement_cancel_1_di" bpmnElement="process-improvement-cancel__Activity_process_improvement_cancel_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="process-improvement-cancel__Event_end_di" bpmnElement="process-improvement-cancel__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="process-improvement-cancel__Flow_1_di" bpmnElement="process-improvement-cancel__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="process-improvement-cancel__Flow_2_di" bpmnElement="process-improvement-cancel__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

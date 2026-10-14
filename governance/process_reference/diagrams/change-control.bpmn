@@ -1,52 +1,64 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_change-control" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_change-control" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_change-control">
     <bpmn:participant id="Pool" name="Assess and authorize changes" processRef="Process_change-control" />
   </bpmn:collaboration>
   <bpmn:process id="Process_change-control" isExecutable="false">
     <bpmn:documentation>Assess service/process impact and obtain applicable independent or standard-policy authorization before execution.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Worker">
-        <bpmn:flowNodeRef>Event_overdue_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_overdue</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_overdue_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Change manager">
+      <bpmn:lane id="Lane_0" name="Change manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_standard</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_standard</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_execute</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_outcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_cancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_cancel</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="GovTIC">
         <bpmn:flowNodeRef>Activity_policy</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_policy_result</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_consolidate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_review_due</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_review_due</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Designated reviewer">
+      <bpmn:lane id="Lane_2" name="Designated reviewer">
+        <bpmn:flowNodeRef>Gateway_join_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_rejected</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Independent reviewer">
+      <bpmn:lane id="Lane_3" name="Independent reviewer">
         <bpmn:flowNodeRef>Activity_postreview</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Worker">
+        <bpmn:flowNodeRef>Event_overdue_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_overdue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_overdue_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Change requested">
       <bpmn:documentation>Change requested</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Register change scope" calledElement="Process_change-control-prepare">
-      <bpmn:documentation>Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_29</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Register change scope" calledElement="Process_change-control-prepare">
+      <bpmn:documentation>Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again.</bpmn:documentation>
+      <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_assess" name="Assess impact and authorization route" calledElement="Process_change-control-assess">
@@ -54,10 +66,15 @@
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_standard" name="Authorization route?">
-      <bpmn:documentation>Authorization route?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_standard">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_30</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_standard" name="Authorization route?">
+      <bpmn:documentation>Authorization route?</bpmn:documentation>
+      <bpmn:incoming>Flow_30</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
@@ -67,10 +84,15 @@
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review change independently" calledElement="Process_change-control-review">
-      <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_review">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_review" name="Review change independently" calledElement="Process_change-control-review">
+      <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.</bpmn:documentation>
+      <bpmn:incoming>Flow_31</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Review outcome?">
@@ -84,10 +106,15 @@
       <bpmn:documentation>Change rejected</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:callActivity id="Activity_execute" name="Execute authorized change" calledElement="Process_change-control-execute">
-      <bpmn:documentation>Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_execute">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_32</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_execute" name="Execute authorized change" calledElement="Process_change-control-execute">
+      <bpmn:documentation>Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.</bpmn:documentation>
+      <bpmn:incoming>Flow_32</bpmn:incoming>
       <bpmn:outgoing>Flow_15</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_close" name="Record implemented or failed outcome" calledElement="Process_change-control-close">
@@ -95,10 +122,15 @@
       <bpmn:incoming>Flow_17</bpmn:incoming>
       <bpmn:outgoing>Flow_22</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Change outcome recorded">
-      <bpmn:documentation>Change outcome recorded</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_end">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_25</bpmn:incoming>
       <bpmn:incoming>Flow_26</bpmn:incoming>
+      <bpmn:outgoing>Flow_33</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Change outcome recorded">
+      <bpmn:documentation>Change outcome recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_33</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:exclusiveGateway id="Gateway_policy_result" name="Policy outcome?">
       <bpmn:documentation>Policy outcome?</bpmn:documentation>
@@ -121,17 +153,27 @@
       <bpmn:incoming>Flow_16</bpmn:incoming>
       <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_cancel" name="Cancel or withdraw change" calledElement="Process_change-control-cancel">
-      <bpmn:documentation>Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_cancel">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:outgoing>Flow_34</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_cancel" name="Cancel or withdraw change" calledElement="Process_change-control-cancel">
+      <bpmn:documentation>Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority.</bpmn:documentation>
+      <bpmn:incoming>Flow_34</bpmn:incoming>
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_review_due" name="Post-change review required?">
-      <bpmn:documentation>Post-change review required?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_review_due">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_21</bpmn:incoming>
       <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_35</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_review_due" name="Post-change review required?">
+      <bpmn:documentation>Post-change review required?</bpmn:documentation>
+      <bpmn:incoming>Flow_35</bpmn:incoming>
       <bpmn:outgoing>Flow_24</bpmn:outgoing>
       <bpmn:outgoing>Flow_25</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -143,6 +185,9 @@
     <bpmn:startEvent id="Event_overdue_start" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_27</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_overdue_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_overdue" name="Remind overdue post-change reviews" calledElement="Process_change-control-overdue">
       <bpmn:documentation>Each day, notify the change owner of every unverified post-change review past its due date, once per overdue milestone.</bpmn:documentation>
@@ -153,380 +198,1150 @@
       <bpmn:documentation>Reminders sent</bpmn:documentation>
       <bpmn:incoming>Flow_28</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_standard" />
-    <bpmn:sequenceFlow id="Flow_3" name="Normal or emergency change" sourceRef="Gateway_standard" targetRef="Activity_assess" />
-    <bpmn:sequenceFlow id="Flow_4" name="Standard change with policy" sourceRef="Gateway_standard" targetRef="Activity_policy" />
-    <bpmn:sequenceFlow id="Flow_5" name="Withdraw or cancel" sourceRef="Gateway_standard" targetRef="Activity_cancel" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_assess" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_join_standard" />
+    <bpmn:sequenceFlow id="Flow_3" name="Normal or emergency change" sourceRef="Gateway_standard" targetRef="Activity_assess">
+      <bpmn:conditionExpression>Authorization route? — Normal or emergency change</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="Standard change with policy" sourceRef="Gateway_standard" targetRef="Activity_policy">
+      <bpmn:conditionExpression>Authorization route? — Standard change with policy</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" name="Withdraw or cancel" sourceRef="Gateway_standard" targetRef="Gateway_join_cancel">
+      <bpmn:conditionExpression>Authorization route? — Withdraw or cancel</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_assess" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_policy" targetRef="Gateway_policy_result" />
-    <bpmn:sequenceFlow id="Flow_8" name="Automatic: authorized" sourceRef="Gateway_policy_result" targetRef="Activity_execute" />
-    <bpmn:sequenceFlow id="Flow_9" name="Observe only: awaits decision" sourceRef="Gateway_policy_result" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_10" name="Not eligible: refused" sourceRef="Gateway_policy_result" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_8" name="Automatic: authorized" sourceRef="Gateway_policy_result" targetRef="Gateway_join_execute">
+      <bpmn:conditionExpression>Policy outcome? — Automatic: authorized</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Observe only: awaits decision" sourceRef="Gateway_policy_result" targetRef="Gateway_join_review">
+      <bpmn:conditionExpression>Policy outcome? — Observe only: awaits decision</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_10" name="Not eligible: refused" sourceRef="Gateway_policy_result" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Policy outcome? — Not eligible: refused</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_12" name="Return" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_13" name="Reject" sourceRef="Gateway_decision" targetRef="Event_rejected" />
-    <bpmn:sequenceFlow id="Flow_14" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_execute" />
+    <bpmn:sequenceFlow id="Flow_12" name="Return" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Review outcome? — Return</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_13" name="Reject" sourceRef="Gateway_decision" targetRef="Event_rejected">
+      <bpmn:conditionExpression>Review outcome? — Reject</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_14" name="Approve" sourceRef="Gateway_decision" targetRef="Gateway_join_execute">
+      <bpmn:conditionExpression>Review outcome? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_execute" targetRef="Gateway_outcome" />
-    <bpmn:sequenceFlow id="Flow_16" name="Release stages resolved" sourceRef="Gateway_outcome" targetRef="Activity_consolidate" />
-    <bpmn:sequenceFlow id="Flow_17" name="Record the result" sourceRef="Gateway_outcome" targetRef="Activity_close" />
-    <bpmn:sequenceFlow id="Flow_18" name="Replan after approval" sourceRef="Gateway_outcome" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_19" name="Authorization outdated: resubmit" sourceRef="Gateway_outcome" targetRef="Gateway_standard" />
-    <bpmn:sequenceFlow id="Flow_20" name="Cancel" sourceRef="Gateway_outcome" targetRef="Activity_cancel" />
-    <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_consolidate" targetRef="Gateway_review_due" />
-    <bpmn:sequenceFlow id="Flow_22" sourceRef="Activity_close" targetRef="Gateway_review_due" />
-    <bpmn:sequenceFlow id="Flow_23" sourceRef="Activity_cancel" targetRef="Gateway_review_due" />
-    <bpmn:sequenceFlow id="Flow_24" name="Emergency, failed or reverted" sourceRef="Gateway_review_due" targetRef="Activity_postreview" />
-    <bpmn:sequenceFlow id="Flow_25" name="No" sourceRef="Gateway_review_due" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_26" sourceRef="Activity_postreview" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_16" name="Release stages resolved" sourceRef="Gateway_outcome" targetRef="Activity_consolidate">
+      <bpmn:conditionExpression>Implementation outcome? — Release stages resolved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_17" name="Record the result" sourceRef="Gateway_outcome" targetRef="Activity_close">
+      <bpmn:conditionExpression>Implementation outcome? — Record the result</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_18" name="Replan after approval" sourceRef="Gateway_outcome" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Implementation outcome? — Replan after approval</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_19" name="Authorization outdated: resubmit" sourceRef="Gateway_outcome" targetRef="Gateway_join_standard">
+      <bpmn:conditionExpression>Implementation outcome? — Authorization outdated: resubmit</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_20" name="Cancel" sourceRef="Gateway_outcome" targetRef="Gateway_join_cancel">
+      <bpmn:conditionExpression>Implementation outcome? — Cancel</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_consolidate" targetRef="Gateway_join_review_due" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Activity_close" targetRef="Gateway_join_review_due" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Activity_cancel" targetRef="Gateway_join_review_due" />
+    <bpmn:sequenceFlow id="Flow_24" name="Emergency, failed or reverted" sourceRef="Gateway_review_due" targetRef="Activity_postreview">
+      <bpmn:conditionExpression>Post-change review required? — Emergency, failed or reverted</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_25" name="No" sourceRef="Gateway_review_due" targetRef="Gateway_join_end">
+      <bpmn:conditionExpression>Post-change review required? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Activity_postreview" targetRef="Gateway_join_end" />
     <bpmn:sequenceFlow id="Flow_27" sourceRef="Event_overdue_start" targetRef="Activity_overdue" />
     <bpmn:sequenceFlow id="Flow_28" sourceRef="Activity_overdue" targetRef="Event_overdue_end" />
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_30" sourceRef="Gateway_join_standard" targetRef="Gateway_standard" />
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="Gateway_join_review" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_32" sourceRef="Gateway_join_execute" targetRef="Activity_execute" />
+    <bpmn:sequenceFlow id="Flow_33" sourceRef="Gateway_join_end" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_34" sourceRef="Gateway_join_cancel" targetRef="Activity_cancel" />
+    <bpmn:sequenceFlow id="Flow_35" sourceRef="Gateway_join_review_due" targetRef="Gateway_review_due" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-prepare__Collaboration_change-control-prepare">
+    <bpmn:participant id="change-control-prepare__Pool" name="Register change scope" processRef="Process_change-control-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-prepare" isExecutable="false">
+    <bpmn:documentation>Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-prepare__LaneSet">
+      <bpmn:lane id="change-control-prepare__Lane_0" name="Change manager">
+        <bpmn:flowNodeRef>change-control-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-prepare__Activity_change_control_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-prepare__Event_start" name="Proposed change and affected records">
+      <bpmn:documentation>Ready to register change scope: Proposed change and affected records.</bpmn:documentation>
+      <bpmn:outgoing>change-control-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="change-control-prepare__Activity_change_control_prepare_1" name="Register change scope">
+      <bpmn:documentation>Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again.</bpmn:documentation>
+      <bpmn:incoming>change-control-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="change-control-prepare__Event_end" name="Change scope and window">
+      <bpmn:documentation>Change scope and window</bpmn:documentation>
+      <bpmn:incoming>change-control-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-prepare__Flow_1" sourceRef="change-control-prepare__Event_start" targetRef="change-control-prepare__Activity_change_control_prepare_1" />
+    <bpmn:sequenceFlow id="change-control-prepare__Flow_2" sourceRef="change-control-prepare__Activity_change_control_prepare_1" targetRef="change-control-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-assess__Collaboration_change-control-assess">
+    <bpmn:participant id="change-control-assess__Pool" name="Assess impact and authorization route" processRef="Process_change-control-assess" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-assess" isExecutable="false">
+    <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-assess__LaneSet">
+      <bpmn:lane id="change-control-assess__Lane_0" name="Change manager">
+        <bpmn:flowNodeRef>change-control-assess__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-assess__Activity_change_control_assess_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-assess__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-assess__Event_start" name="Change scope and dependency impact">
+      <bpmn:documentation>Ready to assess impact and authorization route: Change scope and dependency impact.</bpmn:documentation>
+      <bpmn:outgoing>change-control-assess__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="change-control-assess__Activity_change_control_assess_1" name="Assess impact and authorization route">
+      <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.</bpmn:documentation>
+      <bpmn:incoming>change-control-assess__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-assess__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="change-control-assess__Event_end" name="Assessment and authorization route">
+      <bpmn:documentation>Assessment and authorization route</bpmn:documentation>
+      <bpmn:incoming>change-control-assess__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-assess__Flow_1" sourceRef="change-control-assess__Event_start" targetRef="change-control-assess__Activity_change_control_assess_1" />
+    <bpmn:sequenceFlow id="change-control-assess__Flow_2" sourceRef="change-control-assess__Activity_change_control_assess_1" targetRef="change-control-assess__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-policy__Collaboration_change-control-policy">
+    <bpmn:participant id="change-control-policy__Pool" name="Validate and capture policy authorization" processRef="Process_change-control-policy" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-policy" isExecutable="false">
+    <bpmn:documentation>For a STANDARD change with a policy, submit it with the policy approver as reviewer and check the policy: approved and active, same unit, validity and review date, window, independent authority, evidence, scope, risk, duration, conflicts and usage limit. An ineligible change is refused and stays editable. An AUTOMATIC policy captures the authorization and approves; an OBSERVE policy records eligibility and leaves the change awaiting the policy approver's decision.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-policy__LaneSet">
+      <bpmn:lane id="change-control-policy__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>change-control-policy__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-policy__Activity_change_control_policy_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-policy__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-policy__Event_start" name="Current approved standard policy">
+      <bpmn:documentation>Ready to validate and capture policy authorization: Current approved standard policy.</bpmn:documentation>
+      <bpmn:outgoing>change-control-policy__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="change-control-policy__Activity_change_control_policy_1" name="Validate and capture policy authorization">
+      <bpmn:documentation>For a STANDARD change with a policy, submit it with the policy approver as reviewer and check the policy: approved and active, same unit, validity and review date, window, independent authority, evidence, scope, risk, duration, conflicts and usage limit. An ineligible change is refused and stays editable. An AUTOMATIC policy captures the authorization and approves; an OBSERVE policy records eligibility and leaves the change awaiting the policy approver's decision.</bpmn:documentation>
+      <bpmn:incoming>change-control-policy__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-policy__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="change-control-policy__Event_end" name="Policy authorization snapshot, pending decision or refusal">
+      <bpmn:documentation>Policy authorization snapshot, pending decision or refusal</bpmn:documentation>
+      <bpmn:incoming>change-control-policy__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-policy__Flow_1" sourceRef="change-control-policy__Event_start" targetRef="change-control-policy__Activity_change_control_policy_1" />
+    <bpmn:sequenceFlow id="change-control-policy__Flow_2" sourceRef="change-control-policy__Activity_change_control_policy_1" targetRef="change-control-policy__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-review__Collaboration_change-control-review">
+    <bpmn:participant id="change-control-review__Pool" name="Review change independently" processRef="Process_change-control-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-review" isExecutable="false">
+    <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-review__LaneSet">
+      <bpmn:lane id="change-control-review__Lane_0" name="Designated reviewer">
+        <bpmn:flowNodeRef>change-control-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-review__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-review__Gateway_assigned</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-review__Gateway_join_change-control-review-1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-review__Activity_change_control_review_1</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="change-control-review__Lane_1" name="Authorized reassigner">
+        <bpmn:flowNodeRef>change-control-review__Activity_change_control_review_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-review__Event_start" name="Assessed change and review authority">
+      <bpmn:documentation>Ready to review change independently: Assessed change and review authority.</bpmn:documentation>
+      <bpmn:outgoing>change-control-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="change-control-review__Event_end" name="Approved, rejected or returned change">
+      <bpmn:documentation>Approved, rejected or returned change</bpmn:documentation>
+      <bpmn:incoming>change-control-review__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="change-control-review__Gateway_assigned" name="Reviewer available?">
+      <bpmn:documentation>Reviewer available?</bpmn:documentation>
+      <bpmn:incoming>change-control-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-review__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>change-control-review__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="change-control-review__Activity_change_control_review_reassign" name="Reassign the change decision">
+      <bpmn:documentation>A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.</bpmn:documentation>
+      <bpmn:incoming>change-control-review__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>change-control-review__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="change-control-review__Gateway_join_change-control-review-1">
+      <bpmn:documentation />
+      <bpmn:incoming>change-control-review__Flow_2</bpmn:incoming>
+      <bpmn:incoming>change-control-review__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>change-control-review__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="change-control-review__Activity_change_control_review_1" name="Review change independently">
+      <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date.</bpmn:documentation>
+      <bpmn:incoming>change-control-review__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>change-control-review__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="change-control-review__Flow_1" sourceRef="change-control-review__Event_start" targetRef="change-control-review__Gateway_assigned" />
+    <bpmn:sequenceFlow id="change-control-review__Flow_2" name="Assigned reviewer decides" sourceRef="change-control-review__Gateway_assigned" targetRef="change-control-review__Gateway_join_change-control-review-1">
+      <bpmn:conditionExpression>Reviewer available? — Assigned reviewer decides</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="change-control-review__Flow_3" name="Reassign the decision" sourceRef="change-control-review__Gateway_assigned" targetRef="change-control-review__Activity_change_control_review_reassign">
+      <bpmn:conditionExpression>Reviewer available? — Reassign the decision</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="change-control-review__Flow_4" sourceRef="change-control-review__Activity_change_control_review_reassign" targetRef="change-control-review__Gateway_join_change-control-review-1" />
+    <bpmn:sequenceFlow id="change-control-review__Flow_5" sourceRef="change-control-review__Activity_change_control_review_1" targetRef="change-control-review__Event_end" />
+    <bpmn:sequenceFlow id="change-control-review__Flow_6" sourceRef="change-control-review__Gateway_join_change-control-review-1" targetRef="change-control-review__Activity_change_control_review_1" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-execute__Collaboration_change-control-execute">
+    <bpmn:participant id="change-control-execute__Pool" name="Execute authorized change" processRef="Process_change-control-execute" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-execute" isExecutable="false">
+    <bpmn:documentation>Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-execute__LaneSet">
+      <bpmn:lane id="change-control-execute__Lane_0" name="Change manager">
+        <bpmn:flowNodeRef>change-control-execute__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-execute__Activity_change_control_execute_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-execute__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-execute__Event_start" name="Authorized change and delivery records">
+      <bpmn:documentation>Ready to execute authorized change: Authorized change and delivery records.</bpmn:documentation>
+      <bpmn:outgoing>change-control-execute__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="change-control-execute__Activity_change_control_execute_1" name="Execute authorized change">
+      <bpmn:documentation>Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.</bpmn:documentation>
+      <bpmn:incoming>change-control-execute__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-execute__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="change-control-execute__Event_end" name="Implementation evidence">
+      <bpmn:documentation>Implementation evidence</bpmn:documentation>
+      <bpmn:incoming>change-control-execute__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-execute__Flow_1" sourceRef="change-control-execute__Event_start" targetRef="change-control-execute__Activity_change_control_execute_1" />
+    <bpmn:sequenceFlow id="change-control-execute__Flow_2" sourceRef="change-control-execute__Activity_change_control_execute_1" targetRef="change-control-execute__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-close__Collaboration_change-control-close">
+    <bpmn:participant id="change-control-close__Pool" name="Record implemented or failed outcome" processRef="Process_change-control-close" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-close" isExecutable="false">
+    <bpmn:documentation>A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-close__LaneSet">
+      <bpmn:lane id="change-control-close__Lane_0" name="Change manager">
+        <bpmn:flowNodeRef>change-control-close__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-close__Activity_change_control_close_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-close__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-close__Event_start" name="Delivery results and observed outcome">
+      <bpmn:documentation>Ready to record implemented or failed outcome: Delivery results and observed outcome.</bpmn:documentation>
+      <bpmn:outgoing>change-control-close__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="change-control-close__Activity_change_control_close_1" name="Record implemented or failed outcome">
+      <bpmn:documentation>A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED.</bpmn:documentation>
+      <bpmn:incoming>change-control-close__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-close__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="change-control-close__Event_end" name="Closed change outcome">
+      <bpmn:documentation>Closed change outcome</bpmn:documentation>
+      <bpmn:incoming>change-control-close__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-close__Flow_1" sourceRef="change-control-close__Event_start" targetRef="change-control-close__Activity_change_control_close_1" />
+    <bpmn:sequenceFlow id="change-control-close__Flow_2" sourceRef="change-control-close__Activity_change_control_close_1" targetRef="change-control-close__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-consolidate__Collaboration_change-control-consolidate">
+    <bpmn:participant id="change-control-consolidate__Pool" name="Consolidate outcome from release stages" processRef="Process_change-control-consolidate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-consolidate" isExecutable="false">
+    <bpmn:documentation>After a stage acceptance, confirmed result or activation, an APPROVED change whose required stages are all ACCEPTED, FAILED or ROLLED_BACK becomes IMPLEMENTED when all are accepted and FAILED otherwise.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-consolidate__LaneSet">
+      <bpmn:lane id="change-control-consolidate__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>change-control-consolidate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-consolidate__Activity_change_control_consolidate_consolidate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-consolidate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-consolidate__Event_start" name="Approved change and its required release stages">
+      <bpmn:documentation>A required release stage of the change is resolved.</bpmn:documentation>
+      <bpmn:outgoing>change-control-consolidate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="change-control-consolidate__Activity_change_control_consolidate_consolidate" name="Consolidate outcome from release stages">
+      <bpmn:documentation>After a stage acceptance, confirmed result or activation, an APPROVED change whose required stages are all ACCEPTED, FAILED or ROLLED_BACK becomes IMPLEMENTED when all are accepted and FAILED otherwise.</bpmn:documentation>
+      <bpmn:incoming>change-control-consolidate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-consolidate__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="change-control-consolidate__Event_end" name="Implemented or failed change">
+      <bpmn:documentation>Implemented or failed change</bpmn:documentation>
+      <bpmn:incoming>change-control-consolidate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-consolidate__Flow_1" sourceRef="change-control-consolidate__Event_start" targetRef="change-control-consolidate__Activity_change_control_consolidate_consolidate" />
+    <bpmn:sequenceFlow id="change-control-consolidate__Flow_2" sourceRef="change-control-consolidate__Activity_change_control_consolidate_consolidate" targetRef="change-control-consolidate__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-cancel__Collaboration_change-control-cancel">
+    <bpmn:participant id="change-control-cancel__Pool" name="Cancel or withdraw change" processRef="Process_change-control-cancel" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-cancel" isExecutable="false">
+    <bpmn:documentation>Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-cancel__LaneSet">
+      <bpmn:lane id="change-control-cancel__Lane_0" name="Change manager">
+        <bpmn:flowNodeRef>change-control-cancel__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-cancel__Activity_change_control_cancel_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-cancel__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-cancel__Event_start" name="Open or approved change and justification">
+      <bpmn:documentation>Change no longer needed.</bpmn:documentation>
+      <bpmn:outgoing>change-control-cancel__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="change-control-cancel__Activity_change_control_cancel_cancel" name="Cancel or withdraw change">
+      <bpmn:documentation>Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority.</bpmn:documentation>
+      <bpmn:incoming>change-control-cancel__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-cancel__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="change-control-cancel__Event_end" name="Cancelled change">
+      <bpmn:documentation>Cancelled change</bpmn:documentation>
+      <bpmn:incoming>change-control-cancel__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-cancel__Flow_1" sourceRef="change-control-cancel__Event_start" targetRef="change-control-cancel__Activity_change_control_cancel_cancel" />
+    <bpmn:sequenceFlow id="change-control-cancel__Flow_2" sourceRef="change-control-cancel__Activity_change_control_cancel_cancel" targetRef="change-control-cancel__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-postreview__Collaboration_change-control-postreview">
+    <bpmn:participant id="change-control-postreview__Pool" name="Verify post-change review" processRef="Process_change-control-postreview" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-postreview" isExecutable="false">
+    <bpmn:documentation>Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner. A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-postreview__LaneSet">
+      <bpmn:lane id="change-control-postreview__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>change-control-postreview__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-postreview__Activity_change_control_postreview_open</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="change-control-postreview__Lane_1" name="Independent reviewer">
+        <bpmn:flowNodeRef>change-control-postreview__Activity_change_control_postreview_verify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-postreview__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-postreview__Event_start" name="Closed change and review evidence">
+      <bpmn:documentation>Emergency, failed or reverted change closed.</bpmn:documentation>
+      <bpmn:outgoing>change-control-postreview__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="change-control-postreview__Activity_change_control_postreview_open" name="Open the post-change review">
+      <bpmn:documentation>Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner.</bpmn:documentation>
+      <bpmn:incoming>change-control-postreview__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-postreview__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="change-control-postreview__Activity_change_control_postreview_verify" name="Verify the post-change review">
+      <bpmn:documentation>A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED.</bpmn:documentation>
+      <bpmn:incoming>change-control-postreview__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>change-control-postreview__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="change-control-postreview__Event_end" name="Verified post-change review">
+      <bpmn:documentation>Verified post-change review</bpmn:documentation>
+      <bpmn:incoming>change-control-postreview__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-postreview__Flow_1" sourceRef="change-control-postreview__Event_start" targetRef="change-control-postreview__Activity_change_control_postreview_open" />
+    <bpmn:sequenceFlow id="change-control-postreview__Flow_2" sourceRef="change-control-postreview__Activity_change_control_postreview_open" targetRef="change-control-postreview__Activity_change_control_postreview_verify" />
+    <bpmn:sequenceFlow id="change-control-postreview__Flow_3" sourceRef="change-control-postreview__Activity_change_control_postreview_verify" targetRef="change-control-postreview__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="change-control-overdue__Collaboration_change-control-overdue">
+    <bpmn:participant id="change-control-overdue__Pool" name="Remind overdue post-change reviews" processRef="Process_change-control-overdue" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_change-control-overdue" isExecutable="false">
+    <bpmn:documentation>Each day, notify the change owner of every unverified post-change review past its due date, once per overdue milestone.</bpmn:documentation>
+    <bpmn:laneSet id="change-control-overdue__LaneSet">
+      <bpmn:lane id="change-control-overdue__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>change-control-overdue__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-overdue__Activity_change_control_overdue_remind</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>change-control-overdue__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="change-control-overdue__Event_start" name="Daily schedule">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>change-control-overdue__Flow_1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="change-control-overdue__Timer_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="change-control-overdue__Activity_change_control_overdue_remind" name="Remind overdue post-change reviews">
+      <bpmn:documentation>Each day, notify the change owner of every unverified post-change review past its due date, once per overdue milestone.</bpmn:documentation>
+      <bpmn:incoming>change-control-overdue__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>change-control-overdue__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="change-control-overdue__Event_end" name="Reminders sent">
+      <bpmn:documentation>Reminders sent</bpmn:documentation>
+      <bpmn:incoming>change-control-overdue__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="change-control-overdue__Flow_1" sourceRef="change-control-overdue__Event_start" targetRef="change-control-overdue__Activity_change_control_overdue_remind" />
+    <bpmn:sequenceFlow id="change-control-overdue__Flow_2" sourceRef="change-control-overdue__Activity_change_control_overdue_remind" targetRef="change-control-overdue__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_change-control">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="4440" height="3340" />
+        <dc:Bounds x="40" y="40" width="5760" height="1180" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="4410" height="668" />
+        <dc:Bounds x="70" y="40" width="5730" height="300" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="708" width="4410" height="668" />
+        <dc:Bounds x="70" y="340" width="5730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="1376" width="4410" height="668" />
+        <dc:Bounds x="70" y="560" width="5730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="2044" width="4410" height="668" />
+        <dc:Bounds x="70" y="780" width="5730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="2712" width="4410" height="668" />
+        <dc:Bounds x="70" y="1000" width="5730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="757" y="1268" width="36" height="36" />
+        <dc:Bounds x="160" y="160" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="1316" width="110" height="42" />
+          <dc:Bounds x="105" y="210" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="400" y="160" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="906" y="1242" width="158" height="88" />
+        <dc:Bounds x="640" y="140" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assess_di" bpmnElement="Activity_assess" isExpanded="false">
-        <dc:Bounds x="1326" y="1242" width="158" height="88" />
+        <dc:Bounds x="1420" y="140" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_standard_di" bpmnElement="Gateway_join_standard">
+        <dc:Bounds x="1000" y="160" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_standard_di" bpmnElement="Gateway_standard">
-        <dc:Bounds x="1170" y="1261" width="50" height="50" />
+        <dc:Bounds x="1240" y="160" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="1323" width="110" height="42" />
+          <dc:Bounds x="1102" y="108" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_policy_di" bpmnElement="Activity_policy" isExpanded="false">
-        <dc:Bounds x="1536" y="1910" width="158" height="88" />
+        <dc:Bounds x="1420" y="400" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
+        <dc:Bounds x="2020" y="640" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1956" y="2578" width="158" height="88" />
+        <dc:Bounds x="2200" y="620" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="2220" y="2597" width="50" height="50" />
+        <dc:Bounds x="2560" y="640" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="2659" width="110" height="42" />
+          <dc:Bounds x="2505" y="690" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_rejected_di" bpmnElement="Event_rejected">
-        <dc:Bounds x="2437" y="2604" width="36" height="36" />
+        <dc:Bounds x="2800" y="640" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="2652" width="110" height="42" />
+          <dc:Bounds x="2745" y="690" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_execute_di" bpmnElement="Gateway_join_execute">
+        <dc:Bounds x="2800" y="160" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
-        <dc:Bounds x="2586" y="1242" width="158" height="88" />
+        <dc:Bounds x="2980" y="140" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="3216" y="1242" width="158" height="88" />
+        <dc:Bounds x="3640" y="140" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_end_di" bpmnElement="Gateway_join_end">
+        <dc:Bounds x="5320" y="160" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="4117" y="1268" width="36" height="36" />
+        <dc:Bounds x="5560" y="160" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4080" y="1316" width="110" height="42" />
+          <dc:Bounds x="5505" y="210" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_policy_result_di" bpmnElement="Gateway_policy_result">
-        <dc:Bounds x="1800" y="1929" width="50" height="50" />
+        <dc:Bounds x="1780" y="420" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="1991" width="110" height="42" />
+          <dc:Bounds x="1642" y="368" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_outcome_di" bpmnElement="Gateway_outcome">
-        <dc:Bounds x="2850" y="1261" width="50" height="50" />
+        <dc:Bounds x="3340" y="160" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2820" y="1323" width="110" height="42" />
+          <dc:Bounds x="3202" y="108" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_consolidate_di" bpmnElement="Activity_consolidate" isExpanded="false">
-        <dc:Bounds x="3006" y="1910" width="158" height="88" />
+        <dc:Bounds x="3640" y="400" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_cancel_di" bpmnElement="Gateway_join_cancel">
+        <dc:Bounds x="4000" y="160" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_cancel_di" bpmnElement="Activity_cancel" isExpanded="false">
-        <dc:Bounds x="3426" y="1242" width="158" height="88" />
+        <dc:Bounds x="4180" y="140" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_review_due_di" bpmnElement="Gateway_join_review_due">
+        <dc:Bounds x="4540" y="420" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_review_due_di" bpmnElement="Gateway_review_due">
-        <dc:Bounds x="3690" y="1929" width="50" height="50" />
+        <dc:Bounds x="4780" y="420" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3660" y="1991" width="110" height="42" />
+          <dc:Bounds x="4642" y="368" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_postreview_di" bpmnElement="Activity_postreview" isExpanded="false">
-        <dc:Bounds x="3846" y="3246" width="158" height="88" />
+        <dc:Bounds x="4960" y="840" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_overdue_start_di" bpmnElement="Event_overdue_start">
-        <dc:Bounds x="127" y="600" width="36" height="36" />
+        <dc:Bounds x="160" y="1080" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="648" width="110" height="42" />
+          <dc:Bounds x="105" y="1130" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_overdue_di" bpmnElement="Activity_overdue" isExpanded="false">
-        <dc:Bounds x="276" y="574" width="158" height="88" />
+        <dc:Bounds x="340" y="1060" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_overdue_end_di" bpmnElement="Event_overdue_end">
-        <dc:Bounds x="547" y="600" width="36" height="36" />
+        <dc:Bounds x="700" y="1080" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="648" width="110" height="42" />
+          <dc:Bounds x="645" y="1130" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="793" y="1286" />
-        <di:waypoint x="906" y="1286" />
+        <di:waypoint x="200" y="180" />
+        <di:waypoint x="400" y="180" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1064" y="1286" />
-        <di:waypoint x="1170" y="1286" />
+        <di:waypoint x="800" y="180" />
+        <di:waypoint x="1000" y="180" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1220" y="1286" />
-        <di:waypoint x="1326" y="1286" />
+        <di:waypoint x="1280" y="180" />
+        <di:waypoint x="1420" y="180" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1215" y="1212" width="170" height="26" />
+          <dc:Bounds x="1308" y="190" width="84" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1220" y="1286" />
-        <di:waypoint x="1236" y="1286" />
-        <di:waypoint x="1236" y="748" />
-        <di:waypoint x="1520" y="748" />
-        <di:waypoint x="1520" y="1954" />
-        <di:waypoint x="1536" y="1954" />
+        <di:waypoint x="1260" y="200" />
+        <di:waypoint x="1260" y="440" />
+        <di:waypoint x="1420" y="440" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1320" y="718" width="170" height="26" />
+          <dc:Bounds x="1166" y="304.5" width="84" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1220" y="1286" />
-        <di:waypoint x="1236" y="1286" />
-        <di:waypoint x="1236" y="784" />
-        <di:waypoint x="3410" y="784" />
-        <di:waypoint x="3410" y="1286" />
-        <di:waypoint x="3426" y="1286" />
+        <di:waypoint x="1261" y="161" />
+        <di:waypoint x="1300" y="161" />
+        <di:waypoint x="1300" y="100" />
+        <di:waypoint x="4020" y="100" />
+        <di:waypoint x="4020" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2287" y="754" width="126" height="26" />
+          <dc:Bounds x="2616.5" y="110" width="87" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1484" y="1286" />
-        <di:waypoint x="1500" y="1286" />
-        <di:waypoint x="1500" y="820" />
-        <di:waypoint x="1940" y="820" />
-        <di:waypoint x="1940" y="2622" />
-        <di:waypoint x="1956" y="2622" />
+        <di:waypoint x="1580" y="180" />
+        <di:waypoint x="2040" y="180" />
+        <di:waypoint x="2040" y="640" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1694" y="1954" />
-        <di:waypoint x="1800" y="1954" />
+        <di:waypoint x="1580" y="440" />
+        <di:waypoint x="1780" y="440" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1850" y="1954" />
-        <di:waypoint x="1866" y="1954" />
-        <di:waypoint x="1866" y="834" />
-        <di:waypoint x="2570" y="834" />
-        <di:waypoint x="2570" y="1286" />
-        <di:waypoint x="2586" y="1286" />
+        <di:waypoint x="1800" y="420" />
+        <di:waypoint x="1800" y="400" />
+        <di:waypoint x="1980" y="400" />
+        <di:waypoint x="1980" y="720" />
+        <di:waypoint x="2480" y="720" />
+        <di:waypoint x="2480" y="220" />
+        <di:waypoint x="2780" y="220" />
+        <di:waypoint x="2780" y="186" />
+        <di:waypoint x="2806" y="186" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2171.5" y="804" width="147" height="26" />
+          <dc:Bounds x="2380.5" y="679" width="59" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1850" y="1954" />
-        <di:waypoint x="1866" y="1954" />
-        <di:waypoint x="1866" y="1416" />
-        <di:waypoint x="1940" y="1416" />
-        <di:waypoint x="1940" y="2622" />
-        <di:waypoint x="1956" y="2622" />
+        <di:waypoint x="1800" y="460" />
+        <di:waypoint x="1800" y="480" />
+        <di:waypoint x="1620" y="480" />
+        <di:waypoint x="1620" y="360" />
+        <di:waypoint x="2000" y="360" />
+        <di:waypoint x="2000" y="654" />
+        <di:waypoint x="2026" y="654" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1845" y="1386" width="170" height="26" />
+          <dc:Bounds x="1522" y="354.5" width="88" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1850" y="1954" />
-        <di:waypoint x="1866" y="1954" />
-        <di:waypoint x="1866" y="870" />
-        <di:waypoint x="890" y="870" />
-        <di:waypoint x="890" y="1286" />
-        <di:waypoint x="906" y="1286" />
+        <di:waypoint x="1814" y="434" />
+        <di:waypoint x="1840" y="434" />
+        <di:waypoint x="1840" y="500" />
+        <di:waypoint x="380" y="500" />
+        <di:waypoint x="380" y="186" />
+        <di:waypoint x="406" y="186" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1331.5" y="840" width="147" height="26" />
+          <dc:Bounds x="1080.5" y="459" width="59" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="2114" y="2622" />
-        <di:waypoint x="2220" y="2622" />
+        <di:waypoint x="2360" y="660" />
+        <di:waypoint x="2560" y="660" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="2270" y="2622" />
-        <di:waypoint x="2286" y="2622" />
-        <di:waypoint x="2286" y="906" />
-        <di:waypoint x="890" y="906" />
-        <di:waypoint x="890" y="1286" />
-        <di:waypoint x="906" y="1286" />
+        <di:waypoint x="2580" y="640" />
+        <di:waypoint x="2580" y="620" />
+        <di:waypoint x="2680" y="620" />
+        <di:waypoint x="2680" y="760" />
+        <di:waypoint x="420" y="760" />
+        <di:waypoint x="420" y="200" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1585" y="876" width="60" height="26" />
+          <dc:Bounds x="1528" y="732" width="44" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="2270" y="2622" />
-        <di:waypoint x="2437" y="2622" />
+        <di:waypoint x="2600" y="660" />
+        <di:waypoint x="2800" y="660" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2320" y="2548" width="60" height="26" />
+          <dc:Bounds x="2726" y="632" width="48" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="2270" y="2622" />
-        <di:waypoint x="2286" y="2622" />
-        <di:waypoint x="2286" y="942" />
-        <di:waypoint x="2570" y="942" />
-        <di:waypoint x="2570" y="1286" />
-        <di:waypoint x="2586" y="1286" />
+        <di:waypoint x="2594" y="654" />
+        <di:waypoint x="2620" y="654" />
+        <di:waypoint x="2620" y="240" />
+        <di:waypoint x="2820" y="240" />
+        <di:waypoint x="2820" y="200" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2425" y="912" width="60" height="26" />
+          <dc:Bounds x="2569" y="438" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="2744" y="1286" />
-        <di:waypoint x="2850" y="1286" />
+        <di:waypoint x="3140" y="180" />
+        <di:waypoint x="3340" y="180" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="2900" y="1286" />
-        <di:waypoint x="2916" y="1286" />
-        <di:waypoint x="2916" y="978" />
-        <di:waypoint x="2990" y="978" />
-        <di:waypoint x="2990" y="1954" />
-        <di:waypoint x="3006" y="1954" />
+        <di:waypoint x="3360" y="200" />
+        <di:waypoint x="3360" y="440" />
+        <di:waypoint x="3640" y="440" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2899.5" y="948" width="161" height="26" />
+          <dc:Bounds x="3462" y="386" width="76" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="2900" y="1286" />
-        <di:waypoint x="2916" y="1286" />
-        <di:waypoint x="2916" y="1014" />
-        <di:waypoint x="3200" y="1014" />
-        <di:waypoint x="3200" y="1286" />
-        <di:waypoint x="3216" y="1286" />
+        <di:waypoint x="3380" y="180" />
+        <di:waypoint x="3640" y="180" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3025.5" y="984" width="119" height="26" />
+          <dc:Bounds x="3468" y="139" width="84" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
-        <di:waypoint x="2900" y="1286" />
-        <di:waypoint x="2916" y="1286" />
-        <di:waypoint x="2916" y="1050" />
-        <di:waypoint x="890" y="1050" />
-        <di:waypoint x="890" y="1286" />
-        <di:waypoint x="906" y="1286" />
+        <di:waypoint x="3360" y="160" />
+        <di:waypoint x="3360" y="80" />
+        <di:waypoint x="420" y="80" />
+        <di:waypoint x="420" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1856.5" y="1020" width="147" height="26" />
+          <dc:Bounds x="909.5" y="90" width="81" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="2900" y="1286" />
-        <di:waypoint x="2916" y="1286" />
-        <di:waypoint x="2916" y="1086" />
-        <di:waypoint x="1154" y="1086" />
-        <di:waypoint x="1154" y="1286" />
-        <di:waypoint x="1170" y="1286" />
+        <di:waypoint x="3371" y="189" />
+        <di:waypoint x="3400" y="189" />
+        <di:waypoint x="3400" y="240" />
+        <di:waypoint x="4080" y="240" />
+        <di:waypoint x="4080" y="60" />
+        <di:waypoint x="1020" y="60" />
+        <di:waypoint x="1020" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1950" y="1056" width="170" height="26" />
+          <dc:Bounds x="3695.5" y="250" width="89" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
-        <di:waypoint x="2900" y="1286" />
-        <di:waypoint x="2916" y="1286" />
-        <di:waypoint x="2916" y="1122" />
-        <di:waypoint x="3410" y="1122" />
-        <di:waypoint x="3410" y="1286" />
-        <di:waypoint x="3426" y="1286" />
+        <di:waypoint x="3371" y="171" />
+        <di:waypoint x="3420" y="171" />
+        <di:waypoint x="3420" y="120" />
+        <di:waypoint x="3980" y="120" />
+        <di:waypoint x="3980" y="220" />
+        <di:waypoint x="4020" y="220" />
+        <di:waypoint x="4020" y="200" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3160" y="1092" width="60" height="26" />
+          <dc:Bounds x="3817.5" y="130" width="45" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
-        <di:waypoint x="3164" y="1954" />
-        <di:waypoint x="3180" y="1954" />
-        <di:waypoint x="3180" y="1452" />
-        <di:waypoint x="3674" y="1452" />
-        <di:waypoint x="3674" y="1954" />
-        <di:waypoint x="3690" y="1954" />
+        <di:waypoint x="3800" y="440" />
+        <di:waypoint x="4540" y="440" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
-        <di:waypoint x="3374" y="1286" />
-        <di:waypoint x="3390" y="1286" />
-        <di:waypoint x="3390" y="1158" />
-        <di:waypoint x="3674" y="1158" />
-        <di:waypoint x="3674" y="1954" />
-        <di:waypoint x="3690" y="1954" />
+        <di:waypoint x="3800" y="180" />
+        <di:waypoint x="3960" y="180" />
+        <di:waypoint x="3960" y="400" />
+        <di:waypoint x="4560" y="400" />
+        <di:waypoint x="4560" y="420" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
-        <di:waypoint x="3584" y="1286" />
-        <di:waypoint x="3600" y="1286" />
-        <di:waypoint x="3600" y="1172" />
-        <di:waypoint x="3674" y="1172" />
-        <di:waypoint x="3674" y="1954" />
-        <di:waypoint x="3690" y="1954" />
+        <di:waypoint x="4340" y="180" />
+        <di:waypoint x="4620" y="180" />
+        <di:waypoint x="4620" y="480" />
+        <di:waypoint x="4560" y="480" />
+        <di:waypoint x="4560" y="460" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
-        <di:waypoint x="3740" y="1954" />
-        <di:waypoint x="3756" y="1954" />
-        <di:waypoint x="3756" y="1466" />
-        <di:waypoint x="3830" y="1466" />
-        <di:waypoint x="3830" y="3290" />
-        <di:waypoint x="3846" y="3290" />
+        <di:waypoint x="4800" y="460" />
+        <di:waypoint x="4800" y="880" />
+        <di:waypoint x="4960" y="880" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3735" y="1436" width="170" height="26" />
+          <dc:Bounds x="4701" y="654.5" width="89" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
-        <di:waypoint x="3740" y="1954" />
-        <di:waypoint x="3756" y="1954" />
-        <di:waypoint x="3756" y="1186" />
-        <di:waypoint x="4101" y="1186" />
-        <di:waypoint x="4101" y="1286" />
-        <di:waypoint x="4117" y="1286" />
+        <di:waypoint x="4800" y="420" />
+        <di:waypoint x="4800" y="220" />
+        <di:waypoint x="5300" y="220" />
+        <di:waypoint x="5300" y="186" />
+        <di:waypoint x="5326" y="186" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3895" y="1156" width="60" height="26" />
+          <dc:Bounds x="5030" y="192" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
-        <di:waypoint x="4004" y="3290" />
-        <di:waypoint x="4020" y="3290" />
-        <di:waypoint x="4020" y="1222" />
-        <di:waypoint x="4101" y="1222" />
-        <di:waypoint x="4101" y="1286" />
-        <di:waypoint x="4117" y="1286" />
+        <di:waypoint x="5120" y="880" />
+        <di:waypoint x="5340" y="880" />
+        <di:waypoint x="5340" y="200" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
-        <di:waypoint x="163" y="618" />
-        <di:waypoint x="276" y="618" />
+        <di:waypoint x="200" y="1100" />
+        <di:waypoint x="340" y="1100" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
-        <di:waypoint x="434" y="618" />
-        <di:waypoint x="547" y="618" />
+        <di:waypoint x="500" y="1100" />
+        <di:waypoint x="700" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_29_di" bpmnElement="Flow_29">
+        <di:waypoint x="440" y="180" />
+        <di:waypoint x="640" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_30_di" bpmnElement="Flow_30">
+        <di:waypoint x="1040" y="180" />
+        <di:waypoint x="1240" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_31_di" bpmnElement="Flow_31">
+        <di:waypoint x="2040" y="680" />
+        <di:waypoint x="2040" y="700" />
+        <di:waypoint x="2180" y="700" />
+        <di:waypoint x="2180" y="660" />
+        <di:waypoint x="2200" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_32_di" bpmnElement="Flow_32">
+        <di:waypoint x="2840" y="180" />
+        <di:waypoint x="2980" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_33_di" bpmnElement="Flow_33">
+        <di:waypoint x="5360" y="180" />
+        <di:waypoint x="5560" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_34_di" bpmnElement="Flow_34">
+        <di:waypoint x="4040" y="180" />
+        <di:waypoint x="4180" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_35_di" bpmnElement="Flow_35">
+        <di:waypoint x="4580" y="440" />
+        <di:waypoint x="4780" y="440" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-prepare__Diagram">
+    <bpmndi:BPMNPlane id="change-control-prepare__Plane" bpmnElement="change-control-prepare__Collaboration_change-control-prepare">
+      <bpmndi:BPMNShape id="change-control-prepare__Pool_di" bpmnElement="change-control-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-prepare__Lane_0_di" bpmnElement="change-control-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-prepare__Event_start_di" bpmnElement="change-control-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-prepare__Activity_change_control_prepare_1_di" bpmnElement="change-control-prepare__Activity_change_control_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-prepare__Event_end_di" bpmnElement="change-control-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-prepare__Flow_1_di" bpmnElement="change-control-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-prepare__Flow_2_di" bpmnElement="change-control-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-assess__Diagram">
+    <bpmndi:BPMNPlane id="change-control-assess__Plane" bpmnElement="change-control-assess__Collaboration_change-control-assess">
+      <bpmndi:BPMNShape id="change-control-assess__Pool_di" bpmnElement="change-control-assess__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-assess__Lane_0_di" bpmnElement="change-control-assess__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-assess__Event_start_di" bpmnElement="change-control-assess__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-assess__Activity_change_control_assess_1_di" bpmnElement="change-control-assess__Activity_change_control_assess_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-assess__Event_end_di" bpmnElement="change-control-assess__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-assess__Flow_1_di" bpmnElement="change-control-assess__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-assess__Flow_2_di" bpmnElement="change-control-assess__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-policy__Diagram">
+    <bpmndi:BPMNPlane id="change-control-policy__Plane" bpmnElement="change-control-policy__Collaboration_change-control-policy">
+      <bpmndi:BPMNShape id="change-control-policy__Pool_di" bpmnElement="change-control-policy__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-policy__Lane_0_di" bpmnElement="change-control-policy__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-policy__Event_start_di" bpmnElement="change-control-policy__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-policy__Activity_change_control_policy_1_di" bpmnElement="change-control-policy__Activity_change_control_policy_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-policy__Event_end_di" bpmnElement="change-control-policy__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-policy__Flow_1_di" bpmnElement="change-control-policy__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-policy__Flow_2_di" bpmnElement="change-control-policy__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-review__Diagram">
+    <bpmndi:BPMNPlane id="change-control-review__Plane" bpmnElement="change-control-review__Collaboration_change-control-review">
+      <bpmndi:BPMNShape id="change-control-review__Pool_di" bpmnElement="change-control-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Lane_0_di" bpmnElement="change-control-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Lane_1_di" bpmnElement="change-control-review__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Event_start_di" bpmnElement="change-control-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Event_end_di" bpmnElement="change-control-review__Event_end">
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Gateway_assigned_di" bpmnElement="change-control-review__Gateway_assigned">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Activity_change_control_review_reassign_di" bpmnElement="change-control-review__Activity_change_control_review_reassign">
+        <dc:Bounds x="580" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Gateway_join_change-control-review-1_di" bpmnElement="change-control-review__Gateway_join_change-control-review-1">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-review__Activity_change_control_review_1_di" bpmnElement="change-control-review__Activity_change_control_review_1">
+        <dc:Bounds x="1120" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-review__Flow_1_di" bpmnElement="change-control-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-review__Flow_2_di" bpmnElement="change-control-review__Flow_2">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="940" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="99" width="90" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-review__Flow_3_di" bpmnElement="change-control-review__Flow_3">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="360" />
+        <di:waypoint x="580" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="345" y="194.5" width="65" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-review__Flow_4_di" bpmnElement="change-control-review__Flow_4">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="960" y="360" />
+        <di:waypoint x="960" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-review__Flow_5_di" bpmnElement="change-control-review__Flow_5">
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-review__Flow_6_di" bpmnElement="change-control-review__Flow_6">
+        <di:waypoint x="980" y="140" />
+        <di:waypoint x="1120" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-execute__Diagram">
+    <bpmndi:BPMNPlane id="change-control-execute__Plane" bpmnElement="change-control-execute__Collaboration_change-control-execute">
+      <bpmndi:BPMNShape id="change-control-execute__Pool_di" bpmnElement="change-control-execute__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-execute__Lane_0_di" bpmnElement="change-control-execute__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-execute__Event_start_di" bpmnElement="change-control-execute__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-execute__Activity_change_control_execute_1_di" bpmnElement="change-control-execute__Activity_change_control_execute_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-execute__Event_end_di" bpmnElement="change-control-execute__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-execute__Flow_1_di" bpmnElement="change-control-execute__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-execute__Flow_2_di" bpmnElement="change-control-execute__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-close__Diagram">
+    <bpmndi:BPMNPlane id="change-control-close__Plane" bpmnElement="change-control-close__Collaboration_change-control-close">
+      <bpmndi:BPMNShape id="change-control-close__Pool_di" bpmnElement="change-control-close__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-close__Lane_0_di" bpmnElement="change-control-close__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-close__Event_start_di" bpmnElement="change-control-close__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-close__Activity_change_control_close_1_di" bpmnElement="change-control-close__Activity_change_control_close_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-close__Event_end_di" bpmnElement="change-control-close__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-close__Flow_1_di" bpmnElement="change-control-close__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-close__Flow_2_di" bpmnElement="change-control-close__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-consolidate__Diagram">
+    <bpmndi:BPMNPlane id="change-control-consolidate__Plane" bpmnElement="change-control-consolidate__Collaboration_change-control-consolidate">
+      <bpmndi:BPMNShape id="change-control-consolidate__Pool_di" bpmnElement="change-control-consolidate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-consolidate__Lane_0_di" bpmnElement="change-control-consolidate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-consolidate__Event_start_di" bpmnElement="change-control-consolidate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-consolidate__Activity_change_control_consolidate_consolidate_di" bpmnElement="change-control-consolidate__Activity_change_control_consolidate_consolidate">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-consolidate__Event_end_di" bpmnElement="change-control-consolidate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-consolidate__Flow_1_di" bpmnElement="change-control-consolidate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-consolidate__Flow_2_di" bpmnElement="change-control-consolidate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-cancel__Diagram">
+    <bpmndi:BPMNPlane id="change-control-cancel__Plane" bpmnElement="change-control-cancel__Collaboration_change-control-cancel">
+      <bpmndi:BPMNShape id="change-control-cancel__Pool_di" bpmnElement="change-control-cancel__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-cancel__Lane_0_di" bpmnElement="change-control-cancel__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-cancel__Event_start_di" bpmnElement="change-control-cancel__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-cancel__Activity_change_control_cancel_cancel_di" bpmnElement="change-control-cancel__Activity_change_control_cancel_cancel">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-cancel__Event_end_di" bpmnElement="change-control-cancel__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-cancel__Flow_1_di" bpmnElement="change-control-cancel__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-cancel__Flow_2_di" bpmnElement="change-control-cancel__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-postreview__Diagram">
+    <bpmndi:BPMNPlane id="change-control-postreview__Plane" bpmnElement="change-control-postreview__Collaboration_change-control-postreview">
+      <bpmndi:BPMNShape id="change-control-postreview__Pool_di" bpmnElement="change-control-postreview__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-postreview__Lane_0_di" bpmnElement="change-control-postreview__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-postreview__Lane_1_di" bpmnElement="change-control-postreview__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-postreview__Event_start_di" bpmnElement="change-control-postreview__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-postreview__Activity_change_control_postreview_open_di" bpmnElement="change-control-postreview__Activity_change_control_postreview_open">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-postreview__Activity_change_control_postreview_verify_di" bpmnElement="change-control-postreview__Activity_change_control_postreview_verify">
+        <dc:Bounds x="640" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-postreview__Event_end_di" bpmnElement="change-control-postreview__Event_end">
+        <dc:Bounds x="1000" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-postreview__Flow_1_di" bpmnElement="change-control-postreview__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-postreview__Flow_2_di" bpmnElement="change-control-postreview__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="600" y="140" />
+        <di:waypoint x="600" y="360" />
+        <di:waypoint x="640" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-postreview__Flow_3_di" bpmnElement="change-control-postreview__Flow_3">
+        <di:waypoint x="800" y="360" />
+        <di:waypoint x="1000" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="change-control-overdue__Diagram">
+    <bpmndi:BPMNPlane id="change-control-overdue__Plane" bpmnElement="change-control-overdue__Collaboration_change-control-overdue">
+      <bpmndi:BPMNShape id="change-control-overdue__Pool_di" bpmnElement="change-control-overdue__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-overdue__Lane_0_di" bpmnElement="change-control-overdue__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-overdue__Event_start_di" bpmnElement="change-control-overdue__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-overdue__Activity_change_control_overdue_remind_di" bpmnElement="change-control-overdue__Activity_change_control_overdue_remind">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="change-control-overdue__Event_end_di" bpmnElement="change-control-overdue__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="change-control-overdue__Flow_1_di" bpmnElement="change-control-overdue__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="change-control-overdue__Flow_2_di" bpmnElement="change-control-overdue__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

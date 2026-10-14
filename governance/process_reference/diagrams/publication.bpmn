@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_publication" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_publication" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_publication">
     <bpmn:participant id="Pool" name="Publish institutional information" processRef="Process_publication" />
   </bpmn:collaboration>
@@ -8,34 +8,41 @@
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Editor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_update_start</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Authorized publisher">
+      <bpmn:lane id="Lane_1" name="Designated publisher">
+        <bpmn:flowNodeRef>Gateway_join_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_publish</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Authorized publisher">
         <bpmn:flowNodeRef>Event_withdraw_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_withdraw</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_withdraw_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Designated publisher">
-        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
-        <bpmn:flowNodeRef>Activity_publish</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Approved content ready for publication">
       <bpmn:documentation>Approved content ready for publication</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Prepare publication draft" calledElement="Process_publication-prepare">
-      <bpmn:documentation>From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Prepare publication draft" calledElement="Process_publication-prepare">
+      <bpmn:documentation>From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Submit editorial review" calledElement="Process_publication-submit">
@@ -43,10 +50,15 @@
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review public content" calledElement="Process_publication-review">
-      <bpmn:documentation>Check the public payload and source eligibility; approve or return with a reason.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_review">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_review" name="Review public content" calledElement="Process_publication-review">
+      <bpmn:documentation>Check the public payload and source eligibility; approve or return with a reason.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Review outcome?">
@@ -68,6 +80,9 @@
     <bpmn:startEvent id="Event_withdraw_start" name="Publication withdrawal requested">
       <bpmn:documentation>Publication withdrawal requested</bpmn:documentation>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_withdraw_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Publication withdrawal requested</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_withdraw" name="Withdraw published information" calledElement="Process_publication-withdraw">
       <bpmn:documentation>Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.</bpmn:documentation>
@@ -81,176 +96,554 @@
     <bpmn:startEvent id="Event_update_start" name="Published or withdrawn content to update">
       <bpmn:documentation>Published or withdrawn content to update</bpmn:documentation>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_update_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Published or withdrawn content to update</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_reassign" name="Reassign publisher" calledElement="Process_publication-reassign">
       <bpmn:documentation>While the publication is under review, choose another eligible publisher who is neither the submitter nor the editor and record the reason. The new publisher is notified and a REASSIGN transition records the change.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Event_update_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Event_update_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_prepare" targetRef="Activity_submit" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_submit" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_submit" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_6" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_7" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_publish" />
-    <bpmn:sequenceFlow id="Flow_8" name="Reassign publisher" sourceRef="Gateway_decision" targetRef="Activity_reassign" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_reassign" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_6" name="Return with reason" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Review outcome? — Return with reason</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_publish">
+      <bpmn:conditionExpression>Review outcome? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="Reassign publisher" sourceRef="Gateway_decision" targetRef="Activity_reassign">
+      <bpmn:conditionExpression>Review outcome? — Reassign publisher</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_reassign" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_publish" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Event_withdraw_start" targetRef="Activity_withdraw" />
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_withdraw" targetRef="Event_withdraw_end" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_join_review" targetRef="Activity_review" />
+  </bpmn:process>
+  <bpmn:collaboration id="publication-prepare__Collaboration_publication-prepare">
+    <bpmn:participant id="publication-prepare__Pool" name="Prepare publication draft" processRef="Process_publication-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_publication-prepare" isExecutable="false">
+    <bpmn:documentation>From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.</bpmn:documentation>
+    <bpmn:laneSet id="publication-prepare__LaneSet">
+      <bpmn:lane id="publication-prepare__Lane_0" name="Editor">
+        <bpmn:flowNodeRef>publication-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-prepare__Activity_publication_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="publication-prepare__Event_start" name="Eligible source and permitted public fields">
+      <bpmn:documentation>Ready to prepare publication draft: Eligible source and permitted public fields.</bpmn:documentation>
+      <bpmn:outgoing>publication-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="publication-prepare__Activity_publication_prepare_1" name="Prepare publication draft">
+      <bpmn:documentation>From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.</bpmn:documentation>
+      <bpmn:incoming>publication-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>publication-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="publication-prepare__Event_end" name="Public content draft">
+      <bpmn:documentation>Public content draft</bpmn:documentation>
+      <bpmn:incoming>publication-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="publication-prepare__Flow_1" sourceRef="publication-prepare__Event_start" targetRef="publication-prepare__Activity_publication_prepare_1" />
+    <bpmn:sequenceFlow id="publication-prepare__Flow_2" sourceRef="publication-prepare__Activity_publication_prepare_1" targetRef="publication-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="publication-submit__Collaboration_publication-submit">
+    <bpmn:participant id="publication-submit__Pool" name="Submit editorial review" processRef="Process_publication-submit" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_publication-submit" isExecutable="false">
+    <bpmn:documentation>Select a designated independent publisher and submit the draft.</bpmn:documentation>
+    <bpmn:laneSet id="publication-submit__LaneSet">
+      <bpmn:lane id="publication-submit__Lane_0" name="Editor">
+        <bpmn:flowNodeRef>publication-submit__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-submit__Activity_publication_submit_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-submit__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="publication-submit__Event_start" name="Draft and independent publisher">
+      <bpmn:documentation>Ready to submit editorial review: Draft and independent publisher.</bpmn:documentation>
+      <bpmn:outgoing>publication-submit__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="publication-submit__Activity_publication_submit_1" name="Submit editorial review">
+      <bpmn:documentation>Select a designated independent publisher and submit the draft.</bpmn:documentation>
+      <bpmn:incoming>publication-submit__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>publication-submit__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="publication-submit__Event_end" name="Submitted publication">
+      <bpmn:documentation>Submitted publication</bpmn:documentation>
+      <bpmn:incoming>publication-submit__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="publication-submit__Flow_1" sourceRef="publication-submit__Event_start" targetRef="publication-submit__Activity_publication_submit_1" />
+    <bpmn:sequenceFlow id="publication-submit__Flow_2" sourceRef="publication-submit__Activity_publication_submit_1" targetRef="publication-submit__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="publication-review__Collaboration_publication-review">
+    <bpmn:participant id="publication-review__Pool" name="Review public content" processRef="Process_publication-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_publication-review" isExecutable="false">
+    <bpmn:documentation>Check the public payload and source eligibility; approve or return with a reason.</bpmn:documentation>
+    <bpmn:laneSet id="publication-review__LaneSet">
+      <bpmn:lane id="publication-review__Lane_0" name="Designated publisher">
+        <bpmn:flowNodeRef>publication-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-review__Activity_publication_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="publication-review__Event_start" name="Public payload and current source eligibility">
+      <bpmn:documentation>Ready to review public content: Public payload and current source eligibility.</bpmn:documentation>
+      <bpmn:outgoing>publication-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="publication-review__Activity_publication_review_1" name="Review public content">
+      <bpmn:documentation>Check the public payload and source eligibility; approve or return with a reason.</bpmn:documentation>
+      <bpmn:incoming>publication-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>publication-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="publication-review__Event_end" name="Approved or returned content">
+      <bpmn:documentation>Approved or returned content</bpmn:documentation>
+      <bpmn:incoming>publication-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="publication-review__Flow_1" sourceRef="publication-review__Event_start" targetRef="publication-review__Activity_publication_review_1" />
+    <bpmn:sequenceFlow id="publication-review__Flow_2" sourceRef="publication-review__Activity_publication_review_1" targetRef="publication-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="publication-publish__Collaboration_publication-publish">
+    <bpmn:participant id="publication-publish__Pool" name="Create immutable public snapshot" processRef="Process_publication-publish" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_publication-publish" isExecutable="false">
+    <bpmn:documentation>Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.</bpmn:documentation>
+    <bpmn:laneSet id="publication-publish__LaneSet">
+      <bpmn:lane id="publication-publish__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>publication-publish__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-publish__Activity_publication_publish_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-publish__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="publication-publish__Event_start" name="Approved publication snapshot">
+      <bpmn:documentation>Ready to create immutable public snapshot: Approved publication snapshot.</bpmn:documentation>
+      <bpmn:outgoing>publication-publish__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="publication-publish__Activity_publication_publish_1" name="Create immutable public snapshot">
+      <bpmn:documentation>Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.</bpmn:documentation>
+      <bpmn:incoming>publication-publish__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>publication-publish__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="publication-publish__Event_end" name="Immutable public artifact">
+      <bpmn:documentation>Immutable public artifact</bpmn:documentation>
+      <bpmn:incoming>publication-publish__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="publication-publish__Flow_1" sourceRef="publication-publish__Event_start" targetRef="publication-publish__Activity_publication_publish_1" />
+    <bpmn:sequenceFlow id="publication-publish__Flow_2" sourceRef="publication-publish__Activity_publication_publish_1" targetRef="publication-publish__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="publication-withdraw__Collaboration_publication-withdraw">
+    <bpmn:participant id="publication-withdraw__Pool" name="Withdraw published information" processRef="Process_publication-withdraw" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_publication-withdraw" isExecutable="false">
+    <bpmn:documentation>Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.</bpmn:documentation>
+    <bpmn:laneSet id="publication-withdraw__LaneSet">
+      <bpmn:lane id="publication-withdraw__Lane_0" name="Authorized publisher">
+        <bpmn:flowNodeRef>publication-withdraw__Activity_publication_withdraw_withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-withdraw__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-withdraw__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="publication-withdraw__Activity_publication_withdraw_withdraw" name="Withdraw the current public snapshot">
+      <bpmn:documentation>Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.</bpmn:documentation>
+      <bpmn:incoming>publication-withdraw__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>publication-withdraw__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:startEvent id="publication-withdraw__Event_start" name="Publication withdrawal requested">
+      <bpmn:documentation>Publication withdrawal requested</bpmn:documentation>
+      <bpmn:outgoing>publication-withdraw__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="publication-withdraw__Event_end" name="Withdrawn publication">
+      <bpmn:documentation>Withdrawn publication</bpmn:documentation>
+      <bpmn:incoming>publication-withdraw__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="publication-withdraw__Flow_1" sourceRef="publication-withdraw__Event_start" targetRef="publication-withdraw__Activity_publication_withdraw_withdraw" />
+    <bpmn:sequenceFlow id="publication-withdraw__Flow_2" sourceRef="publication-withdraw__Activity_publication_withdraw_withdraw" targetRef="publication-withdraw__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="publication-reassign__Collaboration_publication-reassign">
+    <bpmn:participant id="publication-reassign__Pool" name="Reassign publisher" processRef="Process_publication-reassign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_publication-reassign" isExecutable="false">
+    <bpmn:documentation>While the publication is under review, choose another eligible publisher who is neither the submitter nor the editor and record the reason. The new publisher is notified and a REASSIGN transition records the change.</bpmn:documentation>
+    <bpmn:laneSet id="publication-reassign__LaneSet">
+      <bpmn:lane id="publication-reassign__Lane_0" name="Authorized publisher">
+        <bpmn:flowNodeRef>publication-reassign__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-reassign__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>publication-reassign__Activity_publication_reassign_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="publication-reassign__Event_start" name="Publication under review and another eligible publisher">
+      <bpmn:documentation>Ready to reassign publisher: Publication under review and another eligible publisher.</bpmn:documentation>
+      <bpmn:outgoing>publication-reassign__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="publication-reassign__Event_end" name="Publication assigned to the new publisher">
+      <bpmn:documentation>Publication assigned to the new publisher</bpmn:documentation>
+      <bpmn:incoming>publication-reassign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="publication-reassign__Activity_publication_reassign_reassign" name="Reassign the designated publisher">
+      <bpmn:documentation>While the publication is under review, choose another eligible publisher who is neither the submitter nor the editor and record the reason. The new publisher is notified and a REASSIGN transition records the change.</bpmn:documentation>
+      <bpmn:incoming>publication-reassign__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>publication-reassign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="publication-reassign__Flow_1" sourceRef="publication-reassign__Event_start" targetRef="publication-reassign__Activity_publication_reassign_reassign" />
+    <bpmn:sequenceFlow id="publication-reassign__Flow_2" sourceRef="publication-reassign__Activity_publication_reassign_reassign" targetRef="publication-reassign__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_publication">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2760" height="1120" />
+        <dc:Bounds x="40" y="40" width="2580" height="1060" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2730" height="280" />
+        <dc:Bounds x="70" y="40" width="2550" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2730" height="280" />
+        <dc:Bounds x="70" y="440" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2730" height="280" />
+        <dc:Bounds x="70" y="660" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2730" height="280" />
+        <dc:Bounds x="70" y="880" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="967" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="1116" y="186" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
-        <dc:Bounds x="1326" y="186" width="158" height="88" />
+        <dc:Bounds x="940" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
+        <dc:Bounds x="1300" y="520" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1536" y="746" width="158" height="88" />
+        <dc:Bounds x="1480" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1800" y="765" width="50" height="50" />
+        <dc:Bounds x="1840" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="827" width="110" height="42" />
+          <dc:Bounds x="1702" y="468" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_publish_di" bpmnElement="Activity_publish" isExpanded="false">
-        <dc:Bounds x="1956" y="1026" width="158" height="88" />
+        <dc:Bounds x="2020" y="720" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2227" y="1052" width="36" height="36" />
+        <dc:Bounds x="2380" y="740" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="1100" width="110" height="42" />
+          <dc:Bounds x="2325" y="790" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_withdraw_start_di" bpmnElement="Event_withdraw_start">
-        <dc:Bounds x="337" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="300" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="1010" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_withdraw_di" bpmnElement="Activity_withdraw" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="940" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_withdraw_end_di" bpmnElement="Event_withdraw_end">
-        <dc:Bounds x="757" y="492" width="36" height="36" />
+        <dc:Bounds x="700" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="540" width="110" height="42" />
+          <dc:Bounds x="645" y="1010" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_update_start_di" bpmnElement="Event_update_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reassign_di" bpmnElement="Activity_reassign" isExpanded="false">
-        <dc:Bounds x="2376" y="466" width="158" height="88" />
+        <dc:Bounds x="2020" y="940" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1003" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="179" y="230" />
-        <di:waypoint x="179" y="80" />
-        <di:waypoint x="1100" y="80" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="380" y="320" />
+        <di:waypoint x="380" y="146" />
+        <di:waypoint x="406" y="146" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1274" y="230" />
-        <di:waypoint x="1326" y="230" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="940" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1484" y="230" />
-        <di:waypoint x="1500" y="230" />
-        <di:waypoint x="1500" y="94" />
-        <di:waypoint x="1520" y="94" />
-        <di:waypoint x="1520" y="790" />
-        <di:waypoint x="1536" y="790" />
+        <di:waypoint x="1100" y="140" />
+        <di:waypoint x="1320" y="140" />
+        <di:waypoint x="1320" y="520" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1694" y="790" />
-        <di:waypoint x="1800" y="790" />
+        <di:waypoint x="1640" y="540" />
+        <di:waypoint x="1840" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1850" y="790" />
-        <di:waypoint x="1866" y="790" />
-        <di:waypoint x="1866" y="108" />
-        <di:waypoint x="1100" y="108" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="1860" y="520" />
+        <di:waypoint x="1860" y="80" />
+        <di:waypoint x="420" y="80" />
+        <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1447" y="78" width="126" height="26" />
+          <dc:Bounds x="1106" y="90" width="68" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1850" y="790" />
-        <di:waypoint x="1866" y="790" />
-        <di:waypoint x="1866" y="640" />
-        <di:waypoint x="1940" y="640" />
-        <di:waypoint x="1940" y="1070" />
-        <di:waypoint x="1956" y="1070" />
+        <di:waypoint x="1874" y="546" />
+        <di:waypoint x="1900" y="546" />
+        <di:waypoint x="1900" y="760" />
+        <di:waypoint x="2020" y="760" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1900" y="610" width="60" height="26" />
+          <dc:Bounds x="1910" y="590.5" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1850" y="790" />
-        <di:waypoint x="1866" y="790" />
-        <di:waypoint x="1866" y="360" />
-        <di:waypoint x="2360" y="360" />
-        <di:waypoint x="2360" y="510" />
-        <di:waypoint x="2376" y="510" />
+        <di:waypoint x="1860" y="560" />
+        <di:waypoint x="1860" y="980" />
+        <di:waypoint x="2020" y="980" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2077" y="330" width="126" height="26" />
+          <dc:Bounds x="1799" y="754.5" width="51" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2534" y="510" />
-        <di:waypoint x="2550" y="510" />
-        <di:waypoint x="2550" y="396" />
-        <di:waypoint x="1520" y="396" />
-        <di:waypoint x="1520" y="790" />
-        <di:waypoint x="1536" y="790" />
+        <di:waypoint x="2180" y="980" />
+        <di:waypoint x="2200" y="980" />
+        <di:waypoint x="2200" y="1040" />
+        <di:waypoint x="1320" y="1040" />
+        <di:waypoint x="1320" y="560" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2114" y="1070" />
-        <di:waypoint x="2227" y="1070" />
+        <di:waypoint x="2180" y="760" />
+        <di:waypoint x="2380" y="760" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="373" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="200" y="980" />
+        <di:waypoint x="340" y="980" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="757" y="510" />
+        <di:waypoint x="500" y="980" />
+        <di:waypoint x="700" y="980" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1340" y="540" />
+        <di:waypoint x="1480" y="540" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="publication-prepare__Diagram">
+    <bpmndi:BPMNPlane id="publication-prepare__Plane" bpmnElement="publication-prepare__Collaboration_publication-prepare">
+      <bpmndi:BPMNShape id="publication-prepare__Pool_di" bpmnElement="publication-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-prepare__Lane_0_di" bpmnElement="publication-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-prepare__Event_start_di" bpmnElement="publication-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-prepare__Activity_publication_prepare_1_di" bpmnElement="publication-prepare__Activity_publication_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-prepare__Event_end_di" bpmnElement="publication-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="publication-prepare__Flow_1_di" bpmnElement="publication-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-prepare__Flow_2_di" bpmnElement="publication-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="publication-submit__Diagram">
+    <bpmndi:BPMNPlane id="publication-submit__Plane" bpmnElement="publication-submit__Collaboration_publication-submit">
+      <bpmndi:BPMNShape id="publication-submit__Pool_di" bpmnElement="publication-submit__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-submit__Lane_0_di" bpmnElement="publication-submit__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-submit__Event_start_di" bpmnElement="publication-submit__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-submit__Activity_publication_submit_1_di" bpmnElement="publication-submit__Activity_publication_submit_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-submit__Event_end_di" bpmnElement="publication-submit__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="publication-submit__Flow_1_di" bpmnElement="publication-submit__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-submit__Flow_2_di" bpmnElement="publication-submit__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="publication-review__Diagram">
+    <bpmndi:BPMNPlane id="publication-review__Plane" bpmnElement="publication-review__Collaboration_publication-review">
+      <bpmndi:BPMNShape id="publication-review__Pool_di" bpmnElement="publication-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-review__Lane_0_di" bpmnElement="publication-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-review__Event_start_di" bpmnElement="publication-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-review__Activity_publication_review_1_di" bpmnElement="publication-review__Activity_publication_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-review__Event_end_di" bpmnElement="publication-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="publication-review__Flow_1_di" bpmnElement="publication-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-review__Flow_2_di" bpmnElement="publication-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="publication-publish__Diagram">
+    <bpmndi:BPMNPlane id="publication-publish__Plane" bpmnElement="publication-publish__Collaboration_publication-publish">
+      <bpmndi:BPMNShape id="publication-publish__Pool_di" bpmnElement="publication-publish__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-publish__Lane_0_di" bpmnElement="publication-publish__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-publish__Event_start_di" bpmnElement="publication-publish__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-publish__Activity_publication_publish_1_di" bpmnElement="publication-publish__Activity_publication_publish_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-publish__Event_end_di" bpmnElement="publication-publish__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="publication-publish__Flow_1_di" bpmnElement="publication-publish__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-publish__Flow_2_di" bpmnElement="publication-publish__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="publication-withdraw__Diagram">
+    <bpmndi:BPMNPlane id="publication-withdraw__Plane" bpmnElement="publication-withdraw__Collaboration_publication-withdraw">
+      <bpmndi:BPMNShape id="publication-withdraw__Pool_di" bpmnElement="publication-withdraw__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-withdraw__Lane_0_di" bpmnElement="publication-withdraw__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-withdraw__Activity_publication_withdraw_withdraw_di" bpmnElement="publication-withdraw__Activity_publication_withdraw_withdraw">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-withdraw__Event_start_di" bpmnElement="publication-withdraw__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-withdraw__Event_end_di" bpmnElement="publication-withdraw__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="publication-withdraw__Flow_1_di" bpmnElement="publication-withdraw__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-withdraw__Flow_2_di" bpmnElement="publication-withdraw__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="publication-reassign__Diagram">
+    <bpmndi:BPMNPlane id="publication-reassign__Plane" bpmnElement="publication-reassign__Collaboration_publication-reassign">
+      <bpmndi:BPMNShape id="publication-reassign__Pool_di" bpmnElement="publication-reassign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-reassign__Lane_0_di" bpmnElement="publication-reassign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-reassign__Event_start_di" bpmnElement="publication-reassign__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-reassign__Event_end_di" bpmnElement="publication-reassign__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publication-reassign__Activity_publication_reassign_reassign_di" bpmnElement="publication-reassign__Activity_publication_reassign_reassign">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="publication-reassign__Flow_1_di" bpmnElement="publication-reassign__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="publication-reassign__Flow_2_di" bpmnElement="publication-reassign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

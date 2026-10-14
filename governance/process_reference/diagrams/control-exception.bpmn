@@ -1,41 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_control-exception" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_control-exception" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_control-exception">
     <bpmn:participant id="Pool" name="Decide control exceptions" processRef="Process_control-exception" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-exception" isExecutable="false">
     <bpmn:documentation>Record exception rationale and authority while keeping mandatory obligations in assessment scope.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Worker">
-        <bpmn:flowNodeRef>Event_expire_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_expire</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_expire_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Program manager">
+      <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_monitor</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_renew</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_close_start</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Independent global reviewer">
+      <bpmn:lane id="Lane_1" name="Independent global reviewer">
         <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_outcome</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_rejected_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_close_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_close_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Worker">
+        <bpmn:flowNodeRef>Event_expire_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_expire</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_expire_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Exception request prepared">
       <bpmn:documentation>Exception request prepared</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Record exception request" calledElement="Process_control-exception-prepare">
-      <bpmn:documentation>Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Record exception request" calledElement="Process_control-exception-prepare">
+      <bpmn:documentation>Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_assess" name="Check mandatory requirement boundary" calledElement="Process_control-exception-assess">
@@ -76,6 +82,9 @@
     <bpmn:startEvent id="Event_close_start" name="Exception withdrawal or revocation requested">
       <bpmn:documentation>Exception withdrawal or revocation requested</bpmn:documentation>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_close_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Exception withdrawal or revocation requested</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_close" name="Withdraw or revoke a control exception" calledElement="Process_control-exception-close">
       <bpmn:documentation>Withdraw your own pending request with a reason. The service records a WITHDRAW transition and closes the pending decision task. Revoke an approved exception with a reason. The requester cannot revoke their own approved exception; the actor needs global compliance-program approval authority. A pending or approved renewal is revoked with it and the requesters are notified.</bpmn:documentation>
@@ -89,6 +98,9 @@
     <bpmn:startEvent id="Event_expire_start" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_expire_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_expire" name="Expire exceptions and send reminders" calledElement="Process_control-exception-expire">
       <bpmn:documentation>Every day, approved exceptions past their validity become EXPIRED and the requester is told the control needs assessment again, unless an approved renewal takes over. Exceptions ending in 7, 3, 1 or 0 days without an approved renewal remind the requester and the control owner. Archived programs are skipped.</bpmn:documentation>
@@ -99,189 +111,627 @@
       <bpmn:documentation>Expired exceptions and reminders recorded</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_assess" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_assess" targetRef="Activity_decide" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_decide" targetRef="Gateway_outcome" />
-    <bpmn:sequenceFlow id="Flow_5" name="Approved" sourceRef="Gateway_outcome" targetRef="Activity_monitor" />
-    <bpmn:sequenceFlow id="Flow_6" name="Rejected with reason" sourceRef="Gateway_outcome" targetRef="Event_rejected_end" />
+    <bpmn:sequenceFlow id="Flow_5" name="Approved" sourceRef="Gateway_outcome" targetRef="Activity_monitor">
+      <bpmn:conditionExpression>Exception decision? — Approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" name="Rejected with reason" sourceRef="Gateway_outcome" targetRef="Event_rejected_end">
+      <bpmn:conditionExpression>Exception decision? — Rejected with reason</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_monitor" targetRef="Gateway_renew" />
-    <bpmn:sequenceFlow id="Flow_8" name="Renewal requested" sourceRef="Gateway_renew" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_9" name="Validity ends" sourceRef="Gateway_renew" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_8" name="Renewal requested" sourceRef="Gateway_renew" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Renew before it ends? — Renewal requested</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Validity ends" sourceRef="Gateway_renew" targetRef="Event_end">
+      <bpmn:conditionExpression>Renew before it ends? — Validity ends</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Event_close_start" targetRef="Activity_close" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_close" targetRef="Event_close_end" />
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Event_expire_start" targetRef="Activity_expire" />
     <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_expire" targetRef="Event_expire_end" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-exception-prepare__Collaboration_control-exception-prepare">
+    <bpmn:participant id="control-exception-prepare__Pool" name="Record exception request" processRef="Process_control-exception-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-exception-prepare" isExecutable="false">
+    <bpmn:documentation>Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task.</bpmn:documentation>
+    <bpmn:laneSet id="control-exception-prepare__LaneSet">
+      <bpmn:lane id="control-exception-prepare__Lane_0" name="Program manager">
+        <bpmn:flowNodeRef>control-exception-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-prepare__Activity_control_exception_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-exception-prepare__Event_start" name="Requirement, rationale and proposed validity">
+      <bpmn:documentation>Ready to record exception request: Requirement, rationale and proposed validity.</bpmn:documentation>
+      <bpmn:outgoing>control-exception-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-exception-prepare__Activity_control_exception_prepare_1" name="Record exception request">
+      <bpmn:documentation>Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task.</bpmn:documentation>
+      <bpmn:incoming>control-exception-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-exception-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-exception-prepare__Event_end" name="Exception request">
+      <bpmn:documentation>Exception request</bpmn:documentation>
+      <bpmn:incoming>control-exception-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-exception-prepare__Flow_1" sourceRef="control-exception-prepare__Event_start" targetRef="control-exception-prepare__Activity_control_exception_prepare_1" />
+    <bpmn:sequenceFlow id="control-exception-prepare__Flow_2" sourceRef="control-exception-prepare__Activity_control_exception_prepare_1" targetRef="control-exception-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-exception-assess__Collaboration_control-exception-assess">
+    <bpmn:participant id="control-exception-assess__Pool" name="Check mandatory requirement boundary" processRef="Process_control-exception-assess" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-exception-assess" isExecutable="false">
+    <bpmn:documentation>Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity. These checks run in the same decision action; the requester never decides.</bpmn:documentation>
+    <bpmn:laneSet id="control-exception-assess__LaneSet">
+      <bpmn:lane id="control-exception-assess__Lane_0" name="Independent global reviewer">
+        <bpmn:flowNodeRef>control-exception-assess__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-assess__Activity_control_exception_assess_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-assess__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-exception-assess__Event_start" name="Requirement classification and expiry">
+      <bpmn:documentation>Ready to check mandatory requirement boundary: Requirement classification and expiry.</bpmn:documentation>
+      <bpmn:outgoing>control-exception-assess__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-exception-assess__Activity_control_exception_assess_1" name="Check mandatory requirement boundary">
+      <bpmn:documentation>Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity. These checks run in the same decision action; the requester never decides.</bpmn:documentation>
+      <bpmn:incoming>control-exception-assess__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-exception-assess__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-exception-assess__Event_end" name="Exception eligibility assessment">
+      <bpmn:documentation>Exception eligibility assessment</bpmn:documentation>
+      <bpmn:incoming>control-exception-assess__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-exception-assess__Flow_1" sourceRef="control-exception-assess__Event_start" targetRef="control-exception-assess__Activity_control_exception_assess_1" />
+    <bpmn:sequenceFlow id="control-exception-assess__Flow_2" sourceRef="control-exception-assess__Activity_control_exception_assess_1" targetRef="control-exception-assess__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-exception-decide__Collaboration_control-exception-decide">
+    <bpmn:participant id="control-exception-decide__Pool" name="Record exception decision" processRef="Process_control-exception-decide" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-exception-decide" isExecutable="false">
+    <bpmn:documentation>Approve or reject the exception through its decision action; a rejection needs a reason. Approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated. The requester is notified.</bpmn:documentation>
+    <bpmn:laneSet id="control-exception-decide__LaneSet">
+      <bpmn:lane id="control-exception-decide__Lane_0" name="Independent global reviewer">
+        <bpmn:flowNodeRef>control-exception-decide__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-decide__Activity_control_exception_decide_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-decide__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-exception-decide__Event_start" name="Eligible request and decision authority">
+      <bpmn:documentation>Ready to record exception decision: Eligible request and decision authority.</bpmn:documentation>
+      <bpmn:outgoing>control-exception-decide__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-exception-decide__Activity_control_exception_decide_1" name="Record exception decision">
+      <bpmn:documentation>Approve or reject the exception through its decision action; a rejection needs a reason. Approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated. The requester is notified.</bpmn:documentation>
+      <bpmn:incoming>control-exception-decide__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-exception-decide__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-exception-decide__Event_end" name="Approved or rejected exception">
+      <bpmn:documentation>Approved or rejected exception</bpmn:documentation>
+      <bpmn:incoming>control-exception-decide__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-exception-decide__Flow_1" sourceRef="control-exception-decide__Event_start" targetRef="control-exception-decide__Activity_control_exception_decide_1" />
+    <bpmn:sequenceFlow id="control-exception-decide__Flow_2" sourceRef="control-exception-decide__Activity_control_exception_decide_1" targetRef="control-exception-decide__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-exception-monitor__Collaboration_control-exception-monitor">
+    <bpmn:participant id="control-exception-monitor__Pool" name="Follow an approved exception" processRef="Process_control-exception-monitor" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-exception-monitor" isExecutable="false">
+    <bpmn:documentation>While the exception is valid the control stays out of new campaigns and recurrence; its compensating controls are text and are not assessed. Reminders arrive 7, 3, 1 and 0 days before it ends; request a renewal in its last 30 days or let it expire, after which the control is assessed again.</bpmn:documentation>
+    <bpmn:laneSet id="control-exception-monitor__LaneSet">
+      <bpmn:lane id="control-exception-monitor__Lane_0" name="Program manager">
+        <bpmn:flowNodeRef>control-exception-monitor__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-monitor__Activity_control_exception_monitor_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-monitor__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-exception-monitor__Event_start" name="Approved exception and its validity">
+      <bpmn:documentation>Approved exception in force</bpmn:documentation>
+      <bpmn:outgoing>control-exception-monitor__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="control-exception-monitor__Activity_control_exception_monitor_1" name="Follow an approved exception">
+      <bpmn:documentation>While the exception is valid the control stays out of new campaigns and recurrence; its compensating controls are text and are not assessed. Reminders arrive 7, 3, 1 and 0 days before it ends; request a renewal in its last 30 days or let it expire, after which the control is assessed again.</bpmn:documentation>
+      <bpmn:incoming>control-exception-monitor__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-exception-monitor__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="control-exception-monitor__Event_end" name="Renewal request or exception left to expire">
+      <bpmn:documentation>Renewal request or exception left to expire</bpmn:documentation>
+      <bpmn:incoming>control-exception-monitor__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-exception-monitor__Flow_1" sourceRef="control-exception-monitor__Event_start" targetRef="control-exception-monitor__Activity_control_exception_monitor_1" />
+    <bpmn:sequenceFlow id="control-exception-monitor__Flow_2" sourceRef="control-exception-monitor__Activity_control_exception_monitor_1" targetRef="control-exception-monitor__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-exception-close__Collaboration_control-exception-close">
+    <bpmn:participant id="control-exception-close__Pool" name="Withdraw or revoke a control exception" processRef="Process_control-exception-close" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-exception-close" isExecutable="false">
+    <bpmn:documentation>Withdraw your own pending request with a reason. The service records a WITHDRAW transition and closes the pending decision task. Revoke an approved exception with a reason. The requester cannot revoke their own approved exception; the actor needs global compliance-program approval authority. A pending or approved renewal is revoked with it and the requesters are notified.</bpmn:documentation>
+    <bpmn:laneSet id="control-exception-close__LaneSet">
+      <bpmn:lane id="control-exception-close__Lane_0" name="Exception requester">
+        <bpmn:flowNodeRef>control-exception-close__Activity_control_exception_close_withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-close__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="control-exception-close__Lane_1" name="Independent global reviewer">
+        <bpmn:flowNodeRef>control-exception-close__Activity_control_exception_close_revoke</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-close__Event_end_revoke</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="control-exception-close__Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>control-exception-close__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-close__Gateway_state</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="control-exception-close__Activity_control_exception_close_withdraw" name="Withdraw an undecided exception request">
+      <bpmn:documentation>Withdraw your own pending request with a reason. The service records a WITHDRAW transition and closes the pending decision task.</bpmn:documentation>
+      <bpmn:incoming>control-exception-close__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>control-exception-close__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="control-exception-close__Activity_control_exception_close_revoke" name="Revoke an approved exception">
+      <bpmn:documentation>Revoke an approved exception with a reason. The requester cannot revoke their own approved exception; the actor needs global compliance-program approval authority. A pending or approved renewal is revoked with it and the requesters are notified.</bpmn:documentation>
+      <bpmn:incoming>control-exception-close__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>control-exception-close__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:startEvent id="control-exception-close__Event_start" name="Exception withdrawal or revocation requested">
+      <bpmn:documentation>Exception withdrawal or revocation requested</bpmn:documentation>
+      <bpmn:outgoing>control-exception-close__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="control-exception-close__Event_end" name="Withdrawn request with REVOKED status">
+      <bpmn:documentation>Withdrawn request with REVOKED status</bpmn:documentation>
+      <bpmn:incoming>control-exception-close__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="control-exception-close__Gateway_state" name="Current exception state?">
+      <bpmn:documentation>Current exception state?</bpmn:documentation>
+      <bpmn:incoming>control-exception-close__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-exception-close__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>control-exception-close__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="control-exception-close__Event_end_revoke" name="Revoked exception">
+      <bpmn:documentation>Revoked exception</bpmn:documentation>
+      <bpmn:incoming>control-exception-close__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-exception-close__Flow_1" sourceRef="control-exception-close__Event_start" targetRef="control-exception-close__Gateway_state" />
+    <bpmn:sequenceFlow id="control-exception-close__Flow_2" name="Requested" sourceRef="control-exception-close__Gateway_state" targetRef="control-exception-close__Activity_control_exception_close_withdraw">
+      <bpmn:conditionExpression>Current exception state? — Requested</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="control-exception-close__Flow_3" name="Approved" sourceRef="control-exception-close__Gateway_state" targetRef="control-exception-close__Activity_control_exception_close_revoke">
+      <bpmn:conditionExpression>Current exception state? — Approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="control-exception-close__Flow_4" sourceRef="control-exception-close__Activity_control_exception_close_withdraw" targetRef="control-exception-close__Event_end" />
+    <bpmn:sequenceFlow id="control-exception-close__Flow_5" sourceRef="control-exception-close__Activity_control_exception_close_revoke" targetRef="control-exception-close__Event_end_revoke" />
+  </bpmn:process>
+  <bpmn:collaboration id="control-exception-expire__Collaboration_control-exception-expire">
+    <bpmn:participant id="control-exception-expire__Pool" name="Expire exceptions and send reminders" processRef="Process_control-exception-expire" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_control-exception-expire" isExecutable="false">
+    <bpmn:documentation>Every day, approved exceptions past their validity become EXPIRED and the requester is told the control needs assessment again, unless an approved renewal takes over. Exceptions ending in 7, 3, 1 or 0 days without an approved renewal remind the requester and the control owner. Archived programs are skipped.</bpmn:documentation>
+    <bpmn:laneSet id="control-exception-expire__LaneSet">
+      <bpmn:lane id="control-exception-expire__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>control-exception-expire__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-expire__Activity_control_exception_expire_expire</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>control-exception-expire__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="control-exception-expire__Event_start" name="Approved exceptions and their validity">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>control-exception-expire__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="control-exception-expire__Activity_control_exception_expire_expire" name="Expire exceptions and send reminders">
+      <bpmn:documentation>Every day, approved exceptions past their validity become EXPIRED and the requester is told the control needs assessment again, unless an approved renewal takes over. Exceptions ending in 7, 3, 1 or 0 days without an approved renewal remind the requester and the control owner. Archived programs are skipped.</bpmn:documentation>
+      <bpmn:incoming>control-exception-expire__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>control-exception-expire__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="control-exception-expire__Event_end" name="Expired exceptions and reminders">
+      <bpmn:documentation>Expired exceptions and reminders</bpmn:documentation>
+      <bpmn:incoming>control-exception-expire__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="control-exception-expire__Flow_1" sourceRef="control-exception-expire__Event_start" targetRef="control-exception-expire__Activity_control_exception_expire_expire" />
+    <bpmn:sequenceFlow id="control-exception-expire__Flow_2" sourceRef="control-exception-expire__Activity_control_exception_expire_expire" targetRef="control-exception-expire__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_control-exception">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="3390" height="840" />
+        <dc:Bounds x="40" y="40" width="2580" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="3360" height="280" />
+        <dc:Bounds x="70" y="40" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="3360" height="280" />
+        <dc:Bounds x="70" y="260" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="3360" height="280" />
+        <dc:Bounds x="70" y="480" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="1387" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="1536" y="466" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assess_di" bpmnElement="Activity_assess" isExpanded="false">
-        <dc:Bounds x="1746" y="746" width="158" height="88" />
+        <dc:Bounds x="940" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
-        <dc:Bounds x="1956" y="746" width="158" height="88" />
+        <dc:Bounds x="1240" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_outcome_di" bpmnElement="Gateway_outcome">
-        <dc:Bounds x="2220" y="765" width="50" height="50" />
+        <dc:Bounds x="1600" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="827" width="110" height="42" />
+          <dc:Bounds x="1545" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_rejected_end_di" bpmnElement="Event_rejected_end">
-        <dc:Bounds x="3067" y="772" width="36" height="36" />
+        <dc:Bounds x="1840" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3030" y="820" width="110" height="42" />
+          <dc:Bounds x="1785" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_monitor_di" bpmnElement="Activity_monitor" isExpanded="false">
-        <dc:Bounds x="2376" y="466" width="158" height="88" />
+        <dc:Bounds x="1780" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_renew_di" bpmnElement="Gateway_renew">
-        <dc:Bounds x="2640" y="485" width="50" height="50" />
+        <dc:Bounds x="2140" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2610" y="547" width="110" height="42" />
+          <dc:Bounds x="2085" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2857" y="492" width="36" height="36" />
+        <dc:Bounds x="2380" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2820" y="540" width="110" height="42" />
+          <dc:Bounds x="2325" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_close_start_di" bpmnElement="Event_close_start">
-        <dc:Bounds x="757" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="906" y="746" width="158" height="88" />
+        <dc:Bounds x="340" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_close_end_di" bpmnElement="Event_close_end">
-        <dc:Bounds x="1177" y="772" width="36" height="36" />
+        <dc:Bounds x="700" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="820" width="110" height="42" />
+          <dc:Bounds x="645" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_expire_start_di" bpmnElement="Event_expire_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_expire_di" bpmnElement="Activity_expire" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_expire_end_di" bpmnElement="Event_expire_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="700" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="645" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1423" y="510" />
-        <di:waypoint x="1536" y="510" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1694" y="510" />
-        <di:waypoint x="1710" y="510" />
-        <di:waypoint x="1710" y="360" />
-        <di:waypoint x="1730" y="360" />
-        <di:waypoint x="1730" y="790" />
-        <di:waypoint x="1746" y="790" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="900" y="140" />
+        <di:waypoint x="900" y="360" />
+        <di:waypoint x="940" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1904" y="790" />
-        <di:waypoint x="1956" y="790" />
+        <di:waypoint x="1100" y="360" />
+        <di:waypoint x="1240" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="2114" y="790" />
-        <di:waypoint x="2220" y="790" />
+        <di:waypoint x="1400" y="360" />
+        <di:waypoint x="1600" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2270" y="790" />
-        <di:waypoint x="2286" y="790" />
-        <di:waypoint x="2286" y="374" />
-        <di:waypoint x="2360" y="374" />
-        <di:waypoint x="2360" y="510" />
-        <di:waypoint x="2376" y="510" />
+        <di:waypoint x="1620" y="340" />
+        <di:waypoint x="1620" y="140" />
+        <di:waypoint x="1780" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2320" y="344" width="60" height="26" />
+          <dc:Bounds x="1562" y="231" width="48" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2270" y="790" />
-        <di:waypoint x="2286" y="790" />
-        <di:waypoint x="2286" y="640" />
-        <di:waypoint x="3051" y="640" />
-        <di:waypoint x="3051" y="790" />
-        <di:waypoint x="3067" y="790" />
+        <di:waypoint x="1640" y="360" />
+        <di:waypoint x="1840" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2595" y="610" width="140" height="26" />
+          <dc:Bounds x="1701.5" y="319" width="77" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2534" y="510" />
-        <di:waypoint x="2640" y="510" />
+        <di:waypoint x="1940" y="140" />
+        <di:waypoint x="2140" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2690" y="510" />
-        <di:waypoint x="2706" y="510" />
-        <di:waypoint x="2706" y="410" />
-        <di:waypoint x="1520" y="410" />
-        <di:waypoint x="1520" y="510" />
-        <di:waypoint x="1536" y="510" />
+        <di:waypoint x="2160" y="120" />
+        <di:waypoint x="2160" y="80" />
+        <di:waypoint x="420" y="80" />
+        <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2080.5" y="380" width="119" height="26" />
+          <dc:Bounds x="1260.5" y="90" width="59" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2690" y="510" />
-        <di:waypoint x="2857" y="510" />
+        <di:waypoint x="2180" y="140" />
+        <di:waypoint x="2380" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2724.5" y="436" width="91" height="26" />
+          <dc:Bounds x="2239" y="99" width="82" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="793" y="510" />
-        <di:waypoint x="809" y="510" />
-        <di:waypoint x="809" y="446" />
-        <di:waypoint x="890" y="446" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="340" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="1064" y="790" />
-        <di:waypoint x="1177" y="790" />
+        <di:waypoint x="500" y="360" />
+        <di:waypoint x="700" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="340" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="500" y="580" />
+        <di:waypoint x="700" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-exception-prepare__Diagram">
+    <bpmndi:BPMNPlane id="control-exception-prepare__Plane" bpmnElement="control-exception-prepare__Collaboration_control-exception-prepare">
+      <bpmndi:BPMNShape id="control-exception-prepare__Pool_di" bpmnElement="control-exception-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-prepare__Lane_0_di" bpmnElement="control-exception-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-prepare__Event_start_di" bpmnElement="control-exception-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-prepare__Activity_control_exception_prepare_1_di" bpmnElement="control-exception-prepare__Activity_control_exception_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-prepare__Event_end_di" bpmnElement="control-exception-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-exception-prepare__Flow_1_di" bpmnElement="control-exception-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-prepare__Flow_2_di" bpmnElement="control-exception-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-exception-assess__Diagram">
+    <bpmndi:BPMNPlane id="control-exception-assess__Plane" bpmnElement="control-exception-assess__Collaboration_control-exception-assess">
+      <bpmndi:BPMNShape id="control-exception-assess__Pool_di" bpmnElement="control-exception-assess__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-assess__Lane_0_di" bpmnElement="control-exception-assess__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-assess__Event_start_di" bpmnElement="control-exception-assess__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-assess__Activity_control_exception_assess_1_di" bpmnElement="control-exception-assess__Activity_control_exception_assess_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-assess__Event_end_di" bpmnElement="control-exception-assess__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-exception-assess__Flow_1_di" bpmnElement="control-exception-assess__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-assess__Flow_2_di" bpmnElement="control-exception-assess__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-exception-decide__Diagram">
+    <bpmndi:BPMNPlane id="control-exception-decide__Plane" bpmnElement="control-exception-decide__Collaboration_control-exception-decide">
+      <bpmndi:BPMNShape id="control-exception-decide__Pool_di" bpmnElement="control-exception-decide__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-decide__Lane_0_di" bpmnElement="control-exception-decide__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-decide__Event_start_di" bpmnElement="control-exception-decide__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-decide__Activity_control_exception_decide_1_di" bpmnElement="control-exception-decide__Activity_control_exception_decide_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-decide__Event_end_di" bpmnElement="control-exception-decide__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-exception-decide__Flow_1_di" bpmnElement="control-exception-decide__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-decide__Flow_2_di" bpmnElement="control-exception-decide__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-exception-monitor__Diagram">
+    <bpmndi:BPMNPlane id="control-exception-monitor__Plane" bpmnElement="control-exception-monitor__Collaboration_control-exception-monitor">
+      <bpmndi:BPMNShape id="control-exception-monitor__Pool_di" bpmnElement="control-exception-monitor__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-monitor__Lane_0_di" bpmnElement="control-exception-monitor__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-monitor__Event_start_di" bpmnElement="control-exception-monitor__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-monitor__Activity_control_exception_monitor_1_di" bpmnElement="control-exception-monitor__Activity_control_exception_monitor_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-monitor__Event_end_di" bpmnElement="control-exception-monitor__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-exception-monitor__Flow_1_di" bpmnElement="control-exception-monitor__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-monitor__Flow_2_di" bpmnElement="control-exception-monitor__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-exception-close__Diagram">
+    <bpmndi:BPMNPlane id="control-exception-close__Plane" bpmnElement="control-exception-close__Collaboration_control-exception-close">
+      <bpmndi:BPMNShape id="control-exception-close__Pool_di" bpmnElement="control-exception-close__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1140" height="660" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Lane_0_di" bpmnElement="control-exception-close__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Lane_1_di" bpmnElement="control-exception-close__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Lane_2_di" bpmnElement="control-exception-close__Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="480" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Activity_control_exception_close_withdraw_di" bpmnElement="control-exception-close__Activity_control_exception_close_withdraw">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Activity_control_exception_close_revoke_di" bpmnElement="control-exception-close__Activity_control_exception_close_revoke">
+        <dc:Bounds x="580" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Event_start_di" bpmnElement="control-exception-close__Event_start">
+        <dc:Bounds x="160" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Event_end_di" bpmnElement="control-exception-close__Event_end">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Gateway_state_di" bpmnElement="control-exception-close__Gateway_state">
+        <dc:Bounds x="400" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="345" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-close__Event_end_revoke_di" bpmnElement="control-exception-close__Event_end_revoke">
+        <dc:Bounds x="940" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-exception-close__Flow_1_di" bpmnElement="control-exception-close__Flow_1">
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="400" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-close__Flow_2_di" bpmnElement="control-exception-close__Flow_2">
+        <di:waypoint x="420" y="560" />
+        <di:waypoint x="420" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="356" y="341" width="54" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-close__Flow_3_di" bpmnElement="control-exception-close__Flow_3">
+        <di:waypoint x="434" y="574" />
+        <di:waypoint x="460" y="574" />
+        <di:waypoint x="460" y="360" />
+        <di:waypoint x="580" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="470" y="458" width="48" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-close__Flow_4_di" bpmnElement="control-exception-close__Flow_4">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-close__Flow_5_di" bpmnElement="control-exception-close__Flow_5">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="940" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="control-exception-expire__Diagram">
+    <bpmndi:BPMNPlane id="control-exception-expire__Plane" bpmnElement="control-exception-expire__Collaboration_control-exception-expire">
+      <bpmndi:BPMNShape id="control-exception-expire__Pool_di" bpmnElement="control-exception-expire__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-expire__Lane_0_di" bpmnElement="control-exception-expire__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-expire__Event_start_di" bpmnElement="control-exception-expire__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-expire__Activity_control_exception_expire_expire_di" bpmnElement="control-exception-expire__Activity_control_exception_expire_expire">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="control-exception-expire__Event_end_di" bpmnElement="control-exception-expire__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="control-exception-expire__Flow_1_di" bpmnElement="control-exception-expire__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="control-exception-expire__Flow_2_di" bpmnElement="control-exception-expire__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

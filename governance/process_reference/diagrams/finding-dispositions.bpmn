@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_finding-dispositions" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_finding-dispositions" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_finding-dispositions">
     <bpmn:participant id="Pool" name="Finding disposition and control adjustment" processRef="Process_finding-dispositions" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-dispositions" isExecutable="false">
     <bpmn:documentation>Decide whether a finding requires correction, baseline replanning or justified retention of the existing control.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Finding owner with applicable authority">
-        <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_page_start</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_queue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_apply</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Finding owner with applicable authority">
+        <bpmn:flowNodeRef>Gateway_join_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_page_start</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Deficient control assessment approved">
@@ -26,10 +27,15 @@
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_decide" name="Decide the finding disposition" calledElement="Process_finding-dispositions-decide">
-      <bpmn:documentation>Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_decide">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_decide" name="Decide the finding disposition" calledElement="Process_finding-dispositions-decide">
+      <bpmn:documentation>Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_apply" name="Apply the disposition result" calledElement="Process_finding-dispositions-apply">
@@ -44,82 +50,336 @@
     <bpmn:startEvent id="Event_page_start" name="Control adjustment analyzed from the finding page">
       <bpmn:documentation>Control adjustment analyzed from the finding page</bpmn:documentation>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_page_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Control adjustment analyzed from the finding page</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_queue" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_queue" targetRef="Activity_decide" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_queue" targetRef="Gateway_join_decide" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_decide" targetRef="Activity_apply" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_apply" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Event_page_start" targetRef="Activity_decide" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Event_page_start" targetRef="Gateway_join_decide" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Gateway_join_decide" targetRef="Activity_decide" />
+  </bpmn:process>
+  <bpmn:collaboration id="finding-dispositions-queue__Collaboration_finding-dispositions-queue">
+    <bpmn:participant id="finding-dispositions-queue__Pool" name="Assign the pending disposition" processRef="Process_finding-dispositions-queue" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_finding-dispositions-queue" isExecutable="false">
+    <bpmn:documentation>When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.</bpmn:documentation>
+    <bpmn:laneSet id="finding-dispositions-queue__LaneSet">
+      <bpmn:lane id="finding-dispositions-queue__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>finding-dispositions-queue__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-queue__Activity_finding_dispositions_queue_queue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-queue__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="finding-dispositions-queue__Event_start" name="Finding raised by an approved assessment">
+      <bpmn:documentation>Deficient control assessment approved</bpmn:documentation>
+      <bpmn:outgoing>finding-dispositions-queue__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="finding-dispositions-queue__Activity_finding_dispositions_queue_queue" name="Create or refresh disposition responsibility">
+      <bpmn:documentation>When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-queue__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>finding-dispositions-queue__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="finding-dispositions-queue__Event_end" name="Pending disposition and assigned task">
+      <bpmn:documentation>Pending disposition and assigned task</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-queue__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="finding-dispositions-queue__Flow_1" sourceRef="finding-dispositions-queue__Event_start" targetRef="finding-dispositions-queue__Activity_finding_dispositions_queue_queue" />
+    <bpmn:sequenceFlow id="finding-dispositions-queue__Flow_2" sourceRef="finding-dispositions-queue__Activity_finding_dispositions_queue_queue" targetRef="finding-dispositions-queue__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="finding-dispositions-decide__Collaboration_finding-dispositions-decide">
+    <bpmn:participant id="finding-dispositions-decide__Pool" name="Decide the finding disposition" processRef="Process_finding-dispositions-decide" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_finding-dispositions-decide" isExecutable="false">
+    <bpmn:documentation>Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.</bpmn:documentation>
+    <bpmn:laneSet id="finding-dispositions-decide__LaneSet">
+      <bpmn:lane id="finding-dispositions-decide__Lane_0" name="Finding owner with applicable authority">
+        <bpmn:flowNodeRef>finding-dispositions-decide__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-decide__Activity_finding_dispositions_decide_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-decide__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="finding-dispositions-decide__Event_start" name="Pending disposition and finding evidence">
+      <bpmn:documentation>Pending disposition or finding page analysis</bpmn:documentation>
+      <bpmn:outgoing>finding-dispositions-decide__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="finding-dispositions-decide__Activity_finding_dispositions_decide_decide" name="Choose CORRECT, REPLAN or KEEP">
+      <bpmn:documentation>Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-decide__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>finding-dispositions-decide__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="finding-dispositions-decide__Event_end" name="Disposition decision and rationale">
+      <bpmn:documentation>Disposition decision and rationale</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-decide__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="finding-dispositions-decide__Flow_1" sourceRef="finding-dispositions-decide__Event_start" targetRef="finding-dispositions-decide__Activity_finding_dispositions_decide_decide" />
+    <bpmn:sequenceFlow id="finding-dispositions-decide__Flow_2" sourceRef="finding-dispositions-decide__Activity_finding_dispositions_decide_decide" targetRef="finding-dispositions-decide__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="finding-dispositions-apply__Collaboration_finding-dispositions-apply">
+    <bpmn:participant id="finding-dispositions-apply__Pool" name="Apply the disposition result" processRef="Process_finding-dispositions-apply" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_finding-dispositions-apply" isExecutable="false">
+    <bpmn:documentation>For CORRECT or REPLAN link the selected or created action. For REPLAN reuse the current draft baseline or create the next one from the effective baseline. Persist the decision, close its task and record the audit transition; KEEP creates no corrective action.</bpmn:documentation>
+    <bpmn:laneSet id="finding-dispositions-apply__LaneSet">
+      <bpmn:lane id="finding-dispositions-apply__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>finding-dispositions-apply__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-apply__Activity_finding_dispositions_apply_apply</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-apply__Gateway_outcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-apply__Event_end_correct</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-apply__Event_end_replan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>finding-dispositions-apply__Event_end_keep</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="finding-dispositions-apply__Event_start" name="Validated disposition decision">
+      <bpmn:documentation>Validated disposition decision</bpmn:documentation>
+      <bpmn:outgoing>finding-dispositions-apply__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="finding-dispositions-apply__Activity_finding_dispositions_apply_apply" name="Apply the recorded disposition">
+      <bpmn:documentation>For CORRECT or REPLAN link the selected or created action. For REPLAN reuse the current draft baseline or create the next one from the effective baseline. Persist the decision, close its task and record the audit transition; KEEP creates no corrective action.</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-apply__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>finding-dispositions-apply__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="finding-dispositions-apply__Gateway_outcome" name="Recorded disposition?">
+      <bpmn:documentation>Recorded disposition?</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-apply__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>finding-dispositions-apply__Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>finding-dispositions-apply__Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>finding-dispositions-apply__Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="finding-dispositions-apply__Event_end_correct" name="Corrective action linked">
+      <bpmn:documentation>Corrective action linked</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-apply__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="finding-dispositions-apply__Event_end_replan" name="Action and draft baseline linked">
+      <bpmn:documentation>Action and draft baseline linked</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-apply__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="finding-dispositions-apply__Event_end_keep" name="Control retained with rationale">
+      <bpmn:documentation>Control retained with rationale</bpmn:documentation>
+      <bpmn:incoming>finding-dispositions-apply__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="finding-dispositions-apply__Flow_1" sourceRef="finding-dispositions-apply__Event_start" targetRef="finding-dispositions-apply__Activity_finding_dispositions_apply_apply" />
+    <bpmn:sequenceFlow id="finding-dispositions-apply__Flow_2" sourceRef="finding-dispositions-apply__Activity_finding_dispositions_apply_apply" targetRef="finding-dispositions-apply__Gateway_outcome" />
+    <bpmn:sequenceFlow id="finding-dispositions-apply__Flow_3" name="CORRECT" sourceRef="finding-dispositions-apply__Gateway_outcome" targetRef="finding-dispositions-apply__Event_end_correct">
+      <bpmn:conditionExpression>Recorded disposition? — CORRECT</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="finding-dispositions-apply__Flow_4" name="REPLAN" sourceRef="finding-dispositions-apply__Gateway_outcome" targetRef="finding-dispositions-apply__Event_end_replan">
+      <bpmn:conditionExpression>Recorded disposition? — REPLAN</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="finding-dispositions-apply__Flow_5" name="KEEP" sourceRef="finding-dispositions-apply__Gateway_outcome" targetRef="finding-dispositions-apply__Event_end_keep">
+      <bpmn:conditionExpression>Recorded disposition? — KEEP</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_finding-dispositions">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1500" height="560" />
+        <dc:Bounds x="40" y="40" width="1740" height="440" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1470" height="280" />
+        <dc:Bounds x="70" y="40" width="1710" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1470" height="280" />
+        <dc:Bounds x="70" y="260" width="1710" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="337" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="300" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_queue_di" bpmnElement="Activity_queue" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_decide_di" bpmnElement="Gateway_join_decide">
+        <dc:Bounds x="700" y="340" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="880" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_apply_di" bpmnElement="Activity_apply" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="1180" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1177" y="492" width="36" height="36" />
+        <dc:Bounds x="1540" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="540" width="110" height="42" />
+          <dc:Bounds x="1485" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_page_start_di" bpmnElement="Event_page_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="373" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="660" y="510" />
-        <di:waypoint x="660" y="80" />
-        <di:waypoint x="680" y="80" />
-        <di:waypoint x="680" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="720" y="140" />
+        <di:waypoint x="720" y="340" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="870" y="230" />
-        <di:waypoint x="870" y="94" />
-        <di:waypoint x="890" y="94" />
-        <di:waypoint x="890" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1140" y="360" />
+        <di:waypoint x="1140" y="140" />
+        <di:waypoint x="1180" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1177" y="510" />
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1540" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="179" y="230" />
-        <di:waypoint x="179" y="108" />
-        <di:waypoint x="680" y="108" />
-        <di:waypoint x="680" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="700" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="880" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="finding-dispositions-queue__Diagram">
+    <bpmndi:BPMNPlane id="finding-dispositions-queue__Plane" bpmnElement="finding-dispositions-queue__Collaboration_finding-dispositions-queue">
+      <bpmndi:BPMNShape id="finding-dispositions-queue__Pool_di" bpmnElement="finding-dispositions-queue__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-queue__Lane_0_di" bpmnElement="finding-dispositions-queue__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-queue__Event_start_di" bpmnElement="finding-dispositions-queue__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-queue__Activity_finding_dispositions_queue_queue_di" bpmnElement="finding-dispositions-queue__Activity_finding_dispositions_queue_queue">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-queue__Event_end_di" bpmnElement="finding-dispositions-queue__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="finding-dispositions-queue__Flow_1_di" bpmnElement="finding-dispositions-queue__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="finding-dispositions-queue__Flow_2_di" bpmnElement="finding-dispositions-queue__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="finding-dispositions-decide__Diagram">
+    <bpmndi:BPMNPlane id="finding-dispositions-decide__Plane" bpmnElement="finding-dispositions-decide__Collaboration_finding-dispositions-decide">
+      <bpmndi:BPMNShape id="finding-dispositions-decide__Pool_di" bpmnElement="finding-dispositions-decide__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-decide__Lane_0_di" bpmnElement="finding-dispositions-decide__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-decide__Event_start_di" bpmnElement="finding-dispositions-decide__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-decide__Activity_finding_dispositions_decide_decide_di" bpmnElement="finding-dispositions-decide__Activity_finding_dispositions_decide_decide">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-decide__Event_end_di" bpmnElement="finding-dispositions-decide__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="finding-dispositions-decide__Flow_1_di" bpmnElement="finding-dispositions-decide__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="finding-dispositions-decide__Flow_2_di" bpmnElement="finding-dispositions-decide__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="finding-dispositions-apply__Diagram">
+    <bpmndi:BPMNPlane id="finding-dispositions-apply__Plane" bpmnElement="finding-dispositions-apply__Collaboration_finding-dispositions-apply">
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Pool_di" bpmnElement="finding-dispositions-apply__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1140" height="580" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Lane_0_di" bpmnElement="finding-dispositions-apply__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1110" height="580" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Event_start_di" bpmnElement="finding-dispositions-apply__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Activity_finding_dispositions_apply_apply_di" bpmnElement="finding-dispositions-apply__Activity_finding_dispositions_apply_apply">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Gateway_outcome_di" bpmnElement="finding-dispositions-apply__Gateway_outcome">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="562" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Event_end_correct_di" bpmnElement="finding-dispositions-apply__Event_end_correct">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Event_end_replan_di" bpmnElement="finding-dispositions-apply__Event_end_replan">
+        <dc:Bounds x="940" y="300" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="350" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finding-dispositions-apply__Event_end_keep_di" bpmnElement="finding-dispositions-apply__Event_end_keep">
+        <dc:Bounds x="940" y="480" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="530" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="finding-dispositions-apply__Flow_1_di" bpmnElement="finding-dispositions-apply__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="finding-dispositions-apply__Flow_2_di" bpmnElement="finding-dispositions-apply__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="finding-dispositions-apply__Flow_3_di" bpmnElement="finding-dispositions-apply__Flow_3">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="812.5" y="112" width="55" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="finding-dispositions-apply__Flow_4_di" bpmnElement="finding-dispositions-apply__Flow_4">
+        <di:waypoint x="734" y="146" />
+        <di:waypoint x="760" y="146" />
+        <di:waypoint x="760" y="320" />
+        <di:waypoint x="940" y="320" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="813.5" y="292" width="73" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="finding-dispositions-apply__Flow_5_di" bpmnElement="finding-dispositions-apply__Flow_5">
+        <di:waypoint x="720" y="160" />
+        <di:waypoint x="720" y="500" />
+        <di:waypoint x="940" y="500" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="663" y="321" width="47" height="18" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_measurement-approval" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_measurement-approval" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_measurement-approval">
     <bpmn:participant id="Pool" name="Record and approve indicator measurements" processRef="Process_measurement-approval" />
   </bpmn:collaboration>
@@ -8,6 +8,7 @@
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Measurement recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_ready</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_discard</bpmn:flowNodeRef>
@@ -15,25 +16,31 @@
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Designated reviewer">
+        <bpmn:flowNodeRef>Gateway_join_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="Authorized reassigner">
+        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="GovTIC">
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Authorized reassigner">
-        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Individual indicator measurement due">
       <bpmn:documentation>Individual indicator measurement due</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Define indicator and record value" calledElement="Process_measurement-approval-prepare">
-      <bpmn:documentation>Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Define indicator and record value" calledElement="Process_measurement-approval-prepare">
+      <bpmn:documentation>Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence.</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_ready" name="Submit or discard?">
@@ -56,10 +63,15 @@
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review value and evidence" calledElement="Process_measurement-approval-review">
-      <bpmn:documentation>The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_review">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_review" name="Review value and evidence" calledElement="Process_measurement-approval-review">
+      <bpmn:documentation>The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Review outcome?">
@@ -83,170 +95,562 @@
       <bpmn:documentation>Approved indicator measurement</bpmn:documentation>
       <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_ready" />
-    <bpmn:sequenceFlow id="Flow_3" name="Submit" sourceRef="Gateway_ready" targetRef="Activity_submit" />
-    <bpmn:sequenceFlow id="Flow_4" name="Discard" sourceRef="Gateway_ready" targetRef="Activity_discard" />
+    <bpmn:sequenceFlow id="Flow_3" name="Submit" sourceRef="Gateway_ready" targetRef="Activity_submit">
+      <bpmn:conditionExpression>Submit or discard? — Submit</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="Discard" sourceRef="Gateway_ready" targetRef="Activity_discard">
+      <bpmn:conditionExpression>Submit or discard? — Discard</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_discard" targetRef="Event_discarded" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_submit" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_submit" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_8" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_9" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
-    <bpmn:sequenceFlow id="Flow_10" name="Reassign reviewer" sourceRef="Gateway_decision" targetRef="Activity_reassign" />
-    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_reassign" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_8" name="Return with reason" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Review outcome? — Return with reason</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze">
+      <bpmn:conditionExpression>Review outcome? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_10" name="Reassign reviewer" sourceRef="Gateway_decision" targetRef="Activity_reassign">
+      <bpmn:conditionExpression>Review outcome? — Reassign reviewer</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_reassign" targetRef="Gateway_join_review" />
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_freeze" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_join_review" targetRef="Activity_review" />
+  </bpmn:process>
+  <bpmn:collaboration id="measurement-approval-prepare__Collaboration_measurement-approval-prepare">
+    <bpmn:participant id="measurement-approval-prepare__Pool" name="Define indicator and record value" processRef="Process_measurement-approval-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_measurement-approval-prepare" isExecutable="false">
+    <bpmn:documentation>Configure the indicator target, direction, frequency and relevant process or other governed subject. Record the period value and supporting evidence.</bpmn:documentation>
+    <bpmn:laneSet id="measurement-approval-prepare__LaneSet">
+      <bpmn:lane id="measurement-approval-prepare__Lane_0" name="Measurement recorder">
+        <bpmn:flowNodeRef>measurement-approval-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-prepare__Activity_measurement_approval_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-prepare__Activity_measurement_approval_prepare_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="measurement-approval-prepare__Event_start" name="Indicator definition, period and source evidence">
+      <bpmn:documentation>Ready to define indicator and record value: Indicator definition, period and source evidence.</bpmn:documentation>
+      <bpmn:outgoing>measurement-approval-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="measurement-approval-prepare__Activity_measurement_approval_prepare_1" name="Define indicator and institutional target">
+      <bpmn:documentation>Configure the indicator target, direction, frequency and relevant process or other governed subject.</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>measurement-approval-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="measurement-approval-prepare__Activity_measurement_approval_prepare_2" name="Record period measurement">
+      <bpmn:documentation>Record the period value and supporting evidence.</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-prepare__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>measurement-approval-prepare__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="measurement-approval-prepare__Event_end" name="Draft period measurement">
+      <bpmn:documentation>Draft period measurement</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-prepare__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="measurement-approval-prepare__Flow_1" sourceRef="measurement-approval-prepare__Event_start" targetRef="measurement-approval-prepare__Activity_measurement_approval_prepare_1" />
+    <bpmn:sequenceFlow id="measurement-approval-prepare__Flow_2" sourceRef="measurement-approval-prepare__Activity_measurement_approval_prepare_1" targetRef="measurement-approval-prepare__Activity_measurement_approval_prepare_2" />
+    <bpmn:sequenceFlow id="measurement-approval-prepare__Flow_3" sourceRef="measurement-approval-prepare__Activity_measurement_approval_prepare_2" targetRef="measurement-approval-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="measurement-approval-submit__Collaboration_measurement-approval-submit">
+    <bpmn:participant id="measurement-approval-submit__Pool" name="Submit measurement" processRef="Process_measurement-approval-submit" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_measurement-approval-submit" isExecutable="false">
+    <bpmn:documentation>Select an independent designated reviewer and submit the value for review.</bpmn:documentation>
+    <bpmn:laneSet id="measurement-approval-submit__LaneSet">
+      <bpmn:lane id="measurement-approval-submit__Lane_0" name="Measurement recorder">
+        <bpmn:flowNodeRef>measurement-approval-submit__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-submit__Activity_measurement_approval_submit_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-submit__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="measurement-approval-submit__Event_start" name="Draft measurement and independent reviewer">
+      <bpmn:documentation>Ready to submit measurement: Draft measurement and independent reviewer.</bpmn:documentation>
+      <bpmn:outgoing>measurement-approval-submit__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="measurement-approval-submit__Activity_measurement_approval_submit_1" name="Submit measurement">
+      <bpmn:documentation>Select an independent designated reviewer and submit the value for review.</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-submit__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>measurement-approval-submit__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="measurement-approval-submit__Event_end" name="Submitted measurement">
+      <bpmn:documentation>Submitted measurement</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-submit__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="measurement-approval-submit__Flow_1" sourceRef="measurement-approval-submit__Event_start" targetRef="measurement-approval-submit__Activity_measurement_approval_submit_1" />
+    <bpmn:sequenceFlow id="measurement-approval-submit__Flow_2" sourceRef="measurement-approval-submit__Activity_measurement_approval_submit_1" targetRef="measurement-approval-submit__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="measurement-approval-review__Collaboration_measurement-approval-review">
+    <bpmn:participant id="measurement-approval-review__Pool" name="Review value and evidence" processRef="Process_measurement-approval-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_measurement-approval-review" isExecutable="false">
+    <bpmn:documentation>The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.</bpmn:documentation>
+    <bpmn:laneSet id="measurement-approval-review__LaneSet">
+      <bpmn:lane id="measurement-approval-review__Lane_0" name="Designated reviewer">
+        <bpmn:flowNodeRef>measurement-approval-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-review__Activity_measurement_approval_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="measurement-approval-review__Event_start" name="Period, source and measured value">
+      <bpmn:documentation>Ready to review value and evidence: Period, source and measured value.</bpmn:documentation>
+      <bpmn:outgoing>measurement-approval-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="measurement-approval-review__Activity_measurement_approval_review_1" name="Review value and evidence">
+      <bpmn:documentation>The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>measurement-approval-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="measurement-approval-review__Event_end" name="Approved or returned measurement">
+      <bpmn:documentation>Approved or returned measurement</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="measurement-approval-review__Flow_1" sourceRef="measurement-approval-review__Event_start" targetRef="measurement-approval-review__Activity_measurement_approval_review_1" />
+    <bpmn:sequenceFlow id="measurement-approval-review__Flow_2" sourceRef="measurement-approval-review__Activity_measurement_approval_review_1" targetRef="measurement-approval-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="measurement-approval-freeze__Collaboration_measurement-approval-freeze">
+    <bpmn:participant id="measurement-approval-freeze__Pool" name="Freeze approved measurement" processRef="Process_measurement-approval-freeze" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_measurement-approval-freeze" isExecutable="false">
+    <bpmn:documentation>Calculate the target result and preserve the approved evidence for monitoring.</bpmn:documentation>
+    <bpmn:laneSet id="measurement-approval-freeze__LaneSet">
+      <bpmn:lane id="measurement-approval-freeze__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>measurement-approval-freeze__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-freeze__Activity_measurement_approval_freeze_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-freeze__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="measurement-approval-freeze__Event_start" name="Approved measurement and target">
+      <bpmn:documentation>Ready to freeze approved measurement: Approved measurement and target.</bpmn:documentation>
+      <bpmn:outgoing>measurement-approval-freeze__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="measurement-approval-freeze__Activity_measurement_approval_freeze_1" name="Freeze approved measurement">
+      <bpmn:documentation>Calculate the target result and preserve the approved evidence for monitoring.</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-freeze__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>measurement-approval-freeze__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="measurement-approval-freeze__Event_end" name="Frozen evidence and target result">
+      <bpmn:documentation>Frozen evidence and target result</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-freeze__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="measurement-approval-freeze__Flow_1" sourceRef="measurement-approval-freeze__Event_start" targetRef="measurement-approval-freeze__Activity_measurement_approval_freeze_1" />
+    <bpmn:sequenceFlow id="measurement-approval-freeze__Flow_2" sourceRef="measurement-approval-freeze__Activity_measurement_approval_freeze_1" targetRef="measurement-approval-freeze__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="measurement-approval-reassign__Collaboration_measurement-approval-reassign">
+    <bpmn:participant id="measurement-approval-reassign__Pool" name="Reassign measurement reviewer" processRef="Process_measurement-approval-reassign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_measurement-approval-reassign" isExecutable="false">
+    <bpmn:documentation>While the measurement is in review, a holder of indicator review reassignment authority in the indicator's unit designates another eligible reviewer, other than the recorder and the current reviewer, with a reason; the new reviewer is notified.</bpmn:documentation>
+    <bpmn:laneSet id="measurement-approval-reassign__LaneSet">
+      <bpmn:lane id="measurement-approval-reassign__Lane_0" name="Authorized reassigner">
+        <bpmn:flowNodeRef>measurement-approval-reassign__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-reassign__Activity_measurement_approval_reassign_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-reassign__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="measurement-approval-reassign__Event_start" name="Measurement in review, eligible reviewer and reason">
+      <bpmn:documentation>Submitted measurement needs another reviewer.</bpmn:documentation>
+      <bpmn:outgoing>measurement-approval-reassign__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="measurement-approval-reassign__Activity_measurement_approval_reassign_1" name="Reassign measurement reviewer">
+      <bpmn:documentation>While the measurement is in review, a holder of indicator review reassignment authority in the indicator's unit designates another eligible reviewer, other than the recorder and the current reviewer, with a reason; the new reviewer is notified.</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-reassign__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>measurement-approval-reassign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="measurement-approval-reassign__Event_end" name="Measurement assigned to the new reviewer">
+      <bpmn:documentation>Measurement assigned to the new reviewer</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-reassign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="measurement-approval-reassign__Flow_1" sourceRef="measurement-approval-reassign__Event_start" targetRef="measurement-approval-reassign__Activity_measurement_approval_reassign_1" />
+    <bpmn:sequenceFlow id="measurement-approval-reassign__Flow_2" sourceRef="measurement-approval-reassign__Activity_measurement_approval_reassign_1" targetRef="measurement-approval-reassign__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="measurement-approval-discard__Collaboration_measurement-approval-discard">
+    <bpmn:participant id="measurement-approval-discard__Pool" name="Discard draft or returned measurement" processRef="Process_measurement-approval-discard" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_measurement-approval-discard" isExecutable="false">
+    <bpmn:documentation>The recorder deletes a draft or returned measurement recorded by mistake. A measurement from a planning monitoring period, or one other records use as evidence, cannot be deleted; correct it instead.</bpmn:documentation>
+    <bpmn:laneSet id="measurement-approval-discard__LaneSet">
+      <bpmn:lane id="measurement-approval-discard__Lane_0" name="Measurement recorder">
+        <bpmn:flowNodeRef>measurement-approval-discard__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-discard__Activity_measurement_approval_discard_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>measurement-approval-discard__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="measurement-approval-discard__Event_start" name="Draft or returned measurement">
+      <bpmn:documentation>Draft or returned measurement is no longer needed.</bpmn:documentation>
+      <bpmn:outgoing>measurement-approval-discard__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="measurement-approval-discard__Activity_measurement_approval_discard_1" name="Discard draft or returned measurement">
+      <bpmn:documentation>The recorder deletes a draft or returned measurement recorded by mistake. A measurement from a planning monitoring period, or one other records use as evidence, cannot be deleted; correct it instead.</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-discard__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>measurement-approval-discard__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="measurement-approval-discard__Event_end" name="Deleted measurement">
+      <bpmn:documentation>Deleted measurement</bpmn:documentation>
+      <bpmn:incoming>measurement-approval-discard__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="measurement-approval-discard__Flow_1" sourceRef="measurement-approval-discard__Event_start" targetRef="measurement-approval-discard__Activity_measurement_approval_discard_1" />
+    <bpmn:sequenceFlow id="measurement-approval-discard__Flow_2" sourceRef="measurement-approval-discard__Activity_measurement_approval_discard_1" targetRef="measurement-approval-discard__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_measurement-approval">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2550" height="1120" />
+        <dc:Bounds x="40" y="40" width="2760" height="1060" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2520" height="280" />
+        <dc:Bounds x="70" y="40" width="2730" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2520" height="280" />
+        <dc:Bounds x="70" y="440" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2520" height="280" />
+        <dc:Bounds x="70" y="660" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2520" height="280" />
+        <dc:Bounds x="70" y="880" width="2730" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="580" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_ready_di" bpmnElement="Gateway_ready">
-        <dc:Bounds x="540" y="205" width="50" height="50" />
+        <dc:Bounds x="940" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="267" width="110" height="42" />
+          <dc:Bounds x="802" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_discard_di" bpmnElement="Activity_discard" isExpanded="false">
-        <dc:Bounds x="1956" y="186" width="158" height="88" />
+        <dc:Bounds x="1120" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_discarded_di" bpmnElement="Event_discarded">
-        <dc:Bounds x="2227" y="212" width="36" height="36" />
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="260" width="110" height="42" />
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="1120" y="280" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
+        <dc:Bounds x="1480" y="520" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="1660" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1170" y="485" width="50" height="50" />
+        <dc:Bounds x="2020" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="547" width="110" height="42" />
+          <dc:Bounds x="1882" y="468" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reassign_di" bpmnElement="Activity_reassign" isExpanded="false">
-        <dc:Bounds x="1746" y="1026" width="158" height="88" />
+        <dc:Bounds x="2200" y="720" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze" isExpanded="false">
-        <dc:Bounds x="1326" y="746" width="158" height="88" />
+        <dc:Bounds x="2200" y="940" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1597" y="772" width="36" height="36" />
+        <dc:Bounds x="2560" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="820" width="110" height="42" />
+          <dc:Bounds x="2505" y="1010" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="540" y="230" />
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="590" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="960" y="160" />
+        <di:waypoint x="960" y="320" />
+        <di:waypoint x="1120" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="640" y="156" width="60" height="26" />
+          <dc:Bounds x="910" y="231" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="590" y="230" />
-        <di:waypoint x="606" y="230" />
-        <di:waypoint x="606" y="80" />
-        <di:waypoint x="1940" y="80" />
-        <di:waypoint x="1940" y="230" />
-        <di:waypoint x="1956" y="230" />
+        <di:waypoint x="980" y="140" />
+        <di:waypoint x="1120" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="50" width="60" height="26" />
+          <dc:Bounds x="1026" y="112" width="48" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2114" y="230" />
-        <di:waypoint x="2227" y="230" />
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="870" y="230" />
-        <di:waypoint x="870" y="116" />
-        <di:waypoint x="890" y="116" />
-        <di:waypoint x="890" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="1280" y="320" />
+        <di:waypoint x="1500" y="320" />
+        <di:waypoint x="1500" y="520" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1170" y="510" />
+        <di:waypoint x="1820" y="540" />
+        <di:waypoint x="2020" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1220" y="510" />
-        <di:waypoint x="1236" y="510" />
-        <di:waypoint x="1236" y="130" />
-        <di:waypoint x="260" y="130" />
-        <di:waypoint x="260" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="2040" y="520" />
+        <di:waypoint x="2040" y="60" />
+        <di:waypoint x="420" y="60" />
+        <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="712" y="100" width="126" height="26" />
+          <dc:Bounds x="1601" y="70" width="68" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1220" y="510" />
-        <di:waypoint x="1236" y="510" />
-        <di:waypoint x="1236" y="360" />
-        <di:waypoint x="1310" y="360" />
-        <di:waypoint x="1310" y="790" />
-        <di:waypoint x="1326" y="790" />
+        <di:waypoint x="2040" y="560" />
+        <di:waypoint x="2040" y="980" />
+        <di:waypoint x="2200" y="980" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="330" width="60" height="26" />
+          <dc:Bounds x="1989" y="761" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1220" y="510" />
-        <di:waypoint x="1236" y="510" />
-        <di:waypoint x="1236" y="396" />
-        <di:waypoint x="1730" y="396" />
-        <di:waypoint x="1730" y="1070" />
-        <di:waypoint x="1746" y="1070" />
+        <di:waypoint x="2054" y="546" />
+        <di:waypoint x="2080" y="546" />
+        <di:waypoint x="2080" y="760" />
+        <di:waypoint x="2200" y="760" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1450.5" y="366" width="119" height="26" />
+          <dc:Bounds x="2090" y="584" width="87" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="1904" y="1070" />
-        <di:waypoint x="1920" y="1070" />
-        <di:waypoint x="1920" y="432" />
-        <di:waypoint x="890" y="432" />
-        <di:waypoint x="890" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="2360" y="760" />
+        <di:waypoint x="2380" y="760" />
+        <di:waypoint x="2380" y="820" />
+        <di:waypoint x="1500" y="820" />
+        <di:waypoint x="1500" y="560" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="1484" y="790" />
-        <di:waypoint x="1597" y="790" />
+        <di:waypoint x="2360" y="980" />
+        <di:waypoint x="2560" y="980" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1520" y="540" />
+        <di:waypoint x="1660" y="540" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="measurement-approval-prepare__Diagram">
+    <bpmndi:BPMNPlane id="measurement-approval-prepare__Plane" bpmnElement="measurement-approval-prepare__Collaboration_measurement-approval-prepare">
+      <bpmndi:BPMNShape id="measurement-approval-prepare__Pool_di" bpmnElement="measurement-approval-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-prepare__Lane_0_di" bpmnElement="measurement-approval-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-prepare__Event_start_di" bpmnElement="measurement-approval-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-prepare__Activity_measurement_approval_prepare_1_di" bpmnElement="measurement-approval-prepare__Activity_measurement_approval_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-prepare__Activity_measurement_approval_prepare_2_di" bpmnElement="measurement-approval-prepare__Activity_measurement_approval_prepare_2">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-prepare__Event_end_di" bpmnElement="measurement-approval-prepare__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="measurement-approval-prepare__Flow_1_di" bpmnElement="measurement-approval-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="measurement-approval-prepare__Flow_2_di" bpmnElement="measurement-approval-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="measurement-approval-prepare__Flow_3_di" bpmnElement="measurement-approval-prepare__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="measurement-approval-submit__Diagram">
+    <bpmndi:BPMNPlane id="measurement-approval-submit__Plane" bpmnElement="measurement-approval-submit__Collaboration_measurement-approval-submit">
+      <bpmndi:BPMNShape id="measurement-approval-submit__Pool_di" bpmnElement="measurement-approval-submit__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-submit__Lane_0_di" bpmnElement="measurement-approval-submit__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-submit__Event_start_di" bpmnElement="measurement-approval-submit__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-submit__Activity_measurement_approval_submit_1_di" bpmnElement="measurement-approval-submit__Activity_measurement_approval_submit_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-submit__Event_end_di" bpmnElement="measurement-approval-submit__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="measurement-approval-submit__Flow_1_di" bpmnElement="measurement-approval-submit__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="measurement-approval-submit__Flow_2_di" bpmnElement="measurement-approval-submit__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="measurement-approval-review__Diagram">
+    <bpmndi:BPMNPlane id="measurement-approval-review__Plane" bpmnElement="measurement-approval-review__Collaboration_measurement-approval-review">
+      <bpmndi:BPMNShape id="measurement-approval-review__Pool_di" bpmnElement="measurement-approval-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-review__Lane_0_di" bpmnElement="measurement-approval-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-review__Event_start_di" bpmnElement="measurement-approval-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-review__Activity_measurement_approval_review_1_di" bpmnElement="measurement-approval-review__Activity_measurement_approval_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-review__Event_end_di" bpmnElement="measurement-approval-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="measurement-approval-review__Flow_1_di" bpmnElement="measurement-approval-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="measurement-approval-review__Flow_2_di" bpmnElement="measurement-approval-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="measurement-approval-freeze__Diagram">
+    <bpmndi:BPMNPlane id="measurement-approval-freeze__Plane" bpmnElement="measurement-approval-freeze__Collaboration_measurement-approval-freeze">
+      <bpmndi:BPMNShape id="measurement-approval-freeze__Pool_di" bpmnElement="measurement-approval-freeze__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-freeze__Lane_0_di" bpmnElement="measurement-approval-freeze__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-freeze__Event_start_di" bpmnElement="measurement-approval-freeze__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-freeze__Activity_measurement_approval_freeze_1_di" bpmnElement="measurement-approval-freeze__Activity_measurement_approval_freeze_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-freeze__Event_end_di" bpmnElement="measurement-approval-freeze__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="measurement-approval-freeze__Flow_1_di" bpmnElement="measurement-approval-freeze__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="measurement-approval-freeze__Flow_2_di" bpmnElement="measurement-approval-freeze__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="measurement-approval-reassign__Diagram">
+    <bpmndi:BPMNPlane id="measurement-approval-reassign__Plane" bpmnElement="measurement-approval-reassign__Collaboration_measurement-approval-reassign">
+      <bpmndi:BPMNShape id="measurement-approval-reassign__Pool_di" bpmnElement="measurement-approval-reassign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-reassign__Lane_0_di" bpmnElement="measurement-approval-reassign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-reassign__Event_start_di" bpmnElement="measurement-approval-reassign__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-reassign__Activity_measurement_approval_reassign_1_di" bpmnElement="measurement-approval-reassign__Activity_measurement_approval_reassign_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-reassign__Event_end_di" bpmnElement="measurement-approval-reassign__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="measurement-approval-reassign__Flow_1_di" bpmnElement="measurement-approval-reassign__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="measurement-approval-reassign__Flow_2_di" bpmnElement="measurement-approval-reassign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="measurement-approval-discard__Diagram">
+    <bpmndi:BPMNPlane id="measurement-approval-discard__Plane" bpmnElement="measurement-approval-discard__Collaboration_measurement-approval-discard">
+      <bpmndi:BPMNShape id="measurement-approval-discard__Pool_di" bpmnElement="measurement-approval-discard__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-discard__Lane_0_di" bpmnElement="measurement-approval-discard__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-discard__Event_start_di" bpmnElement="measurement-approval-discard__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-discard__Activity_measurement_approval_discard_1_di" bpmnElement="measurement-approval-discard__Activity_measurement_approval_discard_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="measurement-approval-discard__Event_end_di" bpmnElement="measurement-approval-discard__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="measurement-approval-discard__Flow_1_di" bpmnElement="measurement-approval-discard__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="measurement-approval-discard__Flow_2_di" bpmnElement="measurement-approval-discard__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

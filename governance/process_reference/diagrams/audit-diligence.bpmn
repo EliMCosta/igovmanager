@@ -1,44 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_audit-diligence" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_audit-diligence" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_audit-diligence">
     <bpmn:participant id="Pool" name="Respond to audit diligences" processRef="Process_audit-diligence" />
   </bpmn:collaboration>
   <bpmn:process id="Process_audit-diligence" isExecutable="false">
     <bpmn:documentation>Track external audit requests, independent response review, dispatch and engagement closure.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Authorized reassigner">
-        <bpmn:flowNodeRef>Event_reassign_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Second-line coordinator">
+      <bpmn:lane id="Lane_0" name="Second-line coordinator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_register</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_send</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Response owner">
+      <bpmn:lane id="Lane_1" name="Response owner">
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Independent second-line reviewer">
+      <bpmn:lane id="Lane_2" name="Independent second-line reviewer">
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Authorized reassigner">
+        <bpmn:flowNodeRef>Event_reassign_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="External audit request received">
       <bpmn:documentation>External audit request received</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Message_start" />
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_register" name="Register engagement and diligence" calledElement="Process_audit-diligence-register">
       <bpmn:documentation>Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_prepare" name="Prepare response and evidence" calledElement="Process_audit-diligence-prepare">
-      <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Prepare response and evidence" calledElement="Process_audit-diligence-prepare">
+      <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_review" name="Review formal response" calledElement="Process_audit-diligence-review">
@@ -69,6 +76,9 @@
     <bpmn:startEvent id="Event_reassign_start" name="Diligence owner must change">
       <bpmn:documentation>Diligence owner must change</bpmn:documentation>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_reassign_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Diligence owner must change</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_reassign" name="Reassign the diligence owner" calledElement="Process_audit-diligence-reassign">
       <bpmn:documentation>Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.</bpmn:documentation>
@@ -76,140 +86,647 @@
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_register" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_register" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_register" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_prepare" targetRef="Activity_review" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_5" name="Return" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_send" />
+    <bpmn:sequenceFlow id="Flow_5" name="Return" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Response approved? — Return</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_send">
+      <bpmn:conditionExpression>Response approved? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_send" targetRef="Activity_close" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_close" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_reassign_start" targetRef="Activity_reassign" />
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_reassign" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_reassign" targetRef="Gateway_join_prepare" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-diligence-register__Collaboration_audit-diligence-register">
+    <bpmn:participant id="audit-diligence-register__Pool" name="Register engagement and diligence" processRef="Process_audit-diligence-register" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-diligence-register" isExecutable="false">
+    <bpmn:documentation>Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.</bpmn:documentation>
+    <bpmn:laneSet id="audit-diligence-register__LaneSet">
+      <bpmn:lane id="audit-diligence-register__Lane_0" name="Second-line coordinator">
+        <bpmn:flowNodeRef>audit-diligence-register__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-register__Activity_audit_diligence_register_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-register__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-diligence-register__Event_start" name="Audit request, due date, owner and received documents">
+      <bpmn:documentation>External audit request received</bpmn:documentation>
+      <bpmn:outgoing>audit-diligence-register__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-diligence-register__Activity_audit_diligence_register_1" name="Register engagement and diligence">
+      <bpmn:documentation>Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-register__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-register__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-diligence-register__Event_end" name="Engagement and diligence awaiting response">
+      <bpmn:documentation>Engagement and diligence awaiting response</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-register__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-diligence-register__Flow_1" sourceRef="audit-diligence-register__Event_start" targetRef="audit-diligence-register__Activity_audit_diligence_register_1" />
+    <bpmn:sequenceFlow id="audit-diligence-register__Flow_2" sourceRef="audit-diligence-register__Activity_audit_diligence_register_1" targetRef="audit-diligence-register__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-diligence-prepare__Collaboration_audit-diligence-prepare">
+    <bpmn:participant id="audit-diligence-prepare__Pool" name="Prepare response and evidence" processRef="Process_audit-diligence-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-diligence-prepare" isExecutable="false">
+    <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
+    <bpmn:laneSet id="audit-diligence-prepare__LaneSet">
+      <bpmn:lane id="audit-diligence-prepare__Lane_0" name="Response owner">
+        <bpmn:flowNodeRef>audit-diligence-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-prepare__Activity_audit_diligence_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-diligence-prepare__Event_start" name="Requested information and response evidence">
+      <bpmn:documentation>Diligence assigned to its owner</bpmn:documentation>
+      <bpmn:outgoing>audit-diligence-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-diligence-prepare__Activity_audit_diligence_prepare_1" name="Prepare response and evidence">
+      <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-diligence-prepare__Event_end" name="Response evidence and any extension request">
+      <bpmn:documentation>Response evidence and any extension request</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-diligence-prepare__Flow_1" sourceRef="audit-diligence-prepare__Event_start" targetRef="audit-diligence-prepare__Activity_audit_diligence_prepare_1" />
+    <bpmn:sequenceFlow id="audit-diligence-prepare__Flow_2" sourceRef="audit-diligence-prepare__Activity_audit_diligence_prepare_1" targetRef="audit-diligence-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-diligence-review__Collaboration_audit-diligence-review">
+    <bpmn:participant id="audit-diligence-review__Pool" name="Review formal response" processRef="Process_audit-diligence-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-diligence-review" isExecutable="false">
+    <bpmn:documentation>Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time. Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer.</bpmn:documentation>
+    <bpmn:laneSet id="audit-diligence-review__LaneSet">
+      <bpmn:lane id="audit-diligence-review__Lane_0" name="Response owner">
+        <bpmn:flowNodeRef>audit-diligence-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-review__Gateway_join_submit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-review__Activity_audit_diligence_review_submit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="audit-diligence-review__Lane_1" name="Independent second-line reviewer">
+        <bpmn:flowNodeRef>audit-diligence-review__Activity_audit_diligence_review_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-review__Gateway_result</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-diligence-review__Event_start" name="Submitted response and independent reviewer">
+      <bpmn:documentation>Ready to review formal response: Submitted response and independent reviewer.</bpmn:documentation>
+      <bpmn:outgoing>audit-diligence-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="audit-diligence-review__Gateway_join_submit">
+      <bpmn:documentation />
+      <bpmn:incoming>audit-diligence-review__Flow_1</bpmn:incoming>
+      <bpmn:incoming>audit-diligence-review__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-review__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="audit-diligence-review__Activity_audit_diligence_review_submit" name="Submit the formal response">
+      <bpmn:documentation>Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-review__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="audit-diligence-review__Activity_audit_diligence_review_decide" name="Review the response independently">
+      <bpmn:documentation>Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-review__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-review__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="audit-diligence-review__Gateway_result" name="Response decision?">
+      <bpmn:documentation>Response decision?</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-review__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-review__Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>audit-diligence-review__Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="audit-diligence-review__Event_end" name="Approved or returned response">
+      <bpmn:documentation>Approved or returned response</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-review__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-diligence-review__Flow_1" sourceRef="audit-diligence-review__Event_start" targetRef="audit-diligence-review__Gateway_join_submit" />
+    <bpmn:sequenceFlow id="audit-diligence-review__Flow_2" sourceRef="audit-diligence-review__Activity_audit_diligence_review_submit" targetRef="audit-diligence-review__Activity_audit_diligence_review_decide" />
+    <bpmn:sequenceFlow id="audit-diligence-review__Flow_3" sourceRef="audit-diligence-review__Activity_audit_diligence_review_decide" targetRef="audit-diligence-review__Gateway_result" />
+    <bpmn:sequenceFlow id="audit-diligence-review__Flow_4" name="Approved" sourceRef="audit-diligence-review__Gateway_result" targetRef="audit-diligence-review__Event_end">
+      <bpmn:conditionExpression>Response decision? — Approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="audit-diligence-review__Flow_5" name="Returned for correction" sourceRef="audit-diligence-review__Gateway_result" targetRef="audit-diligence-review__Gateway_join_submit">
+      <bpmn:conditionExpression>Response decision? — Returned for correction</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="audit-diligence-review__Flow_6" sourceRef="audit-diligence-review__Gateway_join_submit" targetRef="audit-diligence-review__Activity_audit_diligence_review_submit" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-diligence-send__Collaboration_audit-diligence-send">
+    <bpmn:participant id="audit-diligence-send__Pool" name="Record response dispatch" processRef="Process_audit-diligence-send" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-diligence-send" isExecutable="false">
+    <bpmn:documentation>Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery.</bpmn:documentation>
+    <bpmn:laneSet id="audit-diligence-send__LaneSet">
+      <bpmn:lane id="audit-diligence-send__Lane_0" name="Second-line coordinator">
+        <bpmn:flowNodeRef>audit-diligence-send__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-send__Activity_audit_diligence_send_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-send__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-diligence-send__Event_start" name="Approved response and external dispatch">
+      <bpmn:documentation>Response approved</bpmn:documentation>
+      <bpmn:outgoing>audit-diligence-send__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-diligence-send__Activity_audit_diligence_send_1" name="Record response dispatch">
+      <bpmn:documentation>Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-send__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-send__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-diligence-send__Event_end" name="Recorded dispatch evidence">
+      <bpmn:documentation>Recorded dispatch evidence</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-send__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-diligence-send__Flow_1" sourceRef="audit-diligence-send__Event_start" targetRef="audit-diligence-send__Activity_audit_diligence_send_1" />
+    <bpmn:sequenceFlow id="audit-diligence-send__Flow_2" sourceRef="audit-diligence-send__Activity_audit_diligence_send_1" targetRef="audit-diligence-send__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-diligence-close__Collaboration_audit-diligence-close">
+    <bpmn:participant id="audit-diligence-close__Pool" name="Handle diligence and engagement closure" processRef="Process_audit-diligence-close" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-diligence-close" isExecutable="false">
+    <bpmn:documentation>Record the auditor's confirmation or the closure reason for an answered diligence. Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings.</bpmn:documentation>
+    <bpmn:laneSet id="audit-diligence-close__LaneSet">
+      <bpmn:lane id="audit-diligence-close__Lane_0" name="Second-line coordinator">
+        <bpmn:flowNodeRef>audit-diligence-close__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-close__Activity_audit_diligence_close_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-close__Gateway_ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-close__Activity_audit_diligence_close_engagement</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-close__Gateway_join_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-close__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-diligence-close__Event_start" name="Answered diligences, report status and finding replies">
+      <bpmn:documentation>Response dispatched</bpmn:documentation>
+      <bpmn:outgoing>audit-diligence-close__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-diligence-close__Activity_audit_diligence_close_1" name="Close the answered diligence">
+      <bpmn:documentation>Record the auditor's confirmation or the closure reason for an answered diligence.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-close__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-close__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="audit-diligence-close__Gateway_ready" name="Engagement ready to close?">
+      <bpmn:documentation>Engagement ready to close?</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-close__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-close__Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>audit-diligence-close__Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="audit-diligence-close__Activity_audit_diligence_close_engagement" name="Close the external audit engagement">
+      <bpmn:documentation>Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-close__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-close__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="audit-diligence-close__Gateway_join_end">
+      <bpmn:documentation />
+      <bpmn:incoming>audit-diligence-close__Flow_3</bpmn:incoming>
+      <bpmn:incoming>audit-diligence-close__Flow_5</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-close__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="audit-diligence-close__Event_end" name="Closed diligence and, when ready, closed engagement">
+      <bpmn:documentation>Closed diligence and, when ready, closed engagement</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-close__Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-diligence-close__Flow_1" sourceRef="audit-diligence-close__Event_start" targetRef="audit-diligence-close__Activity_audit_diligence_close_1" />
+    <bpmn:sequenceFlow id="audit-diligence-close__Flow_2" sourceRef="audit-diligence-close__Activity_audit_diligence_close_1" targetRef="audit-diligence-close__Gateway_ready" />
+    <bpmn:sequenceFlow id="audit-diligence-close__Flow_3" name="Requests or finding replies still open" sourceRef="audit-diligence-close__Gateway_ready" targetRef="audit-diligence-close__Gateway_join_end">
+      <bpmn:conditionExpression>Engagement ready to close? — Requests or finding replies still open</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="audit-diligence-close__Flow_4" name="All diligences closed and replies sent" sourceRef="audit-diligence-close__Gateway_ready" targetRef="audit-diligence-close__Activity_audit_diligence_close_engagement">
+      <bpmn:conditionExpression>Engagement ready to close? — All diligences closed and replies sent</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="audit-diligence-close__Flow_5" sourceRef="audit-diligence-close__Activity_audit_diligence_close_engagement" targetRef="audit-diligence-close__Gateway_join_end" />
+    <bpmn:sequenceFlow id="audit-diligence-close__Flow_6" sourceRef="audit-diligence-close__Gateway_join_end" targetRef="audit-diligence-close__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-diligence-reassign__Collaboration_audit-diligence-reassign">
+    <bpmn:participant id="audit-diligence-reassign__Pool" name="Reassign the diligence owner" processRef="Process_audit-diligence-reassign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-diligence-reassign" isExecutable="false">
+    <bpmn:documentation>Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.</bpmn:documentation>
+    <bpmn:laneSet id="audit-diligence-reassign__LaneSet">
+      <bpmn:lane id="audit-diligence-reassign__Lane_0" name="Authorized reassigner">
+        <bpmn:flowNodeRef>audit-diligence-reassign__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-reassign__Activity_audit_diligence_reassign_reassign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-diligence-reassign__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-diligence-reassign__Event_start" name="Diligence owner must change">
+      <bpmn:documentation>Diligence owner must change</bpmn:documentation>
+      <bpmn:outgoing>audit-diligence-reassign__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-diligence-reassign__Activity_audit_diligence_reassign_reassign" name="Reassign the diligence owner">
+      <bpmn:documentation>Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-reassign__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-diligence-reassign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-diligence-reassign__Event_end" name="Diligence reassigned">
+      <bpmn:documentation>Diligence reassigned</bpmn:documentation>
+      <bpmn:incoming>audit-diligence-reassign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-diligence-reassign__Flow_1" sourceRef="audit-diligence-reassign__Event_start" targetRef="audit-diligence-reassign__Activity_audit_diligence_reassign_reassign" />
+    <bpmn:sequenceFlow id="audit-diligence-reassign__Flow_2" sourceRef="audit-diligence-reassign__Activity_audit_diligence_reassign_reassign" targetRef="audit-diligence-reassign__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_audit-diligence">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2340" height="1120" />
+        <dc:Bounds x="40" y="40" width="2580" height="880" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2310" height="280" />
+        <dc:Bounds x="70" y="40" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2310" height="280" />
+        <dc:Bounds x="70" y="260" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2310" height="280" />
+        <dc:Bounds x="70" y="480" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2310" height="280" />
+        <dc:Bounds x="70" y="700" width="2550" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="547" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="700" y="340" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="906" y="746" width="158" height="88" />
+        <dc:Bounds x="880" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1116" y="1026" width="158" height="88" />
+        <dc:Bounds x="1180" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1380" y="1045" width="50" height="50" />
+        <dc:Bounds x="1540" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="1107" width="110" height="42" />
+          <dc:Bounds x="1485" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_send_di" bpmnElement="Activity_send" isExpanded="false">
-        <dc:Bounds x="1536" y="466" width="158" height="88" />
+        <dc:Bounds x="1720" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="1746" y="466" width="158" height="88" />
+        <dc:Bounds x="2020" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2017" y="492" width="36" height="36" />
+        <dc:Bounds x="2380" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="540" width="110" height="42" />
+          <dc:Bounds x="2325" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_reassign_start_di" bpmnElement="Event_reassign_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reassign_di" bpmnElement="Activity_reassign" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="583" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="870" y="510" />
-        <di:waypoint x="870" y="360" />
-        <di:waypoint x="890" y="360" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="720" y="140" />
+        <di:waypoint x="720" y="340" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1064" y="790" />
-        <di:waypoint x="1080" y="790" />
-        <di:waypoint x="1080" y="640" />
-        <di:waypoint x="1100" y="640" />
-        <di:waypoint x="1100" y="1070" />
-        <di:waypoint x="1116" y="1070" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1140" y="360" />
+        <di:waypoint x="1140" y="580" />
+        <di:waypoint x="1180" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1274" y="1070" />
-        <di:waypoint x="1380" y="1070" />
+        <di:waypoint x="1340" y="580" />
+        <di:waypoint x="1540" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1430" y="1070" />
-        <di:waypoint x="1446" y="1070" />
-        <di:waypoint x="1446" y="654" />
-        <di:waypoint x="890" y="654" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="1574" y="574" />
+        <di:waypoint x="1600" y="574" />
+        <di:waypoint x="1600" y="560" />
+        <di:waypoint x="1660" y="560" />
+        <di:waypoint x="1660" y="680" />
+        <di:waypoint x="680" y="680" />
+        <di:waypoint x="680" y="366" />
+        <di:waypoint x="706" y="366" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1165" y="624" width="60" height="26" />
+          <dc:Bounds x="1148" y="652" width="44" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1430" y="1070" />
-        <di:waypoint x="1446" y="1070" />
-        <di:waypoint x="1446" y="374" />
-        <di:waypoint x="1520" y="374" />
-        <di:waypoint x="1520" y="510" />
-        <di:waypoint x="1536" y="510" />
+        <di:waypoint x="1560" y="560" />
+        <di:waypoint x="1560" y="140" />
+        <di:waypoint x="1720" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1480" y="344" width="60" height="26" />
+          <dc:Bounds x="1509" y="341" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1694" y="510" />
-        <di:waypoint x="1746" y="510" />
+        <di:waypoint x="1880" y="140" />
+        <di:waypoint x="2020" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1904" y="510" />
-        <di:waypoint x="2017" y="510" />
+        <di:waypoint x="2180" y="140" />
+        <di:waypoint x="2380" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="800" />
+        <di:waypoint x="340" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="890" y="80" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="500" y="800" />
+        <di:waypoint x="720" y="800" />
+        <di:waypoint x="720" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="880" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-diligence-register__Diagram">
+    <bpmndi:BPMNPlane id="audit-diligence-register__Plane" bpmnElement="audit-diligence-register__Collaboration_audit-diligence-register">
+      <bpmndi:BPMNShape id="audit-diligence-register__Pool_di" bpmnElement="audit-diligence-register__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-register__Lane_0_di" bpmnElement="audit-diligence-register__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-register__Event_start_di" bpmnElement="audit-diligence-register__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-register__Activity_audit_diligence_register_1_di" bpmnElement="audit-diligence-register__Activity_audit_diligence_register_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-register__Event_end_di" bpmnElement="audit-diligence-register__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-diligence-register__Flow_1_di" bpmnElement="audit-diligence-register__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-register__Flow_2_di" bpmnElement="audit-diligence-register__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-diligence-prepare__Diagram">
+    <bpmndi:BPMNPlane id="audit-diligence-prepare__Plane" bpmnElement="audit-diligence-prepare__Collaboration_audit-diligence-prepare">
+      <bpmndi:BPMNShape id="audit-diligence-prepare__Pool_di" bpmnElement="audit-diligence-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-prepare__Lane_0_di" bpmnElement="audit-diligence-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-prepare__Event_start_di" bpmnElement="audit-diligence-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-prepare__Activity_audit_diligence_prepare_1_di" bpmnElement="audit-diligence-prepare__Activity_audit_diligence_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-prepare__Event_end_di" bpmnElement="audit-diligence-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-diligence-prepare__Flow_1_di" bpmnElement="audit-diligence-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-prepare__Flow_2_di" bpmnElement="audit-diligence-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-diligence-review__Diagram">
+    <bpmndi:BPMNPlane id="audit-diligence-review__Plane" bpmnElement="audit-diligence-review__Collaboration_audit-diligence-review">
+      <bpmndi:BPMNShape id="audit-diligence-review__Pool_di" bpmnElement="audit-diligence-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Lane_0_di" bpmnElement="audit-diligence-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Lane_1_di" bpmnElement="audit-diligence-review__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Event_start_di" bpmnElement="audit-diligence-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Gateway_join_submit_di" bpmnElement="audit-diligence-review__Gateway_join_submit">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Activity_audit_diligence_review_submit_di" bpmnElement="audit-diligence-review__Activity_audit_diligence_review_submit">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Activity_audit_diligence_review_decide_di" bpmnElement="audit-diligence-review__Activity_audit_diligence_review_decide">
+        <dc:Bounds x="880" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Gateway_result_di" bpmnElement="audit-diligence-review__Gateway_result">
+        <dc:Bounds x="1240" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1185" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-review__Event_end_di" bpmnElement="audit-diligence-review__Event_end">
+        <dc:Bounds x="1480" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-diligence-review__Flow_1_di" bpmnElement="audit-diligence-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-review__Flow_2_di" bpmnElement="audit-diligence-review__Flow_2">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="840" y="140" />
+        <di:waypoint x="840" y="360" />
+        <di:waypoint x="880" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-review__Flow_3_di" bpmnElement="audit-diligence-review__Flow_3">
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1240" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-review__Flow_4_di" bpmnElement="audit-diligence-review__Flow_4">
+        <di:waypoint x="1280" y="360" />
+        <di:waypoint x="1480" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1356" y="332" width="48" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-review__Flow_5_di" bpmnElement="audit-diligence-review__Flow_5">
+        <di:waypoint x="1260" y="340" />
+        <di:waypoint x="1260" y="80" />
+        <di:waypoint x="420" y="80" />
+        <di:waypoint x="420" y="120" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="803" y="90" width="74" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-review__Flow_6_di" bpmnElement="audit-diligence-review__Flow_6">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-diligence-send__Diagram">
+    <bpmndi:BPMNPlane id="audit-diligence-send__Plane" bpmnElement="audit-diligence-send__Collaboration_audit-diligence-send">
+      <bpmndi:BPMNShape id="audit-diligence-send__Pool_di" bpmnElement="audit-diligence-send__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-send__Lane_0_di" bpmnElement="audit-diligence-send__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-send__Event_start_di" bpmnElement="audit-diligence-send__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-send__Activity_audit_diligence_send_1_di" bpmnElement="audit-diligence-send__Activity_audit_diligence_send_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-send__Event_end_di" bpmnElement="audit-diligence-send__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-diligence-send__Flow_1_di" bpmnElement="audit-diligence-send__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-send__Flow_2_di" bpmnElement="audit-diligence-send__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-diligence-close__Diagram">
+    <bpmndi:BPMNPlane id="audit-diligence-close__Plane" bpmnElement="audit-diligence-close__Collaboration_audit-diligence-close">
+      <bpmndi:BPMNShape id="audit-diligence-close__Pool_di" bpmnElement="audit-diligence-close__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1800" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-close__Lane_0_di" bpmnElement="audit-diligence-close__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1770" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-close__Event_start_di" bpmnElement="audit-diligence-close__Event_start">
+        <dc:Bounds x="160" y="160" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="210" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-close__Activity_audit_diligence_close_1_di" bpmnElement="audit-diligence-close__Activity_audit_diligence_close_1">
+        <dc:Bounds x="340" y="140" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-close__Gateway_ready_di" bpmnElement="audit-diligence-close__Gateway_ready">
+        <dc:Bounds x="700" y="160" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="210" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-close__Activity_audit_diligence_close_engagement_di" bpmnElement="audit-diligence-close__Activity_audit_diligence_close_engagement">
+        <dc:Bounds x="1000" y="140" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-close__Gateway_join_end_di" bpmnElement="audit-diligence-close__Gateway_join_end">
+        <dc:Bounds x="1360" y="160" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-close__Event_end_di" bpmnElement="audit-diligence-close__Event_end">
+        <dc:Bounds x="1600" y="160" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1545" y="210" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-diligence-close__Flow_1_di" bpmnElement="audit-diligence-close__Flow_1">
+        <di:waypoint x="200" y="180" />
+        <di:waypoint x="340" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-close__Flow_2_di" bpmnElement="audit-diligence-close__Flow_2">
+        <di:waypoint x="500" y="180" />
+        <di:waypoint x="700" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-close__Flow_3_di" bpmnElement="audit-diligence-close__Flow_3">
+        <di:waypoint x="720" y="160" />
+        <di:waypoint x="720" y="120" />
+        <di:waypoint x="1380" y="120" />
+        <di:waypoint x="1380" y="160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1005" y="53" width="90" height="57" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-close__Flow_4_di" bpmnElement="audit-diligence-close__Flow_4">
+        <di:waypoint x="740" y="180" />
+        <di:waypoint x="1000" y="180" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="825.5" y="190" width="89" height="70" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-close__Flow_5_di" bpmnElement="audit-diligence-close__Flow_5">
+        <di:waypoint x="1160" y="180" />
+        <di:waypoint x="1340" y="180" />
+        <di:waypoint x="1340" y="220" />
+        <di:waypoint x="1380" y="220" />
+        <di:waypoint x="1380" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-close__Flow_6_di" bpmnElement="audit-diligence-close__Flow_6">
+        <di:waypoint x="1400" y="180" />
+        <di:waypoint x="1600" y="180" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-diligence-reassign__Diagram">
+    <bpmndi:BPMNPlane id="audit-diligence-reassign__Plane" bpmnElement="audit-diligence-reassign__Collaboration_audit-diligence-reassign">
+      <bpmndi:BPMNShape id="audit-diligence-reassign__Pool_di" bpmnElement="audit-diligence-reassign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-reassign__Lane_0_di" bpmnElement="audit-diligence-reassign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-reassign__Event_start_di" bpmnElement="audit-diligence-reassign__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-reassign__Activity_audit_diligence_reassign_reassign_di" bpmnElement="audit-diligence-reassign__Activity_audit_diligence_reassign_reassign">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-diligence-reassign__Event_end_di" bpmnElement="audit-diligence-reassign__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-diligence-reassign__Flow_1_di" bpmnElement="audit-diligence-reassign__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-diligence-reassign__Flow_2_di" bpmnElement="audit-diligence-reassign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -78,7 +78,7 @@ def _map_text(entry, function):
         return function(value) if isinstance(value, str) and value else value
 
     result = {**entry, **{field: text(entry[field]) for field in TEXT_FIELDS if field in entry}}
-    for field in ("rules", "decisions"):
+    for field in ("rules", "decisions", "annotations"):
         if isinstance(entry.get(field), list):
             result[field] = [text(value) for value in entry[field]]
     for field, keys in NESTED_TEXT_FIELDS.items():
@@ -100,6 +100,12 @@ def _map_text(entry, function):
             + html.escape(text(html.unescape(match[2])), quote=True).replace("\n", "&#10;")
             + match[3],
             entry["xml"],
+        )
+        # Text annotations are visible diagram content, like node and flow names.
+        result["xml"] = re.sub(
+            r"(<(?:\w+:)?text>)([^<]*)(</(?:\w+:)?text>)",
+            lambda match: match[1] + html.escape(text(html.unescape(match[2])), quote=False) + match[3],
+            result["xml"],
         )
     return result
 

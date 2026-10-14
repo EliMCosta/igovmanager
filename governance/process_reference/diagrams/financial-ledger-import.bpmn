@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-import" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger-import" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_financial-ledger-import">
     <bpmn:participant id="Pool" name="Preview and import ledger entries" processRef="Process_financial-ledger-import" />
   </bpmn:collaboration>
@@ -8,20 +8,26 @@
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_preview</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_financial_ledger_import_preview</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_rows</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_financial_ledger_import_commit</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Activity ready">
-      <bpmn:documentation>Activity ready</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Financial import file">
+      <bpmn:documentation>The accounting system exported ledger entries.</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_financial_ledger_import_preview" name="Validate financial import">
-      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_preview">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_financial_ledger_import_preview" name="Validate financial import">
+      <bpmn:documentation>Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="Gateway_rows" name="Every row accepted?">
@@ -35,77 +41,87 @@
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:endEvent id="Event_end" name="Activity completed">
-      <bpmn:documentation>Activity completed</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Imported financial entries and row results">
+      <bpmn:documentation>Imported financial entries and row results</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_financial_ledger_import_preview" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_preview" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_financial_ledger_import_preview" targetRef="Gateway_rows" />
-    <bpmn:sequenceFlow id="Flow_3" name="All rows accepted" sourceRef="Gateway_rows" targetRef="Activity_financial_ledger_import_commit" />
-    <bpmn:sequenceFlow id="Flow_4" name="Rows rejected" sourceRef="Gateway_rows" targetRef="Activity_financial_ledger_import_preview" />
+    <bpmn:sequenceFlow id="Flow_3" name="All rows accepted" sourceRef="Gateway_rows" targetRef="Activity_financial_ledger_import_commit">
+      <bpmn:conditionExpression>Every row accepted? — All rows accepted</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="Rows rejected" sourceRef="Gateway_rows" targetRef="Gateway_join_preview">
+      <bpmn:conditionExpression>Every row accepted? — Rows rejected</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_financial_ledger_import_commit" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Gateway_join_preview" targetRef="Activity_financial_ledger_import_preview" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_financial-ledger-import">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="280" />
+        <dc:Bounds x="40" y="40" width="1680" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_preview_di" bpmnElement="Gateway_join_preview">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_financial_ledger_import_preview_di" bpmnElement="Activity_financial_ledger_import_preview">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="580" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_rows_di" bpmnElement="Gateway_rows">
-        <dc:Bounds x="540" y="205" width="50" height="50" />
+        <dc:Bounds x="940" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="267" width="110" height="42" />
+          <dc:Bounds x="885" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_financial_ledger_import_commit_di" bpmnElement="Activity_financial_ledger_import_commit">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="1120" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="967" y="212" width="36" height="36" />
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="260" width="110" height="42" />
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="540" y="230" />
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="590" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="980" y="140" />
+        <di:waypoint x="1120" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="610.5" y="156" width="119" height="26" />
+          <dc:Bounds x="1006.5" y="99" width="87" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="590" y="230" />
-        <di:waypoint x="606" y="230" />
-        <di:waypoint x="606" y="80" />
-        <di:waypoint x="260" y="80" />
-        <di:waypoint x="260" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="960" y="120" />
+        <di:waypoint x="960" y="80" />
+        <di:waypoint x="420" y="80" />
+        <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="414.5" y="50" width="91" height="26" />
+          <dc:Bounds x="648" y="52" width="84" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="967" y="230" />
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,32 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_execution-authorization" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_execution-authorization" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_execution-authorization">
     <bpmn:participant id="Pool" name="Decide urgent execution authorizations" processRef="Process_execution-authorization" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-authorization" isExecutable="false">
     <bpmn:documentation>Record an explicit time-bounded authorization when execution lacks normal approved planning coverage.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
-        <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_discard_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_discard</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_discard_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Worker">
-        <bpmn:flowNodeRef>Event_alerts_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_alerts</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_alerts_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Planning manager">
+      <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_request</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_regularize</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Authorized approver">
+      <bpmn:lane id="Lane_1" name="Authorized approver">
         <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_discard_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_discard</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_discard_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Worker">
+        <bpmn:flowNodeRef>Event_alerts_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_alerts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_alerts_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Urgent execution needs authorization">
@@ -70,6 +70,9 @@
     <bpmn:startEvent id="Event_alerts_start" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_alerts_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_alerts" name="Expire requests and alert regularization" calledElement="Process_execution-authorization-alerts">
       <bpmn:documentation>Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one. Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts.</bpmn:documentation>
@@ -83,6 +86,9 @@
     <bpmn:startEvent id="Event_discard_start" name="Draft plan revision discarded">
       <bpmn:documentation>Draft plan revision discarded</bpmn:documentation>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_discard_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Draft plan revision discarded</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_discard" name="Expire requests of a discarded draft" calledElement="Process_execution-authorization-discard">
       <bpmn:documentation>When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts.</bpmn:documentation>
@@ -96,8 +102,12 @@
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_request" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_request" targetRef="Activity_decide" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_decide" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_decision" targetRef="Event_rejected" />
-    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_decision" targetRef="Activity_execute" />
+    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_decision" targetRef="Event_rejected">
+      <bpmn:conditionExpression>Authorized? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_decision" targetRef="Activity_execute">
+      <bpmn:conditionExpression>Authorized? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_execute" targetRef="Activity_regularize" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_regularize" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Event_alerts_start" targetRef="Activity_alerts" />
@@ -105,150 +115,523 @@
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Event_discard_start" targetRef="Activity_discard" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_discard" targetRef="Event_discard_end" />
   </bpmn:process>
+  <bpmn:collaboration id="execution-authorization-request__Collaboration_execution-authorization-request">
+    <bpmn:participant id="execution-authorization-request__Pool" name="Request urgent authorization" processRef="Process_execution-authorization-request" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-authorization-request" isExecutable="false">
+    <bpmn:documentation>A cycle manager selects an action of the draft or returned plan revision and records the urgency justification, authorized scope and regularization date. The action definition is snapshotted and eligible final-body recorders are notified; the chair, or another eligible recorder, gets the decision task.</bpmn:documentation>
+    <bpmn:laneSet id="execution-authorization-request__LaneSet">
+      <bpmn:lane id="execution-authorization-request__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>execution-authorization-request__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-request__Activity_execution_authorization_request_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-request__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-authorization-request__Event_start" name="Urgency, action definition and scope">
+      <bpmn:documentation>Ready to request urgent authorization: Urgency, action definition and scope.</bpmn:documentation>
+      <bpmn:outgoing>execution-authorization-request__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="execution-authorization-request__Activity_execution_authorization_request_1" name="Request urgent authorization">
+      <bpmn:documentation>A cycle manager selects an action of the draft or returned plan revision and records the urgency justification, authorized scope and regularization date. The action definition is snapshotted and eligible final-body recorders are notified; the chair, or another eligible recorder, gets the decision task.</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-request__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-authorization-request__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="execution-authorization-request__Event_end" name="Urgent authorization request">
+      <bpmn:documentation>Urgent authorization request</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-request__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-authorization-request__Flow_1" sourceRef="execution-authorization-request__Event_start" targetRef="execution-authorization-request__Activity_execution_authorization_request_1" />
+    <bpmn:sequenceFlow id="execution-authorization-request__Flow_2" sourceRef="execution-authorization-request__Activity_execution_authorization_request_1" targetRef="execution-authorization-request__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="execution-authorization-decide__Collaboration_execution-authorization-decide">
+    <bpmn:participant id="execution-authorization-decide__Pool" name="Record authorization decision" processRef="Process_execution-authorization-decide" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-authorization-decide" isExecutable="false">
+    <bpmn:documentation>Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected.</bpmn:documentation>
+    <bpmn:laneSet id="execution-authorization-decide__LaneSet">
+      <bpmn:lane id="execution-authorization-decide__Lane_0" name="Authorized approver">
+        <bpmn:flowNodeRef>execution-authorization-decide__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-decide__Activity_execution_authorization_decide_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-decide__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-authorization-decide__Event_start" name="Pending request and supporting authority">
+      <bpmn:documentation>Ready to record authorization decision: Pending request and supporting authority.</bpmn:documentation>
+      <bpmn:outgoing>execution-authorization-decide__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="execution-authorization-decide__Activity_execution_authorization_decide_1" name="Record authorization decision">
+      <bpmn:documentation>Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected.</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-decide__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-authorization-decide__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="execution-authorization-decide__Event_end" name="Approved or rejected authorization">
+      <bpmn:documentation>Approved or rejected authorization</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-decide__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-authorization-decide__Flow_1" sourceRef="execution-authorization-decide__Event_start" targetRef="execution-authorization-decide__Activity_execution_authorization_decide_1" />
+    <bpmn:sequenceFlow id="execution-authorization-decide__Flow_2" sourceRef="execution-authorization-decide__Activity_execution_authorization_decide_1" targetRef="execution-authorization-decide__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="execution-authorization-execute__Collaboration_execution-authorization-execute">
+    <bpmn:participant id="execution-authorization-execute__Pool" name="Check authorization at execution" processRef="Process_execution-authorization-execute" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-authorization-execute" isExecutable="false">
+    <bpmn:documentation>Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.</bpmn:documentation>
+    <bpmn:laneSet id="execution-authorization-execute__LaneSet">
+      <bpmn:lane id="execution-authorization-execute__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>execution-authorization-execute__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-execute__Activity_execution_authorization_execute_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-execute__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-authorization-execute__Event_start" name="Execution date and action definition">
+      <bpmn:documentation>Ready to check authorization at execution: Execution date and action definition.</bpmn:documentation>
+      <bpmn:outgoing>execution-authorization-execute__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="execution-authorization-execute__Activity_execution_authorization_execute_1" name="Check authorization at execution">
+      <bpmn:documentation>Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-execute__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-authorization-execute__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="execution-authorization-execute__Event_end" name="Matching valid authorization check">
+      <bpmn:documentation>Matching valid authorization check</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-execute__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-authorization-execute__Flow_1" sourceRef="execution-authorization-execute__Event_start" targetRef="execution-authorization-execute__Activity_execution_authorization_execute_1" />
+    <bpmn:sequenceFlow id="execution-authorization-execute__Flow_2" sourceRef="execution-authorization-execute__Activity_execution_authorization_execute_1" targetRef="execution-authorization-execute__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="execution-authorization-regularize__Collaboration_execution-authorization-regularize">
+    <bpmn:participant id="execution-authorization-regularize__Pool" name="Follow regularization" processRef="Process_execution-authorization-regularize" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-authorization-regularize" isExecutable="false">
+    <bpmn:documentation>Bring the plan revision that contains the action to approval before the regularization date. After that date the authorization no longer authorizes new starts, and daily alerts continue until the revision is approved.</bpmn:documentation>
+    <bpmn:laneSet id="execution-authorization-regularize__LaneSet">
+      <bpmn:lane id="execution-authorization-regularize__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>execution-authorization-regularize__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-regularize__Activity_execution_authorization_regularize_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-regularize__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-authorization-regularize__Event_start" name="Authorization deadline and uncovered scope">
+      <bpmn:documentation>Ready to follow regularization: Authorization deadline and uncovered scope.</bpmn:documentation>
+      <bpmn:outgoing>execution-authorization-regularize__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="execution-authorization-regularize__Activity_execution_authorization_regularize_1" name="Follow regularization">
+      <bpmn:documentation>Bring the plan revision that contains the action to approval before the regularization date. After that date the authorization no longer authorizes new starts, and daily alerts continue until the revision is approved.</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-regularize__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-authorization-regularize__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="execution-authorization-regularize__Event_end" name="Regularized planning coverage">
+      <bpmn:documentation>Regularized planning coverage</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-regularize__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-authorization-regularize__Flow_1" sourceRef="execution-authorization-regularize__Event_start" targetRef="execution-authorization-regularize__Activity_execution_authorization_regularize_1" />
+    <bpmn:sequenceFlow id="execution-authorization-regularize__Flow_2" sourceRef="execution-authorization-regularize__Activity_execution_authorization_regularize_1" targetRef="execution-authorization-regularize__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="execution-authorization-alerts__Collaboration_execution-authorization-alerts">
+    <bpmn:participant id="execution-authorization-alerts__Pool" name="Expire requests and alert regularization" processRef="Process_execution-authorization-alerts" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-authorization-alerts" isExecutable="false">
+    <bpmn:documentation>Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one. Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts.</bpmn:documentation>
+    <bpmn:laneSet id="execution-authorization-alerts__LaneSet">
+      <bpmn:lane id="execution-authorization-alerts__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>execution-authorization-alerts__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-alerts__Activity_execution_authorization_alerts_expire</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-alerts__Activity_execution_authorization_alerts_regularize</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-alerts__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-authorization-alerts__Event_start" name="Pending requests and approved authorizations with their…">
+      <bpmn:documentation>Daily planning alerts run.</bpmn:documentation>
+      <bpmn:outgoing>execution-authorization-alerts__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="execution-authorization-alerts__Activity_execution_authorization_alerts_expire" name="Expire overdue pending requests">
+      <bpmn:documentation>Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one.</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-alerts__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-authorization-alerts__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="execution-authorization-alerts__Activity_execution_authorization_alerts_regularize" name="Alert overdue regularization">
+      <bpmn:documentation>Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts.</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-alerts__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>execution-authorization-alerts__Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="execution-authorization-alerts__Event_end" name="Expired requests and regularization alerts">
+      <bpmn:documentation>Expired requests and regularization alerts</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-alerts__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-authorization-alerts__Flow_1" sourceRef="execution-authorization-alerts__Event_start" targetRef="execution-authorization-alerts__Activity_execution_authorization_alerts_expire" />
+    <bpmn:sequenceFlow id="execution-authorization-alerts__Flow_2" sourceRef="execution-authorization-alerts__Activity_execution_authorization_alerts_expire" targetRef="execution-authorization-alerts__Activity_execution_authorization_alerts_regularize" />
+    <bpmn:sequenceFlow id="execution-authorization-alerts__Flow_3" sourceRef="execution-authorization-alerts__Activity_execution_authorization_alerts_regularize" targetRef="execution-authorization-alerts__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="execution-authorization-discard__Collaboration_execution-authorization-discard">
+    <bpmn:participant id="execution-authorization-discard__Pool" name="Expire requests of a discarded draft" processRef="Process_execution-authorization-discard" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-authorization-discard" isExecutable="false">
+    <bpmn:documentation>When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts.</bpmn:documentation>
+    <bpmn:laneSet id="execution-authorization-discard__LaneSet">
+      <bpmn:lane id="execution-authorization-discard__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>execution-authorization-discard__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-discard__Activity_execution_authorization_discard_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-authorization-discard__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-authorization-discard__Event_start" name="Discarded plan revision and its authorizations">
+      <bpmn:documentation>A cycle manager discards the draft plan revision.</bpmn:documentation>
+      <bpmn:outgoing>execution-authorization-discard__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="execution-authorization-discard__Activity_execution_authorization_discard_1" name="Expire requests of a discarded draft">
+      <bpmn:documentation>When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts.</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-discard__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-authorization-discard__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="execution-authorization-discard__Event_end" name="Expired pending requests">
+      <bpmn:documentation>Expired pending requests</bpmn:documentation>
+      <bpmn:incoming>execution-authorization-discard__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-authorization-discard__Flow_1" sourceRef="execution-authorization-discard__Event_start" targetRef="execution-authorization-discard__Activity_execution_authorization_discard_1" />
+    <bpmn:sequenceFlow id="execution-authorization-discard__Flow_2" sourceRef="execution-authorization-discard__Activity_execution_authorization_discard_1" targetRef="execution-authorization-discard__Event_end" />
+  </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_execution-authorization">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="3180" height="1120" />
+        <dc:Bounds x="40" y="40" width="2040" height="880" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="3150" height="280" />
+        <dc:Bounds x="70" y="40" width="2010" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="3150" height="280" />
+        <dc:Bounds x="70" y="260" width="2010" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="3150" height="280" />
+        <dc:Bounds x="70" y="480" width="2010" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="3150" height="280" />
+        <dc:Bounds x="70" y="700" width="2010" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="1387" y="772" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="820" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_request_di" bpmnElement="Activity_request" isExpanded="false">
-        <dc:Bounds x="1536" y="746" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
-        <dc:Bounds x="1746" y="1026" width="158" height="88" />
+        <dc:Bounds x="640" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="2010" y="1045" width="50" height="50" />
+        <dc:Bounds x="1000" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="1107" width="110" height="42" />
+          <dc:Bounds x="862" y="288" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_rejected_di" bpmnElement="Event_rejected">
-        <dc:Bounds x="2227" y="1052" width="36" height="36" />
+        <dc:Bounds x="1240" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="1100" width="110" height="42" />
+          <dc:Bounds x="1185" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
-        <dc:Bounds x="2376" y="186" width="158" height="88" />
+        <dc:Bounds x="1180" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_regularize_di" bpmnElement="Activity_regularize" isExpanded="false">
-        <dc:Bounds x="2586" y="746" width="158" height="88" />
+        <dc:Bounds x="1480" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2857" y="772" width="36" height="36" />
+        <dc:Bounds x="1840" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2820" y="820" width="110" height="42" />
+          <dc:Bounds x="1785" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_alerts_start_di" bpmnElement="Event_alerts_start">
-        <dc:Bounds x="757" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_alerts_di" bpmnElement="Activity_alerts" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_alerts_end_di" bpmnElement="Event_alerts_end">
-        <dc:Bounds x="1177" y="492" width="36" height="36" />
+        <dc:Bounds x="700" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="540" width="110" height="42" />
+          <dc:Bounds x="645" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_discard_start_di" bpmnElement="Event_discard_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_discard_di" bpmnElement="Activity_discard" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_discard_end_di" bpmnElement="Event_discard_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="700" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="645" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1423" y="790" />
-        <di:waypoint x="1536" y="790" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1694" y="790" />
-        <di:waypoint x="1710" y="790" />
-        <di:waypoint x="1710" y="640" />
-        <di:waypoint x="1730" y="640" />
-        <di:waypoint x="1730" y="1070" />
-        <di:waypoint x="1746" y="1070" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="600" y="140" />
+        <di:waypoint x="600" y="360" />
+        <di:waypoint x="640" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1904" y="1070" />
-        <di:waypoint x="2010" y="1070" />
+        <di:waypoint x="800" y="360" />
+        <di:waypoint x="1000" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="2060" y="1070" />
-        <di:waypoint x="2227" y="1070" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1240" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2110" y="996" width="60" height="26" />
+          <dc:Bounds x="1120" y="332" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2060" y="1070" />
-        <di:waypoint x="2076" y="1070" />
-        <di:waypoint x="2076" y="80" />
-        <di:waypoint x="2360" y="80" />
-        <di:waypoint x="2360" y="230" />
-        <di:waypoint x="2376" y="230" />
+        <di:waypoint x="1020" y="380" />
+        <di:waypoint x="1020" y="580" />
+        <di:waypoint x="1180" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2215" y="50" width="60" height="26" />
+          <dc:Bounds x="970" y="421" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2534" y="230" />
-        <di:waypoint x="2550" y="230" />
-        <di:waypoint x="2550" y="116" />
-        <di:waypoint x="2570" y="116" />
-        <di:waypoint x="2570" y="790" />
-        <di:waypoint x="2586" y="790" />
+        <di:waypoint x="1340" y="580" />
+        <di:waypoint x="1460" y="580" />
+        <di:waypoint x="1460" y="140" />
+        <di:waypoint x="1480" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2744" y="790" />
-        <di:waypoint x="2857" y="790" />
+        <di:waypoint x="1640" y="140" />
+        <di:waypoint x="1840" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="793" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="200" y="800" />
+        <di:waypoint x="340" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1177" y="510" />
+        <di:waypoint x="500" y="800" />
+        <di:waypoint x="700" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="580" />
+        <di:waypoint x="340" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="500" y="580" />
+        <di:waypoint x="700" y="580" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-authorization-request__Diagram">
+    <bpmndi:BPMNPlane id="execution-authorization-request__Plane" bpmnElement="execution-authorization-request__Collaboration_execution-authorization-request">
+      <bpmndi:BPMNShape id="execution-authorization-request__Pool_di" bpmnElement="execution-authorization-request__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-request__Lane_0_di" bpmnElement="execution-authorization-request__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-request__Event_start_di" bpmnElement="execution-authorization-request__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-request__Activity_execution_authorization_request_1_di" bpmnElement="execution-authorization-request__Activity_execution_authorization_request_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-request__Event_end_di" bpmnElement="execution-authorization-request__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-authorization-request__Flow_1_di" bpmnElement="execution-authorization-request__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-authorization-request__Flow_2_di" bpmnElement="execution-authorization-request__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-authorization-decide__Diagram">
+    <bpmndi:BPMNPlane id="execution-authorization-decide__Plane" bpmnElement="execution-authorization-decide__Collaboration_execution-authorization-decide">
+      <bpmndi:BPMNShape id="execution-authorization-decide__Pool_di" bpmnElement="execution-authorization-decide__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-decide__Lane_0_di" bpmnElement="execution-authorization-decide__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-decide__Event_start_di" bpmnElement="execution-authorization-decide__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-decide__Activity_execution_authorization_decide_1_di" bpmnElement="execution-authorization-decide__Activity_execution_authorization_decide_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-decide__Event_end_di" bpmnElement="execution-authorization-decide__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-authorization-decide__Flow_1_di" bpmnElement="execution-authorization-decide__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-authorization-decide__Flow_2_di" bpmnElement="execution-authorization-decide__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-authorization-execute__Diagram">
+    <bpmndi:BPMNPlane id="execution-authorization-execute__Plane" bpmnElement="execution-authorization-execute__Collaboration_execution-authorization-execute">
+      <bpmndi:BPMNShape id="execution-authorization-execute__Pool_di" bpmnElement="execution-authorization-execute__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-execute__Lane_0_di" bpmnElement="execution-authorization-execute__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-execute__Event_start_di" bpmnElement="execution-authorization-execute__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-execute__Activity_execution_authorization_execute_1_di" bpmnElement="execution-authorization-execute__Activity_execution_authorization_execute_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-execute__Event_end_di" bpmnElement="execution-authorization-execute__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-authorization-execute__Flow_1_di" bpmnElement="execution-authorization-execute__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-authorization-execute__Flow_2_di" bpmnElement="execution-authorization-execute__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-authorization-regularize__Diagram">
+    <bpmndi:BPMNPlane id="execution-authorization-regularize__Plane" bpmnElement="execution-authorization-regularize__Collaboration_execution-authorization-regularize">
+      <bpmndi:BPMNShape id="execution-authorization-regularize__Pool_di" bpmnElement="execution-authorization-regularize__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-regularize__Lane_0_di" bpmnElement="execution-authorization-regularize__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-regularize__Event_start_di" bpmnElement="execution-authorization-regularize__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-regularize__Activity_execution_authorization_regularize_1_di" bpmnElement="execution-authorization-regularize__Activity_execution_authorization_regularize_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-regularize__Event_end_di" bpmnElement="execution-authorization-regularize__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-authorization-regularize__Flow_1_di" bpmnElement="execution-authorization-regularize__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-authorization-regularize__Flow_2_di" bpmnElement="execution-authorization-regularize__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-authorization-alerts__Diagram">
+    <bpmndi:BPMNPlane id="execution-authorization-alerts__Plane" bpmnElement="execution-authorization-alerts__Collaboration_execution-authorization-alerts">
+      <bpmndi:BPMNShape id="execution-authorization-alerts__Pool_di" bpmnElement="execution-authorization-alerts__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-alerts__Lane_0_di" bpmnElement="execution-authorization-alerts__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-alerts__Event_start_di" bpmnElement="execution-authorization-alerts__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-alerts__Activity_execution_authorization_alerts_expire_di" bpmnElement="execution-authorization-alerts__Activity_execution_authorization_alerts_expire">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-alerts__Activity_execution_authorization_alerts_regularize_di" bpmnElement="execution-authorization-alerts__Activity_execution_authorization_alerts_regularize">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-alerts__Event_end_di" bpmnElement="execution-authorization-alerts__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-authorization-alerts__Flow_1_di" bpmnElement="execution-authorization-alerts__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-authorization-alerts__Flow_2_di" bpmnElement="execution-authorization-alerts__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-authorization-alerts__Flow_3_di" bpmnElement="execution-authorization-alerts__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-authorization-discard__Diagram">
+    <bpmndi:BPMNPlane id="execution-authorization-discard__Plane" bpmnElement="execution-authorization-discard__Collaboration_execution-authorization-discard">
+      <bpmndi:BPMNShape id="execution-authorization-discard__Pool_di" bpmnElement="execution-authorization-discard__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-discard__Lane_0_di" bpmnElement="execution-authorization-discard__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-discard__Event_start_di" bpmnElement="execution-authorization-discard__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-discard__Activity_execution_authorization_discard_1_di" bpmnElement="execution-authorization-discard__Activity_execution_authorization_discard_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-authorization-discard__Event_end_di" bpmnElement="execution-authorization-discard__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-authorization-discard__Flow_1_di" bpmnElement="execution-authorization-discard__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-authorization-discard__Flow_2_di" bpmnElement="execution-authorization-discard__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

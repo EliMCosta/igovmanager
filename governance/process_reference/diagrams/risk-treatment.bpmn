@@ -1,44 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_risk-treatment" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_risk-treatment" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_risk-treatment">
     <bpmn:participant id="Pool" name="Coordinate risk treatment and escalation" processRef="Process_risk-treatment" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment" isExecutable="false">
     <bpmn:documentation>Follow accountable treatment, institutional referrals and formal authority decisions.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Worker">
-        <bpmn:flowNodeRef>Event_alert_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_alert</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_alert_end</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_0" name="Risk owner">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_plan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_plan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_follow</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Governance manager">
+      <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_external</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Risk manager">
+        <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_authority_response</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_response</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Governance manager">
         <bpmn:flowNodeRef>Event_include_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_include</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_include_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Risk owner">
-        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_plan</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
-        <bpmn:flowNodeRef>Gateway_external</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Risk manager">
-        <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_response</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_4" name="Worker">
+        <bpmn:flowNodeRef>Event_alert_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_alert</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_alert_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Risk requires treatment or institutional escalation">
       <bpmn:documentation>Risk requires treatment or institutional escalation</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_plan" name="Define treatment and actions" calledElement="Process_risk-treatment-plan">
-      <bpmn:documentation>The risk owner records the treatment plan and adds mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the owner when done or cancelled. The owner may cancel an open action with a reason; a closed risk takes no new actions.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_plan">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_plan" name="Define treatment and actions" calledElement="Process_risk-treatment-plan">
+      <bpmn:documentation>The risk owner records the treatment plan and adds mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the owner when done or cancelled. The owner may cancel an open action with a reason; a closed risk takes no new actions.</bpmn:documentation>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_external" name="External decision required?">
@@ -52,9 +60,15 @@
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:intermediateCatchEvent id="Event_authority_response" name="Authority response received">
+      <bpmn:documentation>Authority response received</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Message_authority_response" />
+    </bpmn:intermediateCatchEvent>
     <bpmn:callActivity id="Activity_decide" name="Record authority response" calledElement="Process_risk-treatment-decide">
       <bpmn:documentation>A risk manager other than the sender records the outcome (approved, returned or rejected), decision date and guidance; approval requires the PDF decision. The owner is notified; a returned or rejected treatment is adjusted and sent again.</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_response" name="Authority response?">
@@ -63,10 +77,15 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_follow" name="Follow treatment and reassess" calledElement="Process_risk-treatment-follow">
-      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_follow">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_follow" name="Follow treatment and reassess" calledElement="Process_risk-treatment-follow">
+      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Treatment progress and referral outcome recorded">
@@ -76,6 +95,9 @@
     <bpmn:startEvent id="Event_include_start" name="Risk proposed for the organizational program">
       <bpmn:documentation>Risk proposed for the organizational program</bpmn:documentation>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_include_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Risk proposed for the organizational program</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_include" name="Include a risk in the organizational program" calledElement="Process_risk-treatment-include">
       <bpmn:documentation>An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified. Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program.</bpmn:documentation>
@@ -89,6 +111,9 @@
     <bpmn:startEvent id="Event_alert_start" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_alert_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_alert" name="Schedule follow-up reminders" calledElement="Process_risk-treatment-alert">
       <bpmn:documentation>With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once.</bpmn:documentation>
@@ -99,192 +124,647 @@
       <bpmn:documentation>Due returns queued for risk managers</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_plan" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_plan" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_plan" targetRef="Gateway_external" />
-    <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_external" targetRef="Activity_refer" />
-    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_external" targetRef="Activity_follow" />
-    <bpmn:sequenceFlow id="Flow_5" name="When the response arrives" sourceRef="Activity_refer" targetRef="Activity_decide" />
+    <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_external" targetRef="Activity_refer">
+      <bpmn:conditionExpression>External decision required? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_external" targetRef="Gateway_join_follow">
+      <bpmn:conditionExpression>External decision required? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_refer" targetRef="Event_authority_response" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_decide" targetRef="Gateway_response" />
-    <bpmn:sequenceFlow id="Flow_7" name="Approved for the current treatment" sourceRef="Gateway_response" targetRef="Activity_follow" />
-    <bpmn:sequenceFlow id="Flow_8" name="Returned or rejected" sourceRef="Gateway_response" targetRef="Activity_plan" />
+    <bpmn:sequenceFlow id="Flow_7" name="Approved for the current treatment" sourceRef="Gateway_response" targetRef="Gateway_join_follow">
+      <bpmn:conditionExpression>Authority response? — Approved for the current treatment</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="Returned or rejected" sourceRef="Gateway_response" targetRef="Gateway_join_plan">
+      <bpmn:conditionExpression>Authority response? — Returned or rejected</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_follow" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Event_include_start" targetRef="Activity_include" />
     <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_include" targetRef="Event_include_end" />
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Event_alert_start" targetRef="Activity_alert" />
     <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_alert" targetRef="Event_alert_end" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Event_authority_response" targetRef="Activity_decide" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Gateway_join_plan" targetRef="Activity_plan" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Gateway_join_follow" targetRef="Activity_follow" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-treatment-plan__Collaboration_risk-treatment-plan">
+    <bpmn:participant id="risk-treatment-plan__Pool" name="Define treatment and actions" processRef="Process_risk-treatment-plan" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-treatment-plan" isExecutable="false">
+    <bpmn:documentation>The risk owner records the treatment plan and adds mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the owner when done or cancelled. The owner may cancel an open action with a reason; a closed risk takes no new actions.</bpmn:documentation>
+    <bpmn:laneSet id="risk-treatment-plan__LaneSet">
+      <bpmn:lane id="risk-treatment-plan__Lane_0" name="Risk owner">
+        <bpmn:flowNodeRef>risk-treatment-plan__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-plan__Activity_risk_treatment_plan_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-plan__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-treatment-plan__Event_start" name="Risk response and accountable actors">
+      <bpmn:documentation>Ready to define treatment and actions: Risk response and accountable actors.</bpmn:documentation>
+      <bpmn:outgoing>risk-treatment-plan__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-treatment-plan__Activity_risk_treatment_plan_1" name="Define treatment and actions">
+      <bpmn:documentation>The risk owner records the treatment plan and adds mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the owner when done or cancelled. The owner may cancel an open action with a reason; a closed risk takes no new actions.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-plan__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-plan__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-treatment-plan__Event_end" name="Treatment plan and linked tasks">
+      <bpmn:documentation>Treatment plan and linked tasks</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-plan__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-treatment-plan__Flow_1" sourceRef="risk-treatment-plan__Event_start" targetRef="risk-treatment-plan__Activity_risk_treatment_plan_1" />
+    <bpmn:sequenceFlow id="risk-treatment-plan__Flow_2" sourceRef="risk-treatment-plan__Activity_risk_treatment_plan_1" targetRef="risk-treatment-plan__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-treatment-refer__Collaboration_risk-treatment-refer">
+    <bpmn:participant id="risk-treatment-refer__Pool" name="Send treatment for external decision" processRef="Process_risk-treatment-refer" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-treatment-refer" isExecutable="false">
+    <bpmn:documentation>Any risk manager of the unit sends the current treatment to the external authority with protocol, sending date, expected return date and optional PDF. It freezes the treatment, replaces pending referrals of an earlier treatment and notifies the unit's other risk managers, who record the return.</bpmn:documentation>
+    <bpmn:laneSet id="risk-treatment-refer__LaneSet">
+      <bpmn:lane id="risk-treatment-refer__Lane_0" name="Risk manager">
+        <bpmn:flowNodeRef>risk-treatment-refer__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-refer__Activity_risk_treatment_refer_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-refer__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-treatment-refer__Event_start" name="Current treatment, authority, protocol and expected return date">
+      <bpmn:documentation>External decision required for the current treatment</bpmn:documentation>
+      <bpmn:outgoing>risk-treatment-refer__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-treatment-refer__Activity_risk_treatment_refer_1" name="Send treatment for external decision">
+      <bpmn:documentation>Any risk manager of the unit sends the current treatment to the external authority with protocol, sending date, expected return date and optional PDF. It freezes the treatment, replaces pending referrals of an earlier treatment and notifies the unit's other risk managers, who record the return.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-refer__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-refer__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-treatment-refer__Event_end" name="Referral protocol and response deadline">
+      <bpmn:documentation>Referral protocol and response deadline</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-refer__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-treatment-refer__Flow_1" sourceRef="risk-treatment-refer__Event_start" targetRef="risk-treatment-refer__Activity_risk_treatment_refer_1" />
+    <bpmn:sequenceFlow id="risk-treatment-refer__Flow_2" sourceRef="risk-treatment-refer__Activity_risk_treatment_refer_1" targetRef="risk-treatment-refer__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-treatment-decide__Collaboration_risk-treatment-decide">
+    <bpmn:participant id="risk-treatment-decide__Pool" name="Record authority response" processRef="Process_risk-treatment-decide" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-treatment-decide" isExecutable="false">
+    <bpmn:documentation>A risk manager other than the sender records the outcome (approved, returned or rejected), decision date and guidance; approval requires the PDF decision. The owner is notified; a returned or rejected treatment is adjusted and sent again.</bpmn:documentation>
+    <bpmn:laneSet id="risk-treatment-decide__LaneSet">
+      <bpmn:lane id="risk-treatment-decide__Lane_0" name="Risk manager">
+        <bpmn:flowNodeRef>risk-treatment-decide__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-decide__Activity_risk_treatment_decide_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-decide__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-treatment-decide__Event_start" name="External decision and supporting document">
+      <bpmn:documentation>Ready to record authority response: External decision and supporting document.</bpmn:documentation>
+      <bpmn:outgoing>risk-treatment-decide__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-treatment-decide__Activity_risk_treatment_decide_1" name="Record authority response">
+      <bpmn:documentation>A risk manager other than the sender records the outcome (approved, returned or rejected), decision date and guidance; approval requires the PDF decision. The owner is notified; a returned or rejected treatment is adjusted and sent again.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-decide__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-decide__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-treatment-decide__Event_end" name="Recorded authority response">
+      <bpmn:documentation>Recorded authority response</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-decide__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-treatment-decide__Flow_1" sourceRef="risk-treatment-decide__Event_start" targetRef="risk-treatment-decide__Activity_risk_treatment_decide_1" />
+    <bpmn:sequenceFlow id="risk-treatment-decide__Flow_2" sourceRef="risk-treatment-decide__Activity_risk_treatment_decide_1" targetRef="risk-treatment-decide__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-treatment-follow__Collaboration_risk-treatment-follow">
+    <bpmn:participant id="risk-treatment-follow__Pool" name="Follow treatment and reassess" processRef="Process_risk-treatment-follow" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-treatment-follow" isExecutable="false">
+    <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+    <bpmn:laneSet id="risk-treatment-follow__LaneSet">
+      <bpmn:lane id="risk-treatment-follow__Lane_0" name="Risk owner">
+        <bpmn:flowNodeRef>risk-treatment-follow__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-follow__Activity_risk_treatment_follow_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-follow__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-treatment-follow__Event_start" name="Treatment progress and current exposure">
+      <bpmn:documentation>Ready to follow treatment and reassess: Treatment progress and current exposure.</bpmn:documentation>
+      <bpmn:outgoing>risk-treatment-follow__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-treatment-follow__Activity_risk_treatment_follow_1" name="Follow treatment and reassess">
+      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-follow__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-follow__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-treatment-follow__Event_end" name="Updated treatment and reassessment">
+      <bpmn:documentation>Updated treatment and reassessment</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-follow__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-treatment-follow__Flow_1" sourceRef="risk-treatment-follow__Event_start" targetRef="risk-treatment-follow__Activity_risk_treatment_follow_1" />
+    <bpmn:sequenceFlow id="risk-treatment-follow__Flow_2" sourceRef="risk-treatment-follow__Activity_risk_treatment_follow_1" targetRef="risk-treatment-follow__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-treatment-alert__Collaboration_risk-treatment-alert">
+    <bpmn:participant id="risk-treatment-alert__Pool" name="Schedule follow-up reminders" processRef="Process_risk-treatment-alert" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-treatment-alert" isExecutable="false">
+    <bpmn:documentation>With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once.</bpmn:documentation>
+    <bpmn:laneSet id="risk-treatment-alert__LaneSet">
+      <bpmn:lane id="risk-treatment-alert__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>risk-treatment-alert__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-alert__Activity_risk_treatment_alert_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-alert__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-treatment-alert__Event_start" name="Pending referrals whose return is due">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>risk-treatment-alert__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="risk-treatment-alert__Activity_risk_treatment_alert_1" name="Schedule follow-up reminders">
+      <bpmn:documentation>With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-alert__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-alert__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="risk-treatment-alert__Event_end" name="Return tasks and reminders for risk managers">
+      <bpmn:documentation>Return tasks and reminders for risk managers</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-alert__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-treatment-alert__Flow_1" sourceRef="risk-treatment-alert__Event_start" targetRef="risk-treatment-alert__Activity_risk_treatment_alert_1" />
+    <bpmn:sequenceFlow id="risk-treatment-alert__Flow_2" sourceRef="risk-treatment-alert__Activity_risk_treatment_alert_1" targetRef="risk-treatment-alert__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-treatment-include__Collaboration_risk-treatment-include">
+    <bpmn:participant id="risk-treatment-include__Pool" name="Include a risk in the organizational program" processRef="Process_risk-treatment-include" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-treatment-include" isExecutable="false">
+    <bpmn:documentation>An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified. Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program.</bpmn:documentation>
+    <bpmn:laneSet id="risk-treatment-include__LaneSet">
+      <bpmn:lane id="risk-treatment-include__Lane_0" name="Governance manager">
+        <bpmn:flowNodeRef>risk-treatment-include__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-include__Gateway_origin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-include__Activity_risk_treatment_include_manual</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-include__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="risk-treatment-include__Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>risk-treatment-include__Activity_risk_treatment_include_finding</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-treatment-include__Event_end_risk-treatment-include-finding</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-treatment-include__Event_start" name="Departmental risk or risk linked to a finding">
+      <bpmn:documentation>Risk proposed for the organizational program</bpmn:documentation>
+      <bpmn:outgoing>risk-treatment-include__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="risk-treatment-include__Gateway_origin" name="How is it included?">
+      <bpmn:documentation>How is it included?</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-include__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-include__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>risk-treatment-include__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="risk-treatment-include__Activity_risk_treatment_include_manual" name="Include a risk manually">
+      <bpmn:documentation>An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-include__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-include__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="risk-treatment-include__Activity_risk_treatment_include_finding" name="Include a risk linked to a confirmed MCR finding">
+      <bpmn:documentation>Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program.</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-include__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>risk-treatment-include__Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="risk-treatment-include__Event_end" name="Institutional risk identifier and notices">
+      <bpmn:documentation>Institutional risk identifier and notices</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-include__Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="risk-treatment-include__Event_end_risk-treatment-include-finding" name="Institutional risk and finding origin">
+      <bpmn:documentation>Institutional risk and finding origin</bpmn:documentation>
+      <bpmn:incoming>risk-treatment-include__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-treatment-include__Flow_1" sourceRef="risk-treatment-include__Event_start" targetRef="risk-treatment-include__Gateway_origin" />
+    <bpmn:sequenceFlow id="risk-treatment-include__Flow_2" name="Manual inclusion" sourceRef="risk-treatment-include__Gateway_origin" targetRef="risk-treatment-include__Activity_risk_treatment_include_manual">
+      <bpmn:conditionExpression>How is it included? — Manual inclusion</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="risk-treatment-include__Flow_3" name="Linked to a finding" sourceRef="risk-treatment-include__Gateway_origin" targetRef="risk-treatment-include__Activity_risk_treatment_include_finding">
+      <bpmn:conditionExpression>How is it included? — Linked to a finding</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="risk-treatment-include__Flow_4" sourceRef="risk-treatment-include__Activity_risk_treatment_include_manual" targetRef="risk-treatment-include__Event_end" />
+    <bpmn:sequenceFlow id="risk-treatment-include__Flow_5" sourceRef="risk-treatment-include__Activity_risk_treatment_include_finding" targetRef="risk-treatment-include__Event_end_risk-treatment-include-finding" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_risk-treatment">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="3180" height="1510" />
+        <dc:Bounds x="40" y="40" width="3060" height="1100" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="3150" height="302" />
+        <dc:Bounds x="70" y="40" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="342" width="3150" height="302" />
+        <dc:Bounds x="70" y="260" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="644" width="3150" height="302" />
+        <dc:Bounds x="70" y="480" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="946" width="3150" height="302" />
+        <dc:Bounds x="70" y="700" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1248" width="3150" height="302" />
+        <dc:Bounds x="70" y="920" width="3030" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="1387" y="838" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="886" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_plan_di" bpmnElement="Gateway_join_plan">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_plan_di" bpmnElement="Activity_plan" isExpanded="false">
-        <dc:Bounds x="1536" y="812" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_external_di" bpmnElement="Gateway_external">
-        <dc:Bounds x="1800" y="1133" width="50" height="50" />
+        <dc:Bounds x="1000" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="1195" width="110" height="42" />
+          <dc:Bounds x="862" y="288" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_refer_di" bpmnElement="Activity_refer" isExpanded="false">
-        <dc:Bounds x="1956" y="1416" width="158" height="88" />
+        <dc:Bounds x="1180" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
-        <dc:Bounds x="2166" y="1416" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_response_di" bpmnElement="Gateway_response">
-        <dc:Bounds x="2430" y="1435" width="50" height="50" />
+      <bpmndi:BPMNShape id="Event_authority_response_di" bpmnElement="Event_authority_response">
+        <dc:Bounds x="1540" y="560" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2400" y="1497" width="110" height="42" />
+          <dc:Bounds x="1485" y="610" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
+        <dc:Bounds x="1720" y="540" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_response_di" bpmnElement="Gateway_response">
+        <dc:Bounds x="2080" y="560" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2025" y="610" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_follow_di" bpmnElement="Gateway_join_follow">
+        <dc:Bounds x="2320" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_follow_di" bpmnElement="Activity_follow" isExpanded="false">
-        <dc:Bounds x="2586" y="812" width="158" height="88" />
+        <dc:Bounds x="2500" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2857" y="838" width="36" height="36" />
+        <dc:Bounds x="2860" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2820" y="886" width="110" height="42" />
+          <dc:Bounds x="2805" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_include_start_di" bpmnElement="Event_include_start">
-        <dc:Bounds x="757" y="536" width="36" height="36" />
+        <dc:Bounds x="160" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="584" width="110" height="42" />
+          <dc:Bounds x="105" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_include_di" bpmnElement="Activity_include" isExpanded="false">
-        <dc:Bounds x="906" y="510" width="158" height="88" />
+        <dc:Bounds x="340" y="760" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_include_end_di" bpmnElement="Event_include_end">
-        <dc:Bounds x="1177" y="536" width="36" height="36" />
+        <dc:Bounds x="700" y="780" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="584" width="110" height="42" />
+          <dc:Bounds x="645" y="830" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_alert_start_di" bpmnElement="Event_alert_start">
-        <dc:Bounds x="127" y="234" width="36" height="36" />
+        <dc:Bounds x="160" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="282" width="110" height="42" />
+          <dc:Bounds x="105" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_alert_di" bpmnElement="Activity_alert" isExpanded="false">
-        <dc:Bounds x="276" y="208" width="158" height="88" />
+        <dc:Bounds x="340" y="980" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_alert_end_di" bpmnElement="Event_alert_end">
-        <dc:Bounds x="547" y="234" width="36" height="36" />
+        <dc:Bounds x="700" y="1000" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="282" width="110" height="42" />
+          <dc:Bounds x="645" y="1050" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1423" y="856" />
-        <di:waypoint x="1536" y="856" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1694" y="856" />
-        <di:waypoint x="1710" y="856" />
-        <di:waypoint x="1710" y="684" />
-        <di:waypoint x="1784" y="684" />
-        <di:waypoint x="1784" y="1158" />
-        <di:waypoint x="1800" y="1158" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="840" y="140" />
+        <di:waypoint x="840" y="360" />
+        <di:waypoint x="1000" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1850" y="1158" />
-        <di:waypoint x="1866" y="1158" />
-        <di:waypoint x="1866" y="986" />
-        <di:waypoint x="1940" y="986" />
-        <di:waypoint x="1940" y="1460" />
-        <di:waypoint x="1956" y="1460" />
+        <di:waypoint x="1020" y="380" />
+        <di:waypoint x="1020" y="580" />
+        <di:waypoint x="1180" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1900" y="956" width="60" height="26" />
+          <dc:Bounds x="970" y="421" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1850" y="1158" />
-        <di:waypoint x="1866" y="1158" />
-        <di:waypoint x="1866" y="698" />
-        <di:waypoint x="2570" y="698" />
-        <di:waypoint x="2570" y="856" />
-        <di:waypoint x="2586" y="856" />
+        <di:waypoint x="1020" y="340" />
+        <di:waypoint x="1020" y="160" />
+        <di:waypoint x="2300" y="160" />
+        <di:waypoint x="2300" y="146" />
+        <di:waypoint x="2326" y="146" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2215" y="668" width="60" height="26" />
+          <dc:Bounds x="1640" y="132" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2114" y="1460" />
-        <di:waypoint x="2166" y="1460" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="2055" y="1386" width="170" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="1340" y="580" />
+        <di:waypoint x="1540" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2324" y="1460" />
-        <di:waypoint x="2430" y="1460" />
+        <di:waypoint x="1880" y="580" />
+        <di:waypoint x="2080" y="580" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2480" y="1460" />
-        <di:waypoint x="2496" y="1460" />
-        <di:waypoint x="2496" y="734" />
-        <di:waypoint x="2570" y="734" />
-        <di:waypoint x="2570" y="856" />
-        <di:waypoint x="2586" y="856" />
+        <di:waypoint x="2100" y="560" />
+        <di:waypoint x="2100" y="200" />
+        <di:waypoint x="2340" y="200" />
+        <di:waypoint x="2340" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2475" y="704" width="170" height="26" />
+          <dc:Bounds x="2002" y="364.5" width="88" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2480" y="1460" />
-        <di:waypoint x="2496" y="1460" />
-        <di:waypoint x="2496" y="770" />
-        <di:waypoint x="1520" y="770" />
-        <di:waypoint x="1520" y="856" />
-        <di:waypoint x="1536" y="856" />
+        <di:waypoint x="2114" y="574" />
+        <di:waypoint x="2140" y="574" />
+        <di:waypoint x="2140" y="560" />
+        <di:waypoint x="2200" y="560" />
+        <di:waypoint x="2200" y="680" />
+        <di:waypoint x="420" y="680" />
+        <di:waypoint x="420" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1965" y="740" width="140" height="26" />
+          <dc:Bounds x="1278" y="639" width="64" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2744" y="856" />
-        <di:waypoint x="2857" y="856" />
+        <di:waypoint x="2660" y="140" />
+        <di:waypoint x="2860" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="793" y="554" />
-        <di:waypoint x="906" y="554" />
+        <di:waypoint x="200" y="800" />
+        <di:waypoint x="340" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="1064" y="554" />
-        <di:waypoint x="1177" y="554" />
+        <di:waypoint x="500" y="800" />
+        <di:waypoint x="700" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="163" y="252" />
-        <di:waypoint x="276" y="252" />
+        <di:waypoint x="200" y="1020" />
+        <di:waypoint x="340" y="1020" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="434" y="252" />
-        <di:waypoint x="547" y="252" />
+        <di:waypoint x="500" y="1020" />
+        <di:waypoint x="700" y="1020" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1580" y="580" />
+        <di:waypoint x="1720" y="580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="2360" y="140" />
+        <di:waypoint x="2500" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-treatment-plan__Diagram">
+    <bpmndi:BPMNPlane id="risk-treatment-plan__Plane" bpmnElement="risk-treatment-plan__Collaboration_risk-treatment-plan">
+      <bpmndi:BPMNShape id="risk-treatment-plan__Pool_di" bpmnElement="risk-treatment-plan__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Lane_0_di" bpmnElement="risk-treatment-plan__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Event_start_di" bpmnElement="risk-treatment-plan__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Activity_risk_treatment_plan_1_di" bpmnElement="risk-treatment-plan__Activity_risk_treatment_plan_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-plan__Event_end_di" bpmnElement="risk-treatment-plan__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-treatment-plan__Flow_1_di" bpmnElement="risk-treatment-plan__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-plan__Flow_2_di" bpmnElement="risk-treatment-plan__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-treatment-refer__Diagram">
+    <bpmndi:BPMNPlane id="risk-treatment-refer__Plane" bpmnElement="risk-treatment-refer__Collaboration_risk-treatment-refer">
+      <bpmndi:BPMNShape id="risk-treatment-refer__Pool_di" bpmnElement="risk-treatment-refer__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-refer__Lane_0_di" bpmnElement="risk-treatment-refer__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-refer__Event_start_di" bpmnElement="risk-treatment-refer__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-refer__Activity_risk_treatment_refer_1_di" bpmnElement="risk-treatment-refer__Activity_risk_treatment_refer_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-refer__Event_end_di" bpmnElement="risk-treatment-refer__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-treatment-refer__Flow_1_di" bpmnElement="risk-treatment-refer__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-refer__Flow_2_di" bpmnElement="risk-treatment-refer__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-treatment-decide__Diagram">
+    <bpmndi:BPMNPlane id="risk-treatment-decide__Plane" bpmnElement="risk-treatment-decide__Collaboration_risk-treatment-decide">
+      <bpmndi:BPMNShape id="risk-treatment-decide__Pool_di" bpmnElement="risk-treatment-decide__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-decide__Lane_0_di" bpmnElement="risk-treatment-decide__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-decide__Event_start_di" bpmnElement="risk-treatment-decide__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-decide__Activity_risk_treatment_decide_1_di" bpmnElement="risk-treatment-decide__Activity_risk_treatment_decide_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-decide__Event_end_di" bpmnElement="risk-treatment-decide__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-treatment-decide__Flow_1_di" bpmnElement="risk-treatment-decide__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-decide__Flow_2_di" bpmnElement="risk-treatment-decide__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-treatment-follow__Diagram">
+    <bpmndi:BPMNPlane id="risk-treatment-follow__Plane" bpmnElement="risk-treatment-follow__Collaboration_risk-treatment-follow">
+      <bpmndi:BPMNShape id="risk-treatment-follow__Pool_di" bpmnElement="risk-treatment-follow__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-follow__Lane_0_di" bpmnElement="risk-treatment-follow__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-follow__Event_start_di" bpmnElement="risk-treatment-follow__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-follow__Activity_risk_treatment_follow_1_di" bpmnElement="risk-treatment-follow__Activity_risk_treatment_follow_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-follow__Event_end_di" bpmnElement="risk-treatment-follow__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-treatment-follow__Flow_1_di" bpmnElement="risk-treatment-follow__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-follow__Flow_2_di" bpmnElement="risk-treatment-follow__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-treatment-alert__Diagram">
+    <bpmndi:BPMNPlane id="risk-treatment-alert__Plane" bpmnElement="risk-treatment-alert__Collaboration_risk-treatment-alert">
+      <bpmndi:BPMNShape id="risk-treatment-alert__Pool_di" bpmnElement="risk-treatment-alert__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-alert__Lane_0_di" bpmnElement="risk-treatment-alert__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-alert__Event_start_di" bpmnElement="risk-treatment-alert__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-alert__Activity_risk_treatment_alert_1_di" bpmnElement="risk-treatment-alert__Activity_risk_treatment_alert_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-alert__Event_end_di" bpmnElement="risk-treatment-alert__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-treatment-alert__Flow_1_di" bpmnElement="risk-treatment-alert__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-alert__Flow_2_di" bpmnElement="risk-treatment-alert__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-treatment-include__Diagram">
+    <bpmndi:BPMNPlane id="risk-treatment-include__Plane" bpmnElement="risk-treatment-include__Collaboration_risk-treatment-include">
+      <bpmndi:BPMNShape id="risk-treatment-include__Pool_di" bpmnElement="risk-treatment-include__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1140" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Lane_0_di" bpmnElement="risk-treatment-include__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Lane_1_di" bpmnElement="risk-treatment-include__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1110" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Event_start_di" bpmnElement="risk-treatment-include__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Gateway_origin_di" bpmnElement="risk-treatment-include__Gateway_origin">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Activity_risk_treatment_include_manual_di" bpmnElement="risk-treatment-include__Activity_risk_treatment_include_manual">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Activity_risk_treatment_include_finding_di" bpmnElement="risk-treatment-include__Activity_risk_treatment_include_finding">
+        <dc:Bounds x="580" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Event_end_di" bpmnElement="risk-treatment-include__Event_end">
+        <dc:Bounds x="940" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-treatment-include__Event_end_risk-treatment-include-finding_di" bpmnElement="risk-treatment-include__Event_end_risk-treatment-include-finding">
+        <dc:Bounds x="940" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="885" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-treatment-include__Flow_1_di" bpmnElement="risk-treatment-include__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-include__Flow_2_di" bpmnElement="risk-treatment-include__Flow_2">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="468.5" y="112" width="83" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-include__Flow_3_di" bpmnElement="risk-treatment-include__Flow_3">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="360" />
+        <di:waypoint x="580" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="320" y="194.5" width="90" height="31" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-include__Flow_4_di" bpmnElement="risk-treatment-include__Flow_4">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-treatment-include__Flow_5_di" bpmnElement="risk-treatment-include__Flow_5">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="940" y="360" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

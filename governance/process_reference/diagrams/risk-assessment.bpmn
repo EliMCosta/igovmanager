@@ -1,43 +1,48 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_risk-assessment" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_risk-assessment" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_risk-assessment">
     <bpmn:participant id="Pool" name="Assess and respond to institutional risks" processRef="Process_risk-assessment" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment" isExecutable="false">
     <bpmn:documentation>Apply the approved institutional risk policy and retain assessment and acceptance history.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Worker">
-        <bpmn:flowNodeRef>Event_reviews_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_reviews</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_reviews_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Global governance policy author">
-        <bpmn:flowNodeRef>Event_policy_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_policy</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_policy_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Risk manager">
+      <bpmn:lane id="Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_identify</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_review_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_assess</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_accept</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_accept</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Risk owner">
+      <bpmn:lane id="Lane_1" name="Risk owner">
         <bpmn:flowNodeRef>Activity_acceptance</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_treat</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_monitor</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_monitor</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_join_history</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_history</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_route</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_5" name="Independent second-line reviewer">
+      <bpmn:lane id="Lane_3" name="Independent second-line reviewer">
         <bpmn:flowNodeRef>Activity_approval</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_approval_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Global governance policy author">
+        <bpmn:flowNodeRef>Event_policy_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_policy</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_policy_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_5" name="Worker">
+        <bpmn:flowNodeRef>Event_reviews_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_reviews</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_reviews_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Risk identified">
@@ -52,18 +57,31 @@
     <bpmn:startEvent id="Event_review_start" name="Review due, acceptance returned or evidence changed">
       <bpmn:documentation>Review due, acceptance returned or evidence changed</bpmn:documentation>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_review_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Review due, acceptance returned or evidence changed</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_assess" name="Assess under current policy" calledElement="Process_risk-assessment-assess">
-      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_assess">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_15</bpmn:incoming>
       <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_assess" name="Assess under current policy" calledElement="Process_risk-assessment-assess">
+      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+      <bpmn:incoming>Flow_24</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_accept" name="Accept within policy?">
-      <bpmn:documentation>Accept within policy?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_accept">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_accept" name="Accept within policy?">
+      <bpmn:documentation>Accept within policy?</bpmn:documentation>
+      <bpmn:incoming>Flow_25</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -77,10 +95,15 @@
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_history" name="Preserve assessment snapshot" calledElement="Process_risk-assessment-history">
-      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_history">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_history" name="Preserve assessment snapshot" calledElement="Process_risk-assessment-history">
+      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+      <bpmn:incoming>Flow_26</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_route" name="What does the response need?">
@@ -101,16 +124,26 @@
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
       <bpmn:outgoing>Flow_15</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_monitor" name="Move an accepted risk to monitoring" calledElement="Process_risk-assessment-monitor">
-      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_monitor">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_27</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_monitor" name="Move an accepted risk to monitoring" calledElement="Process_risk-assessment-monitor">
+      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+      <bpmn:incoming>Flow_27</bpmn:incoming>
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:exclusiveGateway id="Gateway_review" name="Review outcome?">
-      <bpmn:documentation>Review outcome?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_review">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_review" name="Review outcome?">
+      <bpmn:documentation>Review outcome?</bpmn:documentation>
+      <bpmn:incoming>Flow_28</bpmn:incoming>
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -126,6 +159,9 @@
     <bpmn:startEvent id="Event_policy_start" name="Risk policy revision requested">
       <bpmn:documentation>Risk policy revision requested</bpmn:documentation>
       <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_policy_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Risk policy revision requested</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_policy" name="Prepare and approve risk policy" calledElement="Process_risk-assessment-policy">
       <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
@@ -139,6 +175,9 @@
     <bpmn:startEvent id="Event_reviews_start" name="Daily schedule">
       <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_22</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_reviews_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_reviews" name="Flag due risk reviews" calledElement="Process_risk-assessment-reviews">
       <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.</bpmn:documentation>
@@ -150,318 +189,982 @@
       <bpmn:incoming>Flow_23</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_identify" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_identify" targetRef="Gateway_accept" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_review_start" targetRef="Activity_assess" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_assess" targetRef="Gateway_accept" />
-    <bpmn:sequenceFlow id="Flow_5" name="Yes, valid acceptance terms" sourceRef="Gateway_accept" targetRef="Activity_acceptance" />
-    <bpmn:sequenceFlow id="Flow_6" name="Treat, transfer, avoid or escalate" sourceRef="Gateway_accept" targetRef="Activity_treat" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_acceptance" targetRef="Activity_history" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_treat" targetRef="Activity_history" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_identify" targetRef="Gateway_join_accept" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_review_start" targetRef="Gateway_join_assess" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_assess" targetRef="Gateway_join_accept" />
+    <bpmn:sequenceFlow id="Flow_5" name="Yes, valid acceptance terms" sourceRef="Gateway_accept" targetRef="Activity_acceptance">
+      <bpmn:conditionExpression>Accept within policy? — Yes, valid acceptance terms</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_6" name="Treat, transfer, avoid or escalate" sourceRef="Gateway_accept" targetRef="Activity_treat">
+      <bpmn:conditionExpression>Accept within policy? — Treat, transfer, avoid or escalate</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_acceptance" targetRef="Gateway_join_history" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_treat" targetRef="Gateway_join_history" />
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_history" targetRef="Gateway_route" />
-    <bpmn:sequenceFlow id="Flow_10" name="Acceptance above appetite" sourceRef="Gateway_route" targetRef="Activity_approval" />
-    <bpmn:sequenceFlow id="Flow_11" name="Acceptance needing no approval" sourceRef="Gateway_route" targetRef="Activity_monitor" />
-    <bpmn:sequenceFlow id="Flow_12" name="Treatment under way" sourceRef="Gateway_route" targetRef="Gateway_review" />
+    <bpmn:sequenceFlow id="Flow_10" name="Acceptance above appetite" sourceRef="Gateway_route" targetRef="Activity_approval">
+      <bpmn:conditionExpression>What does the response need? — Acceptance above appetite</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" name="Acceptance needing no approval" sourceRef="Gateway_route" targetRef="Gateway_join_monitor">
+      <bpmn:conditionExpression>What does the response need? — Acceptance needing no approval</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_12" name="Treatment under way" sourceRef="Gateway_route" targetRef="Gateway_join_review">
+      <bpmn:conditionExpression>What does the response need? — Treatment under way</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_approval" targetRef="Gateway_approval_decision" />
-    <bpmn:sequenceFlow id="Flow_14" name="Approved" sourceRef="Gateway_approval_decision" targetRef="Activity_monitor" />
-    <bpmn:sequenceFlow id="Flow_15" name="Returned to the owner" sourceRef="Gateway_approval_decision" targetRef="Activity_assess" />
-    <bpmn:sequenceFlow id="Flow_16" sourceRef="Activity_monitor" targetRef="Gateway_review" />
-    <bpmn:sequenceFlow id="Flow_17" name="Reassess" sourceRef="Gateway_review" targetRef="Activity_assess" />
-    <bpmn:sequenceFlow id="Flow_18" name="Close the risk" sourceRef="Gateway_review" targetRef="Activity_close" />
+    <bpmn:sequenceFlow id="Flow_14" name="Approved" sourceRef="Gateway_approval_decision" targetRef="Gateway_join_monitor">
+      <bpmn:conditionExpression>Second-line decision? — Approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_15" name="Returned to the owner" sourceRef="Gateway_approval_decision" targetRef="Gateway_join_assess">
+      <bpmn:conditionExpression>Second-line decision? — Returned to the owner</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Activity_monitor" targetRef="Gateway_join_review" />
+    <bpmn:sequenceFlow id="Flow_17" name="Reassess" sourceRef="Gateway_review" targetRef="Gateway_join_assess">
+      <bpmn:conditionExpression>Review outcome? — Reassess</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_18" name="Close the risk" sourceRef="Gateway_review" targetRef="Activity_close">
+      <bpmn:conditionExpression>Review outcome? — Close the risk</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_19" sourceRef="Activity_close" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_20" sourceRef="Event_policy_start" targetRef="Activity_policy" />
     <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_policy" targetRef="Event_policy_end" />
     <bpmn:sequenceFlow id="Flow_22" sourceRef="Event_reviews_start" targetRef="Activity_reviews" />
     <bpmn:sequenceFlow id="Flow_23" sourceRef="Activity_reviews" targetRef="Event_reviews_end" />
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Gateway_join_assess" targetRef="Activity_assess" />
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Gateway_join_accept" targetRef="Gateway_accept" />
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Gateway_join_history" targetRef="Activity_history" />
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Gateway_join_monitor" targetRef="Activity_monitor" />
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Gateway_join_review" targetRef="Gateway_review" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-identify__Collaboration_risk-assessment-identify">
+    <bpmn:participant id="risk-assessment-identify__Pool" name="Register risk and ownership" processRef="Process_risk-assessment-identify" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-identify" isExecutable="false">
+    <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-identify__LaneSet">
+      <bpmn:lane id="risk-assessment-identify__Lane_0" name="Risk manager">
+        <bpmn:flowNodeRef>risk-assessment-identify__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-identify__Activity_risk_assessment_identify_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-identify__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-identify__Event_start" name="Risk description, unit, eligible owner and affected controls">
+      <bpmn:documentation>Risk identified from the risk list, a compliance finding or a failed control test</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-identify__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-assessment-identify__Activity_risk_assessment_identify_1" name="Register risk and ownership">
+      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-identify__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-identify__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-assessment-identify__Event_end" name="Registered risk with controls and its first assessment">
+      <bpmn:documentation>Registered risk with controls and its first assessment</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-identify__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-identify__Flow_1" sourceRef="risk-assessment-identify__Event_start" targetRef="risk-assessment-identify__Activity_risk_assessment_identify_1" />
+    <bpmn:sequenceFlow id="risk-assessment-identify__Flow_2" sourceRef="risk-assessment-identify__Activity_risk_assessment_identify_1" targetRef="risk-assessment-identify__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-assess__Collaboration_risk-assessment-assess">
+    <bpmn:participant id="risk-assessment-assess__Pool" name="Assess under current policy" processRef="Process_risk-assessment-assess" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-assess" isExecutable="false">
+    <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-assess__LaneSet">
+      <bpmn:lane id="risk-assessment-assess__Lane_0" name="Risk manager">
+        <bpmn:flowNodeRef>risk-assessment-assess__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-assess__Activity_risk_assessment_assess_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-assess__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-assess__Event_start" name="Risk evidence and the approved policy in effect">
+      <bpmn:documentation>Review due, acceptance returned or new evidence</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-assess__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-assessment-assess__Activity_risk_assessment_assess_1" name="Assess under current policy">
+      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-assess__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-assess__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-assessment-assess__Event_end" name="Likelihood, impact and response assessment">
+      <bpmn:documentation>Likelihood, impact and response assessment</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-assess__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-assess__Flow_1" sourceRef="risk-assessment-assess__Event_start" targetRef="risk-assessment-assess__Activity_risk_assessment_assess_1" />
+    <bpmn:sequenceFlow id="risk-assessment-assess__Flow_2" sourceRef="risk-assessment-assess__Activity_risk_assessment_assess_1" targetRef="risk-assessment-assess__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-acceptance__Collaboration_risk-assessment-acceptance">
+    <bpmn:participant id="risk-assessment-acceptance__Pool" name="Record time-bounded acceptance" processRef="Process_risk-assessment-acceptance" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-acceptance" isExecutable="false">
+    <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-acceptance__LaneSet">
+      <bpmn:lane id="risk-assessment-acceptance__Lane_0" name="Risk owner">
+        <bpmn:flowNodeRef>risk-assessment-acceptance__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-acceptance__Activity_risk_assessment_acceptance_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-acceptance__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-acceptance__Event_start" name="Exposure within acceptance limits">
+      <bpmn:documentation>Ready to record time-bounded acceptance: Exposure within acceptance limits.</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-acceptance__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-assessment-acceptance__Activity_risk_assessment_acceptance_1" name="Record time-bounded acceptance">
+      <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-acceptance__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-acceptance__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-assessment-acceptance__Event_end" name="Time-bounded risk acceptance">
+      <bpmn:documentation>Time-bounded risk acceptance</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-acceptance__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-acceptance__Flow_1" sourceRef="risk-assessment-acceptance__Event_start" targetRef="risk-assessment-acceptance__Activity_risk_assessment_acceptance_1" />
+    <bpmn:sequenceFlow id="risk-assessment-acceptance__Flow_2" sourceRef="risk-assessment-acceptance__Activity_risk_assessment_acceptance_1" targetRef="risk-assessment-acceptance__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-treat__Collaboration_risk-assessment-treat">
+    <bpmn:participant id="risk-assessment-treat__Pool" name="Record treatment or escalation" processRef="Process_risk-assessment-treat" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-treat" isExecutable="false">
+    <bpmn:documentation>Record the mitigate, transfer or avoid response and its treatment plan, flag when an external decision is required, and run the treatment in risk treatment. Setting the status to Under treatment requires a linked, authorized planning action and, when required, the approved external decision of the current treatment.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-treat__LaneSet">
+      <bpmn:lane id="risk-assessment-treat__Lane_0" name="Risk owner">
+        <bpmn:flowNodeRef>risk-assessment-treat__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-treat__Activity_risk_assessment_treat_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-treat__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-treat__Event_start" name="Exposure requiring treatment or escalation">
+      <bpmn:documentation>Ready to record treatment or escalation: Exposure requiring treatment or escalation.</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-treat__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-assessment-treat__Activity_risk_assessment_treat_1" name="Record treatment or escalation">
+      <bpmn:documentation>Record the mitigate, transfer or avoid response and its treatment plan, flag when an external decision is required, and run the treatment in risk treatment. Setting the status to Under treatment requires a linked, authorized planning action and, when required, the approved external decision of the current treatment.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-treat__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-treat__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-assessment-treat__Event_end" name="Treatment or escalation decision">
+      <bpmn:documentation>Treatment or escalation decision</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-treat__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-treat__Flow_1" sourceRef="risk-assessment-treat__Event_start" targetRef="risk-assessment-treat__Activity_risk_assessment_treat_1" />
+    <bpmn:sequenceFlow id="risk-assessment-treat__Flow_2" sourceRef="risk-assessment-treat__Activity_risk_assessment_treat_1" targetRef="risk-assessment-treat__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-history__Collaboration_risk-assessment-history">
+    <bpmn:participant id="risk-assessment-history__Pool" name="Preserve assessment snapshot" processRef="Process_risk-assessment-history" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-history" isExecutable="false">
+    <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-history__LaneSet">
+      <bpmn:lane id="risk-assessment-history__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>risk-assessment-history__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-history__Activity_risk_assessment_history_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-history__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-history__Event_start" name="Assessment and policy in effect">
+      <bpmn:documentation>Risk registered or saved with a changed assessed field</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-history__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="risk-assessment-history__Activity_risk_assessment_history_1" name="Preserve assessment snapshot">
+      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-history__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-history__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="risk-assessment-history__Event_end" name="Risk snapshot and second-line decision task when needed">
+      <bpmn:documentation>Risk snapshot and second-line decision task when needed</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-history__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-history__Flow_1" sourceRef="risk-assessment-history__Event_start" targetRef="risk-assessment-history__Activity_risk_assessment_history_1" />
+    <bpmn:sequenceFlow id="risk-assessment-history__Flow_2" sourceRef="risk-assessment-history__Activity_risk_assessment_history_1" targetRef="risk-assessment-history__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-policy__Collaboration_risk-assessment-policy">
+    <bpmn:participant id="risk-assessment-policy__Pool" name="Prepare and approve risk policy" processRef="Process_risk-assessment-policy" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-policy" isExecutable="false">
+    <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-policy__LaneSet">
+      <bpmn:lane id="risk-assessment-policy__Lane_0" name="Global governance policy author">
+        <bpmn:flowNodeRef>risk-assessment-policy__Activity_risk_assessment_policy_prepare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-policy__Event_start</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="risk-assessment-policy__Lane_1" name="Global governance approver">
+        <bpmn:flowNodeRef>risk-assessment-policy__Activity_risk_assessment_policy_approve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-policy__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="risk-assessment-policy__Activity_risk_assessment_policy_prepare" name="Prepare a risk-policy draft">
+      <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-policy__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-policy__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="risk-assessment-policy__Activity_risk_assessment_policy_approve" name="Approve a risk-policy version">
+      <bpmn:documentation>A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-policy__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-policy__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:startEvent id="risk-assessment-policy__Event_start" name="Risk policy revision requested">
+      <bpmn:documentation>Risk policy revision requested</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-policy__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="risk-assessment-policy__Event_end" name="Approved risk policy">
+      <bpmn:documentation>Approved risk policy</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-policy__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-policy__Flow_1" sourceRef="risk-assessment-policy__Event_start" targetRef="risk-assessment-policy__Activity_risk_assessment_policy_prepare" />
+    <bpmn:sequenceFlow id="risk-assessment-policy__Flow_2" sourceRef="risk-assessment-policy__Activity_risk_assessment_policy_prepare" targetRef="risk-assessment-policy__Activity_risk_assessment_policy_approve" />
+    <bpmn:sequenceFlow id="risk-assessment-policy__Flow_3" sourceRef="risk-assessment-policy__Activity_risk_assessment_policy_approve" targetRef="risk-assessment-policy__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-approval__Collaboration_risk-assessment-approval">
+    <bpmn:participant id="risk-assessment-approval__Pool" name="Approve or return an acceptance above appetite" processRef="Process_risk-assessment-approval" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-approval" isExecutable="false">
+    <bpmn:documentation>A risk manager of the unit who is neither the owner nor whoever recorded the acceptance approves it, or returns it to the owner with a reason. A returned acceptance leaves the queue until the owner records a new assessment; an approval lets the owner move the risk to monitoring.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-approval__LaneSet">
+      <bpmn:lane id="risk-assessment-approval__Lane_0" name="Independent second-line reviewer">
+        <bpmn:flowNodeRef>risk-assessment-approval__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-approval__Activity_risk_assessment_approval_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-approval__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-approval__Event_start" name="Pending acceptance above appetite">
+      <bpmn:documentation>Acceptance above appetite recorded</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-approval__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-assessment-approval__Activity_risk_assessment_approval_decide" name="Approve or return an acceptance above appetite">
+      <bpmn:documentation>A risk manager of the unit who is neither the owner nor whoever recorded the acceptance approves it, or returns it to the owner with a reason. A returned acceptance leaves the queue until the owner records a new assessment; an approval lets the owner move the risk to monitoring.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-approval__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-approval__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-assessment-approval__Event_end" name="Approved or returned acceptance">
+      <bpmn:documentation>Approved or returned acceptance</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-approval__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-approval__Flow_1" sourceRef="risk-assessment-approval__Event_start" targetRef="risk-assessment-approval__Activity_risk_assessment_approval_decide" />
+    <bpmn:sequenceFlow id="risk-assessment-approval__Flow_2" sourceRef="risk-assessment-approval__Activity_risk_assessment_approval_decide" targetRef="risk-assessment-approval__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-monitor__Collaboration_risk-assessment-monitor">
+    <bpmn:participant id="risk-assessment-monitor__Pool" name="Move an accepted risk to monitoring" processRef="Process_risk-assessment-monitor" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-monitor" isExecutable="false">
+    <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-monitor__LaneSet">
+      <bpmn:lane id="risk-assessment-monitor__Lane_0" name="Risk owner">
+        <bpmn:flowNodeRef>risk-assessment-monitor__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-monitor__Activity_risk_assessment_monitor_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-monitor__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-monitor__Event_start" name="Valid acceptance">
+      <bpmn:documentation>Open accepted risk awaiting no approval</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-monitor__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-assessment-monitor__Activity_risk_assessment_monitor_start" name="Move an accepted risk to monitoring">
+      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-monitor__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-monitor__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-assessment-monitor__Event_end" name="Risk in monitoring">
+      <bpmn:documentation>Risk in monitoring</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-monitor__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-monitor__Flow_1" sourceRef="risk-assessment-monitor__Event_start" targetRef="risk-assessment-monitor__Activity_risk_assessment_monitor_start" />
+    <bpmn:sequenceFlow id="risk-assessment-monitor__Flow_2" sourceRef="risk-assessment-monitor__Activity_risk_assessment_monitor_start" targetRef="risk-assessment-monitor__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-close__Collaboration_risk-assessment-close">
+    <bpmn:participant id="risk-assessment-close__Pool" name="Close the risk with justification" processRef="Process_risk-assessment-close" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-close" isExecutable="false">
+    <bpmn:documentation>Set the status to Closed with a justification and the updated residual assessment. Every mitigation action must be done or cancelled and, when required, the current treatment approved by the external decision. Closing replaces pending referrals of an earlier treatment and stops chasing the current one.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-close__LaneSet">
+      <bpmn:lane id="risk-assessment-close__Lane_0" name="Risk owner">
+        <bpmn:flowNodeRef>risk-assessment-close__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-close__Activity_risk_assessment_close_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-close__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-close__Event_start" name="Finished mitigation actions and updated residual">
+      <bpmn:documentation>Treatment finished or risk no longer applicable</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-close__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="risk-assessment-close__Activity_risk_assessment_close_close" name="Close the risk with justification">
+      <bpmn:documentation>Set the status to Closed with a justification and the updated residual assessment. Every mitigation action must be done or cancelled and, when required, the current treatment approved by the external decision. Closing replaces pending referrals of an earlier treatment and stops chasing the current one.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-close__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-close__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="risk-assessment-close__Event_end" name="Closed risk">
+      <bpmn:documentation>Closed risk</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-close__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-close__Flow_1" sourceRef="risk-assessment-close__Event_start" targetRef="risk-assessment-close__Activity_risk_assessment_close_close" />
+    <bpmn:sequenceFlow id="risk-assessment-close__Flow_2" sourceRef="risk-assessment-close__Activity_risk_assessment_close_close" targetRef="risk-assessment-close__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="risk-assessment-reviews__Collaboration_risk-assessment-reviews">
+    <bpmn:participant id="risk-assessment-reviews__Pool" name="Flag due risk reviews" processRef="Process_risk-assessment-reviews" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_risk-assessment-reviews" isExecutable="false">
+    <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.</bpmn:documentation>
+    <bpmn:laneSet id="risk-assessment-reviews__LaneSet">
+      <bpmn:lane id="risk-assessment-reviews__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>risk-assessment-reviews__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-reviews__Activity_risk_assessment_reviews_schedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>risk-assessment-reviews__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="risk-assessment-reviews__Event_start" name="Open risks, review dates and policy in effect">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>risk-assessment-reviews__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="risk-assessment-reviews__Activity_risk_assessment_reviews_schedule" name="Flag due risk reviews">
+      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-reviews__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>risk-assessment-reviews__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="risk-assessment-reviews__Event_end" name="Review notices and reconciled acceptance tasks">
+      <bpmn:documentation>Review notices and reconciled acceptance tasks</bpmn:documentation>
+      <bpmn:incoming>risk-assessment-reviews__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="risk-assessment-reviews__Flow_1" sourceRef="risk-assessment-reviews__Event_start" targetRef="risk-assessment-reviews__Activity_risk_assessment_reviews_schedule" />
+    <bpmn:sequenceFlow id="risk-assessment-reviews__Flow_2" sourceRef="risk-assessment-reviews__Activity_risk_assessment_reviews_schedule" targetRef="risk-assessment-reviews__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_risk-assessment">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="4650" height="2112" />
+        <dc:Bounds x="40" y="40" width="4320" height="1680" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="4620" height="352" />
+        <dc:Bounds x="70" y="40" width="4290" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="392" width="4620" height="352" />
+        <dc:Bounds x="70" y="440" width="4290" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="744" width="4620" height="352" />
+        <dc:Bounds x="70" y="840" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="1096" width="4620" height="352" />
+        <dc:Bounds x="70" y="1060" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1448" width="4620" height="352" />
+        <dc:Bounds x="70" y="1280" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
-        <dc:Bounds x="70" y="1800" width="4620" height="352" />
+        <dc:Bounds x="70" y="1500" width="4290" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="1597" y="988" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="1036" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_identify_di" bpmnElement="Activity_identify" isExpanded="false">
-        <dc:Bounds x="1746" y="962" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_review_start_di" bpmnElement="Event_review_start">
-        <dc:Bounds x="1387" y="988" width="36" height="36" />
+        <dc:Bounds x="160" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="1036" width="110" height="42" />
+          <dc:Bounds x="105" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_assess_di" bpmnElement="Gateway_join_assess">
+        <dc:Bounds x="3820" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assess_di" bpmnElement="Activity_assess" isExpanded="false">
-        <dc:Bounds x="3846" y="962" width="158" height="88" />
+        <dc:Bounds x="4060" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_accept_di" bpmnElement="Gateway_join_accept">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_accept_di" bpmnElement="Gateway_accept">
-        <dc:Bounds x="2010" y="981" width="50" height="50" />
+        <dc:Bounds x="940" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="1043" width="110" height="42" />
+          <dc:Bounds x="802" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_acceptance_di" bpmnElement="Activity_acceptance" isExpanded="false">
-        <dc:Bounds x="2166" y="1314" width="158" height="88" />
+        <dc:Bounds x="1120" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_treat_di" bpmnElement="Activity_treat" isExpanded="false">
-        <dc:Bounds x="2376" y="1314" width="158" height="88" />
+        <dc:Bounds x="1120" y="680" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_history_di" bpmnElement="Gateway_join_history">
+        <dc:Bounds x="1480" y="920" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_history_di" bpmnElement="Activity_history" isExpanded="false">
-        <dc:Bounds x="2586" y="1666" width="158" height="88" />
+        <dc:Bounds x="1660" y="900" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_route_di" bpmnElement="Gateway_route">
-        <dc:Bounds x="2850" y="1685" width="50" height="50" />
+        <dc:Bounds x="2020" y="920" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2820" y="1747" width="110" height="42" />
+          <dc:Bounds x="1882" y="868" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_approval_di" bpmnElement="Activity_approval" isExpanded="false">
-        <dc:Bounds x="3006" y="2018" width="158" height="88" />
+        <dc:Bounds x="2200" y="1120" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_approval_decision_di" bpmnElement="Gateway_approval_decision">
-        <dc:Bounds x="3270" y="2037" width="50" height="50" />
+        <dc:Bounds x="2560" y="1140" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3240" y="2099" width="110" height="42" />
+          <dc:Bounds x="2505" y="1190" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_monitor_di" bpmnElement="Gateway_join_monitor">
+        <dc:Bounds x="2800" y="520" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_monitor_di" bpmnElement="Activity_monitor" isExpanded="false">
-        <dc:Bounds x="3426" y="1314" width="158" height="88" />
+        <dc:Bounds x="2980" y="500" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_review_di" bpmnElement="Gateway_join_review">
+        <dc:Bounds x="3340" y="520" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_review_di" bpmnElement="Gateway_review">
-        <dc:Bounds x="3690" y="1333" width="50" height="50" />
+        <dc:Bounds x="3580" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3660" y="1395" width="110" height="42" />
+          <dc:Bounds x="3525" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="4056" y="1314" width="158" height="88" />
+        <dc:Bounds x="3760" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="4327" y="1340" width="36" height="36" />
+        <dc:Bounds x="4120" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="4290" y="1388" width="110" height="42" />
+          <dc:Bounds x="4065" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_policy_start_di" bpmnElement="Event_policy_start">
-        <dc:Bounds x="757" y="636" width="36" height="36" />
+        <dc:Bounds x="160" y="1360" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="684" width="110" height="42" />
+          <dc:Bounds x="105" y="1410" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_policy_di" bpmnElement="Activity_policy" isExpanded="false">
-        <dc:Bounds x="906" y="610" width="158" height="88" />
+        <dc:Bounds x="340" y="1340" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_policy_end_di" bpmnElement="Event_policy_end">
-        <dc:Bounds x="1177" y="636" width="36" height="36" />
+        <dc:Bounds x="700" y="1360" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="684" width="110" height="42" />
+          <dc:Bounds x="645" y="1410" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_reviews_start_di" bpmnElement="Event_reviews_start">
-        <dc:Bounds x="127" y="284" width="36" height="36" />
+        <dc:Bounds x="160" y="1580" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="332" width="110" height="42" />
+          <dc:Bounds x="105" y="1630" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reviews_di" bpmnElement="Activity_reviews" isExpanded="false">
-        <dc:Bounds x="276" y="258" width="158" height="88" />
+        <dc:Bounds x="340" y="1560" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_reviews_end_di" bpmnElement="Event_reviews_end">
-        <dc:Bounds x="547" y="284" width="36" height="36" />
+        <dc:Bounds x="700" y="1580" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="332" width="110" height="42" />
+          <dc:Bounds x="645" y="1630" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="1633" y="1006" />
-        <di:waypoint x="1746" y="1006" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1904" y="1006" />
-        <di:waypoint x="2010" y="1006" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1423" y="1006" />
-        <di:waypoint x="1439" y="1006" />
-        <di:waypoint x="1439" y="784" />
-        <di:waypoint x="3830" y="784" />
-        <di:waypoint x="3830" y="1006" />
-        <di:waypoint x="3846" y="1006" />
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="3800" y="320" />
+        <di:waypoint x="3800" y="146" />
+        <di:waypoint x="3826" y="146" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="4004" y="1006" />
-        <di:waypoint x="4020" y="1006" />
-        <di:waypoint x="4020" y="798" />
-        <di:waypoint x="1994" y="798" />
-        <di:waypoint x="1994" y="1006" />
-        <di:waypoint x="2010" y="1006" />
+        <di:waypoint x="4220" y="140" />
+        <di:waypoint x="4240" y="140" />
+        <di:waypoint x="4240" y="60" />
+        <di:waypoint x="720" y="60" />
+        <di:waypoint x="720" y="120" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2060" y="1006" />
-        <di:waypoint x="2076" y="1006" />
-        <di:waypoint x="2076" y="812" />
-        <di:waypoint x="2150" y="812" />
-        <di:waypoint x="2150" y="1358" />
-        <di:waypoint x="2166" y="1358" />
+        <di:waypoint x="974" y="146" />
+        <di:waypoint x="1000" y="146" />
+        <di:waypoint x="1000" y="540" />
+        <di:waypoint x="1120" y="540" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2055" y="782" width="170" height="26" />
+          <dc:Bounds x="1010" y="222.5" width="87" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="2060" y="1006" />
-        <di:waypoint x="2076" y="1006" />
-        <di:waypoint x="2076" y="848" />
-        <di:waypoint x="2360" y="848" />
-        <di:waypoint x="2360" y="1358" />
-        <di:waypoint x="2376" y="1358" />
+        <di:waypoint x="960" y="160" />
+        <di:waypoint x="960" y="720" />
+        <di:waypoint x="1120" y="720" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2160" y="818" width="170" height="26" />
+          <dc:Bounds x="866" y="558" width="84" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2324" y="1358" />
-        <di:waypoint x="2340" y="1358" />
-        <di:waypoint x="2340" y="1136" />
-        <di:waypoint x="2570" y="1136" />
-        <di:waypoint x="2570" y="1710" />
-        <di:waypoint x="2586" y="1710" />
+        <di:waypoint x="1280" y="540" />
+        <di:waypoint x="1500" y="540" />
+        <di:waypoint x="1500" y="920" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2534" y="1358" />
-        <di:waypoint x="2550" y="1358" />
-        <di:waypoint x="2550" y="1150" />
-        <di:waypoint x="2570" y="1150" />
-        <di:waypoint x="2570" y="1710" />
-        <di:waypoint x="2586" y="1710" />
+        <di:waypoint x="1280" y="720" />
+        <di:waypoint x="1460" y="720" />
+        <di:waypoint x="1460" y="934" />
+        <di:waypoint x="1486" y="934" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2744" y="1710" />
-        <di:waypoint x="2850" y="1710" />
+        <di:waypoint x="1820" y="940" />
+        <di:waypoint x="2020" y="940" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2900" y="1710" />
-        <di:waypoint x="2916" y="1710" />
-        <di:waypoint x="2916" y="1488" />
-        <di:waypoint x="2990" y="1488" />
-        <di:waypoint x="2990" y="2062" />
-        <di:waypoint x="3006" y="2062" />
+        <di:waypoint x="2040" y="960" />
+        <di:waypoint x="2040" y="1160" />
+        <di:waypoint x="2200" y="1160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2895" y="1458" width="170" height="26" />
+          <dc:Bounds x="1940" y="994.5" width="90" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="2900" y="1710" />
-        <di:waypoint x="2916" y="1710" />
-        <di:waypoint x="2916" y="1164" />
-        <di:waypoint x="3410" y="1164" />
-        <di:waypoint x="3410" y="1358" />
-        <di:waypoint x="3426" y="1358" />
+        <di:waypoint x="2040" y="920" />
+        <di:waypoint x="2040" y="560" />
+        <di:waypoint x="2780" y="560" />
+        <di:waypoint x="2780" y="546" />
+        <di:waypoint x="2806" y="546" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3105" y="1134" width="170" height="26" />
+          <dc:Bounds x="2373.5" y="506" width="73" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="2900" y="1710" />
-        <di:waypoint x="2916" y="1710" />
-        <di:waypoint x="2916" y="1200" />
-        <di:waypoint x="3674" y="1200" />
-        <di:waypoint x="3674" y="1358" />
-        <di:waypoint x="3690" y="1358" />
+        <di:waypoint x="2054" y="934" />
+        <di:waypoint x="2080" y="934" />
+        <di:waypoint x="2080" y="600" />
+        <di:waypoint x="3360" y="600" />
+        <di:waypoint x="3360" y="560" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3228.5" y="1170" width="133" height="26" />
+          <dc:Bounds x="2359.5" y="610" width="81" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="3164" y="2062" />
-        <di:waypoint x="3270" y="2062" />
+        <di:waypoint x="2360" y="1160" />
+        <di:waypoint x="2560" y="1160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="3320" y="2062" />
-        <di:waypoint x="3336" y="2062" />
-        <di:waypoint x="3336" y="1236" />
-        <di:waypoint x="3410" y="1236" />
-        <di:waypoint x="3410" y="1358" />
-        <di:waypoint x="3426" y="1358" />
+        <di:waypoint x="2594" y="1154" />
+        <di:waypoint x="2620" y="1154" />
+        <di:waypoint x="2620" y="620" />
+        <di:waypoint x="2820" y="620" />
+        <di:waypoint x="2820" y="560" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3370" y="1206" width="60" height="26" />
+          <dc:Bounds x="2630" y="878" width="48" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="3320" y="2062" />
-        <di:waypoint x="3336" y="2062" />
-        <di:waypoint x="3336" y="884" />
-        <di:waypoint x="3830" y="884" />
-        <di:waypoint x="3830" y="1006" />
-        <di:waypoint x="3846" y="1006" />
+        <di:waypoint x="2580" y="1140" />
+        <di:waypoint x="2580" y="640" />
+        <di:waypoint x="3720" y="640" />
+        <di:waypoint x="3720" y="340" />
+        <di:waypoint x="3840" y="340" />
+        <di:waypoint x="3840" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3536.5" y="854" width="147" height="26" />
+          <dc:Bounds x="3112" y="650" width="76" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="3584" y="1358" />
-        <di:waypoint x="3690" y="1358" />
+        <di:waypoint x="3140" y="540" />
+        <di:waypoint x="3340" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="3740" y="1358" />
-        <di:waypoint x="3756" y="1358" />
-        <di:waypoint x="3756" y="920" />
-        <di:waypoint x="3830" y="920" />
-        <di:waypoint x="3830" y="1006" />
-        <di:waypoint x="3846" y="1006" />
+        <di:waypoint x="3600" y="520" />
+        <di:waypoint x="3600" y="100" />
+        <di:waypoint x="3840" y="100" />
+        <di:waypoint x="3840" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3790" y="890" width="60" height="26" />
+          <dc:Bounds x="3539" y="406" width="51" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
-        <di:waypoint x="3740" y="1358" />
-        <di:waypoint x="3756" y="1358" />
-        <di:waypoint x="3756" y="1272" />
-        <di:waypoint x="4040" y="1272" />
-        <di:waypoint x="4040" y="1358" />
-        <di:waypoint x="4056" y="1358" />
+        <di:waypoint x="3620" y="540" />
+        <di:waypoint x="3760" y="540" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3876" y="1242" width="98" height="26" />
+          <dc:Bounds x="3631" y="512" width="78" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="4214" y="1358" />
-        <di:waypoint x="4327" y="1358" />
+        <di:waypoint x="3920" y="540" />
+        <di:waypoint x="4120" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
-        <di:waypoint x="793" y="654" />
-        <di:waypoint x="906" y="654" />
+        <di:waypoint x="200" y="1380" />
+        <di:waypoint x="340" y="1380" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
-        <di:waypoint x="1064" y="654" />
-        <di:waypoint x="1177" y="654" />
+        <di:waypoint x="500" y="1380" />
+        <di:waypoint x="700" y="1380" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
-        <di:waypoint x="163" y="302" />
-        <di:waypoint x="276" y="302" />
+        <di:waypoint x="200" y="1600" />
+        <di:waypoint x="340" y="1600" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
-        <di:waypoint x="434" y="302" />
-        <di:waypoint x="547" y="302" />
+        <di:waypoint x="500" y="1600" />
+        <di:waypoint x="700" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="3860" y="140" />
+        <di:waypoint x="4060" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="940" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
+        <di:waypoint x="1520" y="940" />
+        <di:waypoint x="1660" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
+        <di:waypoint x="2840" y="540" />
+        <di:waypoint x="2980" y="540" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
+        <di:waypoint x="3380" y="540" />
+        <di:waypoint x="3580" y="540" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-identify__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-identify__Plane" bpmnElement="risk-assessment-identify__Collaboration_risk-assessment-identify">
+      <bpmndi:BPMNShape id="risk-assessment-identify__Pool_di" bpmnElement="risk-assessment-identify__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-identify__Lane_0_di" bpmnElement="risk-assessment-identify__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-identify__Event_start_di" bpmnElement="risk-assessment-identify__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-identify__Activity_risk_assessment_identify_1_di" bpmnElement="risk-assessment-identify__Activity_risk_assessment_identify_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-identify__Event_end_di" bpmnElement="risk-assessment-identify__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-identify__Flow_1_di" bpmnElement="risk-assessment-identify__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-identify__Flow_2_di" bpmnElement="risk-assessment-identify__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-assess__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-assess__Plane" bpmnElement="risk-assessment-assess__Collaboration_risk-assessment-assess">
+      <bpmndi:BPMNShape id="risk-assessment-assess__Pool_di" bpmnElement="risk-assessment-assess__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-assess__Lane_0_di" bpmnElement="risk-assessment-assess__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-assess__Event_start_di" bpmnElement="risk-assessment-assess__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-assess__Activity_risk_assessment_assess_1_di" bpmnElement="risk-assessment-assess__Activity_risk_assessment_assess_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-assess__Event_end_di" bpmnElement="risk-assessment-assess__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-assess__Flow_1_di" bpmnElement="risk-assessment-assess__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-assess__Flow_2_di" bpmnElement="risk-assessment-assess__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-acceptance__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-acceptance__Plane" bpmnElement="risk-assessment-acceptance__Collaboration_risk-assessment-acceptance">
+      <bpmndi:BPMNShape id="risk-assessment-acceptance__Pool_di" bpmnElement="risk-assessment-acceptance__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-acceptance__Lane_0_di" bpmnElement="risk-assessment-acceptance__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-acceptance__Event_start_di" bpmnElement="risk-assessment-acceptance__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-acceptance__Activity_risk_assessment_acceptance_1_di" bpmnElement="risk-assessment-acceptance__Activity_risk_assessment_acceptance_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-acceptance__Event_end_di" bpmnElement="risk-assessment-acceptance__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-acceptance__Flow_1_di" bpmnElement="risk-assessment-acceptance__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-acceptance__Flow_2_di" bpmnElement="risk-assessment-acceptance__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-treat__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-treat__Plane" bpmnElement="risk-assessment-treat__Collaboration_risk-assessment-treat">
+      <bpmndi:BPMNShape id="risk-assessment-treat__Pool_di" bpmnElement="risk-assessment-treat__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-treat__Lane_0_di" bpmnElement="risk-assessment-treat__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-treat__Event_start_di" bpmnElement="risk-assessment-treat__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-treat__Activity_risk_assessment_treat_1_di" bpmnElement="risk-assessment-treat__Activity_risk_assessment_treat_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-treat__Event_end_di" bpmnElement="risk-assessment-treat__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-treat__Flow_1_di" bpmnElement="risk-assessment-treat__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-treat__Flow_2_di" bpmnElement="risk-assessment-treat__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-history__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-history__Plane" bpmnElement="risk-assessment-history__Collaboration_risk-assessment-history">
+      <bpmndi:BPMNShape id="risk-assessment-history__Pool_di" bpmnElement="risk-assessment-history__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-history__Lane_0_di" bpmnElement="risk-assessment-history__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-history__Event_start_di" bpmnElement="risk-assessment-history__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-history__Activity_risk_assessment_history_1_di" bpmnElement="risk-assessment-history__Activity_risk_assessment_history_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-history__Event_end_di" bpmnElement="risk-assessment-history__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-history__Flow_1_di" bpmnElement="risk-assessment-history__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-history__Flow_2_di" bpmnElement="risk-assessment-history__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-policy__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-policy__Plane" bpmnElement="risk-assessment-policy__Collaboration_risk-assessment-policy">
+      <bpmndi:BPMNShape id="risk-assessment-policy__Pool_di" bpmnElement="risk-assessment-policy__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-policy__Lane_0_di" bpmnElement="risk-assessment-policy__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-policy__Lane_1_di" bpmnElement="risk-assessment-policy__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-policy__Activity_risk_assessment_policy_prepare_di" bpmnElement="risk-assessment-policy__Activity_risk_assessment_policy_prepare">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-policy__Activity_risk_assessment_policy_approve_di" bpmnElement="risk-assessment-policy__Activity_risk_assessment_policy_approve">
+        <dc:Bounds x="640" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-policy__Event_start_di" bpmnElement="risk-assessment-policy__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-policy__Event_end_di" bpmnElement="risk-assessment-policy__Event_end">
+        <dc:Bounds x="1000" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-policy__Flow_1_di" bpmnElement="risk-assessment-policy__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-policy__Flow_2_di" bpmnElement="risk-assessment-policy__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="600" y="140" />
+        <di:waypoint x="600" y="360" />
+        <di:waypoint x="640" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-policy__Flow_3_di" bpmnElement="risk-assessment-policy__Flow_3">
+        <di:waypoint x="800" y="360" />
+        <di:waypoint x="1000" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-approval__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-approval__Plane" bpmnElement="risk-assessment-approval__Collaboration_risk-assessment-approval">
+      <bpmndi:BPMNShape id="risk-assessment-approval__Pool_di" bpmnElement="risk-assessment-approval__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-approval__Lane_0_di" bpmnElement="risk-assessment-approval__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-approval__Event_start_di" bpmnElement="risk-assessment-approval__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-approval__Activity_risk_assessment_approval_decide_di" bpmnElement="risk-assessment-approval__Activity_risk_assessment_approval_decide">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-approval__Event_end_di" bpmnElement="risk-assessment-approval__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-approval__Flow_1_di" bpmnElement="risk-assessment-approval__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-approval__Flow_2_di" bpmnElement="risk-assessment-approval__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-monitor__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-monitor__Plane" bpmnElement="risk-assessment-monitor__Collaboration_risk-assessment-monitor">
+      <bpmndi:BPMNShape id="risk-assessment-monitor__Pool_di" bpmnElement="risk-assessment-monitor__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-monitor__Lane_0_di" bpmnElement="risk-assessment-monitor__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-monitor__Event_start_di" bpmnElement="risk-assessment-monitor__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-monitor__Activity_risk_assessment_monitor_start_di" bpmnElement="risk-assessment-monitor__Activity_risk_assessment_monitor_start">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-monitor__Event_end_di" bpmnElement="risk-assessment-monitor__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-monitor__Flow_1_di" bpmnElement="risk-assessment-monitor__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-monitor__Flow_2_di" bpmnElement="risk-assessment-monitor__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-close__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-close__Plane" bpmnElement="risk-assessment-close__Collaboration_risk-assessment-close">
+      <bpmndi:BPMNShape id="risk-assessment-close__Pool_di" bpmnElement="risk-assessment-close__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-close__Lane_0_di" bpmnElement="risk-assessment-close__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-close__Event_start_di" bpmnElement="risk-assessment-close__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-close__Activity_risk_assessment_close_close_di" bpmnElement="risk-assessment-close__Activity_risk_assessment_close_close">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-close__Event_end_di" bpmnElement="risk-assessment-close__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-close__Flow_1_di" bpmnElement="risk-assessment-close__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-close__Flow_2_di" bpmnElement="risk-assessment-close__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="risk-assessment-reviews__Diagram">
+    <bpmndi:BPMNPlane id="risk-assessment-reviews__Plane" bpmnElement="risk-assessment-reviews__Collaboration_risk-assessment-reviews">
+      <bpmndi:BPMNShape id="risk-assessment-reviews__Pool_di" bpmnElement="risk-assessment-reviews__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-reviews__Lane_0_di" bpmnElement="risk-assessment-reviews__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-reviews__Event_start_di" bpmnElement="risk-assessment-reviews__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-reviews__Activity_risk_assessment_reviews_schedule_di" bpmnElement="risk-assessment-reviews__Activity_risk_assessment_reviews_schedule">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="risk-assessment-reviews__Event_end_di" bpmnElement="risk-assessment-reviews__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="risk-assessment-reviews__Flow_1_di" bpmnElement="risk-assessment-reviews__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="risk-assessment-reviews__Flow_2_di" bpmnElement="risk-assessment-reviews__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

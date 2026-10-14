@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_audit-inspection" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_audit-inspection" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_audit-inspection">
     <bpmn:participant id="Pool" name="Inspect and verify audit evidence" processRef="Process_audit-inspection" />
   </bpmn:collaboration>
@@ -11,6 +11,7 @@
         <bpmn:flowNodeRef>Activity_select</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_inspect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_integrity</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_record</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_record</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -43,10 +44,15 @@
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_record" name="Record review conclusion" calledElement="Process_audit-inspection-record">
-      <bpmn:documentation>Record conclusions in the applicable audit or governance record; the audit viewer itself has no conclusion or approval action.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_record">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_record" name="Record review conclusion" calledElement="Process_audit-inspection-record">
+      <bpmn:documentation>Record conclusions in the applicable audit or governance record; the audit viewer itself has no conclusion or approval action.</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Traceable audit evidence inspected">
@@ -56,97 +62,343 @@
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_select" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_select" targetRef="Activity_inspect" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_inspect" targetRef="Gateway_integrity" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_verify" targetRef="Activity_record" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_verify" targetRef="Gateway_join_record" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_record" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_6" name="Yes" sourceRef="Gateway_integrity" targetRef="Activity_verify" />
-    <bpmn:sequenceFlow id="Flow_7" name="No" sourceRef="Gateway_integrity" targetRef="Activity_record" />
+    <bpmn:sequenceFlow id="Flow_6" name="Yes" sourceRef="Gateway_integrity" targetRef="Activity_verify">
+      <bpmn:conditionExpression>Integrity verification needed? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_7" name="No" sourceRef="Gateway_integrity" targetRef="Gateway_join_record">
+      <bpmn:conditionExpression>Integrity verification needed? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Gateway_join_record" targetRef="Activity_record" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-inspection-select__Collaboration_audit-inspection-select">
+    <bpmn:participant id="audit-inspection-select__Pool" name="Select audit scope" processRef="Process_audit-inspection-select" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-inspection-select" isExecutable="false">
+    <bpmn:documentation>Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.</bpmn:documentation>
+    <bpmn:laneSet id="audit-inspection-select__LaneSet">
+      <bpmn:lane id="audit-inspection-select__Lane_0" name="Authorized auditor">
+        <bpmn:flowNodeRef>audit-inspection-select__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-select__Activity_audit_inspection_select_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-select__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-inspection-select__Event_start" name="Audit filters">
+      <bpmn:documentation>Ready to select audit scope: Audit filters.</bpmn:documentation>
+      <bpmn:outgoing>audit-inspection-select__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-inspection-select__Activity_audit_inspection_select_1" name="Select audit scope">
+      <bpmn:documentation>Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-select__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-inspection-select__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-inspection-select__Event_end" name="Selected audit events">
+      <bpmn:documentation>Selected audit events</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-select__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-inspection-select__Flow_1" sourceRef="audit-inspection-select__Event_start" targetRef="audit-inspection-select__Activity_audit_inspection_select_1" />
+    <bpmn:sequenceFlow id="audit-inspection-select__Flow_2" sourceRef="audit-inspection-select__Activity_audit_inspection_select_1" targetRef="audit-inspection-select__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-inspection-inspect__Collaboration_audit-inspection-inspect">
+    <bpmn:participant id="audit-inspection-inspect__Pool" name="Inspect event lineage" processRef="Process_audit-inspection-inspect" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-inspection-inspect" isExecutable="false">
+    <bpmn:documentation>Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.</bpmn:documentation>
+    <bpmn:laneSet id="audit-inspection-inspect__LaneSet">
+      <bpmn:lane id="audit-inspection-inspect__Lane_0" name="Authorized auditor">
+        <bpmn:flowNodeRef>audit-inspection-inspect__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-inspect__Activity_audit_inspection_inspect_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-inspect__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-inspection-inspect__Event_start" name="Selected events and accessible source records">
+      <bpmn:documentation>Ready to inspect event lineage: Selected events and accessible source records.</bpmn:documentation>
+      <bpmn:outgoing>audit-inspection-inspect__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-inspection-inspect__Activity_audit_inspection_inspect_1" name="Inspect event lineage">
+      <bpmn:documentation>Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-inspect__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-inspection-inspect__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-inspection-inspect__Event_end" name="Inspected changes and lineage">
+      <bpmn:documentation>Inspected changes and lineage</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-inspect__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-inspection-inspect__Flow_1" sourceRef="audit-inspection-inspect__Event_start" targetRef="audit-inspection-inspect__Activity_audit_inspection_inspect_1" />
+    <bpmn:sequenceFlow id="audit-inspection-inspect__Flow_2" sourceRef="audit-inspection-inspect__Activity_audit_inspection_inspect_1" targetRef="audit-inspection-inspect__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-inspection-verify__Collaboration_audit-inspection-verify">
+    <bpmn:participant id="audit-inspection-verify__Pool" name="Verify audit-chain integrity" processRef="Process_audit-inspection-verify" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-inspection-verify" isExecutable="false">
+    <bpmn:documentation>Use the supported audit verification command when integrity verification is required.</bpmn:documentation>
+    <bpmn:laneSet id="audit-inspection-verify__LaneSet">
+      <bpmn:lane id="audit-inspection-verify__Lane_0" name="Authorized operator">
+        <bpmn:flowNodeRef>audit-inspection-verify__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-verify__Activity_audit_inspection_verify_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-verify__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-inspection-verify__Event_start" name="Audit event chain">
+      <bpmn:documentation>Ready to verify audit-chain integrity: Audit event chain.</bpmn:documentation>
+      <bpmn:outgoing>audit-inspection-verify__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-inspection-verify__Activity_audit_inspection_verify_1" name="Verify audit-chain integrity">
+      <bpmn:documentation>Use the supported audit verification command when integrity verification is required.</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-verify__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-inspection-verify__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-inspection-verify__Event_end" name="Integrity verification result">
+      <bpmn:documentation>Integrity verification result</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-verify__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-inspection-verify__Flow_1" sourceRef="audit-inspection-verify__Event_start" targetRef="audit-inspection-verify__Activity_audit_inspection_verify_1" />
+    <bpmn:sequenceFlow id="audit-inspection-verify__Flow_2" sourceRef="audit-inspection-verify__Activity_audit_inspection_verify_1" targetRef="audit-inspection-verify__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="audit-inspection-record__Collaboration_audit-inspection-record">
+    <bpmn:participant id="audit-inspection-record__Pool" name="Record review conclusion" processRef="Process_audit-inspection-record" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_audit-inspection-record" isExecutable="false">
+    <bpmn:documentation>Record conclusions in the applicable audit or governance record; the audit viewer itself has no conclusion or approval action.</bpmn:documentation>
+    <bpmn:laneSet id="audit-inspection-record__LaneSet">
+      <bpmn:lane id="audit-inspection-record__Lane_0" name="Authorized auditor">
+        <bpmn:flowNodeRef>audit-inspection-record__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-record__Activity_audit_inspection_record_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>audit-inspection-record__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="audit-inspection-record__Event_start" name="Inspection results and governance context">
+      <bpmn:documentation>Ready to record review conclusion: Inspection results and governance context.</bpmn:documentation>
+      <bpmn:outgoing>audit-inspection-record__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="audit-inspection-record__Activity_audit_inspection_record_1" name="Record review conclusion">
+      <bpmn:documentation>Record conclusions in the applicable audit or governance record; the audit viewer itself has no conclusion or approval action.</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-record__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>audit-inspection-record__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="audit-inspection-record__Event_end" name="Conclusion in authorized audit or governance record">
+      <bpmn:documentation>Conclusion in authorized audit or governance record</bpmn:documentation>
+      <bpmn:incoming>audit-inspection-record__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="audit-inspection-record__Flow_1" sourceRef="audit-inspection-record__Event_start" targetRef="audit-inspection-record__Activity_audit_inspection_record_1" />
+    <bpmn:sequenceFlow id="audit-inspection-record__Flow_2" sourceRef="audit-inspection-record__Activity_audit_inspection_record_1" targetRef="audit-inspection-record__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_audit-inspection">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1710" height="560" />
+        <dc:Bounds x="40" y="40" width="2280" height="440" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1680" height="280" />
+        <dc:Bounds x="70" y="40" width="2250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1680" height="280" />
+        <dc:Bounds x="70" y="260" width="2250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_select_di" bpmnElement="Activity_select" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_inspect_di" bpmnElement="Activity_inspect" isExpanded="false">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_integrity_di" bpmnElement="Gateway_integrity">
-        <dc:Bounds x="750" y="205" width="50" height="50" />
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="267" width="110" height="42" />
+          <dc:Bounds x="862" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_verify_di" bpmnElement="Activity_verify" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="1180" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_record_di" bpmnElement="Gateway_join_record">
+        <dc:Bounds x="1540" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_record_di" bpmnElement="Activity_record" isExpanded="false">
-        <dc:Bounds x="1116" y="186" width="158" height="88" />
+        <dc:Bounds x="1720" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1387" y="212" width="36" height="36" />
+        <dc:Bounds x="2080" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="260" width="110" height="42" />
+          <dc:Bounds x="2025" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="230" />
-        <di:waypoint x="750" y="230" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1080" y="510" />
-        <di:waypoint x="1080" y="80" />
-        <di:waypoint x="1100" y="80" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="1340" y="360" />
+        <di:waypoint x="1560" y="360" />
+        <di:waypoint x="1560" y="160" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1274" y="230" />
-        <di:waypoint x="1387" y="230" />
+        <di:waypoint x="1880" y="140" />
+        <di:waypoint x="2080" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="800" y="230" />
-        <di:waypoint x="816" y="230" />
-        <di:waypoint x="816" y="94" />
-        <di:waypoint x="890" y="94" />
-        <di:waypoint x="890" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="1020" y="160" />
+        <di:waypoint x="1020" y="360" />
+        <di:waypoint x="1180" y="360" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="64" width="60" height="26" />
+          <dc:Bounds x="970" y="201" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="800" y="230" />
-        <di:waypoint x="816" y="230" />
-        <di:waypoint x="816" y="130" />
-        <di:waypoint x="1100" y="130" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1540" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="955" y="100" width="60" height="26" />
+          <dc:Bounds x="1270" y="112" width="40" height="18" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1580" y="140" />
+        <di:waypoint x="1720" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-inspection-select__Diagram">
+    <bpmndi:BPMNPlane id="audit-inspection-select__Plane" bpmnElement="audit-inspection-select__Collaboration_audit-inspection-select">
+      <bpmndi:BPMNShape id="audit-inspection-select__Pool_di" bpmnElement="audit-inspection-select__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-select__Lane_0_di" bpmnElement="audit-inspection-select__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-select__Event_start_di" bpmnElement="audit-inspection-select__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-select__Activity_audit_inspection_select_1_di" bpmnElement="audit-inspection-select__Activity_audit_inspection_select_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-select__Event_end_di" bpmnElement="audit-inspection-select__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-inspection-select__Flow_1_di" bpmnElement="audit-inspection-select__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-inspection-select__Flow_2_di" bpmnElement="audit-inspection-select__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-inspection-inspect__Diagram">
+    <bpmndi:BPMNPlane id="audit-inspection-inspect__Plane" bpmnElement="audit-inspection-inspect__Collaboration_audit-inspection-inspect">
+      <bpmndi:BPMNShape id="audit-inspection-inspect__Pool_di" bpmnElement="audit-inspection-inspect__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-inspect__Lane_0_di" bpmnElement="audit-inspection-inspect__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-inspect__Event_start_di" bpmnElement="audit-inspection-inspect__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-inspect__Activity_audit_inspection_inspect_1_di" bpmnElement="audit-inspection-inspect__Activity_audit_inspection_inspect_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-inspect__Event_end_di" bpmnElement="audit-inspection-inspect__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-inspection-inspect__Flow_1_di" bpmnElement="audit-inspection-inspect__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-inspection-inspect__Flow_2_di" bpmnElement="audit-inspection-inspect__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-inspection-verify__Diagram">
+    <bpmndi:BPMNPlane id="audit-inspection-verify__Plane" bpmnElement="audit-inspection-verify__Collaboration_audit-inspection-verify">
+      <bpmndi:BPMNShape id="audit-inspection-verify__Pool_di" bpmnElement="audit-inspection-verify__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-verify__Lane_0_di" bpmnElement="audit-inspection-verify__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-verify__Event_start_di" bpmnElement="audit-inspection-verify__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-verify__Activity_audit_inspection_verify_1_di" bpmnElement="audit-inspection-verify__Activity_audit_inspection_verify_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-verify__Event_end_di" bpmnElement="audit-inspection-verify__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-inspection-verify__Flow_1_di" bpmnElement="audit-inspection-verify__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-inspection-verify__Flow_2_di" bpmnElement="audit-inspection-verify__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="audit-inspection-record__Diagram">
+    <bpmndi:BPMNPlane id="audit-inspection-record__Plane" bpmnElement="audit-inspection-record__Collaboration_audit-inspection-record">
+      <bpmndi:BPMNShape id="audit-inspection-record__Pool_di" bpmnElement="audit-inspection-record__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-record__Lane_0_di" bpmnElement="audit-inspection-record__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-record__Event_start_di" bpmnElement="audit-inspection-record__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-record__Activity_audit_inspection_record_1_di" bpmnElement="audit-inspection-record__Activity_audit_inspection_record_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="audit-inspection-record__Event_end_di" bpmnElement="audit-inspection-record__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="audit-inspection-record__Flow_1_di" bpmnElement="audit-inspection-record__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="audit-inspection-record__Flow_2_di" bpmnElement="audit-inspection-record__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_routine-lifecycle-pause" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_routine-lifecycle-pause" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_routine-lifecycle-pause">
     <bpmn:participant id="Pool" name="Pause generation" processRef="Process_routine-lifecycle-pause" />
   </bpmn:collaboration>
@@ -11,11 +11,12 @@
         <bpmn:flowNodeRef>Activity_routine_lifecycle_pause_pause</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_change</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_routine_lifecycle_pause_edit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Activity ready">
-      <bpmn:documentation>Activity ready</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Active routine and pause reason">
+      <bpmn:documentation>Active routine and pause reason</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_routine_lifecycle_pause_pause" name="Pause a routine">
@@ -34,78 +35,94 @@
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:endEvent id="Event_end" name="Activity completed">
-      <bpmn:documentation>Activity completed</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_end">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Open pause interval and updated routine">
+      <bpmn:documentation>Open pause interval and updated routine</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_routine_lifecycle_pause_pause" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_routine_lifecycle_pause_pause" targetRef="Gateway_change" />
-    <bpmn:sequenceFlow id="Flow_3" name="Edit routine" sourceRef="Gateway_change" targetRef="Activity_routine_lifecycle_pause_edit" />
-    <bpmn:sequenceFlow id="Flow_4" name="No change" sourceRef="Gateway_change" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_routine_lifecycle_pause_edit" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_3" name="Edit routine" sourceRef="Gateway_change" targetRef="Activity_routine_lifecycle_pause_edit">
+      <bpmn:conditionExpression>Change the paused routine? — Edit routine</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="No change" sourceRef="Gateway_change" targetRef="Gateway_join_end">
+      <bpmn:conditionExpression>Change the paused routine? — No change</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_routine_lifecycle_pause_edit" targetRef="Gateway_join_end" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Gateway_join_end" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_routine-lifecycle-pause">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="280" />
+        <dc:Bounds x="40" y="40" width="1680" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_routine_lifecycle_pause_pause_di" bpmnElement="Activity_routine_lifecycle_pause_pause">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_change_di" bpmnElement="Gateway_change">
-        <dc:Bounds x="540" y="205" width="50" height="50" />
+        <dc:Bounds x="700" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="267" width="110" height="42" />
+          <dc:Bounds x="645" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_routine_lifecycle_pause_edit_di" bpmnElement="Activity_routine_lifecycle_pause_edit">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="880" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_end_di" bpmnElement="Gateway_join_end">
+        <dc:Bounds x="1240" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="967" y="212" width="36" height="36" />
+        <dc:Bounds x="1480" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="260" width="110" height="42" />
+          <dc:Bounds x="1425" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="540" y="230" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="590" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="880" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="628" y="156" width="84" height="26" />
+          <dc:Bounds x="794.5" y="112" width="71" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="590" y="230" />
-        <di:waypoint x="606" y="230" />
-        <di:waypoint x="606" y="80" />
-        <di:waypoint x="951" y="80" />
-        <di:waypoint x="951" y="230" />
-        <di:waypoint x="967" y="230" />
+        <di:waypoint x="721" y="121" />
+        <di:waypoint x="760" y="121" />
+        <di:waypoint x="760" y="80" />
+        <di:waypoint x="1260" y="80" />
+        <di:waypoint x="1260" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="743.5" y="50" width="63" height="26" />
+          <dc:Bounds x="974.5" y="52" width="71" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="967" y="230" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1240" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1480" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

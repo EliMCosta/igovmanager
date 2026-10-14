@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_strategic-plan" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_strategic-plan" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_strategic-plan">
     <bpmn:participant id="Pool" name="Approve the IT strategic plan" processRef="Process_strategic-plan" />
   </bpmn:collaboration>
@@ -9,9 +9,11 @@
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_legacy_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_next</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_withdraw</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_withdraw</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_discard</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_discarded</bpmn:flowNodeRef>
@@ -20,6 +22,7 @@
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="GovTIC">
         <bpmn:flowNodeRef>Gateway_reuse</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -39,13 +42,21 @@
     <bpmn:startEvent id="Event_start" name="Plan draft ready for preparation">
       <bpmn:documentation>Plan draft ready for preparation</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Plan draft ready for preparation</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Define strategy and alignment" calledElement="Process_strategic-plan-prepare">
-      <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_prepare">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:incoming>Flow_14</bpmn:incoming>
       <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_prepare" name="Define strategy and alignment" calledElement="Process_strategic-plan-prepare">
+      <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.</bpmn:documentation>
+      <bpmn:incoming>Flow_21</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_next" name="Submit or discard?">
@@ -89,16 +100,26 @@
       <bpmn:outgoing>Flow_15</bpmn:outgoing>
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:callActivity id="Activity_withdraw" name="Withdraw from deliberation" calledElement="Process_strategic-plan-withdraw">
-      <bpmn:documentation>Withdraw the submitted revision, giving the reason; it returns to draft, its decision recorder is cleared and notified, and the next submission designates a recorder again.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_withdraw">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_withdraw" name="Withdraw from deliberation" calledElement="Process_strategic-plan-withdraw">
+      <bpmn:documentation>Withdraw the submitted revision, giving the reason; it returns to draft, its decision recorder is cleared and notified, and the next submission designates a recorder again.</bpmn:documentation>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_freeze" name="Freeze revision and queue artifacts" calledElement="Process_strategic-plan-freeze">
-      <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_freeze">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_freeze" name="Freeze revision and queue artifacts" calledElement="Process_strategic-plan-freeze">
+      <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse.</bpmn:documentation>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Approved plan revision">
@@ -123,275 +144,963 @@
       <bpmn:documentation>Historical plan in force</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_next" />
-    <bpmn:sequenceFlow id="Flow_3" name="Submit" sourceRef="Gateway_next" targetRef="Activity_submit" />
-    <bpmn:sequenceFlow id="Flow_4" name="Discard" sourceRef="Gateway_next" targetRef="Activity_discard" />
+    <bpmn:sequenceFlow id="Flow_3" name="Submit" sourceRef="Gateway_next" targetRef="Activity_submit">
+      <bpmn:conditionExpression>Submit or discard? — Submit</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" name="Discard" sourceRef="Gateway_next" targetRef="Activity_discard">
+      <bpmn:conditionExpression>Submit or discard? — Discard</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_discard" targetRef="Event_discarded" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_submit" targetRef="Gateway_reuse" />
-    <bpmn:sequenceFlow id="Flow_7" name="Yes; both decisions match" sourceRef="Gateway_reuse" targetRef="Activity_freeze" />
-    <bpmn:sequenceFlow id="Flow_8" name="No" sourceRef="Gateway_reuse" targetRef="Activity_appraise" />
+    <bpmn:sequenceFlow id="Flow_7" name="Yes; both decisions match" sourceRef="Gateway_reuse" targetRef="Gateway_join_freeze">
+      <bpmn:conditionExpression>Equivalent approved content? — Yes; both decisions match</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="No" sourceRef="Gateway_reuse" targetRef="Activity_appraise">
+      <bpmn:conditionExpression>Equivalent approved content? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_appraise" targetRef="Gateway_appraised" />
-    <bpmn:sequenceFlow id="Flow_10" name="Return" sourceRef="Gateway_appraised" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_11" name="Approve" sourceRef="Gateway_appraised" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_12" name="Withdrawn by the submitter" sourceRef="Gateway_appraised" targetRef="Activity_withdraw" />
+    <bpmn:sequenceFlow id="Flow_10" name="Return" sourceRef="Gateway_appraised" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Committee appraisal outcome? — Return</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" name="Approve" sourceRef="Gateway_appraised" targetRef="Activity_review">
+      <bpmn:conditionExpression>Committee appraisal outcome? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_12" name="Withdrawn by the submitter" sourceRef="Gateway_appraised" targetRef="Gateway_join_withdraw">
+      <bpmn:conditionExpression>Committee appraisal outcome? — Withdrawn by the submitter</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_14" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_15" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
-    <bpmn:sequenceFlow id="Flow_16" name="Withdrawn by the submitter" sourceRef="Gateway_decision" targetRef="Activity_withdraw" />
-    <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_withdraw" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_14" name="Return with reason" sourceRef="Gateway_decision" targetRef="Gateway_join_prepare">
+      <bpmn:conditionExpression>Final decision outcome? — Return with reason</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_15" name="Approve" sourceRef="Gateway_decision" targetRef="Gateway_join_freeze">
+      <bpmn:conditionExpression>Final decision outcome? — Approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_16" name="Withdrawn by the submitter" sourceRef="Gateway_decision" targetRef="Gateway_join_withdraw">
+      <bpmn:conditionExpression>Final decision outcome? — Withdrawn by the submitter</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_withdraw" targetRef="Gateway_join_prepare" />
     <bpmn:sequenceFlow id="Flow_18" sourceRef="Activity_freeze" targetRef="Event_end" />
     <bpmn:sequenceFlow id="Flow_19" sourceRef="Event_legacy_start" targetRef="Activity_legacy" />
     <bpmn:sequenceFlow id="Flow_20" sourceRef="Activity_legacy" targetRef="Event_legacy_end" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Gateway_join_prepare" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Gateway_join_withdraw" targetRef="Activity_withdraw" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Gateway_join_freeze" targetRef="Activity_freeze" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-prepare__Collaboration_strategic-plan-prepare">
+    <bpmn:participant id="strategic-plan-prepare__Pool" name="Define strategy and alignment" processRef="Process_strategic-plan-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-prepare" isExecutable="false">
+    <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-prepare__LaneSet">
+      <bpmn:lane id="strategic-plan-prepare__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>strategic-plan-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-prepare__Activity_strategic_plan_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-prepare__Activity_strategic_plan_prepare_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-prepare__Event_start" name="Institutional objective revisions">
+      <bpmn:documentation>Ready to define strategy and alignment: Institutional objective revisions.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="strategic-plan-prepare__Activity_strategic_plan_prepare_1" name="Define objective contributions">
+      <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="strategic-plan-prepare__Activity_strategic_plan_prepare_2" name="Define strategic results and resources">
+      <bpmn:documentation>Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-prepare__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-prepare__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="strategic-plan-prepare__Event_end" name="Strategic objectives and delivery scope">
+      <bpmn:documentation>Strategic objectives and delivery scope</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-prepare__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-prepare__Flow_1" sourceRef="strategic-plan-prepare__Event_start" targetRef="strategic-plan-prepare__Activity_strategic_plan_prepare_1" />
+    <bpmn:sequenceFlow id="strategic-plan-prepare__Flow_2" sourceRef="strategic-plan-prepare__Activity_strategic_plan_prepare_1" targetRef="strategic-plan-prepare__Activity_strategic_plan_prepare_2" />
+    <bpmn:sequenceFlow id="strategic-plan-prepare__Flow_3" sourceRef="strategic-plan-prepare__Activity_strategic_plan_prepare_2" targetRef="strategic-plan-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-submit__Collaboration_strategic-plan-submit">
+    <bpmn:participant id="strategic-plan-submit__Pool" name="Submit plan revision" processRef="Process_strategic-plan-submit" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-submit" isExecutable="false">
+    <bpmn:documentation>Resolve plan content and source currency issues, then submit to the applicable decision body.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-submit__LaneSet">
+      <bpmn:lane id="strategic-plan-submit__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>strategic-plan-submit__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-submit__Activity_strategic_plan_submit_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-submit__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-submit__Event_start" name="Complete current strategic revision">
+      <bpmn:documentation>Ready to submit plan revision: Complete current strategic revision.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-submit__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="strategic-plan-submit__Activity_strategic_plan_submit_1" name="Submit plan revision">
+      <bpmn:documentation>Resolve plan content and source currency issues, then submit to the applicable decision body.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-submit__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-submit__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="strategic-plan-submit__Event_end" name="Submitted plan for appraisal">
+      <bpmn:documentation>Submitted plan for appraisal</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-submit__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-submit__Flow_1" sourceRef="strategic-plan-submit__Event_start" targetRef="strategic-plan-submit__Activity_strategic_plan_submit_1" />
+    <bpmn:sequenceFlow id="strategic-plan-submit__Flow_2" sourceRef="strategic-plan-submit__Activity_strategic_plan_submit_1" targetRef="strategic-plan-submit__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-review__Collaboration_strategic-plan-review">
+    <bpmn:participant id="strategic-plan-review__Pool" name="Record final plan decision" processRef="Process_strategic-plan-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-review" isExecutable="false">
+    <bpmn:documentation>After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return. Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-review__LaneSet">
+      <bpmn:lane id="strategic-plan-review__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>strategic-plan-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-review__Gateway_replace</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-review__Activity_strategic_plan_review_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="strategic-plan-review__Lane_1" name="Final decision recorder">
+        <bpmn:flowNodeRef>strategic-plan-review__Gateway_join_strategic-plan-review-1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-review__Activity_strategic_plan_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-review__Event_start" name="Appraised revision and authority evidence">
+      <bpmn:documentation>Ready to record final plan decision: Appraised revision and authority evidence.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="strategic-plan-review__Gateway_replace" name="Replace the recorder?">
+      <bpmn:documentation>Replace the recorder?</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-review__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>strategic-plan-review__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="strategic-plan-review__Activity_strategic_plan_review_reassign" name="Reassign the decision recorder">
+      <bpmn:documentation>Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-review__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-review__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="strategic-plan-review__Gateway_join_strategic-plan-review-1">
+      <bpmn:documentation />
+      <bpmn:incoming>strategic-plan-review__Flow_2</bpmn:incoming>
+      <bpmn:incoming>strategic-plan-review__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-review__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="strategic-plan-review__Activity_strategic_plan_review_1" name="Record final plan decision">
+      <bpmn:documentation>After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-review__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-review__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="strategic-plan-review__Event_end" name="Final plan approval or return">
+      <bpmn:documentation>Final plan approval or return</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-review__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-review__Flow_1" sourceRef="strategic-plan-review__Event_start" targetRef="strategic-plan-review__Gateway_replace" />
+    <bpmn:sequenceFlow id="strategic-plan-review__Flow_2" name="No" sourceRef="strategic-plan-review__Gateway_replace" targetRef="strategic-plan-review__Gateway_join_strategic-plan-review-1">
+      <bpmn:conditionExpression>Replace the recorder? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="strategic-plan-review__Flow_3" name="Yes" sourceRef="strategic-plan-review__Gateway_replace" targetRef="strategic-plan-review__Activity_strategic_plan_review_reassign">
+      <bpmn:conditionExpression>Replace the recorder? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="strategic-plan-review__Flow_4" sourceRef="strategic-plan-review__Activity_strategic_plan_review_reassign" targetRef="strategic-plan-review__Gateway_join_strategic-plan-review-1" />
+    <bpmn:sequenceFlow id="strategic-plan-review__Flow_5" sourceRef="strategic-plan-review__Activity_strategic_plan_review_1" targetRef="strategic-plan-review__Event_end" />
+    <bpmn:sequenceFlow id="strategic-plan-review__Flow_6" sourceRef="strategic-plan-review__Gateway_join_strategic-plan-review-1" targetRef="strategic-plan-review__Activity_strategic_plan_review_1" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-freeze__Collaboration_strategic-plan-freeze">
+    <bpmn:participant id="strategic-plan-freeze__Pool" name="Freeze revision and queue artifacts" processRef="Process_strategic-plan-freeze" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-freeze" isExecutable="false">
+    <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-freeze__LaneSet">
+      <bpmn:lane id="strategic-plan-freeze__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>strategic-plan-freeze__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-freeze__Activity_strategic_plan_freeze_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-freeze__Activity_strategic_plan_freeze_realign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-freeze__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-freeze__Event_start" name="Final approved revision">
+      <bpmn:documentation>Ready to freeze revision and queue artifacts: Final approved revision.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-freeze__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="strategic-plan-freeze__Activity_strategic_plan_freeze_1" name="Freeze revision and queue artifacts">
+      <bpmn:documentation>Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-freeze__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-freeze__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="strategic-plan-freeze__Activity_strategic_plan_freeze_realign" name="Realign dependent tactical plans">
+      <bpmn:documentation>On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-freeze__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-freeze__Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="strategic-plan-freeze__Event_end" name="Effective frozen strategy and queued artifacts">
+      <bpmn:documentation>Effective frozen strategy and queued artifacts</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-freeze__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-freeze__Flow_1" sourceRef="strategic-plan-freeze__Event_start" targetRef="strategic-plan-freeze__Activity_strategic_plan_freeze_1" />
+    <bpmn:sequenceFlow id="strategic-plan-freeze__Flow_2" sourceRef="strategic-plan-freeze__Activity_strategic_plan_freeze_1" targetRef="strategic-plan-freeze__Activity_strategic_plan_freeze_realign" />
+    <bpmn:sequenceFlow id="strategic-plan-freeze__Flow_3" sourceRef="strategic-plan-freeze__Activity_strategic_plan_freeze_realign" targetRef="strategic-plan-freeze__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-appraise__Collaboration_strategic-plan-appraise">
+    <bpmn:participant id="strategic-plan-appraise__Pool" name="Record committee appraisal" processRef="Process_strategic-plan-appraise" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-appraise" isExecutable="false">
+    <bpmn:documentation>Record committee appraisal of this exact revision and its evidence, or return it for correction. Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-appraise__LaneSet">
+      <bpmn:lane id="strategic-plan-appraise__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>strategic-plan-appraise__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-appraise__Gateway_replace</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-appraise__Activity_strategic_plan_appraise_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="strategic-plan-appraise__Lane_1" name="Appraisal recorder">
+        <bpmn:flowNodeRef>strategic-plan-appraise__Gateway_join_strategic-plan-appraise-1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-appraise__Activity_strategic_plan_appraise_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-appraise__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-appraise__Event_start" name="Submitted revision hash and committee evidence">
+      <bpmn:documentation>Ready to record committee appraisal: Submitted revision hash and committee evidence.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-appraise__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="strategic-plan-appraise__Gateway_replace" name="Replace the recorder?">
+      <bpmn:documentation>Replace the recorder?</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-appraise__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-appraise__Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>strategic-plan-appraise__Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="strategic-plan-appraise__Activity_strategic_plan_appraise_reassign" name="Reassign the decision recorder">
+      <bpmn:documentation>Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-appraise__Flow_3</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-appraise__Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="strategic-plan-appraise__Gateway_join_strategic-plan-appraise-1">
+      <bpmn:documentation />
+      <bpmn:incoming>strategic-plan-appraise__Flow_2</bpmn:incoming>
+      <bpmn:incoming>strategic-plan-appraise__Flow_4</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-appraise__Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="strategic-plan-appraise__Activity_strategic_plan_appraise_1" name="Record committee appraisal">
+      <bpmn:documentation>Record committee appraisal of this exact revision and its evidence, or return it for correction.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-appraise__Flow_6</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-appraise__Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="strategic-plan-appraise__Event_end" name="Appraisal or return on that content">
+      <bpmn:documentation>Appraisal or return on that content</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-appraise__Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-appraise__Flow_1" sourceRef="strategic-plan-appraise__Event_start" targetRef="strategic-plan-appraise__Gateway_replace" />
+    <bpmn:sequenceFlow id="strategic-plan-appraise__Flow_2" name="No" sourceRef="strategic-plan-appraise__Gateway_replace" targetRef="strategic-plan-appraise__Gateway_join_strategic-plan-appraise-1">
+      <bpmn:conditionExpression>Replace the recorder? — No</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="strategic-plan-appraise__Flow_3" name="Yes" sourceRef="strategic-plan-appraise__Gateway_replace" targetRef="strategic-plan-appraise__Activity_strategic_plan_appraise_reassign">
+      <bpmn:conditionExpression>Replace the recorder? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="strategic-plan-appraise__Flow_4" sourceRef="strategic-plan-appraise__Activity_strategic_plan_appraise_reassign" targetRef="strategic-plan-appraise__Gateway_join_strategic-plan-appraise-1" />
+    <bpmn:sequenceFlow id="strategic-plan-appraise__Flow_5" sourceRef="strategic-plan-appraise__Activity_strategic_plan_appraise_1" targetRef="strategic-plan-appraise__Event_end" />
+    <bpmn:sequenceFlow id="strategic-plan-appraise__Flow_6" sourceRef="strategic-plan-appraise__Gateway_join_strategic-plan-appraise-1" targetRef="strategic-plan-appraise__Activity_strategic_plan_appraise_1" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-withdraw__Collaboration_strategic-plan-withdraw">
+    <bpmn:participant id="strategic-plan-withdraw__Pool" name="Withdraw from deliberation" processRef="Process_strategic-plan-withdraw" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-withdraw" isExecutable="false">
+    <bpmn:documentation>Withdraw the submitted revision, giving the reason; it returns to draft, its decision recorder is cleared and notified, and the next submission designates a recorder again.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-withdraw__LaneSet">
+      <bpmn:lane id="strategic-plan-withdraw__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>strategic-plan-withdraw__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-withdraw__Activity_strategic_plan_withdraw_withdraw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-withdraw__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-withdraw__Event_start" name="Revision in appraisal or final review and reason">
+      <bpmn:documentation>Ready to withdraw from deliberation: Revision in appraisal or final review.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-withdraw__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="strategic-plan-withdraw__Activity_strategic_plan_withdraw_withdraw" name="Withdraw from deliberation">
+      <bpmn:documentation>Withdraw the submitted revision, giving the reason; it returns to draft, its decision recorder is cleared and notified, and the next submission designates a recorder again.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-withdraw__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-withdraw__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="strategic-plan-withdraw__Event_end" name="Revision back in draft">
+      <bpmn:documentation>Revision back in draft</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-withdraw__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-withdraw__Flow_1" sourceRef="strategic-plan-withdraw__Event_start" targetRef="strategic-plan-withdraw__Activity_strategic_plan_withdraw_withdraw" />
+    <bpmn:sequenceFlow id="strategic-plan-withdraw__Flow_2" sourceRef="strategic-plan-withdraw__Activity_strategic_plan_withdraw_withdraw" targetRef="strategic-plan-withdraw__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-discard__Collaboration_strategic-plan-discard">
+    <bpmn:participant id="strategic-plan-discard__Pool" name="Discard the revision" processRef="Process_strategic-plan-discard" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-discard" isExecutable="false">
+    <bpmn:documentation>Discard a draft or returned revision that will not be approved; one in deliberation is withdrawn first. It stays in history, its elaboration tasks are cancelled, its pending urgent authorizations expire and the plan may open a new revision.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-discard__LaneSet">
+      <bpmn:lane id="strategic-plan-discard__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>strategic-plan-discard__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-discard__Activity_strategic_plan_discard_discard</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-discard__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-discard__Event_start" name="Draft or returned revision">
+      <bpmn:documentation>Ready to discard the revision: Draft or returned revision that will not be approved.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-discard__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="strategic-plan-discard__Activity_strategic_plan_discard_discard" name="Discard the revision">
+      <bpmn:documentation>Discard a draft or returned revision that will not be approved; one in deliberation is withdrawn first. It stays in history, its elaboration tasks are cancelled, its pending urgent authorizations expire and the plan may open a new revision.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-discard__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-discard__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="strategic-plan-discard__Event_end" name="Discarded revision kept in history">
+      <bpmn:documentation>Discarded revision kept in history</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-discard__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-discard__Flow_1" sourceRef="strategic-plan-discard__Event_start" targetRef="strategic-plan-discard__Activity_strategic_plan_discard_discard" />
+    <bpmn:sequenceFlow id="strategic-plan-discard__Flow_2" sourceRef="strategic-plan-discard__Activity_strategic_plan_discard_discard" targetRef="strategic-plan-discard__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="strategic-plan-legacy__Collaboration_strategic-plan-legacy">
+    <bpmn:participant id="strategic-plan-legacy__Pool" name="Register a historical plan" processRef="Process_strategic-plan-legacy" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_strategic-plan-legacy" isExecutable="false">
+    <bpmn:documentation>Record an already approved plan from its signed PDF, validity dates and final decision evidence, with an eligible recorder of the final-draft body; it becomes the plan's revision in force and supersedes the previous one, without structured content or monitoring.</bpmn:documentation>
+    <bpmn:laneSet id="strategic-plan-legacy__LaneSet">
+      <bpmn:lane id="strategic-plan-legacy__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>strategic-plan-legacy__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-legacy__Activity_strategic_plan_legacy_register</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>strategic-plan-legacy__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="strategic-plan-legacy__Event_start" name="Signed plan, validity dates and final decision evidence">
+      <bpmn:documentation>Ready to register a historical plan: Signed plan and its final decision evidence.</bpmn:documentation>
+      <bpmn:outgoing>strategic-plan-legacy__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="strategic-plan-legacy__Activity_strategic_plan_legacy_register" name="Register a historical plan">
+      <bpmn:documentation>Record an already approved plan from its signed PDF, validity dates and final decision evidence, with an eligible recorder of the final-draft body; it becomes the plan's revision in force and supersedes the previous one, without structured content or monitoring.</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-legacy__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>strategic-plan-legacy__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="strategic-plan-legacy__Event_end" name="Historical revision in force">
+      <bpmn:documentation>Historical revision in force</bpmn:documentation>
+      <bpmn:incoming>strategic-plan-legacy__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="strategic-plan-legacy__Flow_1" sourceRef="strategic-plan-legacy__Event_start" targetRef="strategic-plan-legacy__Activity_strategic_plan_legacy_register" />
+    <bpmn:sequenceFlow id="strategic-plan-legacy__Flow_2" sourceRef="strategic-plan-legacy__Activity_strategic_plan_legacy_register" targetRef="strategic-plan-legacy__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_strategic-plan">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="3810" height="1552" />
+        <dc:Bounds x="40" y="40" width="3600" height="1060" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="3780" height="388" />
+        <dc:Bounds x="70" y="40" width="3570" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="428" width="3780" height="388" />
+        <dc:Bounds x="70" y="440" width="3570" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="816" width="3780" height="388" />
+        <dc:Bounds x="70" y="660" width="3570" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="1204" width="3780" height="388" />
+        <dc:Bounds x="70" y="880" width="3570" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_legacy_start_di" bpmnElement="Event_legacy_start">
-        <dc:Bounds x="3067" y="320" width="36" height="36" />
+        <dc:Bounds x="160" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3030" y="368" width="110" height="42" />
+          <dc:Bounds x="105" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="320" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="368" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_prepare_di" bpmnElement="Gateway_join_prepare">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="276" y="294" width="158" height="88" />
+        <dc:Bounds x="640" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_next_di" bpmnElement="Gateway_next">
-        <dc:Bounds x="540" y="313" width="50" height="50" />
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="375" width="110" height="42" />
+          <dc:Bounds x="862" y="68" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
-        <dc:Bounds x="696" y="294" width="158" height="88" />
+        <dc:Bounds x="1180" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_reuse_di" bpmnElement="Gateway_reuse">
-        <dc:Bounds x="960" y="701" width="50" height="50" />
+        <dc:Bounds x="1540" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="763" width="110" height="42" />
+          <dc:Bounds x="1402" y="468" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_appraise_di" bpmnElement="Activity_appraise" isExpanded="false">
-        <dc:Bounds x="1116" y="1070" width="158" height="88" />
+        <dc:Bounds x="1720" y="720" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_appraised_di" bpmnElement="Gateway_appraised">
-        <dc:Bounds x="1380" y="1089" width="50" height="50" />
+        <dc:Bounds x="2080" y="740" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="1151" width="110" height="42" />
+          <dc:Bounds x="1942" y="688" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1536" y="1458" width="158" height="88" />
+        <dc:Bounds x="2260" y="940" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1800" y="1477" width="50" height="50" />
+        <dc:Bounds x="2620" y="960" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="1539" width="110" height="42" />
+          <dc:Bounds x="2565" y="1010" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_withdraw_di" bpmnElement="Gateway_join_withdraw">
+        <dc:Bounds x="2860" y="120" width="40" height="40" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_withdraw_di" bpmnElement="Activity_withdraw" isExpanded="false">
-        <dc:Bounds x="2376" y="294" width="158" height="88" />
+        <dc:Bounds x="3040" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_freeze_di" bpmnElement="Gateway_join_freeze">
+        <dc:Bounds x="2860" y="520" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze" isExpanded="false">
-        <dc:Bounds x="1956" y="682" width="158" height="88" />
+        <dc:Bounds x="3040" y="500" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2227" y="708" width="36" height="36" />
+        <dc:Bounds x="3400" y="520" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="756" width="110" height="42" />
+          <dc:Bounds x="3345" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_discard_di" bpmnElement="Activity_discard" isExpanded="false">
-        <dc:Bounds x="2586" y="294" width="158" height="88" />
+        <dc:Bounds x="1180" y="280" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_discarded_di" bpmnElement="Event_discarded">
-        <dc:Bounds x="2857" y="320" width="36" height="36" />
+        <dc:Bounds x="1540" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2820" y="368" width="110" height="42" />
+          <dc:Bounds x="1485" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_legacy_di" bpmnElement="Activity_legacy" isExpanded="false">
-        <dc:Bounds x="3216" y="294" width="158" height="88" />
+        <dc:Bounds x="340" y="280" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_legacy_end_di" bpmnElement="Event_legacy_end">
-        <dc:Bounds x="3487" y="320" width="36" height="36" />
+        <dc:Bounds x="700" y="300" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="3450" y="368" width="110" height="42" />
+          <dc:Bounds x="645" y="350" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="338" />
-        <di:waypoint x="276" y="338" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="338" />
-        <di:waypoint x="540" y="338" />
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="590" y="338" />
-        <di:waypoint x="696" y="338" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1180" y="140" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="640" y="264" width="60" height="26" />
+          <dc:Bounds x="1125" y="112" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="590" y="338" />
-        <di:waypoint x="606" y="338" />
-        <di:waypoint x="606" y="80" />
-        <di:waypoint x="2570" y="80" />
-        <di:waypoint x="2570" y="338" />
-        <di:waypoint x="2586" y="338" />
+        <di:waypoint x="1020" y="160" />
+        <di:waypoint x="1020" y="320" />
+        <di:waypoint x="1180" y="320" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1585" y="50" width="60" height="26" />
+          <dc:Bounds x="962" y="231" width="48" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="2744" y="338" />
-        <di:waypoint x="2857" y="338" />
+        <di:waypoint x="1340" y="320" />
+        <di:waypoint x="1540" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="854" y="338" />
-        <di:waypoint x="870" y="338" />
-        <di:waypoint x="870" y="116" />
-        <di:waypoint x="944" y="116" />
-        <di:waypoint x="944" y="726" />
-        <di:waypoint x="960" y="726" />
+        <di:waypoint x="1340" y="140" />
+        <di:waypoint x="1660" y="140" />
+        <di:waypoint x="1660" y="500" />
+        <di:waypoint x="1560" y="500" />
+        <di:waypoint x="1560" y="520" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1010" y="726" />
-        <di:waypoint x="1026" y="726" />
-        <di:waypoint x="1026" y="468" />
-        <di:waypoint x="1940" y="468" />
-        <di:waypoint x="1940" y="726" />
-        <di:waypoint x="1956" y="726" />
+        <di:waypoint x="1580" y="540" />
+        <di:waypoint x="2860" y="540" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1425" y="438" width="170" height="26" />
+          <dc:Bounds x="2180.5" y="486" width="79" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1010" y="726" />
-        <di:waypoint x="1026" y="726" />
-        <di:waypoint x="1026" y="504" />
-        <di:waypoint x="1100" y="504" />
-        <di:waypoint x="1100" y="1114" />
-        <di:waypoint x="1116" y="1114" />
+        <di:waypoint x="1560" y="560" />
+        <di:waypoint x="1560" y="760" />
+        <di:waypoint x="1720" y="760" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1060" y="474" width="60" height="26" />
+          <dc:Bounds x="1510" y="601" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1274" y="1114" />
-        <di:waypoint x="1380" y="1114" />
+        <di:waypoint x="1880" y="760" />
+        <di:waypoint x="2080" y="760" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1430" y="1114" />
-        <di:waypoint x="1446" y="1114" />
-        <di:waypoint x="1446" y="130" />
-        <di:waypoint x="260" y="130" />
-        <di:waypoint x="260" y="338" />
-        <di:waypoint x="276" y="338" />
+        <di:waypoint x="2100" y="740" />
+        <di:waypoint x="2100" y="60" />
+        <di:waypoint x="420" y="60" />
+        <di:waypoint x="420" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="100" width="60" height="26" />
+          <dc:Bounds x="808" y="70" width="44" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="1430" y="1114" />
-        <di:waypoint x="1446" y="1114" />
-        <di:waypoint x="1446" y="856" />
-        <di:waypoint x="1520" y="856" />
-        <di:waypoint x="1520" y="1502" />
-        <di:waypoint x="1536" y="1502" />
+        <di:waypoint x="2100" y="780" />
+        <di:waypoint x="2100" y="980" />
+        <di:waypoint x="2260" y="980" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1480" y="826" width="60" height="26" />
+          <dc:Bounds x="2049" y="921" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="1430" y="1114" />
-        <di:waypoint x="1446" y="1114" />
-        <di:waypoint x="1446" y="166" />
-        <di:waypoint x="2360" y="166" />
-        <di:waypoint x="2360" y="338" />
-        <di:waypoint x="2376" y="338" />
+        <di:waypoint x="2114" y="754" />
+        <di:waypoint x="2140" y="754" />
+        <di:waypoint x="2140" y="160" />
+        <di:waypoint x="2840" y="160" />
+        <di:waypoint x="2840" y="146" />
+        <di:waypoint x="2866" y="146" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1845" y="136" width="170" height="26" />
+          <dc:Bounds x="2447.5" y="119" width="85" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="1694" y="1502" />
-        <di:waypoint x="1800" y="1502" />
+        <di:waypoint x="2420" y="980" />
+        <di:waypoint x="2620" y="980" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="1850" y="1502" />
-        <di:waypoint x="1866" y="1502" />
-        <di:waypoint x="1866" y="202" />
-        <di:waypoint x="260" y="202" />
-        <di:waypoint x="260" y="338" />
-        <di:waypoint x="276" y="338" />
+        <di:waypoint x="2640" y="960" />
+        <di:waypoint x="2640" y="820" />
+        <di:waypoint x="540" y="820" />
+        <di:waypoint x="540" y="200" />
+        <di:waypoint x="420" y="200" />
+        <di:waypoint x="420" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1027" y="172" width="126" height="26" />
+          <dc:Bounds x="1556" y="779" width="68" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="1850" y="1502" />
-        <di:waypoint x="1866" y="1502" />
-        <di:waypoint x="1866" y="540" />
-        <di:waypoint x="1940" y="540" />
-        <di:waypoint x="1940" y="726" />
-        <di:waypoint x="1956" y="726" />
+        <di:waypoint x="2654" y="974" />
+        <di:waypoint x="2700" y="974" />
+        <di:waypoint x="2700" y="600" />
+        <di:waypoint x="2880" y="600" />
+        <di:waypoint x="2880" y="560" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1900" y="510" width="60" height="26" />
+          <dc:Bounds x="2710" y="778" width="41" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
-        <di:waypoint x="1850" y="1502" />
-        <di:waypoint x="1866" y="1502" />
-        <di:waypoint x="1866" y="238" />
-        <di:waypoint x="2360" y="238" />
-        <di:waypoint x="2360" y="338" />
-        <di:waypoint x="2376" y="338" />
+        <di:waypoint x="2649" y="969" />
+        <di:waypoint x="2680" y="969" />
+        <di:waypoint x="2680" y="200" />
+        <di:waypoint x="2880" y="200" />
+        <di:waypoint x="2880" y="160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2055" y="208" width="170" height="26" />
+          <dc:Bounds x="2585" y="569" width="85" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
-        <di:waypoint x="2534" y="338" />
-        <di:waypoint x="2550" y="338" />
-        <di:waypoint x="2550" y="274" />
-        <di:waypoint x="260" y="274" />
-        <di:waypoint x="260" y="338" />
-        <di:waypoint x="276" y="338" />
+        <di:waypoint x="3200" y="140" />
+        <di:waypoint x="3220" y="140" />
+        <di:waypoint x="3220" y="80" />
+        <di:waypoint x="1080" y="80" />
+        <di:waypoint x="1080" y="200" />
+        <di:waypoint x="560" y="200" />
+        <di:waypoint x="560" y="80" />
+        <di:waypoint x="380" y="80" />
+        <di:waypoint x="380" y="131" />
+        <di:waypoint x="409" y="131" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
-        <di:waypoint x="2114" y="726" />
-        <di:waypoint x="2227" y="726" />
+        <di:waypoint x="3200" y="540" />
+        <di:waypoint x="3400" y="540" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="3103" y="338" />
-        <di:waypoint x="3216" y="338" />
+        <di:waypoint x="200" y="320" />
+        <di:waypoint x="340" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
-        <di:waypoint x="3374" y="338" />
-        <di:waypoint x="3487" y="338" />
+        <di:waypoint x="500" y="320" />
+        <di:waypoint x="700" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="2900" y="140" />
+        <di:waypoint x="3040" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="2900" y="540" />
+        <di:waypoint x="3040" y="540" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-prepare__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-prepare__Plane" bpmnElement="strategic-plan-prepare__Collaboration_strategic-plan-prepare">
+      <bpmndi:BPMNShape id="strategic-plan-prepare__Pool_di" bpmnElement="strategic-plan-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-prepare__Lane_0_di" bpmnElement="strategic-plan-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-prepare__Event_start_di" bpmnElement="strategic-plan-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-prepare__Activity_strategic_plan_prepare_1_di" bpmnElement="strategic-plan-prepare__Activity_strategic_plan_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-prepare__Activity_strategic_plan_prepare_2_di" bpmnElement="strategic-plan-prepare__Activity_strategic_plan_prepare_2">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-prepare__Event_end_di" bpmnElement="strategic-plan-prepare__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-prepare__Flow_1_di" bpmnElement="strategic-plan-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-prepare__Flow_2_di" bpmnElement="strategic-plan-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-prepare__Flow_3_di" bpmnElement="strategic-plan-prepare__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-submit__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-submit__Plane" bpmnElement="strategic-plan-submit__Collaboration_strategic-plan-submit">
+      <bpmndi:BPMNShape id="strategic-plan-submit__Pool_di" bpmnElement="strategic-plan-submit__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-submit__Lane_0_di" bpmnElement="strategic-plan-submit__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-submit__Event_start_di" bpmnElement="strategic-plan-submit__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-submit__Activity_strategic_plan_submit_1_di" bpmnElement="strategic-plan-submit__Activity_strategic_plan_submit_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-submit__Event_end_di" bpmnElement="strategic-plan-submit__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-submit__Flow_1_di" bpmnElement="strategic-plan-submit__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-submit__Flow_2_di" bpmnElement="strategic-plan-submit__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-review__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-review__Plane" bpmnElement="strategic-plan-review__Collaboration_strategic-plan-review">
+      <bpmndi:BPMNShape id="strategic-plan-review__Pool_di" bpmnElement="strategic-plan-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Lane_0_di" bpmnElement="strategic-plan-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Lane_1_di" bpmnElement="strategic-plan-review__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Event_start_di" bpmnElement="strategic-plan-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Gateway_replace_di" bpmnElement="strategic-plan-review__Gateway_replace">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Activity_strategic_plan_review_reassign_di" bpmnElement="strategic-plan-review__Activity_strategic_plan_review_reassign">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Gateway_join_strategic-plan-review-1_di" bpmnElement="strategic-plan-review__Gateway_join_strategic-plan-review-1">
+        <dc:Bounds x="940" y="340" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Activity_strategic_plan_review_1_di" bpmnElement="strategic-plan-review__Activity_strategic_plan_review_1">
+        <dc:Bounds x="1120" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-review__Event_end_di" bpmnElement="strategic-plan-review__Event_end">
+        <dc:Bounds x="1480" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-review__Flow_1_di" bpmnElement="strategic-plan-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-review__Flow_2_di" bpmnElement="strategic-plan-review__Flow_2">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="320" />
+        <di:waypoint x="960" y="320" />
+        <di:waypoint x="960" y="340" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="670" y="292" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-review__Flow_3_di" bpmnElement="strategic-plan-review__Flow_3">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="490" y="112" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-review__Flow_4_di" bpmnElement="strategic-plan-review__Flow_4">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="920" y="140" />
+        <di:waypoint x="920" y="354" />
+        <di:waypoint x="946" y="354" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-review__Flow_5_di" bpmnElement="strategic-plan-review__Flow_5">
+        <di:waypoint x="1280" y="360" />
+        <di:waypoint x="1480" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-review__Flow_6_di" bpmnElement="strategic-plan-review__Flow_6">
+        <di:waypoint x="980" y="360" />
+        <di:waypoint x="1120" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-freeze__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-freeze__Plane" bpmnElement="strategic-plan-freeze__Collaboration_strategic-plan-freeze">
+      <bpmndi:BPMNShape id="strategic-plan-freeze__Pool_di" bpmnElement="strategic-plan-freeze__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-freeze__Lane_0_di" bpmnElement="strategic-plan-freeze__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-freeze__Event_start_di" bpmnElement="strategic-plan-freeze__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-freeze__Activity_strategic_plan_freeze_1_di" bpmnElement="strategic-plan-freeze__Activity_strategic_plan_freeze_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-freeze__Activity_strategic_plan_freeze_realign_di" bpmnElement="strategic-plan-freeze__Activity_strategic_plan_freeze_realign">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-freeze__Event_end_di" bpmnElement="strategic-plan-freeze__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-freeze__Flow_1_di" bpmnElement="strategic-plan-freeze__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-freeze__Flow_2_di" bpmnElement="strategic-plan-freeze__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-freeze__Flow_3_di" bpmnElement="strategic-plan-freeze__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-appraise__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-appraise__Plane" bpmnElement="strategic-plan-appraise__Collaboration_strategic-plan-appraise">
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Pool_di" bpmnElement="strategic-plan-appraise__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1680" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Lane_0_di" bpmnElement="strategic-plan-appraise__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Lane_1_di" bpmnElement="strategic-plan-appraise__Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="260" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Event_start_di" bpmnElement="strategic-plan-appraise__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Gateway_replace_di" bpmnElement="strategic-plan-appraise__Gateway_replace">
+        <dc:Bounds x="400" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="262" y="68" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Activity_strategic_plan_appraise_reassign_di" bpmnElement="strategic-plan-appraise__Activity_strategic_plan_appraise_reassign">
+        <dc:Bounds x="580" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Gateway_join_strategic-plan-appraise-1_di" bpmnElement="strategic-plan-appraise__Gateway_join_strategic-plan-appraise-1">
+        <dc:Bounds x="940" y="340" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Activity_strategic_plan_appraise_1_di" bpmnElement="strategic-plan-appraise__Activity_strategic_plan_appraise_1">
+        <dc:Bounds x="1120" y="320" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-appraise__Event_end_di" bpmnElement="strategic-plan-appraise__Event_end">
+        <dc:Bounds x="1480" y="340" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="390" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-appraise__Flow_1_di" bpmnElement="strategic-plan-appraise__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-appraise__Flow_2_di" bpmnElement="strategic-plan-appraise__Flow_2">
+        <di:waypoint x="420" y="160" />
+        <di:waypoint x="420" y="320" />
+        <di:waypoint x="960" y="320" />
+        <di:waypoint x="960" y="340" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="670" y="292" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-appraise__Flow_3_di" bpmnElement="strategic-plan-appraise__Flow_3">
+        <di:waypoint x="440" y="140" />
+        <di:waypoint x="580" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="490" y="112" width="40" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-appraise__Flow_4_di" bpmnElement="strategic-plan-appraise__Flow_4">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="920" y="140" />
+        <di:waypoint x="920" y="354" />
+        <di:waypoint x="946" y="354" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-appraise__Flow_5_di" bpmnElement="strategic-plan-appraise__Flow_5">
+        <di:waypoint x="1280" y="360" />
+        <di:waypoint x="1480" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-appraise__Flow_6_di" bpmnElement="strategic-plan-appraise__Flow_6">
+        <di:waypoint x="980" y="360" />
+        <di:waypoint x="1120" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-withdraw__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-withdraw__Plane" bpmnElement="strategic-plan-withdraw__Collaboration_strategic-plan-withdraw">
+      <bpmndi:BPMNShape id="strategic-plan-withdraw__Pool_di" bpmnElement="strategic-plan-withdraw__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-withdraw__Lane_0_di" bpmnElement="strategic-plan-withdraw__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-withdraw__Event_start_di" bpmnElement="strategic-plan-withdraw__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-withdraw__Activity_strategic_plan_withdraw_withdraw_di" bpmnElement="strategic-plan-withdraw__Activity_strategic_plan_withdraw_withdraw">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-withdraw__Event_end_di" bpmnElement="strategic-plan-withdraw__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-withdraw__Flow_1_di" bpmnElement="strategic-plan-withdraw__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-withdraw__Flow_2_di" bpmnElement="strategic-plan-withdraw__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-discard__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-discard__Plane" bpmnElement="strategic-plan-discard__Collaboration_strategic-plan-discard">
+      <bpmndi:BPMNShape id="strategic-plan-discard__Pool_di" bpmnElement="strategic-plan-discard__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-discard__Lane_0_di" bpmnElement="strategic-plan-discard__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-discard__Event_start_di" bpmnElement="strategic-plan-discard__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-discard__Activity_strategic_plan_discard_discard_di" bpmnElement="strategic-plan-discard__Activity_strategic_plan_discard_discard">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-discard__Event_end_di" bpmnElement="strategic-plan-discard__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-discard__Flow_1_di" bpmnElement="strategic-plan-discard__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-discard__Flow_2_di" bpmnElement="strategic-plan-discard__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="strategic-plan-legacy__Diagram">
+    <bpmndi:BPMNPlane id="strategic-plan-legacy__Plane" bpmnElement="strategic-plan-legacy__Collaboration_strategic-plan-legacy">
+      <bpmndi:BPMNShape id="strategic-plan-legacy__Pool_di" bpmnElement="strategic-plan-legacy__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-legacy__Lane_0_di" bpmnElement="strategic-plan-legacy__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-legacy__Event_start_di" bpmnElement="strategic-plan-legacy__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-legacy__Activity_strategic_plan_legacy_register_di" bpmnElement="strategic-plan-legacy__Activity_strategic_plan_legacy_register">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="strategic-plan-legacy__Event_end_di" bpmnElement="strategic-plan-legacy__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="strategic-plan-legacy__Flow_1_di" bpmnElement="strategic-plan-legacy__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="strategic-plan-legacy__Flow_2_di" bpmnElement="strategic-plan-legacy__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

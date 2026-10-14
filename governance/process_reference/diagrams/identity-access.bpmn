@@ -1,23 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_identity-access" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_identity-access" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_identity-access">
     <bpmn:participant id="Pool" name="Administer units, roles and access" processRef="Process_identity-access" />
   </bpmn:collaboration>
   <bpmn:process id="Process_identity-access" isExecutable="false">
     <bpmn:documentation>Assign scoped capabilities through organizational responsibilities and enforce authentication and segregation controls.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="Access administrator">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_structure</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_join_assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_join_validate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_sync_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_sync</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_accepted</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Access administrator">
-        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_structure</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Authorized operator">
         <bpmn:flowNodeRef>Activity_authenticate</bpmn:flowNodeRef>
@@ -32,16 +34,26 @@
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_assign" name="Assign scoped responsibility" calledElement="Process_identity-access-assign">
-      <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_assign">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_assign" name="Assign scoped responsibility" calledElement="Process_identity-access-assign">
+      <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_validate" name="Validate access and segregation" calledElement="Process_identity-access-validate">
-      <bpmn:documentation>Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_validate">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_validate" name="Validate access and segregation" calledElement="Process_identity-access-validate">
+      <bpmn:documentation>Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.</bpmn:documentation>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_authenticate" name="Maintain authentication controls" calledElement="Process_identity-access-authenticate">
@@ -61,6 +73,9 @@
     <bpmn:startEvent id="Event_sync_start" name="Directory sign-in or position change">
       <bpmn:documentation>Directory sign-in or position change</bpmn:documentation>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="Condition_sync_start">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">Directory sign-in or position change</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_sync" name="Synchronize directory and position roles" calledElement="Process_identity-access-sync">
       <bpmn:documentation>At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped. When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.</bpmn:documentation>
@@ -74,137 +89,537 @@
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_structure" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_structure" targetRef="Activity_assign" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_assign" targetRef="Activity_validate" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_structure" targetRef="Gateway_join_assign" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_assign" targetRef="Gateway_join_validate" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Event_sync_start" targetRef="Activity_sync" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_sync" targetRef="Activity_validate" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_sync" targetRef="Gateway_join_validate" />
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_validate" targetRef="Gateway_accepted" />
-    <bpmn:sequenceFlow id="Flow_7" name="Accepted" sourceRef="Gateway_accepted" targetRef="Activity_authenticate" />
-    <bpmn:sequenceFlow id="Flow_8" name="Rejected by segregation of duties" sourceRef="Gateway_accepted" targetRef="Activity_assign" />
+    <bpmn:sequenceFlow id="Flow_7" name="Accepted" sourceRef="Gateway_accepted" targetRef="Activity_authenticate">
+      <bpmn:conditionExpression>Assignment accepted? — Accepted</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_8" name="Rejected by segregation of duties" sourceRef="Gateway_accepted" targetRef="Gateway_join_assign">
+      <bpmn:conditionExpression>Assignment accepted? — Rejected by segregation of duties</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_authenticate" targetRef="Activity_review" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_review" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_join_assign" targetRef="Activity_assign" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Gateway_join_validate" targetRef="Activity_validate" />
+  </bpmn:process>
+  <bpmn:collaboration id="identity-access-structure__Collaboration_identity-access-structure">
+    <bpmn:participant id="identity-access-structure__Pool" name="Maintain units and roles" processRef="Process_identity-access-structure" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_identity-access-structure" isExecutable="false">
+    <bpmn:documentation>Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets. Record or remove the pairs of roles that one person cannot hold together; new assignments and synchronizations are checked against the active rules.</bpmn:documentation>
+    <bpmn:laneSet id="identity-access-structure__LaneSet">
+      <bpmn:lane id="identity-access-structure__Lane_0" name="Access administrator">
+        <bpmn:flowNodeRef>identity-access-structure__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-structure__Activity_identity_access_structure_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-structure__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-structure__Activity_identity_access_structure_sod</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="identity-access-structure__Event_start" name="Organizational structure and approved capabilities">
+      <bpmn:documentation>Ready to maintain units and roles: Organizational structure and approved capabilities.</bpmn:documentation>
+      <bpmn:outgoing>identity-access-structure__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="identity-access-structure__Activity_identity_access_structure_1" name="Maintain units and roles">
+      <bpmn:documentation>Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets.</bpmn:documentation>
+      <bpmn:incoming>identity-access-structure__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>identity-access-structure__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="identity-access-structure__Event_end" name="Units, positions, roles and segregation rules">
+      <bpmn:documentation>Units, positions, roles and segregation rules</bpmn:documentation>
+      <bpmn:incoming>identity-access-structure__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="identity-access-structure__Activity_identity_access_structure_sod" name="Maintain segregation of duties rules">
+      <bpmn:documentation>Record or remove the pairs of roles that one person cannot hold together; new assignments and synchronizations are checked against the active rules.</bpmn:documentation>
+      <bpmn:incoming>identity-access-structure__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>identity-access-structure__Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="identity-access-structure__Flow_1" sourceRef="identity-access-structure__Event_start" targetRef="identity-access-structure__Activity_identity_access_structure_1" />
+    <bpmn:sequenceFlow id="identity-access-structure__Flow_2" sourceRef="identity-access-structure__Activity_identity_access_structure_1" targetRef="identity-access-structure__Activity_identity_access_structure_sod" />
+    <bpmn:sequenceFlow id="identity-access-structure__Flow_3" sourceRef="identity-access-structure__Activity_identity_access_structure_sod" targetRef="identity-access-structure__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="identity-access-assign__Collaboration_identity-access-assign">
+    <bpmn:participant id="identity-access-assign__Pool" name="Assign scoped responsibility" processRef="Process_identity-access-assign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_identity-access-assign" isExecutable="false">
+    <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.</bpmn:documentation>
+    <bpmn:laneSet id="identity-access-assign__LaneSet">
+      <bpmn:lane id="identity-access-assign__Lane_0" name="Access administrator">
+        <bpmn:flowNodeRef>identity-access-assign__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-assign__Activity_identity_access_assign_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-assign__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="identity-access-assign__Event_start" name="Eligible person, role and unit scope">
+      <bpmn:documentation>Ready to assign scoped responsibility: Eligible person, role and unit scope.</bpmn:documentation>
+      <bpmn:outgoing>identity-access-assign__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="identity-access-assign__Activity_identity_access_assign_1" name="Assign scoped responsibility">
+      <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.</bpmn:documentation>
+      <bpmn:incoming>identity-access-assign__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>identity-access-assign__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="identity-access-assign__Event_end" name="Scoped responsibility assignment">
+      <bpmn:documentation>Scoped responsibility assignment</bpmn:documentation>
+      <bpmn:incoming>identity-access-assign__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="identity-access-assign__Flow_1" sourceRef="identity-access-assign__Event_start" targetRef="identity-access-assign__Activity_identity_access_assign_1" />
+    <bpmn:sequenceFlow id="identity-access-assign__Flow_2" sourceRef="identity-access-assign__Activity_identity_access_assign_1" targetRef="identity-access-assign__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="identity-access-validate__Collaboration_identity-access-validate">
+    <bpmn:participant id="identity-access-validate__Pool" name="Validate access and segregation" processRef="Process_identity-access-validate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_identity-access-validate" isExecutable="false">
+    <bpmn:documentation>Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.</bpmn:documentation>
+    <bpmn:laneSet id="identity-access-validate__LaneSet">
+      <bpmn:lane id="identity-access-validate__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>identity-access-validate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-validate__Activity_identity_access_validate_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-validate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="identity-access-validate__Event_start" name="Assignment or access request and policies">
+      <bpmn:documentation>Ready to validate access and segregation: Assignment or access request and policies.</bpmn:documentation>
+      <bpmn:outgoing>identity-access-validate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="identity-access-validate__Activity_identity_access_validate_1" name="Validate access and segregation">
+      <bpmn:documentation>Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.</bpmn:documentation>
+      <bpmn:incoming>identity-access-validate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>identity-access-validate__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="identity-access-validate__Event_end" name="Accepted assignment or segregation rejection">
+      <bpmn:documentation>Accepted assignment or segregation rejection</bpmn:documentation>
+      <bpmn:incoming>identity-access-validate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="identity-access-validate__Flow_1" sourceRef="identity-access-validate__Event_start" targetRef="identity-access-validate__Activity_identity_access_validate_1" />
+    <bpmn:sequenceFlow id="identity-access-validate__Flow_2" sourceRef="identity-access-validate__Activity_identity_access_validate_1" targetRef="identity-access-validate__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="identity-access-authenticate__Collaboration_identity-access-authenticate">
+    <bpmn:participant id="identity-access-authenticate__Pool" name="Maintain authentication controls" processRef="Process_identity-access-authenticate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_identity-access-authenticate" isExecutable="false">
+    <bpmn:documentation>TOTP MFA applies to superuser accounts with a local password: they enroll at sign-in when authorized and confirm each sign-in with a code. If a device is lost, a server operator authorizes a new enrollment with the bootstrap_admin --reset-mfa command.</bpmn:documentation>
+    <bpmn:laneSet id="identity-access-authenticate__LaneSet">
+      <bpmn:lane id="identity-access-authenticate__Lane_0" name="Authorized operator">
+        <bpmn:flowNodeRef>identity-access-authenticate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-authenticate__Activity_identity_access_authenticate_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-authenticate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="identity-access-authenticate__Event_start" name="Superuser identity and recovery evidence">
+      <bpmn:documentation>Ready to maintain authentication controls: Superuser identity and recovery evidence.</bpmn:documentation>
+      <bpmn:outgoing>identity-access-authenticate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="identity-access-authenticate__Activity_identity_access_authenticate_1" name="Maintain authentication controls">
+      <bpmn:documentation>TOTP MFA applies to superuser accounts with a local password: they enroll at sign-in when authorized and confirm each sign-in with a code. If a device is lost, a server operator authorizes a new enrollment with the bootstrap_admin --reset-mfa command.</bpmn:documentation>
+      <bpmn:incoming>identity-access-authenticate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>identity-access-authenticate__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="identity-access-authenticate__Event_end" name="Maintained authentication controls">
+      <bpmn:documentation>Maintained authentication controls</bpmn:documentation>
+      <bpmn:incoming>identity-access-authenticate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="identity-access-authenticate__Flow_1" sourceRef="identity-access-authenticate__Event_start" targetRef="identity-access-authenticate__Activity_identity_access_authenticate_1" />
+    <bpmn:sequenceFlow id="identity-access-authenticate__Flow_2" sourceRef="identity-access-authenticate__Activity_identity_access_authenticate_1" targetRef="identity-access-authenticate__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="identity-access-review__Collaboration_identity-access-review">
+    <bpmn:participant id="identity-access-review__Pool" name="Review effective access" processRef="Process_identity-access-review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_identity-access-review" isExecutable="false">
+    <bpmn:documentation>Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source.</bpmn:documentation>
+    <bpmn:laneSet id="identity-access-review__LaneSet">
+      <bpmn:lane id="identity-access-review__Lane_0" name="Access administrator">
+        <bpmn:flowNodeRef>identity-access-review__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-review__Activity_identity_access_review_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-review__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="identity-access-review__Event_start" name="Role assignments and responsibility changes">
+      <bpmn:documentation>Ready to review effective access: Role assignments and responsibility changes.</bpmn:documentation>
+      <bpmn:outgoing>identity-access-review__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="identity-access-review__Activity_identity_access_review_1" name="Review effective access">
+      <bpmn:documentation>Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source.</bpmn:documentation>
+      <bpmn:incoming>identity-access-review__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>identity-access-review__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="identity-access-review__Event_end" name="Removed obsolete assignments">
+      <bpmn:documentation>Removed obsolete assignments</bpmn:documentation>
+      <bpmn:incoming>identity-access-review__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="identity-access-review__Flow_1" sourceRef="identity-access-review__Event_start" targetRef="identity-access-review__Activity_identity_access_review_1" />
+    <bpmn:sequenceFlow id="identity-access-review__Flow_2" sourceRef="identity-access-review__Activity_identity_access_review_1" targetRef="identity-access-review__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="identity-access-sync__Collaboration_identity-access-sync">
+    <bpmn:participant id="identity-access-sync__Pool" name="Synchronize directory and position roles" processRef="Process_identity-access-sync" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_identity-access-sync" isExecutable="false">
+    <bpmn:documentation>At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped. When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.</bpmn:documentation>
+    <bpmn:laneSet id="identity-access-sync__LaneSet">
+      <bpmn:lane id="identity-access-sync__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>identity-access-sync__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-sync__Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-sync__Activity_identity_access_sync_directory</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>identity-access-sync__Activity_identity_access_sync_position</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="identity-access-sync__Event_start" name="Directory groups or position occupancy">
+      <bpmn:documentation>Ready to synchronize directory and position roles: Directory groups or position occupancy.</bpmn:documentation>
+      <bpmn:outgoing>identity-access-sync__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="identity-access-sync__Event_end" name="Synchronized automatic role assignments">
+      <bpmn:documentation>Synchronized automatic role assignments</bpmn:documentation>
+      <bpmn:incoming>identity-access-sync__Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="identity-access-sync__Activity_identity_access_sync_directory" name="Synchronize directory group roles">
+      <bpmn:documentation>At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped.</bpmn:documentation>
+      <bpmn:incoming>identity-access-sync__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>identity-access-sync__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="identity-access-sync__Activity_identity_access_sync_position" name="Grant position default roles">
+      <bpmn:documentation>When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.</bpmn:documentation>
+      <bpmn:incoming>identity-access-sync__Flow_2</bpmn:incoming>
+      <bpmn:outgoing>identity-access-sync__Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="identity-access-sync__Flow_1" sourceRef="identity-access-sync__Event_start" targetRef="identity-access-sync__Activity_identity_access_sync_directory" />
+    <bpmn:sequenceFlow id="identity-access-sync__Flow_2" sourceRef="identity-access-sync__Activity_identity_access_sync_directory" targetRef="identity-access-sync__Activity_identity_access_sync_position" />
+    <bpmn:sequenceFlow id="identity-access-sync__Flow_3" sourceRef="identity-access-sync__Activity_identity_access_sync_position" targetRef="identity-access-sync__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_identity-access">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2340" height="840" />
+        <dc:Bounds x="40" y="40" width="2820" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2310" height="280" />
+        <dc:Bounds x="70" y="40" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2310" height="280" />
+        <dc:Bounds x="70" y="260" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2310" height="280" />
+        <dc:Bounds x="70" y="480" width="2790" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="547" y="492" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="540" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_structure_di" bpmnElement="Activity_structure" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_assign_di" bpmnElement="Gateway_join_assign">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="880" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_validate_di" bpmnElement="Gateway_join_validate">
+        <dc:Bounds x="1240" y="340" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_validate_di" bpmnElement="Activity_validate" isExpanded="false">
-        <dc:Bounds x="1116" y="186" width="158" height="88" />
+        <dc:Bounds x="1420" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_authenticate_di" bpmnElement="Activity_authenticate" isExpanded="false">
-        <dc:Bounds x="1536" y="746" width="158" height="88" />
+        <dc:Bounds x="1960" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1746" y="466" width="158" height="88" />
+        <dc:Bounds x="2260" y="100" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2017" y="492" width="36" height="36" />
+        <dc:Bounds x="2620" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="540" width="110" height="42" />
+          <dc:Bounds x="2565" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_sync_start_di" bpmnElement="Event_sync_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_sync_di" bpmnElement="Activity_sync" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_accepted_di" bpmnElement="Gateway_accepted">
-        <dc:Bounds x="1380" y="205" width="50" height="50" />
+        <dc:Bounds x="1780" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="267" width="110" height="42" />
+          <dc:Bounds x="1642" y="288" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="583" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1080" y="510" />
-        <di:waypoint x="1080" y="80" />
-        <di:waypoint x="1100" y="80" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="1040" y="140" />
+        <di:waypoint x="1260" y="140" />
+        <di:waypoint x="1260" y="340" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="360" />
+        <di:waypoint x="340" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="94" />
-        <di:waypoint x="1100" y="94" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="500" y="360" />
+        <di:waypoint x="1240" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1274" y="230" />
-        <di:waypoint x="1380" y="230" />
+        <di:waypoint x="1580" y="360" />
+        <di:waypoint x="1780" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1430" y="230" />
-        <di:waypoint x="1446" y="230" />
-        <di:waypoint x="1446" y="108" />
-        <di:waypoint x="1520" y="108" />
-        <di:waypoint x="1520" y="790" />
-        <di:waypoint x="1536" y="790" />
+        <di:waypoint x="1800" y="380" />
+        <di:waypoint x="1800" y="580" />
+        <di:waypoint x="1960" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1480" y="78" width="60" height="26" />
+          <dc:Bounds x="1743" y="421" width="47" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1430" y="230" />
-        <di:waypoint x="1446" y="230" />
-        <di:waypoint x="1446" y="144" />
-        <di:waypoint x="890" y="144" />
-        <di:waypoint x="890" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="1800" y="340" />
+        <di:waypoint x="1800" y="80" />
+        <di:waypoint x="720" y="80" />
+        <di:waypoint x="720" y="120" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1110" y="114" width="170" height="26" />
+          <dc:Bounds x="1486.5" y="90" width="87" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1694" y="790" />
-        <di:waypoint x="1710" y="790" />
-        <di:waypoint x="1710" y="360" />
-        <di:waypoint x="1730" y="360" />
-        <di:waypoint x="1730" y="510" />
-        <di:waypoint x="1746" y="510" />
+        <di:waypoint x="2120" y="580" />
+        <di:waypoint x="2240" y="580" />
+        <di:waypoint x="2240" y="140" />
+        <di:waypoint x="2260" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1904" y="510" />
-        <di:waypoint x="2017" y="510" />
+        <di:waypoint x="2420" y="140" />
+        <di:waypoint x="2620" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="880" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1280" y="360" />
+        <di:waypoint x="1420" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="identity-access-structure__Diagram">
+    <bpmndi:BPMNPlane id="identity-access-structure__Plane" bpmnElement="identity-access-structure__Collaboration_identity-access-structure">
+      <bpmndi:BPMNShape id="identity-access-structure__Pool_di" bpmnElement="identity-access-structure__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-structure__Lane_0_di" bpmnElement="identity-access-structure__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-structure__Event_start_di" bpmnElement="identity-access-structure__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-structure__Activity_identity_access_structure_1_di" bpmnElement="identity-access-structure__Activity_identity_access_structure_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-structure__Event_end_di" bpmnElement="identity-access-structure__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-structure__Activity_identity_access_structure_sod_di" bpmnElement="identity-access-structure__Activity_identity_access_structure_sod">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="identity-access-structure__Flow_1_di" bpmnElement="identity-access-structure__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-structure__Flow_2_di" bpmnElement="identity-access-structure__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-structure__Flow_3_di" bpmnElement="identity-access-structure__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="identity-access-assign__Diagram">
+    <bpmndi:BPMNPlane id="identity-access-assign__Plane" bpmnElement="identity-access-assign__Collaboration_identity-access-assign">
+      <bpmndi:BPMNShape id="identity-access-assign__Pool_di" bpmnElement="identity-access-assign__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-assign__Lane_0_di" bpmnElement="identity-access-assign__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-assign__Event_start_di" bpmnElement="identity-access-assign__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-assign__Activity_identity_access_assign_1_di" bpmnElement="identity-access-assign__Activity_identity_access_assign_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-assign__Event_end_di" bpmnElement="identity-access-assign__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="identity-access-assign__Flow_1_di" bpmnElement="identity-access-assign__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-assign__Flow_2_di" bpmnElement="identity-access-assign__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="identity-access-validate__Diagram">
+    <bpmndi:BPMNPlane id="identity-access-validate__Plane" bpmnElement="identity-access-validate__Collaboration_identity-access-validate">
+      <bpmndi:BPMNShape id="identity-access-validate__Pool_di" bpmnElement="identity-access-validate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-validate__Lane_0_di" bpmnElement="identity-access-validate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-validate__Event_start_di" bpmnElement="identity-access-validate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-validate__Activity_identity_access_validate_1_di" bpmnElement="identity-access-validate__Activity_identity_access_validate_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-validate__Event_end_di" bpmnElement="identity-access-validate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="identity-access-validate__Flow_1_di" bpmnElement="identity-access-validate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-validate__Flow_2_di" bpmnElement="identity-access-validate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="identity-access-authenticate__Diagram">
+    <bpmndi:BPMNPlane id="identity-access-authenticate__Plane" bpmnElement="identity-access-authenticate__Collaboration_identity-access-authenticate">
+      <bpmndi:BPMNShape id="identity-access-authenticate__Pool_di" bpmnElement="identity-access-authenticate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-authenticate__Lane_0_di" bpmnElement="identity-access-authenticate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-authenticate__Event_start_di" bpmnElement="identity-access-authenticate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-authenticate__Activity_identity_access_authenticate_1_di" bpmnElement="identity-access-authenticate__Activity_identity_access_authenticate_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-authenticate__Event_end_di" bpmnElement="identity-access-authenticate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="identity-access-authenticate__Flow_1_di" bpmnElement="identity-access-authenticate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-authenticate__Flow_2_di" bpmnElement="identity-access-authenticate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="identity-access-review__Diagram">
+    <bpmndi:BPMNPlane id="identity-access-review__Plane" bpmnElement="identity-access-review__Collaboration_identity-access-review">
+      <bpmndi:BPMNShape id="identity-access-review__Pool_di" bpmnElement="identity-access-review__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-review__Lane_0_di" bpmnElement="identity-access-review__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-review__Event_start_di" bpmnElement="identity-access-review__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-review__Activity_identity_access_review_1_di" bpmnElement="identity-access-review__Activity_identity_access_review_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-review__Event_end_di" bpmnElement="identity-access-review__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="identity-access-review__Flow_1_di" bpmnElement="identity-access-review__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-review__Flow_2_di" bpmnElement="identity-access-review__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="identity-access-sync__Diagram">
+    <bpmndi:BPMNPlane id="identity-access-sync__Plane" bpmnElement="identity-access-sync__Collaboration_identity-access-sync">
+      <bpmndi:BPMNShape id="identity-access-sync__Pool_di" bpmnElement="identity-access-sync__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1200" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-sync__Lane_0_di" bpmnElement="identity-access-sync__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1170" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-sync__Event_start_di" bpmnElement="identity-access-sync__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-sync__Event_end_di" bpmnElement="identity-access-sync__Event_end">
+        <dc:Bounds x="1000" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-sync__Activity_identity_access_sync_directory_di" bpmnElement="identity-access-sync__Activity_identity_access_sync_directory">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="identity-access-sync__Activity_identity_access_sync_position_di" bpmnElement="identity-access-sync__Activity_identity_access_sync_position">
+        <dc:Bounds x="640" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="identity-access-sync__Flow_1_di" bpmnElement="identity-access-sync__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-sync__Flow_2_di" bpmnElement="identity-access-sync__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="identity-access-sync__Flow_3_di" bpmnElement="identity-access-sync__Flow_3">
+        <di:waypoint x="800" y="140" />
+        <di:waypoint x="1000" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

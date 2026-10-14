@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-handover" targetNamespace="https://govtic.org/process-reference">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-handover" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_service-handover">
     <bpmn:participant id="Pool" name="Accept operational handover" processRef="Process_service-handover" />
   </bpmn:collaboration>
@@ -11,6 +11,7 @@
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_join_check</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_check</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_ready</bpmn:flowNodeRef>
@@ -29,10 +30,15 @@
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_check" name="Check acceptance conditions" calledElement="Process_service-handover-check">
-      <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_join_check">
+      <bpmn:documentation />
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_check" name="Check acceptance conditions" calledElement="Process_service-handover-check">
+      <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_accept" name="Accept operational responsibility" calledElement="Process_service-handover-accept">
@@ -56,106 +62,355 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_check" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_join_check" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_check" targetRef="Gateway_ready" />
-    <bpmn:sequenceFlow id="Flow_4" name="Yes" sourceRef="Gateway_ready" targetRef="Activity_accept" />
-    <bpmn:sequenceFlow id="Flow_5" name="Not yet: complete the linked work" sourceRef="Gateway_ready" targetRef="Activity_check" />
+    <bpmn:sequenceFlow id="Flow_4" name="Yes" sourceRef="Gateway_ready" targetRef="Activity_accept">
+      <bpmn:conditionExpression>Acceptance conditions met? — Yes</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" name="Not yet: complete the linked work" sourceRef="Gateway_ready" targetRef="Gateway_join_check">
+      <bpmn:conditionExpression>Acceptance conditions met? — Not yet: complete the linked work</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_accept" targetRef="Activity_gate" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_gate" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Gateway_join_check" targetRef="Activity_check" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-handover-prepare__Collaboration_service-handover-prepare">
+    <bpmn:participant id="service-handover-prepare__Pool" name="Prepare operational handover" processRef="Process_service-handover-prepare" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-handover-prepare" isExecutable="false">
+    <bpmn:documentation>A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.</bpmn:documentation>
+    <bpmn:laneSet id="service-handover-prepare__LaneSet">
+      <bpmn:lane id="service-handover-prepare__Lane_0" name="Planning manager">
+        <bpmn:flowNodeRef>service-handover-prepare__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-prepare__Activity_service_handover_prepare_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-prepare__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-handover-prepare__Event_start" name="Planning action and operational needs">
+      <bpmn:documentation>Ready to prepare operational handover: Planning action and operational needs.</bpmn:documentation>
+      <bpmn:outgoing>service-handover-prepare__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-handover-prepare__Activity_service_handover_prepare_1" name="Prepare operational handover">
+      <bpmn:documentation>A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.</bpmn:documentation>
+      <bpmn:incoming>service-handover-prepare__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-handover-prepare__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-handover-prepare__Event_end" name="Handover ownership and support requirements">
+      <bpmn:documentation>Handover ownership and support requirements</bpmn:documentation>
+      <bpmn:incoming>service-handover-prepare__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-handover-prepare__Flow_1" sourceRef="service-handover-prepare__Event_start" targetRef="service-handover-prepare__Activity_service_handover_prepare_1" />
+    <bpmn:sequenceFlow id="service-handover-prepare__Flow_2" sourceRef="service-handover-prepare__Activity_service_handover_prepare_1" targetRef="service-handover-prepare__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-handover-check__Collaboration_service-handover-check">
+    <bpmn:participant id="service-handover-check__Pool" name="Check acceptance conditions" processRef="Process_service-handover-check" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-handover-check" isExecutable="false">
+    <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
+    <bpmn:laneSet id="service-handover-check__LaneSet">
+      <bpmn:lane id="service-handover-check__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>service-handover-check__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-check__Activity_service_handover_check_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-check__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-handover-check__Event_start" name="Handover, linked task, release stage and architecture transitions">
+      <bpmn:documentation>Ready to check delivery readiness: Handover and linked delivery evidence.</bpmn:documentation>
+      <bpmn:outgoing>service-handover-check__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="service-handover-check__Activity_service_handover_check_1" name="Check acceptance conditions">
+      <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
+      <bpmn:incoming>service-handover-check__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-handover-check__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="service-handover-check__Event_end" name="Acceptance allowed or refused">
+      <bpmn:documentation>Acceptance allowed or refused</bpmn:documentation>
+      <bpmn:incoming>service-handover-check__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-handover-check__Flow_1" sourceRef="service-handover-check__Event_start" targetRef="service-handover-check__Activity_service_handover_check_1" />
+    <bpmn:sequenceFlow id="service-handover-check__Flow_2" sourceRef="service-handover-check__Activity_service_handover_check_1" targetRef="service-handover-check__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-handover-accept__Collaboration_service-handover-accept">
+    <bpmn:participant id="service-handover-accept__Pool" name="Accept operational responsibility" processRef="Process_service-handover-accept" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-handover-accept" isExecutable="false">
+    <bpmn:documentation>Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.</bpmn:documentation>
+    <bpmn:laneSet id="service-handover-accept__LaneSet">
+      <bpmn:lane id="service-handover-accept__Lane_0" name="Authorized accepting actor">
+        <bpmn:flowNodeRef>service-handover-accept__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-accept__Activity_service_handover_accept_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-accept__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-handover-accept__Event_start" name="Accepted release and realized architecture">
+      <bpmn:documentation>Ready to accept operational responsibility: Accepted release and realized architecture.</bpmn:documentation>
+      <bpmn:outgoing>service-handover-accept__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="service-handover-accept__Activity_service_handover_accept_1" name="Accept operational responsibility">
+      <bpmn:documentation>Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.</bpmn:documentation>
+      <bpmn:incoming>service-handover-accept__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-handover-accept__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="service-handover-accept__Event_end" name="Accepted operational responsibility">
+      <bpmn:documentation>Accepted operational responsibility</bpmn:documentation>
+      <bpmn:incoming>service-handover-accept__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-handover-accept__Flow_1" sourceRef="service-handover-accept__Event_start" targetRef="service-handover-accept__Activity_service_handover_accept_1" />
+    <bpmn:sequenceFlow id="service-handover-accept__Flow_2" sourceRef="service-handover-accept__Activity_service_handover_accept_1" targetRef="service-handover-accept__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="service-handover-gate__Collaboration_service-handover-gate">
+    <bpmn:participant id="service-handover-gate__Pool" name="Unblock need outcome verification" processRef="Process_service-handover-gate" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-handover-gate" isExecutable="false">
+    <bpmn:documentation>When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.</bpmn:documentation>
+    <bpmn:laneSet id="service-handover-gate__LaneSet">
+      <bpmn:lane id="service-handover-gate__Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>service-handover-gate__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-gate__Activity_service_handover_gate_gate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>service-handover-gate__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="service-handover-gate__Event_start" name="Need, approved actions and accepted handovers">
+      <bpmn:documentation>Need of a handed-over action moves to outcome verification.</bpmn:documentation>
+      <bpmn:outgoing>service-handover-gate__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="service-handover-gate__Activity_service_handover_gate_gate" name="Unblock need outcome verification">
+      <bpmn:documentation>When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.</bpmn:documentation>
+      <bpmn:incoming>service-handover-gate__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>service-handover-gate__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="service-handover-gate__Event_end" name="Outcome verification allowed">
+      <bpmn:documentation>Outcome verification allowed</bpmn:documentation>
+      <bpmn:incoming>service-handover-gate__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="service-handover-gate__Flow_1" sourceRef="service-handover-gate__Event_start" targetRef="service-handover-gate__Activity_service_handover_gate_gate" />
+    <bpmn:sequenceFlow id="service-handover-gate__Flow_2" sourceRef="service-handover-gate__Activity_service_handover_gate_gate" targetRef="service-handover-gate__Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_service-handover">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1710" height="840" />
+        <dc:Bounds x="40" y="40" width="2280" height="660" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1680" height="280" />
+        <dc:Bounds x="70" y="40" width="2250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1680" height="280" />
+        <dc:Bounds x="70" y="260" width="2250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1680" height="280" />
+        <dc:Bounds x="70" y="480" width="2250" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="160" y="120" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="105" y="170" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_join_check_di" bpmnElement="Gateway_join_check">
+        <dc:Bounds x="700" y="340" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_check_di" bpmnElement="Activity_check" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="880" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_accept_di" bpmnElement="Activity_accept" isExpanded="false">
-        <dc:Bounds x="906" y="746" width="158" height="88" />
+        <dc:Bounds x="1420" y="540" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1387" y="492" width="36" height="36" />
+        <dc:Bounds x="2080" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="540" width="110" height="42" />
+          <dc:Bounds x="2025" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_ready_di" bpmnElement="Gateway_ready">
-        <dc:Bounds x="750" y="485" width="50" height="50" />
+        <dc:Bounds x="1240" y="340" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="547" width="110" height="42" />
+          <dc:Bounds x="1185" y="390" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_gate_di" bpmnElement="Activity_gate" isExpanded="false">
-        <dc:Bounds x="1116" y="466" width="158" height="88" />
+        <dc:Bounds x="1720" y="320" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="720" y="140" />
+        <di:waypoint x="720" y="340" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="750" y="510" />
+        <di:waypoint x="1040" y="360" />
+        <di:waypoint x="1240" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="800" y="510" />
-        <di:waypoint x="816" y="510" />
-        <di:waypoint x="816" y="360" />
-        <di:waypoint x="890" y="360" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="1260" y="340" />
+        <di:waypoint x="1260" y="320" />
+        <di:waypoint x="1380" y="320" />
+        <di:waypoint x="1380" y="580" />
+        <di:waypoint x="1420" y="580" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="330" width="60" height="26" />
+          <dc:Bounds x="1390" y="441" width="40" height="18" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="800" y="510" />
-        <di:waypoint x="816" y="510" />
-        <di:waypoint x="816" y="396" />
-        <di:waypoint x="470" y="396" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="1280" y="360" />
+        <di:waypoint x="1360" y="360" />
+        <di:waypoint x="1360" y="460" />
+        <di:waypoint x="720" y="460" />
+        <di:waypoint x="720" y="380" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="585" y="366" width="170" height="26" />
+          <dc:Bounds x="995" y="406" width="90" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1064" y="790" />
-        <di:waypoint x="1080" y="790" />
-        <di:waypoint x="1080" y="432" />
-        <di:waypoint x="1100" y="432" />
-        <di:waypoint x="1100" y="510" />
-        <di:waypoint x="1116" y="510" />
+        <di:waypoint x="1580" y="580" />
+        <di:waypoint x="1680" y="580" />
+        <di:waypoint x="1680" y="360" />
+        <di:waypoint x="1720" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1274" y="510" />
-        <di:waypoint x="1387" y="510" />
+        <di:waypoint x="1880" y="360" />
+        <di:waypoint x="2080" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="740" y="360" />
+        <di:waypoint x="880" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-handover-prepare__Diagram">
+    <bpmndi:BPMNPlane id="service-handover-prepare__Plane" bpmnElement="service-handover-prepare__Collaboration_service-handover-prepare">
+      <bpmndi:BPMNShape id="service-handover-prepare__Pool_di" bpmnElement="service-handover-prepare__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-prepare__Lane_0_di" bpmnElement="service-handover-prepare__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-prepare__Event_start_di" bpmnElement="service-handover-prepare__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-prepare__Activity_service_handover_prepare_1_di" bpmnElement="service-handover-prepare__Activity_service_handover_prepare_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-prepare__Event_end_di" bpmnElement="service-handover-prepare__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-handover-prepare__Flow_1_di" bpmnElement="service-handover-prepare__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-handover-prepare__Flow_2_di" bpmnElement="service-handover-prepare__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-handover-check__Diagram">
+    <bpmndi:BPMNPlane id="service-handover-check__Plane" bpmnElement="service-handover-check__Collaboration_service-handover-check">
+      <bpmndi:BPMNShape id="service-handover-check__Pool_di" bpmnElement="service-handover-check__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-check__Lane_0_di" bpmnElement="service-handover-check__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-check__Event_start_di" bpmnElement="service-handover-check__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-check__Activity_service_handover_check_1_di" bpmnElement="service-handover-check__Activity_service_handover_check_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-check__Event_end_di" bpmnElement="service-handover-check__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-handover-check__Flow_1_di" bpmnElement="service-handover-check__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-handover-check__Flow_2_di" bpmnElement="service-handover-check__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-handover-accept__Diagram">
+    <bpmndi:BPMNPlane id="service-handover-accept__Plane" bpmnElement="service-handover-accept__Collaboration_service-handover-accept">
+      <bpmndi:BPMNShape id="service-handover-accept__Pool_di" bpmnElement="service-handover-accept__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-accept__Lane_0_di" bpmnElement="service-handover-accept__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-accept__Event_start_di" bpmnElement="service-handover-accept__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-accept__Activity_service_handover_accept_1_di" bpmnElement="service-handover-accept__Activity_service_handover_accept_1">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-accept__Event_end_di" bpmnElement="service-handover-accept__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-handover-accept__Flow_1_di" bpmnElement="service-handover-accept__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-handover-accept__Flow_2_di" bpmnElement="service-handover-accept__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="service-handover-gate__Diagram">
+    <bpmndi:BPMNPlane id="service-handover-gate__Plane" bpmnElement="service-handover-gate__Collaboration_service-handover-gate">
+      <bpmndi:BPMNShape id="service-handover-gate__Pool_di" bpmnElement="service-handover-gate__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-gate__Lane_0_di" bpmnElement="service-handover-gate__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-gate__Event_start_di" bpmnElement="service-handover-gate__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-gate__Activity_service_handover_gate_gate_di" bpmnElement="service-handover-gate__Activity_service_handover_gate_gate">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="service-handover-gate__Event_end_di" bpmnElement="service-handover-gate__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="service-handover-gate__Flow_1_di" bpmnElement="service-handover-gate__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="service-handover-gate__Flow_2_di" bpmnElement="service-handover-gate__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
