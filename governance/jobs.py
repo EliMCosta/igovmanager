@@ -264,3 +264,10 @@ def process_monitoring_maintain(payload):
     from governance.services.process_execution import maintain
 
     return maintain()
+
+
+@job_handler("process_monitoring.alerts")
+def process_monitoring_alerts(payload):
+    from governance.services.process_execution import alert_overdue
+
+    return alert_overdue()

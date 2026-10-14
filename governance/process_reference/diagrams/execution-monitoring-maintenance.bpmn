@@ -16,12 +16,17 @@
         <bpmn:flowNodeRef>Activity_recover</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_reconcile</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_maintained</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_daily_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_alert</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_alerted</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Authorized process analyst">
         <bpmn:flowNodeRef>Event_review_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_operation</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_correct</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_corrected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_target</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_targets_set</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_3" name="Authorized measurement recorder">
         <bpmn:flowNodeRef>Activity_measure</bpmn:flowNodeRef>
@@ -74,6 +79,7 @@
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_correct" name="Correct observed event time" calledElement="Process_execution-monitoring-maintenance-correct">
       <bpmn:documentation>Provide the corrected occurrence time and reason through the scoped correction action; the execution is replayed at once. Preserve the original event and correction audit history.</bpmn:documentation>
@@ -93,6 +99,31 @@
       <bpmn:documentation>Work concluded</bpmn:documentation>
       <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:callActivity id="Activity_target" name="Set activity targets" calledElement="Process_execution-monitoring-maintenance-target">
+      <bpmn:documentation>Enter the calendar-day target for each mapped activity and, optionally, for the whole execution; an empty field removes its target. Targets observe the workflow and do not change the domain's own due dates.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_targets_set" name="Targets recorded">
+      <bpmn:documentation>Targets recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_daily_start" name="Daily schedule">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_daily_start">
+        <bpmn:timeCycle>R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_alert" name="Alert work past its target" calledElement="Process_execution-monitoring-maintenance-alert">
+      <bpmn:documentation>Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_alerted" name="Overdue notices updated">
+      <bpmn:documentation>Overdue notices updated</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_collect" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_collect" targetRef="Event_collected" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_hourly_start" targetRef="Activity_recover" />
@@ -107,6 +138,12 @@
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_correct" targetRef="Event_corrected" />
     <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_measure" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_11" name="Targets revised" sourceRef="Gateway_operation" targetRef="Activity_target">
+      <bpmn:conditionExpression>Monitoring action? — Targets revised</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_target" targetRef="Event_targets_set" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Event_daily_start" targetRef="Activity_alert" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Activity_alert" targetRef="Event_alerted" />
   </bpmn:process>
   <bpmn:collaboration id="execution-monitoring-maintenance-collect__Collaboration_execution-monitoring-maintenance-collect">
     <bpmn:participant id="execution-monitoring-maintenance-collect__Pool" name="Collect observed process events" processRef="Process_execution-monitoring-maintenance-collect" />
@@ -255,22 +292,78 @@
     <bpmn:sequenceFlow id="execution-monitoring-maintenance-measure__Flow_1" sourceRef="execution-monitoring-maintenance-measure__Event_start" targetRef="execution-monitoring-maintenance-measure__Activity_execution_monitoring_maintenance_measure_measure" />
     <bpmn:sequenceFlow id="execution-monitoring-maintenance-measure__Flow_2" sourceRef="execution-monitoring-maintenance-measure__Activity_execution_monitoring_maintenance_measure_measure" targetRef="execution-monitoring-maintenance-measure__Event_end" />
   </bpmn:process>
+  <bpmn:collaboration id="execution-monitoring-maintenance-target__Collaboration_execution-monitoring-maintenance-target">
+    <bpmn:participant id="execution-monitoring-maintenance-target__Pool" name="Set activity targets" processRef="Process_execution-monitoring-maintenance-target" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-monitoring-maintenance-target" isExecutable="false">
+    <bpmn:documentation>Enter the calendar-day target for each mapped activity and, optionally, for the whole execution; an empty field removes its target. Targets observe the workflow and do not change the domain's own due dates.</bpmn:documentation>
+    <bpmn:laneSet id="execution-monitoring-maintenance-target__LaneSet">
+      <bpmn:lane id="execution-monitoring-maintenance-target__Lane_0" name="Authorized process analyst">
+        <bpmn:flowNodeRef>execution-monitoring-maintenance-target__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-monitoring-maintenance-target__Activity_execution_monitoring_maintenance_target_target</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-monitoring-maintenance-target__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-monitoring-maintenance-target__Event_start" name="Monitored workflow and its mapped activities">
+      <bpmn:documentation>Monitored workflow and its mapped activities</bpmn:documentation>
+      <bpmn:outgoing>execution-monitoring-maintenance-target__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="execution-monitoring-maintenance-target__Activity_execution_monitoring_maintenance_target_target" name="Record day targets per activity">
+      <bpmn:documentation>Enter the calendar-day target for each mapped activity and, optionally, for the whole execution; an empty field removes its target. Targets observe the workflow and do not change the domain's own due dates.</bpmn:documentation>
+      <bpmn:incoming>execution-monitoring-maintenance-target__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-monitoring-maintenance-target__Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="execution-monitoring-maintenance-target__Event_end" name="Audited activity targets">
+      <bpmn:documentation>Audited activity targets</bpmn:documentation>
+      <bpmn:incoming>execution-monitoring-maintenance-target__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-monitoring-maintenance-target__Flow_1" sourceRef="execution-monitoring-maintenance-target__Event_start" targetRef="execution-monitoring-maintenance-target__Activity_execution_monitoring_maintenance_target_target" />
+    <bpmn:sequenceFlow id="execution-monitoring-maintenance-target__Flow_2" sourceRef="execution-monitoring-maintenance-target__Activity_execution_monitoring_maintenance_target_target" targetRef="execution-monitoring-maintenance-target__Event_end" />
+  </bpmn:process>
+  <bpmn:collaboration id="execution-monitoring-maintenance-alert__Collaboration_execution-monitoring-maintenance-alert">
+    <bpmn:participant id="execution-monitoring-maintenance-alert__Pool" name="Alert work past its target" processRef="Process_execution-monitoring-maintenance-alert" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-monitoring-maintenance-alert" isExecutable="false">
+    <bpmn:documentation>Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.</bpmn:documentation>
+    <bpmn:laneSet id="execution-monitoring-maintenance-alert__LaneSet">
+      <bpmn:lane id="execution-monitoring-maintenance-alert__Lane_0" name="Worker">
+        <bpmn:flowNodeRef>execution-monitoring-maintenance-alert__Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-monitoring-maintenance-alert__Activity_execution_monitoring_maintenance_alert_alert</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>execution-monitoring-maintenance-alert__Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="execution-monitoring-maintenance-alert__Event_start" name="Activity targets and open executions">
+      <bpmn:documentation>Activity targets and open executions</bpmn:documentation>
+      <bpmn:outgoing>execution-monitoring-maintenance-alert__Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="execution-monitoring-maintenance-alert__Activity_execution_monitoring_maintenance_alert_alert" name="Notify who holds late work">
+      <bpmn:documentation>Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.</bpmn:documentation>
+      <bpmn:incoming>execution-monitoring-maintenance-alert__Flow_1</bpmn:incoming>
+      <bpmn:outgoing>execution-monitoring-maintenance-alert__Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="execution-monitoring-maintenance-alert__Event_end" name="Overdue notices sent or settled">
+      <bpmn:documentation>Overdue notices sent or settled</bpmn:documentation>
+      <bpmn:incoming>execution-monitoring-maintenance-alert__Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="execution-monitoring-maintenance-alert__Flow_1" sourceRef="execution-monitoring-maintenance-alert__Event_start" targetRef="execution-monitoring-maintenance-alert__Activity_execution_monitoring_maintenance_alert_alert" />
+    <bpmn:sequenceFlow id="execution-monitoring-maintenance-alert__Flow_2" sourceRef="execution-monitoring-maintenance-alert__Activity_execution_monitoring_maintenance_alert_alert" targetRef="execution-monitoring-maintenance-alert__Event_end" />
+  </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_execution-monitoring-maintenance">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1200" height="880" />
+        <dc:Bounds x="40" y="40" width="1200" height="1240" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="1170" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="260" width="1170" height="220" />
+        <dc:Bounds x="70" y="260" width="1170" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="480" width="1170" height="220" />
+        <dc:Bounds x="70" y="660" width="1170" height="400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="700" width="1170" height="220" />
+        <dc:Bounds x="70" y="1060" width="1170" height="220" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="160" y="120" width="40" height="40" />
@@ -306,33 +399,57 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_review_start_di" bpmnElement="Event_review_start">
-        <dc:Bounds x="160" y="560" width="40" height="40" />
+        <dc:Bounds x="160" y="740" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="105" y="610" width="150" height="48" />
+          <dc:Bounds x="105" y="790" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_operation_di" bpmnElement="Gateway_operation">
-        <dc:Bounds x="400" y="560" width="40" height="40" />
+        <dc:Bounds x="400" y="740" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="262" y="508" width="150" height="48" />
+          <dc:Bounds x="262" y="688" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_correct_di" bpmnElement="Activity_correct" isExpanded="false">
-        <dc:Bounds x="640" y="540" width="160" height="80" />
+        <dc:Bounds x="640" y="720" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_corrected_di" bpmnElement="Event_corrected">
-        <dc:Bounds x="1000" y="560" width="40" height="40" />
+        <dc:Bounds x="1000" y="740" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="945" y="610" width="150" height="48" />
+          <dc:Bounds x="945" y="790" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_measure_di" bpmnElement="Activity_measure" isExpanded="false">
-        <dc:Bounds x="640" y="760" width="160" height="80" />
+        <dc:Bounds x="640" y="1120" width="160" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1000" y="780" width="40" height="40" />
+        <dc:Bounds x="1000" y="1140" width="40" height="40" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="945" y="830" width="150" height="48" />
+          <dc:Bounds x="945" y="1190" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_target_di" bpmnElement="Activity_target" isExpanded="false">
+        <dc:Bounds x="640" y="900" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_targets_set_di" bpmnElement="Event_targets_set">
+        <dc:Bounds x="1000" y="920" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="970" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_daily_start_di" bpmnElement="Event_daily_start">
+        <dc:Bounds x="160" y="520" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="570" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_alert_di" bpmnElement="Activity_alert" isExpanded="false">
+        <dc:Bounds x="340" y="500" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_alerted_di" bpmnElement="Event_alerted">
+        <dc:Bounds x="700" y="520" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="570" width="150" height="48" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -356,31 +473,52 @@
         <di:waypoint x="1000" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="200" y="580" />
-        <di:waypoint x="400" y="580" />
+        <di:waypoint x="200" y="760" />
+        <di:waypoint x="400" y="760" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="440" y="580" />
-        <di:waypoint x="640" y="580" />
+        <di:waypoint x="440" y="760" />
+        <di:waypoint x="640" y="760" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="513" y="539" width="54" height="31" />
+          <dc:Bounds x="513" y="719" width="54" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="420" y="600" />
-        <di:waypoint x="420" y="800" />
-        <di:waypoint x="640" y="800" />
+        <di:waypoint x="420" y="780" />
+        <di:waypoint x="420" y="1160" />
+        <di:waypoint x="640" y="1160" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="485" y="759" width="90" height="31" />
+          <dc:Bounds x="320" y="954.5" width="90" height="31" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="800" y="580" />
-        <di:waypoint x="1000" y="580" />
+        <di:waypoint x="800" y="760" />
+        <di:waypoint x="1000" y="760" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="800" y="800" />
-        <di:waypoint x="1000" y="800" />
+        <di:waypoint x="800" y="1160" />
+        <di:waypoint x="1000" y="1160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="434" y="766" />
+        <di:waypoint x="460" y="766" />
+        <di:waypoint x="460" y="940" />
+        <di:waypoint x="640" y="940" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="512.5" y="912" width="75" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="800" y="940" />
+        <di:waypoint x="1000" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="200" y="540" />
+        <di:waypoint x="340" y="540" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="500" y="540" />
+        <di:waypoint x="700" y="540" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
@@ -551,6 +689,72 @@
         <di:waypoint x="340" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="execution-monitoring-maintenance-measure__Flow_2_di" bpmnElement="execution-monitoring-maintenance-measure__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-monitoring-maintenance-target__Diagram">
+    <bpmndi:BPMNPlane id="execution-monitoring-maintenance-target__Plane" bpmnElement="execution-monitoring-maintenance-target__Collaboration_execution-monitoring-maintenance-target">
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-target__Pool_di" bpmnElement="execution-monitoring-maintenance-target__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-target__Lane_0_di" bpmnElement="execution-monitoring-maintenance-target__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-target__Event_start_di" bpmnElement="execution-monitoring-maintenance-target__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-target__Activity_execution_monitoring_maintenance_target_target_di" bpmnElement="execution-monitoring-maintenance-target__Activity_execution_monitoring_maintenance_target_target">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-target__Event_end_di" bpmnElement="execution-monitoring-maintenance-target__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-monitoring-maintenance-target__Flow_1_di" bpmnElement="execution-monitoring-maintenance-target__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-monitoring-maintenance-target__Flow_2_di" bpmnElement="execution-monitoring-maintenance-target__Flow_2">
+        <di:waypoint x="500" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="execution-monitoring-maintenance-alert__Diagram">
+    <bpmndi:BPMNPlane id="execution-monitoring-maintenance-alert__Plane" bpmnElement="execution-monitoring-maintenance-alert__Collaboration_execution-monitoring-maintenance-alert">
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-alert__Pool_di" bpmnElement="execution-monitoring-maintenance-alert__Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="900" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-alert__Lane_0_di" bpmnElement="execution-monitoring-maintenance-alert__Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="870" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-alert__Event_start_di" bpmnElement="execution-monitoring-maintenance-alert__Event_start">
+        <dc:Bounds x="160" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="105" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-alert__Activity_execution_monitoring_maintenance_alert_alert_di" bpmnElement="execution-monitoring-maintenance-alert__Activity_execution_monitoring_maintenance_alert_alert">
+        <dc:Bounds x="340" y="100" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="execution-monitoring-maintenance-alert__Event_end_di" bpmnElement="execution-monitoring-maintenance-alert__Event_end">
+        <dc:Bounds x="700" y="120" width="40" height="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="170" width="150" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="execution-monitoring-maintenance-alert__Flow_1_di" bpmnElement="execution-monitoring-maintenance-alert__Flow_1">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="340" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="execution-monitoring-maintenance-alert__Flow_2_di" bpmnElement="execution-monitoring-maintenance-alert__Flow_2">
         <di:waypoint x="500" y="140" />
         <di:waypoint x="700" y="140" />
       </bpmndi:BPMNEdge>

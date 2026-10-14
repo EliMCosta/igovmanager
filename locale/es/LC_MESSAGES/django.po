@@ -68550,3 +68550,97 @@ msgid "%(counter)s completed"
 msgid_plural "%(counter)s completed"
 msgstr[0] "%(counter)s concluida"
 msgstr[1] "%(counter)s concluidas"
+
+msgctxt "process reference"
+msgid "Set activity targets"
+msgstr "Definir metas por actividad"
+
+msgctxt "process reference"
+msgid "Record day targets per activity"
+msgstr "Registrar metas en días por actividad"
+
+msgctxt "process reference"
+msgid "Enter the calendar-day target for each mapped activity and, optionally, for the whole execution; an empty field removes its target. Targets observe the workflow and do not change the domain's own due dates."
+msgstr "Indique la meta en días naturales para cada actividad mapeada y, opcionalmente, para la ejecución completa; un campo vacío elimina la meta. Las metas observan el flujo y no cambian los plazos propios del dominio."
+
+msgctxt "process reference"
+msgid "Workflow with cases selected on its monitoring page."
+msgstr "Flujo con casos seleccionado en su página de monitoreo."
+
+msgctxt "process reference"
+msgid "Monitored workflow and its mapped activities"
+msgstr "Flujo monitoreado y sus actividades mapeadas"
+
+msgctxt "process reference"
+msgid "Audited activity targets"
+msgstr "Metas por actividad auditadas"
+
+msgctxt "process reference"
+msgid "Process management update authority for the whole organization; the workflow is monitored with cases."
+msgstr "Autoridad de actualización de la gestión de procesos para toda la organización; el flujo se monitorea con casos."
+
+msgctxt "process reference"
+msgid "Audited activity targets. Retain the source record and supporting evidence."
+msgstr "Metas por actividad auditadas. Conserve el registro de origen y la evidencia de soporte."
+
+msgctxt "process reference"
+msgid "Alert work past its target"
+msgstr "Alertar trabajo más allá de la meta"
+
+msgctxt "process reference"
+msgid "Notify who holds late work"
+msgstr "Notificar a quien tiene trabajo atrasado"
+
+msgctxt "process reference"
+msgid "Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted."
+msgstr "Notifique al responsable de cada permanencia abierta más allá de la meta y, desde siete días de retraso, al dueño del proceso organizacional apoyado; cierre los avisos del trabajo que ya no está atrasado. Los flujos sin meta no se alertan."
+
+msgctxt "process reference"
+msgid "Activity targets and open executions"
+msgstr "Metas por actividad y ejecuciones abiertas"
+
+msgctxt "process reference"
+msgid "Overdue notices sent or settled"
+msgstr "Avisos de retraso enviados o cerrados"
+
+msgctxt "process reference"
+msgid "Overdue notices sent or settled. Retain the source record and supporting evidence."
+msgstr "Avisos de retraso enviados o cerrados. Conserve el registro de origen y la evidencia de soporte."
+
+msgctxt "process reference"
+msgid "Activity target set for the workflow."
+msgstr "Meta por actividad definida para el flujo."
+
+msgctxt "process reference"
+msgid "Targets recorded"
+msgstr "Metas registradas"
+
+msgctxt "process reference"
+msgid "Overdue notices updated"
+msgstr "Avisos de retraso actualizados"
+
+msgctxt "process reference"
+msgid "Targets revised"
+msgstr "Metas revisadas"
+
+msgctxt "process reference"
+msgid "Monitoring action? — Targets revised"
+msgstr "¿Acción de seguimiento? — Metas revisadas"
+
+msgctxt "process reference"
+msgid "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Targets revised → Set activity targets."
+msgstr "¿Acción de seguimiento?: Corrección justificada → Corregir la hora del evento observado; Preparar medición → Preparar la evidencia de seguimiento; Metas revisadas → Definir metas por actividad."
+
+msgid "Alerts for work past its target"
+msgstr "Alertas de trabajo más allá de la meta"
+
+msgid "the whole execution"
+msgstr "la ejecución completa"
+
+#, python-format
+msgid "Work past its target: %(record)s"
+msgstr "Trabajo más allá de la meta: %(record)s"
+
+#, python-format
+msgid "%(where)s has taken %(elapsed)s days; the target is %(target)s days."
+msgstr "%(where)s ha tardado %(elapsed)s días; la meta es de %(target)s días."

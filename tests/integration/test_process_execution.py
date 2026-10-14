@@ -955,3 +955,31 @@ def test_panel_derives_owners_flags_attention_and_filters(client, unit, user_fac
     assert [row["entry"]["key"] for group in mine for row in group["rows"]] == ["guiding-documents"]
     attention = client.get(url + "?health=attention").context["groups"]
     assert [row["entry"]["key"] for group in attention for row in group["rows"]] == ["guiding-documents"]
+
+
+def test_work_past_its_target_alerts_the_responsible_then_the_owner(unit, user_factory, document_case):
+    from core.models import Notification
+    from tests.support.it_processes import make_process
+
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, reviewer)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    make_process(unit, owner, code="GD-OWNED", workflow_keys=["guiding-documents"])
+    monitoring.set_targets(user_factory(role=Role.GOVERNANCE_MANAGER), "guiding-documents", {"review": 2})
+    now = timezone.now()
+
+    assert monitoring.alert_overdue(now=now + timedelta(days=1)) == {"sent": 0, "settled": 0}
+    assert monitoring.alert_overdue(now=now + timedelta(days=3)) == {"sent": 1, "settled": 0}
+    alerts = Notification.objects.filter(dedup_key__startswith="process-overdue:")
+    notice = alerts.get(recipient=reviewer)
+    assert (notice.severity, notice.category) == ("WARNING", "GOVERNANCE")
+    assert str(_execution(revision).pk) in notice.link
+    assert monitoring.alert_overdue(now=now + timedelta(days=3))["sent"] == 0  # once per milestone
+    # Seven days past the target the owner of the supporting organizational process is told too.
+    assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 2, "settled": 0}
+    assert alerts.filter(recipient=owner, read_at=None).count() == 1
+
+    approve_revision(revision, reviewer)
+    assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 0, "settled": 3}
+    assert not Notification.objects.filter(read_at=None, dedup_key__startswith="process-overdue:").exists()

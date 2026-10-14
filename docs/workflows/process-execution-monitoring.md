@@ -196,6 +196,16 @@ With targets, the process page shows:
 
 The execution list filters executions past a target. A prepared measurement records the execution target in force, so recalculation uses the same target.
 
+## Alerts
+
+The daily job `process_monitoring.alerts` (`alert_overdue`) looks at the open work of workflows that have targets:
+
+- An activity stay past its target notifies its responsible person, with a link to the execution. An execution older than the whole-execution target notifies the responsible people of its open stays.
+- From 7 days late (the 7- and 30-day milestones of `overdue_milestone`), the owner of the supporting organizational process for the execution's unit is notified too.
+- Each person gets one notice per stay and milestone; later runs don't repeat it. When the stay ends, or is no longer late after a target change, its unread notices are marked read.
+
+Without a target there is no alert, so the domains' own deadline reminders are not repeated. Alerts don't depend on the reader's scope: they go to the people who hold the work.
+
 ## Institutional measurements
 
 A `PerformanceIndicator` of an organizational process whose `workflow_keys` includes an instrumented workflow can be linked to one operational measure (`IndicatorOperationalSource`) from the workflow monitoring page. The source records its selected `workflow_key`, so a process supported by multiple workflows still has an unambiguous measurement population. Linking requires indicator update permission. An indicator prepared from another supporting workflow says so; choosing a measure for it moves its source to the new workflow (with an "Operational source moved to this workflow." message), and only clearing the choice leaves it intact. The process page links monitoring only for supporting workflows the reader can monitor, and marks those not observed. Existing reference process sources are preserved by migration `0062_process_workflow_links`.
@@ -237,7 +247,7 @@ BPMN overlays appear only on elements whose IDs a test validates against the cat
 ## Activation
 
 1. Apply migrations `governance.0035_process_execution`, `0077_process_execution_cycle`, `0078_operational_event` and `0079_activity_target` (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only trigger.
-2. Run the job worker. The scheduler enqueues `process_monitoring.maintain` hourly. Live collection starts right away; the job only recovers and reconciles.
+2. Run the job worker. The scheduler enqueues `process_monitoring.maintain` hourly and `process_monitoring.alerts` daily. Live collection starts right away; the job only recovers and reconciles.
 3. Optional: reconstruct history for records created before activation:
    ```
    manage.py backfill_process_events --dry-run   # report only, rolled back

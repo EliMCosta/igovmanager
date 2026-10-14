@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "version": "2.3.0",
-  "verified_against": "Implementation parity review of every process and resolution of its open code questions, 2026-10-13",
+  "version": "2.4.0",
+  "verified_against": "Execution monitoring targets and overdue alerts, 2026-10-14",
   "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -46729,7 +46729,9 @@
       "outputs": "Draft measurement and computation evidence",
       "trigger": "Supported audit transition available.",
       "sources": [
+        "governance/jobs.py#process_monitoring_alerts",
         "governance/jobs.py#process_monitoring_maintain",
+        "governance/services/process_execution.py#alert_overdue",
         "governance/services/process_execution.py#correct_event",
         "governance/services/process_execution.py#ingest",
         "governance/services/process_execution.py#maintain",
@@ -46738,7 +46740,8 @@
         "governance/services/process_execution.py#rebuild",
         "governance/services/process_execution.py#rebuild_pending",
         "governance/services/process_execution.py#reconcile",
-        "governance/services/process_execution.py#recover"
+        "governance/services/process_execution.py#recover",
+        "governance/services/process_execution.py#set_targets"
       ],
       "destinations": [
         {
@@ -46756,7 +46759,7 @@
         "Execution and authorization remain in the owning domain services. Documentation does not grant access or start work."
       ],
       "decisions": [
-        "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence."
+        "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Targets revised → Set activity targets."
       ],
       "measures": [],
       "related": [],
@@ -46842,6 +46845,39 @@
           "type": "endEvent",
           "actor": "Authorized measurement recorder",
           "name": "Work concluded"
+        },
+        {
+          "id": "target",
+          "type": "userTask",
+          "actor": "Authorized process analyst",
+          "name": "Set activity targets"
+        },
+        {
+          "id": "targets_set",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Targets recorded"
+        },
+        {
+          "id": "daily_start",
+          "type": "startEvent",
+          "actor": "Worker",
+          "name": "Daily schedule",
+          "timer": {
+            "timeCycle": "R/P1D"
+          }
+        },
+        {
+          "id": "alert",
+          "type": "serviceTask",
+          "actor": "Worker",
+          "name": "Alert work past its target"
+        },
+        {
+          "id": "alerted",
+          "type": "endEvent",
+          "actor": "Worker",
+          "name": "Overdue notices updated"
         }
       ],
       "flows": [
@@ -46895,6 +46931,27 @@
         {
           "source": "measure",
           "target": "end",
+          "label": ""
+        },
+        {
+          "source": "operation",
+          "target": "target",
+          "label": "Targets revised",
+          "condition": "Monitoring action? — Targets revised"
+        },
+        {
+          "source": "target",
+          "target": "targets_set",
+          "label": ""
+        },
+        {
+          "source": "daily_start",
+          "target": "alert",
+          "label": ""
+        },
+        {
+          "source": "alert",
+          "target": "alerted",
           "label": ""
         }
       ]
@@ -47393,6 +47450,176 @@
         "governance/services/process_execution.py#prepare_measurement"
       ],
       "element_id": "Activity_execution_monitoring_maintenance_measure_measure",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "execution-monitoring-maintenance-target",
+      "code": "GOVTIC-6.1.4.6",
+      "name": "Set activity targets",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "execution-monitoring-maintenance",
+      "operational_category": "MANAGEMENT",
+      "description": "Enter the calendar-day target for each mapped activity and, optionally, for the whole execution; an empty field removes its target. Targets observe the workflow and do not change the domain's own due dates.",
+      "purpose": "Set activity targets",
+      "inputs": "Monitored workflow and its mapped activities",
+      "outputs": "Audited activity targets",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_target",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Monitored workflow and its mapped activities",
+          "documentation": "Monitored workflow and its mapped activities"
+        },
+        {
+          "id": "target",
+          "task_key": "execution-monitoring-maintenance-target-target"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Audited activity targets",
+          "documentation": "Audited activity targets"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "target",
+          "label": ""
+        },
+        {
+          "source": "target",
+          "target": "end",
+          "label": ""
+        }
+      ],
+      "sources": [
+        "governance/services/process_execution.py#set_targets"
+      ]
+    },
+    {
+      "key": "execution-monitoring-maintenance-target-target",
+      "code": "GOVTIC-6.1.4.6.1",
+      "name": "Record day targets per activity",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "execution-monitoring-maintenance-target",
+      "operational_category": "MANAGEMENT",
+      "description": "Enter the calendar-day target for each mapped activity and, optionally, for the whole execution; an empty field removes its target. Targets observe the workflow and do not change the domain's own due dates.",
+      "purpose": "Record day targets per activity",
+      "actor": "Authorized process analyst",
+      "instructions": "Enter the calendar-day target for each mapped activity and, optionally, for the whole execution; an empty field removes its target. Targets observe the workflow and do not change the domain's own due dates.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Workflow with cases selected on its monitoring page.",
+      "inputs": "Monitored workflow and its mapped activities",
+      "outputs": "Audited activity targets",
+      "prerequisites": "Process management update authority for the whole organization; the workflow is monitored with cases.",
+      "completion_evidence": "Audited activity targets. Retain the source record and supporting evidence.",
+      "destinations": [
+        {
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
+          "args": []
+        }
+      ],
+      "sources": [
+        "governance/services/process_execution.py#set_targets"
+      ],
+      "element_id": "Activity_execution_monitoring_maintenance_target_target",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "execution-monitoring-maintenance-alert",
+      "code": "GOVTIC-6.1.4.7",
+      "name": "Alert work past its target",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "execution-monitoring-maintenance",
+      "operational_category": "MANAGEMENT",
+      "description": "Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.",
+      "purpose": "Alert work past its target",
+      "inputs": "Activity targets and open executions",
+      "outputs": "Overdue notices sent or settled",
+      "actor": "Worker",
+      "element_id": "Activity_alert",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Worker",
+          "name": "Activity targets and open executions",
+          "documentation": "Activity targets and open executions"
+        },
+        {
+          "id": "alert",
+          "task_key": "execution-monitoring-maintenance-alert-alert"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Worker",
+          "name": "Overdue notices sent or settled",
+          "documentation": "Overdue notices sent or settled"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "alert",
+          "label": ""
+        },
+        {
+          "source": "alert",
+          "target": "end",
+          "label": ""
+        }
+      ],
+      "sources": [
+        "governance/jobs.py#process_monitoring_alerts",
+        "governance/services/process_execution.py#alert_overdue"
+      ]
+    },
+    {
+      "key": "execution-monitoring-maintenance-alert-alert",
+      "code": "GOVTIC-6.1.4.7.1",
+      "name": "Notify who holds late work",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "execution-monitoring-maintenance-alert",
+      "operational_category": "MANAGEMENT",
+      "description": "Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.",
+      "purpose": "Notify who holds late work",
+      "actor": "Worker",
+      "instructions": "Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Daily schedule.",
+      "inputs": "Activity targets and open executions",
+      "outputs": "Overdue notices sent or settled",
+      "prerequisites": "Activity target set for the workflow.",
+      "completion_evidence": "Overdue notices sent or settled. Retain the source record and supporting evidence.",
+      "destinations": [
+        {
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
+          "args": []
+        }
+      ],
+      "sources": [
+        "governance/jobs.py#process_monitoring_alerts",
+        "governance/services/process_execution.py#alert_overdue"
+      ],
+      "element_id": "Activity_execution_monitoring_maintenance_alert_alert",
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -52330,7 +52557,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 361,
-    "TASK": 466
+    "ACTIVITY": 363,
+    "TASK": 468
   }
 }

@@ -59,6 +59,7 @@ JOB_TYPE_LABELS = {
     "planning.generate_artifacts": gettext_lazy("Planning document generation"),
     "planning.schedule_alerts": gettext_lazy("Planning alerts"),
     "process_monitoring.maintain": gettext_lazy("Process monitoring maintenance"),
+    "process_monitoring.alerts": gettext_lazy("Alerts for work past its target"),
     "release.dispatch": gettext_lazy("Release dispatch"),
     "risk.schedule_reviews": gettext_lazy("Risk review scheduling"),
     "service_management.collect_evidence": gettext_lazy("Service evidence collection"),

@@ -1,6 +1,6 @@
 # Implemented process coverage
 
-The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.2.0**, schema **2**, documents 54 built-in processes, 361 activities and 466 tasks across seven categories and 19 groups: 907 classification entries and 415 BPMN artifacts. Every activity, including a single-task activity, has an explicit task diagram.
+The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.4.0**, schema **2**, documents 54 built-in processes, 363 activities and 468 tasks across seven categories and 19 groups: 911 classification entries and 417 BPMN artifacts. Every activity, including a single-task activity, has an explicit task diagram.
 
 The catalog covers governance and management work that an institution follows up. Platform mechanics (imports and exports, background jobs, GLPI synchronization and webhooks, configurable-flow administration and organizational catalog maintenance) are not documented as processes; their job handlers are listed as exclusions in the coverage inventory.
 
@@ -92,6 +92,10 @@ Registered flow types declare their built-in reference through `reference_proces
 6. Only after semantic comparison, record source fingerprints using `.venv/bin/python -m tests.support.process_reference --record PROCESS_KEY [PROCESS_KEY ...]`. Fingerprints hash Python ASTs, including the current contract process, and never refresh as a side effect of BPMN generation. A hash is a review trigger, not evidence of behavioral equivalence.
 
 Canonical process content is English; new interface controls are translated into Portuguese and Spanish. Domain services continue to own execution and authorization.
+
+## Changes in 2.4.0
+
+Execution-monitoring maintenance (6.1.4) documents the management of monitored workflows: an authorized process analyst sets day targets per activity (`execution-monitoring-maintenance-target`), and a daily worker job alerts the people who hold work past its target (`execution-monitoring-maintenance-alert`). See [process execution monitoring](process-execution-monitoring.md).
 
 ## Changes in 2.2.0
 

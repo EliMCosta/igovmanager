@@ -803,6 +803,99 @@ def volume(queryset, start: date, end: date, *, months: int = 12, today: date | 
     }
 
 
+# Alerts -----------------------------------------------------------------------
+
+ALERT_KEY = "process-overdue"
+ESCALATE_AT = 7  # days past the target from which the process owner is notified too
+
+
+def alert_overdue(*, now: datetime | None = None) -> dict:
+    """Notify who holds work past its target, and settle the notices of work that no longer is.
+
+    The responsible for the late stay is notified when the target passes; from ``ESCALATE_AT`` days late
+    (the 7- and 30-day milestones) the owner of the supporting organizational process too. Without a
+    target there is no alert, so the domains' own deadline reminders are not repeated.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Prefetch
+    from django.urls import reverse
+
+    from core.models import Notification, NotificationSeverity
+    from core.review import notify, overdue_milestone
+
+    now = now or timezone.now()
+    all_targets = defaultdict(dict)
+    for key, activity, target_days in ActivityTarget.objects.values_list(
+        "process_key", "activity", "target_days"
+    ):
+        if key in BY_PROCESS and not getattr(BY_PROCESS[key], "volume", False):
+            all_targets[key][activity] = target_days
+    users = get_user_model().objects.filter(is_active=True)
+    alerts = Notification.objects.filter(dedup_key__startswith=f"{ALERT_KEY}:")
+    already = alerts.count()
+    late_work = set()
+    for key, targets_ in all_targets.items():
+        names = {
+            node["id"]: node["name"] for node in reference.localized(reference.get(key)).get("nodes", [])
+        }
+        owners_by_unit = {}
+        open_stays = Prefetch(
+            "occurrences",
+            queryset=ActivityOccurrence.objects.filter(exited_at__isnull=True),
+            to_attr="open_stays",
+        )
+        for execution in overdue(
+            ProcessExecution.objects.filter(process_key=key), targets_, now=now
+        ).prefetch_related(open_stays):
+            responsible = {stay.responsible_id for stay in execution.open_stays if stay.responsible_id}
+            items = [
+                (
+                    stay.activity,
+                    stay.attempt,
+                    days(now - stay.entered_at),
+                    targets_[stay.activity],
+                    {stay.responsible_id},
+                )
+                for stay in execution.open_stays
+                if targets_.get(stay.activity) and days(now - stay.entered_at) > targets_[stay.activity]
+            ]
+            if whole := targets_.get(""):
+                age = days(now - (execution.started_at or execution.first_event_at))
+                if age > whole:
+                    items.append(("", execution.cycle, age, whole, responsible))
+            for activity, attempt, elapsed, target, recipients in items:
+                milestone = overdue_milestone(int(elapsed - target))
+                base = f"{ALERT_KEY}:{execution.pk}:{activity}:{attempt}:"
+                late_work.add(base)
+                recipients = {pk for pk in recipients if pk}
+                if milestone >= ESCALATE_AT:
+                    if execution.unit_id not in owners_by_unit:
+                        owners_by_unit[execution.unit_id] = owner_for(key, execution.unit_id)
+                    recipients |= {owners_by_unit[execution.unit_id]} - {None}
+                where = names.get(activity, activity) if activity else gettext("the whole execution")
+                for user in users.filter(pk__in=recipients):
+                    notify(  # once per recipient and milestone: the key repeats on later runs
+                        user,
+                        key=f"{base}{milestone}:{user.pk}",
+                        title=gettext("Work past its target: %(record)s")
+                        % {"record": execution.subject_label},
+                        message=gettext(
+                            "%(where)s has taken %(elapsed)s days; the target is %(target)s days."
+                        )
+                        % {"where": where, "elapsed": int(elapsed), "target": target},
+                        link=reverse("management:process-execution-detail", args=[execution.pk]),
+                        severity=NotificationSeverity.WARNING,
+                    )
+    sent = alerts.count() - already
+    stale = [
+        pk
+        for pk, dedup_key in alerts.filter(read_at=None).values_list("pk", "dedup_key")
+        if ":".join(dedup_key.split(":")[:4]) + ":" not in late_work
+    ]
+    Notification.objects.filter(pk__in=stale).update(read_at=now, updated_at=now)
+    return {"sent": sent, "settled": len(stale)}
+
+
 # Owners and panel ---------------------------------------------------------------
 
 

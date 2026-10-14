@@ -484,7 +484,8 @@
     "acquisition.compatibility": "acquisition-catalogs-validate-1",
     "acquisition.item_compatibility": "acquisition-catalogs-reconcile-1",
     "process_monitoring.maintain": "execution-monitoring-maintenance-reconcile-reconcile",
-    "release.dispatch": "release-delivery-execute-dispatch"
+    "release.dispatch": "release-delivery-execute-dispatch",
+    "process_monitoring.alerts": "execution-monitoring-maintenance-alert-alert"
   },
   "excluded_handlers": {
     "notification.email": "Transport of domain notifications; the originating business task documents responsibility.",
