@@ -886,3 +886,44 @@ def test_volume_workflow_counts_operations_per_task_within_scope(client, unit, o
     assert {
         row["entry"]["key"]: row.get("operations", {}).get("total") for row in overview.context["processes"]
     }["budget-appropriations"] == 2
+
+
+def test_targets_measure_compliance_and_flag_work_past_them(client, unit, user_factory, document_case):
+    from django.urls import reverse
+
+    from governance.models import ActivityTarget
+
+    author, reviewer, release, control, document = document_case
+    approved = _approved_document(unit, author, reviewer, "POL-ON-TIME", "84")
+    waiting = _draft_revision(document, release, control, author)
+    late = _execution(waiting)
+    ActivityOccurrence.objects.filter(execution=late).update(entered_at=timezone.now() - timedelta(days=10))
+    url = reverse("management:process-monitoring-targets", args=["guiding-documents"])
+
+    client.force_login(author)  # unit-scoped: targets apply to every unit
+    assert client.post(url, {"target:": "30"}).status_code == 403
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))  # global scope
+    client.post(url, {"target:": "30", "target:prepare": "5", "target:review": ""})
+    assert monitoring.targets("guiding-documents") == {"": 30, "prepare": 5}
+    assert AuditEvent.objects.filter(object_type="governance.activitytarget", action="CREATE").count() == 2
+    client.post(url, {"target:nowhere": "3"})
+    assert not ActivityTarget.objects.filter(activity="nowhere").exists()
+
+    page = client.get(reverse("management:process-monitoring-detail", args=["guiding-documents"]))
+    summary = page.context["summary"]
+    assert summary["overdue"] == 1
+    assert summary["measures"]["DEADLINE_COMPLIANCE"]["value"] == 100
+    prepare = next(row for row in page.context["stays"] if row["activity"] == "prepare")
+    assert (prepare["target"], prepare["overdue"], prepare["within"]) == (5, 1, 100)
+    listed = client.get(
+        reverse("management:process-execution-list", args=["guiding-documents"]) + "?attention=overdue"
+    )
+    assert [execution.pk for execution in listed.context["page"]] == [late.pk]
+    assert _execution(approved).pk not in monitoring.overdue(
+        ProcessExecution.objects.all(), {"": 30, "prepare": 5}
+    )
+
+    client.post(url, {"target:": "", "target:prepare": "5"})
+    assert monitoring.targets("guiding-documents") == {"prepare": 5}
+    without = monitoring.summary(ProcessExecution.objects.all(), timezone.localdate(), timezone.localdate())
+    assert without["measures"]["DEADLINE_COMPLIANCE"]["value"] is None

@@ -42,6 +42,7 @@ from core.permissions import (
 from governance import process_reference as reference
 from governance.models import (
     ActivityOccurrence,
+    ActivityTarget,
     EventIngestion,
     ExecutionCoverage,
     ExecutionState,
@@ -879,11 +880,19 @@ FORMULAS = {
         "Completed executions with complete history and at least one return ÷ completed executions with complete "
         "history, in the period, × 100."
     ),
+    OperationalMeasure.DEADLINE_COMPLIANCE: _(
+        "Completed executions with complete history whose cycle time is within the execution target ÷ completed "
+        "executions with complete history, in the period, × 100."
+    ),
 }
+NO_TARGET = _("No execution target is set for this process, so compliance is not calculated.")
 
 
-def compute(queryset, measure: str, start: date, end: date) -> dict:
-    """One measure over a population with its formula, denominator, exclusions and population ids."""
+def compute(queryset, measure: str, start: date, end: date, *, target: int | None = None) -> dict:
+    """One measure over a population with its formula, denominator, exclusions and population ids.
+
+    ``target`` is the execution target in days, needed only for deadline compliance.
+    """
     since, until = period_bounds(start, end)
     in_period = {"ended_at__gte": since, "ended_at__lt": until}
     if measure == OperationalMeasure.STARTED:
@@ -911,13 +920,19 @@ def compute(queryset, measure: str, start: date, end: date) -> dict:
         denominator = len(rows)
         if measure == OperationalMeasure.REWORK_RATE:
             value = 100 * sum(row[3] > 0 for row in rows) / denominator if denominator else None
+        elif measure == OperationalMeasure.DEADLINE_COMPLIANCE:
+            within = sum(days(row[2] - row[1]) <= target for row in rows) if target else 0
+            value = 100 * within / denominator if denominator and target else None
         else:
             durations = [days(row[2] - row[1]) for row in rows]
             value = percentile(durations, 0.5 if measure == OperationalMeasure.CYCLE_MEDIAN else 0.9)
     return {
         "measure": measure,
         "label": OperationalMeasure(measure).label,
-        "formula": FORMULAS[measure],
+        "formula": NO_TARGET
+        if measure == OperationalMeasure.DEADLINE_COMPLIANCE and not target
+        else FORMULAS[measure],
+        "target": target,
         "start": start,
         "end": end,
         "value": value,
@@ -927,11 +942,17 @@ def compute(queryset, measure: str, start: date, end: date) -> dict:
     }
 
 
-def summary(queryset, start: date, end: date, *, today: date | None = None) -> dict:
+def summary(
+    queryset, start: date, end: date, *, targets: dict | None = None, today: date | None = None
+) -> dict:
     """Headline figures for a process over [start, end]; counts by start, completion and position differ."""
     today = today or timezone.localdate()
     since, until = period_bounds(start, end)
-    measures = {measure: compute(queryset, measure, start, end) for measure in OperationalMeasure.values}
+    targets = targets or {}
+    measures = {
+        measure: compute(queryset, measure, start, end, target=targets.get(""))
+        for measure in OperationalMeasure.values
+    }
     position = until if end < today else timezone.now()
     open_at = queryset.filter(
         Q(started_at__lt=position) | Q(started_at__isnull=True, first_event_at__lt=position)
@@ -964,11 +985,13 @@ def summary(queryset, start: date, end: date, *, today: date | None = None) -> d
         "period_before_coverage": coverage["first"] is None or coverage["first"] > since,
         "partial": partial,
         "divergent": queryset.exclude(divergence="").count(),
+        "overdue": overdue(queryset, targets).count() if targets else None,
     }
 
 
-def stays(queryset, start: date, end: date) -> list[dict]:
-    """Per activity: finished stays in the period and the current queue with its ages."""
+def stays(queryset, start: date, end: date, *, targets: dict | None = None) -> list[dict]:
+    """Per activity: finished stays in the period and the current queue with its ages, against its target."""
+    targets = targets or {}
     since, until = period_bounds(start, end)
     now = timezone.now()
     finished, queued = defaultdict(list), defaultdict(list)
@@ -978,18 +1001,76 @@ def stays(queryset, start: date, end: date) -> list[dict]:
     )
     for activity, entered, exited in rows.values_list("activity", "entered_at", "exited_at"):
         (finished if exited else queued)[activity].append(days((exited or now) - entered))
-    activities = sorted(set(finished) | set(queued))
-    return [
-        {
-            "activity": activity,
-            "finished": len(finished[activity]),
-            "median": percentile(finished[activity], 0.5),
-            "p90": percentile(finished[activity], 0.9),
-            "queue": len(queued[activity]),
-            "oldest": max(queued[activity]) if queued[activity] else None,
-        }
-        for activity in activities
-    ]
+    activities = sorted(set(finished) | set(queued) | {activity for activity in targets if activity})
+    rows = []
+    for activity in activities:
+        target = targets.get(activity)
+        done, waiting = finished[activity], queued[activity]
+        rows.append(
+            {
+                "activity": activity,
+                "finished": len(done),
+                "median": percentile(done, 0.5),
+                "p90": percentile(done, 0.9),
+                "queue": len(waiting),
+                "oldest": max(waiting) if waiting else None,
+                "target": target,
+                "within": 100 * sum(stay <= target for stay in done) / len(done) if target and done else None,
+                "overdue": sum(stay > target for stay in waiting) if target else None,
+            }
+        )
+    return rows
+
+
+def overdue(queryset, targets: dict, *, now: datetime | None = None):
+    """Running executions past a target: waiting in an activity longer than its target, or older than the
+    execution target. Partial histories count from their first observed event."""
+    now = now or timezone.now()
+    late = Q()
+    for activity, target in targets.items():
+        if activity:
+            late |= Q(
+                occurrences__activity=activity,
+                occurrences__exited_at__isnull=True,
+                occurrences__entered_at__lt=now - timedelta(days=target),
+            )
+    if whole := targets.get(""):
+        cut = now - timedelta(days=whole)
+        late |= Q(started_at__lt=cut) | Q(started_at__isnull=True, first_event_at__lt=cut)
+    if not late:
+        return queryset.none()
+    return queryset.filter(late, state=ExecutionState.RUNNING).distinct()
+
+
+# Targets ----------------------------------------------------------------------
+
+
+def targets(process_key: str) -> dict[str, int]:
+    """Activity id ("" for the whole execution) -> target in calendar days."""
+    return dict(ActivityTarget.objects.filter(process_key=process_key).values_list("activity", "target_days"))
+
+
+def can_set_targets(actor) -> bool:
+    """Targets apply to every unit's executions, so they need global process management."""
+    return has_action_capability(actor, CapabilityCode.PROCESSES_MANAGE, "update", unit_id="")
+
+
+@transaction.atomic
+def set_targets(actor, process_key: str, values: dict[str, int | None]) -> None:
+    """Replace the process's targets; a missing or empty value removes that target."""
+    if not can_set_targets(actor):
+        raise PermissionDenied
+    allowed = {""} | {step.to for step in BY_PROCESS[process_key].steps.values() if step.to}
+    if set(values) - allowed:
+        raise ValidationError(gettext("Targets apply only to the activities this process is observed in."))
+    for activity, days_ in values.items():
+        if days_:
+            ActivityTarget.objects.update_or_create(
+                process_key=process_key, activity=activity, defaults={"target_days": days_}
+            )
+        else:
+            for target in ActivityTarget.objects.filter(process_key=process_key, activity=activity):
+                target.delete()  # one at a time, so each removal is audited
 
 
 def monthly_series(queryset, months: int = 12, *, today: date | None = None) -> list[dict]:
@@ -1065,7 +1146,8 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
     ).exists():
         raise ValidationError(gettext("A measurement already exists for this period."))
     population = institutional_population(process, key)
-    result = compute(population, source.measure, period_start, period_end)
+    target = targets(key).get("")
+    result = compute(population, source.measure, period_start, period_end, target=target)
     if result["value"] is None:
         raise ValidationError(
             gettext("No observed executions support this measure in the period; there is nothing to measure.")
@@ -1076,6 +1158,7 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
         "observed_since": first.isoformat() if first else None,
         "period_fully_observed": bool(first and first <= since),
         "excluded_partial": result["excluded"],
+        "target_days": target,
         "catalog_version": definition_for(key).catalog_version,
     }
     value = Decimal(str(round(result["value"], 4)))
@@ -1127,6 +1210,7 @@ def recomputed(computation: MeasurementComputation, process) -> dict:
         computation.measure,
         measurement.period_start,
         measurement.period_end,
+        target=computation.coverage.get("target_days"),  # the target in force when it was prepared
     )
     value = None if result["value"] is None else Decimal(str(round(result["value"], 4)))
     return {"value": value, "differs": value != computation.value, "population": result["population"]}

@@ -47,6 +47,15 @@
         {% if summary.age_median is None %}—{% else %}{{ summary.age_median|floatformat:1 }}{% endif %}
       </dd>
     </div>
+    {% if summary.overdue is not None %}
+    <div>
+      <dt>{% translate "Past a target now" %}</dt>
+      <dd class="text-2xl">
+        {% if summary.overdue %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?attention=overdue{% endscope_link %}">{{ summary.overdue }}</a>{% else %}0{% endif %}
+      </dd>
+      <dd class="text-muted text-sm"><a href="#targets">{% translate "Targets" %}</a></dd>
+    </div>
+    {% endif %}
     <div>
       <dt>{% translate "Oldest pending (days)" %}</dt>
       <dd class="text-2xl">
@@ -80,7 +89,7 @@
       <tr>
         <td>{{ measure.label }}</td>
         <td class="ui-cell-numeric">
-          {% if measure.value is None %}<span title="{% translate 'No data in the period; this is not zero.' %}">—</span>{% elif code == "REWORK_RATE" %}{{ measure.value|floatformat:0 }}%{% elif code == "CYCLE_MEDIAN" or code == "CYCLE_P90" %}{{ measure.value|floatformat:1 }}{% else %}{{ measure.value }}{% endif %}
+          {% if measure.value is None %}<span title="{% translate 'No data in the period; this is not zero.' %}">—</span>{% elif code == "REWORK_RATE" or code == "DEADLINE_COMPLIANCE" %}{{ measure.value|floatformat:0 }}%{% elif code == "CYCLE_MEDIAN" or code == "CYCLE_P90" %}{{ measure.value|floatformat:1 }}{% else %}{{ measure.value }}{% endif %}
         </td>
         <td class="ui-cell-numeric">
           {% if measure.denominator %}<a href="{% scope_link %}{% url 'management:process-execution-list' key %}?measure={{ code }}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{% endscope_link %}" aria-label="{% blocktranslate with name=measure.label %}Executions behind {{ name }}{% endblocktranslate %}">{{ measure.denominator }}</a>{% else %}0{% endif %}
@@ -89,15 +98,6 @@
         <td class="text-sm">{{ measure.formula }}</td>
       </tr>
       {% endfor %}
-      <tr>
-        <td>{% translate "Deadline compliance" %}</td>
-        <td class="ui-cell-numeric">—</td>
-        <td>
-        </td>
-        <td>
-        </td>
-        <td class="text-sm">{% translate "No deadline rule is defined for this process in the platform, so compliance is not calculated." %}</td>
-      </tr>
       </tbody>
     </table>
   </div>
@@ -119,6 +119,9 @@
           <th class="ui-cell-numeric">{% translate "Stays finished in the period" %}</th>
           <th class="ui-cell-numeric">{% translate "Median stay (days)" %}</th>
           <th class="ui-cell-numeric">{% translate "90th percentile (days)" %}</th>
+          <th class="ui-cell-numeric">{% translate "Target (days)" %}</th>
+          <th class="ui-cell-numeric">{% translate "Past the target now" %}</th>
+          <th class="ui-cell-numeric">{% translate "Finished within the target" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -138,6 +141,9 @@
           <td class="ui-cell-numeric">
             {% if row.p90 is None %}—{% else %}{{ row.p90|floatformat:1 }}{% endif %}
           </td>
+          <td class="ui-cell-numeric">{{ row.target|default:"—" }}</td>
+          <td class="ui-cell-numeric">{% if row.overdue is None %}—{% else %}{{ row.overdue }}{% endif %}</td>
+          <td class="ui-cell-numeric">{% if row.within is None %}—{% else %}{{ row.within|floatformat:0 }}%{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -145,6 +151,30 @@
   </div>
   {% else %}
   {% include "management/_empty_state.html" with icon="inbox" title=_("No activity observed in the period.") message=_("Stays appear as executions move between activities.") variant="compact" %}
+  {% endif %}
+</section>
+
+<section class="panel mb-4" id="targets" aria-labelledby="targets-heading">
+  <div class="panel-heading">
+    <h2 id="targets-heading">{% translate "Targets" %}</h2>
+    <p class="text-muted">{% translate "How many calendar days each activity, or the whole execution, should take. Targets are for observation: they apply to every unit's executions and don't change the records' own deadlines." %}</p>
+  </div>
+  {% if can_set_targets %}
+  <form method="post" action="{% url 'management:process-monitoring-targets' key %}" class="grid md:grid-cols-3 gap-3">{% csrf_token %}
+    {% for field in target_fields %}
+    <div>
+      <label class="block text-sm" for="target-{{ forloop.counter }}">{{ field.name }}</label><input class="ui-input" type="number" min="1" max="3650" step="1" id="target-{{ forloop.counter }}" name="target:{{ field.activity }}" value="{{ field.days|default_if_none:'' }}" aria-describedby="target-hint">
+    </div>
+    {% endfor %}
+    <p class="text-sm text-muted md:col-span-3" id="target-hint">{% translate "Leave a field empty for no target." %}</p>
+    <div class="md:col-span-3"><button class="ui-button ui-button-secondary">{% translate "Save targets" %}</button></div>
+  </form>
+  {% else %}
+  <dl class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    {% for field in target_fields %}
+    <div><dt>{{ field.name }}</dt><dd>{% if field.days %}{% blocktranslate count counter=field.days %}{{ counter }} day{% plural %}{{ counter }} days{% endblocktranslate %}{% else %}—{% endif %}</dd></div>
+    {% endfor %}
+  </dl>
   {% endif %}
 </section>
 

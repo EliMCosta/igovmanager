@@ -68369,3 +68369,63 @@ msgid "%(counter)s operation in the period"
 msgid_plural "%(counter)s operations in the period"
 msgstr[0] "%(counter)s operação no período"
 msgstr[1] "%(counter)s operações no período"
+
+msgid "Activity target"
+msgstr "Meta da atividade"
+
+msgid "Activity targets"
+msgstr "Metas das atividades"
+
+msgid "Target (days)"
+msgstr "Meta (dias)"
+
+msgid "Completed executions within the target (%)"
+msgstr "Execuções concluídas dentro da meta (%)"
+
+msgid "Completed executions with complete history whose cycle time is within the execution target ÷ completed executions with complete history, in the period, × 100."
+msgstr "Execuções concluídas com histórico completo cujo tempo de ciclo está dentro da meta da execução ÷ execuções concluídas com histórico completo, no período, × 100."
+
+msgid "No execution target is set for this process, so compliance is not calculated."
+msgstr "Nenhuma meta de execução foi definida para este processo, então o cumprimento não é calculado."
+
+msgid "Targets apply only to the activities this process is observed in."
+msgstr "Metas só se aplicam às atividades em que este processo é observado."
+
+msgid "Whole execution"
+msgstr "Execução inteira"
+
+msgid "Past a target"
+msgstr "Fora de alguma meta"
+
+msgid "A target is a whole number of days between 1 and 3650."
+msgstr "Uma meta é um número inteiro de dias entre 1 e 3650."
+
+msgid "Targets saved. They apply to every unit's executions of this workflow."
+msgstr "Metas salvas. Elas se aplicam às execuções deste fluxo em todas as unidades."
+
+msgid "Past a target now"
+msgstr "Fora de alguma meta agora"
+
+msgid "Targets"
+msgstr "Metas"
+
+msgid "Past the target now"
+msgstr "Fora da meta agora"
+
+msgid "Finished within the target"
+msgstr "Concluídas dentro da meta"
+
+msgid "How many calendar days each activity, or the whole execution, should take. Targets are for observation: they apply to every unit's executions and don't change the records' own deadlines."
+msgstr "Quantos dias corridos cada atividade, ou a execução inteira, deve levar. As metas servem à observação: aplicam-se às execuções de todas as unidades e não alteram os prazos próprios dos registros."
+
+msgid "Leave a field empty for no target."
+msgstr "Deixe um campo vazio para não ter meta."
+
+msgid "Save targets"
+msgstr "Salvar metas"
+
+#, python-format
+msgid "%(counter)s day"
+msgid_plural "%(counter)s days"
+msgstr[0] "%(counter)s dia"
+msgstr[1] "%(counter)s dias"

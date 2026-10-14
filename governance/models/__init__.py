@@ -60,6 +60,7 @@ from governance.bpm_models import (  # noqa: F401
 )
 from governance.execution_models import (  # noqa: F401
     ActivityOccurrence,
+    ActivityTarget,
     EventIngestion,
     ExecutionCoverage,
     ExecutionState,

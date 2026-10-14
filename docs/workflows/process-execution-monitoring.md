@@ -171,7 +171,7 @@ Every measure uses the process's executions in the viewer's authorized scope. Pe
 | Cycle time median / p90 | End − start in calendar days; p90 uses linear interpolation | Completed in the period with complete history |
 | Rework rate | Executions with at least one return ÷ completed executions × 100 | Completed in the period with complete history |
 | Time per activity | Median / p90 of finished stays; current queue and oldest wait | Stays exited in the period; open stays of running executions |
-| Deadline compliance | Not calculated: no deadline rule exists for these processes | — |
+| Deadline compliance | Completed executions whose cycle time is within the execution target ÷ completed executions × 100 | Completed in the period with complete history; not calculated without an execution target |
 
 Rules applied everywhere:
 
@@ -179,6 +179,18 @@ Rules applied everywhere:
 - Missing data shows as "—" and is never shown as zero.
 - A period that starts before the first observed event is flagged as partial collection.
 - Monthly series are grouped by completion month over the last 12 months. They show a target line only when an indicator links a target to the median cycle time.
+
+## Targets
+
+A target says how many calendar days an activity, or the whole execution, should take. Targets are kept per process in `ActivityTarget`. They are observation targets: they don't change the records' own deadlines (`due_date` fields, domain alerts), and they apply to the executions of every unit. Setting them needs global `PROCESSES_MANAGE` update. Each change is audited.
+
+With targets, the process page shows:
+
+- deadline compliance, against the execution target;
+- the number of executions past a target now: waiting in an activity longer than its target, or older than the execution target (partial histories count from their first observed event);
+- for each activity, its target, the stays past it now, and the share of finished stays within it.
+
+The execution list filters executions past a target. A prepared measurement records the execution target in force, so recalculation uses the same target.
 
 ## Institutional measurements
 
@@ -216,7 +228,7 @@ BPMN overlays appear only on elements whose IDs a test validates against the cat
 
 ## Activation
 
-1. Apply migrations `governance.0035_process_execution`, `0077_process_execution_cycle` and `0078_operational_event` (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only trigger.
+1. Apply migrations `governance.0035_process_execution`, `0077_process_execution_cycle`, `0078_operational_event` and `0079_activity_target` (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only trigger.
 2. Run the job worker. The scheduler enqueues `process_monitoring.maintain` hourly. Live collection starts right away; the job only recovers and reconciles.
 3. Optional: reconstruct history for records created before activation:
    ```

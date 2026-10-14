@@ -283,11 +283,20 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
         return _volume_page(request, key, entry)
     start, end, form = _period(request)
     queryset = monitoring.executions(request.user, key)
-    summary = monitoring.summary(queryset, start, end)
-    stays = monitoring.stays(queryset, start, end)
+    targets = monitoring.targets(key)
+    summary = monitoring.summary(queryset, start, end, targets=targets)
+    stays = monitoring.stays(queryset, start, end, targets=targets)
     names = _activity_names(key)
     for row in stays:
         row["name"] = names.get(row["activity"], row["activity"])
+    mapped = dict.fromkeys(step.to for step in monitoring.BY_PROCESS[key].steps.values() if step.to)
+    target_fields = [
+        {"activity": "", "name": gettext("Whole execution"), "days": targets.get("")},
+        *(
+            {"activity": activity, "name": names.get(activity, activity), "days": targets.get(activity)}
+            for activity in mapped
+        ),
+    ]
     series = monitoring.monthly_series(queryset)
     institutional = _institutional(request, key)
     cycle_target = next(
@@ -328,6 +337,8 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
             "measure_choices": OperationalMeasure.choices,
             "default_period": (last_month.replace(day=1), last_month),
             "rework_definition": monitoring.BY_PROCESS[key].rework_definition,
+            "target_fields": target_fields,
+            "can_set_targets": monitoring.can_set_targets(request.user),
             "definition": definition,
             "editor_config": {"xml": snapshot.get("xml", ""), "editable": False, "overlays": overlays},
             "period_form": form,
@@ -369,6 +380,8 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
         queryset, filters["attention"] = queryset.exclude(divergence=""), "divergent"
     elif request.GET.get("attention") == "rework":
         queryset, filters["attention"] = queryset.filter(rework_count__gt=0), "rework"
+    elif request.GET.get("attention") == "overdue":
+        queryset, filters["attention"] = monitoring.overdue(queryset, monitoring.targets(key)), "overdue"
     if q := request.GET.get("q", "").strip():
         queryset, filters["q"] = queryset.filter(subject_label__icontains=q), q
     measure = request.GET.get("measure", "")
@@ -376,7 +389,7 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     if measure in OperationalMeasure.values:
         start, end, _form = _period(request)
         # The population is computed inside the already authorized queryset.
-        drill = monitoring.compute(queryset, measure, start, end)
+        drill = monitoring.compute(queryset, measure, start, end, target=monitoring.targets(key).get(""))
         queryset = queryset.filter(pk__in=drill["population"])
     page = _page(request, queryset.order_by("-last_event_at", "pk"))
     active = dict(
@@ -401,7 +414,11 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
             "attention",
             gettext("Attention"),
             filters.get("attention", ""),
-            [("rework", gettext("With returns")), ("divergent", gettext("Divergent from the source record"))],
+            [
+                ("rework", gettext("With returns")),
+                ("divergent", gettext("Divergent from the source record")),
+                ("overdue", gettext("Past a target")),
+            ],
         ),
         choice_filter(
             "coverage",
@@ -557,6 +574,31 @@ def _indicator_for_action(request, key, action):
     ):
         raise PermissionDenied
     return indicator
+
+
+@monitoring_read_required
+@require_POST
+def targets_save(request: HttpRequest, key: str) -> HttpResponse:
+    _require_process(request, key)
+    if _counted_by_volume(key):
+        raise Http404
+    values = {}
+    for name, value in request.POST.items():
+        if name.startswith("target:"):
+            value = value.strip()
+            if value and (not value.isdigit() or not 1 <= int(value) <= 3650):
+                messages.error(request, gettext("A target is a whole number of days between 1 and 3650."))
+                return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#targets")
+            values[name.removeprefix("target:")] = int(value) if value else None
+    try:
+        monitoring.set_targets(request.user, key, values)
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(
+            request, gettext("Targets saved. They apply to every unit's executions of this workflow.")
+        )
+    return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#targets")
 
 
 @monitoring_read_required

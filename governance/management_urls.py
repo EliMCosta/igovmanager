@@ -1331,6 +1331,14 @@ urlpatterns = [
         list_destination=True,
     ),
     nav_path(
+        "portfolio/processes/monitoring/<slug:key>/targets/",
+        process_execution.targets_save,
+        name="process-monitoring-targets",
+        item="processes",
+        label=gettext_lazy("Execution monitoring"),
+        label_source="entry.name",
+    ),
+    nav_path(
         "portfolio/processes/monitoring/<slug:key>/indicator-source/",
         process_execution.indicator_source,
         name="process-monitoring-indicator-source",

@@ -10,12 +10,14 @@ from datetime import date, datetime
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from core.identity import ImmutableIdentityModel
+from core.models import TimeStampedUUIDModel
 
 
 class ProcessDefinition(ImmutableIdentityModel):
@@ -323,6 +325,22 @@ class MeasurementComputation(ImmutableIdentityModel):
         super().save(*args, **kwargs)
 
 
+class ActivityTarget(TimeStampedUUIDModel):
+    """How long an activity, or a whole execution, should take: an observation target, not a domain deadline."""
+
+    process_key = models.CharField(_("Process key"), max_length=80)
+    activity = models.CharField(_("Activity"), max_length=60, blank=True)  # "" means the whole execution
+    target_days = models.PositiveSmallIntegerField(_("Target (days)"), validators=[MinValueValidator(1)])
+
+    class Meta:
+        verbose_name = _("Activity target")
+        verbose_name_plural = _("Activity targets")
+        constraints = [
+            models.UniqueConstraint(fields=["process_key", "activity"], name="uniq_activity_target"),
+            models.CheckConstraint(condition=models.Q(target_days__gte=1), name="activity_target_positive"),
+        ]
+
+
 class OperationalMeasure(models.TextChoices):
     STARTED = "STARTED", _("Executions started")
     COMPLETED = "COMPLETED", _("Executions completed")
@@ -330,6 +348,7 @@ class OperationalMeasure(models.TextChoices):
     CYCLE_MEDIAN = "CYCLE_MEDIAN", _("Median cycle time (days)")
     CYCLE_P90 = "CYCLE_P90", _("90th percentile cycle time (days)")
     REWORK_RATE = "REWORK_RATE", _("Completed executions with returns (%)")
+    DEADLINE_COMPLIANCE = "DEADLINE_COMPLIANCE", _("Completed executions within the target (%)")
 
 
 class IndicatorOperationalSource(ImmutableIdentityModel):
