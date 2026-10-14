@@ -1,0 +1,1 @@
+{% load i18n %}{% if token.revoked_at %}<span class="ui-badge ui-tone-secondary">{% translate "Revoked" %}</span>{% elif token.expires_at <= now %}<span class="ui-badge ui-tone-secondary">{% translate "Expired" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% endif %}

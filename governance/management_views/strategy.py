@@ -140,7 +140,8 @@ def governance_profile_edit(request: HttpRequest) -> HttpResponse:
     profile = GovernanceSettings.load()
     form = GovernanceProfileForm(request.POST or None, request.FILES or None, instance=profile)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        # Only the profile's own columns: a stale form must not undo settings changed elsewhere (MCP access).
+        form.save(commit=False).save(update_fields=[*form.Meta.fields, "updated_at"])
         messages.success(request, gettext("Organizational profile updated."))
         return redirect("management:organization")
     return render(

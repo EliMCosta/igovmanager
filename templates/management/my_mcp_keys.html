@@ -1,0 +1,82 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "My MCP keys" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <h1>{% translate "My MCP keys" %}</h1>
+    <p class="page-header-description">{% translate "Connect AI assistants such as Claude, Cursor or VS Code to GovTIC. A key acts with your permissions: whatever you cannot see or do, the assistant cannot either." %}</p>
+  </div>
+</header>
+
+{% if not mcp_enabled %}
+<div class="ui-alert ui-alert-info mb-4" role="status">{% translate "MCP access is turned off for the organization. Ask an administrator to enable it in Settings, API and MCP access. Existing keys do not work while it is off." %}</div>
+{% endif %}
+
+<div class="grid grid-cols-12 gap-4 mb-4">
+  <div class="col-span-12 lg:col-span-7">
+    <section class="panel h-full">
+      {% if form %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {{ form.key_id }}
+        {% include "management/_form_fields.html" %}
+        <button class="ui-button ui-button-primary" type="submit">{% translate "Create key" %}</button>
+      </form>
+      {% else %}
+      <h2>{% translate "New key" %}</h2>
+      {% if at_limit %}
+      <p>{% blocktranslate count count=max_keys %}You already have {{ count }} active key. Revoke one you no longer use to create another.{% plural %}You already have {{ count }} active keys. Revoke one you no longer use to create another.{% endblocktranslate %}</p>
+      {% else %}
+      <p class="text-muted">{% translate "Keys can be created once MCP access is turned on." %}</p>
+      {% endif %}
+      {% endif %}
+    </section>
+  </div>
+  <div class="col-span-12 lg:col-span-5">
+    <section class="panel h-full" aria-labelledby="good-practice-title">
+      <h2 id="good-practice-title">{% translate "Good practice" %}</h2>
+      <ul>
+        <li>{% translate "One key per device or assistant, with a short expiry." %}</li>
+        <li>{% translate "Leave changes off unless the assistant must create or update records." %}</li>
+        <li>{% translate "Revoke a key at once if a device is lost or the key was shared." %}</li>
+      </ul>
+      <p class="text-sm text-muted">{% translate "MCP server address" %}: <code>{{ mcp_url }}</code></p>
+    </section>
+  </div>
+</div>
+
+<section class="panel" aria-labelledby="my-keys-title">
+  <h2 id="my-keys-title">{% translate "Your keys" %}</h2>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table align-middle" aria-labelledby="my-keys-title">
+      <thead>
+        <tr>
+          <th>{% translate "Name" %}</th>
+          <th>{% translate "Access" %}</th>
+          <th>{% translate "Expires" %}</th>
+          <th>{% translate "Last used" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th><span class="sr-only">{% translate "Actions" %}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for token in keys %}
+        <tr>
+          <td><strong>{{ token.name }}</strong><br><code class="text-muted">{{ token.key_id }}</code></td>
+          <td>{% if token.allow_write %}{% translate "Read and change" %}{% else %}{% translate "Read only" %}{% endif %}</td>
+          <td>{{ token.expires_at|date:"SHORT_DATE_FORMAT" }}</td>
+          <td>{{ token.last_used_at|date:"SHORT_DATETIME_FORMAT"|default:_("Never") }}</td>
+          <td>{% include "management/_access_token_status.html" %}</td>
+          <td>{% if token.is_active %}<form method="post" action="{% scope_link %}{% url 'management:my-mcp-key-revoke' token.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Revoke this key? Assistants using it lose access immediately." %}">{% translate "Revoke" %}</button></form>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">{% include "management/_empty_state.html" with icon="lock" title=_("No keys yet.") message=_("Create a key, then add it to your AI assistant.") variant="compact" %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

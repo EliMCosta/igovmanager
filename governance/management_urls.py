@@ -16,6 +16,7 @@ from governance import (
     solution_views,
 )
 from governance.management_views import (
+    access_tokens,
     catalog,
     changes,
     continuity,
@@ -986,6 +987,14 @@ urlpatterns = [
     ),
     nav_path("help/", overview.help_center, name="help", item="help"),
     nav_path("my-access/", overview.my_access, name="my-access", item="my-access"),
+    nav_path("my-access/mcp-keys/", access_tokens.my_mcp_keys, name="my-mcp-keys", item="my-mcp-keys"),
+    nav_path(
+        "my-access/mcp-keys/<int:pk>/revoke/",
+        access_tokens.my_mcp_key_revoke,
+        name="my-mcp-key-revoke",
+        item="my-mcp-keys",
+        label=gettext_lazy("Revoke key"),
+    ),
     nav_path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select", item="index"),
     nav_path("search/", overview.global_search, name="global-search", item="index"),
     nav_path("tasks/", work_views.task_list, name="task-list", item="tasks", list_destination=True),
@@ -3216,6 +3225,55 @@ urlpatterns = [
         name="job-position-edit",
         item="settings-units",
         label=gettext_lazy("Edit career position or function"),
+    ),
+    nav_path(
+        "settings/api-access/",
+        access_tokens.api_access,
+        name="api-access",
+        item="settings-api-access",
+    ),
+    nav_path(
+        "settings/api-access/mcp/",
+        access_tokens.mcp_access_toggle,
+        name="mcp-access-toggle",
+        item="settings-api-access",
+        label=gettext_lazy("MCP access"),
+    ),
+    nav_path(
+        "settings/api-access/service-accounts/create/",
+        access_tokens.service_account_create,
+        name="service-account-create",
+        item="settings-api-access",
+        label=gettext_lazy("New service account"),
+    ),
+    nav_path(
+        "settings/api-access/service-accounts/<uuid:pk>/",
+        access_tokens.service_account_detail,
+        name="service-account-detail",
+        item="settings-api-access",
+        label=gettext_lazy("Service account"),
+        label_source="account.user.username",
+    ),
+    nav_path(
+        "settings/api-access/service-accounts/<uuid:pk>/tokens/",
+        access_tokens.service_account_token_issue,
+        name="service-account-token-issue",
+        item="settings-api-access",
+        label=gettext_lazy("Issue token"),
+    ),
+    nav_path(
+        "settings/api-access/service-accounts/<uuid:pk>/toggle/",
+        access_tokens.service_account_toggle,
+        name="service-account-toggle",
+        item="settings-api-access",
+        label=gettext_lazy("Activate or deactivate"),
+    ),
+    nav_path(
+        "settings/api-access/tokens/<int:pk>/revoke/",
+        access_tokens.access_token_revoke,
+        name="access-token-revoke",
+        item="settings-api-access",
+        label=gettext_lazy("Revoke token"),
     ),
     nav_path(
         "settings/users/", settings.user_list, name="user-list", item="settings-users", list_destination=True

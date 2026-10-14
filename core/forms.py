@@ -20,7 +20,7 @@ from .mfa import (
     requires_totp,
     verify_and_consume_totp,
 )
-from .models import TotpCredential
+from .models import ServiceAccount, TotpCredential
 from .security_events import security_event
 
 
@@ -117,6 +117,8 @@ class TotpAuthenticationForm(AuthenticationForm):
 
     def confirm_login_allowed(self, user) -> None:
         super().confirm_login_allowed(user)
+        if ServiceAccount.objects.filter(user=user).exists():
+            raise ValidationError(gettext("Service accounts cannot sign in; they use API tokens."))
         if not requires_totp(user):
             return
         credential = TotpCredential.objects.filter(user=user).first()

@@ -91,6 +91,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.middleware.AccessTokenMiddleware",
     "django.middleware.http.ConditionalGetMiddleware",
     "core.middleware.OrganizationLocaleMiddleware",
     "core.middleware.RequestContextMiddleware",

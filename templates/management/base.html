@@ -118,6 +118,10 @@
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#user"></use></svg>
                 {% translate "My access" %}
               </a>
+              {% if not request.user.is_superuser %}<a class="ui-menu-item" href="{% scope_link %}{% url 'management:my-mcp-keys' %}{% endscope_link %}">
+                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg>
+                {% translate "My MCP keys" %}
+              </a>{% endif %}
               <button class="ui-menu-item" type="button" data-preferences-open>
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
                 {% translate "Preferences" %}

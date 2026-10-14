@@ -1,0 +1,102 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "API and MCP access" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Settings" %}</span>
+    <h1>{% translate "API and MCP access" %}</h1>
+    <p class="page-header-description">{% translate "Service accounts let other systems use the REST API with the roles you assign. MCP keys let each person connect AI assistants with their own permissions." %}</p>
+  </div>
+  {% if can_create %}<div class="page-header-actions">
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-account-create' %}{% endscope_link %}">{% translate "New service account" %}</a>
+  </div>{% endif %}
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+<section class="panel mb-4" aria-labelledby="service-accounts-title">
+  <h2 id="service-accounts-title">{% translate "Service accounts" %}</h2>
+  <p class="text-muted">{% translate "Each account belongs to the administrator who created it; only that person issues its tokens. If the owner leaves or loses administration rights, the account's tokens stop working." %}</p>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table align-middle" aria-labelledby="service-accounts-title">
+      <thead>
+        <tr>
+          <th>{% translate "Account" %}</th>
+          <th>{% translate "Responsible owner" %}</th>
+          <th>{% translate "Purpose" %}</th>
+          <th>{% translate "Active tokens" %}</th>
+          <th>{% translate "Last used" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for account in accounts %}
+        <tr>
+          <td><a class="record-link" href="{% scope_link %}{% url 'management:service-account-detail' account.pk %}{% endscope_link %}"><strong>{{ account.user.get_full_name|default:account.user.username }}</strong></a><br><span class="text-muted">{{ account.user.username }}</span></td>
+          <td>{{ account.owner.get_full_name|default:account.owner.username }}{% if not account.owner_has_access %} <span class="ui-badge ui-tone-danger">{% translate "Owner lost access, tokens disabled" %}</span>{% endif %}</td>
+          <td>{{ account.purpose|truncatechars:80 }}</td>
+          <td>{{ account.active_tokens }}</td>
+          <td>{{ account.last_used|date:"SHORT_DATETIME_FORMAT"|default:_("Never") }}</td>
+          <td>{{ account.user.is_active|yesno:_("Active,Inactive") }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">{% if can_create %}{% url 'management:service-account-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="server" title=_("No service accounts.") message=_("Create one for each system that needs the REST API.") action_url=create_url action_label=_("New service account") variant="compact" %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="mcp-title">
+  <div class="panel-heading">
+    <div>
+      <h2 id="mcp-title">{% translate "MCP access" %}</h2>
+      <p class="mb-0 text-muted">{% if mcp_enabled %}{% translate "On: people can create personal keys in My MCP keys." %}{% else %}{% translate "Off: nobody can create keys and existing keys do not work." %}{% endif %}</p>
+    </div>
+    {% if can_update %}<form method="post" action="{% scope_link %}{% url 'management:mcp-access-toggle' %}{% endscope_link %}">{% csrf_token %}
+      {% if mcp_enabled %}<input type="hidden" name="enabled" value="0"><button class="ui-button ui-button-destructive" data-confirm="{% translate "Turn MCP access off? Every key stops working until it is turned on again." %}">{% translate "Turn off" %}</button>
+      {% else %}<input type="hidden" name="enabled" value="1"><button class="ui-button ui-button-primary">{% translate "Turn on" %}</button>{% endif %}
+    </form>{% endif %}
+  </div>
+  <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+    <div class="filter-search">
+      <label class="sr-only" for="mcp-q">{% translate "Search" %}</label><input class="ui-input" id="mcp-q" name="q" value="{{ query }}" placeholder="{% translate "Person or key name" %}">
+    </div>
+    <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+    {% if query %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+  </form>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table align-middle" aria-label="{% translate "Active MCP keys" %}">
+      <thead>
+        <tr>
+          <th>{% translate "Person" %}</th>
+          <th>{% translate "Key" %}</th>
+          <th>{% translate "Access" %}</th>
+          <th>{% translate "Created" %}</th>
+          <th>{% translate "Expires" %}</th>
+          <th>{% translate "Last used" %}</th>
+          {% if can_update %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for token in page %}
+        <tr>
+          <td>{{ token.user.get_full_name|default:token.user.username }}</td>
+          <td>{{ token.name }}<br><code class="text-muted">{{ token.key_id }}</code></td>
+          <td>{% if token.allow_write %}{% translate "Read and change" %}{% else %}{% translate "Read only" %}{% endif %}</td>
+          <td>{{ token.created_at|date:"SHORT_DATE_FORMAT" }}</td>
+          <td>{{ token.expires_at|date:"SHORT_DATE_FORMAT" }}</td>
+          <td>{{ token.last_used_at|date:"SHORT_DATETIME_FORMAT"|default:_("Never") }}{% if token.last_used_ip %}<br><span class="text-muted">{{ token.last_used_ip }}</span>{% endif %}</td>
+          {% if can_update %}<td><form method="post" action="{% scope_link %}{% url 'management:access-token-revoke' token.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Revoke this key? The person's assistants lose access immediately." %}">{% translate "Revoke" %}</button></form></td>{% endif %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="7">{% include "management/_empty_state.html" with icon="lock" title=_("No active MCP keys.") filtered=query variant="compact" %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "management/_pagination.html" with page=page %}
+</section>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

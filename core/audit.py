@@ -16,6 +16,8 @@ audit_request_id: contextvars.ContextVar[uuid.UUID | None] = contextvars.Context
     "audit_request_id", default=None
 )
 audit_source: contextvars.ContextVar[str] = contextvars.ContextVar("audit_source", default="SYSTEM")
+# Public key id of the bearer credential behind the current request, if any.
+audit_access_key: contextvars.ContextVar[str] = contextvars.ContextVar("audit_access_key", default="")
 
 logger = logging.getLogger(__name__)
 

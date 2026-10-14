@@ -67899,3 +67899,371 @@ msgstr "Ativar ou encerrar?: Ativar rascunho → Ativar trabalho agendado; Encer
 msgctxt "process reference"
 msgid "Authority response received"
 msgstr "Resposta da autoridade recebida"
+
+msgid "Service accounts cannot sign in; they use API tokens."
+msgstr "Contas de serviço não entram no sistema; elas usam tokens de API."
+
+msgid "Use a path below /api/v1/ with lowercase letters, digits, - _ . and /."
+msgstr "Use um caminho abaixo de /api/v1/ com letras minúsculas, dígitos, - _ . e /."
+
+msgid "Settings and integrations are not available through MCP."
+msgstr "Configurações e integrações não estão disponíveis pelo MCP."
+
+msgid "This resource is a file download, which MCP does not return."
+msgstr "Este recurso é um download de arquivo, que o MCP não retorna."
+
+msgid "[Truncated: narrow the query or ask for another page.]"
+msgstr "[Truncado: refine a consulta ou peça outra página.]"
+
+msgid "Unknown collection. Call list_collections for the available paths."
+msgstr "Coleção desconhecida. Chame list_collections para ver os caminhos disponíveis."
+
+msgid "[Truncated.]"
+msgstr "[Truncado.]"
+
+msgid "The query must be an object."
+msgstr "A consulta deve ser um objeto."
+
+msgid "Use POST, PATCH or PUT with an object as data."
+msgstr "Use POST, PATCH ou PUT com um objeto como dados."
+
+msgid "An MCP key is required."
+msgstr "É necessária uma chave MCP."
+
+msgid "Origin not allowed."
+msgstr "Origem não permitida."
+
+msgid "The access token is invalid, expired or revoked."
+msgstr "O token de acesso é inválido, expirou ou foi revogado."
+
+msgid "This access token does not allow this request."
+msgstr "Este token de acesso não permite esta requisição."
+
+msgid "Responsible owner"
+msgstr "Responsável"
+
+msgid "Service account"
+msgstr "Conta de serviço"
+
+msgid "Service accounts"
+msgstr "Contas de serviço"
+
+msgid "The owner of a service account cannot be transferred."
+msgstr "O responsável por uma conta de serviço não pode ser transferido."
+
+msgid "Service account token"
+msgstr "Token de conta de serviço"
+
+msgid "MCP key"
+msgstr "Chave MCP"
+
+msgid "Key id"
+msgstr "Identificador da chave"
+
+msgid "Hashed secret"
+msgstr "Segredo cifrado (hash)"
+
+msgid "Allow changes"
+msgstr "Permitir alterações"
+
+msgid "Last used at"
+msgstr "Último uso em"
+
+msgid "Last used from"
+msgstr "Último uso a partir de"
+
+msgid "Access tokens"
+msgstr "Tokens de acesso"
+
+msgid "Allow MCP access"
+msgstr "Permitir acesso MCP"
+
+msgid "People can create personal keys that let AI agents act with their permissions."
+msgstr "As pessoas podem criar chaves pessoais que permitem a agentes de IA agir com as permissões delas."
+
+msgid "My MCP keys"
+msgstr "Minhas chaves MCP"
+
+msgid "API and MCP access"
+msgstr "Acesso por API e MCP"
+
+msgid "Saved as svc-<identifier>. Use lowercase letters, digits and hyphens."
+msgstr "Gravado como svc-<identificador>. Use letras minúsculas, dígitos e hífens."
+
+msgid "Which system uses the account and for what. You will be its responsible owner."
+msgstr "Qual sistema usa a conta e para quê. Você será o responsável por ela."
+
+msgid "This identifier is already in use."
+msgstr "Este identificador já está em uso."
+
+msgid "Where the key will be used, so you can recognize it later."
+msgstr "Onde a chave será usada, para você reconhecê-la depois."
+
+msgid "Expires in"
+msgstr "Expira em"
+
+msgid "Without it the key can only read. With it, whoever holds the key can create and change records with these permissions."
+msgstr "Sem isso a chave só lê. Com isso, quem tiver a chave pode criar e alterar registros com estas permissões."
+
+msgid "{days} days"
+msgstr "{days} dias"
+
+msgid "Revoke key"
+msgstr "Revogar chave"
+
+msgid "MCP access"
+msgstr "Acesso MCP"
+
+msgid "New service account"
+msgstr "Nova conta de serviço"
+
+msgid "Issue token"
+msgstr "Emitir token"
+
+msgid "Activate or deactivate"
+msgstr "Ativar ou desativar"
+
+msgid "Revoke token"
+msgstr "Revogar token"
+
+msgid "MCP access is on. People can now create personal keys."
+msgstr "O acesso MCP está ligado. As pessoas já podem criar chaves pessoais."
+
+msgid "MCP access is off. Existing keys stop working until it is on again."
+msgstr "O acesso MCP está desligado. As chaves existentes param de funcionar até ele ser religado."
+
+msgid "Service account created. Assign its roles, then issue a token."
+msgstr "Conta de serviço criada. Atribua os papéis dela e depois emita um token."
+
+msgid "A named identity for another system. It cannot sign in and acts only through the tokens you issue, with the roles you assign to it."
+msgstr "Uma identidade nomeada para outro sistema. Ela não entra no sistema e só age pelos tokens que você emitir, com os papéis que você atribuir."
+
+msgid "Only the responsible owner can issue tokens for this account."
+msgstr "Somente o responsável pode emitir tokens para esta conta."
+
+msgid "Reactivate the account before issuing tokens."
+msgstr "Reative a conta antes de emitir tokens."
+
+msgid "Service account reactivated. Its unexpired tokens work again."
+msgstr "Conta de serviço reativada. Os tokens dela ainda válidos voltam a funcionar."
+
+msgid "Service account deactivated. Its tokens stop working immediately."
+msgstr "Conta de serviço desativada. Os tokens dela param de funcionar imediatamente."
+
+msgid "Token revoked. It stopped working immediately."
+msgstr "Token revogado. Ele parou de funcionar imediatamente."
+
+msgid "This account cannot have personal MCP keys."
+msgstr "Esta conta não pode ter chaves MCP pessoais."
+
+msgid "Key revoked. Agents using it lose access immediately."
+msgstr "Chave revogada. Os agentes que a usam perdem o acesso imediatamente."
+
+msgid "Revoked"
+msgstr "Revogado"
+
+msgid "Copy your key now"
+msgstr "Copie sua chave agora"
+
+msgid "\"%(name)s\" is ready and expires on %(expires)s."
+msgstr "\"%(name)s\" está pronta e expira em %(expires)s."
+
+msgid "This is the only time the key is shown."
+msgstr "Esta é a única vez que a chave é exibida."
+
+msgid "GovTIC keeps only a fingerprint of it. Store it in a password or secret manager; never in code, chat or tickets. If you lose it, revoke it and create a new one."
+msgstr "O GovTIC guarda apenas uma impressão digital dela. Guarde-a em um gerenciador de senhas ou de segredos; nunca em código, chat ou chamados. Se perdê-la, revogue-a e crie outra."
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Access: read and change."
+msgstr "Acesso: leitura e alteração."
+
+msgid "Access: read only."
+msgstr "Acesso: somente leitura."
+
+msgid "How to use it"
+msgstr "Como usar"
+
+msgid "MCP server address"
+msgstr "Endereço do servidor MCP"
+
+msgid "Claude Code"
+msgstr "Claude Code"
+
+msgid "Other MCP clients (JSON configuration)"
+msgstr "Outros clientes MCP (configuração JSON)"
+
+msgid "Copy configuration"
+msgstr "Copiar configuração"
+
+msgid "Send the key in the <code>Authorization: Bearer</code> header of every request to %(api_url)s. The account's roles decide what it can see and do."
+msgstr "Envie a chave no cabeçalho <code>Authorization: Bearer</code> de cada requisição para %(api_url)s. Os papéis da conta definem o que ela pode ver e fazer."
+
+msgid "Test from a terminal"
+msgstr "Teste em um terminal"
+
+msgid "I have stored the key"
+msgstr "Já guardei a chave"
+
+msgid "Service accounts let other systems use the REST API with the roles you assign. MCP keys let each person connect AI assistants with their own permissions."
+msgstr "Contas de serviço permitem que outros sistemas usem a API REST com os papéis que você atribuir. Chaves MCP permitem que cada pessoa conecte assistentes de IA com as próprias permissões."
+
+msgid "Each account belongs to the administrator who created it; only that person issues its tokens. If the owner leaves or loses administration rights, the account's tokens stop working."
+msgstr "Cada conta pertence ao administrador que a criou; somente essa pessoa emite os tokens dela. Se o responsável sair ou perder os direitos de administração, os tokens da conta param de funcionar."
+
+msgid "Account"
+msgstr "Conta"
+
+msgid "Active tokens"
+msgstr "Tokens ativos"
+
+msgid "Last used"
+msgstr "Último uso"
+
+msgid "Owner lost access, tokens disabled"
+msgstr "Responsável perdeu o acesso, tokens desativados"
+
+msgid "Active,Inactive"
+msgstr "Ativa,Inativa"
+
+msgid "No service accounts."
+msgstr "Nenhuma conta de serviço."
+
+msgid "Create one for each system that needs the REST API."
+msgstr "Crie uma para cada sistema que precise da API REST."
+
+msgid "On: people can create personal keys in My MCP keys."
+msgstr "Ligado: as pessoas podem criar chaves pessoais em Minhas chaves MCP."
+
+msgid "Off: nobody can create keys and existing keys do not work."
+msgstr "Desligado: ninguém pode criar chaves e as chaves existentes não funcionam."
+
+msgid "Turn MCP access off? Every key stops working until it is turned on again."
+msgstr "Desligar o acesso MCP? Todas as chaves param de funcionar até ele ser religado."
+
+msgid "Turn off"
+msgstr "Desligar"
+
+msgid "Turn on"
+msgstr "Ligar"
+
+msgid "Person or key name"
+msgstr "Pessoa ou nome da chave"
+
+msgid "Active MCP keys"
+msgstr "Chaves MCP ativas"
+
+msgid "Access"
+msgstr "Acesso"
+
+msgid "Expires"
+msgstr "Expira"
+
+msgid "Read and change"
+msgstr "Leitura e alteração"
+
+msgid "Revoke this key? The person's assistants lose access immediately."
+msgstr "Revogar esta chave? Os assistentes da pessoa perdem o acesso imediatamente."
+
+msgid "Revoke"
+msgstr "Revogar"
+
+msgid "No active MCP keys."
+msgstr "Nenhuma chave MCP ativa."
+
+msgid "Connect AI assistants such as Claude, Cursor or VS Code to GovTIC. A key acts with your permissions: whatever you cannot see or do, the assistant cannot either."
+msgstr "Conecte assistentes de IA como Claude, Cursor ou VS Code ao GovTIC. A chave age com as suas permissões: o que você não pode ver ou fazer, o assistente também não pode."
+
+msgid "MCP access is turned off for the organization. Ask an administrator to enable it in Settings, API and MCP access. Existing keys do not work while it is off."
+msgstr "O acesso MCP está desligado para a organização. Peça a um administrador que o ligue em Configurações, Acesso por API e MCP. As chaves existentes não funcionam enquanto ele estiver desligado."
+
+msgid "New key"
+msgstr "Nova chave"
+
+msgid "Create key"
+msgstr "Criar chave"
+
+msgid "Keys can be created once MCP access is turned on."
+msgstr "As chaves poderão ser criadas quando o acesso MCP for ligado."
+
+msgid "Good practice"
+msgstr "Boas práticas"
+
+msgid "One key per device or assistant, with a short expiry."
+msgstr "Uma chave por dispositivo ou assistente, com validade curta."
+
+msgid "Leave changes off unless the assistant must create or update records."
+msgstr "Deixe as alterações desligadas, a menos que o assistente precise criar ou atualizar registros."
+
+msgid "Revoke a key at once if a device is lost or the key was shared."
+msgstr "Revogue a chave na hora se um dispositivo for perdido ou a chave tiver sido compartilhada."
+
+msgid "Your keys"
+msgstr "Suas chaves"
+
+msgid "Revoke this key? Assistants using it lose access immediately."
+msgstr "Revogar esta chave? Os assistentes que a usam perdem o acesso imediatamente."
+
+msgid "No keys yet."
+msgstr "Nenhuma chave ainda."
+
+msgid "Create a key, then add it to your AI assistant."
+msgstr "Crie uma chave e depois adicione-a ao seu assistente de IA."
+
+msgid "Settings · API and MCP access"
+msgstr "Configurações · Acesso por API e MCP"
+
+msgid "Deactivate this account? All its tokens stop working immediately."
+msgstr "Desativar esta conta? Todos os tokens dela param de funcionar imediatamente."
+
+msgid "Reactivate"
+msgstr "Reativar"
+
+msgid "The responsible owner is inactive or no longer administers users, so this account's tokens are disabled. Ownership cannot be transferred: create a new service account and deactivate this one."
+msgstr "O responsável está inativo ou não administra mais usuários, então os tokens desta conta estão desativados. A responsabilidade não pode ser transferida: crie uma nova conta de serviço e desative esta."
+
+msgid "Tokens can do only what these roles allow. Grant the least the integration needs."
+msgstr "Os tokens só podem fazer o que estes papéis permitem. Conceda o mínimo de que a integração precisa."
+
+msgid "Manage roles"
+msgstr "Gerenciar papéis"
+
+msgid "Tokens"
+msgstr "Tokens"
+
+msgid "by %(name)s"
+msgstr "por %(name)s"
+
+msgid "Revoke this token? The integration using it stops working immediately."
+msgstr "Revogar este token? A integração que o usa para de funcionar imediatamente."
+
+msgid "No tokens yet."
+msgstr "Nenhum token ainda."
+
+msgid "Issue a token"
+msgstr "Emitir um token"
+
+msgid "Only %(name)s, the responsible owner, can issue tokens for this account."
+msgstr "Somente %(name)s, o responsável, pode emitir tokens para esta conta."
+
+msgid "Service accounts for other systems, and AI assistant access with personal keys."
+msgstr "Contas de serviço para outros sistemas e acesso de assistentes de IA com chaves pessoais."
+
+msgid "Copied."
+msgstr "Copiado."
+
+msgid "Copy failed. Select the text and copy it manually."
+msgstr "Não foi possível copiar. Selecione o texto e copie manualmente."
+
+msgid "You already have %(count)s active key. Revoke one you no longer use to create another."
+msgid_plural "You already have %(count)s active keys. Revoke one you no longer use to create another."
+msgstr[0] "Você já tem %(count)s chave ativa. Revogue uma que não usa mais para criar outra."
+msgstr[1] "Você já tem %(count)s chaves ativas. Revogue uma que não usa mais para criar outra."
+
+msgid "That key was already created and its secret is shown only once. Revoke it if you did not copy it."
+msgstr "Essa chave já foi criada e o segredo dela é exibido uma única vez. Revogue-a se você não o copiou."
+
+msgid "Its tokens were revoked, but the account stays active: {reason}"
+msgstr "Os tokens dela foram revogados, mas a conta continua ativa: {reason}"

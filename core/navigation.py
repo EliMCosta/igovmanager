@@ -315,6 +315,7 @@ ITEMS = {
     ),
     "help": NavigationItem("help", gettext_lazy("Help Center"), "management:help"),
     "my-access": NavigationItem("my-access", gettext_lazy("My access"), "management:my-access"),
+    "my-mcp-keys": NavigationItem("my-mcp-keys", gettext_lazy("My MCP keys"), "management:my-mcp-keys"),
     "compliance-dashboard": NavigationItem(
         "compliance-dashboard",
         gettext_lazy("Dashboard"),
@@ -400,6 +401,9 @@ ITEMS = {
     ),
     "settings-users": NavigationItem(
         "settings-users", gettext_lazy("Users"), "management:user-list", "settings"
+    ),
+    "settings-api-access": NavigationItem(
+        "settings-api-access", gettext_lazy("API and MCP access"), "management:api-access", "settings"
     ),
     "settings-roles": NavigationItem(
         "settings-roles", gettext_lazy("roles and permissions"), "management:access-role-list", "settings"
@@ -747,6 +751,7 @@ def _empty_state() -> dict[str, object]:
 HELP_ANCHORS = {
     "tasks": "#work",
     "my-access": "#access",
+    "my-mcp-keys": "#access",
     "governance-overview": "#governance",
     "guiding_documents": "#documents",
     "architecture": "#catalogs",
@@ -799,6 +804,7 @@ HELP_ANCHORS = {
     "settings-overview": "#administration",
     "settings-modules": "#administration",
     "settings-users": "#administration",
+    "settings-api-access": "#administration",
     "settings-roles": "#administration",
     "settings-units": "#administration",
     "reference-values": "#administration",

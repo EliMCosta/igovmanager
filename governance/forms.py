@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 import uuid
 from datetime import timedelta
 from itertools import groupby
@@ -25,6 +26,7 @@ from core.forms import label_blank_choice, picker_label
 from core.localization import format_date, format_money, format_number, validate_money
 from core.models import (
     CONFIGURATION_CAPABILITIES,
+    KEY_ID_BYTES,
     AccessRole,
     Capability,
     CapabilityCategory,
@@ -4330,3 +4332,52 @@ class FinancialForecastForm(StyledModelForm):
 
 class FinancialImportForm(forms.Form):
     file = forms.FileField(label=gettext_lazy("CSV file"))
+
+
+class ServiceAccountForm(forms.Form):
+    username = forms.SlugField(
+        max_length=60,
+        label=gettext_lazy("Identifier"),
+        help_text=gettext_lazy("Saved as svc-<identifier>. Use lowercase letters, digits and hyphens."),
+    )
+    display_name = forms.CharField(max_length=150, label=gettext_lazy("Name"))
+    purpose = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3}),
+        label=gettext_lazy("Purpose"),
+        help_text=gettext_lazy(
+            "Which system uses the account and for what. You will be its responsible owner."
+        ),
+    )
+
+    def clean_username(self) -> str:
+        username = "svc-" + self.cleaned_data["username"].lower().removeprefix("svc-")
+        if get_user_model().objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError(gettext("This identifier is already in use."))
+        return username
+
+
+class AccessTokenForm(forms.Form):
+    name = forms.CharField(
+        max_length=80,
+        label=gettext_lazy("Name"),
+        help_text=gettext_lazy("Where the key will be used, so you can recognize it later."),
+    )
+    days = forms.TypedChoiceField(coerce=int, label=gettext_lazy("Expires in"))
+    allow_write = forms.BooleanField(
+        required=False,
+        label=gettext_lazy("Allow changes"),
+        help_text=gettext_lazy(
+            "Without it the key can only read. With it, whoever holds the key can create and change "
+            "records with these permissions."
+        ),
+    )
+
+    # Chosen when the form is shown, so resubmitting the same form cannot issue a second secret.
+    key_id = forms.RegexField(r"^[0-9a-f]{12}$", required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, days: tuple[int, ...], title: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.layout_sections = ({"title": title, "fields": ("name", "days", "allow_write")},)
+        self.fields["key_id"].initial = secrets.token_hex(KEY_ID_BYTES)
+        self.fields["days"].choices = [(value, gettext("{days} days").format(days=value)) for value in days]
+        self.fields["days"].initial = days[1]

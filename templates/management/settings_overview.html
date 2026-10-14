@@ -70,6 +70,11 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>{% endif %}
+      {% if can_manage_users %}<a class="settings-card" href="{% scope_link %}{% url 'management:api-access' %}{% endscope_link %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#server"></use></svg></span>
+        <h3>{% translate "API and MCP access" %}</h3>
+        <p>{% translate "Service accounts for other systems, and AI assistant access with personal keys." %}</p>
+      </a>{% endif %}
       {% if can_manage_access_roles %}<a class="settings-card" href="{% scope_link %}{% url 'management:access-role-list' %}{% endscope_link %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg></span>
         <h3>{% translate "Roles and permissions" %}</h3>

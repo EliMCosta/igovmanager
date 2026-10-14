@@ -869,6 +869,22 @@
     toast.addEventListener("focusout", resume);
   };
   window.govticToast = showToast;
+  // <button data-copy="element-id"> copies that field's value (or text) to the clipboard.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-copy]");
+    const source = button && document.getElementById(button.dataset.copy);
+    if (!source) return;
+    const failed = () => {
+      source.select?.();
+      showToast(gettext("Copy failed. Select the text and copy it manually."), "error");
+    };
+    // The Clipboard API exists only in secure contexts (HTTPS or localhost).
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(source.value ?? source.textContent).then(
+      () => showToast(gettext("Copied."), "success"),
+      failed,
+    );
+  });
   // htmx failures were silent: the drawer stayed on "Loading…" and polling just stopped updating.
   let lastRequestError = 0;
   const requestFailed = (event) => {

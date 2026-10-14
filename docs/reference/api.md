@@ -21,7 +21,34 @@ Current verification limitation (2026-09-22): the authenticated schema endpoint 
 
 ## Authentication and CSRF
 
-REST uses `SessionAuthentication` with authenticated access by default. There is no configured API-key, bearer-token, or JWT login. Sign in through `/account/login/`; emergency local superusers must first complete individual MFA enrollment and thereafter submit their TOTP code. An authenticated session awaiting required MFA is not sufficient.
+REST accepts two credentials: a browser session (below) for people, and a bearer token of a **service account** for other systems. There is no password, Basic or JWT login for the API.
+
+### Service accounts and tokens
+
+An administrator who manages users (global `settings.users.manage`) creates a service account in **Settings → API and MCP access**. The account:
+
+- is a named, non-interactive user (`svc-<identifier>`, unusable password, hidden from people pickers); it cannot sign in through any login form;
+- belongs to the administrator who created it. Ownership cannot be transferred, and only the owner issues its tokens. Any user administrator can revoke a token or deactivate the account. If deactivation is refused (open tasks, an occupied position, open projects), the account's tokens are revoked anyway;
+- can do only what its role assignments allow. Assign roles from the account page (**Manage roles**), granting the least the integration needs.
+
+A token is shown once, when issued, and expires after 30, 90, 180 or 365 days. Tokens are read-only unless **Allow changes** was ticked when issuing them. GovTIC stores only a SHA-256 fingerprint of the secret, plus its public key id, last use time and address.
+
+```bash
+curl -H "Authorization: Bearer gtc_sa_<key id>_<secret>" https://govtic.example/api/v1/
+```
+
+Bearer requests need no CSRF token and ignore any session cookie. Responses:
+
+| Status | Meaning |
+| --- | --- |
+| 401 with `WWW-Authenticate: Bearer` | Unknown, malformed, expired or revoked token; inactive or deactivated account; or the owner is inactive or no longer administers users. |
+| 403 | A valid token that cannot make this request: a write with a read-only token, or the account's roles/modules refuse it. |
+
+Rotate a token by issuing a new one, switching the integration over, then revoking the old one. Changes made with a token are audited with source `API`, the service account as actor and the token's key id in the event metadata. Every rejected token is logged as the security event `ACCESS_TOKEN_REJECTED`.
+
+### Browser sessions
+
+Sign in through `/account/login/`; emergency local superusers must first complete individual MFA enrollment and thereafter submit their TOTP code. An authenticated session awaiting required MFA is not sufficient. Superusers cannot use tokens.
 
 For browser code on the same origin, use the session cookie and obtain a current CSRF token from `/account/csrf/`. Session cookies are HTTP-only. Refresh the CSRF token after login because authentication rotates it. Send `X-CSRFToken` for POST, PUT, PATCH, and DELETE, with same-origin credentials and the expected Origin/Referer under HTTPS. Do not disable CSRF or place session cookies in shared scripts.
 

@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection, models, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.translation import gettext, gettext_lazy
 
 from .encryption import EncryptedTextField
@@ -1215,6 +1216,198 @@ class TotpEnrollmentAuthorization(TimeStampedUUIDModel):
         )
 
 
+class ServiceAccount(TimeStampedUUIDModel):
+    """A named, non-interactive API identity owned by the administrator who created it."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="service_account",
+        verbose_name=gettext_lazy("User"),
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        editable=False,
+        related_name="owned_service_accounts",
+        verbose_name=gettext_lazy("Responsible owner"),
+    )
+    purpose = models.TextField(verbose_name=gettext_lazy("Purpose"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Service account")
+        verbose_name_plural = gettext_lazy("Service accounts")
+        ordering = ["user__username"]
+
+    def __str__(self) -> str:
+        return self.user.get_username()
+
+    @classmethod
+    def provision(cls, *, owner, username: str, display_name: str, purpose: str) -> ServiceAccount:
+        with transaction.atomic():
+            user = User(username=username, first_name=display_name)
+            user.set_unusable_password()
+            user.save()
+            UserIdentity.objects.update_or_create(user=user, defaults={"technical_account": True})
+            return cls.objects.create(user=user, owner=owner, purpose=purpose)
+
+    def save(self, *args, **kwargs):
+        if (
+            not self._state.adding
+            and type(self).objects.filter(pk=self.pk).exclude(owner_id=self.owner_id).exists()
+        ):
+            raise ValidationError({"owner": gettext("The owner of a service account cannot be transferred.")})
+        return super().save(*args, **kwargs)
+
+    @cached_property
+    def owner_has_access(self) -> bool:
+        from core.permissions import has_action_capability
+
+        return self.owner.is_active and has_action_capability(
+            self.owner, CapabilityCode.SETTINGS_USERS_MANAGE, "read", unit_id=""
+        )
+
+
+class AccessTokenKind(models.TextChoices):
+    SERVICE = "SERVICE", gettext_lazy("Service account token")
+    MCP = "MCP", gettext_lazy("MCP key")
+
+
+KEY_ID_BYTES = 6
+TOKEN_PREFIXES = {AccessTokenKind.SERVICE: "gtc_sa", AccessTokenKind.MCP: "gtc_mcp"}
+API_PREFIX = "/api/v1/"
+MCP_PATH = "/mcp"
+# Access control and integration secrets stay out of reach of AI agents, even for administrators.
+MCP_DENIED_API_PREFIXES = (f"{API_PREFIX}settings/", f"{API_PREFIX}integrations/")
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def token_digest(secret: str) -> str:
+    # The secret is 256 random bits, so a fast unsalted hash is enough.
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+class AccessTokenQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(active_token_filter())
+
+
+def active_token_filter(prefix: str = "") -> Q:
+    """Tokens that still work; keep in step with AccessToken.is_active."""
+    return Q(**{f"{prefix}revoked_at": None, f"{prefix}expires_at__gt": timezone.now()})
+
+
+class AccessToken(ImmutableIdentityModel):
+    """A bearer credential; only the SHA-256 of its secret is stored."""
+
+    objects = AccessTokenQuerySet.as_manager()
+
+    id = models.BigAutoField(primary_key=True, verbose_name=gettext_lazy("Id"))
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="access_tokens",
+        verbose_name=gettext_lazy("User"),
+    )
+    kind = models.CharField(max_length=8, choices=AccessTokenKind.choices, verbose_name=gettext_lazy("Kind"))
+    name = models.CharField(max_length=80, verbose_name=gettext_lazy("Name"))
+    key_id = models.CharField(max_length=16, unique=True, editable=False, verbose_name=gettext_lazy("Key id"))
+    hashed_secret = models.CharField(
+        max_length=64, editable=False, verbose_name=gettext_lazy("Hashed secret")
+    )
+    allow_write = models.BooleanField(default=False, verbose_name=gettext_lazy("Allow changes"))
+    # SET_NULL: a person who issued or revoked a token can still be deleted; the audit trail keeps who.
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        editable=False,
+        related_name="+",
+        verbose_name=gettext_lazy("Created by"),
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=gettext_lazy("Created at"))
+    expires_at = models.DateTimeField(verbose_name=gettext_lazy("Expires at"))
+    revoked_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Revoked at"))
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=gettext_lazy("Revoked by"),
+    )
+    last_used_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last used at"))
+    last_used_ip = models.GenericIPAddressField(
+        null=True, blank=True, verbose_name=gettext_lazy("Last used from")
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Access token")
+        verbose_name_plural = gettext_lazy("Access tokens")
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.key_id})"
+
+    @classmethod
+    def issue(cls, *, user, kind, name, days, allow_write, created_by, key_id="") -> tuple[AccessToken, str]:
+        import secrets
+
+        key_id = key_id or secrets.token_hex(KEY_ID_BYTES)
+        secret = secrets.token_urlsafe(32)
+        token = cls.objects.create(
+            user=user,
+            kind=kind,
+            name=name,
+            key_id=key_id,
+            hashed_secret=token_digest(secret),
+            allow_write=allow_write,
+            created_by=created_by,
+            expires_at=timezone.now() + timedelta(days=days),
+        )
+        return token, f"{TOKEN_PREFIXES[kind]}_{key_id}_{secret}"
+
+    @classmethod
+    def authenticate(cls, raw: str) -> AccessToken | None:
+        """The token matching the plaintext, whatever its state; None for unknown or forged keys."""
+        import hmac
+
+        for kind, prefix in TOKEN_PREFIXES.items():
+            if raw.startswith(f"{prefix}_"):
+                key_id, _, secret = raw.removeprefix(f"{prefix}_").partition("_")
+                token = (
+                    cls.objects.select_related("user__service_account__owner")
+                    .filter(kind=kind, key_id=key_id)
+                    .first()
+                )
+                if token and secret and hmac.compare_digest(token.hashed_secret, token_digest(secret)):
+                    return token
+        return None
+
+    @property
+    def is_active(self) -> bool:
+        return self.revoked_at is None and self.expires_at > timezone.now()
+
+    def permits(self, method: str, path: str) -> bool:
+        if self.kind == AccessTokenKind.MCP and path == MCP_PATH:
+            return True  # The JSON-RPC transport is POST; its API sub-requests are checked here too.
+        if method not in SAFE_METHODS and not self.allow_write:
+            return False
+        if self.kind == AccessTokenKind.SERVICE:
+            return path.startswith(API_PREFIX)
+        return (
+            path.startswith(API_PREFIX)
+            and not path.startswith(MCP_DENIED_API_PREFIXES)
+            and method != "DELETE"
+        )
+
+    def revoke(self, by) -> None:
+        if self.revoked_at is None:
+            self.revoked_at = timezone.now()
+            self.revoked_by = by
+            self.save(update_fields=["revoked_at", "revoked_by"])
+
+
 class AuditEvent(ImmutableIdentityModel):
     id = models.BigAutoField(primary_key=True, verbose_name=gettext_lazy("Id"))
     occurred_at = models.DateTimeField(
@@ -1297,8 +1490,10 @@ class AuditEvent(ImmutableIdentityModel):
         after: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> AuditEvent:
-        from core.audit import notify_audit_observers, redact
+        from core.audit import audit_access_key, notify_audit_observers, redact
 
+        if access_key := audit_access_key.get():
+            metadata = {**(metadata or {}), "access_key": access_key}
         with transaction.atomic():
             cls.lock_trail()
             previous = cls.objects.order_by("-id").only("entry_hash").first()
@@ -1767,6 +1962,13 @@ class GovernanceSettings(ImmutableIdentityModel):
         default=180, verbose_name=gettext_lazy("Renewal decision deadline (days before end)")
     )
     alert_days = models.JSONField(default=default_alert_days, verbose_name=gettext_lazy("Alert days"))
+    mcp_enabled = models.BooleanField(
+        default=False,
+        verbose_name=gettext_lazy("Allow MCP access"),
+        help_text=gettext_lazy(
+            "People can create personal keys that let AI agents act with their permissions."
+        ),
+    )
     updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
 
     def clean(self) -> None:

@@ -1,0 +1,84 @@
+import json
+
+import pytest
+from django.urls import reverse
+
+from core.models import AuditEvent, GovernanceSettings, Role
+from tests.support.access_tokens import bearer, mcp_key
+
+pytestmark = pytest.mark.django_db
+
+
+def rpc(client, raw, method, params=None, *, message_id=1, **headers):
+    message = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+    if message_id is not None:
+        message["id"] = message_id
+    return client.post(
+        reverse("mcp"), json.dumps(message), content_type="application/json", **bearer(raw), **headers
+    )
+
+
+def call(client, raw, name, **arguments):
+    response = rpc(client, raw, "tools/call", {"name": name, "arguments": arguments})
+    assert response.status_code == 200, response.content
+    return response.json()["result"]
+
+
+def test_initialize_and_tool_list_follow_the_key(client, user_factory):
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    _key, raw = mcp_key(user)
+    init = rpc(client, raw, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}})
+    assert init.json()["result"]["protocolVersion"] == "2025-06-18"
+    assert rpc(client, raw, "notifications/initialized", message_id=None).status_code == 202
+    tools = {tool["name"] for tool in rpc(client, raw, "tools/list").json()["result"]["tools"]}
+    assert tools == {"list_collections", "describe_collection", "get"}
+    _key, writer = mcp_key(user, allow_write=True)
+    assert "write" in {tool["name"] for tool in rpc(client, writer, "tools/list").json()["result"]["tools"]}
+    assert (
+        rpc(client, raw, "tools/call", {"name": "write", "arguments": {}}).json()["error"]["code"] == -32602
+    )
+
+
+def test_tools_read_with_the_users_permissions(client, user_factory):
+    _key, raw = mcp_key(user_factory(role=Role.CONTRACT_MANAGER))
+    collections = call(client, raw, "list_collections")
+    assert not collections["isError"] and "portfolio/suppliers" in collections["content"][0]["text"]
+    assert not call(client, raw, "get", path="portfolio/suppliers", query={"page": 1})["isError"]
+    assert (
+        "legal_name"
+        in call(client, raw, "describe_collection", collection="portfolio/suppliers")["content"][0]["text"]
+    )
+    _key, nobody = mcp_key(user_factory(role=None))
+    denied = call(client, nobody, "get", path="portfolio/suppliers")
+    assert denied["isError"] or '"results":[]' in denied["content"][0]["text"]
+
+
+@pytest.mark.parametrize("path", ["settings/users", "integrations/glpi", "../admin", "Tasks"])
+def test_settings_integrations_and_odd_paths_are_refused(client, user_factory, path):
+    _key, raw = mcp_key(user_factory(role=Role.ADMIN), allow_write=True)
+    assert call(client, raw, "get", path=path)["isError"]
+
+
+def test_write_creates_records_audited_as_mcp(client, user_factory):
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    key, raw = mcp_key(user, allow_write=True)
+    data = {"legal_name": "Agent supplier", "tax_id": "AB-9", "tax_country": "US"}
+    result = call(client, raw, "write", method="POST", path="portfolio/suppliers", data=data)
+    assert not result["isError"], result
+    created = json.loads(result["content"][0]["text"].split("\n", 1)[1])
+    event = AuditEvent.objects.get(object_id=created["id"], action="CREATE")
+    assert (event.actor, event.source, event.metadata["access_key"]) == (user, "MCP", key.key_id)
+    assert call(client, raw, "write", method="DELETE", path=f"portfolio/suppliers/{created['id']}")["isError"]
+
+
+def test_kill_switch_origin_and_transport_rules(client, user_factory):
+    _key, raw = mcp_key(user_factory(role=Role.VIEWER))
+    assert rpc(client, raw, "ping", HTTP_ORIGIN="https://evil.example").status_code == 403
+    assert client.get(reverse("mcp"), **bearer(raw)).status_code == 405
+    assert (
+        client.post(reverse("mcp"), "[]", content_type="application/json", **bearer(raw)).status_code == 400
+    )
+    assert rpc(client, raw, "nope").json()["error"]["code"] == -32601
+    assert client.post(reverse("mcp"), "{}", content_type="application/json").status_code == 401
+    GovernanceSettings.objects.filter(singleton=1).update(mcp_enabled=False)
+    assert rpc(client, raw, "ping").status_code == 403

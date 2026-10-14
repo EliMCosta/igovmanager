@@ -5,6 +5,7 @@ from django.utils.functional import lazy
 from django.views.generic import RedirectView
 
 from core.forms import TotpAdminAuthenticationForm
+from core.mcp import mcp_endpoint
 from core.translation_catalog import JavaScriptCatalog
 from core.views import organization_logo
 from integrations.release_transport import release_artifact, release_callback
@@ -35,4 +36,5 @@ urlpatterns = [
     path("manage/", include("governance.management_urls")),
     path("account/", include("core.urls")),
     path("api/v1/", include("config.api_urls")),
+    path("mcp", mcp_endpoint, name="mcp"),
 ]

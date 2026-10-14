@@ -1,0 +1,52 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Copy your key now" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% if token.kind == 'MCP' %}{% translate "My MCP keys" %}{% else %}{% translate "Service account token" %}{% endif %}</span>
+    <h1>{% translate "Copy your key now" %}</h1>
+    <p class="page-header-description">{% blocktranslate with name=token.name expires=token.expires_at|date:"SHORT_DATE_FORMAT" %}"{{ name }}" is ready and expires on {{ expires }}.{% endblocktranslate %}</p>
+  </div>
+</header>
+
+<div class="ui-alert ui-alert-warning mb-4" role="alert">
+  <strong>{% translate "This is the only time the key is shown." %}</strong>
+  {% translate "GovTIC keeps only a fingerprint of it. Store it in a password or secret manager; never in code, chat or tickets. If you lose it, revoke it and create a new one." %}
+</div>
+
+<section class="panel mb-4">
+  <label class="ui-label" for="issued-key">{% translate "Key" %}</label>
+  <div class="flex gap-2">
+    <input class="ui-input font-mono" id="issued-key" value="{{ raw }}" readonly autocomplete="off" spellcheck="false">
+    <button class="ui-button ui-button-primary" type="button" data-copy="issued-key">{% translate "Copy" %}</button>
+  </div>
+  <p class="text-sm text-muted mt-2">{% if token.allow_write %}{% translate "Access: read and change." %}{% else %}{% translate "Access: read only." %}{% endif %} {% translate "Key id" %}: <code>{{ token.key_id }}</code></p>
+</section>
+
+<section class="panel mb-4">
+  <h2>{% translate "How to use it" %}</h2>
+  {% if token.kind == 'MCP' %}
+  <p>{% translate "MCP server address" %}: <code>{{ mcp_url }}</code></p>
+  <label class="ui-label" for="claude-command">{% translate "Claude Code" %}</label>
+  <div class="flex gap-2 mb-4">
+    <input class="ui-input font-mono" id="claude-command" value="{{ claude_command }}" readonly>
+    <button class="ui-button ui-button-secondary" type="button" data-copy="claude-command">{% translate "Copy" %}</button>
+  </div>
+  <p class="ui-label" id="client-config-label">{% translate "Other MCP clients (JSON configuration)" %}</p>
+  <pre class="payload-preview compact-json" id="client-config" aria-labelledby="client-config-label" tabindex="0">{{ client_config }}</pre>
+  <button class="ui-button ui-button-secondary mt-2" type="button" data-copy="client-config">{% translate "Copy configuration" %}</button>
+  {% else %}
+  <p>{% blocktranslate %}Send the key in the <code>Authorization: Bearer</code> header of every request to {{ api_url }}. The account's roles decide what it can see and do.{% endblocktranslate %}</p>
+  <label class="ui-label" for="curl-command">{% translate "Test from a terminal" %}</label>
+  <div class="flex gap-2">
+    <input class="ui-input font-mono" id="curl-command" value="{{ curl_command }}" readonly>
+    <button class="ui-button ui-button-secondary" type="button" data-copy="curl-command">{% translate "Copy" %}</button>
+  </div>
+  {% endif %}
+</section>
+
+<p><a class="ui-button ui-button-primary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "I have stored the key" %}</a></p>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

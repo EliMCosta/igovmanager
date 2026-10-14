@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
 from django.utils.translation.trans_real import parse_accept_lang_header
 
-from .audit import audit_actor_id, audit_request_id, audit_source
+from .audit import audit_access_key, audit_actor_id, audit_request_id, audit_source
 from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, enrollment_authorizations, is_totp_verified, requires_totp
 from .models import TotpCredential
 from .unit_scope import analysis_request, bind_management_unit_scope, scope_url
@@ -42,6 +42,109 @@ class ModuleAvailabilityMiddleware:
         return None
 
 
+INTERNAL_TOKEN_KEY = "govtic.access_token"
+
+
+class AccessTokenMiddleware:
+    """Authenticate bearer tokens on the API and the MCP endpoint.
+
+    Runs before the audit context so changes are attributed to the token's user. DRF's
+    SessionAuthentication then accepts request.user as set here; CSRF does not apply because
+    the browser never sends the credential by itself. MCP tool calls re-enter through the
+    WSGI environ key INTERNAL_TOKEN_KEY, which clients cannot set (headers become HTTP_*).
+    """
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        from .models import MCP_PATH, AccessToken
+
+        if not (request.path.startswith("/api/") or request.path == MCP_PATH):
+            return self.get_response(request)
+        token = request.META.get(INTERNAL_TOKEN_KEY)
+        internal = isinstance(token, AccessToken)
+        if not internal:
+            scheme, _, raw = request.headers.get("Authorization", "").partition(" ")
+            if scheme.lower() != "bearer":
+                return self.get_response(request)
+            token = AccessToken.authenticate(raw.strip())
+            if token is None:
+                return self._reject(request, "unknown_token", 401)
+        # A re-entered MCP call already passed the full check; only its API path is new.
+        if internal and not token.permits(request.method, request.path):
+            return self._reject(request, "outside_token_scope", 403, token=token)
+        if not internal and (refusal := self._refusal(token, request)):
+            return self._reject(request, *refusal, token=token)
+        request.user = token.user
+        request.access_token = token
+        request._dont_enforce_csrf_checks = True
+        if not internal:
+            self._touch(request, token)
+        key = audit_access_key.set(token.key_id)
+        try:
+            return self.get_response(request)
+        finally:
+            audit_access_key.reset(key)
+
+    @staticmethod
+    def _refusal(token, request) -> tuple[str, int] | None:
+        from .models import AccessTokenKind, GovernanceSettings
+
+        if not token.is_active:
+            return "expired_or_revoked", 401
+        if not token.user.is_active or token.user.is_superuser:
+            return "inactive_user", 401
+        account = getattr(token.user, "service_account", None)  # Loaded by AccessToken.authenticate.
+        if token.kind == AccessTokenKind.SERVICE:
+            if account is None or not account.owner_has_access:
+                return "owner_without_access", 401
+        elif account is not None:
+            return "service_account_mcp", 401
+        elif not GovernanceSettings.load().mcp_enabled:
+            return "mcp_disabled", 403
+        if not token.permits(request.method, request.path):
+            return "outside_token_scope", 403
+        return None
+
+    @staticmethod
+    def _reject(request, reason, status, token=None) -> JsonResponse:
+        from .security_events import security_event
+
+        security_event(
+            "ACCESS_TOKEN_REJECTED",
+            request=request,
+            reason=f"{reason} {token.key_id}" if token else reason,
+            status=status,
+            actor=token.user if token else None,
+        )
+        messages_by_status = {
+            401: gettext("The access token is invalid, expired or revoked."),
+            403: gettext("This access token does not allow this request."),
+        }
+        response = JsonResponse({"detail": messages_by_status[status]}, status=status)
+        if status == 401:
+            response["WWW-Authenticate"] = 'Bearer realm="govtic", error="invalid_token"'
+        return response
+
+    @staticmethod
+    def _touch(request, token) -> None:
+        from datetime import timedelta
+
+        from django.db.models import Q
+        from django.utils import timezone
+
+        from .auth_throttle import client_address
+        from .models import AccessToken
+
+        now = timezone.now()
+        address = client_address(request)
+        # A queryset update skips the audit signals: usage is telemetry, not a change of record.
+        AccessToken.objects.filter(
+            Q(last_used_at__isnull=True) | Q(last_used_at__lt=now - timedelta(minutes=1)), pk=token.pk
+        ).update(last_used_at=now, last_used_ip=address if address != "unknown" else None)
+
+
 class RequestContextMiddleware:
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
@@ -57,7 +160,12 @@ class RequestContextMiddleware:
         trace.get_current_span().set_attribute("request.id", str(request_id))
         actor_token = audit_actor_id.set(request.user.pk if request.user.is_authenticated else None)
         request_token = audit_request_id.set(request_id)
-        source_token = audit_source.set("API" if request.path.startswith("/api/") else "WEB")
+        access_token = getattr(request, "access_token", None)
+        if access_token is not None and access_token.kind == "MCP":
+            source = "MCP"
+        else:
+            source = "API" if request.path.startswith("/api/") else "WEB"
+        source_token = audit_source.set(source)
         try:
             from .module_access import read_module_availability
             from .permissions import read_capability_snapshot, unit_tree_scope

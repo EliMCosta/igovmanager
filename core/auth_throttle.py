@@ -24,7 +24,7 @@ def _digest(dimension: str, value: str) -> str:
     return hashlib.sha256(material).hexdigest()
 
 
-def _source(request) -> str:
+def client_address(request) -> str:
     peer = str(request.META.get("REMOTE_ADDR") or "unknown")
     try:
         address = ipaddress.ip_address(peer)
@@ -39,7 +39,7 @@ def _keys(request, username: str) -> tuple[tuple[str, int], tuple[str, int]]:
     account = unicodedata.normalize("NFKC", username).strip().casefold()[:150]
     return (
         (_digest("account", account), ACCOUNT_THRESHOLD),
-        (_digest("source", _source(request)), SOURCE_THRESHOLD),
+        (_digest("source", client_address(request)), SOURCE_THRESHOLD),
     )
 
 

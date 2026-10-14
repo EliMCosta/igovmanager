@@ -14,7 +14,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from core.auth_throttle import _keys, _source
+from core.auth_throttle import _keys, client_address
 from core.encryption import decrypt, encrypt
 from core.models import AuthenticationThrottle, BackgroundJob, TotpCredential, TotpEnrollmentAuthorization
 from integrations.models import GLPIConnection, GLPIWebhookSubscription, WebhookEvent
@@ -68,11 +68,11 @@ def test_server_error_page_shows_the_request_id():
 def test_throttle_canonicalization_and_proxy_boundary(settings):
     req = RequestFactory().get("/", REMOTE_ADDR="192.0.2.1", HTTP_X_REAL_IP="198.51.100.8")
     assert _keys(req, "ａｌｉｃｅ")[0] == _keys(req, "alice")[0]
-    assert _source(req) == "192.0.2.1"
+    assert client_address(req) == "192.0.2.1"
     settings.AUTH_TRUSTED_PROXY_CIDRS = ["192.0.2.0/24"]
-    assert _source(req) == "198.51.100.8"
+    assert client_address(req) == "198.51.100.8"
     req.META["HTTP_X_REAL_IP"] = "invalid, ip"
-    assert _source(req) == "192.0.2.1"
+    assert client_address(req) == "192.0.2.1"
 
 
 def test_nonstaff_cannot_login_via_admin(client, user_factory):
