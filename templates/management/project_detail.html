@@ -16,6 +16,7 @@
 {% if plan_allowed_start %}{% blocktranslate asvar allowed_start with date=plan_allowed_start|date:"SHORT_DATE_FORMAT" %}The plan now allows starting on {{ date }}: adjust the planned start.{% endblocktranslate %}
 <p class="ui-alert ui-alert-info" role="status">{% if can_manage %}{% module_link "management:project-edit" %}<a href="{% scope_link %}{% url 'management:project-edit' project.pk %}?planned_start={{ plan_allowed_start|date:'Y-m-d' }}#id_planned_start{% endscope_link %}">{{ allowed_start }}</a>{% endmodule_link %}{% else %}{{ allowed_start }}{% endif %}</p>
 {% endif %}
+{% if baseline_missing %}<p class="ui-alert ui-alert-warning" role="status">{{ baseline_missing }} {% module_link "management:project-baseline-create" %}<a href="{% scope_link %}{% url 'management:project-baseline-create' project.pk %}{% endscope_link %}">{% translate "Register baseline" %}</a>{% endmodule_link %}</p>{% endif %}
 {% if bpm_cycles %}
 <section class="panel mb-4">
   <h2>{% translate "Process improvements" %}</h2>

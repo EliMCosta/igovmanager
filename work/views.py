@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext, pgettext_lazy
+from django.utils.translation import gettext, gettext_lazy, gettext_noop, ngettext, pgettext, pgettext_lazy
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
@@ -432,6 +432,12 @@ def project_create(request: HttpRequest) -> HttpResponse:
     )
 
 
+BASELINE_MISSING = gettext_noop(
+    "The project has no schedule baseline yet: a project manager who sees every task registers it so "
+    "schedule variance has a reference."
+)
+
+
 @login_required
 def project_detail(request: HttpRequest, pk) -> HttpResponse:
     project = get_object_or_404(
@@ -472,6 +478,13 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "scope_rows": scope_rows,
         "plan_key_results": supported_key_results(project, request.user) if detailed else [],
         "plan_actions": linked_actions(project, request.user) if detailed else [],
+        # The activation baseline is skipped when the activator cannot see every task.
+        "baseline_missing": gettext(BASELINE_MISSING)
+        if detailed
+        and project.status in {ProjectStatus.ACTIVE, ProjectStatus.PAUSED}
+        and can_manage_project(request.user, project)
+        and not project.schedule_baselines.exists()
+        else "",
     }
     return render(request, "management/project_detail.html", context)
 
@@ -610,6 +623,8 @@ def project_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
         messages.error(request, _validation_text(exc))
     else:
         messages.success(request, gettext("Status of updated project."))
+        if target == ProjectStatus.ACTIVE and not project.schedule_baselines.exists():
+            messages.warning(request, gettext(BASELINE_MISSING))
     if request.POST.get("return_to") == "detail":
         return redirect("management:project-detail", pk=project.pk)
     return redirect("management:project-edit", pk=project.pk)

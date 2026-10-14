@@ -860,6 +860,30 @@ def test_first_activation_records_a_schedule_baseline(ppm):
     assert project.schedule_baselines.count() == 1
 
 
+def test_skipped_activation_baseline_is_announced_until_registered(ppm, client, monkeypatch):
+    from django.contrib.messages import get_messages
+
+    from tests.support.planning_helpers import plan_execution
+    from work import project_services
+
+    actor, project, *_ = ppm
+    plan_execution(project=project)
+
+    def hidden_tasks(**kwargs):
+        raise PermissionDenied("The project contains restricted tasks.")
+
+    monkeypatch.setattr(project_services, "create_baseline", hidden_tasks)
+    client.force_login(actor)
+    response = client.post(
+        reverse("management:project-transition", args=[project.pk, "activate"]), {"return_to": "detail"}
+    )
+    assert not project.schedule_baselines.exists()
+    assert any("no schedule baseline" in str(m) for m in get_messages(response.wsgi_request))
+    page = client.get(reverse("management:project-detail", args=[project.pk]))
+    assert page.context["baseline_missing"]
+    assert reverse("management:project-baseline-create", args=[project.pk]) in page.content.decode()
+
+
 def test_overdue_open_work_cannot_forecast_a_finish_before_today(ppm):
     from work.services import create_task
 

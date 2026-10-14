@@ -539,7 +539,8 @@
     "work/services.py#_cancel_open_project_tasks": "9f88ecca983653fd46d457d50eab0dcd8f8d1c3b5cd6a2cc185f083d658621bd",
     "work/services.py#create_project": "6dad1626c358a1b3b98e698851732cc354fbeb6eaf6bd4d39d59c21017758557",
     "work/services.py#project_close_issues": "b7b261348062c3e974bcda0cb74f0071fa75c5ef92e1ecbfdf939211dee126b2",
-    "work/services.py#transition_project": "88023ac4cece592663efa7672f24e4b47414314b9422625d35955c5933acab1e"
+    "work/services.py#transition_project": "88023ac4cece592663efa7672f24e4b47414314b9422625d35955c5933acab1e",
+    "work/views.py#project_transition": "67e306c245c91b696516b5cdd0a272f16f160ee94fc45fd07bbde6aaab7c174b"
   },
   "project-scheduling": {
     "work/gantt_services.py#apply_gantt": "da01381c8b98dc202e11a6f45a5fa784b692cb62bba143b2b5f31bf53cdc58af",
@@ -549,7 +550,8 @@
     "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176",
     "work/project_services.py#simulate_schedule": "87504dbc46a983f763589d7736edf9217ae9a1cf9188f3602ab9a0aa2b7fb414",
     "work/services.py#_activation_baseline": "b33d3ef18acafb6879dcaea9885d9de1c8298637e72c8388f0d9adf420bac099",
-    "work/services.py#update_task": "251aa784ade67895f35b45ed58f6d5c4a27c5869f737c1105fdb8dba0ef51226"
+    "work/services.py#update_task": "251aa784ade67895f35b45ed58f6d5c4a27c5869f737c1105fdb8dba0ef51226",
+    "work/views.py#project_transition": "67e306c245c91b696516b5cdd0a272f16f160ee94fc45fd07bbde6aaab7c174b"
   },
   "publication": {
     "governance/services/publication.py#approve": "c7f13c5f79b96c11db143b05fe5e62271f3930f9cfef02427496a41f16c3f857",

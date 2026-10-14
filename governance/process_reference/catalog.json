@@ -9409,7 +9409,8 @@
         "work/services.py#_cancel_open_project_tasks",
         "work/services.py#create_project",
         "work/services.py#project_close_issues",
-        "work/services.py#transition_project"
+        "work/services.py#transition_project",
+        "work/views.py#project_transition"
       ],
       "destinations": [
         {
@@ -9595,7 +9596,7 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope. When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "description": "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope. When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists.",
       "purpose": "Activate eligible project",
       "inputs": "Project readiness and current planning authority",
       "outputs": "Active project and activation baseline",
@@ -9605,7 +9606,8 @@
         "governance/services/pdca.py#require_project",
         "work/project_configuration.py#require_portfolio_ready",
         "work/services.py#_activation_baseline",
-        "work/services.py#transition_project"
+        "work/services.py#transition_project",
+        "work/views.py#project_transition"
       ],
       "trigger": "Ready to activate eligible project: Project readiness and current planning authority.",
       "nodes": [
@@ -9692,16 +9694,17 @@
       "level_label": "Task",
       "parent": "project-delivery-activate",
       "operational_category": "OPERATION",
-      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists.",
       "purpose": "Activate eligible project",
       "inputs": "Activated project schedule",
       "outputs": "Activation baseline",
       "actor": "GovTIC",
       "element_id": "Activity_project_delivery_activate_baseline",
       "sources": [
-        "work/services.py#_activation_baseline"
+        "work/services.py#_activation_baseline",
+        "work/views.py#project_transition"
       ],
-      "instructions": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "instructions": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Project activated for the first time.",
@@ -11880,7 +11883,8 @@
         "work/project_services.py#save_resource",
         "work/project_services.py#simulate_schedule",
         "work/services.py#_activation_baseline",
-        "work/services.py#update_task"
+        "work/services.py#update_task",
+        "work/views.py#project_transition"
       ],
       "destinations": [
         {
@@ -12272,7 +12276,7 @@
       "level_label": "Activity",
       "parent": "project-scheduling",
       "operational_category": "OPERATION",
-      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists.",
       "purpose": "Record the activation baseline",
       "inputs": "Activated project schedule",
       "outputs": "Activation baseline",
@@ -12280,7 +12284,8 @@
       "element_id": "Activity_activation",
       "sources": [
         "work/project_services.py#create_baseline",
-        "work/services.py#_activation_baseline"
+        "work/services.py#_activation_baseline",
+        "work/views.py#project_transition"
       ],
       "trigger": "Ready to record the activation baseline: First project activation.",
       "nodes": [
@@ -12322,7 +12327,7 @@
       "level_label": "Task",
       "parent": "project-scheduling-activation",
       "operational_category": "OPERATION",
-      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists.",
       "purpose": "Record the activation baseline",
       "inputs": "Activated project schedule",
       "outputs": "Activation baseline",
@@ -12330,9 +12335,10 @@
       "element_id": "Activity_project_scheduling_activation_record",
       "sources": [
         "work/project_services.py#create_baseline",
-        "work/services.py#_activation_baseline"
+        "work/services.py#_activation_baseline",
+        "work/views.py#project_transition"
       ],
-      "instructions": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "instructions": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Project activated for the first time.",

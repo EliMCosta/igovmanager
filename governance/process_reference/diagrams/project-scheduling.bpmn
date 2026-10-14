@@ -63,7 +63,7 @@
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_activation" name="Record the activation baseline" calledElement="Process_project-scheduling-activation">
-      <bpmn:documentation>When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.</bpmn:documentation>
+      <bpmn:documentation>When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded: the activator is warned, and the project page asks its managers to register the baseline until one exists.</bpmn:documentation>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
