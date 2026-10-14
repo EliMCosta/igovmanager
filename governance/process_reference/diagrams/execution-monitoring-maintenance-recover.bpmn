@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Recover missing observations" processRef="Process_execution-monitoring-maintenance-recover" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-monitoring-maintenance-recover" isExecutable="false">
-    <bpmn:documentation>Recover missed events from audit evidence, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.</bpmn:documentation>
+    <bpmn:documentation>Every hour, ingest audited operations of the last 7 days that have no process event yet, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_execution_monitoring_maintenance_recover_recover" name="Recover from immutable audit evidence">
-      <bpmn:documentation>Recover missed events from audit evidence, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.</bpmn:documentation>
+      <bpmn:documentation>Every hour, ingest audited operations of the last 7 days that have no process event yet, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -61824,3 +61824,803 @@ msgstr "Plano em REVIEW; autoridade de revisão de continuidade (reatribuir) na 
 msgctxt "process reference"
 msgid "New reviewer, notification and REASSIGN transition with the reason."
 msgstr "Novo revisor, notificação e transição REASSIGN com o motivo."
+
+msgctxt "process reference"
+msgid "Submit or discard?: Submit → Submit measurement; Discard → Discard draft or returned measurement."
+msgstr "Enviar ou descartar?: Enviar → Enviar medição; Descartar → Descartar medição em rascunho ou devolvida."
+
+msgctxt "process reference"
+msgid "Review outcome?: Return with reason → Define indicator and record value; Approve → Freeze approved measurement; Reassign reviewer → Reassign measurement reviewer."
+msgstr "Resultado da análise?: Devolver com motivo → Definir indicador e registrar valor; Aprovar → Congelar medição aprovada; Reatribuir revisor → Reatribuir revisor da medição."
+
+msgctxt "process reference"
+msgid "Submit or discard?"
+msgstr "Enviar ou descartar?"
+
+msgctxt "process reference"
+msgid "Discard draft or returned measurement"
+msgstr "Descartar medição em rascunho ou devolvida"
+
+msgctxt "process reference"
+msgid "Measurement discarded"
+msgstr "Medição descartada"
+
+msgctxt "process reference"
+msgid "Reassign measurement reviewer"
+msgstr "Reatribuir revisor da medição"
+
+msgctxt "process reference"
+msgid "Submit"
+msgstr "Enviar"
+
+msgctxt "process reference"
+msgid "Discard"
+msgstr "Descartar"
+
+msgctxt "process reference"
+msgid "The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder."
+msgstr "O revisor designado, diferente do registrador, confere período, fonte e valor e aprova a medição ou a devolve com motivo ao registrador."
+
+msgctxt "process reference"
+msgid "Measurement in REVIEW without a source monitoring period; indicator review authority in the indicator's unit; the actor is the designated reviewer."
+msgstr "Medição em REVIEW sem período de acompanhamento de origem; autoridade de revisão de indicadores na unidade do indicador; o ator é o revisor designado."
+
+msgctxt "process reference"
+msgid "While the measurement is in review, a holder of indicator review reassignment authority in the indicator's unit designates another eligible reviewer, other than the recorder and the current reviewer, with a reason; the new reviewer is notified."
+msgstr "Enquanto a medição está em revisão, quem tem autoridade de reatribuição da revisão de indicadores na unidade do indicador designa outro revisor elegível, diferente do registrador e do revisor atual, com motivo; o novo revisor é notificado."
+
+msgctxt "process reference"
+msgid "Measurement in review, eligible reviewer and reason"
+msgstr "Medição em revisão, revisor elegível e motivo"
+
+msgctxt "process reference"
+msgid "Measurement assigned to the new reviewer"
+msgstr "Medição atribuída ao novo revisor"
+
+msgctxt "process reference"
+msgid "Submitted measurement needs another reviewer."
+msgstr "Medição enviada precisa de outro revisor."
+
+msgctxt "process reference"
+msgid "The recorder deletes a draft or returned measurement recorded by mistake. A measurement from a planning monitoring period, or one other records use as evidence, cannot be deleted; correct it instead."
+msgstr "O registrador exclui uma medição em rascunho ou devolvida registrada por engano. Uma medição de período de acompanhamento do planejamento, ou usada como evidência por outros registros, não pode ser excluída; corrija-a."
+
+msgctxt "process reference"
+msgid "Draft or returned measurement"
+msgstr "Medição em rascunho ou devolvida"
+
+msgctxt "process reference"
+msgid "Deleted measurement"
+msgstr "Medição excluída"
+
+msgctxt "process reference"
+msgid "Draft or returned measurement is no longer needed."
+msgstr "Medição em rascunho ou devolvida não é mais necessária."
+
+msgctxt "process reference"
+msgid "Measurement in DRAFT or RETURNED, recorded by the actor, without a source monitoring period."
+msgstr "Medição em DRAFT ou RETURNED, registrada pelo ator, sem período de acompanhamento de origem."
+
+msgctxt "process reference"
+msgid "The measurement no longer appears on the indicator and the recorder's submit task is settled."
+msgstr "A medição não aparece mais no indicador e a tarefa de envio do registrador é encerrada."
+
+msgctxt "process reference"
+msgid "Measurement in REVIEW without a source monitoring period; indicator review reassignment authority in the indicator's unit."
+msgstr "Medição em REVIEW sem período de acompanhamento de origem; autoridade de reatribuição da revisão de indicadores na unidade do indicador."
+
+msgctxt "process reference"
+msgid "Reviewer change and reason recorded in the measurement history."
+msgstr "Troca de revisor e motivo registrados no histórico da medição."
+
+msgctxt "process reference"
+msgid "Approving a newer revision of the plan cancels the open, in-review and returned periods of the superseded revision."
+msgstr "Aprovar uma revisão mais recente do plano cancela os períodos abertos, em revisão e devolvidos da revisão substituída."
+
+msgctxt "process reference"
+msgid "Deliberation outcome?: Return with reason → Record progress and evidence; Approve → Preserve official monitoring snapshot; Reassign recorder → Replace decision recorder."
+msgstr "Resultado da deliberação?: Devolver com motivo → Registrar andamento e evidência; Aprovar → Preservar instantâneo oficial de acompanhamento; Reatribuir registrador → Substituir registrador da decisão."
+
+msgctxt "process reference"
+msgid "Improvements to verify?: Yes → Verify improvement results; No → Approved period monitoring snapshot."
+msgstr "Melhorias a verificar?: Sim → Verificar resultados das melhorias; Não → Instantâneo de acompanhamento do período aprovado."
+
+msgctxt "process reference"
+msgid "Analyze results and register improvements"
+msgstr "Analisar resultados e registrar melhorias"
+
+msgctxt "process reference"
+msgid "Deliberation outcome?"
+msgstr "Resultado da deliberação?"
+
+msgctxt "process reference"
+msgid "Replace decision recorder"
+msgstr "Substituir registrador da decisão"
+
+msgctxt "process reference"
+msgid "Improvements to verify?"
+msgstr "Melhorias a verificar?"
+
+msgctxt "process reference"
+msgid "Verify improvement results"
+msgstr "Verificar resultados das melhorias"
+
+msgctxt "process reference"
+msgid "Newer plan revision approved"
+msgstr "Revisão mais recente do plano aprovada"
+
+msgctxt "process reference"
+msgid "Cancel periods of the superseded plan revision"
+msgstr "Cancelar períodos da revisão substituída do plano"
+
+msgctxt "process reference"
+msgid "Monitoring period cancelled"
+msgstr "Período de acompanhamento cancelado"
+
+msgctxt "process reference"
+msgid "Reassign recorder"
+msgstr "Reatribuir registrador"
+
+msgctxt "process reference"
+msgid "While the period is open or returned, the owners of each objective, action, goal, budget, risk and indicator commitment record its status and evidence; plan indicator measurements recorded here are decided with the period."
+msgstr "Enquanto o período está aberto ou devolvido, os responsáveis por cada objetivo, ação, meta, orçamento, risco e compromisso de indicador registram sua situação e evidência; as medições de indicadores do plano registradas aqui são decididas com o período."
+
+msgctxt "process reference"
+msgid "Period OPEN or RETURNED; planning monitoring or contribution authority as owner of the monitored item, or as cycle monitor."
+msgstr "Período OPEN ou RETURNED; autoridade de acompanhamento ou contribuição do planejamento como responsável pelo item acompanhado ou como monitor do ciclo."
+
+msgctxt "process reference"
+msgid "Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate statuses, measurements and PDCA analyses, freeze the report snapshot and submit it, with its plan measurements, to an eligible body recorder."
+msgstr "Após o fim do período, recalcule o progresso dos objetivos pelos resultados-chave (estratégico) ou KPIs (tático, operacional), valide situações, medições e análises PDCA, congele o instantâneo do relatório e envie-o, com as medições do plano, a um registrador elegível do órgão."
+
+msgctxt "process reference"
+msgid "Period OPEN or RETURNED and ended; planning monitoring publish authority in the cycle and cycle owner or team membership; lessons learned recorded for the plan's final period."
+msgstr "Período OPEN ou RETURNED e encerrado; autoridade de publicação do acompanhamento do planejamento no ciclo e ser responsável pelo ciclo ou membro da equipe; lições aprendidas registradas no período final do plano."
+
+msgctxt "process reference"
+msgid "The assigned recorder checks that the report is unchanged since submission and records approval or return with reference, date, opinion and evidence."
+msgstr "O registrador designado confere que o relatório não mudou desde o envio e registra a aprovação ou devolução com referência, data, parecer e evidência."
+
+msgctxt "process reference"
+msgid "Period in REVIEW; the actor is the assigned decision recorder, eligible for the final body and independent from the submitter."
+msgstr "Período em REVIEW; o ator é o registrador da decisão designado, elegível no órgão final e independente de quem enviou."
+
+msgctxt "process reference"
+msgid "On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned."
+msgstr "Na aprovação, mantém o instantâneo congelado no envio como relatório oficial, aprova as medições do plano do período e atualiza a situação e o progresso de cada objetivo, salvo se um período posterior já o fez. Uma devolução retorna as medições do plano como devolvidas."
+
+msgctxt "process reference"
+msgid "Official monitoring snapshot and updated objective status"
+msgstr "Instantâneo oficial de acompanhamento e situação dos objetivos atualizada"
+
+msgctxt "process reference"
+msgid "Expire requests and alert regularization"
+msgstr "Expirar solicitações e alertar regularização"
+
+msgctxt "process reference"
+msgid "Expiry and regularization alerts issued"
+msgstr "Alertas de expiração e regularização emitidos"
+
+msgctxt "process reference"
+msgid "Draft plan revision discarded"
+msgstr "Revisão do plano em rascunho descartada"
+
+msgctxt "process reference"
+msgid "Expire requests of a discarded draft"
+msgstr "Expirar solicitações de rascunho descartado"
+
+msgctxt "process reference"
+msgid "Pending requests expired"
+msgstr "Solicitações pendentes expiradas"
+
+msgctxt "process reference"
+msgid "A cycle manager selects an action of the draft or returned plan revision and records the urgency justification, authorized scope and regularization date. The action definition is snapshotted and eligible final-body recorders are notified; the chair, or another eligible recorder, gets the decision task."
+msgstr "Um gestor do ciclo seleciona uma ação da revisão do plano em rascunho ou devolvida e registra a justificativa de urgência, o escopo autorizado e a data de regularização. A definição da ação é preservada em instantâneo e os registradores elegíveis do órgão final são notificados; o presidente, ou outro registrador elegível, recebe a tarefa de decisão."
+
+msgctxt "process reference"
+msgid "Plan revision DRAFT or RETURNED; planning management authority in the cycle and cycle owner or team membership; regularization date not in the past."
+msgstr "Revisão do plano em DRAFT ou RETURNED; autoridade de gestão do planejamento no ciclo e ser responsável pelo ciclo ou membro da equipe; data de regularização não vencida."
+
+msgctxt "process reference"
+msgid "Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected."
+msgstr "Aprove ou rejeite com a referência da decisão e a evidência de suporte. Uma solicitação com a data de regularização vencida não pode ser decidida, e uma cuja definição da ação mudou só pode ser rejeitada."
+
+msgctxt "process reference"
+msgid "Pending request; the recorder is eligible for the final body and is not the requester."
+msgstr "Solicitação pendente; o registrador é elegível no órgão final e não é o solicitante."
+
+msgctxt "process reference"
+msgid "Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed."
+msgstr "O trabalho controlado só começa se a ação for executável naquela data e estiver coberta por uma revisão aprovada do plano em vigor ou, enquanto sua revisão estiver em rascunho, devolvida, em apreciação ou em revisão, por uma autorização aprovada que corresponda à definição da ação e cuja data de regularização não tenha passado."
+
+msgctxt "process reference"
+msgid "Bring the plan revision that contains the action to approval before the regularization date. After that date the authorization no longer authorizes new starts, and daily alerts continue until the revision is approved."
+msgstr "Leve à aprovação a revisão do plano que contém a ação antes da data de regularização. Depois dessa data a autorização não autoriza novos inícios, e os alertas diários continuam até a revisão ser aprovada."
+
+msgctxt "process reference"
+msgid "Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one. Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts."
+msgstr "Diariamente, uma solicitação pendente cuja data de regularização passou torna-se EXPIRED: sua tarefa de decisão é encerrada e o solicitante é notificado. Uma solicitação expirada não pode ser decidida; registre uma nova. Diariamente, para cada autorização aprovada cuja data de regularização chegou sem que a revisão do plano esteja aprovada, notifica o responsável pelo ciclo, o responsável pela ação, o solicitante, o registrador da decisão e o presidente do órgão final de que novos inícios dependem de autorização vigente. Uma revisão descartada não gera alertas."
+
+msgctxt "process reference"
+msgid "Pending requests and approved authorizations with their regularization dates"
+msgstr "Solicitações pendentes e autorizações aprovadas com suas datas de regularização"
+
+msgctxt "process reference"
+msgid "Expired requests and regularization alerts"
+msgstr "Solicitações expiradas e alertas de regularização"
+
+msgctxt "process reference"
+msgid "Daily planning alerts run."
+msgstr "Execução diária dos alertas do planejamento."
+
+msgctxt "process reference"
+msgid "Expire overdue pending requests"
+msgstr "Expirar solicitações pendentes vencidas"
+
+msgctxt "process reference"
+msgid "Alert overdue regularization"
+msgstr "Alertar regularização vencida"
+
+msgctxt "process reference"
+msgid "When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts."
+msgstr "Quando um gestor do ciclo descarta a revisão do plano em rascunho ou devolvida, suas solicitações pendentes passam a EXPIRED e as tarefas de decisão são encerradas. As autorizações aprovadas permanecem como evidência, mas deixam de autorizar trabalho e de gerar alertas de regularização."
+
+msgctxt "process reference"
+msgid "Discarded plan revision and its authorizations"
+msgstr "Revisão do plano descartada e suas autorizações"
+
+msgctxt "process reference"
+msgid "Expired pending requests"
+msgstr "Solicitações pendentes expiradas"
+
+msgctxt "process reference"
+msgid "A cycle manager discards the draft plan revision."
+msgstr "Um gestor do ciclo descarta a revisão do plano em rascunho."
+
+msgctxt "process reference"
+msgid "Plan revision DRAFT or RETURNED discarded by a cycle manager."
+msgstr "Revisão do plano em DRAFT ou RETURNED descartada por um gestor do ciclo."
+
+msgctxt "process reference"
+msgid "Expired and approved authorizations listed in the discard record."
+msgstr "Autorizações expiradas e aprovadas listadas no registro do descarte."
+
+msgctxt "process reference"
+msgid "Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one."
+msgstr "Diariamente, uma solicitação pendente cuja data de regularização passou torna-se EXPIRED: sua tarefa de decisão é encerrada e o solicitante é notificado. Uma solicitação expirada não pode ser decidida; registre uma nova."
+
+msgctxt "process reference"
+msgid "Pending requests and their regularization dates"
+msgstr "Solicitações pendentes e suas datas de regularização"
+
+msgctxt "process reference"
+msgid "Expired requests"
+msgstr "Solicitações expiradas"
+
+msgctxt "process reference"
+msgid "Pending request with a regularization date in the past."
+msgstr "Solicitação pendente com data de regularização vencida."
+
+msgctxt "process reference"
+msgid "Request decision EXPIRED and recorded in the action history."
+msgstr "Decisão da solicitação EXPIRED e registrada no histórico da ação."
+
+msgctxt "process reference"
+msgid "Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts."
+msgstr "Diariamente, para cada autorização aprovada cuja data de regularização chegou sem que a revisão do plano esteja aprovada, notifica o responsável pelo ciclo, o responsável pela ação, o solicitante, o registrador da decisão e o presidente do órgão final de que novos inícios dependem de autorização vigente. Uma revisão descartada não gera alertas."
+
+msgctxt "process reference"
+msgid "Approved authorizations and their regularization dates"
+msgstr "Autorizações aprovadas e suas datas de regularização"
+
+msgctxt "process reference"
+msgid "Regularization alerts"
+msgstr "Alertas de regularização"
+
+msgctxt "process reference"
+msgid "Approved authorization due for regularization; plan revision not approved and not discarded."
+msgstr "Autorização aprovada com regularização vencida; revisão do plano não aprovada e não descartada."
+
+msgctxt "process reference"
+msgid "Daily regularization notifications sent to each recipient."
+msgstr "Notificações diárias de regularização enviadas a cada destinatário."
+
+msgctxt "process reference"
+msgid "Approved authorization; planning management authority in the cycle and cycle owner or team membership."
+msgstr "Autorização aprovada; autoridade de gestão do planejamento no ciclo e ser responsável pelo ciclo ou membro da equipe."
+
+msgctxt "process reference"
+msgid "A follow-up started from a still-open cycle cancels that cycle, so the process keeps one open cycle."
+msgstr "Um acompanhamento iniciado a partir de um ciclo ainda aberto cancela esse ciclo, de modo que o processo mantém um único ciclo aberto."
+
+msgctxt "process reference"
+msgid "Operational baseline exists?: Yes → Design TO BE and delivery scope; No → Analyze current process."
+msgstr "Existe linha de base operacional?: Sim → Desenhar TO BE e escopo de entrega; Não → Analisar processo atual."
+
+msgctxt "process reference"
+msgid "Implementation outcome?: Ready to adopt → Adopt implemented baseline; Return to design → Design TO BE and delivery scope; Baseline changed → Start linked follow-up."
+msgstr "Resultado da implementação?: Pronto para adoção → Adotar linha de base implementada; Voltar ao desenho → Desenhar TO BE e escopo de entrega; Linha de base alterada → Iniciar acompanhamento vinculado."
+
+msgctxt "process reference"
+msgid "Defer or cancel?: Defer → Defer improvement cycle; Cancel → Cancel improvement cycle."
+msgstr "Adiar ou cancelar?: Adiar → Adiar ciclo de melhoria; Cancelar → Cancelar ciclo de melhoria."
+
+msgctxt "process reference"
+msgid "Deferred cycle outcome?: Resume → Resume deferred cycle; Cancel while deferred → Cancel improvement cycle."
+msgstr "Destino do ciclo adiado?: Retomar → Retomar ciclo adiado; Cancelar enquanto adiado → Cancelar ciclo de melhoria."
+
+msgctxt "process reference"
+msgid "Open cycle must stop"
+msgstr "Ciclo aberto precisa parar"
+
+msgctxt "process reference"
+msgid "Defer or cancel?"
+msgstr "Adiar ou cancelar?"
+
+msgctxt "process reference"
+msgid "Defer improvement cycle"
+msgstr "Adiar ciclo de melhoria"
+
+msgctxt "process reference"
+msgid "Deferred cycle outcome?"
+msgstr "Destino do ciclo adiado?"
+
+msgctxt "process reference"
+msgid "Resume deferred cycle"
+msgstr "Retomar ciclo adiado"
+
+msgctxt "process reference"
+msgid "Cycle resumed at its saved stage"
+msgstr "Ciclo retomado na etapa salva"
+
+msgctxt "process reference"
+msgid "Cancel improvement cycle"
+msgstr "Cancelar ciclo de melhoria"
+
+msgctxt "process reference"
+msgid "Cycle cancelled"
+msgstr "Ciclo cancelado"
+
+msgctxt "process reference"
+msgid "Ready to adopt"
+msgstr "Pronto para adoção"
+
+msgctxt "process reference"
+msgid "Return to design"
+msgstr "Voltar ao desenho"
+
+msgctxt "process reference"
+msgid "Baseline changed"
+msgstr "Linha de base alterada"
+
+msgctxt "process reference"
+msgid "Defer"
+msgstr "Adiar"
+
+msgctxt "process reference"
+msgid "Cancel while deferred"
+msgstr "Cancelar enquanto adiado"
+
+msgctxt "process reference"
+msgid "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time."
+msgstr "Sem linha de base operacional o ciclo começa aqui: registre o problema, a análise e a evidência de linha de base, modele o AS IS e envie-o para revisão independente. Um ciclo sobre uma linha de base existente começa no desenho. Um processo tem um único ciclo de melhoria aberto por vez."
+
+msgctxt "process reference"
+msgid "Process management authority in every participating unit; no other open cycle for the process. When a cycle task is linked to a plan action for execution, recording the analysis requires planning authorization for that action."
+msgstr "Autoridade de gestão de processos em todas as unidades participantes; nenhum outro ciclo aberto para o processo. Quando uma tarefa do ciclo está vinculada a uma ação do plano para execução, registrar a análise exige autorização do planejamento para essa ação."
+
+msgctxt "process reference"
+msgid "A process manager with approval authority in every participating unit who did not create, save, submit or link context to the model approves the AS IS as the operational baseline, moving the cycle to design, or returns it, with decision evidence."
+msgstr "Um gestor de processos com autoridade de aprovação em todas as unidades participantes que não criou, salvou, enviou nem vinculou contexto ao modelo aprova o AS IS como linha de base operacional, levando o ciclo ao desenho, ou o devolve, com evidência da decisão."
+
+msgctxt "process reference"
+msgid "Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here."
+msgstr "Registre a análise e a evidência de linha de base, modele o TO BE, vincule práticas, controles, riscos e a rota de implementação (tarefas, projetos, mudanças, liberações, transições ou encaminhamentos) e envie-o para revisão independente. Um ciclo sobre uma linha de base existente começa aqui."
+
+msgctxt "process reference"
+msgid "Cycle in DESIGN; process management authority in every participating unit."
+msgstr "Ciclo em DESIGN; autoridade de gestão de processos em todas as unidades participantes."
+
+msgctxt "process reference"
+msgid "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation."
+msgstr "Um gestor de processos com autoridade de aprovação em todas as unidades participantes que não moldou o modelo aprova ou devolve o TO BE e seu escopo de entrega, com evidência da decisão; a aprovação leva o ciclo à implementação."
+
+msgctxt "process reference"
+msgid "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again."
+msgstr "Conclua o trabalho exigido nos módulos responsáveis; um encaminhamento vai ao gestor de destino, que o cria, vincula ou recusa. A adoção exige todas as entregas obrigatórias prontas ou dispensadas, ao menos um item de implementação obrigatório e o escopo aprovado inalterado; caso contrário, volte ao desenho. Quem encaminha o ciclo aceita um encaminhamento recusado com motivo: a entrega deixa de bloquear a adoção e os requisitos aprovados não mudam, até a entrega ser encaminhada de novo."
+
+msgctxt "process reference"
+msgid "Declined referral to waive?"
+msgstr "Encaminhamento recusado a dispensar?"
+
+msgctxt "process reference"
+msgid "Waive a declined referral"
+msgstr "Dispensar encaminhamento recusado"
+
+msgctxt "process reference"
+msgid "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design."
+msgstr "Conclua o trabalho exigido nos módulos responsáveis; um encaminhamento vai ao gestor de destino, que o cria, vincula ou recusa. A adoção exige todas as entregas obrigatórias prontas ou dispensadas, ao menos um item de implementação obrigatório e o escopo aprovado inalterado; caso contrário, volte ao desenho."
+
+msgctxt "process reference"
+msgid "Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again."
+msgstr "Quem encaminha o ciclo aceita um encaminhamento recusado com motivo: a entrega deixa de bloquear a adoção e os requisitos aprovados não mudam, até a entrega ser encaminhada de novo."
+
+msgctxt "process reference"
+msgid "Declined referral and waiver reason"
+msgstr "Encaminhamento recusado e motivo da dispensa"
+
+msgctxt "process reference"
+msgid "Waived delivery"
+msgstr "Entrega dispensada"
+
+msgctxt "process reference"
+msgid "Destination manager declined a referral."
+msgstr "O gestor de destino recusou um encaminhamento."
+
+msgctxt "process reference"
+msgid "Cycle in ANALYZE, DESIGN or IMPLEMENT with a declined referral; process management update authority in every participating unit."
+msgstr "Ciclo em ANALYZE, DESIGN ou IMPLEMENT com encaminhamento recusado; autoridade de atualização na gestão de processos em todas as unidades participantes."
+
+msgctxt "process reference"
+msgid "Waiver and reason recorded in the cycle history."
+msgstr "Dispensa e motivo registrados no histórico do ciclo."
+
+msgctxt "process reference"
+msgid "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements."
+msgstr "Revisores independentes são notificados para revisá-lo. Um deles, que não seja o responsável nem o criador, registra EFFECTIVE, PARTIAL ou INEFFECTIVE, usando uma medição aprovada se houver indicador acordado. Todo resultado encerra o ciclo e verifica as melhorias de serviço vinculadas."
+
+msgctxt "process reference"
+msgid "Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle."
+msgstr "Inicie um acompanhamento sobre a linha de base atual a partir de um ciclo encerrado ou cancelado, ou de um ciclo em implementação cuja linha de base mudou. Um ciclo de origem ainda aberto é cancelado como substituído pelo acompanhamento, de modo que o processo mantém um único ciclo aberto."
+
+msgctxt "process reference"
+msgid "Defer a cycle in analysis, design or implementation with evidence. It keeps the stage to resume, and models under review lose their pending decision."
+msgstr "Adie com evidência um ciclo em análise, desenho ou implementação. Ele guarda a etapa para retomar, e os modelos em revisão perdem a decisão pendente."
+
+msgctxt "process reference"
+msgid "Open cycle and deferral evidence"
+msgstr "Ciclo aberto e evidência do adiamento"
+
+msgctxt "process reference"
+msgid "Deferred cycle"
+msgstr "Ciclo adiado"
+
+msgctxt "process reference"
+msgid "Cycle must pause."
+msgstr "O ciclo precisa ser pausado."
+
+msgctxt "process reference"
+msgid "Resume a deferred cycle with evidence; it returns to the stage it was deferred from."
+msgstr "Retome com evidência um ciclo adiado; ele volta à etapa em que foi adiado."
+
+msgctxt "process reference"
+msgid "Deferred cycle and evidence"
+msgstr "Ciclo adiado e evidência"
+
+msgctxt "process reference"
+msgid "Cycle at its saved stage"
+msgstr "Ciclo na etapa salva"
+
+msgctxt "process reference"
+msgid "Deferred cycle can continue."
+msgstr "O ciclo adiado pode continuar."
+
+msgctxt "process reference"
+msgid "Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically."
+msgstr "Cancele com evidência qualquer ciclo aberto; seus modelos, decisões e histórico de entregas são preservados e um acompanhamento pode partir dele. Iniciar um acompanhamento a partir de um ciclo ainda aberto o cancela automaticamente."
+
+msgctxt "process reference"
+msgid "Open cycle and cancellation evidence"
+msgstr "Ciclo aberto e evidência do cancelamento"
+
+msgctxt "process reference"
+msgid "Cancelled cycle"
+msgstr "Ciclo cancelado"
+
+msgctxt "process reference"
+msgid "Cycle will not continue."
+msgstr "O ciclo não vai continuar."
+
+msgctxt "process reference"
+msgid "Cycle not CLOSED or CANCELLED; process management update authority in every participating unit."
+msgstr "Ciclo que não esteja CLOSED nem CANCELLED; autoridade de atualização na gestão de processos em todas as unidades participantes."
+
+msgctxt "process reference"
+msgid "Cancellation and evidence recorded in the cycle history."
+msgstr "Cancelamento e evidência registrados no histórico do ciclo."
+
+msgctxt "process reference"
+msgid "Cycle DEFERRED; process management update authority in every participating unit."
+msgstr "Ciclo em DEFERRED; autoridade de atualização na gestão de processos em todas as unidades participantes."
+
+msgctxt "process reference"
+msgid "Resumption and evidence recorded in the cycle history."
+msgstr "Retomada e evidência registradas no histórico do ciclo."
+
+msgctxt "process reference"
+msgid "Cycle in ANALYZE, DESIGN or IMPLEMENT; process management update authority in every participating unit."
+msgstr "Ciclo em ANALYZE, DESIGN ou IMPLEMENT; autoridade de atualização na gestão de processos em todas as unidades participantes."
+
+msgctxt "process reference"
+msgid "Deferral and evidence recorded in the cycle history."
+msgstr "Adiamento e evidência registrados no histórico do ciclo."
+
+msgctxt "process reference"
+msgid "Origin cycle CLOSED, CANCELLED, or IMPLEMENT with a changed baseline, and no other open cycle; process management authority in every participating unit."
+msgstr "Ciclo de origem em CLOSED, CANCELLED, ou IMPLEMENT com linha de base alterada, e nenhum outro ciclo aberto; autoridade de gestão de processos em todas as unidades participantes."
+
+msgctxt "process reference"
+msgid "Create linked task?: Yes → Create improvement work; No → Carry out corrective work."
+msgstr "Criar tarefa vinculada?: Sim → Criar trabalho de melhoria; Não → Executar trabalho corretivo."
+
+msgctxt "process reference"
+msgid "Effective?: Effective → Verified service improvement; Further improvement required → Carry out corrective work."
+msgstr "Efetiva?: Efetiva → Melhoria de serviço verificada; Nova melhoria necessária → Executar trabalho corretivo."
+
+msgctxt "process reference"
+msgid "Monitored deviation detected"
+msgstr "Desvio monitorado detectado"
+
+msgctxt "process reference"
+msgid "Open improvement from a monitored deviation"
+msgstr "Abrir melhoria a partir de desvio monitorado"
+
+msgctxt "process reference"
+msgid "Pending improvements reviewed"
+msgstr "Melhorias pendentes em revisão"
+
+msgctxt "process reference"
+msgid "Improvement queue reviewed"
+msgstr "Fila de melhorias revisada"
+
+msgctxt "process reference"
+msgid "Alert overdue improvements"
+msgstr "Alertar melhorias em atraso"
+
+msgctxt "process reference"
+msgid "Overdue owners alerted"
+msgstr "Responsáveis em atraso alertados"
+
+msgctxt "process reference"
+msgid "Record the improvement with owner, unit, expected result and due date, or the capability assessment; the owner is notified to treat it. Improvements also arrive from planning-need triage and process improvement referrals."
+msgstr "Registre a melhoria com responsável, unidade, resultado esperado e prazo, ou a avaliação de capacidade; o responsável é notificado para tratá-la. Melhorias também chegam da triagem de necessidades do planejamento e de encaminhamentos da melhoria de processos."
+
+msgctxt "process reference"
+msgid "Governance management create authority in the improvement's unit."
+msgstr "Autoridade de criação na gestão da governança na unidade da melhoria."
+
+msgctxt "process reference"
+msgid "Create the linked task for the improvement owner through the service-management action, once per improvement and before it is verified effective."
+msgstr "Crie a tarefa vinculada para o responsável pela melhoria pela ação de gestão de serviços, uma vez por melhoria e antes de ela ser verificada como efetiva."
+
+msgctxt "process reference"
+msgid "Improvement without a task and not yet effective; governance management update authority in its unit."
+msgstr "Melhoria sem tarefa e ainda não efetiva; autoridade de atualização na gestão da governança em sua unidade."
+
+msgctxt "process reference"
+msgid "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner."
+msgstr "O responsável pela melhoria inicia o tratamento e registra a ação realizada, o que encaminha a melhoria à verificação independente. Uma tarefa vinculada, quando criada, é atribuída ao responsável."
+
+msgctxt "process reference"
+msgid "The actor is the improvement owner; improvement not yet effective and not already awaiting verification."
+msgstr "O ator é o responsável pela melhoria; melhoria ainda não efetiva e que não esteja aguardando verificação."
+
+msgctxt "process reference"
+msgid "Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements."
+msgstr "Depois que o responsável registra a ação realizada, quem tem autoridade de revisão na gestão da governança na unidade, que não seja o responsável, registra a evidência e se ela é efetiva; um resultado não efetivo a devolve ao responsável para outra ação. Verificar um ciclo de melhoria de processo também verifica as melhorias vinculadas."
+
+msgctxt "process reference"
+msgid "Action recorded after the last verification; governance management review authority in the unit; the actor is not the improvement owner."
+msgstr "Ação registrada após a última verificação; autoridade de revisão na gestão da governança na unidade; o ator não é o responsável pela melhoria."
+
+msgctxt "process reference"
+msgid "Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO."
+msgstr "Abre uma melhoria, uma vez por origem, para seu responsável quando uma observação de serviço viola o acordo, uma métrica de capacidade atinge o limite ou a previsão, uma observação de configuração diverge, registros operacionais atingem a contagem de ocorrências de uma regra, ou um exercício de continuidade termina parcial ou com falha ou não atinge o RTO ou o RPO."
+
+msgctxt "process reference"
+msgid "Recorded deviation and its configured owner"
+msgstr "Desvio registrado e seu responsável configurado"
+
+msgctxt "process reference"
+msgid "Open service improvement"
+msgstr "Melhoria de serviço aberta"
+
+msgctxt "process reference"
+msgid "A monitored service, capacity, configuration, operation or continuity deviation is recorded."
+msgstr "Um desvio monitorado de serviço, capacidade, configuração, operação ou continuidade é registrado."
+
+msgctxt "process reference"
+msgid "Each day, notify the owner of every improvement not yet verified effective whose due date has passed, once per overdue milestone."
+msgstr "Diariamente, notifica o responsável por cada melhoria ainda não verificada como efetiva cujo prazo passou, uma vez por marco de atraso."
+
+msgctxt "process reference"
+msgid "Improvements not yet effective and their due dates"
+msgstr "Melhorias ainda não efetivas e seus prazos"
+
+msgctxt "process reference"
+msgid "Overdue improvement alerts"
+msgstr "Alertas de melhorias em atraso"
+
+msgctxt "process reference"
+msgid "Daily service-management reviews run."
+msgstr "Execução diária das revisões da gestão de serviços."
+
+msgctxt "process reference"
+msgid "Improvement past its due date and not verified effective."
+msgstr "Melhoria com prazo vencido e não verificada como efetiva."
+
+msgctxt "process reference"
+msgid "Overdue notification sent to the improvement owner."
+msgstr "Notificação de atraso enviada ao responsável pela melhoria."
+
+msgctxt "process reference"
+msgid "Deviation recorded through the source service; no improvement yet for that source."
+msgstr "Desvio registrado pelo serviço de origem; ainda sem melhoria para essa origem."
+
+msgctxt "process reference"
+msgid "Improvement with its source key and owner."
+msgstr "Melhoria com sua chave de origem e responsável."
+
+msgctxt "process reference"
+msgid "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence."
+msgstr "Ação de acompanhamento?: Correção justificada → Corrigir o horário do evento observado; Preparar medição → Preparar evidências de acompanhamento."
+
+msgctxt "process reference"
+msgid "Execution monitoring"
+msgstr "Monitoramento da execução"
+
+msgctxt "process reference"
+msgid "Audited operation recorded"
+msgstr "Operação auditada registrada"
+
+msgctxt "process reference"
+msgid "Process event recorded"
+msgstr "Evento de processo registrado"
+
+msgctxt "process reference"
+msgid "Hourly schedule"
+msgstr "Agenda horária"
+
+msgctxt "process reference"
+msgid "Execution monitoring reviewed"
+msgstr "Monitoramento da execução em análise"
+
+msgctxt "process reference"
+msgid "Correction replayed"
+msgstr "Correção reprocessada"
+
+msgctxt "process reference"
+msgid "The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation."
+msgstr "O observador de auditoria registra cada transição de negócio suportada no momento em que ocorre, dentro da transação da operação auditada, mapeada para identificadores estáveis de atividades do processo com identidade do evento e instantâneos da origem, e reproduz a execução na hora; uma reprodução que falha é sinalizada para a manutenção horária. Fluxos não mapeados permanecem fora da instrumentação de execução."
+
+msgctxt "process reference"
+msgid "Every hour, ingest audited operations of the last 7 days that have no process event yet, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state."
+msgstr "A cada hora, ingere as operações auditadas dos últimos 7 dias que ainda não têm evento de processo, incluindo origens excluídas somente quando houver instantâneo imutável suficiente. Não fabrique transições a partir do estado mutável atual."
+
+msgctxt "process reference"
+msgid "Audit history of the last 7 days"
+msgstr "Histórico de auditoria dos últimos 7 dias"
+
+msgctxt "process reference"
+msgid "Hourly maintenance runs."
+msgstr "Execução horária da manutenção."
+
+msgctxt "process reference"
+msgid "Audit events of instrumented records without a process event."
+msgstr "Eventos de auditoria de registros instrumentados sem evento de processo."
+
+msgctxt "process reference"
+msgid "Rebuild executions whose live replay failed by replaying their recorded events and corrections. Compare observed evidence with supported authoritative sources and record reconciliation or missing evidence. Maintenance does not execute the business process."
+msgstr "Reconstrói as execuções cuja reprodução imediata falhou, reproduzindo seus eventos e correções registrados. Comparar a evidência observada com as fontes de referência compatíveis e registrar a reconciliação ou a evidência ausente. A manutenção não executa o processo de negócio."
+
+msgctxt "process reference"
+msgid "Rebuild executions whose live replay failed by replaying their recorded events and corrections."
+msgstr "Reconstrói as execuções cuja reprodução imediata falhou, reproduzindo seus eventos e correções registrados."
+
+msgctxt "process reference"
+msgid "Provide the corrected occurrence time and reason through the scoped correction action; the execution is replayed at once. Preserve the original event and correction audit history."
+msgstr "Informe o horário corrigido da ocorrência e o motivo pela ação de correção no escopo; a execução é reproduzida na hora. Preserve o evento original e o histórico de auditoria da correção."
+
+msgctxt "process reference"
+msgid "Observed event not yet corrected; process management update authority in the execution's unit; corrected time not in the future."
+msgstr "Evento observado ainda não corrigido; autoridade de atualização na gestão de processos na unidade da execução; horário corrigido não futuro."
+
+msgctxt "process reference"
+msgid "Indicator management create authority in the indicator's unit and process read authority for the executions it is based on."
+msgstr "Autoridade de criação na gestão de indicadores na unidade do indicador e autoridade de leitura de processos sobre as execuções em que se baseia."
+
+msgctxt "process reference"
+msgid "While the period is open or returned, record the PDCA analysis, with decision and justification, of each action with control or continuity commitments, at-risk status or unsatisfactory evidence. A Correct or Replan decision needs an improvement with owner and deadline, which creates a task for the owner or links one of the action's tasks."
+msgstr "Enquanto o período está aberto ou devolvido, registre a análise PDCA, com decisão e justificativa, de cada ação com compromissos de controle ou continuidade, situação em risco ou evidência insatisfatória. Uma decisão Corrigir ou Replanejar exige uma melhoria com responsável e prazo, que cria uma tarefa para o responsável ou vincula uma das tarefas da ação."
+
+msgctxt "process reference"
+msgid "Period progress, control and continuity evidence"
+msgstr "Andamento do período e evidência de controles e continuidade"
+
+msgctxt "process reference"
+msgid "PDCA analyses and improvements with owner and deadline"
+msgstr "Análises PDCA e melhorias com responsável e prazo"
+
+msgctxt "process reference"
+msgid "Period progress recorded and results to analyze."
+msgstr "Andamento do período registrado e resultados a analisar."
+
+msgctxt "process reference"
+msgid "After the period is approved and the linked task, if any, is done, a cycle monitor other than the improvement owner records the result verification, which completes the improvement and settles the owner's request."
+msgstr "Depois que o período é aprovado e a tarefa vinculada, se houver, está concluída, um monitor do ciclo que não seja o responsável pela melhoria registra a verificação do resultado, o que conclui a melhoria e encerra a solicitação ao responsável."
+
+msgctxt "process reference"
+msgid "Approved period, improvement and completed task"
+msgstr "Período aprovado, melhoria e tarefa concluída"
+
+msgctxt "process reference"
+msgid "Verified improvement"
+msgstr "Melhoria verificada"
+
+msgctxt "process reference"
+msgid "Period approved and improvement work done."
+msgstr "Período aprovado e trabalho de melhoria concluído."
+
+msgctxt "process reference"
+msgid "While the report is in deliberation, a holder of planning management reassignment authority in every unit of the cycle replaces the decision recorder with another eligible member of the final body, with a reason; the period's plan measurements follow the new recorder, who is notified."
+msgstr "Enquanto o relatório está em deliberação, quem tem autoridade de reatribuição na gestão do planejamento em todas as unidades do ciclo substitui o registrador da decisão por outro membro elegível do órgão final, com motivo; as medições do plano do período passam ao novo registrador, que é notificado."
+
+msgctxt "process reference"
+msgid "Period in deliberation, eligible recorder and reason"
+msgstr "Período em deliberação, registrador elegível e motivo"
+
+msgctxt "process reference"
+msgid "Period assigned to the new recorder"
+msgstr "Período atribuído ao novo registrador"
+
+msgctxt "process reference"
+msgid "Report in deliberation needs another recorder."
+msgstr "Relatório em deliberação precisa de outro registrador."
+
+msgctxt "process reference"
+msgid "When a newer revision of the plan is approved, a legacy plan is registered, or a new strategic revision no longer holds a dependent tactical plan, the approved revision is superseded: its open, in-review and returned periods become CANCELLED and their unfinished plan measurements are cancelled."
+msgstr "Quando uma revisão mais recente do plano é aprovada, um plano legado é registrado, ou uma nova revisão estratégica deixa de sustentar um plano tático dependente, a revisão aprovada é substituída: seus períodos abertos, em revisão e devolvidos passam a CANCELLED e as medições do plano não concluídas são canceladas."
+
+msgctxt "process reference"
+msgid "Superseded plan revision and its unfinished periods"
+msgstr "Revisão do plano substituída e seus períodos não concluídos"
+
+msgctxt "process reference"
+msgid "Cancelled periods and plan measurements"
+msgstr "Períodos e medições do plano cancelados"
+
+msgctxt "process reference"
+msgid "A newer plan revision is approved."
+msgstr "Uma revisão mais recente do plano é aprovada."
+
+msgctxt "process reference"
+msgid "An approved revision of the same plan is superseded."
+msgstr "Uma revisão aprovada do mesmo plano é substituída."
+
+msgctxt "process reference"
+msgid "Period and measurement states are CANCELLED; the revision is SUPERSEDED."
+msgstr "Os estados do período e das medições são CANCELLED; a revisão é SUPERSEDED."
+
+msgctxt "process reference"
+msgid "Period in REVIEW; planning management reassignment authority in every unit of the cycle."
+msgstr "Período em REVIEW; autoridade de reatribuição na gestão do planejamento em todas as unidades do ciclo."
+
+msgctxt "process reference"
+msgid "Recorder change and reason recorded in the period history."
+msgstr "Troca de registrador e motivo registrados no histórico do período."
+
+msgctxt "process reference"
+msgid "Period APPROVED; linked task DONE; planning monitoring authority in the cycle and cycle owner or team membership; the actor is not the improvement owner."
+msgstr "Período em APPROVED; tarefa vinculada em DONE; autoridade de acompanhamento do planejamento no ciclo e ser responsável pelo ciclo ou membro da equipe; o ator não é o responsável pela melhoria."
+
+msgctxt "process reference"
+msgid "Verification text, verifier and completion time recorded on the improvement."
+msgstr "Texto da verificação, verificador e momento da conclusão registrados na melhoria."
+
+msgctxt "process reference"
+msgid "Period OPEN or RETURNED; planning monitoring authority in the cycle and cycle owner or team membership."
+msgstr "Período em OPEN ou RETURNED; autoridade de acompanhamento do planejamento no ciclo e ser responsável pelo ciclo ou membro da equipe."
+
+msgctxt "process reference"
+msgid "PDCA analyses and improvements recorded on the period; owners notified through their tasks."
+msgstr "Análises PDCA e melhorias registradas no período; responsáveis notificados por suas tarefas."

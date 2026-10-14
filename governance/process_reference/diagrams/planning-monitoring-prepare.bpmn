@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record progress and evidence" processRef="Process_planning-monitoring-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-monitoring-prepare" isExecutable="false">
-    <bpmn:documentation>Update actions, goals, budgets, risks and indicator commitments within the approved plan context.</bpmn:documentation>
+    <bpmn:documentation>While the period is open or returned, the owners of each objective, action, goal, budget, risk and indicator commitment record its status and evidence; plan indicator measurements recorded here are decided with the period.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Monitoring owners">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_planning_monitoring_prepare_1" name="Record progress and evidence">
-      <bpmn:documentation>Update actions, goals, budgets, risks and indicator commitments within the approved plan context.</bpmn:documentation>
+      <bpmn:documentation>While the period is open or returned, the owners of each objective, action, goal, budget, risk and indicator commitment record its status and evidence; plan indicator measurements recorded here are decided with the period.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

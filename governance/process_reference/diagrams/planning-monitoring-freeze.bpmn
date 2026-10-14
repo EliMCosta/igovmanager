@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Preserve official monitoring snapshot" processRef="Process_planning-monitoring-freeze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-monitoring-freeze" isExecutable="false">
-    <bpmn:documentation>Preserve the approved report used by formal dashboards and retain links to proposed improvements.</bpmn:documentation>
+    <bpmn:documentation>On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_planning_monitoring_freeze_1" name="Preserve official monitoring snapshot">
-      <bpmn:documentation>Preserve the approved report used by formal dashboards and retain links to proposed improvements.</bpmn:documentation>
+      <bpmn:documentation>On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

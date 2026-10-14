@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Rebuild and reconcile projections" processRef="Process_execution-monitoring-maintenance-reconcile" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-monitoring-maintenance-reconcile" isExecutable="false">
-    <bpmn:documentation>Rebuild pending execution projections by replaying recorded events and corrections. Compare observed evidence with supported authoritative sources and record reconciliation or missing evidence. Maintenance does not execute the business process.</bpmn:documentation>
+    <bpmn:documentation>Rebuild executions whose live replay failed by replaying their recorded events and corrections. Compare observed evidence with supported authoritative sources and record reconciliation or missing evidence. Maintenance does not execute the business process.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -18,7 +18,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_execution_monitoring_maintenance_reconcile_rebuild" name="Replay pending execution projections">
-      <bpmn:documentation>Rebuild pending execution projections by replaying recorded events and corrections.</bpmn:documentation>
+      <bpmn:documentation>Rebuild executions whose live replay failed by replaying their recorded events and corrections.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Review value and evidence" processRef="Process_measurement-approval-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_measurement-approval-review" isExecutable="false">
-    <bpmn:documentation>Check period, source and value; approve or return the measurement with reasons.</bpmn:documentation>
+    <bpmn:documentation>The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Designated reviewer">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_measurement_approval_review_1" name="Review value and evidence">
-      <bpmn:documentation>Check period, source and value; approve or return the measurement with reasons.</bpmn:documentation>
+      <bpmn:documentation>The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

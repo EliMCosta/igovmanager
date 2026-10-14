@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Carry out corrective work" processRef="Process_service-improvement-deliver" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-improvement-deliver" isExecutable="false">
-    <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.</bpmn:documentation>
+    <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Delivery owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_improvement_deliver_1" name="Carry out corrective work">
-      <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.</bpmn:documentation>
+      <bpmn:documentation>The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

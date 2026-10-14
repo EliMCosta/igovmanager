@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Correct observed event time" processRef="Process_execution-monitoring-maintenance-correct" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-monitoring-maintenance-correct" isExecutable="false">
-    <bpmn:documentation>Provide the corrected occurrence time and reason through the scoped correction action. Preserve the original event and correction audit history.</bpmn:documentation>
+    <bpmn:documentation>Provide the corrected occurrence time and reason through the scoped correction action; the execution is replayed at once. Preserve the original event and correction audit history.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized process analyst">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_execution_monitoring_maintenance_correct_correct" name="Record an event-time correction">
-      <bpmn:documentation>Provide the corrected occurrence time and reason through the scoped correction action. Preserve the original event and correction audit history.</bpmn:documentation>
+      <bpmn:documentation>Provide the corrected occurrence time and reason through the scoped correction action; the execution is replayed at once. Preserve the original event and correction audit history.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

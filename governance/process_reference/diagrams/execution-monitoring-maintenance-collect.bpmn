@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Collect observed process events" processRef="Process_execution-monitoring-maintenance-collect" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-monitoring-maintenance-collect" isExecutable="false">
-    <bpmn:documentation>Map supported audited business transitions to stable process activity identifiers and preserve event identity and source snapshots. Unmapped workflows remain explicitly outside execution instrumentation.</bpmn:documentation>
+    <bpmn:documentation>The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_execution_monitoring_maintenance_collect_collect" name="Ingest audited transitions">
-      <bpmn:documentation>Map supported audited business transitions to stable process activity identifiers and preserve event identity and source snapshots. Unmapped workflows remain explicitly outside execution instrumentation.</bpmn:documentation>
+      <bpmn:documentation>The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

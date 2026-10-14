@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record authorization decision" processRef="Process_execution-authorization-decide" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-authorization-decide" isExecutable="false">
-    <bpmn:documentation>Approve or reject with the required reference and supporting evidence.</bpmn:documentation>
+    <bpmn:documentation>Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized approver">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_execution_authorization_decide_1" name="Record authorization decision">
-      <bpmn:documentation>Approve or reject with the required reference and supporting evidence.</bpmn:documentation>
+      <bpmn:documentation>Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

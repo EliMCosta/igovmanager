@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record management decision" processRef="Process_planning-monitoring-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-monitoring-review" isExecutable="false">
-    <bpmn:documentation>Review the period, record approval or return and identify required improvements.</bpmn:documentation>
+    <bpmn:documentation>The assigned recorder checks that the report is unchanged since submission and records approval or return with reference, date, opinion and evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Decision recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_planning_monitoring_review_1" name="Record management decision">
-      <bpmn:documentation>Review the period, record approval or return and identify required improvements.</bpmn:documentation>
+      <bpmn:documentation>The assigned recorder checks that the report is unchanged since submission and records approval or return with reference, date, opinion and evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

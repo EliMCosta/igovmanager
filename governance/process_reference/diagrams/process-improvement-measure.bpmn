@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Verify effectiveness" processRef="Process_process-improvement-measure" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-measure" isExecutable="false">
-    <bpmn:documentation>Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.</bpmn:documentation>
+    <bpmn:documentation>Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Independent reviewer">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_process_improvement_measure_1" name="Verify effectiveness">
-      <bpmn:documentation>Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.</bpmn:documentation>
+      <bpmn:documentation>Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -23939,44 +23939,68 @@
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Individual indicator measurement due",
-          "actor": "Measurement recorder"
+          "actor": "Measurement recorder",
+          "name": "Individual indicator measurement due"
         },
         {
           "id": "prepare",
           "type": "userTask",
-          "name": "Define indicator and record value",
-          "actor": "Measurement recorder"
+          "actor": "Measurement recorder",
+          "name": "Define indicator and record value"
+        },
+        {
+          "id": "ready",
+          "type": "exclusiveGateway",
+          "actor": "Measurement recorder",
+          "name": "Submit or discard?"
+        },
+        {
+          "id": "discard",
+          "type": "userTask",
+          "actor": "Measurement recorder",
+          "name": "Discard draft or returned measurement"
+        },
+        {
+          "id": "discarded",
+          "type": "endEvent",
+          "actor": "Measurement recorder",
+          "name": "Measurement discarded"
         },
         {
           "id": "submit",
           "type": "userTask",
-          "name": "Submit measurement",
-          "actor": "Measurement recorder"
+          "actor": "Measurement recorder",
+          "name": "Submit measurement"
         },
         {
           "id": "review",
           "type": "userTask",
-          "name": "Review value and evidence",
-          "actor": "Designated reviewer"
+          "actor": "Designated reviewer",
+          "name": "Review value and evidence"
         },
         {
           "id": "decision",
           "type": "exclusiveGateway",
-          "name": "Approve or return?",
-          "actor": "Designated reviewer"
+          "actor": "Designated reviewer",
+          "name": "Review outcome?"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "actor": "Authorized manager",
+          "name": "Reassign measurement reviewer"
         },
         {
           "id": "freeze",
           "type": "serviceTask",
-          "name": "Freeze approved measurement",
-          "actor": "GovTIC"
+          "actor": "GovTIC",
+          "name": "Freeze approved measurement"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Approved indicator measurement",
-          "actor": "GovTIC"
+          "actor": "GovTIC",
+          "name": "Approved indicator measurement"
         }
       ],
       "flows": [
@@ -23987,7 +24011,22 @@
         },
         {
           "source": "prepare",
+          "target": "ready",
+          "label": ""
+        },
+        {
+          "source": "ready",
           "target": "submit",
+          "label": "Submit"
+        },
+        {
+          "source": "ready",
+          "target": "discard",
+          "label": "Discard"
+        },
+        {
+          "source": "discard",
+          "target": "discarded",
           "label": ""
         },
         {
@@ -24011,6 +24050,16 @@
           "label": "Approve"
         },
         {
+          "source": "decision",
+          "target": "reassign",
+          "label": "Reassign reviewer"
+        },
+        {
+          "source": "reassign",
+          "target": "review",
+          "label": ""
+        },
+        {
           "source": "freeze",
           "target": "end",
           "label": ""
@@ -24020,6 +24069,9 @@
         "governance/services/oversight.py",
         "governance/services/oversight.py#_ensure_individual_measurement",
         "governance/services/oversight.py#approve_measurement",
+        "governance/services/oversight.py#discard_measurement",
+        "governance/services/oversight.py#reassign_measurement",
+        "governance/services/oversight.py#return_measurement",
         "governance/services/oversight.py#submit_measurement",
         "governance/services/process_monitoring.py#workspace"
       ],
@@ -24047,7 +24099,8 @@
         }
       ],
       "decisions": [
-        "Approve or return?: Return with reason → Define indicator and record value; Approve → Freeze approved measurement."
+        "Submit or discard?: Submit → Submit measurement; Discard → Discard draft or returned measurement.",
+        "Review outcome?: Return with reason → Define indicator and record value; Approve → Freeze approved measurement; Reassign reviewer → Reassign measurement reviewer."
       ],
       "related": [
         {
@@ -24289,14 +24342,15 @@
       "level_label": "Activity",
       "parent": "measurement-approval",
       "operational_category": "MANAGEMENT",
-      "description": "Check period, source and value; approve or return the measurement with reasons.",
+      "description": "The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.",
       "purpose": "Review value and evidence",
       "inputs": "Period, source and measured value",
       "outputs": "Approved or returned measurement",
       "actor": "Designated reviewer",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/oversight.py#return_measurement"
       ],
       "trigger": "Ready to review value and evidence: Period, source and measured value.",
       "nodes": [
@@ -24338,20 +24392,21 @@
       "level_label": "Task",
       "parent": "measurement-approval-review",
       "operational_category": "MANAGEMENT",
-      "description": "Check period, source and value; approve or return the measurement with reasons.",
+      "description": "The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.",
       "purpose": "Review value and evidence",
       "inputs": "Period, source and measured value",
       "outputs": "Approved or returned measurement",
       "actor": "Designated reviewer",
       "element_id": "Activity_measurement_approval_review_1",
       "sources": [
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/oversight.py#return_measurement"
       ],
-      "instructions": "Check period, source and value; approve or return the measurement with reasons.",
+      "instructions": "The designated reviewer, other than the recorder, checks period, source and value and approves the measurement or returns it with a reason to its recorder.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review value and evidence: Period, source and measured value.",
-      "prerequisites": "Period, source and measured value. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Measurement in REVIEW without a source monitoring period; indicator review authority in the indicator's unit; the actor is the designated reviewer.",
       "completion_evidence": "Approved or returned measurement. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -24414,6 +24469,172 @@
       ]
     },
     {
+      "key": "measurement-approval-reassign",
+      "code": "GOVTIC-6.1.1.5",
+      "name": "Reassign measurement reviewer",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "measurement-approval",
+      "operational_category": "MANAGEMENT",
+      "description": "While the measurement is in review, a holder of indicator review reassignment authority in the indicator's unit designates another eligible reviewer, other than the recorder and the current reviewer, with a reason; the new reviewer is notified.",
+      "purpose": "Reassign measurement reviewer",
+      "inputs": "Measurement in review, eligible reviewer and reason",
+      "outputs": "Measurement assigned to the new reviewer",
+      "actor": "Authorized manager",
+      "element_id": "Activity_reassign",
+      "sources": [
+        "governance/services/oversight.py#reassign_measurement"
+      ],
+      "trigger": "Submitted measurement needs another reviewer.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Authorized manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "measurement-approval-reassign-1",
+          "task_key": "measurement-approval-reassign-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Authorized manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "measurement-approval-reassign-1",
+          "label": ""
+        },
+        {
+          "source": "measurement-approval-reassign-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "measurement-approval-discard",
+      "code": "GOVTIC-6.1.1.6",
+      "name": "Discard draft or returned measurement",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "measurement-approval",
+      "operational_category": "MANAGEMENT",
+      "description": "The recorder deletes a draft or returned measurement recorded by mistake. A measurement from a planning monitoring period, or one other records use as evidence, cannot be deleted; correct it instead.",
+      "purpose": "Discard draft or returned measurement",
+      "inputs": "Draft or returned measurement",
+      "outputs": "Deleted measurement",
+      "actor": "Measurement recorder",
+      "element_id": "Activity_discard",
+      "sources": [
+        "governance/services/oversight.py#discard_measurement"
+      ],
+      "trigger": "Draft or returned measurement is no longer needed.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Measurement recorder",
+          "name": "Activity ready"
+        },
+        {
+          "id": "measurement-approval-discard-1",
+          "task_key": "measurement-approval-discard-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Measurement recorder",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "measurement-approval-discard-1",
+          "label": ""
+        },
+        {
+          "source": "measurement-approval-discard-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "measurement-approval-discard-1",
+      "code": "GOVTIC-6.1.1.6.1",
+      "name": "Discard draft or returned measurement",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "measurement-approval-discard",
+      "operational_category": "MANAGEMENT",
+      "description": "The recorder deletes a draft or returned measurement recorded by mistake. A measurement from a planning monitoring period, or one other records use as evidence, cannot be deleted; correct it instead.",
+      "purpose": "Discard draft or returned measurement",
+      "inputs": "Draft or returned measurement",
+      "outputs": "Deleted measurement",
+      "actor": "Measurement recorder",
+      "element_id": "Activity_measurement_approval_discard_1",
+      "sources": [
+        "governance/services/oversight.py#discard_measurement"
+      ],
+      "instructions": "The recorder deletes a draft or returned measurement recorded by mistake. A measurement from a planning monitoring period, or one other records use as evidence, cannot be deleted; correct it instead.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Draft or returned measurement is no longer needed.",
+      "prerequisites": "Measurement in DRAFT or RETURNED, recorded by the actor, without a source monitoring period.",
+      "completion_evidence": "The measurement no longer appears on the indicator and the recorder's submit task is settled.",
+      "destinations": [
+        {
+          "route": "management:indicator-list",
+          "label": "Indicators and measurements",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "measurement-approval-reassign-1",
+      "code": "GOVTIC-6.1.1.5.1",
+      "name": "Reassign measurement reviewer",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "measurement-approval-reassign",
+      "operational_category": "MANAGEMENT",
+      "description": "While the measurement is in review, a holder of indicator review reassignment authority in the indicator's unit designates another eligible reviewer, other than the recorder and the current reviewer, with a reason; the new reviewer is notified.",
+      "purpose": "Reassign measurement reviewer",
+      "inputs": "Measurement in review, eligible reviewer and reason",
+      "outputs": "Measurement assigned to the new reviewer",
+      "actor": "Authorized manager",
+      "element_id": "Activity_measurement_approval_reassign_1",
+      "sources": [
+        "governance/services/oversight.py#reassign_measurement"
+      ],
+      "instructions": "While the measurement is in review, a holder of indicator review reassignment authority in the indicator's unit designates another eligible reviewer, other than the recorder and the current reviewer, with a reason; the new reviewer is notified.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Submitted measurement needs another reviewer.",
+      "prerequisites": "Measurement in REVIEW without a source monitoring period; indicator review reassignment authority in the indicator's unit.",
+      "completion_evidence": "Reviewer change and reason recorded in the measurement history.",
+      "destinations": [
+        {
+          "route": "management:indicator-list",
+          "label": "Indicators and measurements",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
       "key": "measurement-approval-freeze-1",
       "code": "GOVTIC-6.1.1.4.1",
       "name": "Freeze approved measurement",
@@ -24464,44 +24685,86 @@
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Planning monitoring period opens",
-          "actor": "Monitoring owners"
+          "actor": "Monitoring owners",
+          "name": "Planning monitoring period opens"
         },
         {
           "id": "prepare",
           "type": "userTask",
-          "name": "Record progress and evidence",
-          "actor": "Monitoring owners"
+          "actor": "Monitoring owners",
+          "name": "Record progress and evidence"
+        },
+        {
+          "id": "improve",
+          "type": "userTask",
+          "actor": "Planning team",
+          "name": "Analyze results and register improvements"
         },
         {
           "id": "submit",
           "type": "userTask",
-          "name": "Consolidate monitoring period",
-          "actor": "Planning manager"
+          "actor": "Planning team",
+          "name": "Consolidate monitoring period"
         },
         {
           "id": "review",
           "type": "userTask",
-          "name": "Record management decision",
-          "actor": "Decision recorder"
+          "actor": "Decision recorder",
+          "name": "Record management decision"
         },
         {
           "id": "decision",
           "type": "exclusiveGateway",
-          "name": "Approve or return?",
-          "actor": "Decision recorder"
+          "actor": "Decision recorder",
+          "name": "Deliberation outcome?"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "actor": "Planning manager",
+          "name": "Replace decision recorder"
         },
         {
           "id": "freeze",
           "type": "serviceTask",
-          "name": "Preserve official monitoring snapshot",
-          "actor": "GovTIC"
+          "actor": "GovTIC",
+          "name": "Preserve official monitoring snapshot"
+        },
+        {
+          "id": "improvements",
+          "type": "exclusiveGateway",
+          "actor": "Planning team",
+          "name": "Improvements to verify?"
+        },
+        {
+          "id": "verify",
+          "type": "userTask",
+          "actor": "Planning team",
+          "name": "Verify improvement results"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Approved period monitoring snapshot",
-          "actor": "GovTIC"
+          "actor": "GovTIC",
+          "name": "Approved period monitoring snapshot"
+        },
+        {
+          "id": "cancel_start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Newer plan revision approved"
+        },
+        {
+          "id": "cancel",
+          "type": "serviceTask",
+          "actor": "GovTIC",
+          "name": "Cancel periods of the superseded plan revision"
+        },
+        {
+          "id": "cancel_end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Monitoring period cancelled"
         },
         {
           "id": "alerts_start",
@@ -24530,6 +24793,11 @@
         },
         {
           "source": "prepare",
+          "target": "improve",
+          "label": ""
+        },
+        {
+          "source": "improve",
           "target": "submit",
           "label": ""
         },
@@ -24554,8 +24822,43 @@
           "label": "Approve"
         },
         {
+          "source": "decision",
+          "target": "reassign",
+          "label": "Reassign recorder"
+        },
+        {
+          "source": "reassign",
+          "target": "review",
+          "label": ""
+        },
+        {
           "source": "freeze",
+          "target": "improvements",
+          "label": ""
+        },
+        {
+          "source": "improvements",
+          "target": "verify",
+          "label": "Yes"
+        },
+        {
+          "source": "improvements",
           "target": "end",
+          "label": "No"
+        },
+        {
+          "source": "verify",
+          "target": "end",
+          "label": ""
+        },
+        {
+          "source": "cancel_start",
+          "target": "cancel",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "cancel_end",
           "label": ""
         },
         {
@@ -24571,14 +24874,20 @@
       ],
       "sources": [
         "governance/jobs.py#planning_alerts",
+        "governance/pdca_views.py#review_edit",
+        "governance/services/pdca.py#create_improvement",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
         "governance/services/planning.py",
         "governance/services/planning.py#_lock_open_monitoring_period",
         "governance/services/planning.py#_submit_monitoring_period",
+        "governance/services/planning.py#_supersede_approved_plan_revisions",
         "governance/services/planning.py#_validate_decision_recorder",
         "governance/services/planning.py#decide_monitoring_period",
+        "governance/services/planning.py#ensure_monitor_contributor",
+        "governance/services/planning.py#reassign_decision_recorder",
         "governance/services/planning.py#schedule_planning_alerts",
+        "governance/services/planning.py#set_planning_indicator_measurement",
         "governance/services/planning.py#submit_monitoring_period"
       ],
       "destinations": [
@@ -24593,7 +24902,8 @@
         "Management improvements preserve the originating period and revision; later verification requires outcome evidence.",
         "New urgent execution authorizations require an explicit justified request and an authorized decision.",
         "The period that ends with the plan is its results report: its submission requires the lessons learned.",
-        "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence."
+        "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence.",
+        "Approving a newer revision of the plan cancels the open, in-review and returned periods of the superseded revision."
       ],
       "measures": [
         {
@@ -24606,7 +24916,8 @@
         }
       ],
       "decisions": [
-        "Approve or return?: Return with reason → Record progress and evidence; Approve → Preserve official monitoring snapshot."
+        "Deliberation outcome?: Return with reason → Record progress and evidence; Approve → Preserve official monitoring snapshot; Reassign recorder → Replace decision recorder.",
+        "Improvements to verify?: Yes → Verify improvement results; No → Approved period monitoring snapshot."
       ],
       "related": [
         {
@@ -24631,14 +24942,16 @@
       "level_label": "Activity",
       "parent": "planning-monitoring",
       "operational_category": "MANAGEMENT",
-      "description": "Update actions, goals, budgets, risks and indicator commitments within the approved plan context.",
+      "description": "While the period is open or returned, the owners of each objective, action, goal, budget, risk and indicator commitment record its status and evidence; plan indicator measurements recorded here are decided with the period.",
       "purpose": "Record progress and evidence",
       "inputs": "Approved plan and current execution evidence",
       "outputs": "Action, goal, budget and risk progress",
       "actor": "Monitoring owners",
       "element_id": "Activity_prepare",
       "sources": [
-        "governance/services/planning.py"
+        "governance/services/planning.py",
+        "governance/services/planning.py#ensure_monitor_contributor",
+        "governance/services/planning.py#set_planning_indicator_measurement"
       ],
       "trigger": "Ready to record progress and evidence: Approved plan and current execution evidence.",
       "nodes": [
@@ -24680,20 +24993,22 @@
       "level_label": "Task",
       "parent": "planning-monitoring-prepare",
       "operational_category": "MANAGEMENT",
-      "description": "Update actions, goals, budgets, risks and indicator commitments within the approved plan context.",
+      "description": "While the period is open or returned, the owners of each objective, action, goal, budget, risk and indicator commitment record its status and evidence; plan indicator measurements recorded here are decided with the period.",
       "purpose": "Record progress and evidence",
       "inputs": "Approved plan and current execution evidence",
       "outputs": "Action, goal, budget and risk progress",
       "actor": "Monitoring owners",
       "element_id": "Activity_planning_monitoring_prepare_1",
       "sources": [
-        "governance/services/planning.py"
+        "governance/services/planning.py",
+        "governance/services/planning.py#ensure_monitor_contributor",
+        "governance/services/planning.py#set_planning_indicator_measurement"
       ],
-      "instructions": "Update actions, goals, budgets, risks and indicator commitments within the approved plan context.",
+      "instructions": "While the period is open or returned, the owners of each objective, action, goal, budget, risk and indicator commitment record its status and evidence; plan indicator measurements recorded here are decided with the period.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record progress and evidence: Approved plan and current execution evidence.",
-      "prerequisites": "Approved plan and current execution evidence. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Period OPEN or RETURNED; planning monitoring or contribution authority as owner of the monitored item, or as cycle monitor.",
       "completion_evidence": "Action, goal, budget and risk progress. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -24714,11 +25029,11 @@
       "level_label": "Activity",
       "parent": "planning-monitoring",
       "operational_category": "MANAGEMENT",
-      "description": "Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate the evidence and submit it to an eligible body recorder.",
+      "description": "Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate statuses, measurements and PDCA analyses, freeze the report snapshot and submit it, with its plan measurements, to an eligible body recorder.",
       "purpose": "Consolidate monitoring period",
       "inputs": "Monitoring evidence and objective contributions",
       "outputs": "Consolidated submitted period",
-      "actor": "Planning manager",
+      "actor": "Planning team",
       "element_id": "Activity_submit",
       "sources": [
         "governance/services/pdca.py#validate_monitoring",
@@ -24766,11 +25081,11 @@
       "level_label": "Task",
       "parent": "planning-monitoring-submit",
       "operational_category": "MANAGEMENT",
-      "description": "Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate the evidence and submit it to an eligible body recorder.",
+      "description": "Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate statuses, measurements and PDCA analyses, freeze the report snapshot and submit it, with its plan measurements, to an eligible body recorder.",
       "purpose": "Consolidate monitoring period",
       "inputs": "Monitoring evidence and objective contributions",
       "outputs": "Consolidated submitted period",
-      "actor": "Planning manager",
+      "actor": "Planning team",
       "element_id": "Activity_planning_monitoring_submit_1",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
@@ -24778,11 +25093,11 @@
         "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/pdca.py#validate_monitoring"
       ],
-      "instructions": "Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate the evidence and submit it to an eligible body recorder.",
+      "instructions": "Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate statuses, measurements and PDCA analyses, freeze the report snapshot and submit it, with its plan measurements, to an eligible body recorder.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to consolidate monitoring period: Monitoring evidence and objective contributions.",
-      "prerequisites": "Monitoring evidence and objective contributions. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Period OPEN or RETURNED and ended; planning monitoring publish authority in the cycle and cycle owner or team membership; lessons learned recorded for the plan's final period.",
       "completion_evidence": "Consolidated submitted period. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -24803,14 +25118,13 @@
       "level_label": "Activity",
       "parent": "planning-monitoring",
       "operational_category": "MANAGEMENT",
-      "description": "Review the period, record approval or return and identify required improvements.",
+      "description": "The assigned recorder checks that the report is unchanged since submission and records approval or return with reference, date, opinion and evidence.",
       "purpose": "Record management decision",
       "inputs": "Submitted period and governance evidence",
       "outputs": "Period decision and required improvements",
       "actor": "Decision recorder",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/pdca.py#verify_improvement",
         "governance/services/planning.py#_validate_decision_recorder",
         "governance/services/planning.py#decide_monitoring_period"
       ],
@@ -24854,7 +25168,7 @@
       "level_label": "Task",
       "parent": "planning-monitoring-review",
       "operational_category": "MANAGEMENT",
-      "description": "Review the period, record approval or return and identify required improvements.",
+      "description": "The assigned recorder checks that the report is unchanged since submission and records approval or return with reference, date, opinion and evidence.",
       "purpose": "Record management decision",
       "inputs": "Submitted period and governance evidence",
       "outputs": "Period decision and required improvements",
@@ -24862,14 +25176,13 @@
       "element_id": "Activity_planning_monitoring_review_1",
       "sources": [
         "governance/services/planning.py#decide_monitoring_period",
-        "governance/services/pdca.py#verify_improvement",
         "governance/services/planning.py#_validate_decision_recorder"
       ],
-      "instructions": "Review the period, record approval or return and identify required improvements.",
+      "instructions": "The assigned recorder checks that the report is unchanged since submission and records approval or return with reference, date, opinion and evidence.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record management decision: Submitted period and governance evidence.",
-      "prerequisites": "Submitted period and governance evidence. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Period in REVIEW; the actor is the assigned decision recorder, eligible for the final body and independent from the submitter.",
       "completion_evidence": "Period decision and required improvements. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -24890,7 +25203,7 @@
       "level_label": "Activity",
       "parent": "planning-monitoring",
       "operational_category": "MANAGEMENT",
-      "description": "Preserve the approved report used by formal dashboards and retain links to proposed improvements.",
+      "description": "On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned.",
       "purpose": "Preserve official monitoring snapshot",
       "inputs": "Approved period",
       "outputs": "Official monitoring snapshot",
@@ -24939,16 +25252,16 @@
       "level_label": "Task",
       "parent": "planning-monitoring-freeze",
       "operational_category": "MANAGEMENT",
-      "description": "Preserve the approved report used by formal dashboards and retain links to proposed improvements.",
+      "description": "On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned.",
       "purpose": "Preserve official monitoring snapshot",
       "inputs": "Approved period",
-      "outputs": "Official monitoring snapshot",
+      "outputs": "Official monitoring snapshot and updated objective status",
       "actor": "GovTIC",
       "element_id": "Activity_planning_monitoring_freeze_1",
       "sources": [
         "governance/services/planning.py#decide_monitoring_period"
       ],
-      "instructions": "Preserve the approved report used by formal dashboards and retain links to proposed improvements.",
+      "instructions": "On approval, keep the snapshot frozen at submission as the official report, approve the period's plan measurements and update each objective's status and progress unless a later period already did. A return sends the plan measurements back as returned.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to preserve official monitoring snapshot: Approved period.",
@@ -24982,50 +25295,86 @@
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Urgent execution needs authorization",
-          "actor": "Action owner"
+          "actor": "Planning manager",
+          "name": "Urgent execution needs authorization"
         },
         {
           "id": "request",
           "type": "userTask",
-          "name": "Request urgent authorization",
-          "actor": "Action owner"
+          "actor": "Planning manager",
+          "name": "Request urgent authorization"
         },
         {
           "id": "decide",
           "type": "userTask",
-          "name": "Record authorization decision",
-          "actor": "Authorized approver"
+          "actor": "Authorized approver",
+          "name": "Record authorization decision"
         },
         {
           "id": "decision",
           "type": "exclusiveGateway",
-          "name": "Authorized?",
-          "actor": "Authorized approver"
+          "actor": "Authorized approver",
+          "name": "Authorized?"
         },
         {
           "id": "rejected",
           "type": "endEvent",
-          "name": "Authorization rejected",
-          "actor": "Authorized approver"
+          "actor": "Authorized approver",
+          "name": "Authorization rejected"
         },
         {
           "id": "execute",
           "type": "serviceTask",
-          "name": "Check authorization at execution",
-          "actor": "GovTIC"
+          "actor": "GovTIC",
+          "name": "Check authorization at execution"
         },
         {
           "id": "regularize",
           "type": "userTask",
-          "name": "Follow regularization",
-          "actor": "Action owner"
+          "actor": "Planning manager",
+          "name": "Follow regularization"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Recorded authorization decision",
-          "actor": "Action owner"
+          "actor": "Planning manager",
+          "name": "Recorded authorization decision"
+        },
+        {
+          "id": "alerts_start",
+          "type": "startEvent",
+          "actor": "Worker",
+          "name": "Daily schedule"
+        },
+        {
+          "id": "alerts",
+          "type": "serviceTask",
+          "actor": "Worker",
+          "name": "Expire requests and alert regularization"
+        },
+        {
+          "id": "alerts_end",
+          "type": "endEvent",
+          "actor": "Worker",
+          "name": "Expiry and regularization alerts issued"
+        },
+        {
+          "id": "discard_start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Draft plan revision discarded"
+        },
+        {
+          "id": "discard",
+          "type": "serviceTask",
+          "actor": "GovTIC",
+          "name": "Expire requests of a discarded draft"
+        },
+        {
+          "id": "discard_end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Pending requests expired"
         }
       ],
       "flows": [
@@ -25063,13 +25412,37 @@
           "source": "regularize",
           "target": "end",
           "label": ""
+        },
+        {
+          "source": "alerts_start",
+          "target": "alerts",
+          "label": ""
+        },
+        {
+          "source": "alerts",
+          "target": "alerts_end",
+          "label": ""
+        },
+        {
+          "source": "discard_start",
+          "target": "discard",
+          "label": ""
+        },
+        {
+          "source": "discard",
+          "target": "discard_end",
+          "label": ""
         }
       ],
       "sources": [
-        "governance/services/pdca.py",
+        "governance/jobs.py#planning_alerts",
         "governance/services/pdca.py#action_authorized",
         "governance/services/pdca.py#decide_authorization",
-        "governance/services/pdca.py#request_authorization"
+        "governance/services/pdca.py#request_authorization",
+        "governance/services/pdca.py#schedule_authorization_alerts",
+        "governance/services/planning.py#discard_plan_revision",
+        "governance/services/planning.py#schedule_planning_alerts",
+        "governance/services/planning.py#submit_plan_revision"
       ],
       "destinations": [
         {
@@ -25119,11 +25492,11 @@
       "level_label": "Activity",
       "parent": "execution-authorization",
       "operational_category": "MANAGEMENT",
-      "description": "Describe the urgency, action definition, requested scope and regularization deadline.",
+      "description": "A cycle manager selects an action of the draft or returned plan revision and records the urgency justification, authorized scope and regularization date. The action definition is snapshotted and eligible final-body recorders are notified; the chair, or another eligible recorder, gets the decision task.",
       "purpose": "Request urgent authorization",
       "inputs": "Urgency, action definition and scope",
       "outputs": "Urgent authorization request",
-      "actor": "Action owner",
+      "actor": "Planning manager",
       "element_id": "Activity_request",
       "sources": [
         "governance/services/pdca.py#request_authorization"
@@ -25168,20 +25541,20 @@
       "level_label": "Task",
       "parent": "execution-authorization-request",
       "operational_category": "MANAGEMENT",
-      "description": "Describe the urgency, action definition, requested scope and regularization deadline.",
+      "description": "A cycle manager selects an action of the draft or returned plan revision and records the urgency justification, authorized scope and regularization date. The action definition is snapshotted and eligible final-body recorders are notified; the chair, or another eligible recorder, gets the decision task.",
       "purpose": "Request urgent authorization",
       "inputs": "Urgency, action definition and scope",
       "outputs": "Urgent authorization request",
-      "actor": "Action owner",
+      "actor": "Planning manager",
       "element_id": "Activity_execution_authorization_request_1",
       "sources": [
         "governance/services/pdca.py#request_authorization"
       ],
-      "instructions": "Describe the urgency, action definition, requested scope and regularization deadline.",
+      "instructions": "A cycle manager selects an action of the draft or returned plan revision and records the urgency justification, authorized scope and regularization date. The action definition is snapshotted and eligible final-body recorders are notified; the chair, or another eligible recorder, gets the decision task.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to request urgent authorization: Urgency, action definition and scope.",
-      "prerequisites": "Urgency, action definition and scope. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Plan revision DRAFT or RETURNED; planning management authority in the cycle and cycle owner or team membership; regularization date not in the past.",
       "completion_evidence": "Urgent authorization request. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25202,7 +25575,7 @@
       "level_label": "Activity",
       "parent": "execution-authorization",
       "operational_category": "MANAGEMENT",
-      "description": "Approve or reject with the required reference and supporting evidence.",
+      "description": "Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected.",
       "purpose": "Record authorization decision",
       "inputs": "Pending request and supporting authority",
       "outputs": "Approved or rejected authorization",
@@ -25251,7 +25624,7 @@
       "level_label": "Task",
       "parent": "execution-authorization-decide",
       "operational_category": "MANAGEMENT",
-      "description": "Approve or reject with the required reference and supporting evidence.",
+      "description": "Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected.",
       "purpose": "Record authorization decision",
       "inputs": "Pending request and supporting authority",
       "outputs": "Approved or rejected authorization",
@@ -25260,11 +25633,11 @@
       "sources": [
         "governance/services/pdca.py#decide_authorization"
       ],
-      "instructions": "Approve or reject with the required reference and supporting evidence.",
+      "instructions": "Approve or reject with the decision reference and supporting evidence. A request past its regularization date cannot be decided, and one whose action definition changed can only be rejected.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record authorization decision: Pending request and supporting authority.",
-      "prerequisites": "Pending request and supporting authority. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Pending request; the recorder is eligible for the final body and is not the requester.",
       "completion_evidence": "Approved or rejected authorization. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25285,7 +25658,7 @@
       "level_label": "Activity",
       "parent": "execution-authorization",
       "operational_category": "MANAGEMENT",
-      "description": "Require a valid authorization matching the action definition and execution date.",
+      "description": "Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.",
       "purpose": "Check authorization at execution",
       "inputs": "Execution date and action definition",
       "outputs": "Matching valid authorization check",
@@ -25334,7 +25707,7 @@
       "level_label": "Task",
       "parent": "execution-authorization-execute",
       "operational_category": "MANAGEMENT",
-      "description": "Require a valid authorization matching the action definition and execution date.",
+      "description": "Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.",
       "purpose": "Check authorization at execution",
       "inputs": "Execution date and action definition",
       "outputs": "Matching valid authorization check",
@@ -25343,7 +25716,7 @@
       "sources": [
         "governance/services/pdca.py#action_authorized"
       ],
-      "instructions": "Require a valid authorization matching the action definition and execution date.",
+      "instructions": "Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to check authorization at execution: Execution date and action definition.",
@@ -25368,14 +25741,15 @@
       "level_label": "Activity",
       "parent": "execution-authorization",
       "operational_category": "MANAGEMENT",
-      "description": "Regularize planning coverage and respond to authorization alerts.",
+      "description": "Bring the plan revision that contains the action to approval before the regularization date. After that date the authorization no longer authorizes new starts, and daily alerts continue until the revision is approved.",
       "purpose": "Follow regularization",
       "inputs": "Authorization deadline and uncovered scope",
       "outputs": "Regularized planning coverage",
-      "actor": "Action owner",
+      "actor": "Planning manager",
       "element_id": "Activity_regularize",
       "sources": [
-        "governance/services/pdca.py"
+        "governance/services/pdca.py#action_authorized",
+        "governance/services/planning.py#submit_plan_revision"
       ],
       "trigger": "Ready to follow regularization: Authorization deadline and uncovered scope.",
       "nodes": [
@@ -25410,6 +25784,219 @@
       ]
     },
     {
+      "key": "execution-authorization-alerts",
+      "code": "GOVTIC-6.1.3.5",
+      "name": "Expire requests and alert regularization",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "execution-authorization",
+      "operational_category": "MANAGEMENT",
+      "description": "Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one. Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts.",
+      "purpose": "Expire requests and alert regularization",
+      "inputs": "Pending requests and approved authorizations with their regularization dates",
+      "outputs": "Expired requests and regularization alerts",
+      "actor": "Worker",
+      "element_id": "Activity_alerts",
+      "sources": [
+        "governance/jobs.py#planning_alerts",
+        "governance/services/pdca.py#schedule_authorization_alerts",
+        "governance/services/planning.py#schedule_planning_alerts"
+      ],
+      "trigger": "Daily planning alerts run.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Worker",
+          "name": "Activity ready"
+        },
+        {
+          "id": "execution-authorization-alerts-expire",
+          "task_key": "execution-authorization-alerts-expire"
+        },
+        {
+          "id": "execution-authorization-alerts-regularize",
+          "task_key": "execution-authorization-alerts-regularize"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Worker",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "execution-authorization-alerts-expire",
+          "label": ""
+        },
+        {
+          "source": "execution-authorization-alerts-expire",
+          "target": "execution-authorization-alerts-regularize",
+          "label": ""
+        },
+        {
+          "source": "execution-authorization-alerts-regularize",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "execution-authorization-discard",
+      "code": "GOVTIC-6.1.3.6",
+      "name": "Expire requests of a discarded draft",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "execution-authorization",
+      "operational_category": "MANAGEMENT",
+      "description": "When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts.",
+      "purpose": "Expire requests of a discarded draft",
+      "inputs": "Discarded plan revision and its authorizations",
+      "outputs": "Expired pending requests",
+      "actor": "GovTIC",
+      "element_id": "Activity_discard",
+      "sources": [
+        "governance/services/planning.py#discard_plan_revision"
+      ],
+      "trigger": "A cycle manager discards the draft plan revision.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "execution-authorization-discard-1",
+          "task_key": "execution-authorization-discard-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "execution-authorization-discard-1",
+          "label": ""
+        },
+        {
+          "source": "execution-authorization-discard-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "execution-authorization-discard-1",
+      "code": "GOVTIC-6.1.3.6.1",
+      "name": "Expire requests of a discarded draft",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "execution-authorization-discard",
+      "operational_category": "MANAGEMENT",
+      "description": "When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts.",
+      "purpose": "Expire requests of a discarded draft",
+      "inputs": "Discarded plan revision and its authorizations",
+      "outputs": "Expired pending requests",
+      "actor": "GovTIC",
+      "element_id": "Activity_execution_authorization_discard_1",
+      "sources": [
+        "governance/services/planning.py#discard_plan_revision"
+      ],
+      "instructions": "When a cycle manager discards the draft or returned plan revision, its pending requests become EXPIRED and their decision tasks close. Approved authorizations remain as evidence but stop authorizing work and raising regularization alerts.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "A cycle manager discards the draft plan revision.",
+      "prerequisites": "Plan revision DRAFT or RETURNED discarded by a cycle manager.",
+      "completion_evidence": "Expired and approved authorizations listed in the discard record.",
+      "destinations": [
+        {
+          "route": "management:planning-list",
+          "label": "Execution authorization",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "execution-authorization-alerts-expire",
+      "code": "GOVTIC-6.1.3.5.1",
+      "name": "Expire overdue pending requests",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "execution-authorization-alerts",
+      "operational_category": "MANAGEMENT",
+      "description": "Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one.",
+      "purpose": "Expire overdue pending requests",
+      "inputs": "Pending requests and their regularization dates",
+      "outputs": "Expired requests",
+      "actor": "Worker",
+      "element_id": "Activity_execution_authorization_alerts_expire",
+      "sources": [
+        "governance/services/pdca.py#schedule_authorization_alerts",
+        "governance/services/planning.py#schedule_planning_alerts",
+        "governance/jobs.py#planning_alerts"
+      ],
+      "instructions": "Each day, a pending request whose regularization date has passed becomes EXPIRED: its decision task closes and the requester is notified. An expired request cannot be decided; register a new one.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Daily planning alerts run.",
+      "prerequisites": "Pending request with a regularization date in the past.",
+      "completion_evidence": "Request decision EXPIRED and recorded in the action history.",
+      "destinations": [
+        {
+          "route": "management:planning-list",
+          "label": "Execution authorization",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "execution-authorization-alerts-regularize",
+      "code": "GOVTIC-6.1.3.5.2",
+      "name": "Alert overdue regularization",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "execution-authorization-alerts",
+      "operational_category": "MANAGEMENT",
+      "description": "Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts.",
+      "purpose": "Alert overdue regularization",
+      "inputs": "Approved authorizations and their regularization dates",
+      "outputs": "Regularization alerts",
+      "actor": "Worker",
+      "element_id": "Activity_execution_authorization_alerts_regularize",
+      "sources": [
+        "governance/services/pdca.py#schedule_authorization_alerts"
+      ],
+      "instructions": "Each day, for every approved authorization whose regularization date has arrived while its plan revision is still not approved, notify the cycle owner, action owner, requester, decision recorder and final body chair that new starts depend on a current authorization. A discarded revision raises no alerts.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Daily planning alerts run.",
+      "prerequisites": "Approved authorization due for regularization; plan revision not approved and not discarded.",
+      "completion_evidence": "Daily regularization notifications sent to each recipient.",
+      "destinations": [
+        {
+          "route": "management:planning-list",
+          "label": "Execution authorization",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
       "key": "execution-authorization-regularize-1",
       "code": "GOVTIC-6.1.3.4.1",
       "name": "Follow regularization",
@@ -25417,20 +26004,21 @@
       "level_label": "Task",
       "parent": "execution-authorization-regularize",
       "operational_category": "MANAGEMENT",
-      "description": "Regularize planning coverage and respond to authorization alerts.",
+      "description": "Bring the plan revision that contains the action to approval before the regularization date. After that date the authorization no longer authorizes new starts, and daily alerts continue until the revision is approved.",
       "purpose": "Follow regularization",
       "inputs": "Authorization deadline and uncovered scope",
       "outputs": "Regularized planning coverage",
-      "actor": "Action owner",
+      "actor": "Planning manager",
       "element_id": "Activity_execution_authorization_regularize_1",
       "sources": [
-        "governance/services/pdca.py"
+        "governance/services/pdca.py#action_authorized",
+        "governance/services/planning.py#submit_plan_revision"
       ],
-      "instructions": "Regularize planning coverage and respond to authorization alerts.",
+      "instructions": "Bring the plan revision that contains the action to approval before the regularization date. After that date the authorization no longer authorizes new starts, and daily alerts continue until the revision is approved.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to follow regularization: Authorization deadline and uncovered scope.",
-      "prerequisites": "Authorization deadline and uncovered scope. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Approved authorization; planning management authority in the cycle and cycle owner or team membership.",
       "completion_evidence": "Regularized planning coverage. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25460,96 +26048,145 @@
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Improvement opportunity or approved deviation",
-          "actor": "Process owner"
-        },
-        {
-          "id": "analyze",
-          "type": "userTask",
-          "name": "Analyze current process",
-          "actor": "Process owner"
+          "actor": "Authorized process analyst",
+          "name": "Improvement opportunity or approved deviation"
         },
         {
           "id": "hasbaseline",
           "type": "exclusiveGateway",
-          "name": "Operational baseline exists?",
-          "actor": "Process owner"
+          "actor": "Authorized process analyst",
+          "name": "Operational baseline exists?"
+        },
+        {
+          "id": "analyze",
+          "type": "userTask",
+          "actor": "Authorized process analyst",
+          "name": "Analyze current process"
         },
         {
           "id": "baseline",
           "type": "userTask",
-          "name": "Review AS IS baseline",
-          "actor": "Independent reviewer"
+          "actor": "Independent reviewer",
+          "name": "Review AS IS baseline"
         },
         {
           "id": "baseline_decision",
           "type": "exclusiveGateway",
-          "name": "AS IS approved?",
-          "actor": "Independent reviewer"
+          "actor": "Independent reviewer",
+          "name": "AS IS approved?"
         },
         {
           "id": "design",
           "type": "userTask",
-          "name": "Design TO BE and delivery scope",
-          "actor": "Process owner"
+          "actor": "Authorized process analyst",
+          "name": "Design TO BE and delivery scope"
         },
         {
           "id": "approve",
           "type": "userTask",
-          "name": "Review TO BE and scope",
-          "actor": "Independent reviewer"
+          "actor": "Independent reviewer",
+          "name": "Review TO BE and scope"
         },
         {
           "id": "design_decision",
           "type": "exclusiveGateway",
-          "name": "TO BE approved?",
-          "actor": "Independent reviewer"
+          "actor": "Independent reviewer",
+          "name": "TO BE approved?"
         },
         {
           "id": "implement",
           "type": "userTask",
-          "name": "Implement and satisfy readiness",
-          "actor": "Delivery owners"
+          "actor": "Delivery owners",
+          "name": "Implement and satisfy readiness"
+        },
+        {
+          "id": "implemented",
+          "type": "exclusiveGateway",
+          "actor": "Process owner",
+          "name": "Implementation outcome?"
         },
         {
           "id": "adopt",
           "type": "userTask",
-          "name": "Adopt implemented baseline",
-          "actor": "Process owner"
+          "actor": "Process owner",
+          "name": "Adopt implemented baseline"
         },
         {
           "id": "measure",
           "type": "userTask",
-          "name": "Verify effectiveness",
-          "actor": "Independent reviewer"
+          "actor": "Independent reviewer",
+          "name": "Verify effectiveness"
         },
         {
           "id": "followup",
           "type": "exclusiveGateway",
-          "name": "Further improvement needed?",
-          "actor": "Process owner"
+          "actor": "Process owner",
+          "name": "Further improvement needed?"
         },
         {
           "id": "follow",
           "type": "userTask",
-          "name": "Start linked follow-up",
-          "actor": "Process owner"
+          "actor": "Authorized process analyst",
+          "name": "Start linked follow-up"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Reviewed improvement outcome",
-          "actor": "Process owner"
+          "actor": "Process owner",
+          "name": "Reviewed improvement outcome"
+        },
+        {
+          "id": "hold_start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Open cycle must stop"
+        },
+        {
+          "id": "hold",
+          "type": "exclusiveGateway",
+          "actor": "Authorized process analyst",
+          "name": "Defer or cancel?"
+        },
+        {
+          "id": "defer",
+          "type": "userTask",
+          "actor": "Authorized process analyst",
+          "name": "Defer improvement cycle"
+        },
+        {
+          "id": "deferred",
+          "type": "exclusiveGateway",
+          "actor": "Authorized process analyst",
+          "name": "Deferred cycle outcome?"
+        },
+        {
+          "id": "resume",
+          "type": "userTask",
+          "actor": "Authorized process analyst",
+          "name": "Resume deferred cycle"
+        },
+        {
+          "id": "resumed",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Cycle resumed at its saved stage"
+        },
+        {
+          "id": "cancel",
+          "type": "userTask",
+          "actor": "Authorized process analyst",
+          "name": "Cancel improvement cycle"
+        },
+        {
+          "id": "cancelled",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Cycle cancelled"
         }
       ],
       "flows": [
         {
           "source": "start",
-          "target": "analyze",
-          "label": ""
-        },
-        {
-          "source": "analyze",
           "target": "hasbaseline",
           "label": ""
         },
@@ -25560,8 +26197,13 @@
         },
         {
           "source": "hasbaseline",
-          "target": "baseline",
+          "target": "analyze",
           "label": "No"
+        },
+        {
+          "source": "analyze",
+          "target": "baseline",
+          "label": ""
         },
         {
           "source": "baseline",
@@ -25600,8 +26242,23 @@
         },
         {
           "source": "implement",
-          "target": "adopt",
+          "target": "implemented",
           "label": ""
+        },
+        {
+          "source": "implemented",
+          "target": "adopt",
+          "label": "Ready to adopt"
+        },
+        {
+          "source": "implemented",
+          "target": "design",
+          "label": "Return to design"
+        },
+        {
+          "source": "implemented",
+          "target": "follow",
+          "label": "Baseline changed"
         },
         {
           "source": "adopt",
@@ -25627,14 +26284,60 @@
           "source": "follow",
           "target": "end",
           "label": "Follow-up linked"
+        },
+        {
+          "source": "hold_start",
+          "target": "hold",
+          "label": ""
+        },
+        {
+          "source": "hold",
+          "target": "defer",
+          "label": "Defer"
+        },
+        {
+          "source": "hold",
+          "target": "cancel",
+          "label": "Cancel"
+        },
+        {
+          "source": "defer",
+          "target": "deferred",
+          "label": ""
+        },
+        {
+          "source": "deferred",
+          "target": "resume",
+          "label": "Resume"
+        },
+        {
+          "source": "deferred",
+          "target": "cancel",
+          "label": "Cancel while deferred"
+        },
+        {
+          "source": "resume",
+          "target": "resumed",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "cancelled",
+          "label": ""
         }
       ],
       "sources": [
         "governance/services/bpm.py",
+        "governance/services/bpm.py#decline_referral",
+        "governance/services/bpm.py#fulfil_referral",
         "governance/services/bpm.py#model_decision",
         "governance/services/bpm.py#readiness",
+        "governance/services/bpm.py#refer",
+        "governance/services/bpm.py#save_revision",
         "governance/services/bpm.py#start",
-        "governance/services/bpm.py#transition"
+        "governance/services/bpm.py#transition",
+        "governance/services/bpm.py#update_analysis",
+        "governance/services/bpm.py#waive_referral"
       ],
       "destinations": [
         {
@@ -25649,7 +26352,8 @@
         "An existing operational baseline starts the cycle in design. Initial implementation may have no baseline.",
         "Diagram drawing does not execute a workflow. Required deliveries retain authority in their source modules.",
         "A pending referral becomes a task for the destination manager the requester chose, who creates, links or declines it on the referral page without managing the cycle.",
-        "Model approval excludes every co-author, meaning anyone who saved the model or linked context. Adoption is owner-only; effectiveness verification excludes both owner and cycle creator and closes the cycle for every recorded outcome."
+        "Model approval excludes every co-author, meaning anyone who saved the model or linked context. Adoption is owner-only; effectiveness verification excludes both owner and cycle creator and closes the cycle for every recorded outcome.",
+        "A follow-up started from a still-open cycle cancels that cycle, so the process keeps one open cycle."
       ],
       "measures": [
         {
@@ -25662,10 +26366,13 @@
         }
       ],
       "decisions": [
-        "Operational baseline exists?: Yes → Design TO BE and delivery scope; No → Review AS IS baseline.",
+        "Operational baseline exists?: Yes → Design TO BE and delivery scope; No → Analyze current process.",
         "AS IS approved?: Return → Analyze current process; Approve → Design TO BE and delivery scope.",
         "TO BE approved?: Return → Design TO BE and delivery scope; Approve → Implement and satisfy readiness.",
-        "Further improvement needed?: Reviewed → Reviewed improvement outcome; Yes → Start linked follow-up."
+        "Implementation outcome?: Ready to adopt → Adopt implemented baseline; Return to design → Design TO BE and delivery scope; Baseline changed → Start linked follow-up.",
+        "Further improvement needed?: Reviewed → Reviewed improvement outcome; Yes → Start linked follow-up.",
+        "Defer or cancel?: Defer → Defer improvement cycle; Cancel → Cancel improvement cycle.",
+        "Deferred cycle outcome?: Resume → Resume deferred cycle; Cancel while deferred → Cancel improvement cycle."
       ],
       "related": [
         {
@@ -25686,14 +26393,17 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.",
+      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
-      "actor": "Process owner",
+      "actor": "Authorized process analyst",
       "element_id": "Activity_analyze",
       "sources": [
-        "governance/services/bpm.py#start"
+        "governance/services/bpm.py#model_decision",
+        "governance/services/bpm.py#save_revision",
+        "governance/services/bpm.py#start",
+        "governance/services/bpm.py#update_analysis"
       ],
       "trigger": "Ready to analyze current process: Problem and baseline evidence.",
       "nodes": [
@@ -25735,20 +26445,23 @@
       "level_label": "Task",
       "parent": "process-improvement-analyze",
       "operational_category": "MANAGEMENT",
-      "description": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.",
+      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
-      "actor": "Process owner",
+      "actor": "Authorized process analyst",
       "element_id": "Activity_process_improvement_analyze_1",
       "sources": [
-        "governance/services/bpm.py#start"
+        "governance/services/bpm.py#start",
+        "governance/services/bpm.py#update_analysis",
+        "governance/services/bpm.py#save_revision",
+        "governance/services/bpm.py#model_decision"
       ],
-      "instructions": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.",
+      "instructions": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to analyze current process: Problem and baseline evidence.",
-      "prerequisites": "Problem and baseline evidence. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Process management authority in every participating unit; no other open cycle for the process. When a cycle task is linked to a plan action for execution, recording the analysis requires planning authorization for that action.",
       "completion_evidence": "Process analysis and AS IS draft. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25769,7 +26482,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Review the submitted AS IS model; return for correction or approve the baseline.",
+      "description": "A process manager with approval authority in every participating unit who did not create, save, submit or link context to the model approves the AS IS as the operational baseline, moving the cycle to design, or returns it, with decision evidence.",
       "purpose": "Review AS IS baseline",
       "inputs": "Submitted AS IS model",
       "outputs": "Independent baseline decision",
@@ -25818,7 +26531,7 @@
       "level_label": "Task",
       "parent": "process-improvement-baseline",
       "operational_category": "MANAGEMENT",
-      "description": "Review the submitted AS IS model; return for correction or approve the baseline.",
+      "description": "A process manager with approval authority in every participating unit who did not create, save, submit or link context to the model approves the AS IS as the operational baseline, moving the cycle to design, or returns it, with decision evidence.",
       "purpose": "Review AS IS baseline",
       "inputs": "Submitted AS IS model",
       "outputs": "Independent baseline decision",
@@ -25827,7 +26540,7 @@
       "sources": [
         "governance/services/bpm.py#model_decision"
       ],
-      "instructions": "Review the submitted AS IS model; return for correction or approve the baseline.",
+      "instructions": "A process manager with approval authority in every participating unit who did not create, save, submit or link context to the model approves the AS IS as the operational baseline, moving the cycle to design, or returns it, with decision evidence.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review as is baseline: Submitted AS IS model.",
@@ -25852,14 +26565,17 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Prepare alternatives and link required practices, controls, risks and delivery records.",
+      "description": "Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here.",
       "purpose": "Design TO BE and delivery scope",
       "inputs": "Alternatives and delivery scope",
       "outputs": "TO BE model and linked work",
-      "actor": "Process owner",
+      "actor": "Authorized process analyst",
       "element_id": "Activity_design",
       "sources": [
-        "governance/services/bpm.py"
+        "governance/services/bpm.py",
+        "governance/services/bpm.py#refer",
+        "governance/services/bpm.py#save_revision",
+        "governance/services/bpm.py#update_analysis"
       ],
       "trigger": "Ready to design TO BE and delivery scope: Alternatives and delivery scope.",
       "nodes": [
@@ -25901,20 +26617,23 @@
       "level_label": "Task",
       "parent": "process-improvement-design",
       "operational_category": "MANAGEMENT",
-      "description": "Prepare alternatives and link required practices, controls, risks and delivery records.",
+      "description": "Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here.",
       "purpose": "Design TO BE and delivery scope",
       "inputs": "Alternatives and delivery scope",
       "outputs": "TO BE model and linked work",
-      "actor": "Process owner",
+      "actor": "Authorized process analyst",
       "element_id": "Activity_process_improvement_design_1",
       "sources": [
-        "governance/services/bpm.py"
+        "governance/services/bpm.py",
+        "governance/services/bpm.py#refer",
+        "governance/services/bpm.py#save_revision",
+        "governance/services/bpm.py#update_analysis"
       ],
-      "instructions": "Prepare alternatives and link required practices, controls, risks and delivery records.",
+      "instructions": "Record the analysis and baseline evidence, model the TO BE, link practices, controls, risks and the implementation route (tasks, projects, changes, releases, handovers or referrals) and submit it for independent review. A cycle against an existing baseline starts here.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to design to be and delivery scope: Alternatives and delivery scope.",
-      "prerequisites": "Alternatives and delivery scope. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Cycle in DESIGN; process management authority in every participating unit.",
       "completion_evidence": "TO BE model and linked work. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25935,7 +26654,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Approve or return the proposed model and its delivery scope.",
+      "description": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.",
       "purpose": "Review TO BE and scope",
       "inputs": "Submitted TO BE and scope",
       "outputs": "Independent model decision",
@@ -25984,7 +26703,7 @@
       "level_label": "Task",
       "parent": "process-improvement-approve",
       "operational_category": "MANAGEMENT",
-      "description": "Approve or return the proposed model and its delivery scope.",
+      "description": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.",
       "purpose": "Review TO BE and scope",
       "inputs": "Submitted TO BE and scope",
       "outputs": "Independent model decision",
@@ -25993,7 +26712,7 @@
       "sources": [
         "governance/services/bpm.py#model_decision"
       ],
-      "instructions": "Approve or return the proposed model and its delivery scope.",
+      "instructions": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review to be and scope: Submitted TO BE and scope.",
@@ -26018,14 +26737,17 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Complete the required work in its owning modules and resolve operational readiness conditions.",
+      "description": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.",
       "purpose": "Implement and satisfy readiness",
       "inputs": "Approved scope and required deliveries",
       "outputs": "Operational readiness evidence",
       "actor": "Delivery owners",
       "element_id": "Activity_implement",
       "sources": [
-        "governance/services/bpm.py#readiness"
+        "governance/services/bpm.py#decline_referral",
+        "governance/services/bpm.py#fulfil_referral",
+        "governance/services/bpm.py#readiness",
+        "governance/services/bpm.py#waive_referral"
       ],
       "trigger": "Ready to implement and satisfy readiness: Approved scope and required deliveries.",
       "nodes": [
@@ -26038,6 +26760,16 @@
         {
           "id": "process-improvement-implement-1",
           "task_key": "process-improvement-implement-1"
+        },
+        {
+          "id": "declined",
+          "type": "exclusiveGateway",
+          "actor": "Authorized process analyst",
+          "name": "Declined referral to waive?"
+        },
+        {
+          "id": "process-improvement-implement-2",
+          "task_key": "process-improvement-implement-2"
         },
         {
           "id": "end",
@@ -26054,6 +26786,21 @@
         },
         {
           "source": "process-improvement-implement-1",
+          "target": "declined",
+          "label": ""
+        },
+        {
+          "source": "declined",
+          "target": "process-improvement-implement-2",
+          "label": "Yes"
+        },
+        {
+          "source": "declined",
+          "target": "end",
+          "label": "No"
+        },
+        {
+          "source": "process-improvement-implement-2",
           "target": "end",
           "label": ""
         }
@@ -26067,21 +26814,57 @@
       "level_label": "Task",
       "parent": "process-improvement-implement",
       "operational_category": "MANAGEMENT",
-      "description": "Complete the required work in its owning modules and resolve operational readiness conditions.",
+      "description": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design.",
       "purpose": "Implement and satisfy readiness",
       "inputs": "Approved scope and required deliveries",
       "outputs": "Operational readiness evidence",
       "actor": "Delivery owners",
       "element_id": "Activity_process_improvement_implement_1",
       "sources": [
-        "governance/services/bpm.py#readiness"
+        "governance/services/bpm.py#readiness",
+        "governance/services/bpm.py#fulfil_referral",
+        "governance/services/bpm.py#decline_referral"
       ],
-      "instructions": "Complete the required work in its owning modules and resolve operational readiness conditions.",
+      "instructions": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to implement and satisfy readiness: Approved scope and required deliveries.",
       "prerequisites": "Approved scope and required deliveries. The documented actor must have the applicable authority in the source record scope.",
       "completion_evidence": "Operational readiness evidence. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:process-list",
+          "label": "Processes and improvement",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "process-improvement-implement-2",
+      "code": "GOVTIC-6.2.1.5.2",
+      "name": "Waive a declined referral",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "process-improvement-implement",
+      "operational_category": "MANAGEMENT",
+      "description": "Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.",
+      "purpose": "Waive a declined referral",
+      "inputs": "Declined referral and waiver reason",
+      "outputs": "Waived delivery",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_process_improvement_implement_2",
+      "sources": [
+        "governance/services/bpm.py#waive_referral"
+      ],
+      "instructions": "Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Destination manager declined a referral.",
+      "prerequisites": "Cycle in ANALYZE, DESIGN or IMPLEMENT with a declined referral; process management update authority in every participating unit.",
+      "completion_evidence": "Waiver and reason recorded in the cycle history.",
       "destinations": [
         {
           "route": "management:process-list",
@@ -26184,7 +26967,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.",
+      "description": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements.",
       "purpose": "Verify effectiveness",
       "inputs": "Adoption and approved measurement or qualitative evidence",
       "outputs": "Independent effectiveness decision",
@@ -26233,7 +27016,7 @@
       "level_label": "Task",
       "parent": "process-improvement-measure",
       "operational_category": "MANAGEMENT",
-      "description": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.",
+      "description": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements.",
       "purpose": "Verify effectiveness",
       "inputs": "Adoption and approved measurement or qualitative evidence",
       "outputs": "Independent effectiveness decision",
@@ -26242,7 +27025,7 @@
       "sources": [
         "governance/services/bpm.py#transition"
       ],
-      "instructions": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.",
+      "instructions": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed. Every outcome closes the cycle and verifies its linked service improvements.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to verify effectiveness: Adoption and approved measurement or qualitative evidence.",
@@ -26267,14 +27050,14 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Start a follow-up against the current baseline with preserved origin evidence.",
+      "description": "Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle.",
       "purpose": "Start linked follow-up",
       "inputs": "Effectiveness result and current baseline",
       "outputs": "Linked follow-up cycle",
-      "actor": "Process owner",
+      "actor": "Authorized process analyst",
       "element_id": "Activity_follow",
       "sources": [
-        "governance/services/bpm.py"
+        "governance/services/bpm.py#start"
       ],
       "trigger": "Ready to start linked follow-up: Effectiveness result and current baseline.",
       "nodes": [
@@ -26309,6 +27092,255 @@
       ]
     },
     {
+      "key": "process-improvement-defer",
+      "code": "GOVTIC-6.2.1.9",
+      "name": "Defer improvement cycle",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "process-improvement",
+      "operational_category": "MANAGEMENT",
+      "description": "Defer a cycle in analysis, design or implementation with evidence. It keeps the stage to resume, and models under review lose their pending decision.",
+      "purpose": "Defer improvement cycle",
+      "inputs": "Open cycle and deferral evidence",
+      "outputs": "Deferred cycle",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_defer",
+      "sources": [
+        "governance/services/bpm.py#transition"
+      ],
+      "trigger": "Cycle must pause.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Activity ready"
+        },
+        {
+          "id": "process-improvement-defer-1",
+          "task_key": "process-improvement-defer-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "process-improvement-defer-1",
+          "label": ""
+        },
+        {
+          "source": "process-improvement-defer-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "process-improvement-resume",
+      "code": "GOVTIC-6.2.1.10",
+      "name": "Resume deferred cycle",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "process-improvement",
+      "operational_category": "MANAGEMENT",
+      "description": "Resume a deferred cycle with evidence; it returns to the stage it was deferred from.",
+      "purpose": "Resume deferred cycle",
+      "inputs": "Deferred cycle and evidence",
+      "outputs": "Cycle at its saved stage",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_resume",
+      "sources": [
+        "governance/services/bpm.py#transition"
+      ],
+      "trigger": "Deferred cycle can continue.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Activity ready"
+        },
+        {
+          "id": "process-improvement-resume-1",
+          "task_key": "process-improvement-resume-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "process-improvement-resume-1",
+          "label": ""
+        },
+        {
+          "source": "process-improvement-resume-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "process-improvement-cancel",
+      "code": "GOVTIC-6.2.1.11",
+      "name": "Cancel improvement cycle",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "process-improvement",
+      "operational_category": "MANAGEMENT",
+      "description": "Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically.",
+      "purpose": "Cancel improvement cycle",
+      "inputs": "Open cycle and cancellation evidence",
+      "outputs": "Cancelled cycle",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_cancel",
+      "sources": [
+        "governance/services/bpm.py#transition"
+      ],
+      "trigger": "Cycle will not continue.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Activity ready"
+        },
+        {
+          "id": "process-improvement-cancel-1",
+          "task_key": "process-improvement-cancel-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "process-improvement-cancel-1",
+          "label": ""
+        },
+        {
+          "source": "process-improvement-cancel-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "process-improvement-cancel-1",
+      "code": "GOVTIC-6.2.1.11.1",
+      "name": "Cancel improvement cycle",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "process-improvement-cancel",
+      "operational_category": "MANAGEMENT",
+      "description": "Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically.",
+      "purpose": "Cancel improvement cycle",
+      "inputs": "Open cycle and cancellation evidence",
+      "outputs": "Cancelled cycle",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_process_improvement_cancel_1",
+      "sources": [
+        "governance/services/bpm.py#transition"
+      ],
+      "instructions": "Cancel any open cycle with evidence; its models, decisions and delivery history are preserved and a follow-up can start from it. Starting a follow-up from a still-open cycle cancels it automatically.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Cycle will not continue.",
+      "prerequisites": "Cycle not CLOSED or CANCELLED; process management update authority in every participating unit.",
+      "completion_evidence": "Cancellation and evidence recorded in the cycle history.",
+      "destinations": [
+        {
+          "route": "management:process-list",
+          "label": "Processes and improvement",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "process-improvement-resume-1",
+      "code": "GOVTIC-6.2.1.10.1",
+      "name": "Resume deferred cycle",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "process-improvement-resume",
+      "operational_category": "MANAGEMENT",
+      "description": "Resume a deferred cycle with evidence; it returns to the stage it was deferred from.",
+      "purpose": "Resume deferred cycle",
+      "inputs": "Deferred cycle and evidence",
+      "outputs": "Cycle at its saved stage",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_process_improvement_resume_1",
+      "sources": [
+        "governance/services/bpm.py#transition"
+      ],
+      "instructions": "Resume a deferred cycle with evidence; it returns to the stage it was deferred from.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Deferred cycle can continue.",
+      "prerequisites": "Cycle DEFERRED; process management update authority in every participating unit.",
+      "completion_evidence": "Resumption and evidence recorded in the cycle history.",
+      "destinations": [
+        {
+          "route": "management:process-list",
+          "label": "Processes and improvement",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "process-improvement-defer-1",
+      "code": "GOVTIC-6.2.1.9.1",
+      "name": "Defer improvement cycle",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "process-improvement-defer",
+      "operational_category": "MANAGEMENT",
+      "description": "Defer a cycle in analysis, design or implementation with evidence. It keeps the stage to resume, and models under review lose their pending decision.",
+      "purpose": "Defer improvement cycle",
+      "inputs": "Open cycle and deferral evidence",
+      "outputs": "Deferred cycle",
+      "actor": "Authorized process analyst",
+      "element_id": "Activity_process_improvement_defer_1",
+      "sources": [
+        "governance/services/bpm.py#transition"
+      ],
+      "instructions": "Defer a cycle in analysis, design or implementation with evidence. It keeps the stage to resume, and models under review lose their pending decision.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Cycle must pause.",
+      "prerequisites": "Cycle in ANALYZE, DESIGN or IMPLEMENT; process management update authority in every participating unit.",
+      "completion_evidence": "Deferral and evidence recorded in the cycle history.",
+      "destinations": [
+        {
+          "route": "management:process-list",
+          "label": "Processes and improvement",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
       "key": "process-improvement-follow-1",
       "code": "GOVTIC-6.2.1.8.1",
       "name": "Start linked follow-up",
@@ -26316,20 +27348,20 @@
       "level_label": "Task",
       "parent": "process-improvement-follow",
       "operational_category": "MANAGEMENT",
-      "description": "Start a follow-up against the current baseline with preserved origin evidence.",
+      "description": "Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle.",
       "purpose": "Start linked follow-up",
       "inputs": "Effectiveness result and current baseline",
       "outputs": "Linked follow-up cycle",
-      "actor": "Process owner",
+      "actor": "Authorized process analyst",
       "element_id": "Activity_process_improvement_follow_1",
       "sources": [
-        "governance/services/bpm.py"
+        "governance/services/bpm.py#start"
       ],
-      "instructions": "Start a follow-up against the current baseline with preserved origin evidence.",
+      "instructions": "Start one follow-up against the current baseline from a closed or cancelled cycle, or from a cycle in implementation whose baseline changed. A still-open origin cycle is cancelled as replaced by the follow-up, so the process keeps one open cycle.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to start linked follow-up: Effectiveness result and current baseline.",
-      "prerequisites": "Effectiveness result and current baseline. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Origin cycle CLOSED, CANCELLED, or IMPLEMENT with a changed baseline, and no other open cycle; process management authority in every participating unit.",
       "completion_evidence": "Linked follow-up cycle. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -26359,50 +27391,98 @@
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Service deviation or capability review",
-          "actor": "Service manager"
+          "actor": "Governance manager",
+          "name": "Service deviation or capability review"
         },
         {
           "id": "assess",
           "type": "userTask",
-          "name": "Record capability or improvement",
-          "actor": "Service manager"
+          "actor": "Governance manager",
+          "name": "Record capability or improvement"
+        },
+        {
+          "id": "auto_start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Monitored deviation detected"
+        },
+        {
+          "id": "open",
+          "type": "serviceTask",
+          "actor": "GovTIC",
+          "name": "Open improvement from a monitored deviation"
         },
         {
           "id": "task_needed",
           "type": "exclusiveGateway",
-          "name": "Create linked task?",
-          "actor": "Service manager"
+          "actor": "Governance manager",
+          "name": "Create linked task?"
         },
         {
           "id": "assign",
           "type": "userTask",
-          "name": "Create improvement work",
-          "actor": "Service manager"
+          "actor": "Governance manager",
+          "name": "Create improvement work"
         },
         {
           "id": "deliver",
           "type": "userTask",
-          "name": "Carry out corrective work",
-          "actor": "Delivery owner"
+          "actor": "Delivery owner",
+          "name": "Carry out corrective work"
         },
         {
           "id": "verify",
           "type": "userTask",
-          "name": "Verify effectiveness",
-          "actor": "Authorized verifier"
+          "actor": "Authorized verifier",
+          "name": "Verify effectiveness"
         },
         {
-          "id": "follow",
-          "type": "userTask",
-          "name": "Review remaining gaps",
-          "actor": "Service manager"
+          "id": "effective",
+          "type": "exclusiveGateway",
+          "actor": "Authorized verifier",
+          "name": "Effective?"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Verified service improvement",
-          "actor": "Service manager"
+          "actor": "Authorized verifier",
+          "name": "Verified service improvement"
+        },
+        {
+          "id": "follow_start",
+          "type": "startEvent",
+          "actor": "Service manager",
+          "name": "Pending improvements reviewed"
+        },
+        {
+          "id": "follow",
+          "type": "userTask",
+          "actor": "Service manager",
+          "name": "Review remaining gaps"
+        },
+        {
+          "id": "follow_end",
+          "type": "endEvent",
+          "actor": "Service manager",
+          "name": "Improvement queue reviewed"
+        },
+        {
+          "id": "overdue_start",
+          "type": "startEvent",
+          "actor": "Worker",
+          "name": "Daily schedule"
+        },
+        {
+          "id": "overdue",
+          "type": "serviceTask",
+          "actor": "Worker",
+          "name": "Alert overdue improvements"
+        },
+        {
+          "id": "overdue_end",
+          "type": "endEvent",
+          "actor": "Worker",
+          "name": "Overdue owners alerted"
         }
       ],
       "flows": [
@@ -26417,6 +27497,26 @@
           "label": ""
         },
         {
+          "source": "auto_start",
+          "target": "open",
+          "label": ""
+        },
+        {
+          "source": "open",
+          "target": "task_needed",
+          "label": ""
+        },
+        {
+          "source": "task_needed",
+          "target": "assign",
+          "label": "Yes"
+        },
+        {
+          "source": "task_needed",
+          "target": "deliver",
+          "label": "No"
+        },
+        {
           "source": "assign",
           "target": "deliver",
           "label": ""
@@ -26428,30 +27528,56 @@
         },
         {
           "source": "verify",
+          "target": "effective",
+          "label": ""
+        },
+        {
+          "source": "effective",
+          "target": "end",
+          "label": "Effective"
+        },
+        {
+          "source": "effective",
+          "target": "deliver",
+          "label": "Further improvement required"
+        },
+        {
+          "source": "follow_start",
           "target": "follow",
           "label": ""
         },
         {
           "source": "follow",
-          "target": "end",
+          "target": "follow_end",
           "label": ""
         },
         {
-          "source": "task_needed",
-          "target": "assign",
-          "label": "Yes"
+          "source": "overdue_start",
+          "target": "overdue",
+          "label": ""
         },
         {
-          "source": "task_needed",
-          "target": "verify",
-          "label": "No"
+          "source": "overdue",
+          "target": "overdue_end",
+          "label": ""
         }
       ],
       "sources": [
+        "governance/jobs.py#service_management_reviews",
         "governance/services/service_management.py",
+        "governance/services/service_management.py#announce_improvement",
+        "governance/services/service_management.py#continuity_improvement",
         "governance/services/service_management.py#create_improvement_task",
+        "governance/services/service_management.py#ingest_capacity",
+        "governance/services/service_management.py#ingest_observation",
+        "governance/services/service_management.py#observe_configuration",
+        "governance/services/service_management.py#open_improvement",
+        "governance/services/service_management.py#record_improvement_action",
+        "governance/services/service_management.py#schedule_reviews",
+        "governance/services/service_management.py#start_treatment",
         "governance/services/service_management.py#verify_record",
-        "governance/services/service_outcomes.py#improvement_queue"
+        "governance/services/service_outcomes.py#improvement_queue",
+        "integrations/operations.py#evaluate_rules"
       ],
       "destinations": [
         {
@@ -26476,7 +27602,8 @@
         }
       ],
       "decisions": [
-        "Create linked task?: Yes → Create improvement work; No → Verify effectiveness."
+        "Create linked task?: Yes → Create improvement work; No → Carry out corrective work.",
+        "Effective?: Effective → Verified service improvement; Further improvement required → Carry out corrective work."
       ],
       "related": [
         {
@@ -26493,14 +27620,15 @@
       "level_label": "Activity",
       "parent": "service-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Record the capability assessment or describe the improvement and expected result.",
+      "description": "Record the improvement with owner, unit, expected result and due date, or the capability assessment; the owner is notified to treat it. Improvements also arrive from planning-need triage and process improvement referrals.",
       "purpose": "Record capability or improvement",
       "inputs": "Capability gap and expected result",
       "outputs": "Service improvement definition",
-      "actor": "Service manager",
+      "actor": "Governance manager",
       "element_id": "Activity_assess",
       "sources": [
-        "governance/services/service_management.py"
+        "governance/services/service_management.py",
+        "governance/services/service_management.py#announce_improvement"
       ],
       "trigger": "Ready to record capability or improvement: Capability gap and expected result.",
       "nodes": [
@@ -26542,20 +27670,21 @@
       "level_label": "Task",
       "parent": "service-improvement-assess",
       "operational_category": "MANAGEMENT",
-      "description": "Record the capability assessment or describe the improvement and expected result.",
+      "description": "Record the improvement with owner, unit, expected result and due date, or the capability assessment; the owner is notified to treat it. Improvements also arrive from planning-need triage and process improvement referrals.",
       "purpose": "Record capability or improvement",
       "inputs": "Capability gap and expected result",
       "outputs": "Service improvement definition",
-      "actor": "Service manager",
+      "actor": "Governance manager",
       "element_id": "Activity_service_improvement_assess_1",
       "sources": [
-        "governance/services/service_management.py"
+        "governance/services/service_management.py",
+        "governance/services/service_management.py#announce_improvement"
       ],
-      "instructions": "Record the capability assessment or describe the improvement and expected result.",
+      "instructions": "Record the improvement with owner, unit, expected result and due date, or the capability assessment; the owner is notified to treat it. Improvements also arrive from planning-need triage and process improvement referrals.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record capability or improvement: Capability gap and expected result.",
-      "prerequisites": "Capability gap and expected result. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Governance management create authority in the improvement's unit.",
       "completion_evidence": "Service improvement definition. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -26576,11 +27705,11 @@
       "level_label": "Activity",
       "parent": "service-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Create a linked task through the service-management action and assign accountable delivery.",
+      "description": "Create the linked task for the improvement owner through the service-management action, once per improvement and before it is verified effective.",
       "purpose": "Create improvement work",
       "inputs": "Improvement and accountable delivery owner",
       "outputs": "Linked delivery task",
-      "actor": "Service manager",
+      "actor": "Governance manager",
       "element_id": "Activity_assign",
       "sources": [
         "governance/services/service_management.py#create_improvement_task"
@@ -26625,20 +27754,20 @@
       "level_label": "Task",
       "parent": "service-improvement-assign",
       "operational_category": "MANAGEMENT",
-      "description": "Create a linked task through the service-management action and assign accountable delivery.",
+      "description": "Create the linked task for the improvement owner through the service-management action, once per improvement and before it is verified effective.",
       "purpose": "Create improvement work",
       "inputs": "Improvement and accountable delivery owner",
       "outputs": "Linked delivery task",
-      "actor": "Service manager",
+      "actor": "Governance manager",
       "element_id": "Activity_service_improvement_assign_1",
       "sources": [
         "governance/services/service_management.py#create_improvement_task"
       ],
-      "instructions": "Create a linked task through the service-management action and assign accountable delivery.",
+      "instructions": "Create the linked task for the improvement owner through the service-management action, once per improvement and before it is verified effective.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to create improvement work: Improvement and accountable delivery owner.",
-      "prerequisites": "Improvement and accountable delivery owner. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Improvement without a task and not yet effective; governance management update authority in its unit.",
       "completion_evidence": "Linked delivery task. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -26659,14 +27788,15 @@
       "level_label": "Activity",
       "parent": "service-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.",
+      "description": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.",
       "purpose": "Carry out corrective work",
       "inputs": "Assigned improvement work",
       "outputs": "Implementation evidence",
       "actor": "Delivery owner",
       "element_id": "Activity_deliver",
       "sources": [
-        "governance/services/service_management.py"
+        "governance/services/service_management.py#record_improvement_action",
+        "governance/services/service_management.py#start_treatment"
       ],
       "trigger": "Ready to carry out corrective work: Assigned improvement work.",
       "nodes": [
@@ -26708,20 +27838,21 @@
       "level_label": "Task",
       "parent": "service-improvement-deliver",
       "operational_category": "MANAGEMENT",
-      "description": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.",
+      "description": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.",
       "purpose": "Carry out corrective work",
       "inputs": "Assigned improvement work",
       "outputs": "Implementation evidence",
       "actor": "Delivery owner",
       "element_id": "Activity_service_improvement_deliver_1",
       "sources": [
-        "governance/services/service_management.py"
+        "governance/services/service_management.py#start_treatment",
+        "governance/services/service_management.py#record_improvement_action"
       ],
-      "instructions": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification.",
+      "instructions": "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification. A linked task, when created, is assigned to the owner.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to carry out corrective work: Assigned improvement work.",
-      "prerequisites": "Assigned improvement work. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "The actor is the improvement owner; improvement not yet effective and not already awaiting verification.",
       "completion_evidence": "Implementation evidence. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -26742,7 +27873,7 @@
       "level_label": "Activity",
       "parent": "service-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.",
+      "description": "Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements.",
       "purpose": "Verify effectiveness",
       "inputs": "Implementation evidence and independent reviewer",
       "outputs": "Effectiveness verification",
@@ -26791,7 +27922,7 @@
       "level_label": "Task",
       "parent": "service-improvement-verify",
       "operational_category": "MANAGEMENT",
-      "description": "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.",
+      "description": "Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements.",
       "purpose": "Verify effectiveness",
       "inputs": "Implementation evidence and independent reviewer",
       "outputs": "Effectiveness verification",
@@ -26800,11 +27931,11 @@
       "sources": [
         "governance/services/service_management.py#verify_record"
       ],
-      "instructions": "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.",
+      "instructions": "Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to verify effectiveness: Implementation evidence and independent reviewer.",
-      "prerequisites": "Implementation evidence and independent reviewer. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Action recorded after the last verification; governance management review authority in the unit; the actor is not the improvement owner.",
       "completion_evidence": "Effectiveness verification. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -26865,6 +27996,184 @@
           "target": "end",
           "label": ""
         }
+      ]
+    },
+    {
+      "key": "service-improvement-open",
+      "code": "GOVTIC-6.2.2.6",
+      "name": "Open improvement from a monitored deviation",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "service-improvement",
+      "operational_category": "MANAGEMENT",
+      "description": "Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO.",
+      "purpose": "Open improvement from a monitored deviation",
+      "inputs": "Recorded deviation and its configured owner",
+      "outputs": "Open service improvement",
+      "actor": "GovTIC",
+      "element_id": "Activity_open",
+      "sources": [
+        "governance/services/service_management.py#continuity_improvement",
+        "governance/services/service_management.py#ingest_capacity",
+        "governance/services/service_management.py#ingest_observation",
+        "governance/services/service_management.py#observe_configuration",
+        "governance/services/service_management.py#open_improvement",
+        "integrations/operations.py#evaluate_rules"
+      ],
+      "trigger": "A monitored service, capacity, configuration, operation or continuity deviation is recorded.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "service-improvement-open-1",
+          "task_key": "service-improvement-open-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "service-improvement-open-1",
+          "label": ""
+        },
+        {
+          "source": "service-improvement-open-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "service-improvement-overdue",
+      "code": "GOVTIC-6.2.2.7",
+      "name": "Alert overdue improvements",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "service-improvement",
+      "operational_category": "MANAGEMENT",
+      "description": "Each day, notify the owner of every improvement not yet verified effective whose due date has passed, once per overdue milestone.",
+      "purpose": "Alert overdue improvements",
+      "inputs": "Improvements not yet effective and their due dates",
+      "outputs": "Overdue improvement alerts",
+      "actor": "Worker",
+      "element_id": "Activity_overdue",
+      "sources": [
+        "governance/jobs.py#service_management_reviews",
+        "governance/services/service_management.py#schedule_reviews"
+      ],
+      "trigger": "Daily service-management reviews run.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Worker",
+          "name": "Activity ready"
+        },
+        {
+          "id": "service-improvement-overdue-1",
+          "task_key": "service-improvement-overdue-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Worker",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "service-improvement-overdue-1",
+          "label": ""
+        },
+        {
+          "source": "service-improvement-overdue-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "service-improvement-overdue-1",
+      "code": "GOVTIC-6.2.2.7.1",
+      "name": "Alert overdue improvements",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "service-improvement-overdue",
+      "operational_category": "MANAGEMENT",
+      "description": "Each day, notify the owner of every improvement not yet verified effective whose due date has passed, once per overdue milestone.",
+      "purpose": "Alert overdue improvements",
+      "inputs": "Improvements not yet effective and their due dates",
+      "outputs": "Overdue improvement alerts",
+      "actor": "Worker",
+      "element_id": "Activity_service_improvement_overdue_1",
+      "sources": [
+        "governance/jobs.py#service_management_reviews",
+        "governance/services/service_management.py#schedule_reviews"
+      ],
+      "instructions": "Each day, notify the owner of every improvement not yet verified effective whose due date has passed, once per overdue milestone.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Daily service-management reviews run.",
+      "prerequisites": "Improvement past its due date and not verified effective.",
+      "completion_evidence": "Overdue notification sent to the improvement owner.",
+      "destinations": [
+        {
+          "route": "management:service-management",
+          "label": "Service improvements",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "service-improvement-open-1",
+      "code": "GOVTIC-6.2.2.6.1",
+      "name": "Open improvement from a monitored deviation",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "service-improvement-open",
+      "operational_category": "MANAGEMENT",
+      "description": "Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO.",
+      "purpose": "Open improvement from a monitored deviation",
+      "inputs": "Recorded deviation and its configured owner",
+      "outputs": "Open service improvement",
+      "actor": "GovTIC",
+      "element_id": "Activity_service_improvement_open_1",
+      "sources": [
+        "governance/services/service_management.py#open_improvement",
+        "governance/services/service_management.py#ingest_observation",
+        "governance/services/service_management.py#ingest_capacity",
+        "governance/services/service_management.py#observe_configuration",
+        "governance/services/service_management.py#continuity_improvement",
+        "integrations/operations.py#evaluate_rules"
+      ],
+      "instructions": "Open an improvement once per source for its owner when a service observation breaches its agreement, a capacity metric reaches its threshold or forecast, a configuration observation drifts, operational records reach a rule's occurrence count, or a continuity exercise ends partial or failed or misses its RTO or RPO.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "A monitored service, capacity, configuration, operation or continuity deviation is recorded.",
+      "prerequisites": "Deviation recorded through the source service; no improvement yet for that source.",
+      "completion_evidence": "Improvement with its source key and owner.",
+      "destinations": [
+        {
+          "route": "management:service-management",
+          "label": "Service improvements",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
     },
     {
@@ -35523,20 +36832,23 @@
         "governance/jobs.py#process_monitoring_maintain",
         "governance/services/process_execution.py#correct_event",
         "governance/services/process_execution.py#ingest",
+        "governance/services/process_execution.py#maintain",
+        "governance/services/process_execution.py#observe",
         "governance/services/process_execution.py#prepare_measurement",
+        "governance/services/process_execution.py#rebuild",
         "governance/services/process_execution.py#rebuild_pending",
         "governance/services/process_execution.py#reconcile",
         "governance/services/process_execution.py#recover"
       ],
       "destinations": [
         {
-          "route": "management:process-reference-list",
-          "label": "Platform workflows",
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
           "args": []
         },
         {
           "route": "management:indicator-list",
-          "label": "Indicators",
+          "label": "Indicators and measurements",
           "args": []
         }
       ],
@@ -35544,7 +36856,7 @@
         "Execution and authorization remain in the owning domain services. Documentation does not grant access or start work."
       ],
       "decisions": [
-        "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Maintenance complete → Work concluded."
+        "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence."
       ],
       "measures": [],
       "related": [],
@@ -35553,13 +36865,25 @@
           "id": "start",
           "type": "startEvent",
           "actor": "GovTIC",
-          "name": "Work requested"
+          "name": "Audited operation recorded"
         },
         {
           "id": "collect",
           "type": "serviceTask",
           "actor": "GovTIC",
           "name": "Collect observed process events"
+        },
+        {
+          "id": "collected",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Process event recorded"
+        },
+        {
+          "id": "hourly_start",
+          "type": "startEvent",
+          "actor": "Worker",
+          "name": "Hourly schedule"
         },
         {
           "id": "recover",
@@ -35574,22 +36898,40 @@
           "name": "Rebuild and reconcile projections"
         },
         {
-          "id": "correct",
-          "type": "userTask",
-          "actor": "Authorized process analyst",
-          "name": "Correct observed event time"
+          "id": "maintained",
+          "type": "endEvent",
+          "actor": "Worker",
+          "name": "Maintenance recorded"
         },
         {
-          "id": "measure",
-          "type": "userTask",
-          "actor": "Authorized measurement recorder",
-          "name": "Prepare monitoring evidence"
+          "id": "review_start",
+          "type": "startEvent",
+          "actor": "Authorized process analyst",
+          "name": "Execution monitoring reviewed"
         },
         {
           "id": "operation",
           "type": "exclusiveGateway",
           "actor": "Authorized process analyst",
           "name": "Monitoring action?"
+        },
+        {
+          "id": "correct",
+          "type": "userTask",
+          "actor": "Authorized process analyst",
+          "name": "Correct observed event time"
+        },
+        {
+          "id": "corrected",
+          "type": "endEvent",
+          "actor": "Authorized process analyst",
+          "name": "Correction replayed"
+        },
+        {
+          "id": "measure",
+          "type": "userTask",
+          "actor": "Authorized measurement recorder",
+          "name": "Prepare monitoring evidence"
         },
         {
           "id": "end",
@@ -35606,6 +36948,11 @@
         },
         {
           "source": "collect",
+          "target": "collected",
+          "label": ""
+        },
+        {
+          "source": "hourly_start",
           "target": "recover",
           "label": ""
         },
@@ -35616,6 +36963,11 @@
         },
         {
           "source": "reconcile",
+          "target": "maintained",
+          "label": ""
+        },
+        {
+          "source": "review_start",
           "target": "operation",
           "label": ""
         },
@@ -35630,14 +36982,9 @@
           "label": "Prepare measurement"
         },
         {
-          "source": "operation",
-          "target": "end",
-          "label": "Maintenance complete"
-        },
-        {
           "source": "correct",
-          "target": "reconcile",
-          "label": "Replay correction"
+          "target": "corrected",
+          "label": ""
         },
         {
           "source": "measure",
@@ -35654,7 +37001,7 @@
       "level_label": "Activity",
       "parent": "execution-monitoring-maintenance",
       "operational_category": "MANAGEMENT",
-      "description": "Map supported audited business transitions to stable process activity identifiers and preserve event identity and source snapshots. Unmapped workflows remain explicitly outside execution instrumentation.",
+      "description": "The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.",
       "purpose": "Collect observed process events",
       "inputs": "Supported audit transition",
       "outputs": "Recorded process event",
@@ -35691,7 +37038,9 @@
         }
       ],
       "sources": [
-        "governance/services/process_execution.py#ingest"
+        "governance/services/process_execution.py#ingest",
+        "governance/services/process_execution.py#observe",
+        "governance/services/process_execution.py#rebuild"
       ]
     },
     {
@@ -35702,10 +37051,10 @@
       "level_label": "Task",
       "parent": "execution-monitoring-maintenance-collect",
       "operational_category": "MANAGEMENT",
-      "description": "Map supported audited business transitions to stable process activity identifiers and preserve event identity and source snapshots. Unmapped workflows remain explicitly outside execution instrumentation.",
+      "description": "The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.",
       "purpose": "Ingest audited transitions",
       "actor": "GovTIC",
-      "instructions": "Map supported audited business transitions to stable process activity identifiers and preserve event identity and source snapshots. Unmapped workflows remain explicitly outside execution instrumentation.",
+      "instructions": "The audit observer records each supported business transition as it happens, inside the audited operation's transaction, mapped to stable process activity identifiers with event identity and source snapshots, and replays the execution at once; a replay that fails is flagged for hourly maintenance. Unmapped workflows remain outside execution instrumentation.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Supported audit transition available.",
@@ -35715,18 +37064,20 @@
       "completion_evidence": "Recorded process event. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:process-reference-list",
-          "label": "Platform workflows",
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
           "args": []
         },
         {
           "route": "management:indicator-list",
-          "label": "Indicators",
+          "label": "Indicators and measurements",
           "args": []
         }
       ],
       "sources": [
-        "governance/services/process_execution.py#ingest"
+        "governance/services/process_execution.py#observe",
+        "governance/services/process_execution.py#ingest",
+        "governance/services/process_execution.py#rebuild"
       ],
       "element_id": "Activity_execution_monitoring_maintenance_collect_collect",
       "rules": [
@@ -35741,9 +37092,9 @@
       "level_label": "Activity",
       "parent": "execution-monitoring-maintenance",
       "operational_category": "MANAGEMENT",
-      "description": "Recover missed events from audit evidence, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.",
+      "description": "Every hour, ingest audited operations of the last 7 days that have no process event yet, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.",
       "purpose": "Recover missing observations",
-      "inputs": "Audit history and recovery cursor",
+      "inputs": "Audit history of the last 7 days",
       "outputs": "Recovered process observations",
       "actor": "Worker",
       "element_id": "Activity_recover",
@@ -35778,8 +37129,10 @@
         }
       ],
       "sources": [
+        "governance/services/process_execution.py#maintain",
         "governance/services/process_execution.py#recover"
-      ]
+      ],
+      "trigger": "Hourly maintenance runs."
     },
     {
       "key": "execution-monitoring-maintenance-recover-recover",
@@ -35789,31 +37142,32 @@
       "level_label": "Task",
       "parent": "execution-monitoring-maintenance-recover",
       "operational_category": "MANAGEMENT",
-      "description": "Recover missed events from audit evidence, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.",
+      "description": "Every hour, ingest audited operations of the last 7 days that have no process event yet, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.",
       "purpose": "Recover from immutable audit evidence",
       "actor": "Worker",
-      "instructions": "Recover missed events from audit evidence, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.",
+      "instructions": "Every hour, ingest audited operations of the last 7 days that have no process event yet, including deleted sources only when a sufficient immutable snapshot is available. Do not fabricate transitions from current mutable state.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Audit history and recovery cursor available.",
-      "inputs": "Audit history and recovery cursor",
+      "trigger": "Hourly maintenance runs.",
+      "inputs": "Audit history of the last 7 days",
       "outputs": "Recovered process observations",
-      "prerequisites": "Audit history and recovery cursor; applicable source-record permissions and scope.",
+      "prerequisites": "Audit events of instrumented records without a process event.",
       "completion_evidence": "Recovered process observations. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:process-reference-list",
-          "label": "Platform workflows",
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
           "args": []
         },
         {
           "route": "management:indicator-list",
-          "label": "Indicators",
+          "label": "Indicators and measurements",
           "args": []
         }
       ],
       "sources": [
-        "governance/services/process_execution.py#recover"
+        "governance/services/process_execution.py#recover",
+        "governance/services/process_execution.py#maintain"
       ],
       "element_id": "Activity_execution_monitoring_maintenance_recover_recover",
       "rules": [
@@ -35828,7 +37182,7 @@
       "level_label": "Activity",
       "parent": "execution-monitoring-maintenance",
       "operational_category": "MANAGEMENT",
-      "description": "Rebuild pending execution projections by replaying recorded events and corrections. Compare observed evidence with supported authoritative sources and record reconciliation or missing evidence. Maintenance does not execute the business process.",
+      "description": "Rebuild executions whose live replay failed by replaying their recorded events and corrections. Compare observed evidence with supported authoritative sources and record reconciliation or missing evidence. Maintenance does not execute the business process.",
       "purpose": "Rebuild and reconcile projections",
       "inputs": "Pending projections and recorded events",
       "outputs": "Reconciliation status and freshness",
@@ -35887,10 +37241,10 @@
       "level_label": "Task",
       "parent": "execution-monitoring-maintenance-reconcile",
       "operational_category": "MANAGEMENT",
-      "description": "Rebuild pending execution projections by replaying recorded events and corrections.",
+      "description": "Rebuild executions whose live replay failed by replaying their recorded events and corrections.",
       "purpose": "Replay pending execution projections",
       "actor": "Worker",
-      "instructions": "Rebuild pending execution projections by replaying recorded events and corrections.",
+      "instructions": "Rebuild executions whose live replay failed by replaying their recorded events and corrections.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Pending projections and recorded events available.",
@@ -35900,13 +37254,13 @@
       "completion_evidence": "Rebuilt execution state. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:process-reference-list",
-          "label": "Platform workflows",
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
           "args": []
         },
         {
           "route": "management:indicator-list",
-          "label": "Indicators",
+          "label": "Indicators and measurements",
           "args": []
         }
       ],
@@ -35939,13 +37293,13 @@
       "completion_evidence": "Reconciliation status and freshness. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:process-reference-list",
-          "label": "Platform workflows",
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
           "args": []
         },
         {
           "route": "management:indicator-list",
-          "label": "Indicators",
+          "label": "Indicators and measurements",
           "args": []
         }
       ],
@@ -35966,7 +37320,7 @@
       "level_label": "Activity",
       "parent": "execution-monitoring-maintenance",
       "operational_category": "MANAGEMENT",
-      "description": "Provide the corrected occurrence time and reason through the scoped correction action. Preserve the original event and correction audit history.",
+      "description": "Provide the corrected occurrence time and reason through the scoped correction action; the execution is replayed at once. Preserve the original event and correction audit history.",
       "purpose": "Correct observed event time",
       "inputs": "Observed event and correction evidence",
       "outputs": "Audited time correction",
@@ -36014,26 +37368,21 @@
       "level_label": "Task",
       "parent": "execution-monitoring-maintenance-correct",
       "operational_category": "MANAGEMENT",
-      "description": "Provide the corrected occurrence time and reason through the scoped correction action. Preserve the original event and correction audit history.",
+      "description": "Provide the corrected occurrence time and reason through the scoped correction action; the execution is replayed at once. Preserve the original event and correction audit history.",
       "purpose": "Record an event-time correction",
       "actor": "Authorized process analyst",
-      "instructions": "Provide the corrected occurrence time and reason through the scoped correction action. Preserve the original event and correction audit history.",
+      "instructions": "Provide the corrected occurrence time and reason through the scoped correction action; the execution is replayed at once. Preserve the original event and correction audit history.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Observed event and correction evidence available.",
       "inputs": "Observed event and correction evidence",
       "outputs": "Audited time correction",
-      "prerequisites": "Observed event and correction evidence; applicable source-record permissions and scope.",
+      "prerequisites": "Observed event not yet corrected; process management update authority in the execution's unit; corrected time not in the future.",
       "completion_evidence": "Audited time correction. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:process-reference-list",
-          "label": "Platform workflows",
-          "args": []
-        },
-        {
-          "route": "management:indicator-list",
-          "label": "Indicators",
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
           "args": []
         }
       ],
@@ -36110,17 +37459,17 @@
       "trigger": "Indicator, period and scoped execution evidence available.",
       "inputs": "Indicator, period and scoped execution evidence",
       "outputs": "Draft measurement and computation evidence",
-      "prerequisites": "Indicator, period and scoped execution evidence; applicable source-record permissions and scope.",
+      "prerequisites": "Indicator management create authority in the indicator's unit and process read authority for the executions it is based on.",
       "completion_evidence": "Draft measurement and computation evidence. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:process-reference-list",
-          "label": "Platform workflows",
+          "route": "management:process-monitoring",
+          "label": "Execution monitoring",
           "args": []
         },
         {
           "route": "management:indicator-list",
-          "label": "Indicators",
+          "label": "Indicators and measurements",
           "args": []
         }
       ],
@@ -37221,6 +38570,340 @@
       "sources": [
         "governance/jobs.py#planning_alerts",
         "governance/services/planning.py#schedule_planning_alerts"
+      ]
+    },
+    {
+      "key": "planning-monitoring-improve",
+      "code": "GOVTIC-6.1.2.6",
+      "name": "Analyze results and register improvements",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "planning-monitoring",
+      "operational_category": "MANAGEMENT",
+      "description": "While the period is open or returned, record the PDCA analysis, with decision and justification, of each action with control or continuity commitments, at-risk status or unsatisfactory evidence. A Correct or Replan decision needs an improvement with owner and deadline, which creates a task for the owner or links one of the action's tasks.",
+      "purpose": "Analyze results and register improvements",
+      "inputs": "Period progress, control and continuity evidence",
+      "outputs": "PDCA analyses and improvements with owner and deadline",
+      "actor": "Planning team",
+      "element_id": "Activity_improve",
+      "sources": [
+        "governance/pdca_views.py#review_edit",
+        "governance/services/pdca.py#create_improvement"
+      ],
+      "trigger": "Period progress recorded and results to analyze.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Planning team",
+          "name": "Activity ready"
+        },
+        {
+          "id": "planning-monitoring-improve-1",
+          "task_key": "planning-monitoring-improve-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Planning team",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "planning-monitoring-improve-1",
+          "label": ""
+        },
+        {
+          "source": "planning-monitoring-improve-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "planning-monitoring-verify",
+      "code": "GOVTIC-6.1.2.7",
+      "name": "Verify improvement results",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "planning-monitoring",
+      "operational_category": "MANAGEMENT",
+      "description": "After the period is approved and the linked task, if any, is done, a cycle monitor other than the improvement owner records the result verification, which completes the improvement and settles the owner's request.",
+      "purpose": "Verify improvement results",
+      "inputs": "Approved period, improvement and completed task",
+      "outputs": "Verified improvement",
+      "actor": "Planning team",
+      "element_id": "Activity_verify",
+      "sources": [
+        "governance/services/pdca.py#verify_improvement"
+      ],
+      "trigger": "Period approved and improvement work done.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Planning team",
+          "name": "Activity ready"
+        },
+        {
+          "id": "planning-monitoring-verify-1",
+          "task_key": "planning-monitoring-verify-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Planning team",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "planning-monitoring-verify-1",
+          "label": ""
+        },
+        {
+          "source": "planning-monitoring-verify-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "planning-monitoring-reassign",
+      "code": "GOVTIC-6.1.2.8",
+      "name": "Replace decision recorder",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "planning-monitoring",
+      "operational_category": "MANAGEMENT",
+      "description": "While the report is in deliberation, a holder of planning management reassignment authority in every unit of the cycle replaces the decision recorder with another eligible member of the final body, with a reason; the period's plan measurements follow the new recorder, who is notified.",
+      "purpose": "Replace decision recorder",
+      "inputs": "Period in deliberation, eligible recorder and reason",
+      "outputs": "Period assigned to the new recorder",
+      "actor": "Planning manager",
+      "element_id": "Activity_reassign",
+      "sources": [
+        "governance/services/planning.py#reassign_decision_recorder"
+      ],
+      "trigger": "Report in deliberation needs another recorder.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Planning manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "planning-monitoring-reassign-1",
+          "task_key": "planning-monitoring-reassign-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Planning manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "planning-monitoring-reassign-1",
+          "label": ""
+        },
+        {
+          "source": "planning-monitoring-reassign-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "planning-monitoring-cancel",
+      "code": "GOVTIC-6.1.2.9",
+      "name": "Cancel periods of the superseded plan revision",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "planning-monitoring",
+      "operational_category": "MANAGEMENT",
+      "description": "When a newer revision of the plan is approved, a legacy plan is registered, or a new strategic revision no longer holds a dependent tactical plan, the approved revision is superseded: its open, in-review and returned periods become CANCELLED and their unfinished plan measurements are cancelled.",
+      "purpose": "Cancel periods of the superseded plan revision",
+      "inputs": "Superseded plan revision and its unfinished periods",
+      "outputs": "Cancelled periods and plan measurements",
+      "actor": "GovTIC",
+      "element_id": "Activity_cancel",
+      "sources": [
+        "governance/services/planning.py#_supersede_approved_plan_revisions"
+      ],
+      "trigger": "A newer plan revision is approved.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "planning-monitoring-cancel-1",
+          "task_key": "planning-monitoring-cancel-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "planning-monitoring-cancel-1",
+          "label": ""
+        },
+        {
+          "source": "planning-monitoring-cancel-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "planning-monitoring-cancel-1",
+      "code": "GOVTIC-6.1.2.9.1",
+      "name": "Cancel periods of the superseded plan revision",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "planning-monitoring-cancel",
+      "operational_category": "MANAGEMENT",
+      "description": "When a newer revision of the plan is approved, a legacy plan is registered, or a new strategic revision no longer holds a dependent tactical plan, the approved revision is superseded: its open, in-review and returned periods become CANCELLED and their unfinished plan measurements are cancelled.",
+      "purpose": "Cancel periods of the superseded plan revision",
+      "inputs": "Superseded plan revision and its unfinished periods",
+      "outputs": "Cancelled periods and plan measurements",
+      "actor": "GovTIC",
+      "element_id": "Activity_planning_monitoring_cancel_1",
+      "sources": [
+        "governance/services/planning.py#_supersede_approved_plan_revisions"
+      ],
+      "instructions": "When a newer revision of the plan is approved, a legacy plan is registered, or a new strategic revision no longer holds a dependent tactical plan, the approved revision is superseded: its open, in-review and returned periods become CANCELLED and their unfinished plan measurements are cancelled.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "A newer plan revision is approved.",
+      "prerequisites": "An approved revision of the same plan is superseded.",
+      "completion_evidence": "Period and measurement states are CANCELLED; the revision is SUPERSEDED.",
+      "destinations": [
+        {
+          "route": "management:planning-list",
+          "label": "Plan monitoring",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "planning-monitoring-reassign-1",
+      "code": "GOVTIC-6.1.2.8.1",
+      "name": "Replace decision recorder",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "planning-monitoring-reassign",
+      "operational_category": "MANAGEMENT",
+      "description": "While the report is in deliberation, a holder of planning management reassignment authority in every unit of the cycle replaces the decision recorder with another eligible member of the final body, with a reason; the period's plan measurements follow the new recorder, who is notified.",
+      "purpose": "Replace decision recorder",
+      "inputs": "Period in deliberation, eligible recorder and reason",
+      "outputs": "Period assigned to the new recorder",
+      "actor": "Planning manager",
+      "element_id": "Activity_planning_monitoring_reassign_1",
+      "sources": [
+        "governance/services/planning.py#reassign_decision_recorder"
+      ],
+      "instructions": "While the report is in deliberation, a holder of planning management reassignment authority in every unit of the cycle replaces the decision recorder with another eligible member of the final body, with a reason; the period's plan measurements follow the new recorder, who is notified.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Report in deliberation needs another recorder.",
+      "prerequisites": "Period in REVIEW; planning management reassignment authority in every unit of the cycle.",
+      "completion_evidence": "Recorder change and reason recorded in the period history.",
+      "destinations": [
+        {
+          "route": "management:planning-list",
+          "label": "Plan monitoring",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "planning-monitoring-verify-1",
+      "code": "GOVTIC-6.1.2.7.1",
+      "name": "Verify improvement results",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "planning-monitoring-verify",
+      "operational_category": "MANAGEMENT",
+      "description": "After the period is approved and the linked task, if any, is done, a cycle monitor other than the improvement owner records the result verification, which completes the improvement and settles the owner's request.",
+      "purpose": "Verify improvement results",
+      "inputs": "Approved period, improvement and completed task",
+      "outputs": "Verified improvement",
+      "actor": "Planning team",
+      "element_id": "Activity_planning_monitoring_verify_1",
+      "sources": [
+        "governance/services/pdca.py#verify_improvement"
+      ],
+      "instructions": "After the period is approved and the linked task, if any, is done, a cycle monitor other than the improvement owner records the result verification, which completes the improvement and settles the owner's request.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Period approved and improvement work done.",
+      "prerequisites": "Period APPROVED; linked task DONE; planning monitoring authority in the cycle and cycle owner or team membership; the actor is not the improvement owner.",
+      "completion_evidence": "Verification text, verifier and completion time recorded on the improvement.",
+      "destinations": [
+        {
+          "route": "management:planning-list",
+          "label": "Plan monitoring",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "planning-monitoring-improve-1",
+      "code": "GOVTIC-6.1.2.6.1",
+      "name": "Analyze results and register improvements",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "planning-monitoring-improve",
+      "operational_category": "MANAGEMENT",
+      "description": "While the period is open or returned, record the PDCA analysis, with decision and justification, of each action with control or continuity commitments, at-risk status or unsatisfactory evidence. A Correct or Replan decision needs an improvement with owner and deadline, which creates a task for the owner or links one of the action's tasks.",
+      "purpose": "Analyze results and register improvements",
+      "inputs": "Period progress, control and continuity evidence",
+      "outputs": "PDCA analyses and improvements with owner and deadline",
+      "actor": "Planning team",
+      "element_id": "Activity_planning_monitoring_improve_1",
+      "sources": [
+        "governance/services/pdca.py#create_improvement",
+        "governance/pdca_views.py#review_edit"
+      ],
+      "instructions": "While the period is open or returned, record the PDCA analysis, with decision and justification, of each action with control or continuity commitments, at-risk status or unsatisfactory evidence. A Correct or Replan decision needs an improvement with owner and deadline, which creates a task for the owner or links one of the action's tasks.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Period progress recorded and results to analyze.",
+      "prerequisites": "Period OPEN or RETURNED; planning monitoring authority in the cycle and cycle owner or team membership.",
+      "completion_evidence": "PDCA analyses and improvements recorded on the period; owners notified through their tasks.",
+      "destinations": [
+        {
+          "route": "management:planning-list",
+          "label": "Plan monitoring",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
     },
     {
@@ -39063,7 +40746,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 297,
-    "TASK": 368
+    "ACTIVITY": 310,
+    "TASK": 383
   }
 }

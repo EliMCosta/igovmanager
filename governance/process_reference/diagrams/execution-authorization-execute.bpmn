@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Check authorization at execution" processRef="Process_execution-authorization-execute" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-authorization-execute" isExecutable="false">
-    <bpmn:documentation>Require a valid authorization matching the action definition and execution date.</bpmn:documentation>
+    <bpmn:documentation>Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_execution_authorization_execute_1" name="Check authorization at execution">
-      <bpmn:documentation>Require a valid authorization matching the action definition and execution date.</bpmn:documentation>
+      <bpmn:documentation>Gated work starts only if the action is executable on that date and covered by an approved plan revision in force or, while its revision is draft, returned, in appraisal or in review, by an approved authorization matching the action definition whose regularization date has not passed.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

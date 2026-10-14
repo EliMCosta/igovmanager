@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Verify effectiveness" processRef="Process_service-improvement-verify" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-improvement-verify" isExecutable="false">
-    <bpmn:documentation>Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.</bpmn:documentation>
+    <bpmn:documentation>Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized verifier">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_improvement_verify_1" name="Verify effectiveness">
-      <bpmn:documentation>Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner.</bpmn:documentation>
+      <bpmn:documentation>Once the owner records the action taken, a holder of governance management review authority in the unit, other than the owner, records evidence and whether it is effective; a not-effective result returns it to the owner for another action. Verifying a process improvement cycle also verifies its linked improvements.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
