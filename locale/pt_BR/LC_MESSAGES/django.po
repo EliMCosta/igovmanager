@@ -58111,7 +58111,7 @@ msgstr "Relatório publicado com o retrato das métricas."
 
 msgctxt "process reference"
 msgid "Activate a planned group, pause an active one with a justification, or resume a paused one. Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused. Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members. Reopen a completed group with a justification; it returns to ACTIVE."
-msgstr "Ative um agrupamento planejado, pause um ativo com justificativa ou retome um pausado. Conclua um agrupamento ativo quando todos os programas e projetos agrupados estiverem concluídos ou cancelados; caso contrário, a conclusão é recusada. Cancele um agrupamento planejado, ativo ou pausado com justificativa. Um agrupamento cancelado não pode ser reaberto e não aceita novos membros. Reabra um agrupamento concluído com justificativa; ele volta para ACTIVE."
+msgstr "Ative um agrupamento planejado, pause um ativo com justificativa ou retome um pausado. Conclua um agrupamento ativo quando todos os programas e projetos agrupados estiverem concluídos ou cancelados; caso contrário, a conclusão é recusada. Cancele um agrupamento planejado, ativo ou pausado com justificativa. Um agrupamento cancelado não pode ser reaberto e não aceita novos membros. Reabra um agrupamento concluído com justificativa; ele volta a ficar ativo."
 
 msgctxt "process reference"
 msgid "Group status, member status and justification"
@@ -58167,7 +58167,7 @@ msgstr "Ative um agrupamento planejado, pause um ativo com justificativa ou reto
 
 msgctxt "process reference"
 msgid "ACTIVE or PAUSED group"
-msgstr "Agrupamento em ACTIVE ou PAUSED"
+msgstr "Agrupamento ativo ou pausado"
 
 msgctxt "process reference"
 msgid "Group work starts, is suspended or continues."
@@ -58215,11 +58215,11 @@ msgstr "Transição para CANCELLED auditada com a sua justificativa."
 
 msgctxt "process reference"
 msgid "Reopen a completed group with a justification; it returns to ACTIVE."
-msgstr "Reabra um agrupamento concluído com justificativa; ele volta para ACTIVE."
+msgstr "Reabra um agrupamento concluído com justificativa; ele volta a ficar ativo."
 
 msgctxt "process reference"
 msgid "ACTIVE group"
-msgstr "Agrupamento em ACTIVE"
+msgstr "Agrupamento ativo"
 
 msgctxt "process reference"
 msgid "A completed group needs further coordination."
@@ -66755,7 +66755,7 @@ msgstr "Linha de base em rascunho que passa em todas as verificações de pronti
 
 msgctxt "process reference"
 msgid "ACTIVE baseline with snapshot hash, superseded previous baseline and BASELINE_ACTIVATED audit event."
-msgstr "Linha de base ACTIVE com hash do registro, linha de base anterior substituída e evento de auditoria BASELINE_ACTIVATED."
+msgstr "Linha de base ativa com hash do registro, linha de base anterior substituída e evento de auditoria de ativação da linha de base."
 
 msgctxt "process reference"
 msgid "Reconcile risk links of removed controls to the active baseline, apply the approved exceptions to running campaigns and notify the RASCI holders of their planned controls. First assessments are scheduled separately."
