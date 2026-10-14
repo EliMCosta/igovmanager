@@ -5,6 +5,10 @@ from django.utils import timezone
 
 from governance import process_reference as reference
 from governance.services import process_execution as monitoring
+from governance.services.instrumentations.base import Fact, StateFlow
+from governance.services.instrumentations.govern import GOVERNANCE_DECISIONS
+from governance.services.instrumentations.monitor import MEASUREMENT_APPROVAL
+from governance.services.instrumentations.plan import PLANNING_FOUNDATION
 
 T0 = timezone.make_aware(datetime(2026, 3, 2, 9))
 
@@ -103,3 +107,77 @@ def test_mapped_activities_exist_in_the_catalog_diagrams():
             if step.to:
                 assert step.to in nodes, (key, step.to)
                 assert f'id="{monitoring.element_id(nodes[step.to])}"' in xml, (key, step.to)
+
+
+def test_state_flows_map_every_stored_state():
+    """An unmapped state would leave executions waiting in no activity; reconciliation would flag them all."""
+    for flow in monitoring.REGISTRY:
+        if not isinstance(flow, StateFlow):
+            continue
+        mapped = {*flow.activities, *flow.ends, *flow.ignored, *flow.beyond}
+        assert set(flow.state_labels()) == mapped, flow.process_key
+        assert flow.start <= set(flow.activities), flow.process_key
+
+
+def audited(action, before=None, after=None):
+    return SimpleNamespace(action=action, before=before or {}, after=after or {})
+
+
+def test_state_flow_reads_transitions_from_snapshots():
+    flow = MEASUREMENT_APPROVAL
+    individual = {"source_monitoring_period": None, "measured_by": 3, "reviewer": None}
+    assert flow.classify(audited("CREATE", after={**individual, "state": "DRAFT"})) == Fact("START_DRAFT", 3)
+    planning = {**individual, "source_monitoring_period": "p1", "state": "DRAFT"}
+    assert flow.classify(audited("CREATE", after=planning)) is None
+    submitted = flow.classify(
+        audited("UPDATE", {**individual, "state": "DRAFT"}, {**individual, "state": "REVIEW", "reviewer": 8})
+    )
+    assert submitted == Fact("REVIEW", 8)
+    returned = flow.classify(
+        audited("UPDATE", {**individual, "state": "REVIEW"}, {**individual, "state": "RETURNED"})
+    )
+    assert returned.code == "RETURNED" and flow.steps["RETURNED"].rework
+    # RETURNED and DRAFT wait in the same activity: editing a returned draft is not a new stay.
+    assert (
+        flow.classify(
+            audited("UPDATE", {**individual, "state": "RETURNED"}, {**individual, "state": "DRAFT"})
+        )
+        is None
+    )
+    in_review = {**individual, "state": "REVIEW"}
+    reassigned = flow.classify(audited("UPDATE", {**in_review, "reviewer": 8}, {**in_review, "reviewer": 9}))
+    assert reassigned == Fact("REASSIGNED", 9)
+    assert flow.classify(audited("UPDATE", in_review, {**in_review, "notes": "edited"})) is None
+    assert flow.classify(audited("DELETE", before={**individual, "state": "DRAFT"})) == Fact("DISCARDED")
+    assert flow.classify(audited("DELETE", before={**individual, "state": "APPROVED"})) is None
+
+
+def test_state_flow_end_path_depends_on_the_state_left_and_reopening_starts_over():
+    flow = PLANNING_FOUNDATION
+    carried = flow.classify(audited("UPDATE", {"state": "PREPARATION_DRAFT"}, {"state": "DIAGNOSIS_DRAFT"}))
+    assert carried == Fact("DIAGNOSIS_DRAFT", attributes={"path": "reuse"})
+    approved = flow.classify(audited("UPDATE", {"state": "PREPARATION_REVIEW"}, {"state": "DIAGNOSIS_DRAFT"}))
+    assert approved == Fact("DIAGNOSIS_DRAFT")
+    assert (
+        flow.classify(audited("UPDATE", {"state": "DIAGNOSIS_DRAFT"}, {"state": "INVENTORY_REVIEW"})) is None
+    )
+    path = monitoring.replay(
+        [
+            SimpleNamespace(
+                pk=1, code="START_PREPARATION_DRAFT", occurred_at=T0, responsible_id=None, corrects_id=None
+            ),
+            SimpleNamespace(
+                pk=2,
+                code="DIAGNOSIS_DRAFT",
+                occurred_at=T0 + timedelta(hours=1),
+                responsible_id=None,
+                corrects_id=None,
+                attributes={"path": "reuse"},
+            ),
+        ],
+        flow.steps,
+    )
+    assert (path["state"], path["path"]) == ("COMPLETED", "reuse")
+    decision = GOVERNANCE_DECISIONS
+    reopened = decision.classify(audited("UPDATE", {"status": "IMPLEMENTED"}, {"status": "OPEN", "owner": 4}))
+    assert reopened == Fact("REOPEN_OPEN", 4) and decision.steps["REOPEN_OPEN"].starts

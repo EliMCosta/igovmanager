@@ -68343,3 +68343,24 @@ msgstr "\"%(name)s\" pide usar GovTIC con sus permisos. El acceso se envía a %(
 
 msgid "This creates a key in My MCP keys. Revoke it there to disconnect the assistant."
 msgstr "Esto crea una clave en Mis claves MCP. Revóquela allí para desconectar el asistente."
+
+msgid "Reopened"
+msgstr "Reabierto"
+
+msgid "Record deleted"
+msgstr "Registro eliminado"
+
+msgid "Decisions have no return step; none is counted."
+msgstr "Las decisiones no tienen etapa de devolución; no se cuenta ninguna."
+
+msgid "A work plan returned by the deliberation to preparation."
+msgstr "Un plan de trabajo devuelto por la deliberación a elaboración."
+
+msgid "An inventory returned by the deliberation to preparation."
+msgstr "Un inventario devuelto por la deliberación a elaboración."
+
+msgid "A measurement returned by its reviewer to preparation."
+msgstr "Una medición devuelta por su revisor a elaboración."
+
+msgid "A monitoring report returned by the deliberation to preparation."
+msgstr "Un informe de seguimiento devuelto por la deliberación a elaboración."

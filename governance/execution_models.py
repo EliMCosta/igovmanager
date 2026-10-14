@@ -61,6 +61,9 @@ class ProcessExecution(ImmutableIdentityModel):
     process_key = models.CharField(_("Process key"), max_length=80)
     subject_type = models.CharField(_("Record type"), max_length=160)
     subject_id = models.CharField(_("Record"), max_length=64)
+    cycle = models.PositiveSmallIntegerField(
+        _("Cycle"), default=1
+    )  # a record that starts over gets a new one
     subject_label = models.CharField(_("Record"), max_length=200)
     predecessor = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("Previous")
@@ -88,7 +91,8 @@ class ProcessExecution(ImmutableIdentityModel):
         ordering = ["-first_event_at", "pk"]
         constraints = [
             models.UniqueConstraint(
-                fields=["subject_type", "subject_id"], name="uniq_process_execution_subject"
+                fields=["process_key", "subject_type", "subject_id", "cycle"],
+                name="uniq_process_execution_subject_cycle",
             )
         ]
         indexes = [
@@ -174,12 +178,14 @@ class ProcessEvent(ImmutableIdentityModel):
     recorded_at = models.DateTimeField(_("Recorded at"), default=timezone.now)
     source = models.CharField(_("Origin"), max_length=32)
     ingestion = models.CharField(_("Collection"), max_length=12, choices=EventIngestion.choices)
-    audit_event = models.OneToOneField(
+    # One audited operation can move one execution of each process (e.g. approving the work plan ends the
+    # planning foundation and opens the needs inventory).
+    audit_event = models.ForeignKey(
         "core.AuditEvent",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name="process_event",
+        related_name="process_events",
         verbose_name=_("Audit evidence"),
     )
     actor = models.ForeignKey(
@@ -213,6 +219,9 @@ class ProcessEvent(ImmutableIdentityModel):
         verbose_name_plural = _("Process events")
         ordering = ["occurred_at", "id"]
         indexes = [models.Index(fields=["execution", "occurred_at"], name="process_event_exec_time")]
+        constraints = [
+            models.UniqueConstraint(fields=["audit_event", "execution"], name="uniq_process_event_evidence")
+        ]
 
     def save(self, *args, **kwargs):
         if not self._state.adding:

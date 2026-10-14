@@ -11,12 +11,102 @@ It is separate from institutional monitoring. Operational figures are calculated
 | Catalog process | Status | Execution | Activities |
 | --- | --- | --- | --- |
 | GOVTIC-1.1.1 `guiding-documents` | Instrumented | Guiding document revision | prepare → review |
+| GOVTIC-1.1.2 `governance-decisions` | Instrumented | Governance decision | follow |
+| GOVTIC-2.1.1 `planning-foundation` | Instrumented | Planning foundation revision (work plan) | prepare → review |
+| GOVTIC-2.1.2 `needs-inventory` | Instrumented | Planning foundation revision (inventory) | prepare → review |
 | `strategic-plan` (IT strategic and consolidated plans) | Instrumented | IT plan revision | prepare → appraise → review |
 | `tactical-plan` | Instrumented | IT plan revision | prepare → appraise → review |
-| `measurement-approval`, `planning-foundation`, `needs-inventory`, `planning-monitoring` | Partial | Transitions are audited but not yet mapped to executions | — |
-| All other catalog processes | Pending | — | — |
+| GOVTIC-6.1.1 `measurement-approval` | Instrumented | Individual indicator measurement | prepare → review |
+| GOVTIC-6.1.2 `planning-monitoring` | Instrumented | Planning monitoring period | prepare → review |
+| All other catalog processes | Pending | See [Mapping (proposed)](#mapping-proposed) | — |
 
 **Portfolio → Processes → Execution monitoring** shows this matrix. It is not complete monitoring of the platform.
+
+## Mapping (proposed)
+
+Triage of the workflows that were not yet instrumented (2026-10-14). The status is **proposed** until the row's rollout wave lands; rows instrumented since then are listed under [Coverage](#coverage).
+
+There are two modes:
+
+- **Case.** One record runs from a start to an end. It gets an execution, activities, cycle time and rework.
+- **Volume.** A workflow with no case. Its audited operations are counted per catalog task and period.
+
+Most transitions can be observed generically. Every audited save, and also every `QuerySet.update()` / `delete()` / `bulk_create()` (`core/audit_writes.py`), writes an `UPDATE` with before/after snapshots. A state change is therefore `before[field] != after[field]`.
+
+| Process | Mode | Subject (state field) | Notes |
+| --- | --- | --- | --- |
+| `governance-decisions` | Case | `governancedecision` (`status`) | Referral is recorded on the planning demand (`metadata.source`) |
+| `catalog-topology` | Volume | catalog records, `topologyedge`, `release` | Inspect/validate are not observable; GLPI sync is noisy |
+| `architecture-transition` | Volume | `WORKFLOW_ARCHITECTURE_*` events | Impact is read-only |
+| `planning-foundation` | Case | `planningfoundationrevision` (`state`) | Ends at `DIAGNOSIS_DRAFT`; the cycle has no single unit |
+| `needs-inventory` | Case | `planningneedcampaign` + foundation `INVENTORY_*` | Starts on the foundation `UPDATE` to `DIAGNOSIS_DRAFT` |
+| `demand-solutions` | Case | `planningdemand` (`state` + `triage`) | Restricted demands; a solution covers many needs |
+| `planning-assurance` | Volume | assessments, allocations, plan gates | Many-to-many; no single case |
+| `portfolio-programs` | Case | `work.program`, `work.managementportfolio` (`status`) | Two subject models |
+| `budget-appropriations` | Volume | `budgetappropriation`, `budgetmovement` | Exports have no unit |
+| `financial-ledger` | Volume | `financialentry` by `entry_type` | Imports look like manual entries |
+| `financial-reporting` | Volume | `financialforecast`, exports | 3 of 6 tasks are read-only |
+| `project-delivery` | Case | `work.project` (`status`) | Reopened after completion |
+| `task-execution` | Case | `work.task` (`status`), `MANUAL` activities and milestones only | High volume; participant visibility |
+| `scrum-delivery` | Case | `work.sprint` (`state`) | Backlog refinement counted as volume |
+| `project-scheduling` | Volume | dependencies, `SCHEDULE_APPLIED`, baselines | Simulation is not observable |
+| `project-changes` | Case | `work.projectchange` (`state`) | |
+| `routine-lifecycle` | Case | `work.routine` (`state`) | Occurrences counted as volume |
+| `service-practices` | Volume | `processpractice`, `changepolicy` | Review scheduling only notifies |
+| `service-levels` | Volume | agreements, observations, evidence | GLPI volume |
+| `service-handover` | Case | `planningoperationalhandover` (derived from `accepted_at`) | |
+| `configuration-verification` | Volume | `configurationobservation`, configuration improvements | |
+| `change-control` | Case | `changeassessment` (`status`) | The post-change review is recorded after the end |
+| `release-delivery` | Case | `governance.release` (`state`) | Parallel stages; reopened after completion |
+| `acquisition-catalogs` | Case | `acquisitioncatalogversion` (`state`) | Global, no unit |
+| `acquisition-execution` | Volume | immutable acquisition records | Unit through the item's contract, action or need |
+| `procurement-flow` | Case | `planningprocurement` (`state`) + `work.flowrun` (`procurement`) | Restricted demands |
+| `contract-administration` | Volume | contract register records | Worker imports excluded |
+| `contract-review` | Case | `contractperformancereview` (`state`) | Same shape as guiding documents |
+| `supplier-evaluation` | Case | `supplierevaluation` (`state`) | Evaluator handover is not rework |
+| `contract-renewal` | Case | `governance.contract` per term + `work.flowrun` (`contract-renewal`) | No stored state; the renewal window opens by time |
+| `risk-assessment` | Case | `governancerisk` (`status` + `RISK_ASSESSED` decision) | Long-lived; policy counted as volume |
+| `risk-treatment` | Volume | treatment events on the risk, referrals, actions | |
+| `compliance-baseline` | Case | `compliance.baselinerevision` (`state`) | |
+| `control-assessment` | Case | `compliance.controlassessment` (`state`) | Campaign counted as volume |
+| `control-exception` | Case | `compliance.controlexception` (`status`) | Renewal is a new record |
+| `compliance-reports` | Case | `compliance.compliancereport` (`status`), `governance.grcreport` (`state`) | Custom read rule for GRC reports |
+| `control-test-procedures` | Case | `compliance.controltestrevision` (`state`) | No discard: drafts stay open |
+| `audit-diligence` | Case | `compliance.externalauditdiligence` (`status`) | Response events go to the diligence |
+| `finding-response` | Volume | finding, response and action events | The finding has no state; verification is computed |
+| `finding-dispositions` | Case | `compliance.findingdisposition` (`decision`) | |
+| `continuity-plans` | Case | `continuityplan` (`status`), one execution per approval cycle | |
+| `continuity-exercises` | Case | `continuityexercise` (`outcome`) | Execution itself is not observable |
+| `measurement-approval` | Case | `indicatormeasurement` (`state`), individual measurements only | Planning-origin measurements follow the period |
+| `planning-monitoring` | Case | `planningmonitoringperiod` (`state`) | Periods are created ahead of time |
+| `execution-authorization` | Case | `planningexecutionauthorization` (`decision`) | Ends at the decision |
+| `execution-monitoring-maintenance` | Volume | corrections, prepared measurements | Maintenance runs are not audited |
+| `process-improvement` | Case | `processcycle` (`state`) | Visibility follows `bpm.visible` |
+| `service-improvement` | Case | `serviceimprovement` (derived from `effective` and `action_recorded_at`) | No cancel path |
+| `publication` | Case | `governance.publication` (`state`), one execution per publication cycle | Polymorphic unit |
+| `audit-inspection` | Volume | (none yet) | Only reads; needs an audited verification run |
+| `identity-access` | Volume | `roleassignment` by source, units, roles, MFA events | Global readers only |
+
+What this means for the engine:
+
+- **One execution per cycle.** A record can repeat its cycle on the same row or reopen after its end (publication, contract term, continuity plan, project, task, release). That starts a new execution of the same subject, linked to the previous one. Nothing reopens.
+- **Declared state.** The state field is declared per subject (`state`, `status`, `decision`) or derived by a function. The same applies to start states, cancel states and rework states.
+- **Routing across objects.** A subject type may serve several workflows (`work.flowrun` by `flow_type`). A workflow may have several subject types. An event on a child record may move its parent (lot → procurement, response → diligence).
+- **One source per transition.** A save and its `WORKFLOW_*` event describe the same fact, so mappings use the state diff unless the domain only records a `WORKFLOW_*` event.
+- **Domain visibility.** Some records are visible to fewer readers than their unit scope: restricted demands, BPM cycles, contract reviews, participant tasks, GRC reports. Their executions are filtered through the domain's own visibility rule.
+
+The real audit gaps are:
+
+- notifications and background jobs (reminders, alerts, queued work);
+- `bulk_update`;
+- read-only steps and rejected attempts;
+- states that are derived over time (renewal window, review due).
+
+Domain behaviour found during triage:
+
+- A cancelled compliance campaign leaves its assessments open.
+- A contract renewal decision and an exception decision are only generic updates.
+- A financial import is indistinguishable from manual entries.
 
 Mapping rules:
 
@@ -29,7 +119,11 @@ Mapping rules:
   - Guiding documents: a return by the reviewer.
   - Plans: a return by the appraisal, by the approval body or for strategic realignment.
   - Voluntary withdrawal from deliberation is counted separately.
-- An execution may have several open activities. Both mapped domains are sequential today.
+- An execution may have several open activities. The mapped domains are sequential today.
+- A record that starts over gets a new execution of the same record, linked to the previous one: another cycle, or a reopening after the end. The previous execution keeps its outcome. Only the latest cycle is reconciled with the record.
+- One record can serve several processes in turn. For example, a planning foundation revision is the work plan until its approval and then the needs inventory. The same audited operation can then end one execution and start the next, so each process has its own execution and its own event citing that operation.
+- Records without a unit of their own, such as planning foundations, are visible only to readers with global scope.
+- Monitoring periods start when their plan is approved. Their cycle time includes the wait until the period opens.
 
 ## Collection guarantees
 
@@ -103,7 +197,9 @@ Owners of an instrumented workflow, meaning those who can read its records, reac
 Access requires Processes read navigation (or, for the owners above, the workflow's own records) plus the domain read capability:
 
 - Guiding documents: `GUIDING_DOCUMENTS_MANAGE` / `_REVIEW`.
-- Plans: `PLANNING_MANAGE` / `_APPROVE` / `_MONITOR`.
+- Plans, planning foundation, needs inventory and monitoring periods: `PLANNING_MANAGE` / `_APPROVE` / `_MONITOR`.
+- Governance decisions: `GOVERNANCE_MANAGE`.
+- Indicator measurements: `INDICATORS_MANAGE` / `_REVIEW`.
 
 Every query, aggregate, chart, queue and drill-down starts from the same scoped queryset (`process_execution.executions`), within the actor's units and the selected analysis unit. The overview and process-page dashboards apply the selected analysis unit like the execution list, and drill-down links keep their measure and period when the list filters change. Filters narrow that scope and never widen it. An execution outside the scope returns 404. The audit evidence link appears only for `AUDIT_VIEW` holders. Divergences, event origins and corrections (with their reason and original time) display in words in the reader's language; divergences are stored as a compact code, and legacy free text is shown unchanged.
 
@@ -111,7 +207,7 @@ BPMN overlays appear only on elements whose IDs a test validates against the cat
 
 ## Activation
 
-1. Apply migration `governance.0035_process_execution` (`manage.py migrate`). It creates the tables and, on PostgreSQL, the append-only trigger.
+1. Apply migrations `governance.0035_process_execution` and `0077_process_execution_cycle` (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only trigger.
 2. Run the job worker. The scheduler enqueues `process_monitoring.maintain` hourly. Live collection starts right away; the job only recovers and reconciles.
 3. Optional: reconstruct history for records created before activation:
    ```
@@ -134,14 +230,21 @@ The number of queries does not grow with volume. Aggregates are computed on requ
 
 ## Extending
 
-To instrument another process:
+Most workflows are a record whose stored state says where it waits. Declare them as a `StateFlow` in the category module under `governance/services/instrumentations/`, and add it to that module's `INSTRUMENTATIONS`:
 
-1. Add an `Instrumentation` in `governance/services/process_execution.py` with:
-   - its audited actions → event codes;
-   - the steps, and the activity IDs that match the BPMN `Activity_<id>` elements;
-   - the expected source states for reconciliation;
-   - the rework definition;
-   - the read capabilities and the unit field.
-2. Bump `mapping_version` when the meaning of existing events changes.
-3. Remove the process from `PARTIAL`.
-4. Extend the unit test that checks mapped activities against the diagram.
+- `activities`: stored state → catalog activity id (`nodes[].id`; the diagram element is `Activity_<id>`);
+- `ends`: stored state → (outcome, path). An outcome `CANCELLED` cancels the execution. The path may depend on the state left, as in `{None: "review", "DRAFT": "reuse"}`;
+- `start`, `rework`, `discard` (deleting in these states cancels), `ignored` (states outside this process) and `beyond` (states reached only after the end);
+- `responsible` (activity → snapshot field), `unit_field` (ORM path; `""` when there is none), `predecessor_field`, `where` (records that belong to the process);
+- the read capabilities (`roles`) and the rework definition.
+
+Transitions are read from the before/after snapshots of the audited save, so the domain code needs no change. A save and its `WORKFLOW_*` event describe the same fact, and only the save is read.
+
+Then:
+
+1. Bump `mapping_version` when the meaning of existing events changes.
+2. Remove the process from `PARTIAL`.
+3. `tests/unit/test_process_execution.py` checks that every stored state is mapped and that every activity exists in the diagram.
+4. Run `backfill_process_events --dry-run` to see the history it would reconstruct.
+
+Workflows that don't fit a single state field keep a custom instrumentation with the same interface (`observed`, `classify`, `subject`, `steps`, `expected`, `current_states`, `open_records`). See `GUIDING_DOCUMENTS` / `PLANS` in `process_execution.py`.

@@ -558,7 +558,9 @@ def test_interrupted_recovery_resumes_without_duplicates(document_case, monkeypa
     original, calls = monitoring.ingest, []
 
     def flaky(event, **kwargs):
-        calls.append(event.pk)
+        # Other observed records may already be in the audit log; interrupt on the second revision.
+        if event.object_type == "governance.guidingdocumentrevision":
+            calls.append(event.pk)
         if len(calls) == 2:
             raise RuntimeError("worker stopped")
         return original(event, **kwargs)
@@ -720,3 +722,90 @@ def test_the_diagram_lists_as_text_where_executions_wait(client, document_case):
     assert [(row["activity"], row["queue"]) for row in page.context["waiting"]] == [("review", 1)]
     html = page.content.decode()
     assert 'id="waiting-activities"' in html and "?activity=review" in html
+
+
+def test_individual_measurement_review_is_observed_from_state_changes(context):
+    from governance.services.oversight import approve_measurement, return_measurement, submit_measurement
+    from tests.support.process_monitoring import measure
+
+    author, reviewer, _process, indicator = context
+    row = measure(context, approved=False)
+    submit_measurement(row, author, reviewer)
+    return_measurement(row, reviewer, reason="Missing evidence")
+    row.refresh_from_db()
+    submit_measurement(row, author, reviewer)
+    approve_measurement(row, reviewer)
+    execution = ProcessExecution.objects.get(subject_id=str(row.pk))
+    assert (execution.process_key, execution.state, execution.path) == (
+        "measurement-approval",
+        "COMPLETED",
+        "review",
+    )
+    assert (execution.coverage, execution.rework_count, execution.unit_id) == ("FULL", 1, indicator.unit_id)
+    visits = list(execution.occurrences.values_list("activity", "responsible_id"))
+    assert visits == [
+        ("prepare", author.pk),
+        ("review", reviewer.pk),
+        ("prepare", author.pk),
+        ("review", reviewer.pk),
+    ]
+    monitoring.reconcile()  # the fixture's plan is forced to APPROVED, which is flagged on its own execution
+    execution.refresh_from_db()
+    assert execution.divergence == ""
+
+
+def test_record_that_starts_over_gets_a_new_linked_execution(unit, user_factory):
+    from governance.models import DecisionStatus, GovernanceBody, GovernanceDecision
+
+    owner = user_factory()
+    body = GovernanceBody.objects.create(code="CGOV-M", name="Committee", unit=unit, mandate="Oversee.")
+    decision = GovernanceDecision.objects.create(
+        reference="DEC-M1",
+        title="Observed decision",
+        unit=unit,
+        decision_body=body,
+        decided_on=timezone.localdate(),
+        decision="Approve.",
+        rationale="Need.",
+        owner=owner,
+        status=DecisionStatus.OPEN,
+    )
+    GovernanceDecision.objects.filter(pk=decision.pk).update(status=DecisionStatus.IMPLEMENTED)
+    GovernanceDecision.objects.filter(pk=decision.pk).update(status=DecisionStatus.OPEN)
+    first, second = ProcessExecution.objects.filter(subject_id=str(decision.pk)).order_by("cycle")
+    assert (first.state, first.outcome, second.state) == ("COMPLETED", "IMPLEMENTED", "RUNNING")
+    assert (second.cycle, second.predecessor_id, second.coverage) == (2, first.pk, "FULL")
+    assert monitoring.reconcile() == {"flagged": 0, "cleared": 0}
+
+
+def test_one_operation_ends_the_work_plan_and_opens_the_inventory(context):
+    from governance.models import PlanningFoundationRevision
+
+    foundation = PlanningFoundationRevision.objects.latest("created_at")
+    rows = PlanningFoundationRevision.objects.filter(pk=foundation.pk)
+    rows.update(state="PREPARATION_REVIEW")
+    rows.update(state="DIAGNOSIS_DRAFT")
+    approval = AuditEvent.objects.filter(object_id=str(foundation.pk), action="UPDATE").latest("pk")
+    rows.update(state="INVENTORY_REVIEW")
+    rows.update(state="INVENTORY_RETURNED")
+    rows.update(state="INVENTORY_REVIEW")
+    rows.update(state="READY")
+    work_plan, inventory = (
+        ProcessExecution.objects.get(subject_id=str(foundation.pk), process_key=key)
+        for key in ("planning-foundation", "needs-inventory")
+    )
+    assert (work_plan.state, work_plan.path, work_plan.ended_at) == (
+        "COMPLETED",
+        "review",
+        approval.occurred_at,
+    )
+    assert (inventory.state, inventory.started_at, inventory.rework_count) == (
+        "COMPLETED",
+        approval.occurred_at,
+        1,
+    )
+    assert set(approval.process_events.values_list("execution__process_key", flat=True)) == {
+        "planning-foundation",
+        "needs-inventory",
+    }
+    assert [o.activity for o in inventory.occurrences.all()] == ["prepare", "review", "prepare", "review"]

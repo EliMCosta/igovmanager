@@ -25,13 +25,19 @@ from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Min, Q
+from django.db.models import Max, Min, Q
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
-from core.permissions import authorized_queryset, has_action_capability, scope_queryset, unit_tree
+from core.permissions import (
+    authorized_queryset,
+    globally_scoped,
+    has_action_capability,
+    scope_queryset,
+    unit_tree,
+)
 from governance import process_reference as reference
 from governance.models import (
     ActivityOccurrence,
@@ -53,32 +59,14 @@ from governance.models import (
     ProcessEvent,
     ProcessExecution,
 )
+from governance.services.instrumentations import govern, monitor, plan
+from governance.services.instrumentations.base import CANCEL, DONE, REASSIGN, START, Fact, Step
 
 logger = logging.getLogger(__name__)
 
 RECOVERY_WINDOW = timedelta(days=7)
 JOB_TYPE = "process_monitoring.maintain"
 STALE_AFTER = timedelta(hours=3)
-
-
-@dataclass(frozen=True)
-class Step:
-    """Effect of one event on the projection."""
-
-    label: str
-    to: str = ""  # activity entered
-    end: str = ""  # outcome that ends the execution
-    path: str = ""
-    starts: bool = False
-    rework: bool = False
-    withdrawal: bool = False
-    reassign: bool = False
-    after_end: bool = False  # recorded on a finished execution without changing it
-
-
-START = Step(_("Draft started"), to="prepare", starts=True)
-CANCEL = Step(_("Draft discarded"), end="CANCELLED")
-REASSIGN = Step(_("Responsible reassigned"), reassign=True)
 
 
 @dataclass(frozen=True)
@@ -95,11 +83,31 @@ class Instrumentation:
     unit_field: str
     open_states: frozenset[str]
 
-    def classify(self, event: AuditEvent) -> tuple[str, int | None, dict] | None:
+    @property
+    def observed(self) -> set[tuple[str, str]]:
+        return {(self.subject_type, action) for action in ("CREATE", "DELETE", *self.actions)}
+
+    def state_labels(self) -> dict:
+        return dict(self.model._meta.get_field("state").flatchoices)
+
+    def current_states(self, ids) -> dict[str, str]:
+        return {
+            str(pk): state for pk, state in self.model.objects.filter(pk__in=ids).values_list("pk", "state")
+        }
+
+    def open_records(self, process_key: str):
+        queryset = self.model.objects.filter(state__in=self.open_states)
+        if self.subject_type == "governance.ictplanrevision":
+            tactical = process_key == "tactical-plan"
+            kinds = [ICTPlanKind.TACTICAL] if tactical else [ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED]
+            queryset = queryset.filter(plan__kind__in=kinds)
+        return queryset
+
+    def classify(self, event: AuditEvent) -> Fact | None:
         if event.action == "CREATE":
-            return ("STARTED", None, {}) if event.after.get("state") == "DRAFT" else None
+            return Fact("STARTED") if event.after.get("state") == "DRAFT" else None
         if event.action == "DELETE":
-            return ("CANCELLED", None, {}) if event.before.get("state") in {"DRAFT", "RETURNED"} else None
+            return Fact("CANCELLED") if event.before.get("state") in {"DRAFT", "RETURNED"} else None
         code = self.actions.get(event.action)
         if code is None:
             return None
@@ -113,7 +121,7 @@ class Instrumentation:
             attributes = {"decision_id": str(decision_id), "decided_on": str(decision["decided_on"])}
             if decision["gate"] == PlanningGate.COMMITTEE_APPRAISAL and code in {"APPROVED", "RETURNED"}:
                 code = f"APPRAISAL_{code}"
-        return code, int(responsible) if responsible else None, attributes
+        return Fact(code, int(responsible) if responsible else None, attributes)
 
     def subject(self, event: AuditEvent) -> dict | None:
         subject_id = event.object_id
@@ -206,7 +214,6 @@ def audit_snapshot(object_type: str, object_id: str, *, through: int) -> dict | 
 
 
 PREPARE = frozenset({"prepare"})
-DONE = frozenset()
 GUIDING_DOCUMENTS = Instrumentation(
     subject_type="governance.guidingdocumentrevision",
     model=GuidingDocumentRevision,
@@ -286,20 +293,23 @@ PLANS = Instrumentation(
     unit_field="plan__unit_id",
     open_states=frozenset({"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}),
 )
-INSTRUMENTATIONS = {item.subject_type: item for item in (GUIDING_DOCUMENTS, PLANS)}
-BY_PROCESS = {key: item for item in INSTRUMENTATIONS.values() for key in item.process_keys}
-OBSERVED_ACTIONS = {"CREATE", "DELETE", *(a for item in INSTRUMENTATIONS.values() for a in item.actions)}
+REGISTRY = (
+    GUIDING_DOCUMENTS,
+    PLANS,
+    *govern.INSTRUMENTATIONS,
+    *plan.INSTRUMENTATIONS,
+    *monitor.INSTRUMENTATIONS,
+)
+# Audited record type -> the instrumentations reading it; one operation may move several processes.
+INSTRUMENTATIONS = {
+    kind: tuple(item for item in REGISTRY if item.subject_type == kind)
+    for kind in {i.subject_type for i in REGISTRY}
+}
+BY_PROCESS = {key: item for item in REGISTRY for key in item.process_keys}
+OBSERVED = frozenset(pair for item in REGISTRY for pair in item.observed)
 
 # Catalog processes whose platform records are observed only partly, with the reason.
-PARTIAL = {
-    "measurement-approval": _(
-        "Transitions are audited; not yet mapped to executions. Planning-origin measurements move with their "
-        "monitoring period."
-    ),
-    "planning-foundation": _("Work plan decisions are audited; not yet mapped to executions."),
-    "needs-inventory": _("Inventory decisions are audited; not yet mapped to executions."),
-    "planning-monitoring": _("Monitoring period decisions are audited; not yet mapped to executions."),
-}
+PARTIAL: dict[str, str] = {}
 
 
 def element_id(node: dict) -> str:
@@ -339,75 +349,107 @@ def definition_for(process_key: str) -> ProcessDefinition:
 
 def observe(event: AuditEvent) -> None:
     """Audit observer: runs inside the audited operation's transaction."""
-    if event.object_type in INSTRUMENTATIONS and event.action in OBSERVED_ACTIONS:
+    if (event.object_type, event.action) in OBSERVED:
         ingest(event, ingestion=EventIngestion.LIVE)
 
 
 def ingest(event: AuditEvent, *, ingestion: str) -> ProcessEvent | None:
-    instrumentation = INSTRUMENTATIONS.get(event.object_type)
-    if instrumentation is None:
+    """Record the operation in every process it moves; returns the first event recorded."""
+    recorded = None
+    for instrumentation in INSTRUMENTATIONS.get(event.object_type, ()):
+        if (event.object_type, event.action) in instrumentation.observed:
+            recorded = _ingest(event, instrumentation, ingestion) or recorded
+    return recorded
+
+
+def _ingest(event: AuditEvent, instrumentation, ingestion: str) -> ProcessEvent | None:
+    fact = instrumentation.classify(event)
+    if fact is None:
         return None
-    classified = instrumentation.classify(event)
-    if classified is None:
-        return None
-    code, responsible_id, attributes = classified
-    step = instrumentation.steps[code]
+    step = instrumentation.steps[fact.code]
     execution = (
         ProcessExecution.objects.select_for_update()
-        .filter(subject_type=event.object_type, subject_id=event.object_id)
+        .filter(
+            subject_type=event.object_type,
+            subject_id=event.object_id,
+            process_key__in=instrumentation.process_keys,
+        )
+        .order_by("-cycle")
         .first()
     )
-    if execution is None:
+    if (
+        execution is not None
+        and step.starts
+        and execution.ended_at
+        and event.occurred_at >= execution.ended_at
+    ):
+        # The record starts over (a new cycle or a reopening): a new execution follows the finished one.
+        # A recovered start from before the end belongs to the execution it began.
+        execution = _create_execution(event, instrumentation, previous=execution)
+    elif execution is None:
         if step.after_end or step.reassign:
             return None  # nothing observed to attach to; the record predates collection
-        subject = instrumentation.subject(event)
-        if subject is None:
-            return None
-        predecessor = (
-            ProcessExecution.objects.filter(
-                subject_type=event.object_type, subject_id=str(subject["predecessor"])
-            ).first()
-            if subject["predecessor"]
-            else None
-        )
-        try:
-            with transaction.atomic():
-                execution = ProcessExecution.objects.create(
-                    definition=definition_for(subject["process_key"]),
-                    process_key=subject["process_key"],
-                    subject_type=event.object_type,
-                    subject_id=event.object_id,
-                    subject_label=subject["label"][:200],
-                    predecessor=predecessor,
-                    unit_id=subject["unit_id"],
-                    state=ExecutionState.RUNNING,
-                    coverage=ExecutionCoverage.PARTIAL,
-                )
-        except IntegrityError:
-            execution = ProcessExecution.objects.select_for_update().get(
-                subject_type=event.object_type, subject_id=event.object_id
-            )
+        execution = _create_execution(event, instrumentation)
+    if execution is None:
+        return None
     # Checked under the execution lock, so concurrent recoveries of one audit event converge.
-    if ProcessEvent.objects.filter(audit_event=event).exists():
+    if ProcessEvent.objects.filter(audit_event=event, execution=execution).exists():
         return None
     try:
         with transaction.atomic():
             recorded = ProcessEvent.objects.create(
                 execution=execution,
                 definition=definition_for(execution.process_key),
-                code=code,
+                code=fact.code,
                 occurred_at=event.occurred_at,
                 source=event.source,
                 ingestion=ingestion,
                 audit_event=event,
                 actor_id=event.actor_id,
-                responsible_id=responsible_id,
-                attributes=attributes,
+                responsible_id=fact.responsible_id,
+                attributes=fact.attributes,
             )
     except IntegrityError:
         return None
     rebuild(execution)
     return recorded
+
+
+def _create_execution(event: AuditEvent, instrumentation, *, previous=None) -> ProcessExecution | None:
+    subject = instrumentation.subject(event)
+    if subject is None:
+        return None
+    predecessor = previous
+    if predecessor is None and subject["predecessor"]:
+        predecessor = (
+            ProcessExecution.objects.filter(
+                subject_type=event.object_type, subject_id=str(subject["predecessor"])
+            )
+            .order_by("-cycle")
+            .first()
+        )
+    cycle = previous.cycle + 1 if previous else 1
+    try:
+        with transaction.atomic():
+            return ProcessExecution.objects.create(
+                definition=definition_for(subject["process_key"]),
+                process_key=subject["process_key"],
+                subject_type=event.object_type,
+                subject_id=event.object_id,
+                cycle=cycle,
+                subject_label=subject["label"][:200],
+                predecessor=predecessor,
+                unit_id=subject["unit_id"],
+                state=ExecutionState.RUNNING,
+                coverage=ExecutionCoverage.PARTIAL,
+            )
+    except IntegrityError:
+        return ProcessExecution.objects.select_for_update().get(
+            process_key=subject["process_key"],
+            subject_type=event.object_type,
+            subject_id=event.object_id,
+            cycle=cycle,
+        )
 
 
 @transaction.atomic
@@ -501,7 +543,8 @@ def replay(events, steps: dict[str, Step]) -> dict:
             result["state"] = (
                 ExecutionState.CANCELLED if step.end == "CANCELLED" else ExecutionState.COMPLETED
             )
-            result["outcome"], result["path"], result["ended_at"] = step.end, step.path, event.occurred_at
+            path = (getattr(event, "attributes", None) or {}).get("path") or step.path
+            result["outcome"], result["path"], result["ended_at"] = step.end, path, event.occurred_at
         elif step.to:
             attempts[step.to] += 1
             occurrence = {
@@ -543,9 +586,15 @@ def recover(
     *, since: datetime | None = None, ingestion: str = EventIngestion.RECOVERED, batch: int = 500
 ) -> int:
     """Ingest audited operations that have no process event yet. Idempotent and resumable."""
-    queryset = AuditEvent.objects.filter(
-        object_type__in=INSTRUMENTATIONS, action__in=OBSERVED_ACTIONS, process_event__isnull=True
-    )
+    actions = defaultdict(set)
+    for object_type, action in OBSERVED:
+        actions[object_type].add(action)
+    observed = Q()
+    for object_type, names in actions.items():
+        observed |= Q(object_type=object_type, action__in=sorted(names))
+    # ponytail: an operation already recorded for one process is not retried for another; live collection
+    # records every process in one savepoint, so only a mapping added later misses history (use backfill).
+    queryset = AuditEvent.objects.filter(observed, process_events__isnull=True)
     if since is not None:
         queryset = queryset.filter(occurred_at__gte=since)
     ingested, last_id = 0, 0
@@ -571,24 +620,28 @@ def rebuild_pending() -> int:
 def reconcile(*, batch: int = 500) -> dict:
     """Compare every projection with its source record; divergences are flagged, never auto-corrected."""
     flagged = cleared = 0
-    for instrumentation in INSTRUMENTATIONS.values():
+    for instrumentation in REGISTRY:
         last = None
+        executions = ProcessExecution.objects.filter(
+            subject_type=instrumentation.subject_type, process_key__in=instrumentation.process_keys
+        )
         while True:
-            queryset = ProcessExecution.objects.filter(subject_type=instrumentation.subject_type).order_by(
-                "pk"
-            )
+            queryset = executions.order_by("pk")
             if last is not None:
                 queryset = queryset.filter(pk__gt=last)
-            chunk = list(queryset.only("pk", "subject_id", "state", "divergence")[:batch])
+            chunk = list(queryset.only("pk", "subject_id", "cycle", "state", "divergence")[:batch])
             if not chunk:
                 break
             last = chunk[-1].pk
-            states = dict(
-                instrumentation.model.objects.filter(pk__in=[e.subject_id for e in chunk]).values_list(
-                    "pk", "state"
-                )
+            ids = {execution.subject_id for execution in chunk}
+            states = instrumentation.current_states(ids)
+            # Only the latest cycle of a record reflects its current state; earlier ones are history.
+            latest = dict(
+                executions.filter(subject_id__in=ids)
+                .values("subject_id")
+                .annotate(latest_cycle=Max("cycle"))
+                .values_list("subject_id", "latest_cycle")
             )
-            states = {str(key): value for key, value in states.items()}
             active = defaultdict(set)
             for execution_id, activity in ActivityOccurrence.objects.filter(
                 execution__in=chunk, exited_at__isnull=True
@@ -603,7 +656,10 @@ def reconcile(*, batch: int = 500) -> dict:
                 observed = (execution.state, frozenset(active[execution.pk]))
                 # Stored as a code so each reader sees it in their language (see divergence_text).
                 divergence = ""
-                if expected is None:
+                superseded = execution.cycle < latest.get(execution.subject_id, execution.cycle)
+                if superseded:
+                    divergence = ""
+                elif expected is None:
                     divergence = f"unmapped={source}"
                 elif expected[0] != observed[0] or (
                     observed[0] == ExecutionState.RUNNING and expected[1] != observed[1]
@@ -627,7 +683,7 @@ def divergence_text(execution) -> str:
         fields = dict(part.split("=", 1) for part in raw.split(";"))
     except ValueError:
         return raw
-    states = dict(BY_PROCESS[execution.process_key].model._meta.get_field("state").flatchoices)
+    states = BY_PROCESS[execution.process_key].state_labels()
     if "unmapped" in fields:
         return gettext("Source state %(state)s is not mapped.") % {
             "state": states.get(fields["unmapped"], fields["unmapped"])
@@ -684,24 +740,19 @@ def readable_processes(actor) -> list[str]:
 def unobserved(actor, process_key: str):
     """Open source records in the actor's scope that have no observed execution."""
     instrumentation = BY_PROCESS[process_key]
-    queryset = instrumentation.model.objects.filter(state__in=instrumentation.open_states)
-    if instrumentation is PLANS:
-        kinds = (
-            [ICTPlanKind.TACTICAL]
-            if process_key == "tactical-plan"
-            else [
-                ICTPlanKind.STRATEGIC,
-                ICTPlanKind.CONSOLIDATED,
-            ]
+    queryset = instrumentation.open_records(process_key)
+    if instrumentation.unit_field:
+        queryset = scope_queryset(
+            queryset, actor, field=instrumentation.unit_field, roles=instrumentation.roles
         )
-        queryset = queryset.filter(plan__kind__in=kinds)
-    queryset = scope_queryset(queryset, actor, field=instrumentation.unit_field, roles=instrumentation.roles)
+    elif not globally_scoped(actor, instrumentation.roles):
+        queryset = queryset.none()  # records without a unit are visible to global readers only
     # Compared as str(pk) in Python: SQL casts of UUIDs differ between backends (SQLite drops the dashes).
     # ponytail: loads open record ids; open states keep this small, move to a stored key if it grows.
     ids = [str(pk) for pk in queryset.values_list("pk", flat=True)]
     observed = set(
         ProcessExecution.objects.filter(
-            subject_type=instrumentation.subject_type, subject_id__in=ids
+            process_key=process_key, subject_type=instrumentation.subject_type, subject_id__in=ids
         ).values_list("subject_id", flat=True)
     )
     return queryset.filter(pk__in=[pk for pk in ids if pk not in observed])
