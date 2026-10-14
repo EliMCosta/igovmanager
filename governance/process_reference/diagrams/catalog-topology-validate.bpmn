@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Validate dependency graph" processRef="Process_catalog-topology-validate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_catalog-topology-validate" isExecutable="false">
-    <bpmn:documentation>Reject invalid endpoint types, self-relations or cycles; maintain transitive closure for accepted edges.</bpmn:documentation>
+    <bpmn:documentation>Reject self-relations, endpoint kinds the relationship does not allow, cycles, and dependency changes of version-controlled items; a rejected relationship is not saved and must be corrected. Maintain the transitive closure for accepted relationships.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_catalog_topology_validate_1" name="Validate dependency graph">
-      <bpmn:documentation>Reject invalid endpoint types, self-relations or cycles; maintain transitive closure for accepted edges.</bpmn:documentation>
+      <bpmn:documentation>Reject self-relations, endpoint kinds the relationship does not allow, cycles, and dependency changes of version-controlled items; a rejected relationship is not saved and must be corrected. Maintain the transitive closure for accepted relationships.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

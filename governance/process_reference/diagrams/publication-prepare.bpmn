@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare publication draft" processRef="Process_publication-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_publication-prepare" isExecutable="false">
-    <bpmn:documentation>Prepare the public content from the eligible source using the allowed public fields.</bpmn:documentation>
+    <bpmn:documentation>From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Editor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_publication_prepare_1" name="Prepare publication draft">
-      <bpmn:documentation>Prepare the public content from the eligible source using the allowed public fields.</bpmn:documentation>
+      <bpmn:documentation>From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

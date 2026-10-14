@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Create immutable public snapshot" processRef="Process_publication-publish" />
   </bpmn:collaboration>
   <bpmn:process id="Process_publication-publish" isExecutable="false">
-    <bpmn:documentation>Publish the approved snapshot and preserve its content and source integrity.</bpmn:documentation>
+    <bpmn:documentation>Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_publication_publish_1" name="Create immutable public snapshot">
-      <bpmn:documentation>Publish the approved snapshot and preserve its content and source integrity.</bpmn:documentation>
+      <bpmn:documentation>Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

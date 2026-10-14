@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Select audit scope" processRef="Process_audit-inspection-select" />
   </bpmn:collaboration>
   <bpmn:process id="Process_audit-inspection-select" isExecutable="false">
-    <bpmn:documentation>Filter events by the available actor, object, action and period criteria.</bpmn:documentation>
+    <bpmn:documentation>Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized auditor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_audit_inspection_select_1" name="Select audit scope">
-      <bpmn:documentation>Filter events by the available actor, object, action and period criteria.</bpmn:documentation>
+      <bpmn:documentation>Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

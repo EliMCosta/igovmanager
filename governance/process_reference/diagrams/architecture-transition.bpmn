@@ -9,12 +9,20 @@
       <bpmn:lane id="Lane_0" name="Architect">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_model</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_impact</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Architecture reviewer">
         <bpmn:flowNodeRef>Activity_verify_baseline</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_baseline</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_impact</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_deliver</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_2" name="Architect in the cycle team">
+        <bpmn:flowNodeRef>Activity_scenario</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Authorized approver">
+        <bpmn:flowNodeRef>Gateway_plan_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="GovTIC">
         <bpmn:flowNodeRef>Activity_verify</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -23,58 +31,82 @@
       <bpmn:documentation>Architecture proposal or observed change</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_model" name="Maintain architecture and scenario" calledElement="Process_architecture-transition-model">
-      <bpmn:documentation>Record elements and relations, define target scenarios and identify the transition scope.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_model" name="Maintain architecture elements and relations" calledElement="Process_architecture-transition-model">
+      <bpmn:documentation>Record or import elements and relations; edited records return to draft until verified again. An architecture reviewer retires an obsolete relation with evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_verify_baseline" name="Verify baseline records" calledElement="Process_architecture-transition-verify_baseline">
-      <bpmn:documentation>Verify scoped elements and relations with evidence before capturing their baseline.</bpmn:documentation>
+      <bpmn:documentation>Verify scoped elements and relations with evidence before capturing their baseline; a relation needs both endpoints verified, and an element with an approved, unrealized transition is verified through its realization.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_baseline" name="Capture architecture baseline" calledElement="Process_architecture-transition-baseline">
-      <bpmn:documentation>Capture an immutable snapshot to preserve the architecture used for the assessment.</bpmn:documentation>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_impact" name="Assess impact and evidence" calledElement="Process_architecture-transition-impact">
-      <bpmn:documentation>Inspect transitive impact and record verification evidence for the proposed change.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_baseline" name="Capture architecture baseline" calledElement="Process_architecture-transition-baseline">
+      <bpmn:documentation>Capture an immutable snapshot of the unit's verified architecture; capture is refused while scoped records are pending verification.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_deliver" name="Link delivery and realize transition" calledElement="Process_architecture-transition-deliver">
-      <bpmn:documentation>Use a scenario linked to an approved plan revision. For resources and interfaces, select an accepted release stage or implemented change covering the resource; record acceptance evidence.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_impact" name="Inspect impact" calledElement="Process_architecture-transition-impact">
+      <bpmn:documentation>Inspect the transitive impact of an element through verified relations and the topology to scope the target scenario. The view is read-only and records nothing.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_deliver" name="Link delivery and realize transition" calledElement="Process_architecture-transition-deliver">
+      <bpmn:documentation>Use a scenario linked to an approved plan revision. For resources and interfaces, select an accepted release stage or implemented change covering the resource; record acceptance evidence.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:callActivity>
     <bpmn:callActivity id="Activity_verify" name="Verify current architecture" calledElement="Process_architecture-transition-verify">
       <bpmn:documentation>Validate realization scope, apply target attributes and verify the resulting element; retirement also requires the canonical resource to be retired.</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Verified architecture realization">
       <bpmn:documentation>Verified architecture realization</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:callActivity id="Activity_scenario" name="Propose target scenario and transitions" calledElement="Process_architecture-transition-scenario">
+      <bpmn:documentation>In the draft or returned plan revision, define the target scenario from a baseline of the same unit, with its gaps and transition strategy, and link each element transition to a planning action. A returned plan revision is corrected here and resubmitted through the plan.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_plan_decision" name="Plan revision decision?">
+      <bpmn:documentation>Plan revision decision?</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_model" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_model" targetRef="Activity_verify_baseline" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_baseline" targetRef="Activity_impact" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_impact" targetRef="Activity_deliver" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_deliver" targetRef="Activity_verify" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_verify" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_verify_baseline" targetRef="Activity_baseline" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_verify_baseline" targetRef="Activity_baseline" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_baseline" targetRef="Activity_impact" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_impact" targetRef="Activity_scenario" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_scenario" targetRef="Gateway_plan_decision" />
+    <bpmn:sequenceFlow id="Flow_7" name="Plan revision approved" sourceRef="Gateway_plan_decision" targetRef="Activity_deliver" />
+    <bpmn:sequenceFlow id="Flow_8" name="Plan revision returned" sourceRef="Gateway_plan_decision" targetRef="Activity_scenario" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_deliver" targetRef="Activity_verify" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_verify" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_architecture-transition">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1920" height="560" />
+        <dc:Bounds x="40" y="40" width="2340" height="1400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1890" height="280" />
+        <dc:Bounds x="70" y="40" width="2310" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1890" height="280" />
+        <dc:Bounds x="70" y="320" width="2310" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="2310" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="70" y="880" width="2310" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
+        <dc:Bounds x="70" y="1160" width="2310" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -86,24 +118,33 @@
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_verify_baseline_di" bpmnElement="Activity_verify_baseline" isExpanded="false">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
+        <dc:Bounds x="486" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_baseline_di" bpmnElement="Activity_baseline" isExpanded="false">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="696" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_impact_di" bpmnElement="Activity_impact" isExpanded="false">
         <dc:Bounds x="906" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_deliver_di" bpmnElement="Activity_deliver" isExpanded="false">
-        <dc:Bounds x="1116" y="186" width="158" height="88" />
+        <dc:Bounds x="1536" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_verify_di" bpmnElement="Activity_verify" isExpanded="false">
-        <dc:Bounds x="1326" y="466" width="158" height="88" />
+        <dc:Bounds x="1746" y="1306" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1597" y="492" width="36" height="36" />
+        <dc:Bounds x="2017" y="1332" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="540" width="110" height="42" />
+          <dc:Bounds x="1980" y="1380" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_scenario_di" bpmnElement="Activity_scenario" isExpanded="false">
+        <dc:Bounds x="1116" y="746" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_plan_decision_di" bpmnElement="Gateway_plan_decision">
+        <dc:Bounds x="1380" y="1045" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="1107" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -112,31 +153,73 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="906" y="230" />
+        <di:waypoint x="644" y="510" />
+        <di:waypoint x="696" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1064" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="854" y="510" />
+        <di:waypoint x="870" y="510" />
+        <di:waypoint x="870" y="94" />
+        <di:waypoint x="890" y="94" />
+        <di:waypoint x="890" y="230" />
+        <di:waypoint x="906" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1274" y="230" />
-        <di:waypoint x="1290" y="230" />
-        <di:waypoint x="1290" y="80" />
-        <di:waypoint x="1310" y="80" />
-        <di:waypoint x="1310" y="510" />
-        <di:waypoint x="1326" y="510" />
+        <di:waypoint x="1064" y="230" />
+        <di:waypoint x="1080" y="230" />
+        <di:waypoint x="1080" y="108" />
+        <di:waypoint x="1100" y="108" />
+        <di:waypoint x="1100" y="790" />
+        <di:waypoint x="1116" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1484" y="510" />
-        <di:waypoint x="1597" y="510" />
+        <di:waypoint x="1274" y="790" />
+        <di:waypoint x="1290" y="790" />
+        <di:waypoint x="1290" y="640" />
+        <di:waypoint x="1364" y="640" />
+        <di:waypoint x="1364" y="1070" />
+        <di:waypoint x="1380" y="1070" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="644" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="1430" y="1070" />
+        <di:waypoint x="1446" y="1070" />
+        <di:waypoint x="1446" y="360" />
+        <di:waypoint x="1520" y="360" />
+        <di:waypoint x="1520" y="510" />
+        <di:waypoint x="1536" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1433" y="330" width="154" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1430" y="1070" />
+        <di:waypoint x="1446" y="1070" />
+        <di:waypoint x="1446" y="654" />
+        <di:waypoint x="1100" y="654" />
+        <di:waypoint x="1100" y="790" />
+        <di:waypoint x="1116" y="790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1223" y="624" width="154" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1694" y="510" />
+        <di:waypoint x="1710" y="510" />
+        <di:waypoint x="1710" y="396" />
+        <di:waypoint x="1730" y="396" />
+        <di:waypoint x="1730" y="1350" />
+        <di:waypoint x="1746" y="1350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1904" y="1350" />
+        <di:waypoint x="2017" y="1350" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

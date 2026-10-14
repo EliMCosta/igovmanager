@@ -11,9 +11,15 @@
         <bpmn:flowNodeRef>Activity_record</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_follow_outcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_closed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_cancelled_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Responsible manager">
         <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Planning manager or contributor">
+        <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Governance decision to record">
@@ -21,84 +27,183 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_record" name="Record decision and responsibility" calledElement="Process_governance-decisions-record">
-      <bpmn:documentation>Select the governing body, record the decision and assign follow-up responsibility.</bpmn:documentation>
+      <bpmn:documentation>Select the governing body, record the decision and rationale, name the follow-up owner and due date, and optionally link an ICT objective.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_follow" name="Follow implementation" calledElement="Process_governance-decisions-follow">
-      <bpmn:documentation>Maintain implementation status and supporting information in the decision record.</bpmn:documentation>
+      <bpmn:documentation>The follow-up owner sees the open decision in the work queue, flagged once its due date passes, carries out the implementation and reports progress in the decision's comments. Governance managers update the owner, due date or supporting information; the status stays Pending until the decision is closed.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_close" name="Record implementation or cancellation" calledElement="Process_governance-decisions-close">
-      <bpmn:documentation>Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.</bpmn:documentation>
+      <bpmn:documentation>Record the evidence address and mark the open decision IMPLEMENTED; it becomes a closed record. Record the reason and mark the open decision CANCELLED; the reason is kept as its status note and the decision becomes a closed record.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_end" name="Decision implemented">
+      <bpmn:documentation>Decision implemented</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_follow_outcome" name="Follow-up outcome?">
+      <bpmn:documentation>Follow-up outcome?</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Decision followed through implementation">
-      <bpmn:documentation>Decision followed through implementation</bpmn:documentation>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_refer" name="Register the decision as a planning demand" calledElement="Process_governance-decisions-refer">
+      <bpmn:documentation>From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_closed" name="Closed as?">
+      <bpmn:documentation>Closed as?</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_cancelled_end" name="Decision cancelled">
+      <bpmn:documentation>Decision cancelled</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_record" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_record" targetRef="Activity_follow" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_follow" targetRef="Activity_close" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_close" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_follow" targetRef="Gateway_follow_outcome" />
+    <bpmn:sequenceFlow id="Flow_4" name="Planning demand needed" sourceRef="Gateway_follow_outcome" targetRef="Activity_refer" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_refer" targetRef="Activity_follow" />
+    <bpmn:sequenceFlow id="Flow_6" name="Ready to close" sourceRef="Gateway_follow_outcome" targetRef="Activity_close" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_close" targetRef="Gateway_closed" />
+    <bpmn:sequenceFlow id="Flow_8" name="Implemented" sourceRef="Gateway_closed" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" name="Cancelled" sourceRef="Gateway_closed" targetRef="Event_cancelled_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_governance-decisions">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="560" />
+        <dc:Bounds x="40" y="40" width="2130" height="948" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="2100" height="316" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1260" height="280" />
+        <dc:Bounds x="70" y="356" width="2100" height="316" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="672" width="2100" height="316" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="127" y="248" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="90" y="296" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_record_di" bpmnElement="Activity_record" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="222" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_follow_di" bpmnElement="Activity_follow" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="486" y="538" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="1116" y="222" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="967" y="212" width="36" height="36" />
+        <dc:Bounds x="1597" y="248" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="260" width="110" height="42" />
+          <dc:Bounds x="1560" y="296" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_follow_outcome_di" bpmnElement="Gateway_follow_outcome">
+        <dc:Bounds x="750" y="241" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="720" y="303" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_refer_di" bpmnElement="Activity_refer" isExpanded="false">
+        <dc:Bounds x="906" y="854" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_closed_di" bpmnElement="Gateway_closed">
+        <dc:Bounds x="1380" y="241" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="303" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_cancelled_end_di" bpmnElement="Event_cancelled_end">
+        <dc:Bounds x="1807" y="248" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1770" y="296" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="163" y="266" />
+        <di:waypoint x="276" y="266" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
+        <di:waypoint x="434" y="266" />
+        <di:waypoint x="450" y="266" />
         <di:waypoint x="450" y="80" />
         <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="470" y="582" />
+        <di:waypoint x="486" y="582" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="660" y="510" />
+        <di:waypoint x="644" y="582" />
+        <di:waypoint x="660" y="582" />
         <di:waypoint x="660" y="94" />
-        <di:waypoint x="680" y="94" />
-        <di:waypoint x="680" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="734" y="94" />
+        <di:waypoint x="734" y="266" />
+        <di:waypoint x="750" y="266" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="967" y="230" />
+        <di:waypoint x="800" y="266" />
+        <di:waypoint x="816" y="266" />
+        <di:waypoint x="816" y="108" />
+        <di:waypoint x="890" y="108" />
+        <di:waypoint x="890" y="898" />
+        <di:waypoint x="906" y="898" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="803" y="78" width="154" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1064" y="898" />
+        <di:waypoint x="1080" y="898" />
+        <di:waypoint x="1080" y="396" />
+        <di:waypoint x="470" y="396" />
+        <di:waypoint x="470" y="582" />
+        <di:waypoint x="486" y="582" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="800" y="266" />
+        <di:waypoint x="816" y="266" />
+        <di:waypoint x="816" y="144" />
+        <di:waypoint x="1100" y="144" />
+        <di:waypoint x="1100" y="266" />
+        <di:waypoint x="1116" y="266" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="936" y="114" width="98" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1274" y="266" />
+        <di:waypoint x="1380" y="266" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1430" y="266" />
+        <di:waypoint x="1597" y="266" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1471.5" y="192" width="77" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1430" y="266" />
+        <di:waypoint x="1446" y="266" />
+        <di:waypoint x="1446" y="180" />
+        <di:waypoint x="1791" y="180" />
+        <di:waypoint x="1791" y="266" />
+        <di:waypoint x="1807" y="266" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1583.5" y="150" width="63" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

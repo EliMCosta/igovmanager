@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Assign scoped responsibility" processRef="Process_identity-access-assign" />
   </bpmn:collaboration>
   <bpmn:process id="Process_identity-access-assign" isExecutable="false">
-    <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.</bpmn:documentation>
+    <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Access administrator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_identity_access_assign_1" name="Assign scoped responsibility">
-      <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.</bpmn:documentation>
+      <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

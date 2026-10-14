@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Validate access and segregation" processRef="Process_identity-access-validate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_identity-access-validate" isExecutable="false">
-    <bpmn:documentation>Apply capability, organizational scope and configured segregation checks to assignments and requests.</bpmn:documentation>
+    <bpmn:documentation>Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_identity_access_validate_1" name="Validate access and segregation">
-      <bpmn:documentation>Apply capability, organizational scope and configured segregation checks to assignments and requests.</bpmn:documentation>
+      <bpmn:documentation>Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

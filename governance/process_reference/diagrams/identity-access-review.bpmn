@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Review effective access" processRef="Process_identity-access-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_identity-access-review" isExecutable="false">
-    <bpmn:documentation>Inspect effective permissions and remove obsolete assignments through authorized administration.</bpmn:documentation>
+    <bpmn:documentation>Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Access administrator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_identity_access_review_1" name="Review effective access">
-      <bpmn:documentation>Inspect effective permissions and remove obsolete assignments through authorized administration.</bpmn:documentation>
+      <bpmn:documentation>Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

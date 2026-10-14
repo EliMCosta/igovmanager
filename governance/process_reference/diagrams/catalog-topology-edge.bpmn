@@ -4,12 +4,14 @@
     <bpmn:participant id="Pool" name="Propose typed relationship" processRef="Process_catalog-topology-edge" />
   </bpmn:collaboration>
   <bpmn:process id="Process_catalog-topology-edge" isExecutable="false">
-    <bpmn:documentation>Select visible endpoints and a supported relationship such as depends on, composed of or supplied by.</bpmn:documentation>
+    <bpmn:documentation>Select visible endpoints and a supported relationship: depends on, composed of, supported by, hosted on or provided by.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Catalog manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_catalog_topology_edge_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Topology manager">
+        <bpmn:flowNodeRef>Activity_catalog_topology_edge_1</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
@@ -17,7 +19,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_catalog_topology_edge_1" name="Propose typed relationship">
-      <bpmn:documentation>Select visible endpoints and a supported relationship such as depends on, composed of or supplied by.</bpmn:documentation>
+      <bpmn:documentation>Select visible endpoints and a supported relationship: depends on, composed of, supported by, hosted on or provided by.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -31,10 +33,13 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_catalog-topology-edge">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="870" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="840" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="840" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -43,7 +48,7 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_catalog_topology_edge_1_di" bpmnElement="Activity_catalog_topology_edge_1">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
         <dc:Bounds x="547" y="212" width="36" height="36" />
@@ -53,10 +58,18 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="179" y="230" />
+        <di:waypoint x="179" y="80" />
+        <di:waypoint x="260" y="80" />
+        <di:waypoint x="260" y="510" />
+        <di:waypoint x="276" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
+        <di:waypoint x="434" y="510" />
+        <di:waypoint x="450" y="510" />
+        <di:waypoint x="450" y="94" />
+        <di:waypoint x="531" y="94" />
+        <di:waypoint x="531" y="230" />
         <di:waypoint x="547" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>

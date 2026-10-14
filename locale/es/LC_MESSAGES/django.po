@@ -62929,3 +62929,1003 @@ msgstr "Período en OPEN o RETURNED; autoridad de seguimiento de la planificaci�
 msgctxt "process reference"
 msgid "PDCA analyses and improvements recorded on the period; owners notified through their tasks."
 msgstr "Análisis PDCA y mejoras registrados en el período; responsables notificados mediante sus tareas."
+
+msgctxt "process reference"
+msgid "The designated reviewer must differ from the author/creator. Any holder of guiding-document review authority in the document's unit can reassign a submitted revision to another eligible reviewer, with a reason."
+msgstr "El revisor designado debe ser distinto del autor/creador. Cualquier titular de autoridad de revisión de documentos rectores en la unidad del documento puede reasignar una revisión enviada a otro revisor elegible, con motivo."
+
+msgctxt "process reference"
+msgid "A document has at most one revision in preparation or review. A draft or returned revision can be discarded, which frees the document for a new revision."
+msgstr "Un documento tiene como máximo una revisión en preparación o en revisión. Una revisión en borrador o devuelta puede descartarse, lo que libera el documento para una nueva revisión."
+
+msgctxt "process reference"
+msgid "Review outcome?: Return with reason → Prepare source and content; Approve → Freeze approved revision; Reassign reviewer → Reassign reviewer."
+msgstr "¿Resultado de la revisión?: Devolver con motivo → Preparar fuente y contenido; Aprobar → Congelar revisión aprobada; Reasignar revisor → Reasignar revisor."
+
+msgctxt "process reference"
+msgid "Submit or discard the revision?: Submit for review → Submit revision; Discard the revision → Discard draft or returned revision."
+msgstr "¿Enviar o descartar la revisión?: Enviar a revisión → Enviar revisión; Descartar la revisión → Descartar revisión en borrador o devuelta."
+
+msgctxt "process reference"
+msgid "Submit or discard the revision?"
+msgstr "¿Enviar o descartar la revisión?"
+
+msgctxt "process reference"
+msgid "Discard draft or returned revision"
+msgstr "Descartar revisión en borrador o devuelta"
+
+msgctxt "process reference"
+msgid "Revision discarded"
+msgstr "Revisión descartada"
+
+msgctxt "process reference"
+msgid "Submit for review"
+msgstr "Enviar a revisión"
+
+msgctxt "process reference"
+msgid "Discard the revision"
+msgstr "Descartar la revisión"
+
+msgctxt "process reference"
+msgid "Check the source, objectives or control mappings and record approval or a reason for return. Only the designated reviewer, who is not an author of the revision, decides."
+msgstr "Verifique la fuente, los objetivos o los mapeos de controles y registre la aprobación o el motivo de la devolución. Solo decide el revisor designado, que no es autor de la revisión."
+
+msgctxt "process reference"
+msgid "Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed. Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current."
+msgstr "Marque la revisión como APPROVED e inmutable, conviértala en la revisión vigente del documento y notifique a quien la envió. Para un plan institucional, avise a los responsables de los ciclos de planificación que usaron una revisión anterior de que hay un realineamiento pendiente; los ciclos en sí no se modifican. Mueva cualquier otra revisión APPROVED del mismo documento a SUPERSEDED. Permanece en el historial de revisiones y aún puede descargarse, pero deja de ser vigente."
+
+msgctxt "process reference"
+msgid "Immutable current revision, superseded predecessor and realignment notices"
+msgstr "Revisión vigente inmutable, predecesora sustituida y avisos de realineamiento"
+
+msgctxt "process reference"
+msgid "Supersede the previous approved revision"
+msgstr "Sustituir la revisión aprobada anterior"
+
+msgctxt "process reference"
+msgid "Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed."
+msgstr "Marque la revisión como APPROVED e inmutable, conviértala en la revisión vigente del documento y notifique a quien la envió. Para un plan institucional, avise a los responsables de los ciclos de planificación que usaron una revisión anterior de que hay un realineamiento pendiente; los ciclos en sí no se modifican."
+
+msgctxt "process reference"
+msgid "Immutable current revision and realignment notices"
+msgstr "Revisión vigente inmutable y avisos de realineamiento"
+
+msgctxt "process reference"
+msgid "APPROVED current revision, APPROVE transition and realignment notices. Verify the resulting source record and its recorded evidence."
+msgstr "Revisión vigente APPROVED, transición APPROVE y avisos de realineamiento. Verifique el registro de origen resultante y su evidencia registrada."
+
+msgctxt "process reference"
+msgid "Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current."
+msgstr "Mueva cualquier otra revisión APPROVED del mismo documento a SUPERSEDED. Permanece en el historial de revisiones y aún puede descargarse, pero deja de ser vigente."
+
+msgctxt "process reference"
+msgid "Approved revision and the document's previous approved revision"
+msgstr "Revisión aprobada y la revisión aprobada anterior del documento"
+
+msgctxt "process reference"
+msgid "Previous approved revision superseded"
+msgstr "Revisión aprobada anterior sustituida"
+
+msgctxt "process reference"
+msgid "A newer revision of the document is approved."
+msgstr "Se aprueba una revisión más reciente del documento."
+
+msgctxt "process reference"
+msgid "Approval of the newer revision; no more recent revision is already approved."
+msgstr "Aprobación de la revisión más reciente; ninguna revisión posterior ya aprobada."
+
+msgctxt "process reference"
+msgid "SUPERSEDED previous revision and the new current revision on the document."
+msgstr "Revisión anterior SUPERSEDED y la nueva revisión vigente en el documento."
+
+msgctxt "process reference"
+msgid "Superseded revisions are immutable history; only the current approved revision can be revoked."
+msgstr "Las revisiones sustituidas son historial inmutable; solo puede revocarse la revisión aprobada vigente."
+
+msgctxt "process reference"
+msgid "Decision implemented or cancelled"
+msgstr "Decisión implementada o cancelada"
+
+msgctxt "process reference"
+msgid "Recording, editing, implementing and cancelling require governance management authority in the decision's unit; the follow-up owner gains no right by ownership. IMPLEMENTED (with evidence) and CANCELLED (with a reason) decisions are closed records."
+msgstr "Registrar, editar, implementar y cancelar requieren autoridad de gestión de gobernanza en la unidad de la decisión; el responsable del seguimiento no obtiene derechos por serlo. Las decisiones IMPLEMENTED (con evidencia) y CANCELLED (con motivo) son registros cerrados."
+
+msgctxt "process reference"
+msgid "Status changes only through the implement and cancel actions; there is no separate in-progress step."
+msgstr "El estado cambia solo mediante las acciones de implementar y cancelar; no hay una etapa separada de implementación en curso."
+
+msgctxt "process reference"
+msgid "Follow-up outcome?: Planning demand needed → Register the decision as a planning demand; Ready to close → Record implementation or cancellation."
+msgstr "¿Resultado del seguimiento?: Demanda de planificación necesaria → Registrar la decisión como demanda de planificación; Lista para cerrar → Registrar implementación o cancelación."
+
+msgctxt "process reference"
+msgid "Closed as?: Implemented → Decision implemented; Cancelled → Decision cancelled."
+msgstr "¿Cerrada como?: Implementada → Decisión implementada; Cancelada → Decisión cancelada."
+
+msgctxt "process reference"
+msgid "Decision implemented"
+msgstr "Decisión implementada"
+
+msgctxt "process reference"
+msgid "Follow-up outcome?"
+msgstr "¿Resultado del seguimiento?"
+
+msgctxt "process reference"
+msgid "Register the decision as a planning demand"
+msgstr "Registrar la decisión como demanda de planificación"
+
+msgctxt "process reference"
+msgid "Closed as?"
+msgstr "¿Cerrada como?"
+
+msgctxt "process reference"
+msgid "Decision cancelled"
+msgstr "Decisión cancelada"
+
+msgctxt "process reference"
+msgid "Planning demand needed"
+msgstr "Demanda de planificación necesaria"
+
+msgctxt "process reference"
+msgid "Ready to close"
+msgstr "Lista para cerrar"
+
+msgctxt "process reference"
+msgid "Implemented"
+msgstr "Implementada"
+
+msgctxt "process reference"
+msgid "Select the governing body, record the decision and rationale, name the follow-up owner and due date, and optionally link an ICT objective."
+msgstr "Seleccione el órgano de gobierno, registre la decisión y su justificación, indique el responsable del seguimiento y el plazo y, opcionalmente, vincule un objetivo de TIC."
+
+msgctxt "process reference"
+msgid "Governing body decision and follow-up owner; governance management authority in the decision's unit."
+msgstr "Decisión del órgano de gobierno y responsable del seguimiento; autoridad de gestión de gobernanza en la unidad de la decisión."
+
+msgctxt "process reference"
+msgid "The follow-up owner sees the open decision in the work queue, flagged once its due date passes, carries out the implementation and reports progress in the decision's comments. Governance managers update the owner, due date or supporting information; the status stays Pending until the decision is closed."
+msgstr "El responsable del seguimiento ve la decisión abierta en la cola de trabajo, señalada cuando vence su plazo, lleva a cabo la implementación e informa el avance en los comentarios de la decisión. Los gestores de gobernanza actualizan el responsable, el plazo o la información de apoyo; el estado sigue Pendiente hasta que la decisión se cierra."
+
+msgctxt "process reference"
+msgid "Implementation progress and updated follow-up data"
+msgstr "Avance de la implementación y datos de seguimiento actualizados"
+
+msgctxt "process reference"
+msgid "Pending decision with a follow-up owner; edits require governance management authority in the decision's unit."
+msgstr "Decisión pendiente con responsable del seguimiento; las ediciones requieren autoridad de gestión de gobernanza en la unidad de la decisión."
+
+msgctxt "process reference"
+msgid "Comments and updated follow-up data on the decision. Verify the resulting source record and its recorded evidence."
+msgstr "Comentarios y datos de seguimiento actualizados en la decisión. Verifique el registro de origen resultante y su evidencia registrada."
+
+msgctxt "process reference"
+msgid "Record the evidence address and mark the open decision IMPLEMENTED; it becomes a closed record. Record the reason and mark the open decision CANCELLED; the reason is kept as its status note and the decision becomes a closed record."
+msgstr "Registre la dirección de la evidencia y marque la decisión abierta como IMPLEMENTED; pasa a ser un registro cerrado. Registre el motivo y marque la decisión abierta como CANCELLED; el motivo queda como nota de estado y la decisión pasa a ser un registro cerrado."
+
+msgctxt "process reference"
+msgid "Implemented or cancelled?"
+msgstr "¿Implementada o cancelada?"
+
+msgctxt "process reference"
+msgid "Implemented with evidence"
+msgstr "Implementada con evidencia"
+
+msgctxt "process reference"
+msgid "Cancelled with reason"
+msgstr "Cancelada con motivo"
+
+msgctxt "process reference"
+msgid "Mark the decision implemented"
+msgstr "Marcar la decisión como implementada"
+
+msgctxt "process reference"
+msgid "Cancel the decision"
+msgstr "Cancelar la decisión"
+
+msgctxt "process reference"
+msgid "Record the evidence address and mark the open decision IMPLEMENTED; it becomes a closed record."
+msgstr "Registre la dirección de la evidencia y marque la decisión abierta como IMPLEMENTED; pasa a ser un registro cerrado."
+
+msgctxt "process reference"
+msgid "Open decision and evidence address"
+msgstr "Decisión abierta y dirección de la evidencia"
+
+msgctxt "process reference"
+msgid "Implemented decision"
+msgstr "Decisión implementada"
+
+msgctxt "process reference"
+msgid "Implementation evidence available."
+msgstr "Evidencia de implementación disponible."
+
+msgctxt "process reference"
+msgid "Pending decision; governance management authority in the decision's unit; evidence address."
+msgstr "Decisión pendiente; autoridad de gestión de gobernanza en la unidad de la decisión; dirección de la evidencia."
+
+msgctxt "process reference"
+msgid "IMPLEMENTED decision with its evidence address and IMPLEMENT transition."
+msgstr "Decisión IMPLEMENTED con la dirección de la evidencia y la transición IMPLEMENT."
+
+msgctxt "process reference"
+msgid "Record the reason and mark the open decision CANCELLED; the reason is kept as its status note and the decision becomes a closed record."
+msgstr "Registre el motivo y marque la decisión abierta como CANCELLED; el motivo queda como nota de estado y la decisión pasa a ser un registro cerrado."
+
+msgctxt "process reference"
+msgid "Open decision and cancellation reason"
+msgstr "Decisión abierta y motivo de la cancelación"
+
+msgctxt "process reference"
+msgid "Cancelled decision"
+msgstr "Decisión cancelada"
+
+msgctxt "process reference"
+msgid "Decision no longer to be implemented."
+msgstr "Decisión que ya no se implementará."
+
+msgctxt "process reference"
+msgid "Pending decision; governance management authority in the decision's unit; nonempty reason."
+msgstr "Decisión pendiente; autoridad de gestión de gobernanza en la unidad de la decisión; motivo no vacío."
+
+msgctxt "process reference"
+msgid "CANCELLED decision with its status note and CANCEL transition."
+msgstr "Decisión CANCELLED con la nota de estado y la transición CANCEL."
+
+msgctxt "process reference"
+msgid "A cancelled decision cannot be reopened or edited."
+msgstr "Una decisión cancelada no puede reabrirse ni editarse."
+
+msgctxt "process reference"
+msgid "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand."
+msgstr "En la página de la decisión, elija Registrar como demanda. GovTIC crea una demanda de planificación en la unidad de la decisión con el título, el texto y el responsable de la decisión, o abre la demanda ya registrada para ella; complete lo que falte en la demanda."
+
+msgctxt "process reference"
+msgid "Decision needing planned ICT work"
+msgstr "Decisión que requiere trabajo de TIC planificado"
+
+msgctxt "process reference"
+msgid "Planning demand linked to the decision"
+msgstr "Demanda de planificación vinculada a la decisión"
+
+msgctxt "process reference"
+msgid "Ready to register the decision as a planning demand: Decision needing planned ICT work."
+msgstr "Listo para registrar la decisión como demanda de planificación: decisión que requiere trabajo de TIC planificado."
+
+msgctxt "process reference"
+msgid "Planning manager or contributor"
+msgstr "Gestor o colaborador de planificación"
+
+msgctxt "process reference"
+msgid "Visible decision without a demand"
+msgstr "Decisión visible sin demanda"
+
+msgctxt "process reference"
+msgid "Decision needing planned ICT work."
+msgstr "Decisión que requiere trabajo de TIC planificado."
+
+msgctxt "process reference"
+msgid "Decision visible to the actor and without a demand; planning management or contribution authority to create demands in the decision's unit."
+msgstr "Decisión visible para el actor y sin demanda; autoridad de gestión o de colaboración en la planificación para crear demandas en la unidad de la decisión."
+
+msgctxt "process reference"
+msgid "Planning demand whose source is the decision."
+msgstr "Demanda de planificación cuyo origen es la decisión."
+
+msgctxt "process reference"
+msgid "Registering a demand does not change the decision's status."
+msgstr "Registrar una demanda no cambia el estado de la decisión."
+
+msgctxt "process reference"
+msgid "Writing or removing a relationship requires topology management authority over both endpoints, including cross-unit relationships. Removal needs a reason and is audited."
+msgstr "Registrar o eliminar una relación requiere autoridad de gestión de topología sobre ambos extremos, incluso en relaciones entre unidades. La eliminación requiere motivo y se audita."
+
+msgctxt "process reference"
+msgid "Direct catalog and relationship maintenance has no approval step; an invalid relationship is not saved. For an item with a confirmed installed or started release version, version-controlled fields and its depends on, composed of and hosted on relationships change only through an accepted release."
+msgstr "El mantenimiento directo del catálogo y de las relaciones no tiene etapa de aprobación; una relación inválida no se guarda. Para un elemento con una versión de lanzamiento instalada confirmada o ya iniciada, los campos controlados por versión y sus relaciones depende de, compuesto por y alojado en cambian solo mediante un lanzamiento aceptado."
+
+msgctxt "process reference"
+msgid "Relationship change?: Add or edit a relationship → Propose typed relationship; Remove a relationship → Remove relationship; No relationship change → Inspect dependency and impact views."
+msgstr "¿Cambio de relación?: Agregar o editar una relación → Proponer relación tipificada; Eliminar una relación → Eliminar relación; Sin cambio de relación → Inspeccionar vistas de dependencia e impacto."
+
+msgctxt "process reference"
+msgid "Relationship valid?: Accepted → Inspect dependency and impact views; Rejected, not saved → Propose typed relationship."
+msgstr "¿Relación válida?: Aceptada → Inspeccionar vistas de dependencia e impacto; Rechazada, no guardada → Proponer relación tipificada."
+
+msgctxt "process reference"
+msgid "Production release stage accepted"
+msgstr "Etapa de lanzamiento en producción aceptada"
+
+msgctxt "process reference"
+msgid "Apply accepted versions to the catalog"
+msgstr "Aplicar las versiones aceptadas al catálogo"
+
+msgctxt "process reference"
+msgid "Configuration item imported from GLPI"
+msgstr "Elemento de configuración importado de GLPI"
+
+msgctxt "process reference"
+msgid "Set the unit of an imported configuration item"
+msgstr "Definir la unidad de un elemento de configuración importado"
+
+msgctxt "process reference"
+msgid "Relationship change?"
+msgstr "¿Cambio de relación?"
+
+msgctxt "process reference"
+msgid "Relationship valid?"
+msgstr "¿Relación válida?"
+
+msgctxt "process reference"
+msgid "Remove relationship"
+msgstr "Eliminar relación"
+
+msgctxt "process reference"
+msgid "Add or edit a relationship"
+msgstr "Agregar o editar una relación"
+
+msgctxt "process reference"
+msgid "Remove a relationship"
+msgstr "Eliminar una relación"
+
+msgctxt "process reference"
+msgid "No relationship change"
+msgstr "Sin cambio de relación"
+
+msgctxt "process reference"
+msgid "Accepted"
+msgstr "Aceptada"
+
+msgctxt "process reference"
+msgid "Rejected, not saved"
+msgstr "Rechazada, no guardada"
+
+msgctxt "process reference"
+msgid "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version."
+msgstr "Cree o actualice la descripción, el ciclo de vida, la unidad y el responsable en el catálogo. Pasar a suspendido, en retiro o retirado, o volver de retirado, requiere motivo, y el retiro se rechaza mientras elementos activos dependan del elemento en la topología u otros registros dependientes sigan abiertos. Los campos controlados por versión de un elemento con una versión de lanzamiento instalada confirmada o ya iniciada cambian solo mediante una nueva versión."
+
+msgctxt "process reference"
+msgid "Products"
+msgstr "Productos"
+
+msgctxt "process reference"
+msgid "Applications"
+msgstr "Aplicaciones"
+
+msgctxt "process reference"
+msgid "Configuration items"
+msgstr "Elementos de configuración"
+
+msgctxt "process reference"
+msgid "Select visible endpoints and a supported relationship: depends on, composed of, supported by, hosted on or provided by."
+msgstr "Seleccione extremos visibles y una relación admitida: depende de, compuesto por, apoyado por, alojado en o suministrado por."
+
+msgctxt "process reference"
+msgid "Topology manager"
+msgstr "Gestor de topología"
+
+msgctxt "process reference"
+msgid "Visible endpoints and relationship kind; topology management authority over both endpoints."
+msgstr "Extremos visibles y tipo de relación; autoridad de gestión de topología sobre ambos extremos."
+
+msgctxt "process reference"
+msgid "Reject self-relations, endpoint kinds the relationship does not allow, cycles, and dependency changes of version-controlled items; a rejected relationship is not saved and must be corrected. Maintain the transitive closure for accepted relationships."
+msgstr "Rechace autorrelaciones, tipos de extremo que la relación no permite, ciclos y cambios de dependencia de elementos controlados por versión; una relación rechazada no se guarda y debe corregirse. Mantenga el cierre transitivo de las relaciones aceptadas."
+
+msgctxt "process reference"
+msgid "Accepted relationship and closure, or rejection"
+msgstr "Relación aceptada y cierre, o rechazo"
+
+msgctxt "process reference"
+msgid "Review graph, matrix and impact results; correct, add or remove relationships when needed."
+msgstr "Revise los resultados del grafo, la matriz y el impacto; corrija, agregue o elimine relaciones cuando sea necesario."
+
+msgctxt "process reference"
+msgid "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one."
+msgstr "Cuando se acepta una etapa de lanzamiento en producción para público general, escriba el contenido de cada versión aceptada en su elemento del catálogo y sustituya las relaciones depende de, compuesto por y alojado en del elemento por las dependencias de la versión; cada nueva relación se valida como una manual."
+
+msgctxt "process reference"
+msgid "Accepted production release stage"
+msgstr "Etapa de lanzamiento en producción aceptada"
+
+msgctxt "process reference"
+msgid "Catalog items and dependencies matching the versions"
+msgstr "Elementos del catálogo y dependencias conformes a las versiones"
+
+msgctxt "process reference"
+msgid "Ready to apply accepted versions to the catalog: Accepted production release stage."
+msgstr "Listo para aplicar las versiones aceptadas al catálogo: etapa de lanzamiento en producción aceptada."
+
+msgctxt "process reference"
+msgid "Accepted stage and its item versions"
+msgstr "Etapa aceptada y sus versiones de elementos"
+
+msgctxt "process reference"
+msgid "Production release stage accepted."
+msgstr "Etapa de lanzamiento en producción aceptada."
+
+msgctxt "process reference"
+msgid "Stage acceptance by an authorized release approver."
+msgstr "Aceptación de la etapa por un aprobador de lanzamientos autorizado."
+
+msgctxt "process reference"
+msgid "Updated catalog items, recreated relationships and the release ACCEPTED event."
+msgstr "Elementos del catálogo actualizados, relaciones recreadas y el evento ACCEPTED del lanzamiento."
+
+msgctxt "process reference"
+msgid "Only this path changes the content and dependencies of version-controlled items."
+msgstr "Solo esta vía cambia el contenido y las dependencias de los elementos controlados por versión."
+
+msgctxt "process reference"
+msgid "From the topology, open a configuration item node imported from GLPI and set the unit that owns it, so unit-scoped users can see and relate it."
+msgstr "En la topología, abra un nodo de elemento de configuración importado de GLPI y defina la unidad a la que pertenece, para que los usuarios con alcance de unidad puedan verlo y relacionarlo."
+
+msgctxt "process reference"
+msgid "Configuration item node imported from GLPI"
+msgstr "Nodo de elemento de configuración importado de GLPI"
+
+msgctxt "process reference"
+msgid "Imported node scoped to a unit"
+msgstr "Nodo importado con alcance de unidad"
+
+msgctxt "process reference"
+msgid "Ready to set the unit of an imported configuration item: Configuration item node imported from GLPI."
+msgstr "Listo para definir la unidad de un elemento de configuración importado: nodo de elemento de configuración importado de GLPI."
+
+msgctxt "process reference"
+msgid "Imported configuration item node and unit"
+msgstr "Nodo de elemento de configuración importado y unidad"
+
+msgctxt "process reference"
+msgid "Configuration item imported from GLPI."
+msgstr "Elemento de configuración importado de GLPI."
+
+msgctxt "process reference"
+msgid "Topology management update authority over the node and in the chosen unit."
+msgstr "Autoridad de actualización en la gestión de topología sobre el nodo y en la unidad elegida."
+
+msgctxt "process reference"
+msgid "Node unit saved on the imported configuration item."
+msgstr "Unidad del nodo guardada en el elemento de configuración importado."
+
+msgctxt "process reference"
+msgid "Only imported configuration item nodes take a unit here; catalog items carry their own unit."
+msgstr "Solo los nodos de elementos de configuración importados reciben unidad aquí; los elementos del catálogo tienen su propia unidad."
+
+msgctxt "process reference"
+msgid "Open the relationship from the topology and confirm its removal with a reason. The removal is audited with its former endpoints and reason, and the transitive impact is recalculated."
+msgstr "Abra la relación desde la topología y confirme su eliminación con un motivo. La eliminación se audita con los extremos anteriores y el motivo, y se recalcula el impacto transitivo."
+
+msgctxt "process reference"
+msgid "Obsolete relationship and removal reason"
+msgstr "Relación obsoleta y motivo de la eliminación"
+
+msgctxt "process reference"
+msgid "Relationship removed and impact recalculated"
+msgstr "Relación eliminada e impacto recalculado"
+
+msgctxt "process reference"
+msgid "Ready to remove relationship: Obsolete relationship and removal reason."
+msgstr "Listo para eliminar relación: relación obsoleta y motivo de la eliminación."
+
+msgctxt "process reference"
+msgid "Remove a relationship with a reason"
+msgstr "Eliminar una relación con motivo"
+
+msgctxt "process reference"
+msgid "Relationship and removal reason"
+msgstr "Relación y motivo de la eliminación"
+
+msgctxt "process reference"
+msgid "Relationship no longer valid."
+msgstr "Relación que dejó de ser válida."
+
+msgctxt "process reference"
+msgid "Topology management delete authority over both endpoints; nonempty reason; dependencies of version-controlled items change only through a new version."
+msgstr "Autoridad de eliminación en la gestión de topología sobre ambos extremos; motivo no vacío; las dependencias de elementos controlados por versión cambian solo mediante una nueva versión."
+
+msgctxt "process reference"
+msgid "TOPOLOGY_EDGE_REMOVED audit event with the reason and recalculated closure."
+msgstr "Evento de auditoría TOPOLOGY_EDGE_REMOVED con el motivo y cierre recalculado."
+
+msgctxt "process reference"
+msgid "A relationship removal cannot be undone; record a new relationship if needed."
+msgstr "La eliminación de una relación no puede deshacerse; registre una nueva relación si es necesario."
+
+msgctxt "process reference"
+msgid "Scenarios and transitions belong to a draft or returned planning revision and are edited by members of that cycle's team; realization requires the plan revision to be approved."
+msgstr "Los escenarios y transiciones pertenecen a una revisión de planificación en borrador o devuelta y los editan miembros del equipo de ese ciclo; la realización requiere que la revisión del plan esté aprobada."
+
+msgctxt "process reference"
+msgid "Plan revision decision?: Plan revision approved → Link delivery and realize transition; Plan revision returned → Propose target scenario and transitions."
+msgstr "¿Decisión sobre la revisión del plan?: Revisión del plan aprobada → Vincular entrega y realizar transición; Revisión del plan devuelta → Proponer escenario objetivo y transiciones."
+
+msgctxt "process reference"
+msgid "Maintain architecture elements and relations"
+msgstr "Mantener elementos y relaciones de arquitectura"
+
+msgctxt "process reference"
+msgid "Inspect impact"
+msgstr "Inspeccionar impacto"
+
+msgctxt "process reference"
+msgid "Propose target scenario and transitions"
+msgstr "Proponer escenario objetivo y transiciones"
+
+msgctxt "process reference"
+msgid "Plan revision decision?"
+msgstr "¿Decisión sobre la revisión del plan?"
+
+msgctxt "process reference"
+msgid "Plan revision approved"
+msgstr "Revisión del plan aprobada"
+
+msgctxt "process reference"
+msgid "Plan revision returned"
+msgstr "Revisión del plan devuelta"
+
+msgctxt "process reference"
+msgid "Record or import elements and relations; edited records return to draft until verified again. An architecture reviewer retires an obsolete relation with evidence."
+msgstr "Registre o importe elementos y relaciones; los registros editados vuelven a borrador hasta una nueva verificación. Un revisor de arquitectura retira una relación obsoleta con evidencia."
+
+msgctxt "process reference"
+msgid "Architecture elements and relations"
+msgstr "Elementos y relaciones de arquitectura"
+
+msgctxt "process reference"
+msgid "Ready to maintain architecture elements and relations: Architecture elements and scope."
+msgstr "Listo para mantener elementos y relaciones de arquitectura: elementos de arquitectura y alcance."
+
+msgctxt "process reference"
+msgid "Capture an immutable snapshot of the unit's verified architecture; capture is refused while scoped records are pending verification."
+msgstr "Capture una instantánea inmutable de la arquitectura verificada de la unidad; la captura se rechaza mientras haya registros del alcance pendientes de verificación."
+
+msgctxt "process reference"
+msgid "Architecture reviewer"
+msgstr "Revisor de arquitectura"
+
+msgctxt "process reference"
+msgid "Inspect the transitive impact of an element through verified relations and the topology to scope the target scenario. The view is read-only and records nothing."
+msgstr "Inspeccione el impacto transitivo de un elemento a través de las relaciones verificadas y la topología para delimitar el escenario objetivo. La vista es de solo lectura y no registra nada."
+
+msgctxt "process reference"
+msgid "Verified elements and dependency graph"
+msgstr "Elementos verificados y grafo de dependencias"
+
+msgctxt "process reference"
+msgid "Impact understood for the scenario"
+msgstr "Impacto comprendido para el escenario"
+
+msgctxt "process reference"
+msgid "Ready to inspect impact: Verified elements and dependency graph."
+msgstr "Listo para inspeccionar el impacto: elementos verificados y grafo de dependencias."
+
+msgctxt "process reference"
+msgid "Impact reviewed; nothing is recorded."
+msgstr "Impacto revisado; no se registra nada."
+
+msgctxt "process reference"
+msgid "Approved plan revision; acceptance evidence; architecture review authority in the unit."
+msgstr "Revisión del plan aprobada; evidencia de aceptación; autoridad de revisión de arquitectura en la unidad."
+
+msgctxt "process reference"
+msgid "The designated publisher must be independent of the editor and submitter. Any publisher with review authority in every source scope can reassign a submitted review, with a reason."
+msgstr "El publicador designado debe ser independiente del editor y de quien envió. Cualquier publicador con autoridad de revisión en todos los alcances de la fuente puede reasignar una revisión enviada, con motivo."
+
+msgctxt "process reference"
+msgid "A published or withdrawn publication can be prepared again as a new draft; its current snapshot stays public until a new approval replaces it or it is withdrawn."
+msgstr "Una publicación publicada o retirada puede prepararse de nuevo como nuevo borrador; su instantánea actual sigue pública hasta que una nueva aprobación la sustituya o se retire."
+
+msgctxt "process reference"
+msgid "Review outcome?: Return with reason → Prepare publication draft; Approve → Create immutable public snapshot; Reassign publisher → Reassign publisher."
+msgstr "¿Resultado de la revisión?: Devolver con motivo → Preparar el borrador de publicación; Aprobar → Crear la instantánea pública inmutable; Reasignar publicador → Reasignar publicador."
+
+msgctxt "process reference"
+msgid "Published or withdrawn content to update"
+msgstr "Contenido publicado o retirado por actualizar"
+
+msgctxt "process reference"
+msgid "Reassign publisher"
+msgstr "Reasignar publicador"
+
+msgctxt "process reference"
+msgid "From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved."
+msgstr "En Preparar contenido, elija una fuente elegible; el borrador se construye a partir de sus campos públicos permitidos. Preparar de nuevo tras una devolución o un cambio en la fuente sustituye el borrador; solo su editor actual o un administrador de publicaciones puede sustituir un borrador en curso. Una publicación publicada o retirada inicia un nuevo borrador sin publicador designado, y su instantánea actual sigue en línea hasta que se apruebe el nuevo borrador."
+
+msgctxt "process reference"
+msgid "Prepare content"
+msgstr "Preparar contenido"
+
+msgctxt "process reference"
+msgid "Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity."
+msgstr "Publique el contenido aprobado como la siguiente revisión de la instantánea, retire la instantánea vigente anterior y preserve la integridad del contenido y de la fuente."
+
+msgctxt "process reference"
+msgid "Audit consultation access, object identity, actor and event interval."
+msgstr "Acceso de consulta a la auditoría, identidad del objeto, actor e intervalo de eventos."
+
+msgctxt "process reference"
+msgid "Audit consultation is global: it is not limited to the viewer's units, while opening a source record keeps that record's own access rules."
+msgstr "La consulta de auditoría es global: no se limita a las unidades de quien consulta, mientras que abrir un registro de origen conserva las reglas de acceso de ese registro."
+
+msgctxt "process reference"
+msgid "Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it."
+msgstr "Filtre los eventos por los criterios disponibles de actor, objeto, acción y período. El registro de auditoría abarca todas las unidades para quien puede consultarlo."
+
+msgctxt "process reference"
+msgid "Audit filters"
+msgstr "Filtros de auditoría"
+
+msgctxt "process reference"
+msgid "Ready to select audit scope: Audit filters."
+msgstr "Listo para seleccionar el alcance de auditoría: filtros de auditoría."
+
+msgctxt "process reference"
+msgid "Audit trail consultation permission, which is global rather than unit-scoped."
+msgstr "Permiso de consulta del registro de auditoría, que es global y no por unidad."
+
+msgctxt "process reference"
+msgid "Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules."
+msgstr "Revise los cambios registrados y los eventos de flujo junto con los registros de origen; abrir un registro de origen sigue las reglas de acceso de ese registro."
+
+msgctxt "process reference"
+msgid "TOTP MFA is required only for superusers with a local password; recovering it is a server-side command, not an access administration screen."
+msgstr "El MFA por TOTP solo se exige a superusuarios con contraseña local; su recuperación es un comando en el servidor, no una pantalla de administración de acceso."
+
+msgctxt "process reference"
+msgid "Directory group mappings and position default roles grant and remove their assignments automatically; those assignments cannot be edited or removed by hand."
+msgstr "Los mapeos de grupos del directorio y los roles predeterminados de los puestos otorgan y eliminan sus asignaciones automáticamente; esas asignaciones no pueden editarse ni eliminarse manualmente."
+
+msgctxt "process reference"
+msgid "Assignment accepted?: Accepted → Maintain authentication controls; Rejected by segregation of duties → Assign scoped responsibility."
+msgstr "¿Asignación aceptada?: Aceptada → Mantener controles de autenticación; Rechazada por la segregación de funciones → Asignar responsabilidad con alcance."
+
+msgctxt "process reference"
+msgid "Access roles"
+msgstr "Funciones de acceso"
+
+msgctxt "process reference"
+msgid "Directory sign-in or position change"
+msgstr "Inicio de sesión por directorio o cambio de puesto"
+
+msgctxt "process reference"
+msgid "Synchronize directory and position roles"
+msgstr "Sincronizar roles del directorio y de los puestos"
+
+msgctxt "process reference"
+msgid "Assignment accepted?"
+msgstr "¿Asignación aceptada?"
+
+msgctxt "process reference"
+msgid "Rejected by segregation of duties"
+msgstr "Rechazada por la segregación de funciones"
+
+msgctxt "process reference"
+msgid "Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets. Record or remove the pairs of roles that one person cannot hold together; new assignments and synchronizations are checked against the active rules."
+msgstr "Mantener las unidades organizacionales, sus puestos (puesto de carrera, función, jefatura, roles predeterminados) y los roles aprobados con sus conjuntos de capacidades. Registre o elimine los pares de roles que una misma persona no puede tener a la vez; las nuevas asignaciones y sincronizaciones se verifican contra las reglas activas."
+
+msgctxt "process reference"
+msgid "Units, positions, roles and segregation rules"
+msgstr "Unidades, puestos, roles y reglas de segregación"
+
+msgctxt "process reference"
+msgid "Maintain segregation of duties rules"
+msgstr "Mantener reglas de segregación de funciones"
+
+msgctxt "process reference"
+msgid "Record or remove the pairs of roles that one person cannot hold together; new assignments and synchronizations are checked against the active rules."
+msgstr "Registre o elimine los pares de roles que una misma persona no puede tener a la vez; las nuevas asignaciones y sincronizaciones se verifican contra las reglas activas."
+
+msgctxt "process reference"
+msgid "Role pairs that must stay separate"
+msgstr "Pares de roles que deben mantenerse separados"
+
+msgctxt "process reference"
+msgid "Active segregation of duties rules"
+msgstr "Reglas de segregación de funciones activas"
+
+msgctxt "process reference"
+msgid "Incompatible role pair identified or no longer applicable."
+msgstr "Par de roles incompatible identificado o que dejó de aplicarse."
+
+msgctxt "process reference"
+msgid "Global segregation of duties management permission."
+msgstr "Permiso global de gestión de la segregación de funciones."
+
+msgctxt "process reference"
+msgid "Segregation rule saved or removed. Verify the resulting source record and its recorded evidence."
+msgstr "Regla de segregación guardada o eliminada. Verifique el registro de origen resultante y su evidencia registrada."
+
+msgctxt "process reference"
+msgid "Existing assignments are not removed when a rule is added; review them through access review."
+msgstr "Las asignaciones existentes no se eliminan al agregar una regla; revíselas en la revisión de acceso."
+
+msgctxt "process reference"
+msgid "Segregation of duties"
+msgstr "Segregación de funciones"
+
+msgctxt "process reference"
+msgid "Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed."
+msgstr "Ocupe puestos, que otorgan sus roles predeterminados en la unidad, o cree asignaciones locales de roles con el alcance de unidad previsto. Las asignaciones no tienen fecha de fin: elimínelas cuando ya no sean necesarias."
+
+msgctxt "process reference"
+msgid "Users"
+msgstr "Usuarios"
+
+msgctxt "process reference"
+msgid "Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected."
+msgstr "Verifique cada asignación de rol contra las reglas de segregación de funciones activas y su alcance de unidad; el rol de administrador es solo global. Una asignación manual en conflicto no se guarda; una sincronización en conflicto del directorio o de puesto se revierte hasta que se corrija el mapeo, la regla o el puesto."
+
+msgctxt "process reference"
+msgid "Accepted assignment or segregation rejection"
+msgstr "Asignación aceptada o rechazo por segregación"
+
+msgctxt "process reference"
+msgid "TOTP MFA applies to superuser accounts with a local password: they enroll at sign-in when authorized and confirm each sign-in with a code. If a device is lost, a server operator authorizes a new enrollment with the bootstrap_admin --reset-mfa command."
+msgstr "El MFA por TOTP se aplica a cuentas de superusuario con contraseña local: se inscriben al iniciar sesión cuando están autorizadas y confirman cada inicio de sesión con un código. Si se pierde un dispositivo, un operador del servidor autoriza una nueva inscripción con el comando bootstrap_admin --reset-mfa."
+
+msgctxt "process reference"
+msgid "Superuser identity and recovery evidence"
+msgstr "Identidad del superusuario y evidencia de recuperación"
+
+msgctxt "process reference"
+msgid "Ready to maintain authentication controls: Superuser identity and recovery evidence."
+msgstr "Listo para mantener controles de autenticación: identidad del superusuario y evidencia de recuperación."
+
+msgctxt "process reference"
+msgid "Superuser identity and recovery evidence; server access to run management commands."
+msgstr "Identidad del superusuario y evidencia de recuperación; acceso al servidor para ejecutar comandos de gestión."
+
+msgctxt "process reference"
+msgid "Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source."
+msgstr "Inspeccione las asignaciones de roles de cada usuario en la página del usuario y los titulares de cada rol en la página del rol, y elimine las asignaciones locales obsoletas. No hay una vista consolidada de permisos efectivos; las asignaciones del directorio y de puestos se eliminan en su origen."
+
+msgctxt "process reference"
+msgid "Role assignments and responsibility changes"
+msgstr "Asignaciones de roles y cambios de responsabilidad"
+
+msgctxt "process reference"
+msgid "Ready to review effective access: Role assignments and responsibility changes."
+msgstr "Listo para revisar el acceso efectivo: asignaciones de roles y cambios de responsabilidad."
+
+msgctxt "process reference"
+msgid "At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped. When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds."
+msgstr "En cada inicio de sesión por directorio, asigne los grupos del usuario a roles y unidades según el mapeo configurado, cree las asignaciones de directorio que falten y elimine las que dejaron de estar mapeadas. Cuando un puesto se guarda, ocupa o desocupa, otorgue a su ocupante los roles predeterminados del puesto en su unidad y elimine los roles otorgados por puesto que la persona ya no tiene."
+
+msgctxt "process reference"
+msgid "Directory groups or position occupancy"
+msgstr "Grupos del directorio u ocupación de puesto"
+
+msgctxt "process reference"
+msgid "Synchronized automatic role assignments"
+msgstr "Asignaciones automáticas de roles sincronizadas"
+
+msgctxt "process reference"
+msgid "Ready to synchronize directory and position roles: Directory groups or position occupancy."
+msgstr "Listo para sincronizar roles del directorio y de los puestos: grupos del directorio u ocupación de puesto."
+
+msgctxt "process reference"
+msgid "Synchronize directory group roles"
+msgstr "Sincronizar roles de los grupos del directorio"
+
+msgctxt "process reference"
+msgid "Grant position default roles"
+msgstr "Otorgar roles predeterminados del puesto"
+
+msgctxt "process reference"
+msgid "At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped."
+msgstr "En cada inicio de sesión por directorio, asigne los grupos del usuario a roles y unidades según el mapeo configurado, cree las asignaciones de directorio que falten y elimine las que dejaron de estar mapeadas."
+
+msgctxt "process reference"
+msgid "Directory groups and group-to-role mapping"
+msgstr "Grupos del directorio y mapeo de grupo a rol"
+
+msgctxt "process reference"
+msgid "Directory role assignments"
+msgstr "Asignaciones de roles del directorio"
+
+msgctxt "process reference"
+msgid "Directory user signs in."
+msgstr "Un usuario del directorio inicia sesión."
+
+msgctxt "process reference"
+msgid "Directory sign-in enabled with a valid group-to-role mapping."
+msgstr "Inicio de sesión por directorio habilitado con un mapeo de grupo a rol válido."
+
+msgctxt "process reference"
+msgid "Directory-sourced role assignments matching the user's groups."
+msgstr "Asignaciones de roles de origen en el directorio conformes a los grupos del usuario."
+
+msgctxt "process reference"
+msgid "An invalid or conflicting mapping blocks the sign-in instead of granting partial access."
+msgstr "Un mapeo inválido o en conflicto bloquea el inicio de sesión en lugar de otorgar acceso parcial."
+
+msgctxt "process reference"
+msgid "When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds."
+msgstr "Cuando un puesto se guarda, ocupa o desocupa, otorgue a su ocupante los roles predeterminados del puesto en su unidad y elimine los roles otorgados por puesto que la persona ya no tiene."
+
+msgctxt "process reference"
+msgid "Position, occupant and default roles"
+msgstr "Puesto, ocupante y roles predeterminados"
+
+msgctxt "process reference"
+msgid "Position role assignments"
+msgstr "Asignaciones de roles por puesto"
+
+msgctxt "process reference"
+msgid "Position saved, occupied or vacated."
+msgstr "Puesto guardado, ocupado o desocupado."
+
+msgctxt "process reference"
+msgid "Active position with its default roles; the administrator role cannot be a default role."
+msgstr "Puesto activo con sus roles predeterminados; el rol de administrador no puede ser un rol predeterminado."
+
+msgctxt "process reference"
+msgid "Position-sourced role assignments matching the occupied position."
+msgstr "Asignaciones de roles de origen en puesto conformes al puesto ocupado."
+
+msgctxt "process reference"
+msgid "A conflicting change is rolled back with the position change."
+msgstr "Un cambio en conflicto se revierte junto con el cambio del puesto."
+
+msgctxt "process reference"
+msgid "Verify scoped elements and relations with evidence before capturing their baseline; a relation needs both endpoints verified, and an element with an approved, unrealized transition is verified through its realization."
+msgstr "Verifique elementos y relaciones del alcance con evidencia antes de capturar su línea base; una relación requiere ambos extremos verificados, y un elemento con una transición aprobada y no realizada se verifica mediante su realización."
+
+msgctxt "process reference"
+msgid "In the draft or returned plan revision, define the target scenario from a baseline of the same unit, with its gaps and transition strategy, and link each element transition to a planning action. A returned plan revision is corrected here and resubmitted through the plan."
+msgstr "En la revisión del plan en borrador o devuelta, defina el escenario objetivo a partir de una línea base de la misma unidad, con sus brechas y estrategia de transición, y vincule cada transición de elemento a una acción de planificación. Una revisión del plan devuelta se corrige aquí y se reenvía mediante el plan."
+
+msgctxt "process reference"
+msgid "Baseline snapshot and draft plan revision"
+msgstr "Instantánea de línea base y revisión del plan en borrador"
+
+msgctxt "process reference"
+msgid "Scenario and transitions in the plan draft"
+msgstr "Escenario y transiciones en el borrador del plan"
+
+msgctxt "process reference"
+msgid "Ready to propose target scenario and transitions: Baseline snapshot and draft plan revision."
+msgstr "Listo para proponer escenario objetivo y transiciones: instantánea de línea base y revisión del plan en borrador."
+
+msgctxt "process reference"
+msgid "Architect in the cycle team"
+msgstr "Arquitecto en el equipo del ciclo"
+
+msgctxt "process reference"
+msgid "Baseline snapshot, plan revision and planning actions"
+msgstr "Instantánea de línea base, revisión del plan y acciones de planificación"
+
+msgctxt "process reference"
+msgid "Baseline captured and plan revision in preparation."
+msgstr "Línea base capturada y revisión del plan en preparación."
+
+msgctxt "process reference"
+msgid "Plan revision in DRAFT or RETURNED; architecture management authority in the unit and membership in the planning cycle team."
+msgstr "Revisión del plan en DRAFT o RETURNED; autoridad de gestión de arquitectura en la unidad y pertenencia al equipo del ciclo de planificación."
+
+msgctxt "process reference"
+msgid "Scenario and transitions saved on the plan revision."
+msgstr "Escenario y transiciones guardados en la revisión del plan."
+
+msgctxt "process reference"
+msgid "Once the plan revision is submitted or approved, its scenario and transitions are frozen."
+msgstr "Una vez enviada o aprobada la revisión del plan, su escenario y sus transiciones quedan congelados."
+
+msgctxt "process reference"
+msgid "From the document page, discard a revision that is still a draft or was returned. The revision and its uploaded file are removed and a DISCARD transition is recorded, so the document can take a new revision."
+msgstr "En la página del documento, descarte una revisión que aún está en borrador o fue devuelta. La revisión y su archivo cargado se eliminan y se registra una transición DISCARD, de modo que el documento puede recibir una nueva revisión."
+
+msgctxt "process reference"
+msgid "Draft or returned revision no longer needed"
+msgstr "Revisión en borrador o devuelta que ya no se necesita"
+
+msgctxt "process reference"
+msgid "Revision removed; document free for a new revision"
+msgstr "Revisión eliminada; documento libre para una nueva revisión"
+
+msgctxt "process reference"
+msgid "Ready to discard draft or returned revision: Draft or returned revision no longer needed."
+msgstr "Listo para descartar revisión en borrador o devuelta: revisión en borrador o devuelta que ya no se necesita."
+
+msgctxt "process reference"
+msgid "Draft or returned revision"
+msgstr "Revisión en borrador o devuelta"
+
+msgctxt "process reference"
+msgid "Draft or returned revision no longer needed."
+msgstr "Revisión en borrador o devuelta que ya no se necesita."
+
+msgctxt "process reference"
+msgid "Revision in DRAFT or RETURNED; guiding-document management delete authority in the document's unit."
+msgstr "Revisión en DRAFT o RETURNED; autoridad de eliminación en la gestión de documentos rectores en la unidad del documento."
+
+msgctxt "process reference"
+msgid "DISCARD transition in the audit trail and no open revision on the document."
+msgstr "Transición DISCARD en el registro de auditoría y ninguna revisión abierta en el documento."
+
+msgctxt "process reference"
+msgid "A revision under review, approved, superseded or revoked cannot be discarded."
+msgstr "Una revisión en revisión, aprobada, sustituida o revocada no puede descartarse."
+
+msgctxt "process reference"
+msgid "While the revision is under review, choose another eligible reviewer who is not an author and record the reason. The new reviewer is notified and a REASSIGN transition records both reviewers."
+msgstr "Mientras la revisión esté en revisión, elija otro revisor elegible que no sea autor y registre el motivo. Se notifica al nuevo revisor y una transición REASSIGN registra ambos revisores."
+
+msgctxt "process reference"
+msgid "Revision under review and another eligible reviewer"
+msgstr "Revisión en revisión y otro revisor elegible"
+
+msgctxt "process reference"
+msgid "Revision assigned to the new reviewer"
+msgstr "Revisión asignada al nuevo revisor"
+
+msgctxt "process reference"
+msgid "Ready to reassign reviewer: Revision under review and another eligible reviewer."
+msgstr "Listo para reasignar revisor: revisión en revisión y otro revisor elegible."
+
+msgctxt "process reference"
+msgid "Authorized reviewer"
+msgstr "Revisor autorizado"
+
+msgctxt "process reference"
+msgid "Reassign the designated reviewer"
+msgstr "Reasignar el revisor designado"
+
+msgctxt "process reference"
+msgid "Revision under review, new reviewer and reason"
+msgstr "Revisión en revisión, nuevo revisor y motivo"
+
+msgctxt "process reference"
+msgid "Designated reviewer unavailable or not independent."
+msgstr "Revisor designado no disponible o sin independencia."
+
+msgctxt "process reference"
+msgid "Revision in REVIEW; guiding-document review authority in the document's unit; a different eligible reviewer; nonempty reason."
+msgstr "Revisión en REVIEW; autoridad de revisión de documentos rectores en la unidad del documento; otro revisor elegible; motivo no vacío."
+
+msgctxt "process reference"
+msgid "New designated reviewer, notification and REASSIGN transition with the reason."
+msgstr "Nuevo revisor designado, notificación y transición REASSIGN con el motivo."
+
+msgctxt "process reference"
+msgid "The reviewer still cannot be an author of the revision."
+msgstr "El revisor sigue sin poder ser autor de la revisión."
+
+msgctxt "process reference"
+msgid "While the publication is under review, choose another eligible publisher who is neither the submitter nor the editor and record the reason. The new publisher is notified and a REASSIGN transition records the change."
+msgstr "Mientras la publicación esté en revisión, elija otro publicador elegible que no sea quien envió ni el editor y registre el motivo. Se notifica al nuevo publicador y una transición REASSIGN registra el cambio."
+
+msgctxt "process reference"
+msgid "Publication under review and another eligible publisher"
+msgstr "Publicación en revisión y otro publicador elegible"
+
+msgctxt "process reference"
+msgid "Publication assigned to the new publisher"
+msgstr "Publicación asignada al nuevo publicador"
+
+msgctxt "process reference"
+msgid "Ready to reassign publisher: Publication under review and another eligible publisher."
+msgstr "Listo para reasignar publicador: publicación en revisión y otro publicador elegible."
+
+msgctxt "process reference"
+msgid "Reassign the designated publisher"
+msgstr "Reasignar el publicador designado"
+
+msgctxt "process reference"
+msgid "Publication under review, new publisher and reason"
+msgstr "Publicación en revisión, nuevo publicador y motivo"
+
+msgctxt "process reference"
+msgid "Designated publisher unavailable or not independent."
+msgstr "Publicador designado no disponible o sin independencia."
+
+msgctxt "process reference"
+msgid "Publication in REVIEW; publication review authority in every source scope; a different eligible publisher; nonempty reason."
+msgstr "Publicación en REVIEW; autoridad de revisión de publicaciones en todos los alcances de la fuente; otro publicador elegible; motivo no vacío."
+
+msgctxt "process reference"
+msgid "New designated publisher, notification and REASSIGN transition with the reason."
+msgstr "Nuevo publicador designado, notificación y transición REASSIGN con el motivo."
+
+msgctxt "process reference"
+msgid "The new publisher must still be independent of the editor and submitter."
+msgstr "El nuevo publicador sigue debiendo ser independiente del editor y de quien envió."

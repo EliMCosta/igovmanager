@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Follow implementation" processRef="Process_governance-decisions-follow" />
   </bpmn:collaboration>
   <bpmn:process id="Process_governance-decisions-follow" isExecutable="false">
-    <bpmn:documentation>Maintain implementation status and supporting information in the decision record.</bpmn:documentation>
+    <bpmn:documentation>The follow-up owner sees the open decision in the work queue, flagged once its due date passes, carries out the implementation and reports progress in the decision's comments. Governance managers update the owner, due date or supporting information; the status stays Pending until the decision is closed.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Responsible manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_governance_decisions_follow_1" name="Follow implementation">
-      <bpmn:documentation>Maintain implementation status and supporting information in the decision record.</bpmn:documentation>
+      <bpmn:documentation>The follow-up owner sees the open decision in the work queue, flagged once its due date passes, carries out the implementation and reports progress in the decision's comments. Governance managers update the owner, due date or supporting information; the status stays Pending until the decision is closed.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

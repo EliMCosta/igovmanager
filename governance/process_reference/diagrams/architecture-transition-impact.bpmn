@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_architecture-transition-impact" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_architecture-transition-impact">
-    <bpmn:participant id="Pool" name="Assess impact and evidence" processRef="Process_architecture-transition-impact" />
+    <bpmn:participant id="Pool" name="Inspect impact" processRef="Process_architecture-transition-impact" />
   </bpmn:collaboration>
   <bpmn:process id="Process_architecture-transition-impact" isExecutable="false">
-    <bpmn:documentation>Inspect transitive impact and record verification evidence for the proposed change.</bpmn:documentation>
+    <bpmn:documentation>Inspect the transitive impact of an element through verified relations and the topology to scope the target scenario. The view is read-only and records nothing.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Architect">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_architecture_transition_impact_1" name="Assess impact and evidence">
-      <bpmn:documentation>Inspect transitive impact and record verification evidence for the proposed change.</bpmn:documentation>
+    <bpmn:userTask id="Activity_architecture_transition_impact_1" name="Inspect impact">
+      <bpmn:documentation>Inspect the transitive impact of an element through verified relations and the topology to scope the target scenario. The view is read-only and records nothing.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Inspect event lineage" processRef="Process_audit-inspection-inspect" />
   </bpmn:collaboration>
   <bpmn:process id="Process_audit-inspection-inspect" isExecutable="false">
-    <bpmn:documentation>Review recorded changes and workflow events alongside source records within authorized scope.</bpmn:documentation>
+    <bpmn:documentation>Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized auditor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_audit_inspection_inspect_1" name="Inspect event lineage">
-      <bpmn:documentation>Review recorded changes and workflow events alongside source records within authorized scope.</bpmn:documentation>
+      <bpmn:documentation>Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

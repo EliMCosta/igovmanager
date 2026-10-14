@@ -23,12 +23,12 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_select" name="Select audit scope" calledElement="Process_audit-inspection-select">
-      <bpmn:documentation>Filter events by the available actor, object, action and period criteria.</bpmn:documentation>
+      <bpmn:documentation>Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_inspect" name="Inspect event lineage" calledElement="Process_audit-inspection-inspect">
-      <bpmn:documentation>Review recorded changes and workflow events alongside source records within authorized scope.</bpmn:documentation>
+      <bpmn:documentation>Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>

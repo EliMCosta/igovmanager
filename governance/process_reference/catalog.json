@@ -370,7 +370,7 @@
         {
           "id": "decision",
           "type": "exclusiveGateway",
-          "name": "Approve or return?",
+          "name": "Review outcome?",
           "actor": "Designated reviewer"
         },
         {
@@ -402,6 +402,30 @@
           "type": "endEvent",
           "actor": "Authorized document manager",
           "name": "Maintenance recorded"
+        },
+        {
+          "id": "prepared",
+          "type": "exclusiveGateway",
+          "name": "Submit or discard the revision?",
+          "actor": "Document manager"
+        },
+        {
+          "id": "discard",
+          "type": "userTask",
+          "name": "Discard draft or returned revision",
+          "actor": "Authorized document manager"
+        },
+        {
+          "id": "discarded_end",
+          "type": "endEvent",
+          "name": "Revision discarded",
+          "actor": "Authorized document manager"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "name": "Reassign reviewer",
+          "actor": "Authorized reviewer"
         }
       ],
       "flows": [
@@ -412,7 +436,22 @@
         },
         {
           "source": "prepare",
+          "target": "prepared",
+          "label": ""
+        },
+        {
+          "source": "prepared",
           "target": "submit",
+          "label": "Submit for review"
+        },
+        {
+          "source": "prepared",
+          "target": "discard",
+          "label": "Discard the revision"
+        },
+        {
+          "source": "discard",
+          "target": "discarded_end",
           "label": ""
         },
         {
@@ -436,6 +475,16 @@
           "label": "Approve"
         },
         {
+          "source": "decision",
+          "target": "reassign",
+          "label": "Reassign reviewer"
+        },
+        {
+          "source": "reassign",
+          "target": "review",
+          "label": ""
+        },
+        {
           "source": "freeze",
           "target": "end",
           "label": ""
@@ -455,6 +504,9 @@
         "governance/jobs.py#guiding_document_alerts",
         "governance/services/guiding_documents.py",
         "governance/services/guiding_documents.py#approve_revision",
+        "governance/services/guiding_documents.py#discard_revision",
+        "governance/services/guiding_documents.py#reassign_revision",
+        "governance/services/guiding_documents.py#return_revision",
         "governance/services/guiding_documents.py#revoke_revision",
         "governance/services/guiding_documents.py#schedule_guiding_document_alerts",
         "governance/services/guiding_documents.py#submit_revision"
@@ -467,8 +519,9 @@
         }
       ],
       "rules": [
-        "The designated reviewer must differ from the author/creator. Authorized administrators can reassign review.",
-        "Approved revisions are immutable. Revocation withdraws their public snapshot; publication uses a separate editorial process."
+        "The designated reviewer must differ from the author/creator. Any holder of guiding-document review authority in the document's unit can reassign a submitted revision to another eligible reviewer, with a reason.",
+        "Approved revisions are immutable. Revocation withdraws their public snapshot; publication uses a separate editorial process.",
+        "A document has at most one revision in preparation or review. A draft or returned revision can be discarded, which frees the document for a new revision."
       ],
       "measures": [
         {
@@ -481,7 +534,8 @@
         }
       ],
       "decisions": [
-        "Approve or return?: Return with reason → Prepare source and content; Approve → Freeze approved revision."
+        "Review outcome?: Return with reason → Prepare source and content; Approve → Freeze approved revision; Reassign reviewer → Reassign reviewer.",
+        "Submit or discard the revision?: Submit for review → Submit revision; Discard the revision → Discard draft or returned revision."
       ],
       "related": [
         {
@@ -715,14 +769,15 @@
       "level_label": "Activity",
       "parent": "guiding-documents",
       "operational_category": "GOVERNANCE",
-      "description": "Check the source, objectives or control mappings and record approval or a reason for return.",
+      "description": "Check the source, objectives or control mappings and record approval or a reason for return. Only the designated reviewer, who is not an author of the revision, decides.",
       "purpose": "Review source and validity",
       "inputs": "Submitted source, objectives and controls",
       "outputs": "Approval or return reason",
       "actor": "Designated reviewer",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/guiding_documents.py#approve_revision"
+        "governance/services/guiding_documents.py#approve_revision",
+        "governance/services/guiding_documents.py#return_revision"
       ],
       "trigger": "Ready to review source and validity: Submitted source, objectives and controls.",
       "nodes": [
@@ -764,16 +819,17 @@
       "level_label": "Task",
       "parent": "guiding-documents-review",
       "operational_category": "GOVERNANCE",
-      "description": "Check the source, objectives or control mappings and record approval or a reason for return.",
+      "description": "Check the source, objectives or control mappings and record approval or a reason for return. Only the designated reviewer, who is not an author of the revision, decides.",
       "purpose": "Review source and validity",
       "inputs": "Submitted source, objectives and controls",
       "outputs": "Approval or return reason",
       "actor": "Designated reviewer",
       "element_id": "Activity_guiding_documents_review_1",
       "sources": [
-        "governance/services/guiding_documents.py#approve_revision"
+        "governance/services/guiding_documents.py#approve_revision",
+        "governance/services/guiding_documents.py#return_revision"
       ],
-      "instructions": "Check the source, objectives or control mappings and record approval or a reason for return.",
+      "instructions": "Check the source, objectives or control mappings and record approval or a reason for return. Only the designated reviewer, who is not an author of the revision, decides.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review source and validity: Submitted source, objectives and controls.",
@@ -798,10 +854,10 @@
       "level_label": "Activity",
       "parent": "guiding-documents",
       "operational_category": "GOVERNANCE",
-      "description": "Preserve revision integrity and objective identities; flag affected planning cycles for realignment.",
+      "description": "Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed. Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current.",
       "purpose": "Freeze approved revision",
       "inputs": "Approved revision decision",
-      "outputs": "Immutable revision and realignment flags",
+      "outputs": "Immutable current revision, superseded predecessor and realignment notices",
       "actor": "GovTIC",
       "element_id": "Activity_freeze",
       "sources": [
@@ -824,6 +880,10 @@
           "type": "endEvent",
           "actor": "GovTIC",
           "name": "Activity completed"
+        },
+        {
+          "id": "guiding-documents-freeze-supersede",
+          "task_key": "guiding-documents-freeze-supersede"
         }
       ],
       "flows": [
@@ -834,6 +894,11 @@
         },
         {
           "source": "guiding-documents-freeze-1",
+          "target": "guiding-documents-freeze-supersede",
+          "label": ""
+        },
+        {
+          "source": "guiding-documents-freeze-supersede",
           "target": "end",
           "label": ""
         }
@@ -847,21 +912,21 @@
       "level_label": "Task",
       "parent": "guiding-documents-freeze",
       "operational_category": "GOVERNANCE",
-      "description": "Preserve revision integrity and objective identities; flag affected planning cycles for realignment.",
+      "description": "Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed.",
       "purpose": "Freeze approved revision",
       "inputs": "Approved revision decision",
-      "outputs": "Immutable revision and realignment flags",
+      "outputs": "Immutable current revision and realignment notices",
       "actor": "GovTIC",
       "element_id": "Activity_guiding_documents_freeze_1",
       "sources": [
         "governance/services/guiding_documents.py#approve_revision"
       ],
-      "instructions": "Preserve revision integrity and objective identities; flag affected planning cycles for realignment.",
+      "instructions": "Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to freeze approved revision: Approved revision decision.",
       "prerequisites": "Approved revision decision. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Immutable revision and realignment flags. Verify the resulting source record and its recorded evidence.",
+      "completion_evidence": "APPROVED current revision, APPROVE transition and realignment notices. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
           "route": "management:guiding-document-list",
@@ -871,6 +936,40 @@
       ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "guiding-documents-freeze-supersede",
+      "code": "GOVTIC-1.1.1.4.2",
+      "name": "Supersede the previous approved revision",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "guiding-documents-freeze",
+      "operational_category": "GOVERNANCE",
+      "description": "Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current.",
+      "purpose": "Freeze approved revision",
+      "inputs": "Approved revision and the document's previous approved revision",
+      "outputs": "Previous approved revision superseded",
+      "actor": "GovTIC",
+      "element_id": "Activity_guiding_documents_freeze_supersede",
+      "sources": [
+        "governance/services/guiding_documents.py#approve_revision"
+      ],
+      "instructions": "Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "A newer revision of the document is approved.",
+      "prerequisites": "Approval of the newer revision; no more recent revision is already approved.",
+      "completion_evidence": "SUPERSEDED previous revision and the new current revision on the document.",
+      "destinations": [
+        {
+          "route": "management:guiding-document-list",
+          "label": "Guiding documents",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Superseded revisions are immutable history; only the current approved revision can be revoked."
       ]
     },
     {
@@ -884,7 +983,7 @@
       "description": "Record decisions of governing bodies and follow implementation without substituting task completion for the decision.",
       "purpose": "Record decisions of governing bodies and follow implementation without substituting task completion for the decision.",
       "inputs": "Governing body, decision text, responsible actor and optional ICT objective.",
-      "outputs": "Decision followed through implementation",
+      "outputs": "Decision implemented or cancelled",
       "trigger": "Governance decision to record",
       "nodes": [
         {
@@ -914,7 +1013,31 @@
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Decision followed through implementation",
+          "name": "Decision implemented",
+          "actor": "Governance manager"
+        },
+        {
+          "id": "follow_outcome",
+          "type": "exclusiveGateway",
+          "name": "Follow-up outcome?",
+          "actor": "Governance manager"
+        },
+        {
+          "id": "refer",
+          "type": "userTask",
+          "name": "Register the decision as a planning demand",
+          "actor": "Planning manager or contributor"
+        },
+        {
+          "id": "closed",
+          "type": "exclusiveGateway",
+          "name": "Closed as?",
+          "actor": "Governance manager"
+        },
+        {
+          "id": "cancelled_end",
+          "type": "endEvent",
+          "name": "Decision cancelled",
           "actor": "Governance manager"
         }
       ],
@@ -931,17 +1054,49 @@
         },
         {
           "source": "follow",
-          "target": "close",
+          "target": "follow_outcome",
           "label": ""
         },
         {
-          "source": "close",
-          "target": "end",
+          "source": "follow_outcome",
+          "target": "refer",
+          "label": "Planning demand needed"
+        },
+        {
+          "source": "refer",
+          "target": "follow",
           "label": ""
+        },
+        {
+          "source": "follow_outcome",
+          "target": "close",
+          "label": "Ready to close"
+        },
+        {
+          "source": "close",
+          "target": "closed",
+          "label": ""
+        },
+        {
+          "source": "closed",
+          "target": "end",
+          "label": "Implemented"
+        },
+        {
+          "source": "closed",
+          "target": "cancelled_end",
+          "label": "Cancelled"
         }
       ],
       "sources": [
-        "governance/management_views/strategy.py"
+        "governance/management_views/strategy.py",
+        "governance/services/oversight.py#cancel_decision",
+        "governance/services/oversight.py#decision_next_action",
+        "governance/services/oversight.py#implement_decision",
+        "governance/services/planning_value.py#can_refer_decision",
+        "governance/services/planning_value.py#refer_source",
+        "governance/services/responsibilities.py#_personal_task_candidates",
+        "work/discussion_views.py#record_comment"
       ],
       "destinations": [
         {
@@ -951,9 +1106,10 @@
         }
       ],
       "rules": [
-        "Governance management authority is required. IMPLEMENTED or CANCELLED decisions close normal UI editing.",
+        "Recording, editing, implementing and cancelling require governance management authority in the decision's unit; the follow-up owner gains no right by ownership. IMPLEMENTED (with evidence) and CANCELLED (with a reason) decisions are closed records.",
         "ICT objective linkage is optional. Pending supervision is calculated from current records.",
-        "Formal decisions remain authoritative in this module. The first implementation of an execution responsibility linked to a plan checks planning coverage; approval and follow-up tasks remain context."
+        "Formal decisions remain authoritative in this module. The first implementation of an execution responsibility linked to a plan checks planning coverage; approval and follow-up tasks remain context.",
+        "Status changes only through the implement and cancel actions; there is no separate in-progress step."
       ],
       "measures": [
         {
@@ -965,7 +1121,10 @@
           "limits": "Collect from authorized records in a consistent scope and period. Collection and target selection are manual; no automatic measurement is created by this catalog."
         }
       ],
-      "decisions": [],
+      "decisions": [
+        "Follow-up outcome?: Planning demand needed → Register the decision as a planning demand; Ready to close → Record implementation or cancellation.",
+        "Closed as?: Implemented → Decision implemented; Cancelled → Decision cancelled."
+      ],
       "related": [
         {
           "key": "guiding-documents",
@@ -981,7 +1140,7 @@
       "level_label": "Activity",
       "parent": "governance-decisions",
       "operational_category": "GOVERNANCE",
-      "description": "Select the governing body, record the decision and assign follow-up responsibility.",
+      "description": "Select the governing body, record the decision and rationale, name the follow-up owner and due date, and optionally link an ICT objective.",
       "purpose": "Record decision and responsibility",
       "inputs": "Governing body decision and follow-up owner",
       "outputs": "Decision record and responsibility",
@@ -1030,7 +1189,7 @@
       "level_label": "Task",
       "parent": "governance-decisions-record",
       "operational_category": "GOVERNANCE",
-      "description": "Select the governing body, record the decision and assign follow-up responsibility.",
+      "description": "Select the governing body, record the decision and rationale, name the follow-up owner and due date, and optionally link an ICT objective.",
       "purpose": "Record decision and responsibility",
       "inputs": "Governing body decision and follow-up owner",
       "outputs": "Decision record and responsibility",
@@ -1039,11 +1198,11 @@
       "sources": [
         "governance/management_views/strategy.py"
       ],
-      "instructions": "Select the governing body, record the decision and assign follow-up responsibility.",
+      "instructions": "Select the governing body, record the decision and rationale, name the follow-up owner and due date, and optionally link an ICT objective.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record decision and responsibility: Governing body decision and follow-up owner.",
-      "prerequisites": "Governing body decision and follow-up owner. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Governing body decision and follow-up owner; governance management authority in the decision's unit.",
       "completion_evidence": "Decision record and responsibility. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -1064,14 +1223,17 @@
       "level_label": "Activity",
       "parent": "governance-decisions",
       "operational_category": "GOVERNANCE",
-      "description": "Maintain implementation status and supporting information in the decision record.",
+      "description": "The follow-up owner sees the open decision in the work queue, flagged once its due date passes, carries out the implementation and reports progress in the decision's comments. Governance managers update the owner, due date or supporting information; the status stays Pending until the decision is closed.",
       "purpose": "Follow implementation",
       "inputs": "Open decision and implementation evidence",
-      "outputs": "Updated implementation status",
+      "outputs": "Implementation progress and updated follow-up data",
       "actor": "Responsible manager",
       "element_id": "Activity_follow",
       "sources": [
-        "governance/management_views/strategy.py"
+        "governance/management_views/strategy.py",
+        "governance/services/oversight.py#decision_next_action",
+        "governance/services/responsibilities.py#_personal_task_candidates",
+        "work/discussion_views.py#record_comment"
       ],
       "trigger": "Ready to follow implementation: Open decision and implementation evidence.",
       "nodes": [
@@ -1113,21 +1275,24 @@
       "level_label": "Task",
       "parent": "governance-decisions-follow",
       "operational_category": "GOVERNANCE",
-      "description": "Maintain implementation status and supporting information in the decision record.",
+      "description": "The follow-up owner sees the open decision in the work queue, flagged once its due date passes, carries out the implementation and reports progress in the decision's comments. Governance managers update the owner, due date or supporting information; the status stays Pending until the decision is closed.",
       "purpose": "Follow implementation",
       "inputs": "Open decision and implementation evidence",
-      "outputs": "Updated implementation status",
+      "outputs": "Implementation progress and updated follow-up data",
       "actor": "Responsible manager",
       "element_id": "Activity_governance_decisions_follow_1",
       "sources": [
-        "governance/management_views/strategy.py"
+        "governance/management_views/strategy.py",
+        "governance/services/responsibilities.py#_personal_task_candidates",
+        "governance/services/oversight.py#decision_next_action",
+        "work/discussion_views.py#record_comment"
       ],
-      "instructions": "Maintain implementation status and supporting information in the decision record.",
+      "instructions": "The follow-up owner sees the open decision in the work queue, flagged once its due date passes, carries out the implementation and reports progress in the decision's comments. Governance managers update the owner, due date or supporting information; the status stays Pending until the decision is closed.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to follow implementation: Open decision and implementation evidence.",
-      "prerequisites": "Open decision and implementation evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Updated implementation status. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Pending decision with a follow-up owner; edits require governance management authority in the decision's unit.",
+      "completion_evidence": "Comments and updated follow-up data on the decision. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
           "route": "management:decision-list",
@@ -1147,14 +1312,15 @@
       "level_label": "Activity",
       "parent": "governance-decisions",
       "operational_category": "GOVERNANCE",
-      "description": "Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.",
+      "description": "Record the evidence address and mark the open decision IMPLEMENTED; it becomes a closed record. Record the reason and mark the open decision CANCELLED; the reason is kept as its status note and the decision becomes a closed record.",
       "purpose": "Record implementation or cancellation",
       "inputs": "Open decision and outcome evidence",
       "outputs": "Implemented or cancelled decision",
       "actor": "Governance manager",
       "element_id": "Activity_close",
       "sources": [
-        "governance/management_views/strategy.py"
+        "governance/services/oversight.py#cancel_decision",
+        "governance/services/oversight.py#implement_decision"
       ],
       "trigger": "Ready to record implementation or cancellation: Open decision and outcome evidence.",
       "nodes": [
@@ -1173,16 +1339,41 @@
           "type": "endEvent",
           "actor": "Governance manager",
           "name": "Activity completed"
+        },
+        {
+          "id": "governance-decisions-close-cancel",
+          "task_key": "governance-decisions-close-cancel"
+        },
+        {
+          "id": "outcome",
+          "type": "exclusiveGateway",
+          "name": "Implemented or cancelled?",
+          "actor": "Governance manager"
         }
       ],
       "flows": [
         {
           "source": "start",
-          "target": "governance-decisions-close-1",
+          "target": "outcome",
           "label": ""
         },
         {
+          "source": "outcome",
+          "target": "governance-decisions-close-1",
+          "label": "Implemented with evidence"
+        },
+        {
+          "source": "outcome",
+          "target": "governance-decisions-close-cancel",
+          "label": "Cancelled with reason"
+        },
+        {
           "source": "governance-decisions-close-1",
+          "target": "end",
+          "label": ""
+        },
+        {
+          "source": "governance-decisions-close-cancel",
           "target": "end",
           "label": ""
         }
@@ -1191,26 +1382,26 @@
     {
       "key": "governance-decisions-close-1",
       "code": "GOVTIC-1.1.2.3.1",
-      "name": "Record implementation or cancellation",
+      "name": "Mark the decision implemented",
       "level": "TASK",
       "level_label": "Task",
       "parent": "governance-decisions-close",
       "operational_category": "GOVERNANCE",
-      "description": "Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.",
+      "description": "Record the evidence address and mark the open decision IMPLEMENTED; it becomes a closed record.",
       "purpose": "Record implementation or cancellation",
-      "inputs": "Open decision and outcome evidence",
-      "outputs": "Implemented or cancelled decision",
+      "inputs": "Open decision and evidence address",
+      "outputs": "Implemented decision",
       "actor": "Governance manager",
       "element_id": "Activity_governance_decisions_close_1",
       "sources": [
-        "governance/management_views/strategy.py"
+        "governance/services/oversight.py#implement_decision"
       ],
-      "instructions": "Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.",
+      "instructions": "Record the evidence address and mark the open decision IMPLEMENTED; it becomes a closed record.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to record implementation or cancellation: Open decision and outcome evidence.",
-      "prerequisites": "Open decision and outcome evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Implemented or cancelled decision. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Implementation evidence available.",
+      "prerequisites": "Pending decision; governance management authority in the decision's unit; evidence address.",
+      "completion_evidence": "IMPLEMENTED decision with its evidence address and IMPLEMENT transition.",
       "destinations": [
         {
           "route": "management:decision-list",
@@ -1220,6 +1411,127 @@
       ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "governance-decisions-close-cancel",
+      "code": "GOVTIC-1.1.2.3.2",
+      "name": "Cancel the decision",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "governance-decisions-close",
+      "operational_category": "GOVERNANCE",
+      "description": "Record the reason and mark the open decision CANCELLED; the reason is kept as its status note and the decision becomes a closed record.",
+      "purpose": "Record implementation or cancellation",
+      "inputs": "Open decision and cancellation reason",
+      "outputs": "Cancelled decision",
+      "actor": "Governance manager",
+      "element_id": "Activity_governance_decisions_close_cancel",
+      "sources": [
+        "governance/services/oversight.py#cancel_decision"
+      ],
+      "instructions": "Record the reason and mark the open decision CANCELLED; the reason is kept as its status note and the decision becomes a closed record.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Decision no longer to be implemented.",
+      "prerequisites": "Pending decision; governance management authority in the decision's unit; nonempty reason.",
+      "completion_evidence": "CANCELLED decision with its status note and CANCEL transition.",
+      "destinations": [
+        {
+          "route": "management:decision-list",
+          "label": "Decisions and supervision",
+          "args": []
+        }
+      ],
+      "rules": [
+        "A cancelled decision cannot be reopened or edited."
+      ]
+    },
+    {
+      "key": "governance-decisions-refer",
+      "code": "GOVTIC-1.1.2.4",
+      "name": "Register the decision as a planning demand",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "governance-decisions",
+      "operational_category": "GOVERNANCE",
+      "description": "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
+      "purpose": "Register the decision as a planning demand",
+      "inputs": "Decision needing planned ICT work",
+      "outputs": "Planning demand linked to the decision",
+      "actor": "Planning manager or contributor",
+      "element_id": "Activity_refer",
+      "sources": [
+        "governance/services/planning_value.py#can_refer_decision",
+        "governance/services/planning_value.py#refer_source"
+      ],
+      "trigger": "Ready to register the decision as a planning demand: Decision needing planned ICT work.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Planning manager or contributor"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Planning manager or contributor"
+        },
+        {
+          "id": "governance-decisions-refer-refer",
+          "task_key": "governance-decisions-refer-refer"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "governance-decisions-refer-refer",
+          "label": ""
+        },
+        {
+          "source": "governance-decisions-refer-refer",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "governance-decisions-refer-refer",
+      "code": "GOVTIC-1.1.2.4.1",
+      "name": "Register the decision as a planning demand",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "governance-decisions-refer",
+      "operational_category": "GOVERNANCE",
+      "description": "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
+      "purpose": "Register the decision as a planning demand",
+      "inputs": "Visible decision without a demand",
+      "outputs": "Planning demand linked to the decision",
+      "actor": "Planning manager or contributor",
+      "element_id": "Activity_governance_decisions_refer_refer",
+      "sources": [
+        "governance/services/planning_value.py#refer_source",
+        "governance/services/planning_value.py#can_refer_decision"
+      ],
+      "instructions": "From the decision page, choose Register as a demand. GovTIC creates a planning demand in the decision's unit with the decision's title and text and its owner, or opens the demand already registered for it; complete what is missing on the demand.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Decision needing planned ICT work.",
+      "prerequisites": "Decision visible to the actor and without a demand; planning management or contribution authority to create demands in the decision's unit.",
+      "completion_evidence": "Planning demand whose source is the decision.",
+      "destinations": [
+        {
+          "route": "management:planning-value-list",
+          "label": "Needs and values",
+          "args": [
+            "needs"
+          ]
+        }
+      ],
+      "rules": [
+        "Registering a demand does not change the decision's status."
       ]
     },
     {
@@ -1258,7 +1570,7 @@
           "id": "edge",
           "type": "userTask",
           "name": "Propose typed relationship",
-          "actor": "Catalog manager"
+          "actor": "Topology manager"
         },
         {
           "id": "validate",
@@ -1270,13 +1582,55 @@
           "id": "inspect",
           "type": "userTask",
           "name": "Inspect dependency and impact views",
-          "actor": "Catalog manager"
+          "actor": "Topology manager"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Catalog and dependency graph updated",
           "actor": "Catalog manager"
+        },
+        {
+          "id": "release_start",
+          "type": "startEvent",
+          "name": "Production release stage accepted",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "project",
+          "type": "serviceTask",
+          "name": "Apply accepted versions to the catalog",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "import_start",
+          "type": "startEvent",
+          "name": "Configuration item imported from GLPI",
+          "actor": "Worker"
+        },
+        {
+          "id": "scope",
+          "type": "userTask",
+          "name": "Set the unit of an imported configuration item",
+          "actor": "Topology manager"
+        },
+        {
+          "id": "change",
+          "type": "exclusiveGateway",
+          "name": "Relationship change?",
+          "actor": "Topology manager"
+        },
+        {
+          "id": "valid",
+          "type": "exclusiveGateway",
+          "name": "Relationship valid?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "remove",
+          "type": "userTask",
+          "name": "Remove relationship",
+          "actor": "Topology manager"
         }
       ],
       "flows": [
@@ -1291,9 +1645,44 @@
           "label": ""
         },
         {
-          "source": "node",
-          "target": "edge",
+          "source": "release_start",
+          "target": "project",
           "label": ""
+        },
+        {
+          "source": "project",
+          "target": "node",
+          "label": ""
+        },
+        {
+          "source": "node",
+          "target": "change",
+          "label": ""
+        },
+        {
+          "source": "import_start",
+          "target": "scope",
+          "label": ""
+        },
+        {
+          "source": "scope",
+          "target": "change",
+          "label": ""
+        },
+        {
+          "source": "change",
+          "target": "edge",
+          "label": "Add or edit a relationship"
+        },
+        {
+          "source": "change",
+          "target": "remove",
+          "label": "Remove a relationship"
+        },
+        {
+          "source": "change",
+          "target": "inspect",
+          "label": "No relationship change"
         },
         {
           "source": "edge",
@@ -1302,6 +1691,21 @@
         },
         {
           "source": "validate",
+          "target": "valid",
+          "label": ""
+        },
+        {
+          "source": "valid",
+          "target": "inspect",
+          "label": "Accepted"
+        },
+        {
+          "source": "valid",
+          "target": "edge",
+          "label": "Rejected, not saved"
+        },
+        {
+          "source": "remove",
           "target": "inspect",
           "label": ""
         },
@@ -1313,8 +1717,17 @@
       ],
       "sources": [
         "governance/management_views/portfolio.py",
+        "governance/management_views/topology.py#edge_delete",
+        "governance/management_views/topology.py#edge_edit",
+        "governance/management_views/topology.py#topology_node_scope",
+        "governance/release_signals.py#protect_catalog_content",
+        "governance/release_signals.py#protect_catalog_edges",
+        "governance/services/portfolio.py#transition_lifecycle",
+        "governance/services/releases.py#project_catalog",
         "governance/services/topology.py",
-        "governance/signals.py"
+        "governance/services/topology.py#rebuild_closure",
+        "governance/signals.py",
+        "governance/signals.py#enforce_edge_rules"
       ],
       "destinations": [
         {
@@ -1329,9 +1742,9 @@
         }
       ],
       "rules": [
-        "Writing a relationship requires authority over both endpoints, including cross-unit relationships.",
+        "Writing or removing a relationship requires topology management authority over both endpoints, including cross-unit relationships. Removal needs a reason and is audited.",
         "Services an IT process manages are recorded on the process, not as edges, so they never enter dependency or impact analysis.",
-        "Catalog maintenance is not an approval workflow. Validation errors leave the invalid relationship unsaved."
+        "Direct catalog and relationship maintenance has no approval step; an invalid relationship is not saved. For an item with a confirmed installed or started release version, version-controlled fields and its depends on, composed of and hosted on relationships change only through an accepted release."
       ],
       "measures": [
         {
@@ -1343,7 +1756,10 @@
           "limits": "Collect from authorized records in a consistent scope and period. Collection and target selection are manual; no automatic measurement is created by this catalog."
         }
       ],
-      "decisions": [],
+      "decisions": [
+        "Relationship change?: Add or edit a relationship → Propose typed relationship; Remove a relationship → Remove relationship; No relationship change → Inspect dependency and impact views.",
+        "Relationship valid?: Accepted → Inspect dependency and impact views; Rejected, not saved → Propose typed relationship."
+      ],
       "related": [
         {
           "key": "architecture-transition",
@@ -1359,7 +1775,7 @@
       "level_label": "Activity",
       "parent": "catalog-topology",
       "operational_category": "GOVERNANCE",
-      "description": "Create or update the catalog description, lifecycle, unit and owner.",
+      "description": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.",
       "purpose": "Maintain portfolio record",
       "inputs": "Catalog item identity and unit",
       "outputs": "Maintained portfolio record",
@@ -1367,6 +1783,8 @@
       "element_id": "Activity_catalog",
       "sources": [
         "governance/management_views/portfolio.py",
+        "governance/release_signals.py#protect_catalog_content",
+        "governance/services/portfolio.py#transition_lifecycle",
         "governance/services/topology.py"
       ],
       "trigger": "Ready to maintain portfolio record: Catalog item identity and unit.",
@@ -1409,7 +1827,7 @@
       "level_label": "Task",
       "parent": "catalog-topology-catalog",
       "operational_category": "GOVERNANCE",
-      "description": "Create or update the catalog description, lifecycle, unit and owner.",
+      "description": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.",
       "purpose": "Maintain portfolio record",
       "inputs": "Catalog item identity and unit",
       "outputs": "Maintained portfolio record",
@@ -1417,9 +1835,11 @@
       "element_id": "Activity_catalog_topology_catalog_1",
       "sources": [
         "governance/services/topology.py",
-        "governance/management_views/portfolio.py"
+        "governance/management_views/portfolio.py",
+        "governance/services/portfolio.py#transition_lifecycle",
+        "governance/release_signals.py#protect_catalog_content"
       ],
-      "instructions": "Create or update the catalog description, lifecycle, unit and owner.",
+      "instructions": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to maintain portfolio record: Catalog item identity and unit.",
@@ -1434,6 +1854,21 @@
         {
           "route": "management:topology",
           "label": "Topology",
+          "args": []
+        },
+        {
+          "route": "management:product-list",
+          "label": "Products",
+          "args": []
+        },
+        {
+          "route": "management:application-list",
+          "label": "Applications",
+          "args": []
+        },
+        {
+          "route": "management:configuration-item-list",
+          "label": "Configuration items",
           "args": []
         }
       ],
@@ -1539,13 +1974,14 @@
       "level_label": "Activity",
       "parent": "catalog-topology",
       "operational_category": "GOVERNANCE",
-      "description": "Select visible endpoints and a supported relationship such as depends on, composed of or supplied by.",
+      "description": "Select visible endpoints and a supported relationship: depends on, composed of, supported by, hosted on or provided by.",
       "purpose": "Propose typed relationship",
       "inputs": "Visible endpoints and relationship kind",
       "outputs": "Proposed topology relationship",
-      "actor": "Catalog manager",
+      "actor": "Topology manager",
       "element_id": "Activity_edge",
       "sources": [
+        "governance/management_views/topology.py#edge_edit",
         "governance/services/topology.py"
       ],
       "trigger": "Ready to propose typed relationship: Visible endpoints and relationship kind.",
@@ -1588,20 +2024,21 @@
       "level_label": "Task",
       "parent": "catalog-topology-edge",
       "operational_category": "GOVERNANCE",
-      "description": "Select visible endpoints and a supported relationship such as depends on, composed of or supplied by.",
+      "description": "Select visible endpoints and a supported relationship: depends on, composed of, supported by, hosted on or provided by.",
       "purpose": "Propose typed relationship",
       "inputs": "Visible endpoints and relationship kind",
       "outputs": "Proposed topology relationship",
-      "actor": "Catalog manager",
+      "actor": "Topology manager",
       "element_id": "Activity_catalog_topology_edge_1",
       "sources": [
-        "governance/services/topology.py"
+        "governance/services/topology.py",
+        "governance/management_views/topology.py#edge_edit"
       ],
-      "instructions": "Select visible endpoints and a supported relationship such as depends on, composed of or supplied by.",
+      "instructions": "Select visible endpoints and a supported relationship: depends on, composed of, supported by, hosted on or provided by.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to propose typed relationship: Visible endpoints and relationship kind.",
-      "prerequisites": "Visible endpoints and relationship kind. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Visible endpoints and relationship kind; topology management authority over both endpoints.",
       "completion_evidence": "Proposed topology relationship. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -1627,14 +2064,16 @@
       "level_label": "Activity",
       "parent": "catalog-topology",
       "operational_category": "GOVERNANCE",
-      "description": "Reject invalid endpoint types, self-relations or cycles; maintain transitive closure for accepted edges.",
+      "description": "Reject self-relations, endpoint kinds the relationship does not allow, cycles, and dependency changes of version-controlled items; a rejected relationship is not saved and must be corrected. Maintain the transitive closure for accepted relationships.",
       "purpose": "Validate dependency graph",
       "inputs": "Proposed relationship and current graph",
-      "outputs": "Accepted dependency graph and closure",
+      "outputs": "Accepted relationship and closure, or rejection",
       "actor": "GovTIC",
       "element_id": "Activity_validate",
       "sources": [
-        "governance/services/topology.py"
+        "governance/release_signals.py#protect_catalog_edges",
+        "governance/services/topology.py",
+        "governance/signals.py#enforce_edge_rules"
       ],
       "trigger": "Ready to validate dependency graph: Proposed relationship and current graph.",
       "nodes": [
@@ -1676,16 +2115,18 @@
       "level_label": "Task",
       "parent": "catalog-topology-validate",
       "operational_category": "GOVERNANCE",
-      "description": "Reject invalid endpoint types, self-relations or cycles; maintain transitive closure for accepted edges.",
+      "description": "Reject self-relations, endpoint kinds the relationship does not allow, cycles, and dependency changes of version-controlled items; a rejected relationship is not saved and must be corrected. Maintain the transitive closure for accepted relationships.",
       "purpose": "Validate dependency graph",
       "inputs": "Proposed relationship and current graph",
-      "outputs": "Accepted dependency graph and closure",
+      "outputs": "Accepted relationship and closure, or rejection",
       "actor": "GovTIC",
       "element_id": "Activity_catalog_topology_validate_1",
       "sources": [
-        "governance/services/topology.py"
+        "governance/services/topology.py",
+        "governance/signals.py#enforce_edge_rules",
+        "governance/release_signals.py#protect_catalog_edges"
       ],
-      "instructions": "Reject invalid endpoint types, self-relations or cycles; maintain transitive closure for accepted edges.",
+      "instructions": "Reject self-relations, endpoint kinds the relationship does not allow, cycles, and dependency changes of version-controlled items; a rejected relationship is not saved and must be corrected. Maintain the transitive closure for accepted relationships.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to validate dependency graph: Proposed relationship and current graph.",
@@ -1715,11 +2156,11 @@
       "level_label": "Activity",
       "parent": "catalog-topology",
       "operational_category": "GOVERNANCE",
-      "description": "Review graph, matrix and impact results; correct source relationships when needed.",
+      "description": "Review graph, matrix and impact results; correct, add or remove relationships when needed.",
       "purpose": "Inspect dependency and impact views",
       "inputs": "Current topology graph",
       "outputs": "Identified relationship corrections",
-      "actor": "Catalog manager",
+      "actor": "Topology manager",
       "element_id": "Activity_inspect",
       "sources": [
         "governance/services/topology.py"
@@ -1764,16 +2205,16 @@
       "level_label": "Task",
       "parent": "catalog-topology-inspect",
       "operational_category": "GOVERNANCE",
-      "description": "Review graph, matrix and impact results; correct source relationships when needed.",
+      "description": "Review graph, matrix and impact results; correct, add or remove relationships when needed.",
       "purpose": "Inspect dependency and impact views",
       "inputs": "Current topology graph",
       "outputs": "Identified relationship corrections",
-      "actor": "Catalog manager",
+      "actor": "Topology manager",
       "element_id": "Activity_catalog_topology_inspect_1",
       "sources": [
         "governance/services/topology.py"
       ],
-      "instructions": "Review graph, matrix and impact results; correct source relationships when needed.",
+      "instructions": "Review graph, matrix and impact results; correct, add or remove relationships when needed.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to inspect dependency and impact views: Current topology graph.",
@@ -1793,6 +2234,267 @@
       ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "catalog-topology-project",
+      "code": "GOVTIC-1.2.1.6",
+      "name": "Apply accepted versions to the catalog",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "catalog-topology",
+      "operational_category": "GOVERNANCE",
+      "description": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.",
+      "purpose": "Apply accepted versions to the catalog",
+      "inputs": "Accepted production release stage",
+      "outputs": "Catalog items and dependencies matching the versions",
+      "actor": "GovTIC",
+      "element_id": "Activity_project",
+      "sources": [
+        "governance/services/releases.py#project_catalog"
+      ],
+      "trigger": "Ready to apply accepted versions to the catalog: Accepted production release stage.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "catalog-topology-project-project",
+          "task_key": "catalog-topology-project-project"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "catalog-topology-project-project",
+          "label": ""
+        },
+        {
+          "source": "catalog-topology-project-project",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "catalog-topology-project-project",
+      "code": "GOVTIC-1.2.1.6.1",
+      "name": "Apply accepted versions to the catalog",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "catalog-topology-project",
+      "operational_category": "GOVERNANCE",
+      "description": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.",
+      "purpose": "Apply accepted versions to the catalog",
+      "inputs": "Accepted stage and its item versions",
+      "outputs": "Catalog items and dependencies matching the versions",
+      "actor": "GovTIC",
+      "element_id": "Activity_catalog_topology_project_project",
+      "sources": [
+        "governance/services/releases.py#project_catalog"
+      ],
+      "instructions": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Production release stage accepted.",
+      "prerequisites": "Stage acceptance by an authorized release approver.",
+      "completion_evidence": "Updated catalog items, recreated relationships and the release ACCEPTED event.",
+      "destinations": [
+        {
+          "route": "management:service-list",
+          "label": "Services",
+          "args": []
+        },
+        {
+          "route": "management:topology",
+          "label": "Topology",
+          "args": []
+        },
+        {
+          "route": "management:release-list",
+          "label": "Releases",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Only this path changes the content and dependencies of version-controlled items."
+      ]
+    },
+    {
+      "key": "catalog-topology-scope",
+      "code": "GOVTIC-1.2.1.7",
+      "name": "Set the unit of an imported configuration item",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "catalog-topology",
+      "operational_category": "GOVERNANCE",
+      "description": "From the topology, open a configuration item node imported from GLPI and set the unit that owns it, so unit-scoped users can see and relate it.",
+      "purpose": "Set the unit of an imported configuration item",
+      "inputs": "Configuration item node imported from GLPI",
+      "outputs": "Imported node scoped to a unit",
+      "actor": "Topology manager",
+      "element_id": "Activity_scope",
+      "sources": [
+        "governance/management_views/topology.py#topology_node_scope"
+      ],
+      "trigger": "Ready to set the unit of an imported configuration item: Configuration item node imported from GLPI.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Topology manager"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Topology manager"
+        },
+        {
+          "id": "catalog-topology-scope-scope",
+          "task_key": "catalog-topology-scope-scope"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "catalog-topology-scope-scope",
+          "label": ""
+        },
+        {
+          "source": "catalog-topology-scope-scope",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "catalog-topology-scope-scope",
+      "code": "GOVTIC-1.2.1.7.1",
+      "name": "Set the unit of an imported configuration item",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "catalog-topology-scope",
+      "operational_category": "GOVERNANCE",
+      "description": "From the topology, open a configuration item node imported from GLPI and set the unit that owns it, so unit-scoped users can see and relate it.",
+      "purpose": "Set the unit of an imported configuration item",
+      "inputs": "Imported configuration item node and unit",
+      "outputs": "Imported node scoped to a unit",
+      "actor": "Topology manager",
+      "element_id": "Activity_catalog_topology_scope_scope",
+      "sources": [
+        "governance/management_views/topology.py#topology_node_scope"
+      ],
+      "instructions": "From the topology, open a configuration item node imported from GLPI and set the unit that owns it, so unit-scoped users can see and relate it.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Configuration item imported from GLPI.",
+      "prerequisites": "Topology management update authority over the node and in the chosen unit.",
+      "completion_evidence": "Node unit saved on the imported configuration item.",
+      "destinations": [
+        {
+          "route": "management:topology",
+          "label": "Topology",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Only imported configuration item nodes take a unit here; catalog items carry their own unit."
+      ]
+    },
+    {
+      "key": "catalog-topology-remove",
+      "code": "GOVTIC-1.2.1.8",
+      "name": "Remove relationship",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "catalog-topology",
+      "operational_category": "GOVERNANCE",
+      "description": "Open the relationship from the topology and confirm its removal with a reason. The removal is audited with its former endpoints and reason, and the transitive impact is recalculated.",
+      "purpose": "Remove relationship",
+      "inputs": "Obsolete relationship and removal reason",
+      "outputs": "Relationship removed and impact recalculated",
+      "actor": "Topology manager",
+      "element_id": "Activity_remove",
+      "sources": [
+        "governance/management_views/topology.py#edge_delete",
+        "governance/services/topology.py#rebuild_closure"
+      ],
+      "trigger": "Ready to remove relationship: Obsolete relationship and removal reason.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Topology manager"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Topology manager"
+        },
+        {
+          "id": "catalog-topology-remove-remove",
+          "task_key": "catalog-topology-remove-remove"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "catalog-topology-remove-remove",
+          "label": ""
+        },
+        {
+          "source": "catalog-topology-remove-remove",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "catalog-topology-remove-remove",
+      "code": "GOVTIC-1.2.1.8.1",
+      "name": "Remove a relationship with a reason",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "catalog-topology-remove",
+      "operational_category": "GOVERNANCE",
+      "description": "Open the relationship from the topology and confirm its removal with a reason. The removal is audited with its former endpoints and reason, and the transitive impact is recalculated.",
+      "purpose": "Remove relationship",
+      "inputs": "Relationship and removal reason",
+      "outputs": "Relationship removed and impact recalculated",
+      "actor": "Topology manager",
+      "element_id": "Activity_catalog_topology_remove_remove",
+      "sources": [
+        "governance/management_views/topology.py#edge_delete",
+        "governance/services/topology.py#rebuild_closure"
+      ],
+      "instructions": "Open the relationship from the topology and confirm its removal with a reason. The removal is audited with its former endpoints and reason, and the transitive impact is recalculated.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Relationship no longer valid.",
+      "prerequisites": "Topology management delete authority over both endpoints; nonempty reason; dependencies of version-controlled items change only through a new version.",
+      "completion_evidence": "TOPOLOGY_EDGE_REMOVED audit event with the reason and recalculated closure.",
+      "destinations": [
+        {
+          "route": "management:topology",
+          "label": "Topology",
+          "args": []
+        }
+      ],
+      "rules": [
+        "A relationship removal cannot be undone; record a new relationship if needed."
       ]
     },
     {
@@ -1818,32 +2520,32 @@
         {
           "id": "model",
           "type": "userTask",
-          "name": "Maintain architecture and scenario",
+          "name": "Maintain architecture elements and relations",
           "actor": "Architect"
         },
         {
           "id": "verify_baseline",
           "type": "userTask",
           "name": "Verify baseline records",
-          "actor": "Architect"
+          "actor": "Architecture reviewer"
         },
         {
           "id": "baseline",
           "type": "userTask",
           "name": "Capture architecture baseline",
-          "actor": "Architect"
+          "actor": "Architecture reviewer"
         },
         {
           "id": "impact",
           "type": "userTask",
-          "name": "Assess impact and evidence",
+          "name": "Inspect impact",
           "actor": "Architect"
         },
         {
           "id": "deliver",
           "type": "userTask",
           "name": "Link delivery and realize transition",
-          "actor": "Architect"
+          "actor": "Architecture reviewer"
         },
         {
           "id": "verify",
@@ -1856,6 +2558,18 @@
           "type": "endEvent",
           "name": "Verified architecture realization",
           "actor": "GovTIC"
+        },
+        {
+          "id": "scenario",
+          "type": "userTask",
+          "name": "Propose target scenario and transitions",
+          "actor": "Architect in the cycle team"
+        },
+        {
+          "id": "plan_decision",
+          "type": "exclusiveGateway",
+          "name": "Plan revision decision?",
+          "actor": "Authorized approver"
         }
       ],
       "flows": [
@@ -1870,14 +2584,34 @@
           "label": ""
         },
         {
+          "source": "verify_baseline",
+          "target": "baseline",
+          "label": ""
+        },
+        {
           "source": "baseline",
           "target": "impact",
           "label": ""
         },
         {
           "source": "impact",
-          "target": "deliver",
+          "target": "scenario",
           "label": ""
+        },
+        {
+          "source": "scenario",
+          "target": "plan_decision",
+          "label": ""
+        },
+        {
+          "source": "plan_decision",
+          "target": "deliver",
+          "label": "Plan revision approved"
+        },
+        {
+          "source": "plan_decision",
+          "target": "scenario",
+          "label": "Plan revision returned"
         },
         {
           "source": "deliver",
@@ -1888,11 +2622,6 @@
           "source": "verify",
           "target": "end",
           "label": ""
-        },
-        {
-          "source": "verify_baseline",
-          "target": "baseline",
-          "label": ""
         }
       ],
       "sources": [
@@ -1900,7 +2629,10 @@
         "governance/services/architecture.py#capture",
         "governance/services/architecture.py#impact",
         "governance/services/architecture.py#realize",
-        "governance/services/architecture.py#verify"
+        "governance/services/architecture.py#retire_relation",
+        "governance/services/architecture.py#save_record",
+        "governance/services/architecture.py#verify",
+        "governance/services/planning_access.py#team"
       ],
       "destinations": [
         {
@@ -1911,7 +2643,8 @@
       ],
       "rules": [
         "Architecture snapshots preserve historical definitions. Current records can become stale relative to those definitions.",
-        "Verification, relation retirement and CSV import use scoped authority and validation; importing does not bypass model constraints."
+        "Verification, relation retirement and CSV import use scoped authority and validation; importing does not bypass model constraints.",
+        "Scenarios and transitions belong to a draft or returned planning revision and are edited by members of that cycle's team; realization requires the plan revision to be approved."
       ],
       "measures": [
         {
@@ -1923,7 +2656,9 @@
           "limits": "Collect from authorized records in a consistent scope and period. Collection and target selection are manual; no automatic measurement is created by this catalog."
         }
       ],
-      "decisions": [],
+      "decisions": [
+        "Plan revision decision?: Plan revision approved → Link delivery and realize transition; Plan revision returned → Propose target scenario and transitions."
+      ],
       "related": [
         {
           "key": "release-delivery",
@@ -1942,21 +2677,23 @@
     {
       "key": "architecture-transition-model",
       "code": "GOVTIC-1.2.2.1",
-      "name": "Maintain architecture and scenario",
+      "name": "Maintain architecture elements and relations",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "architecture-transition",
       "operational_category": "GOVERNANCE",
-      "description": "Record elements and relations, define target scenarios and identify the transition scope.",
-      "purpose": "Maintain architecture and scenario",
+      "description": "Record or import elements and relations; edited records return to draft until verified again. An architecture reviewer retires an obsolete relation with evidence.",
+      "purpose": "Maintain architecture elements and relations",
       "inputs": "Architecture elements and transition scope",
-      "outputs": "Target scenario and relations",
+      "outputs": "Architecture elements and relations",
       "actor": "Architect",
       "element_id": "Activity_model",
       "sources": [
-        "governance/services/architecture.py"
+        "governance/services/architecture.py",
+        "governance/services/architecture.py#retire_relation",
+        "governance/services/architecture.py#save_record"
       ],
-      "trigger": "Ready to maintain architecture and scenario: Architecture elements and transition scope.",
+      "trigger": "Ready to maintain architecture elements and relations: Architecture elements and scope.",
       "nodes": [
         {
           "id": "start",
@@ -1991,24 +2728,26 @@
     {
       "key": "architecture-transition-model-1",
       "code": "GOVTIC-1.2.2.1.1",
-      "name": "Maintain architecture and scenario",
+      "name": "Maintain architecture elements and relations",
       "level": "TASK",
       "level_label": "Task",
       "parent": "architecture-transition-model",
       "operational_category": "GOVERNANCE",
-      "description": "Record elements and relations, define target scenarios and identify the transition scope.",
-      "purpose": "Maintain architecture and scenario",
+      "description": "Record or import elements and relations; edited records return to draft until verified again. An architecture reviewer retires an obsolete relation with evidence.",
+      "purpose": "Maintain architecture elements and relations",
       "inputs": "Architecture elements and transition scope",
-      "outputs": "Target scenario and relations",
+      "outputs": "Architecture elements and relations",
       "actor": "Architect",
       "element_id": "Activity_architecture_transition_model_1",
       "sources": [
-        "governance/services/architecture.py"
+        "governance/services/architecture.py",
+        "governance/services/architecture.py#save_record",
+        "governance/services/architecture.py#retire_relation"
       ],
-      "instructions": "Record elements and relations, define target scenarios and identify the transition scope.",
+      "instructions": "Record or import elements and relations; edited records return to draft until verified again. An architecture reviewer retires an obsolete relation with evidence.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to maintain architecture and scenario: Architecture elements and transition scope.",
+      "trigger": "Ready to maintain architecture elements and relations: Architecture elements and scope.",
       "prerequisites": "Architecture elements and transition scope. The documented actor must have the applicable authority in the source record scope.",
       "completion_evidence": "Target scenario and relations. Verify the resulting source record and its recorded evidence.",
       "destinations": [
@@ -2030,11 +2769,11 @@
       "level_label": "Activity",
       "parent": "architecture-transition",
       "operational_category": "GOVERNANCE",
-      "description": "Capture an immutable snapshot to preserve the architecture used for the assessment.",
+      "description": "Capture an immutable snapshot of the unit's verified architecture; capture is refused while scoped records are pending verification.",
       "purpose": "Capture architecture baseline",
       "inputs": "Verified scoped architecture",
       "outputs": "Immutable baseline snapshot",
-      "actor": "Architect",
+      "actor": "Architecture reviewer",
       "element_id": "Activity_baseline",
       "sources": [
         "governance/services/architecture.py#capture"
@@ -2079,16 +2818,16 @@
       "level_label": "Task",
       "parent": "architecture-transition-baseline",
       "operational_category": "GOVERNANCE",
-      "description": "Capture an immutable snapshot to preserve the architecture used for the assessment.",
+      "description": "Capture an immutable snapshot of the unit's verified architecture; capture is refused while scoped records are pending verification.",
       "purpose": "Capture architecture baseline",
       "inputs": "Verified scoped architecture",
       "outputs": "Immutable baseline snapshot",
-      "actor": "Architect",
+      "actor": "Architecture reviewer",
       "element_id": "Activity_architecture_transition_baseline_1",
       "sources": [
         "governance/services/architecture.py#capture"
       ],
-      "instructions": "Capture an immutable snapshot to preserve the architecture used for the assessment.",
+      "instructions": "Capture an immutable snapshot of the unit's verified architecture; capture is refused while scoped records are pending verification.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to capture architecture baseline: Verified scoped architecture.",
@@ -2108,21 +2847,21 @@
     {
       "key": "architecture-transition-impact",
       "code": "GOVTIC-1.2.2.3",
-      "name": "Assess impact and evidence",
+      "name": "Inspect impact",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "architecture-transition",
       "operational_category": "GOVERNANCE",
-      "description": "Inspect transitive impact and record verification evidence for the proposed change.",
-      "purpose": "Assess impact and evidence",
-      "inputs": "Proposed scenario and dependency graph",
-      "outputs": "Impact assessment and verification evidence",
+      "description": "Inspect the transitive impact of an element through verified relations and the topology to scope the target scenario. The view is read-only and records nothing.",
+      "purpose": "Inspect impact",
+      "inputs": "Verified elements and dependency graph",
+      "outputs": "Impact understood for the scenario",
       "actor": "Architect",
       "element_id": "Activity_impact",
       "sources": [
         "governance/services/architecture.py#impact"
       ],
-      "trigger": "Ready to assess impact and evidence: Proposed scenario and dependency graph.",
+      "trigger": "Ready to inspect impact: Verified elements and dependency graph.",
       "nodes": [
         {
           "id": "start",
@@ -2157,26 +2896,26 @@
     {
       "key": "architecture-transition-impact-1",
       "code": "GOVTIC-1.2.2.3.1",
-      "name": "Assess impact and evidence",
+      "name": "Inspect impact",
       "level": "TASK",
       "level_label": "Task",
       "parent": "architecture-transition-impact",
       "operational_category": "GOVERNANCE",
-      "description": "Inspect transitive impact and record verification evidence for the proposed change.",
-      "purpose": "Assess impact and evidence",
-      "inputs": "Proposed scenario and dependency graph",
-      "outputs": "Impact assessment and verification evidence",
+      "description": "Inspect the transitive impact of an element through verified relations and the topology to scope the target scenario. The view is read-only and records nothing.",
+      "purpose": "Inspect impact",
+      "inputs": "Verified elements and dependency graph",
+      "outputs": "Impact understood for the scenario",
       "actor": "Architect",
       "element_id": "Activity_architecture_transition_impact_1",
       "sources": [
         "governance/services/architecture.py#impact"
       ],
-      "instructions": "Inspect transitive impact and record verification evidence for the proposed change.",
+      "instructions": "Inspect the transitive impact of an element through verified relations and the topology to scope the target scenario. The view is read-only and records nothing.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to assess impact and evidence: Proposed scenario and dependency graph.",
+      "trigger": "Ready to inspect impact: Verified elements and dependency graph.",
       "prerequisites": "Proposed scenario and dependency graph. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Impact assessment and verification evidence. Verify the resulting source record and its recorded evidence.",
+      "completion_evidence": "Impact reviewed; nothing is recorded.",
       "destinations": [
         {
           "route": "management:architecture",
@@ -2200,7 +2939,7 @@
       "purpose": "Link delivery and realize transition",
       "inputs": "Approved scenario and accepted delivery evidence",
       "outputs": "Realization request with delivery lineage",
-      "actor": "Architect",
+      "actor": "Architecture reviewer",
       "element_id": "Activity_deliver",
       "sources": [
         "governance/services/architecture.py#realize"
@@ -2249,7 +2988,7 @@
       "purpose": "Link delivery and realize transition",
       "inputs": "Approved scenario and accepted delivery evidence",
       "outputs": "Realization request with delivery lineage",
-      "actor": "Architect",
+      "actor": "Architecture reviewer",
       "element_id": "Activity_architecture_transition_deliver_1",
       "sources": [
         "governance/services/architecture.py#realize"
@@ -2258,7 +2997,7 @@
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to link delivery and realize transition: Approved scenario and accepted delivery evidence.",
-      "prerequisites": "Approved scenario and accepted delivery evidence. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Approved plan revision; acceptance evidence; architecture review authority in the unit.",
       "completion_evidence": "Realization request with delivery lineage. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -2286,7 +3025,8 @@
       "actor": "GovTIC",
       "element_id": "Activity_verify",
       "sources": [
-        "governance/services/architecture.py#realize"
+        "governance/services/architecture.py#realize",
+        "governance/services/architecture.py#verify"
       ],
       "trigger": "Ready to verify current architecture: Realization request and current target.",
       "nodes": [
@@ -2335,7 +3075,8 @@
       "actor": "GovTIC",
       "element_id": "Activity_architecture_transition_verify_1",
       "sources": [
-        "governance/services/architecture.py#realize"
+        "governance/services/architecture.py#realize",
+        "governance/services/architecture.py#verify"
       ],
       "instructions": "Validate realization scope, apply target attributes and verify the resulting element; retirement also requires the canonical resource to be retired.",
       "task_type": "automated",
@@ -28252,7 +28993,7 @@
         {
           "id": "decision",
           "type": "exclusiveGateway",
-          "name": "Approve or return?",
+          "name": "Review outcome?",
           "actor": "Designated publisher"
         },
         {
@@ -28284,11 +29025,28 @@
           "type": "endEvent",
           "name": "Withdrawn publication",
           "actor": "Authorized publisher"
+        },
+        {
+          "id": "update_start",
+          "type": "startEvent",
+          "name": "Published or withdrawn content to update",
+          "actor": "Editor"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "name": "Reassign publisher",
+          "actor": "Authorized publisher"
         }
       ],
       "flows": [
         {
           "source": "start",
+          "target": "prepare",
+          "label": ""
+        },
+        {
+          "source": "update_start",
           "target": "prepare",
           "label": ""
         },
@@ -28318,6 +29076,16 @@
           "label": "Approve"
         },
         {
+          "source": "decision",
+          "target": "reassign",
+          "label": "Reassign publisher"
+        },
+        {
+          "source": "reassign",
+          "target": "review",
+          "label": ""
+        },
+        {
           "source": "publish",
           "target": "end",
           "label": ""
@@ -28335,7 +29103,10 @@
       ],
       "sources": [
         "governance/services/publication.py#approve",
+        "governance/services/publication.py#can_prepare_resource",
         "governance/services/publication.py#prepare_draft",
+        "governance/services/publication.py#reassign_publication",
+        "governance/services/publication.py#return_for_revision",
         "governance/services/publication.py#submit_for_review",
         "governance/services/publication.py#withdraw"
       ],
@@ -28347,9 +29118,10 @@
         }
       ],
       "rules": [
-        "The designated publisher must be independent of the editor. Authorized administrators may reassign review.",
+        "The designated publisher must be independent of the editor and submitter. Any publisher with review authority in every source scope can reassign a submitted review, with a reason.",
         "Sources include services, processes, suppliers, contracts, organizational pages, guiding documents and plans. Indicator publication is disabled.",
-        "Withdrawal is an authorized direct action. Revocation of a guiding source also withdraws its related public snapshot."
+        "Withdrawal is an authorized direct action. Revocation of a guiding source also withdraws its related public snapshot.",
+        "A published or withdrawn publication can be prepared again as a new draft; its current snapshot stays public until a new approval replaces it or it is withdrawn."
       ],
       "measures": [
         {
@@ -28362,7 +29134,7 @@
         }
       ],
       "decisions": [
-        "Approve or return?: Return with reason → Prepare publication draft; Approve → Create immutable public snapshot."
+        "Review outcome?: Return with reason → Prepare publication draft; Approve → Create immutable public snapshot; Reassign publisher → Reassign publisher."
       ],
       "related": [
         {
@@ -28383,13 +29155,14 @@
       "level_label": "Activity",
       "parent": "publication",
       "operational_category": "OPERATION",
-      "description": "Prepare the public content from the eligible source using the allowed public fields.",
+      "description": "From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.",
       "purpose": "Prepare publication draft",
       "inputs": "Eligible source and permitted public fields",
       "outputs": "Public content draft",
       "actor": "Editor",
       "element_id": "Activity_prepare",
       "sources": [
+        "governance/services/publication.py#can_prepare_resource",
         "governance/services/publication.py#prepare_draft"
       ],
       "trigger": "Ready to prepare publication draft: Eligible source and permitted public fields.",
@@ -28432,22 +29205,28 @@
       "level_label": "Task",
       "parent": "publication-prepare",
       "operational_category": "OPERATION",
-      "description": "Prepare the public content from the eligible source using the allowed public fields.",
+      "description": "From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.",
       "purpose": "Prepare publication draft",
       "inputs": "Eligible source and permitted public fields",
       "outputs": "Public content draft",
       "actor": "Editor",
       "element_id": "Activity_publication_prepare_1",
       "sources": [
-        "governance/services/publication.py#prepare_draft"
+        "governance/services/publication.py#prepare_draft",
+        "governance/services/publication.py#can_prepare_resource"
       ],
-      "instructions": "Prepare the public content from the eligible source using the allowed public fields.",
+      "instructions": "From Prepare content, pick an eligible source; the draft is built from its allowed public fields. Preparing again after a return or a source change replaces the draft; only its current editor or a publication administrator can replace a draft in progress. A published or withdrawn publication starts a new draft without a designated publisher, and its current snapshot stays online until the new draft is approved.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to prepare publication draft: Eligible source and permitted public fields.",
       "prerequisites": "Eligible source and permitted public fields. The documented actor must have the applicable authority in the source record scope.",
       "completion_evidence": "Public content draft. Verify the resulting source record and its recorded evidence.",
       "destinations": [
+        {
+          "route": "management:publication-source-list",
+          "label": "Prepare content",
+          "args": []
+        },
         {
           "route": "management:publication-list",
           "label": "Publications",
@@ -28556,7 +29335,8 @@
       "actor": "Designated publisher",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/publication.py#approve"
+        "governance/services/publication.py#approve",
+        "governance/services/publication.py#return_for_revision"
       ],
       "trigger": "Ready to review public content: Public payload and current source eligibility.",
       "nodes": [
@@ -28605,7 +29385,8 @@
       "actor": "Designated publisher",
       "element_id": "Activity_publication_review_1",
       "sources": [
-        "governance/services/publication.py#approve"
+        "governance/services/publication.py#approve",
+        "governance/services/publication.py#return_for_revision"
       ],
       "instructions": "Check the public payload and source eligibility; approve or return with a reason.",
       "task_type": "human",
@@ -28632,7 +29413,7 @@
       "level_label": "Activity",
       "parent": "publication",
       "operational_category": "OPERATION",
-      "description": "Publish the approved snapshot and preserve its content and source integrity.",
+      "description": "Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.",
       "purpose": "Create immutable public snapshot",
       "inputs": "Approved publication snapshot",
       "outputs": "Immutable public artifact",
@@ -28681,7 +29462,7 @@
       "level_label": "Task",
       "parent": "publication-publish",
       "operational_category": "OPERATION",
-      "description": "Publish the approved snapshot and preserve its content and source integrity.",
+      "description": "Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.",
       "purpose": "Create immutable public snapshot",
       "inputs": "Approved publication snapshot",
       "outputs": "Immutable public artifact",
@@ -28690,7 +29471,7 @@
       "sources": [
         "governance/services/publication.py#approve"
       ],
-      "instructions": "Publish the approved snapshot and preserve its content and source integrity.",
+      "instructions": "Publish the approved content as the next snapshot revision, retire the previously current snapshot, and preserve content and source integrity.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to create immutable public snapshot: Approved publication snapshot.",
@@ -28717,7 +29498,7 @@
       "operational_category": "OPERATION",
       "description": "Trace accountable changes and inspect immutable audit evidence for governance and operational assurance.",
       "purpose": "Trace accountable changes and inspect immutable audit evidence for governance and operational assurance.",
-      "inputs": "Authorized scope, object identity, actor and event interval.",
+      "inputs": "Audit consultation access, object identity, actor and event interval.",
       "outputs": "Traceable audit evidence inspected",
       "trigger": "Audit query or integrity verification needed",
       "nodes": [
@@ -28814,7 +29595,8 @@
       ],
       "rules": [
         "Audit events are immutable; inspection does not grant permission to operate the underlying domains.",
-        "The verification command checks integrity. It does not establish the correctness of the original business decision."
+        "The verification command checks integrity. It does not establish the correctness of the original business decision.",
+        "Audit consultation is global: it is not limited to the viewer's units, while opening a source record keeps that record's own access rules."
       ],
       "measures": [
         {
@@ -28844,16 +29626,16 @@
       "level_label": "Activity",
       "parent": "audit-inspection",
       "operational_category": "OPERATION",
-      "description": "Filter events by the available actor, object, action and period criteria.",
+      "description": "Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.",
       "purpose": "Select audit scope",
-      "inputs": "Authorized audit scope and filters",
+      "inputs": "Audit filters",
       "outputs": "Selected audit events",
       "actor": "Authorized auditor",
       "element_id": "Activity_select",
       "sources": [
         "core/audit.py"
       ],
-      "trigger": "Ready to select audit scope: Authorized audit scope and filters.",
+      "trigger": "Ready to select audit scope: Audit filters.",
       "nodes": [
         {
           "id": "start",
@@ -28893,20 +29675,20 @@
       "level_label": "Task",
       "parent": "audit-inspection-select",
       "operational_category": "OPERATION",
-      "description": "Filter events by the available actor, object, action and period criteria.",
+      "description": "Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.",
       "purpose": "Select audit scope",
-      "inputs": "Authorized audit scope and filters",
+      "inputs": "Audit filters",
       "outputs": "Selected audit events",
       "actor": "Authorized auditor",
       "element_id": "Activity_audit_inspection_select_1",
       "sources": [
         "core/audit.py"
       ],
-      "instructions": "Filter events by the available actor, object, action and period criteria.",
+      "instructions": "Filter events by the available actor, object, action and period criteria. The audit trail covers every unit for whoever may consult it.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to select audit scope: Authorized audit scope and filters.",
-      "prerequisites": "Authorized audit scope and filters. The documented actor must have the applicable authority in the source record scope.",
+      "trigger": "Ready to select audit scope: Audit filters.",
+      "prerequisites": "Audit trail consultation permission, which is global rather than unit-scoped.",
       "completion_evidence": "Selected audit events. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -28927,7 +29709,7 @@
       "level_label": "Activity",
       "parent": "audit-inspection",
       "operational_category": "OPERATION",
-      "description": "Review recorded changes and workflow events alongside source records within authorized scope.",
+      "description": "Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.",
       "purpose": "Inspect event lineage",
       "inputs": "Selected events and accessible source records",
       "outputs": "Inspected changes and lineage",
@@ -28976,7 +29758,7 @@
       "level_label": "Task",
       "parent": "audit-inspection-inspect",
       "operational_category": "OPERATION",
-      "description": "Review recorded changes and workflow events alongside source records within authorized scope.",
+      "description": "Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.",
       "purpose": "Inspect event lineage",
       "inputs": "Selected events and accessible source records",
       "outputs": "Inspected changes and lineage",
@@ -28985,7 +29767,7 @@
       "sources": [
         "core/audit.py"
       ],
-      "instructions": "Review recorded changes and workflow events alongside source records within authorized scope.",
+      "instructions": "Review recorded changes and workflow events alongside source records; opening a source record follows that record's own access rules.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to inspect event lineage: Selected events and accessible source records.",
@@ -29212,7 +29994,7 @@
           "id": "authenticate",
           "type": "userTask",
           "name": "Maintain authentication controls",
-          "actor": "Access administrator"
+          "actor": "Authorized operator"
         },
         {
           "id": "review",
@@ -29225,6 +30007,24 @@
           "type": "endEvent",
           "name": "Validated access assignment",
           "actor": "Access administrator"
+        },
+        {
+          "id": "sync_start",
+          "type": "startEvent",
+          "name": "Directory sign-in or position change",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "sync",
+          "type": "serviceTask",
+          "name": "Synchronize directory and position roles",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "accepted",
+          "type": "exclusiveGateway",
+          "name": "Assignment accepted?",
+          "actor": "GovTIC"
         }
       ],
       "flows": [
@@ -29244,9 +30044,29 @@
           "label": ""
         },
         {
-          "source": "validate",
-          "target": "authenticate",
+          "source": "sync_start",
+          "target": "sync",
           "label": ""
+        },
+        {
+          "source": "sync",
+          "target": "validate",
+          "label": ""
+        },
+        {
+          "source": "validate",
+          "target": "accepted",
+          "label": ""
+        },
+        {
+          "source": "accepted",
+          "target": "authenticate",
+          "label": "Accepted"
+        },
+        {
+          "source": "accepted",
+          "target": "assign",
+          "label": "Rejected by segregation of duties"
         },
         {
           "source": "authenticate",
@@ -29261,9 +30081,20 @@
       ],
       "sources": [
         "core/access_control.py",
-        "core/mfa.py",
+        "core/auth.py#_sync_roles",
+        "core/management/commands/bootstrap_admin.py",
+        "core/mfa.py#requires_totp",
+        "core/models.py#RoleAssignment",
         "core/permissions.py",
-        "governance/management_views/settings.py"
+        "core/positions.py#save_position",
+        "core/positions.py#sync_position_roles",
+        "core/sod.py#assignment_conflicts",
+        "governance/management_views/settings.py",
+        "governance/management_views/settings.py#role_assignment_delete",
+        "governance/management_views/settings.py#role_assignment_edit",
+        "governance/management_views/settings.py#segregation_rule_delete",
+        "governance/management_views/settings.py#segregation_rule_edit",
+        "governance/management_views/settings.py#user_detail"
       ],
       "destinations": [
         {
@@ -29273,15 +30104,16 @@
         },
         {
           "route": "management:access-role-list",
-          "label": "Role assignments",
+          "label": "Access roles",
           "args": []
         }
       ],
       "rules": [
         "Ownership alone grants no capability. Request authorization uses role capabilities and unit scope: an assignment reads its unit and every unit below it, while other actions need an assignment at the unit itself or a global one.",
         "Global module availability and active unit selection are separate from access authorization.",
-        "MFA and administrative actions use their dedicated authorization rules.",
-        "Position-granted assignments follow the occupant and change only on the position; the unit head is the occupant of its head position."
+        "TOTP MFA is required only for superusers with a local password; recovering it is a server-side command, not an access administration screen.",
+        "Position-granted assignments follow the occupant and change only on the position; the unit head is the occupant of its head position.",
+        "Directory group mappings and position default roles grant and remove their assignments automatically; those assignments cannot be edited or removed by hand."
       ],
       "measures": [
         {
@@ -29293,7 +30125,9 @@
           "limits": "The responsibility matrix and review conclusions require institutional evidence; age alone does not establish inappropriate access."
         }
       ],
-      "decisions": [],
+      "decisions": [
+        "Assignment accepted?: Accepted → Maintain authentication controls; Rejected by segregation of duties → Assign scoped responsibility."
+      ],
       "related": []
     },
     {
@@ -29304,15 +30138,17 @@
       "level_label": "Activity",
       "parent": "identity-access",
       "operational_category": "OPERATION",
-      "description": "Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets.",
+      "description": "Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets. Record or remove the pairs of roles that one person cannot hold together; new assignments and synchronizations are checked against the active rules.",
       "purpose": "Maintain units and roles",
       "inputs": "Organizational structure and approved capabilities",
-      "outputs": "Units, positions and roles",
+      "outputs": "Units, positions, roles and segregation rules",
       "actor": "Access administrator",
       "element_id": "Activity_structure",
       "sources": [
         "core/access_control.py",
-        "governance/management_views/settings.py"
+        "governance/management_views/settings.py",
+        "governance/management_views/settings.py#segregation_rule_delete",
+        "governance/management_views/settings.py#segregation_rule_edit"
       ],
       "trigger": "Ready to maintain units and roles: Organizational structure and approved capabilities.",
       "nodes": [
@@ -29331,6 +30167,10 @@
           "type": "endEvent",
           "actor": "Access administrator",
           "name": "Activity completed"
+        },
+        {
+          "id": "identity-access-structure-sod",
+          "task_key": "identity-access-structure-sod"
         }
       ],
       "flows": [
@@ -29341,6 +30181,11 @@
         },
         {
           "source": "identity-access-structure-1",
+          "target": "identity-access-structure-sod",
+          "label": ""
+        },
+        {
+          "source": "identity-access-structure-sod",
           "target": "end",
           "label": ""
         }
@@ -29378,12 +30223,47 @@
         },
         {
           "route": "management:access-role-list",
-          "label": "Role assignments",
+          "label": "Access roles",
           "args": []
         }
       ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "identity-access-structure-sod",
+      "code": "GOVTIC-7.2.1.1.2",
+      "name": "Maintain segregation of duties rules",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "identity-access-structure",
+      "operational_category": "OPERATION",
+      "description": "Record or remove the pairs of roles that one person cannot hold together; new assignments and synchronizations are checked against the active rules.",
+      "purpose": "Maintain units and roles",
+      "inputs": "Role pairs that must stay separate",
+      "outputs": "Active segregation of duties rules",
+      "actor": "Access administrator",
+      "element_id": "Activity_identity_access_structure_sod",
+      "sources": [
+        "governance/management_views/settings.py#segregation_rule_edit",
+        "governance/management_views/settings.py#segregation_rule_delete"
+      ],
+      "instructions": "Record or remove the pairs of roles that one person cannot hold together; new assignments and synchronizations are checked against the active rules.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Incompatible role pair identified or no longer applicable.",
+      "prerequisites": "Global segregation of duties management permission.",
+      "completion_evidence": "Segregation rule saved or removed. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:segregation-rule-list",
+          "label": "Segregation of duties",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Existing assignments are not removed when a rule is added; review them through access review."
       ]
     },
     {
@@ -29394,14 +30274,15 @@
       "level_label": "Activity",
       "parent": "identity-access",
       "operational_category": "OPERATION",
-      "description": "Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.",
+      "description": "Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.",
       "purpose": "Assign scoped responsibility",
       "inputs": "Eligible person, role and unit scope",
       "outputs": "Scoped responsibility assignment",
       "actor": "Access administrator",
       "element_id": "Activity_assign",
       "sources": [
-        "core/access_control.py"
+        "core/access_control.py",
+        "governance/management_views/settings.py#role_assignment_edit"
       ],
       "trigger": "Ready to assign scoped responsibility: Eligible person, role and unit scope.",
       "nodes": [
@@ -29443,16 +30324,17 @@
       "level_label": "Task",
       "parent": "identity-access-assign",
       "operational_category": "OPERATION",
-      "description": "Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.",
+      "description": "Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.",
       "purpose": "Assign scoped responsibility",
       "inputs": "Eligible person, role and unit scope",
       "outputs": "Scoped responsibility assignment",
       "actor": "Access administrator",
       "element_id": "Activity_identity_access_assign_1",
       "sources": [
-        "core/access_control.py"
+        "core/access_control.py",
+        "governance/management_views/settings.py#role_assignment_edit"
       ],
-      "instructions": "Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.",
+      "instructions": "Occupy positions, which grant their default roles in the unit, or create local role assignments with the intended unit scope. Assignments have no end date: remove them when no longer needed.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to assign scoped responsibility: Eligible person, role and unit scope.",
@@ -29465,8 +30347,13 @@
           "args": []
         },
         {
+          "route": "management:user-list",
+          "label": "Users",
+          "args": []
+        },
+        {
           "route": "management:access-role-list",
-          "label": "Role assignments",
+          "label": "Access roles",
           "args": []
         }
       ],
@@ -29482,15 +30369,17 @@
       "level_label": "Activity",
       "parent": "identity-access",
       "operational_category": "OPERATION",
-      "description": "Apply capability, organizational scope and configured segregation checks to assignments and requests.",
+      "description": "Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.",
       "purpose": "Validate access and segregation",
       "inputs": "Assignment or access request and policies",
-      "outputs": "Scope and segregation result",
+      "outputs": "Accepted assignment or segregation rejection",
       "actor": "GovTIC",
       "element_id": "Activity_validate",
       "sources": [
         "core/access_control.py",
-        "core/permissions.py"
+        "core/models.py#RoleAssignment",
+        "core/permissions.py",
+        "core/sod.py#assignment_conflicts"
       ],
       "trigger": "Ready to validate access and segregation: Assignment or access request and policies.",
       "nodes": [
@@ -29532,17 +30421,19 @@
       "level_label": "Task",
       "parent": "identity-access-validate",
       "operational_category": "OPERATION",
-      "description": "Apply capability, organizational scope and configured segregation checks to assignments and requests.",
+      "description": "Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.",
       "purpose": "Validate access and segregation",
       "inputs": "Assignment or access request and policies",
-      "outputs": "Scope and segregation result",
+      "outputs": "Accepted assignment or segregation rejection",
       "actor": "GovTIC",
       "element_id": "Activity_identity_access_validate_1",
       "sources": [
         "core/access_control.py",
-        "core/permissions.py"
+        "core/permissions.py",
+        "core/models.py#RoleAssignment",
+        "core/sod.py#assignment_conflicts"
       ],
-      "instructions": "Apply capability, organizational scope and configured segregation checks to assignments and requests.",
+      "instructions": "Check every role assignment against the active segregation of duties rules and its unit scope; the administrator role is global only. A conflicting manual assignment is not saved; a conflicting directory or position synchronization is rolled back until the mapping, rule or position is corrected.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to validate access and segregation: Assignment or access request and policies.",
@@ -29556,7 +30447,7 @@
         },
         {
           "route": "management:access-role-list",
-          "label": "Role assignments",
+          "label": "Access roles",
           "args": []
         }
       ],
@@ -29572,17 +30463,17 @@
       "level_label": "Activity",
       "parent": "identity-access",
       "operational_category": "OPERATION",
-      "description": "Manage supported identity, MFA enrollment and authentication recovery controls.",
+      "description": "TOTP MFA applies to superuser accounts with a local password: they enroll at sign-in when authorized and confirm each sign-in with a code. If a device is lost, a server operator authorizes a new enrollment with the bootstrap_admin --reset-mfa command.",
       "purpose": "Maintain authentication controls",
-      "inputs": "Identity and recovery evidence",
+      "inputs": "Superuser identity and recovery evidence",
       "outputs": "Maintained authentication controls",
-      "actor": "Access administrator",
+      "actor": "Authorized operator",
       "element_id": "Activity_authenticate",
       "sources": [
-        "core/access_control.py",
-        "core/mfa.py"
+        "core/management/commands/bootstrap_admin.py",
+        "core/mfa.py#requires_totp"
       ],
-      "trigger": "Ready to maintain authentication controls: Identity and recovery evidence.",
+      "trigger": "Ready to maintain authentication controls: Superuser identity and recovery evidence.",
       "nodes": [
         {
           "id": "start",
@@ -29622,21 +30513,21 @@
       "level_label": "Task",
       "parent": "identity-access-authenticate",
       "operational_category": "OPERATION",
-      "description": "Manage supported identity, MFA enrollment and authentication recovery controls.",
+      "description": "TOTP MFA applies to superuser accounts with a local password: they enroll at sign-in when authorized and confirm each sign-in with a code. If a device is lost, a server operator authorizes a new enrollment with the bootstrap_admin --reset-mfa command.",
       "purpose": "Maintain authentication controls",
-      "inputs": "Identity and recovery evidence",
+      "inputs": "Superuser identity and recovery evidence",
       "outputs": "Maintained authentication controls",
-      "actor": "Access administrator",
+      "actor": "Authorized operator",
       "element_id": "Activity_identity_access_authenticate_1",
       "sources": [
-        "core/access_control.py",
-        "core/mfa.py"
+        "core/mfa.py#requires_totp",
+        "core/management/commands/bootstrap_admin.py"
       ],
-      "instructions": "Manage supported identity, MFA enrollment and authentication recovery controls.",
+      "instructions": "TOTP MFA applies to superuser accounts with a local password: they enroll at sign-in when authorized and confirm each sign-in with a code. If a device is lost, a server operator authorizes a new enrollment with the bootstrap_admin --reset-mfa command.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to maintain authentication controls: Identity and recovery evidence.",
-      "prerequisites": "Identity and recovery evidence. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Superuser identity and recovery evidence; server access to run management commands.",
       "completion_evidence": "Maintained authentication controls. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -29646,7 +30537,7 @@
         },
         {
           "route": "management:access-role-list",
-          "label": "Role assignments",
+          "label": "Access roles",
           "args": []
         }
       ],
@@ -29662,16 +30553,18 @@
       "level_label": "Activity",
       "parent": "identity-access",
       "operational_category": "OPERATION",
-      "description": "Inspect effective permissions and remove obsolete assignments through authorized administration.",
+      "description": "Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source.",
       "purpose": "Review effective access",
-      "inputs": "Effective permissions and responsibility changes",
+      "inputs": "Role assignments and responsibility changes",
       "outputs": "Removed obsolete assignments",
       "actor": "Access administrator",
       "element_id": "Activity_review",
       "sources": [
-        "core/access_control.py"
+        "core/access_control.py",
+        "governance/management_views/settings.py#role_assignment_delete",
+        "governance/management_views/settings.py#user_detail"
       ],
-      "trigger": "Ready to review effective access: Effective permissions and responsibility changes.",
+      "trigger": "Ready to review effective access: Role assignments and responsibility changes.",
       "nodes": [
         {
           "id": "start",
@@ -29711,35 +30604,171 @@
       "level_label": "Task",
       "parent": "identity-access-review",
       "operational_category": "OPERATION",
-      "description": "Inspect effective permissions and remove obsolete assignments through authorized administration.",
+      "description": "Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source.",
       "purpose": "Review effective access",
-      "inputs": "Effective permissions and responsibility changes",
+      "inputs": "Role assignments and responsibility changes",
       "outputs": "Removed obsolete assignments",
       "actor": "Access administrator",
       "element_id": "Activity_identity_access_review_1",
       "sources": [
-        "core/access_control.py"
+        "core/access_control.py",
+        "governance/management_views/settings.py#user_detail",
+        "governance/management_views/settings.py#role_assignment_delete"
       ],
-      "instructions": "Inspect effective permissions and remove obsolete assignments through authorized administration.",
+      "instructions": "Inspect each user's role assignments on the user page and each role's holders on the role page, and remove obsolete local assignments. There is no consolidated effective-permissions view; directory and position assignments are removed at their source.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to review effective access: Effective permissions and responsibility changes.",
+      "trigger": "Ready to review effective access: Role assignments and responsibility changes.",
       "prerequisites": "Effective permissions and responsibility changes. The documented actor must have the applicable authority in the source record scope.",
       "completion_evidence": "Removed obsolete assignments. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:organization",
-          "label": "Organization",
+          "route": "management:user-list",
+          "label": "Users",
           "args": []
         },
         {
           "route": "management:access-role-list",
-          "label": "Role assignments",
+          "label": "Access roles",
           "args": []
         }
       ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "identity-access-sync",
+      "code": "GOVTIC-7.2.1.6",
+      "name": "Synchronize directory and position roles",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "identity-access",
+      "operational_category": "OPERATION",
+      "description": "At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped. When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.",
+      "purpose": "Synchronize directory and position roles",
+      "inputs": "Directory groups or position occupancy",
+      "outputs": "Synchronized automatic role assignments",
+      "actor": "GovTIC",
+      "element_id": "Activity_sync",
+      "sources": [
+        "core/auth.py#_sync_roles",
+        "core/positions.py#save_position",
+        "core/positions.py#sync_position_roles"
+      ],
+      "trigger": "Ready to synchronize directory and position roles: Directory groups or position occupancy.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "identity-access-sync-directory",
+          "task_key": "identity-access-sync-directory"
+        },
+        {
+          "id": "identity-access-sync-position",
+          "task_key": "identity-access-sync-position"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "identity-access-sync-directory",
+          "label": ""
+        },
+        {
+          "source": "identity-access-sync-directory",
+          "target": "identity-access-sync-position",
+          "label": ""
+        },
+        {
+          "source": "identity-access-sync-position",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "identity-access-sync-directory",
+      "code": "GOVTIC-7.2.1.6.1",
+      "name": "Synchronize directory group roles",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "identity-access-sync",
+      "operational_category": "OPERATION",
+      "description": "At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped.",
+      "purpose": "Synchronize directory and position roles",
+      "inputs": "Directory groups and group-to-role mapping",
+      "outputs": "Directory role assignments",
+      "actor": "GovTIC",
+      "element_id": "Activity_identity_access_sync_directory",
+      "sources": [
+        "core/auth.py#_sync_roles"
+      ],
+      "instructions": "At each directory sign-in, map the user's groups to roles and units through the configured mapping, create missing directory assignments and remove those no longer mapped.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Directory user signs in.",
+      "prerequisites": "Directory sign-in enabled with a valid group-to-role mapping.",
+      "completion_evidence": "Directory-sourced role assignments matching the user's groups.",
+      "destinations": [
+        {
+          "route": "management:user-list",
+          "label": "Users",
+          "args": []
+        },
+        {
+          "route": "management:access-role-list",
+          "label": "Access roles",
+          "args": []
+        }
+      ],
+      "rules": [
+        "An invalid or conflicting mapping blocks the sign-in instead of granting partial access."
+      ]
+    },
+    {
+      "key": "identity-access-sync-position",
+      "code": "GOVTIC-7.2.1.6.2",
+      "name": "Grant position default roles",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "identity-access-sync",
+      "operational_category": "OPERATION",
+      "description": "When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.",
+      "purpose": "Synchronize directory and position roles",
+      "inputs": "Position, occupant and default roles",
+      "outputs": "Position role assignments",
+      "actor": "GovTIC",
+      "element_id": "Activity_identity_access_sync_position",
+      "sources": [
+        "core/positions.py#sync_position_roles",
+        "core/positions.py#save_position"
+      ],
+      "instructions": "When a position is saved, occupied or vacated, give its occupant the position's default roles in its unit and remove position-granted roles the person no longer holds.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Position saved, occupied or vacated.",
+      "prerequisites": "Active position with its default roles; the administrator role cannot be a default role.",
+      "completion_evidence": "Position-sourced role assignments matching the occupied position.",
+      "destinations": [
+        {
+          "route": "management:organization",
+          "label": "Organization",
+          "args": []
+        }
+      ],
+      "rules": [
+        "A conflicting change is rolled back with the position change."
       ]
     },
     {
@@ -30341,14 +31370,14 @@
       "operational_category": "GOVERNANCE",
       "inputs": "Scoped elements and relations",
       "outputs": "Verification evidence for baseline capture",
-      "actor": "Architect",
+      "actor": "Architecture reviewer",
       "element_id": "Activity_verify_baseline",
       "sources": [
         "governance/services/architecture.py#verify"
       ],
       "name": "Verify baseline records",
       "purpose": "Verify baseline records",
-      "description": "Verify scoped elements and relations with evidence before capturing their baseline.",
+      "description": "Verify scoped elements and relations with evidence before capturing their baseline; a relation needs both endpoints verified, and an element with an approved, unrealized transition is verified through its realization.",
       "trigger": "Ready to verify baseline records: Scoped elements and relations.",
       "nodes": [
         {
@@ -30390,15 +31419,15 @@
       "operational_category": "GOVERNANCE",
       "inputs": "Scoped elements and relations",
       "outputs": "Verification evidence for baseline capture",
-      "actor": "Architect",
+      "actor": "Architecture reviewer",
       "element_id": "Activity_architecture_transition_verify_baseline_1",
       "sources": [
         "governance/services/architecture.py#verify"
       ],
       "name": "Verify baseline records",
-      "description": "Verify scoped elements and relations with evidence before capturing their baseline.",
+      "description": "Verify scoped elements and relations with evidence before capturing their baseline; a relation needs both endpoints verified, and an element with an approved, unrealized transition is verified through its realization.",
       "purpose": "Verify baseline records",
-      "instructions": "Verify scoped elements and relations with evidence before capturing their baseline.",
+      "instructions": "Verify scoped elements and relations with evidence before capturing their baseline; a relation needs both endpoints verified, and an element with an approved, unrealized transition is verified through its realization.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to verify baseline records: Scoped elements and relations.",
@@ -30413,6 +31442,91 @@
       ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "architecture-transition-scenario",
+      "code": "GOVTIC-1.2.2.7",
+      "name": "Propose target scenario and transitions",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "architecture-transition",
+      "operational_category": "GOVERNANCE",
+      "description": "In the draft or returned plan revision, define the target scenario from a baseline of the same unit, with its gaps and transition strategy, and link each element transition to a planning action. A returned plan revision is corrected here and resubmitted through the plan.",
+      "purpose": "Propose target scenario and transitions",
+      "inputs": "Baseline snapshot and draft plan revision",
+      "outputs": "Scenario and transitions in the plan draft",
+      "actor": "Architect in the cycle team",
+      "element_id": "Activity_scenario",
+      "sources": [
+        "governance/services/architecture.py#save_record",
+        "governance/services/planning_access.py#team"
+      ],
+      "trigger": "Ready to propose target scenario and transitions: Baseline snapshot and draft plan revision.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Architect in the cycle team"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Architect in the cycle team"
+        },
+        {
+          "id": "architecture-transition-scenario-scenario",
+          "task_key": "architecture-transition-scenario-scenario"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "architecture-transition-scenario-scenario",
+          "label": ""
+        },
+        {
+          "source": "architecture-transition-scenario-scenario",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "architecture-transition-scenario-scenario",
+      "code": "GOVTIC-1.2.2.7.1",
+      "name": "Propose target scenario and transitions",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "architecture-transition-scenario",
+      "operational_category": "GOVERNANCE",
+      "description": "In the draft or returned plan revision, define the target scenario from a baseline of the same unit, with its gaps and transition strategy, and link each element transition to a planning action. A returned plan revision is corrected here and resubmitted through the plan.",
+      "purpose": "Propose target scenario and transitions",
+      "inputs": "Baseline snapshot, plan revision and planning actions",
+      "outputs": "Scenario and transitions in the plan draft",
+      "actor": "Architect in the cycle team",
+      "element_id": "Activity_architecture_transition_scenario_scenario",
+      "sources": [
+        "governance/services/architecture.py#save_record",
+        "governance/services/planning_access.py#team"
+      ],
+      "instructions": "In the draft or returned plan revision, define the target scenario from a baseline of the same unit, with its gaps and transition strategy, and link each element transition to a planning action. A returned plan revision is corrected here and resubmitted through the plan.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Baseline captured and plan revision in preparation.",
+      "prerequisites": "Plan revision in DRAFT or RETURNED; architecture management authority in the unit and membership in the planning cycle team.",
+      "completion_evidence": "Scenario and transitions saved on the plan revision.",
+      "destinations": [
+        {
+          "route": "management:architecture",
+          "label": "Enterprise architecture",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Once the plan revision is submitted or approved, its scenario and transitions are frozen."
       ]
     },
     {
@@ -37802,6 +38916,172 @@
       ]
     },
     {
+      "key": "guiding-documents-discard",
+      "code": "GOVTIC-1.1.1.6",
+      "name": "Discard draft or returned revision",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "guiding-documents",
+      "operational_category": "GOVERNANCE",
+      "description": "From the document page, discard a revision that is still a draft or was returned. The revision and its uploaded file are removed and a DISCARD transition is recorded, so the document can take a new revision.",
+      "purpose": "Discard draft or returned revision",
+      "inputs": "Draft or returned revision no longer needed",
+      "outputs": "Revision removed; document free for a new revision",
+      "actor": "Authorized document manager",
+      "element_id": "Activity_discard",
+      "sources": [
+        "governance/services/guiding_documents.py#discard_revision"
+      ],
+      "trigger": "Ready to discard draft or returned revision: Draft or returned revision no longer needed.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized document manager"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized document manager"
+        },
+        {
+          "id": "guiding-documents-discard-discard",
+          "task_key": "guiding-documents-discard-discard"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "guiding-documents-discard-discard",
+          "label": ""
+        },
+        {
+          "source": "guiding-documents-discard-discard",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "guiding-documents-discard-discard",
+      "code": "GOVTIC-1.1.1.6.1",
+      "name": "Discard draft or returned revision",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "guiding-documents-discard",
+      "operational_category": "GOVERNANCE",
+      "description": "From the document page, discard a revision that is still a draft or was returned. The revision and its uploaded file are removed and a DISCARD transition is recorded, so the document can take a new revision.",
+      "purpose": "Discard draft or returned revision",
+      "inputs": "Draft or returned revision",
+      "outputs": "Revision removed; document free for a new revision",
+      "actor": "Authorized document manager",
+      "element_id": "Activity_guiding_documents_discard_discard",
+      "sources": [
+        "governance/services/guiding_documents.py#discard_revision"
+      ],
+      "instructions": "From the document page, discard a revision that is still a draft or was returned. The revision and its uploaded file are removed and a DISCARD transition is recorded, so the document can take a new revision.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Draft or returned revision no longer needed.",
+      "prerequisites": "Revision in DRAFT or RETURNED; guiding-document management delete authority in the document's unit.",
+      "completion_evidence": "DISCARD transition in the audit trail and no open revision on the document.",
+      "destinations": [
+        {
+          "route": "management:guiding-document-list",
+          "label": "Guiding documents",
+          "args": []
+        }
+      ],
+      "rules": [
+        "A revision under review, approved, superseded or revoked cannot be discarded."
+      ]
+    },
+    {
+      "key": "guiding-documents-reassign",
+      "code": "GOVTIC-1.1.1.7",
+      "name": "Reassign reviewer",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "guiding-documents",
+      "operational_category": "GOVERNANCE",
+      "description": "While the revision is under review, choose another eligible reviewer who is not an author and record the reason. The new reviewer is notified and a REASSIGN transition records both reviewers.",
+      "purpose": "Reassign reviewer",
+      "inputs": "Revision under review and another eligible reviewer",
+      "outputs": "Revision assigned to the new reviewer",
+      "actor": "Authorized reviewer",
+      "element_id": "Activity_reassign",
+      "sources": [
+        "governance/services/guiding_documents.py#reassign_revision"
+      ],
+      "trigger": "Ready to reassign reviewer: Revision under review and another eligible reviewer.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized reviewer"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized reviewer"
+        },
+        {
+          "id": "guiding-documents-reassign-reassign",
+          "task_key": "guiding-documents-reassign-reassign"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "guiding-documents-reassign-reassign",
+          "label": ""
+        },
+        {
+          "source": "guiding-documents-reassign-reassign",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "guiding-documents-reassign-reassign",
+      "code": "GOVTIC-1.1.1.7.1",
+      "name": "Reassign the designated reviewer",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "guiding-documents-reassign",
+      "operational_category": "GOVERNANCE",
+      "description": "While the revision is under review, choose another eligible reviewer who is not an author and record the reason. The new reviewer is notified and a REASSIGN transition records both reviewers.",
+      "purpose": "Reassign reviewer",
+      "inputs": "Revision under review, new reviewer and reason",
+      "outputs": "Revision assigned to the new reviewer",
+      "actor": "Authorized reviewer",
+      "element_id": "Activity_guiding_documents_reassign_reassign",
+      "sources": [
+        "governance/services/guiding_documents.py#reassign_revision"
+      ],
+      "instructions": "While the revision is under review, choose another eligible reviewer who is not an author and record the reason. The new reviewer is notified and a REASSIGN transition records both reviewers.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Designated reviewer unavailable or not independent.",
+      "prerequisites": "Revision in REVIEW; guiding-document review authority in the document's unit; a different eligible reviewer; nonempty reason.",
+      "completion_evidence": "New designated reviewer, notification and REASSIGN transition with the reason.",
+      "destinations": [
+        {
+          "route": "management:guiding-document-list",
+          "label": "Guiding documents",
+          "args": []
+        }
+      ],
+      "rules": [
+        "The reviewer still cannot be an author of the revision."
+      ]
+    },
+    {
       "key": "control-assessment-campaign",
       "code": "GOVTIC-5.2.2.5",
       "name": "Manage assessment campaigns",
@@ -40375,6 +41655,89 @@
       ]
     },
     {
+      "key": "publication-reassign",
+      "code": "GOVTIC-7.1.1.6",
+      "name": "Reassign publisher",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "publication",
+      "operational_category": "OPERATION",
+      "description": "While the publication is under review, choose another eligible publisher who is neither the submitter nor the editor and record the reason. The new publisher is notified and a REASSIGN transition records the change.",
+      "purpose": "Reassign publisher",
+      "inputs": "Publication under review and another eligible publisher",
+      "outputs": "Publication assigned to the new publisher",
+      "actor": "Authorized publisher",
+      "element_id": "Activity_reassign",
+      "sources": [
+        "governance/services/publication.py#reassign_publication"
+      ],
+      "trigger": "Ready to reassign publisher: Publication under review and another eligible publisher.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized publisher"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized publisher"
+        },
+        {
+          "id": "publication-reassign-reassign",
+          "task_key": "publication-reassign-reassign"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "publication-reassign-reassign",
+          "label": ""
+        },
+        {
+          "source": "publication-reassign-reassign",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "publication-reassign-reassign",
+      "code": "GOVTIC-7.1.1.6.1",
+      "name": "Reassign the designated publisher",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "publication-reassign",
+      "operational_category": "OPERATION",
+      "description": "While the publication is under review, choose another eligible publisher who is neither the submitter nor the editor and record the reason. The new publisher is notified and a REASSIGN transition records the change.",
+      "purpose": "Reassign publisher",
+      "inputs": "Publication under review, new publisher and reason",
+      "outputs": "Publication assigned to the new publisher",
+      "actor": "Authorized publisher",
+      "element_id": "Activity_publication_reassign_reassign",
+      "sources": [
+        "governance/services/publication.py#reassign_publication"
+      ],
+      "instructions": "While the publication is under review, choose another eligible publisher who is neither the submitter nor the editor and record the reason. The new publisher is notified and a REASSIGN transition records the change.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Designated publisher unavailable or not independent.",
+      "prerequisites": "Publication in REVIEW; publication review authority in every source scope; a different eligible publisher; nonempty reason.",
+      "completion_evidence": "New designated publisher, notification and REASSIGN transition with the reason.",
+      "destinations": [
+        {
+          "route": "management:publication-list",
+          "label": "Publications",
+          "args": []
+        }
+      ],
+      "rules": [
+        "The new publisher must still be independent of the editor and submitter."
+      ]
+    },
+    {
       "key": "control-exception-close",
       "code": "GOVTIC-5.2.3.5",
       "name": "Withdraw or revoke a control exception",
@@ -40746,7 +42109,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 310,
-    "TASK": 383
+    "ACTIVITY": 319,
+    "TASK": 396
   }
 }

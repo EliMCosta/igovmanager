@@ -4,12 +4,13 @@
     <bpmn:participant id="Pool" name="Freeze approved revision" processRef="Process_guiding-documents-freeze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_guiding-documents-freeze" isExecutable="false">
-    <bpmn:documentation>Preserve revision integrity and objective identities; flag affected planning cycles for realignment.</bpmn:documentation>
+    <bpmn:documentation>Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed. Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_guiding_documents_freeze_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_guiding_documents_freeze_supersede</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
@@ -17,24 +18,30 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_guiding_documents_freeze_1" name="Freeze approved revision">
-      <bpmn:documentation>Preserve revision integrity and objective identities; flag affected planning cycles for realignment.</bpmn:documentation>
+      <bpmn:documentation>Mark the revision APPROVED and immutable, make it the document's current revision and notify the submitter. For an institutional plan, notify the owners of planning cycles that used an earlier revision that realignment is pending; the cycles themselves are not changed.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:endEvent id="Event_end" name="Activity completed">
       <bpmn:documentation>Activity completed</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:serviceTask id="Activity_guiding_documents_freeze_supersede" name="Supersede the previous approved revision">
+      <bpmn:documentation>Move any other APPROVED revision of the same document to SUPERSEDED. It stays in the revision history and can still be downloaded, but is no longer current.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_guiding_documents_freeze_1" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_guiding_documents_freeze_1" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_guiding_documents_freeze_1" targetRef="Activity_guiding_documents_freeze_supersede" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_guiding_documents_freeze_supersede" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_guiding-documents-freeze">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="1080" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="840" height="280" />
+        <dc:Bounds x="70" y="40" width="1050" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -46,10 +53,13 @@
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="757" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="720" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_guiding_documents_freeze_supersede_di" bpmnElement="Activity_guiding_documents_freeze_supersede">
+        <dc:Bounds x="486" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="163" y="230" />
@@ -57,7 +67,11 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="486" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="644" y="230" />
+        <di:waypoint x="757" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

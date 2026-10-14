@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_architecture-transition-model" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_architecture-transition-model">
-    <bpmn:participant id="Pool" name="Maintain architecture and scenario" processRef="Process_architecture-transition-model" />
+    <bpmn:participant id="Pool" name="Maintain architecture elements and relations" processRef="Process_architecture-transition-model" />
   </bpmn:collaboration>
   <bpmn:process id="Process_architecture-transition-model" isExecutable="false">
-    <bpmn:documentation>Record elements and relations, define target scenarios and identify the transition scope.</bpmn:documentation>
+    <bpmn:documentation>Record or import elements and relations; edited records return to draft until verified again. An architecture reviewer retires an obsolete relation with evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Architect">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_architecture_transition_model_1" name="Maintain architecture and scenario">
-      <bpmn:documentation>Record elements and relations, define target scenarios and identify the transition scope.</bpmn:documentation>
+    <bpmn:userTask id="Activity_architecture_transition_model_1" name="Maintain architecture elements and relations">
+      <bpmn:documentation>Record or import elements and relations; edited records return to draft until verified again. An architecture reviewer retires an obsolete relation with evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
