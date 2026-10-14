@@ -843,6 +843,7 @@ def create_task(
     percent_complete=0,
     custom_values=None,
     about=None,
+    origin=TaskOrigin.MANUAL,
     notice_title=None,
 ) -> Task:
     """``about``: the record the assignee is asked to act on; their notice is then a request (core.review.notify).
@@ -887,7 +888,7 @@ def create_task(
         assignee=assignee,
         required_role=required_role,
         required_capability=required_capability,
-        origin=TaskOrigin.MANUAL,
+        origin=origin,
         parent=parent,
         structure_type=structure_type,
         position=position,

@@ -257,9 +257,8 @@ def generate(routine_id, *, limit=100):
                 estimated_hours=routine.estimated_hours,
                 start_date=day,
                 due_date=day + timedelta(days=schedule.due_after_days),
+                origin="RECURRING",
             )
-            task.origin = "RECURRING"
-            task.save(update_fields=["origin", "updated_at"])
             RoutineOccurrence.objects.create(
                 routine=routine,
                 schedule=schedule,
