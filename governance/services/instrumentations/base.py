@@ -83,6 +83,8 @@ class StateFlow:
     unit_field: str = "unit_id"  # ORM path; "" when the record has no unit
     predecessor_field: str = ""
     where: dict = field(default_factory=dict)  # records that are executions of this process
+    # actor -> queryset of the records the domain lets them read, or None when unit scope suffices.
+    visible: Callable | None = None
     mapping_version: int = 1
 
     @property

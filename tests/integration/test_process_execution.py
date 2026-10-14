@@ -1036,3 +1036,33 @@ def test_a_deviation_opens_an_improvement_with_frozen_operational_evidence(
     cycle.origin_snapshot = {**snapshot, "value": "9"}
     with pytest.raises(ValidationError):  # frozen
         cycle.full_clean()
+
+
+def test_a_domain_visibility_rule_narrows_executions_and_the_panel(monkeypatch, client, document_case):
+    from django.urls import reverse
+
+    from governance.models import GuidingDocumentRevision
+
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    assert monitoring.executions(author, "guiding-documents").count() == 1
+    original = monitoring.BY_PROCESS["guiding-documents"]
+
+    class Hidden:
+        def __getattr__(self, name):
+            return getattr(original, name)
+
+        def visible(self, actor):
+            return GuidingDocumentRevision.objects.exclude(pk=revision.pk)
+
+    monkeypatch.setitem(monitoring.BY_PROCESS, "guiding-documents", Hidden())
+    assert not monitoring.executions(author, "guiding-documents").exists()
+    client.force_login(author)
+    rows = {
+        row["entry"]["key"]: row
+        for group in client.get(reverse("management:process-monitoring")).context["groups"]
+        for row in group["rows"]
+    }
+    assert rows["guiding-documents"]["figures"]["running"] == 0
+    detail = reverse("management:process-execution-detail", args=[_execution(revision).pk])
+    assert client.get(detail).status_code == 404

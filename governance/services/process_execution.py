@@ -62,7 +62,17 @@ from governance.models import (
     ProcessEvent,
     ProcessExecution,
 )
-from governance.services.instrumentations import govern, monitor, plan
+from governance.services.instrumentations import (
+    acquire,
+    comply,
+    deliver,
+    govern,
+    info,
+    monitor,
+    operate,
+    plan,
+    risk,
+)
 from governance.services.instrumentations.base import CANCEL, DONE, REASSIGN, START, Fact, Step
 
 logger = logging.getLogger(__name__)
@@ -300,12 +310,11 @@ PLANS = Instrumentation(
     unit_field="plan__unit_id",
     open_states=frozenset({"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}),
 )
+CATEGORIES = (govern, plan, deliver, operate, acquire, risk, comply, monitor, info)
 REGISTRY = (
     GUIDING_DOCUMENTS,
     PLANS,
-    *govern.INSTRUMENTATIONS,
-    *plan.INSTRUMENTATIONS,
-    *monitor.INSTRUMENTATIONS,
+    *(item for module in CATEGORIES for item in module.INSTRUMENTATIONS),
 )
 # Audited record type -> the instrumentations reading it; one operation may move several processes.
 INSTRUMENTATIONS = {
@@ -316,7 +325,7 @@ BY_PROCESS = {key: item for item in REGISTRY for key in item.process_keys}
 OBSERVED = frozenset(pair for item in REGISTRY for pair in item.observed)
 
 # Catalog processes whose platform records are observed only partly, with the reason.
-PARTIAL: dict[str, str] = {}
+PARTIAL: dict[str, str] = {key: why for module in CATEGORIES for key, why in module.PARTIAL.items()}
 
 
 def element_id(node: dict) -> str:
@@ -758,7 +767,22 @@ def executions(actor, process_key: str, *, analysis: bool = True):
     """Executions of one process the actor may read; the only entry point for every view and aggregate."""
     instrumentation = BY_PROCESS[process_key]
     scope = scope_queryset if analysis else authorized_queryset
-    return scope(ProcessExecution.objects.filter(process_key=process_key), actor, roles=instrumentation.roles)
+    return restricted(
+        scope(ProcessExecution.objects.filter(process_key=process_key), actor, roles=instrumentation.roles),
+        actor,
+        process_key,
+    )
+
+
+def restricted(queryset, actor, process_key: str):
+    """Narrow executions to the records the domain lets the actor read, where unit scope is not enough."""
+    visible = getattr(BY_PROCESS[process_key], "visible", None)
+    records = visible(actor) if visible else None
+    if records is None:
+        return queryset
+    # ponytail: ids listed in Python, since UUID text differs between SQLite and PostgreSQL; use a Cast
+    # subquery on PostgreSQL if a restricted domain grows to many thousands of records.
+    return queryset.filter(subject_id__in=[str(pk) for pk in records.values_list("pk", flat=True)])
 
 
 def operations(actor, process_key: str, *, analysis: bool = True):
@@ -950,9 +974,10 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
         all_targets[key][activity] = target_days
     groups = defaultdict(list)
     for key in readable_processes(actor):
-        groups[BY_PROCESS[key].roles].append(key)
+        # A workflow whose domain restricts records further is computed on its own.
+        groups[BY_PROCESS[key].roles, key if getattr(BY_PROCESS[key], "visible", None) else ""].append(key)
     rows = {}
-    for roles, keys in groups.items():
+    for (roles, own), keys in groups.items():
         volumes = [key for key in keys if getattr(BY_PROCESS[key], "volume", False)]
         cases = [key for key in keys if key not in volumes]
         if volumes:
@@ -970,6 +995,8 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
         if not cases:
             continue
         scoped = scope_queryset(ProcessExecution.objects.filter(process_key__in=cases), actor, roles=roles)
+        if own:
+            scoped = restricted(scoped, actor, own)
         completed = Q(state=ExecutionState.COMPLETED, ended_at__gte=since, ended_at__lt=until)
         complete_history = completed & Q(coverage=ExecutionCoverage.FULL)
         figures = {
