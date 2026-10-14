@@ -380,12 +380,12 @@
   },
   "guiding-documents": {
     "governance/jobs.py#guiding_document_alerts": "fc552a9c2d6b18eff34a9d7f3df5e617d4b9727b46b001201e33e7e22d39279f",
-    "governance/services/guiding_documents.py": "343b9b1b13e9c6d6353b89d711025f557e0f1b52a559fb4e4fe54118e066b0ea",
+    "governance/services/guiding_documents.py": "4fa402b67292baf9562668d6cd0097b0d88e8f50f5d1d7d0e2f0244e054a2d3e",
     "governance/services/guiding_documents.py#approve_revision": "9ff5626684ff84d1d83e370dd53fd7efe3ee3e019cbeb07216f40a000fccc69d",
     "governance/services/guiding_documents.py#discard_revision": "979a6ae2571e2382ab8bfa9e1b44c7e3f6022a05b28ee02d1d7b487f0cf87217",
     "governance/services/guiding_documents.py#reassign_revision": "11cf9414b4e619ec4336ada6e9092ff6f7089038c28d43c5fd5f9322b9904ca3",
     "governance/services/guiding_documents.py#return_revision": "2dd7765b4a9299cf5686f0230b6bb9e9839ef025d61d2429c7a58066120e0283",
-    "governance/services/guiding_documents.py#revoke_revision": "6184405cfcb94aa725954df155ab4614a356c81669baf599d78520f86ca60905",
+    "governance/services/guiding_documents.py#revoke_revision": "0912977f7434618701e1f98394b07ca02dca55c92515351ae182bdb9068341f5",
     "governance/services/guiding_documents.py#schedule_guiding_document_alerts": "e72041aaeb36a158a99400768fec9872d8865fa2e0d4c97e78ca87d4550a6709",
     "governance/services/guiding_documents.py#submit_revision": "f784712bcb2915bfbeeab90d9bfe814e1dce4fba9ce2ce91613b3d3d80aaadef"
   },
@@ -558,7 +558,7 @@
     "governance/services/publication.py#reassign_publication": "eef77631822ef15ac5ab30b283fbbf379a7042bd53309f13db367cd237021a83",
     "governance/services/publication.py#return_for_revision": "a2a77ed32ac125f1645678f4b1f4f4bc23a6b3690291c27fa9c9ab1737ba9be7",
     "governance/services/publication.py#submit_for_review": "5f8227ca78c363cc962fdbd8fb63fbaffd0dbf7aafee5a41e8a8f7a039c4056a",
-    "governance/services/publication.py#withdraw": "690df7e4ae7b5f4f62c6e5c367cf836fe685af709f0cd12d06865a9938af62e5"
+    "governance/services/publication.py#withdraw": "9ee8d70acb56789c40dcf8a4d5a248497c175b0c6349a9a72b1aee3806b4f1e7"
   },
   "release-delivery": {
     "governance/jobs.py#service_management_rollback": "6f1c41d5bebdffbbb954e6386b4bd825c9f570f2b592773cbd14399e2d75ef8c",

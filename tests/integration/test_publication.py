@@ -279,6 +279,7 @@ def test_old_snapshot_remains_public_and_can_be_withdrawn_during_a_new_draft(
     publication = prepare_draft(contract, editor)
     publication.refresh_from_db()
     assert publication.state == PublicationState.DRAFT
+    submit_for_review(publication, editor, publisher)
     still_public = client.get(url)
     assert b"Changed operational object" not in still_public.content
     assert still_public["Cache-Control"].startswith("public")
@@ -296,9 +297,13 @@ def test_old_snapshot_remains_public_and_can_be_withdrawn_during_a_new_draft(
     assert response.status_code == 302
     publication.refresh_from_db()
     snapshot.refresh_from_db()
-    assert publication.state == PublicationState.WITHDRAWN
+    # The withdrawal takes the live version down; the draft under review keeps its own cycle.
+    assert publication.state == PublicationState.REVIEW
     assert snapshot.withdrawn_at is not None
     assert client.get(url).status_code == 404
+    approve(publication, publisher)
+    client.logout()
+    assert b"Changed operational object" in client.get(url).content
 
 
 @pytest.mark.django_db

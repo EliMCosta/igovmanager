@@ -852,12 +852,20 @@ def withdraw(publication: Publication, publisher, *, reason: str) -> Publication
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Report the reason for the withdrawal."))
+    withdraw_current(publication, publisher, reason)
+    record_transition(publication, publisher, "WITHDRAW", metadata={"reason": reason})
+    return publication
+
+
+def withdraw_current(publication: Publication, actor, reason: str) -> None:
+    """Take the live version off the portal; a new draft being prepared or reviewed keeps its own cycle."""
     now = timezone.now()
-    for current in active_snapshots:
+    for current in publication.snapshots.filter(withdrawn_at__isnull=True):
         current.withdrawn_at = now
         current.save(update_fields={"withdrawn_at"})
-    publication.state = PublicationState.WITHDRAWN
-    publication.withdrawn_by = publisher
+    if publication.state == PublicationState.PUBLISHED:
+        publication.state = PublicationState.WITHDRAWN
+    publication.withdrawn_by = actor
     publication.withdrawn_at = now
     publication.withdraw_reason = reason
     publication.save(
@@ -869,8 +877,6 @@ def withdraw(publication: Publication, publisher, *, reason: str) -> Publication
             "updated_at",
         ]
     )
-    record_transition(publication, publisher, "WITHDRAW", metadata={"reason": reason})
-    return publication
 
 
 def published_snapshots(resource_type: str):

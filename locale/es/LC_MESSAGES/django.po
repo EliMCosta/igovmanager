@@ -67697,3 +67697,11 @@ msgstr "Trabajo programado risk.schedule_reviews."
 msgctxt "process reference"
 msgid "Job result with the number of risks needing attention; deduplicated notifications."
 msgstr "Resultado del trabajo con el número de riesgos que requieren atención; notificaciones sin duplicados."
+
+msgctxt "process reference"
+msgid "Withdrawal is an authorized direct action. Revocation of a guiding source also withdraws its related public snapshot. A withdrawal does not end a new draft in preparation or review."
+msgstr "El retiro es una acción directa autorizada. La revocación de una fuente rectora también retira la instantánea pública relacionada. El retiro no termina un nuevo borrador en preparación o en revisión."
+
+msgctxt "process reference"
+msgid "Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope."
+msgstr "Registrar el motivo para retirar la publicación actual. El servicio marca sus instantáneas activas como retiradas y preserva su contenido y el historial del retiro; un nuevo borrador en preparación o en revisión mantiene su propio ciclo y aún puede aprobarse. El publicador necesita autoridad de publicación en todos los alcances de origen."

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Withdraw published information" processRef="Process_publication-withdraw" />
   </bpmn:collaboration>
   <bpmn:process id="Process_publication-withdraw" isExecutable="false">
-    <bpmn:documentation>Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; the publisher needs publish authority in every source scope.</bpmn:documentation>
+    <bpmn:documentation>Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized publisher">
         <bpmn:flowNodeRef>Activity_publication_withdraw_withdraw</bpmn:flowNodeRef>
@@ -13,7 +13,7 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:userTask id="Activity_publication_withdraw_withdraw" name="Withdraw the current public snapshot">
-      <bpmn:documentation>Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; the publisher needs publish authority in every source scope.</bpmn:documentation>
+      <bpmn:documentation>Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

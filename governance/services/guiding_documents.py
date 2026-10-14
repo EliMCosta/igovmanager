@@ -744,19 +744,10 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         resource_id=document.pk,
     ).first()
     if publication:
-        publication.snapshots.filter(withdrawn_at__isnull=True).update(withdrawn_at=now)
-        publication.state = PublicationState.WITHDRAWN
-        publication.withdrawn_by = actor
-        publication.withdrawn_at = now
-        publication.withdraw_reason = gettext("Guiding document revoked: {value0}").format(value0=f"{reason}")
-        publication.save(
-            update_fields=[
-                "state",
-                "withdrawn_by",
-                "withdrawn_at",
-                "withdraw_reason",
-                "updated_at",
-            ]
+        from governance.services.publication import withdraw_current
+
+        withdraw_current(
+            publication, actor, gettext("Guiding document revoked: {value0}").format(value0=f"{reason}")
         )
     if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         _notify_planning_realignment(revision, revoked=True)

@@ -32231,7 +32231,7 @@
       "rules": [
         "The designated publisher must be independent of the editor and submitter. Any publisher with review authority in every source scope can reassign a submitted review, with a reason.",
         "Sources include services, processes, suppliers, contracts, organizational pages, guiding documents and plans. Indicator publication is disabled.",
-        "Withdrawal is an authorized direct action. Revocation of a guiding source also withdraws its related public snapshot.",
+        "Withdrawal is an authorized direct action. Revocation of a guiding source also withdraws its related public snapshot. A withdrawal does not end a new draft in preparation or review.",
         "A published or withdrawn publication can be prepared again as a new draft; its current snapshot stays public until a new approval replaces it or it is withdrawn."
       ],
       "measures": [
@@ -47572,7 +47572,7 @@
       "level_label": "Activity",
       "parent": "publication",
       "operational_category": "OPERATION",
-      "description": "Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; the publisher needs publish authority in every source scope.",
+      "description": "Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.",
       "purpose": "Withdraw published information",
       "actor": "Authorized publisher",
       "trigger": "Publication withdrawal requested",
@@ -47621,10 +47621,10 @@
       "level_label": "Task",
       "parent": "publication-withdraw",
       "operational_category": "OPERATION",
-      "description": "Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; the publisher needs publish authority in every source scope.",
+      "description": "Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.",
       "purpose": "Withdraw the current public snapshot",
       "actor": "Authorized publisher",
-      "instructions": "Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; the publisher needs publish authority in every source scope.",
+      "instructions": "Record the reason to withdraw the current publication. The service marks its active snapshots withdrawn and preserves their content and withdrawal history; a new draft being prepared or reviewed keeps its own cycle and can still be approved. The publisher needs publish authority in every source scope.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Publication withdrawal requested",
