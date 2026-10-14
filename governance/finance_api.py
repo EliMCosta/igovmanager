@@ -1,7 +1,6 @@
 """API for budget and finance: appropriations, movements, forecasts and expenses without a contract."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -10,6 +9,7 @@ from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from governance.api import ScopedModelViewSet, _request_action
 from governance.models import BudgetAppropriation, BudgetMovement, FinancialEntry, FinancialForecast, Supplier
+from governance.models.contracts import RECORDED_ENTRY_MESSAGE
 from governance.serializers import ValidatedModelSerializer
 from governance.services import finance
 
@@ -145,9 +145,5 @@ class DirectEntryViewSet(_AppropriationScoped):
             return str(original.appropriation.unit_id) if original.appropriation_id else ""
         return super()._validated_unit_id(serializer)
 
-    @transaction.atomic
     def perform_destroy(self, instance):
-        BudgetAppropriation.objects.select_for_update().get(pk=instance.appropriation_id)
-        if instance.reversals.exists():
-            raise serializers.ValidationError(gettext("An entry with reversals cannot be deleted."))
-        instance.delete()
+        raise serializers.ValidationError(gettext(RECORDED_ENTRY_MESSAGE))

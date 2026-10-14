@@ -578,7 +578,8 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
     changes = {
         "instrument": {"value": "90"},
         "assignment": {"active": ""},
-        "financial": {"amount": "90"},
+        # A recorded entry corrects its document number; its amount is reversed, not edited.
+        "financial": {"reference": "NF-FIXED", "amount": "90"},
         "obligation": {"status": "COMPLIANT", "evidence_url": "https://example.gov.br/evidence"},
     }[kind]
     url = reverse(f"management:{kind}-edit", args=[contract.pk, child.pk])
@@ -590,8 +591,10 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
         assert child.evidence_url == changes["evidence_url"]
     elif kind == "assignment":
         assert child.active is False
+    elif kind == "financial":
+        assert (child.reference, child.amount) == ("NF-FIXED", 100)
     else:
-        assert getattr(child, "value" if kind == "instrument" else "amount") == 90
+        assert child.value == 90
     outsider = user_factory(role=Role.CONTRACT_INSPECTOR, unit=other_unit)
     client.force_login(outsider)
     assert client.post(url, data).status_code == 403

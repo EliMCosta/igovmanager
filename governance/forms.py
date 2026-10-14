@@ -113,6 +113,7 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.models.contracts import RECORDED_ENTRY_MESSAGE
 from governance.models.indicators import PERIODICITY_MONTHS, validate_measurement_period
 from governance.models.planning import PlanningScope, planning_period_end
 from governance.services.topology import (
@@ -1794,6 +1795,12 @@ class FinancialEntryForm(StyledModelForm):
             self.fields["performance_review"].queryset = ContractPerformanceReview.objects.filter(
                 contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
             ).order_by("-period_end")
+        if not self.instance._state.adding:
+            # A recorded entry keeps its ledger fields; only its references and notes are edited.
+            for name in FinancialEntry.LEDGER_FIELDS:
+                if name in self.fields:
+                    self.fields[name].disabled = True
+            self.fields["entry_type"].help_text = gettext(RECORDED_ENTRY_MESSAGE)
 
     def _commitment_chosen(self) -> bool:
         """The credit left is for commitments: payments and reversals do not draw on it."""

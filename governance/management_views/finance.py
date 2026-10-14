@@ -425,11 +425,15 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if not _can(request.user, action):
         raise PermissionDenied
     appropriations = finance.appropriations_for(request.user, action)
+    initial = {"occurred_on": timezone.localdate()}
+    if not pk and (original := request.GET.get("reversal_of", "").strip()):
+        # "Reverse" on a ledger row: the form only offers the entries of the user's appropriations.
+        initial.update(entry_type=FinancialEntryType.REVERSAL, reversal_of=original)
     form = DirectFinancialEntryForm(
         request.POST or None,
         instance=entry,
         appropriations=appropriations,
-        initial={"occurred_on": timezone.localdate()},
+        initial=initial,
     )
     if request.method == "POST" and form.is_valid():
         entry = form.save(commit=False)

@@ -89,7 +89,7 @@ def test_obligations_follow_commitments_and_reversals_keep_the_item(charged):
         "paid": Decimal("0"),
     }
     commitment.budget_item = None
-    with pytest.raises(ValidationError, match="reversals"):
+    with pytest.raises(ValidationError, match="linked reversal"):
         commitment.save()
 
 

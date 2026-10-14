@@ -356,7 +356,7 @@ def test_carried_over_commitments_balance_the_year(unit, user_factory):
     )
     assert cancel.fiscal_year == YEAR - 1
     commitment.fiscal_year = YEAR
-    with pytest.raises(ValidationError, match="fiscal year"):
+    with pytest.raises(ValidationError, match="linked reversal"):
         commitment.save()
     [row] = finance.carried_over(reader, YEAR)
     assert (row["opening"], row["recognized"], row["unrecognized"]) == (
@@ -627,26 +627,33 @@ def test_entry_export_keeps_the_origin_and_finance_off_hides_the_schedule(unit, 
     assert page.status_code == 200 and page.context["schedule"] is None
 
 
-def test_ledger_order_holds_when_entries_are_edited_or_deleted(unit):
+def test_recorded_entries_are_corrected_only_by_reversal(unit, client, user_factory):
     appropriation = _appropriation(unit)
     supplier = m.Supplier.objects.create(legal_name="Direct supplier")
     commitment = _direct(supplier, appropriation, "COMMITMENT", "100", "NE-1")
     settlement = _direct(supplier, appropriation, "SETTLEMENT", "80", "NL-1")
-    commitment.amount = Decimal("50")
-    with pytest.raises(ValidationError, match="less committed than recognized"):
-        commitment.save()
-    commitment.refresh_from_db()
-    commitment.entry_type = "PAYMENT"
-    with pytest.raises(ValidationError, match="less committed than recognized"):
-        commitment.save()
-    commitment.refresh_from_db()
-    with pytest.raises(ValidationError, match="less committed than recognized"):
-        commitment.delete()
-    commitment.amount = Decimal("80")
+    for field, value in (("amount", Decimal("50")), ("entry_type", "PAYMENT"), ("fiscal_year", YEAR + 1)):
+        setattr(commitment, field, value)
+        with pytest.raises(ValidationError, match="linked reversal"):
+            commitment.save()
+        commitment.refresh_from_db()
+    for entry in (commitment, settlement):
+        with pytest.raises(ValidationError, match="linked reversal"):
+            entry.delete()
+    commitment.notes = "Document number checked"
     commitment.save()
-    settlement.delete()
-    commitment.delete()
-    assert not m.FinancialEntry.objects.exists()
+    # The excess is reversed, within what the later entries leave of it.
+    with pytest.raises(ValidationError, match="less committed than recognized"):
+        _direct(supplier, appropriation, "REVERSAL", "21", "EST-1", reversal_of=commitment)
+    _direct(supplier, appropriation, "REVERSAL", "20", "EST-1", reversal_of=commitment)
+    assert m.FinancialEntry.objects.count() == 3
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    create = reverse("management:finance-entry-create")
+    assert (
+        f"{create}?reversal_of={settlement.pk}" in client.get(reverse("management:finance-entry-list")).text
+    )
+    form = client.get(create, {"reversal_of": settlement.pk}).context["form"]
+    assert (form.initial["entry_type"], form.initial["reversal_of"]) == ("REVERSAL", str(settlement.pk))
 
     m.Supplier.objects.filter(pk=supplier.pk).update(status="BLOCKED", sanction="BARRED", sanction_reason="x")
     supplier.refresh_from_db()
@@ -656,17 +663,11 @@ def test_ledger_order_holds_when_entries_are_edited_or_deleted(unit):
 
 def test_closed_contracts_settle_but_take_no_new_commitments(unit):
     contract = _contract(unit)
-    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    financial_entry(contract, "COMMITMENT", "100", "NE-1")
     m.Contract.objects.filter(pk=contract.pk).update(status="CLOSED")
     contract.refresh_from_db()
     with pytest.raises(ValidationError, match="closed contract"):
         financial_entry(contract, "COMMITMENT", "10", "NE-2")
-    commitment = m.FinancialEntry.objects.get(pk=commitment.pk)
-    commitment.amount = Decimal("500")
-    with pytest.raises(ValidationError, match="closed contract"):
-        commitment.save()
-    commitment.amount = Decimal("100")
-    commitment.save()
     financial_entry(contract, "SETTLEMENT", "100", "NL-1")
     financial_entry(contract, "PAYMENT", "100", "OB-1")
 
@@ -763,80 +764,16 @@ def test_cash_flow_links_a_contract_seen_only_through_payments(unit, user_factor
     assert client.get(reverse("management:finance-cash"), {"year": YEAR}).status_code == 200
 
 
-def test_deleting_a_reversal_cannot_break_the_ledger(unit):
-    appropriation = _appropriation(unit)
-    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
-    _direct(supplier, appropriation, "COMMITMENT", "100", "NE-1")
-    settlement = _direct(supplier, appropriation, "SETTLEMENT", "100", "NL-1")
-    payment = _direct(supplier, appropriation, "PAYMENT", "100", "OB-1")
-
-    def reverse_entry(original, amount, reference):
-        return m.FinancialEntry.objects.create(
-            entry_type="REVERSAL",
-            reversal_of=original,
-            amount=Decimal(amount),
-            reference=reference,
-            occurred_on=TODAY,
-            fiscal_year=YEAR,
-        )
-
-    payment_reversal = reverse_entry(payment, "100", "EST-OB")
-    settlement_reversal = reverse_entry(settlement, "100", "EST-NL")
-    # Paying again would exceed what is recognized once the payment reversal is gone.
-    with pytest.raises(ValidationError, match="Deleting this reversal"):
-        payment_reversal.delete()
-    settlement_reversal.delete()
-    payment_reversal.delete()
-
-
-def test_shrinking_a_reversal_cannot_break_the_ledger(unit):
+def test_reversals_are_kept_as_recorded(unit):
     contract = _contract(unit)
     commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1")
-    settlement = financial_entry(contract, "SETTLEMENT", "100", "NL-1")
-    settlement_reversal = financial_entry(contract, "REVERSAL", "50", "EST-NL", reversal_of=settlement)
-    financial_entry(contract, "REVERSAL", "50", "EST-NE", reversal_of=commitment)
-    settlement_reversal.amount = Decimal("10")
-    with pytest.raises(ValidationError, match="less committed than recognized"):
-        settlement_reversal.save()
-    settlement_reversal.refresh_from_db()
-    assert settlement_reversal.amount == Decimal("50")
-    settlement_reversal.amount = Decimal("60")  # reversing more keeps the order
-    settlement_reversal.save()
-
-
-def test_restoring_a_reversal_keeps_credit_closed_contracts_and_accepted_amounts(unit, user_factory):
-    appropriation = _appropriation(unit, amount="1000")
-    contract = _contract(unit)
-    first = financial_entry(contract, "COMMITMENT", "800", "NE-1", appropriation=appropriation)
-    credit_reversal = financial_entry(contract, "REVERSAL", "500", "EST-1", reversal_of=first)
-    financial_entry(contract, "COMMITMENT", "700", "NE-2", appropriation=appropriation)
-    credit_reversal.amount = Decimal("1")
-    with pytest.raises(ValidationError, match="available credit"):
-        credit_reversal.save()
-    assert appropriation.committed() == Decimal("1000")
-
-    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
-    review = m.ContractPerformanceReview.objects.create(
-        contract=contract,
-        **month_period(date(YEAR, 3, 1)),
-        prepared_by=owner,
-        summary="March delivery",
-        gross_amount=Decimal("100"),
-        recommendation="ACCEPT",
-    )
-    m.ContractPerformanceReview.objects.filter(pk=review.pk).update(state="APPROVED", approved_by=owner)
-    review.refresh_from_db()
-    settlement = financial_entry(contract, "SETTLEMENT", "100", "NL-1", performance_review=review)
-    accepted_reversal = financial_entry(contract, "REVERSAL", "100", "EST-NL", reversal_of=settlement)
-    financial_entry(contract, "SETTLEMENT", "100", "NL-2", performance_review=review)
-    with pytest.raises(ValidationError, match="Deleting this reversal"):
-        accepted_reversal.delete()
-    assert m.FinancialEntry.objects.filter(pk=accepted_reversal.pk).exists()
-
-    m.Contract.objects.filter(pk=contract.pk).update(status=m.ContractStatus.CLOSED)
-    closed_reversal = financial_entry(contract, "REVERSAL", "100", "EST-2", reversal_of=first)
-    with pytest.raises(ValidationError, match="Deleting this reversal"):
-        closed_reversal.delete()
+    reversal = financial_entry(contract, "REVERSAL", "50", "EST-NE", reversal_of=commitment)
+    reversal.amount = Decimal("10")
+    with pytest.raises(ValidationError, match="linked reversal"):
+        reversal.save()
+    with pytest.raises(ValidationError, match="linked reversal"):
+        reversal.delete()
+    assert m.Contract.objects.get(pk=contract.pk).committed_amount == Decimal("50")
 
 
 def test_finance_import_checks_the_appropriation_named_by_the_budget_item(

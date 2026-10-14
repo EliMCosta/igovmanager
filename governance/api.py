@@ -129,6 +129,7 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.models.contracts import RECORDED_ENTRY_MESSAGE
 from governance.models.indicators import validate_measurement_period
 from governance.publication_models import PublicationResource
 from governance.serializers import (
@@ -858,13 +859,8 @@ class FinancialEntryViewSet(ContractChildViewSet):
     # Contract inspectors and the budget and finance office both record the contract ledger.
     write_roles = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
 
-    @transaction.atomic
     def perform_destroy(self, instance):
-        lock_graph()
-        Contract.objects.select_for_update().get(pk=instance.contract_id)
-        if instance.reversals.exists():
-            raise serializers.ValidationError(gettext("An entry with reversals cannot be deleted."))
-        instance.delete()
+        raise serializers.ValidationError(gettext(RECORDED_ENTRY_MESSAGE))
 
 
 class ContractObligationViewSet(ContractChildViewSet):

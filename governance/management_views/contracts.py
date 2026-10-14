@@ -729,6 +729,9 @@ def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
         )
         if warning := unlinked_settlement_warning(pk, initial["accrual_period"]):
             messages.warning(request, warning)
+    if not child_pk and not initial and (original := request.GET.get("reversal_of", "").strip()):
+        # "Reverse" on a ledger row: the form only offers this contract's entries.
+        initial = {"entry_type": FinancialEntryType.REVERSAL, "reversal_of": original}
     return _contract_child(
         request,
         pk,

@@ -250,7 +250,7 @@ def test_reversal_updates_only_the_original_entry_total(contract_case, kind, pro
     with pytest.raises(ValidationError, match="remaining amount"):
         financial_entry(contract, "REVERSAL", "301", "REVERSAL-2", reversal_of=original)
     original.amount = Decimal("50")
-    with pytest.raises(ValidationError, match="cannot change"):
+    with pytest.raises(ValidationError, match="linked reversal"):
         original.save()
 
 
@@ -296,6 +296,14 @@ def test_reversal_api_and_form_scope_source_and_validate_remaining_amount(client
     assert response.status_code == 201, response.content
     assert contract.available_balance == Decimal("700")
     assert client.delete(f"{url}{original.pk}/").status_code == 400
+    # The ledger row offers "Reverse", which opens the reversal of that entry.
+    create = reverse("management:financial-create", args=[contract.pk])
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert f"{create}?reversal_of={original.pk}" in detail
+    form = client.get(create, {"reversal_of": original.pk}).context["form"]
+    assert (form.initial["entry_type"], form.initial["reversal_of"]) == ("REVERSAL", str(original.pk))
+    edit = client.get(reverse("management:financial-edit", args=[contract.pk, original.pk])).context["form"]
+    assert edit.fields["amount"].disabled and not edit.fields["reference"].disabled
     assert (
         client.patch(
             f"{url}{response.json()['id']}/", {"amount": "401"}, content_type="application/json"

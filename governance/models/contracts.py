@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
+from django.utils.translation import gettext, gettext_lazy, gettext_noop, pgettext_lazy
 
 from core.fields import MoneyField
 from core.localization import format_date, format_money
@@ -698,7 +698,28 @@ def net_financial_amount(entries, entry_type) -> Decimal:
     return (gross["total"] or Decimal("0")) - (reversed_total["total"] or Decimal("0"))
 
 
+RECORDED_ENTRY_MESSAGE = gettext_noop(
+    "A recorded entry keeps its amount, type, charges and dates and is never removed. "
+    "Correct it with a linked reversal."
+)
+
+
 class FinancialEntry(TimeStampedUUIDModel):
+    # What a recorded entry keeps: the ledger is corrected by reversals, never by editing or removing.
+    LEDGER_FIELDS = (
+        "contract",
+        "supplier",
+        "entry_type",
+        "reversal_of",
+        "amount",
+        "budget_item",
+        "appropriation",
+        "fiscal_year",
+        "occurred_on",
+        "accrual_period",
+        "performance_review",
+    )
+
     contract = models.ForeignKey(
         Contract,
         on_delete=models.PROTECT,
@@ -819,105 +840,6 @@ class FinancialEntry(TimeStampedUUIDModel):
             contract__isnull=True, supplier_id=self.supplier_id, appropriation_id=self.appropriation_id
         )
 
-    def _order_error(self, current=None):
-        """Message if replacing this stored entry by ``current`` (None: deleting it) breaks the order.
-
-        Commitments cover recognized obligations, which cover payments, on the payee and on the budget item.
-        """
-        from governance.models import budget_item_lineage, current_budget_item
-
-        following = {
-            FinancialEntryType.COMMITMENT: FinancialEntryType.SETTLEMENT,
-            FinancialEntryType.SETTLEMENT: FinancialEntryType.PAYMENT,
-        }.get(self.entry_type)
-        if following is None or (current is not None and current.amount is None):
-            return None
-        payee_fields = ("contract_id", "supplier_id", "appropriation_id")
-        same_payee = current is not None and all(
-            getattr(self, field) == getattr(current, field) for field in payee_fields
-        )
-        same_item = same_payee and self.budget_item_id == current.budget_item_id
-        if same_item and current.entry_type == self.entry_type and current.amount >= self.amount:
-            return None
-        others = self._peers()
-        scopes = [(others, same_payee)]
-        if self.budget_item_id:
-            item = current_budget_item(self.budget_item)
-            scopes.append((others.filter(budget_item__in=budget_item_lineage(item)), same_item))
-        for scope, counts in scopes:
-            kept = current.amount if counts and current.entry_type == self.entry_type else Decimal("0")
-            added = current.amount if counts and current.entry_type == following else Decimal("0")
-            shortfall = (
-                net_financial_amount(scope, following)
-                + added
-                - net_financial_amount(scope, self.entry_type)
-                - kept
-            )
-            if shortfall > 0:
-                return gettext(
-                    "The change would leave less committed than recognized, or less recognized than paid, "
-                    "by {value0}. Reverse the later entries first."
-                ).format(value0=format_money(shortfall))
-        return None
-
-    def _restored_error(self):
-        """Message if this stored entry, now that less of it is reversed, breaks the ledger order or a limit.
-
-        Runs on the ledger left after one of its reversals shrank, moved or was deleted, so the original
-        passes the same checks as a new entry of its amount: order, credit, plan item and procurement
-        limits, the accepted amount of its monitoring, a closed contract and a blocked supplier.
-        """
-        from governance.models import budget_item_lineage, current_budget_item
-
-        try:
-            if self.entry_type == FinancialEntryType.COMMITMENT:
-                if self.contract_id and self.contract.status == ContractStatus.CLOSED:
-                    raise ValidationError(
-                        gettext(
-                            "A closed contract only takes recognized obligations, payments and reversals. "
-                            "Reopen it to commit more."
-                        )
-                    )
-                if not self.contract_id:
-                    self.supplier.ensure_can_contract()
-            if self.budget_item_id or not self.contract_id:
-                self._clean_charges()
-            elif (
-                self.entry_type == FinancialEntryType.COMMITMENT
-                and self.appropriation_id
-                and self.appropriation.committed() > self.appropriation.authorized()
-            ):
-                raise ValidationError(
-                    gettext(
-                        "The commitment exceeds the available credit of the appropriation. Available: {value0}."
-                    ).format(value0=format_money(Decimal("0")))
-                )
-            self._clean_accrual()
-        except ValidationError as exc:
-            return " ".join(exc.messages)
-        preceding = {
-            FinancialEntryType.SETTLEMENT: FinancialEntryType.COMMITMENT,
-            FinancialEntryType.PAYMENT: FinancialEntryType.SETTLEMENT,
-        }.get(self.entry_type)
-        if preceding is None:
-            return None
-        payee = self._peers() | type(self).objects.filter(pk=self.pk)
-        scopes = [payee]
-        if self.budget_item_id:
-            scopes.append(
-                payee.filter(budget_item__in=budget_item_lineage(current_budget_item(self.budget_item)))
-            )
-        excess = max(
-            net_financial_amount(scope, self.entry_type) - net_financial_amount(scope, preceding)
-            for scope in scopes
-        )
-        if excess > 0:
-            return gettext(
-                "The change would leave less committed than recognized, or less recognized than paid, "
-                "by {value0}. Reverse the later entries first."
-            ).format(value0=format_money(excess))
-        return None
-
     def clean(self) -> None:
         from governance.models import budget_item_lineage, current_budget_item
 
@@ -1012,33 +934,14 @@ class FinancialEntry(TimeStampedUUIDModel):
                     )
         elif self.reversal_of_id:
             raise ValidationError({"reversal_of": gettext("Only a reversal can refer to an original entry.")})
-        if not self._state.adding and self.reversals.exists():
+        if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
             if any(
-                getattr(previous, field) != getattr(self, field)
-                for field in (
-                    "contract_id",
-                    "entry_type",
-                    "amount",
-                    "budget_item_id",
-                    "appropriation_id",
-                    "supplier_id",
-                    "fiscal_year",
-                    "accrual_period",
-                    "performance_review_id",
-                )
+                getattr(previous, self._meta.get_field(name).attname)
+                != getattr(self, self._meta.get_field(name).attname)
+                for name in self.LEDGER_FIELDS
             ):
-                raise ValidationError(
-                    gettext(
-                        "An entry with reversals cannot change its contract, type, amount, budget item, "
-                        "fiscal year or accrual month."
-                    )
-                )
-        if not self._state.adding:
-            previous = type(self).objects.filter(pk=self.pk).first()
-            message = previous and previous._order_error(self)
-            if message:
-                raise ValidationError({"amount": message})
+                raise ValidationError(gettext(RECORDED_ENTRY_MESSAGE))
         if self.entry_type != FinancialEntryType.REVERSAL:
             self._clean_charges()
             self._clean_accrual()
@@ -1331,24 +1234,15 @@ class FinancialEntry(TimeStampedUUIDModel):
             current_budget_item,
         )
 
-        previous = None if self._state.adding else type(self).objects.filter(pk=self.pk).first()
         # A reversal charges its original's contract, appropriation and item (copied in clean()): lock those.
         original = type(self).objects.filter(pk=self.reversal_of_id).first() if self.reversal_of_id else None
-        contract_ids = {
-            self.contract_id,
-            previous and previous.contract_id,
-            original and original.contract_id,
-        }
+        contract_ids = {self.contract_id, original and original.contract_id}
         # Serialize entries and reversals on the contract, including edits to their source amounts.
         from work.project_services import lock_graph
 
         lock_graph()
         list(Contract.objects.select_for_update().filter(pk__in=contract_ids - {None}).order_by("pk"))
-        appropriation_ids = {
-            self.appropriation_id,
-            previous and previous.appropriation_id,
-            original and original.appropriation_id,
-        }
+        appropriation_ids = {self.appropriation_id, original and original.appropriation_id}
         budget_item_id = original.budget_item_id if original else self.budget_item_id
         if budget_item_id:
             # Contracts sharing a plan budget item commit against its limit one at a time.
@@ -1363,48 +1257,9 @@ class FinancialEntry(TimeStampedUUIDModel):
         )
         self.full_clean()
         super().save(*args, **kwargs)
-        # A reversal that shrinks or moves gives part of its original back: check that on the saved ledger
-        # (the atomic block undoes the save when it fails).
-        if (
-            previous is not None
-            and previous.entry_type == FinancialEntryType.REVERSAL
-            and (
-                self.entry_type != FinancialEntryType.REVERSAL
-                or self.reversal_of_id != previous.reversal_of_id
-                or self.amount < previous.amount
-            )
-        ):
-            message = type(self).objects.get(pk=previous.reversal_of_id)._restored_error()
-            if message:
-                raise ValidationError({"amount": message})
 
-    @transaction.atomic
     def delete(self, *args, **kwargs):
-        from governance.models import BudgetAppropriation
-        from work.project_services import lock_graph
-
-        lock_graph()
-        if self.contract_id:
-            list(Contract.objects.select_for_update().filter(pk=self.contract_id))
-        if self.appropriation_id:
-            list(BudgetAppropriation.objects.select_for_update().filter(pk=self.appropriation_id))
-        stored = type(self).objects.filter(pk=self.pk).first()
-        if stored is not None and stored.entry_type == FinancialEntryType.REVERSAL:
-            original, pk = stored.reversal_of, self.pk
-            result = super().delete(*args, **kwargs)
-            if original._restored_error():
-                self.pk = pk  # the atomic block restores the row; keep the instance usable
-                raise ValidationError(
-                    gettext(
-                        "Deleting this reversal would exceed the ledger order, the available credit or the plan "
-                        "budget limit. Record a new entry instead."
-                    )
-                )
-            return result
-        message = stored and stored._order_error()
-        if message:
-            raise ValidationError(message)
-        return super().delete(*args, **kwargs)
+        raise ValidationError(gettext(RECORDED_ENTRY_MESSAGE))
 
     @property
     def payee(self):

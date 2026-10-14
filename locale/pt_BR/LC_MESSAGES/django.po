@@ -57730,3 +57730,6 @@ msgstr "A política de riscos deve ser aprovada por alguém que não seja um de 
 
 msgid "Plan and carry out exercises only on an approved continuity plan."
 msgstr "Planeje e realize exercícios somente sobre um plano de continuidade aprovado."
+
+msgid "A recorded entry keeps its amount, type, charges and dates and is never removed. Correct it with a linked reversal."
+msgstr "Um lançamento registrado mantém valor, tipo, imputações e datas e nunca é removido. Corrija-o com um estorno vinculado."
