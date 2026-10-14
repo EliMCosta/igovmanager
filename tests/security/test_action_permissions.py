@@ -435,7 +435,7 @@ def test_change_api_execute_permission_is_independent_of_update(
     ("view_name", "operation", "resource", "action", "unrelated_action"),
     [
         ("GuidingDocumentRevisionViewSet", "submit", "governance.guiding_documents", "publish", "update"),
-        ("ContinuityExerciseViewSet", "complete", "governance.continuity", "update", "execute"),
+        ("ContinuityExerciseViewSet", "complete", "governance.continuity", "execute", "update"),
         ("ContinuityExerciseViewSet", "cancel", "governance.continuity", "update", "delete"),
     ],
 )

@@ -3270,13 +3270,13 @@ class ContinuityPlanForm(StyledModelForm):
 
 
 class ContinuityExerciseForm(StyledModelForm):
-    def __init__(self, *args, plan, **kwargs):
+    def __init__(self, *args, plan=None, **kwargs):
         from work.permissions import eligible_users
 
         super().__init__(*args, **kwargs)
         # The lead records the result, which takes execution in the plan's unit.
         self.fields["led_by"].queryset = eligible_users(
-            {plan.unit_id},
+            {plan.unit_id} if plan else None,
             capability=CapabilityCode.CONTINUITY_MANAGE,
             action="execute",
             include=[self.instance.led_by_id],
