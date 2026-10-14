@@ -54,6 +54,15 @@ CONTRACT_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT,)
 CONTRACT_REVIEW_ROLES = (CapabilityCode.CONTRACTS_INSPECT_REVIEW,)
 CONTINUITY_WRITE_ROLES = (CapabilityCode.CONTINUITY_MANAGE,)
 CONTINUITY_REVIEW_ROLES = (CapabilityCode.CONTINUITY_REVIEW,)
+# An exercise tests an approved plan; one awaiting review after a partial result can be tested again.
+EXERCISABLE_PLAN_STATUSES = {ContinuityPlanStatus.APPROVED, ContinuityPlanStatus.REVIEW_REQUIRED}
+
+
+def require_exercisable_plan(plan) -> None:
+    if plan.status not in EXERCISABLE_PLAN_STATUSES:
+        raise PermissionDenied(gettext("Plan and carry out exercises only on an approved continuity plan."))
+
+
 SUPPLIER_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
@@ -1709,6 +1718,8 @@ def complete_continuity_exercise(
     )
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError(gettext("Only a planned exercise can be completed."))
+    if exercise.plan.status not in EXERCISABLE_PLAN_STATUSES:
+        raise ValidationError(gettext("Plan and carry out exercises only on an approved continuity plan."))
     if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", exercise.plan.unit_id):
         raise ValidationError(gettext("The user cannot complete exercises in this scope."))
     if outcome not in {

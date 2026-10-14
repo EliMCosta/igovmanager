@@ -57727,3 +57727,6 @@ msgstr "Somente os gestores de planejamento da unidade fazem a triagem de demand
 
 msgid "The risk policy must be approved by someone other than its authors."
 msgstr "A política de riscos deve ser aprovada por alguém que não seja um de seus autores."
+
+msgid "Plan and carry out exercises only on an approved continuity plan."
+msgstr "Planeje e realize exercícios somente sobre um plano de continuidade aprovado."

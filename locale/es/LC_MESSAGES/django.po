@@ -58032,3 +58032,6 @@ msgstr "Solo los gestores de planificación de la unidad clasifican las demandas
 
 msgid "The risk policy must be approved by someone other than its authors."
 msgstr "La política de riesgos debe aprobarla alguien distinto de sus autores."
+
+msgid "Plan and carry out exercises only on an approved continuity plan."
+msgstr "Planifique y realice ejercicios solo sobre un plan de continuidad aprobado."

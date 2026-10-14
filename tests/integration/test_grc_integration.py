@@ -354,7 +354,7 @@ def test_planning_requires_material_risk_in_central_register(planning_case, unit
     assert not pdca.planning_issues(revision)
 
 
-def test_continuity_rejects_success_when_recovery_target_failed(unit, user_factory):
+def test_continuity_rejects_success_when_recovery_target_failed(unit, user_factory, client):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     service = m.Service.objects.create(
         name="Service",
@@ -383,6 +383,14 @@ def test_continuity_rejects_success_when_recovery_target_failed(unit, user_facto
         led_by=owner,
         exercise_type=m.ReferenceValue.objects.get(kind=m.ReferenceValueKind.EXERCISE_TYPE, code="TECHNICAL"),
     )
+    # A draft plan is not exercised: neither planned nor carried out.
+    with pytest.raises(ValidationError, match="approved continuity plan"):
+        complete_continuity_exercise(exercise, owner, outcome="SUCCESS", occurred_on=timezone.localdate())
+    client.force_login(owner)
+    assert client.get(reverse("management:continuity-exercise-create", args=[plan.pk])).status_code == 403
+    m.ContinuityPlan.objects.filter(pk=plan.pk).update(status=m.ContinuityPlanStatus.APPROVED)
+    exercise.refresh_from_db()
+    assert client.get(reverse("management:continuity-exercise-create", args=[plan.pk])).status_code == 200
     with pytest.raises(ValidationError, match="RTO/RPO"):
         complete_continuity_exercise(
             exercise,

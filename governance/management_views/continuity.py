@@ -51,12 +51,14 @@ from governance.models import (
 )
 from governance.services import pdca
 from governance.services.oversight import (
+    EXERCISABLE_PLAN_STATUSES,
     approve_continuity_plan,
     cancel_continuity_exercise,
     complete_continuity_exercise,
     continuity_attention,
     continuity_next_action,
     reassign_continuity_plan,
+    require_exercisable_plan,
     retire_continuity_plan,
     return_continuity_plan,
     submit_continuity_plan,
@@ -314,6 +316,7 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
             if plan.status != ContinuityPlanStatus.RETIRED and pdca.continuity_changed(plan)
             else "",
             "can_operate": can_operate,
+            "can_exercise": plan.status in EXERCISABLE_PLAN_STATUSES,
         },
     )
 
@@ -366,8 +369,7 @@ def continuity_exercise_edit(
         action,
         *CONTINUITY_WRITE_ROLES,
     )
-    if plan.status == ContinuityPlanStatus.RETIRED:
-        raise PermissionDenied(gettext("Plans withdrawn do not receive new exercises."))
+    require_exercisable_plan(plan)
     exercise = get_object_or_404(ContinuityExercise, pk=exercise_pk, plan=plan) if exercise_pk else None
     if exercise and exercise.outcome != ExerciseOutcome.PLANNED:
         raise PermissionDenied(gettext("Only planned exercises can be altered."))

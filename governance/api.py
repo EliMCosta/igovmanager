@@ -250,6 +250,7 @@ from governance.services.oversight import (
     reassign_contract_review,
     reassign_measurement,
     reassign_supplier_evaluation,
+    require_exercisable_plan,
     retire_continuity_plan,
     return_change,
     return_continuity_plan,
@@ -3152,8 +3153,7 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
             for role in self.write_roles
         ):
             raise PermissionDenied(gettext("The plan is beyond your scope."))
-        if plan.status == ContinuityPlanStatus.RETIRED:
-            raise PermissionDenied(gettext("Retired plans can't be exercised."))
+        require_exercisable_plan(plan)
         if (
             serializer.instance is not None
             and "plan" in serializer.validated_data
