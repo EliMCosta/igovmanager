@@ -1,6 +1,6 @@
 # Implemented process coverage
 
-The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.1.0**, schema **2**, documents 54 built-in processes, 358 activities and 463 tasks across seven categories and 19 groups: 901 classification entries and 412 BPMN artifacts. Every activity, including a single-task activity, has an explicit task diagram.
+The catalog is maintained in `governance/process_reference/catalog.json`. Catalog **2.2.0**, schema **2**, documents 54 built-in processes, 361 activities and 466 tasks across seven categories and 19 groups: 907 classification entries and 415 BPMN artifacts. Every activity, including a single-task activity, has an explicit task diagram.
 
 The catalog covers governance and management work that an institution follows up. Platform mechanics (imports and exports, background jobs, GLPI synchronization and webhooks, configurable-flow administration and organizational catalog maintenance) are not documented as processes; their job handlers are listed as exclusions in the coverage inventory.
 
@@ -92,6 +92,18 @@ Registered flow types declare their built-in reference through `reference_proces
 6. Only after semantic comparison, record source fingerprints using `.venv/bin/python -m tests.support.process_reference --record PROCESS_KEY [PROCESS_KEY ...]`. Fingerprints hash Python ASTs, including the current contract process, and never refresh as a side effect of BPMN generation. A hash is a review trigger, not evidence of behavioral equivalence.
 
 Canonical process content is English; new interface controls are translated into Portuguese and Spanish. Domain services continue to own execution and authorization.
+
+## Changes in 2.2.0
+
+The code questions the 2.1.0 review left open were resolved on 2026-10-13, and the reference follows the new behaviour:
+
+- Withdrawing a publication takes only the live version down; a new draft in preparation or review keeps its cycle.
+- A confirmed release activation completes the release through the same check as stage acceptance.
+- A procurement moves forward only; supplier selection may return to preparation while no lot has an outcome.
+- A skipped activation baseline is announced to the activator and on the project page.
+- A continuity exercise lead can record the result in the plan's unit.
+- The supplier evaluation page discards a draft and hands it to another evaluator (new activity `supplier-evaluation-handover`).
+- A demand triaged to an existing initiative follows its project, and a deferred demand returns to triage when a covering needs collection opens (new activities `demand-solutions-follow` and `demand-solutions-requeue`).
 
 ## Changes in 2.1.0
 

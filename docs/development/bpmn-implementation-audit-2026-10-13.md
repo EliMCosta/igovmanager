@@ -424,15 +424,18 @@ Contagem: A = alta, M = média, B = baixa.
 - **scrum-delivery:** o encerramento do projeto cancela só as sprints planejadas. Uma sprint ativa impede o encerramento.
 - **Destinos que exigem o id de um registro não foram usados**, porque a referência só aceita argumentos fixos. A página de passagem para operação, a de PDCA e a de disposição de achado ficaram com a lista correspondente.
 
-**Questões de código em aberto**, registradas na referência como estão hoje e pendentes de decisão:
+**Questões de código que ficaram em aberto**, decididas e resolvidas no mesmo dia (`0e4ec510`..`602d04e8`, catálogo 2.2.0):
 
-1. **Reconhecimento sem item orçamentário:** um lançamento de reconhecimento em contrato sem item orçamentário do plano não é limitado pelo empenho. Os limites do razão usam saldos atuais e ignoram a data do lançamento (`FinancialEntry._clean_charges`).
-2. **Baseline de ativação omitida em silêncio:** `_activation_baseline` não grava a baseline quando quem ativa não vê todas as tarefas, e ninguém é avisado.
-3. **Retirada de publicação:** `publication.withdraw` não confere o estado da publicação. Retirar enquanto um novo rascunho está em revisão deixa essa revisão sem saída.
-4. **Próximo passo da decisão de governança:** a página manda o dono "implementar e registrar a evidência", mas só gestores de governança conseguem registrar.
-5. **Revogação de documento orientador:** a API exige a permissão de revisão, enquanto o serviço exige gestão com "publish".
-6. **Líder do exercício de continuidade:** é escolhido entre quem atualiza registros de continuidade, mas registrar o resultado exige "execute" na unidade do plano.
-7. **Ativação do release:** `finish_activation` conclui o release sem conferir operações pendentes e sem registrar o evento de conclusão, ao contrário de `accept_stage`.
-8. **Estado da licitação:** o estado é escolhido livremente no formulário. Uma licitação pode voltar de SELECTION para PLANNED ou PREPARATION, o que reabre a edição de lotes e alocações.
-9. **Avaliação de fornecedor:** o descarte do rascunho e a troca do avaliador existem só na API, sem ação na página.
-10. **Triagem "Iniciativa existente" e "Adiada":** a demanda fica OPEN, sem acompanhamento nem lembrete. Só uma nova triagem manual ou a retirada a tiram desse estado.
+1. **Reconhecimento sem item orçamentário:** mantido. A exceção é deliberada: o contrato acompanha o orçamento fora do plano, e o razão pode estar incompleto. Os limites continuam pelo saldo atual, porque lançamentos registrados com atraso são comuns. Os avisos de consistência do contrato sinalizam esses casos.
+2. **Baseline de ativação omitida:** quem ativa recebe um aviso. A página do projeto pede aos gerentes que registrem a baseline até que ela exista (`21a1a105`).
+3. **Retirada de publicação:** a retirada tira do portal só a versão no ar. Um rascunho em preparação ou em revisão mantém o seu ciclo e ainda pode ser aprovado. A revogação de documento orientador usa a mesma regra (`0e4ec510`).
+4. **Próximo passo da decisão:** o texto passou a dizer que o dono implementa e que um gestor de governança registra a evidência. A permissão do dono não foi ampliada (`a7df4647`).
+5. **Revogação de documento orientador:** a API foi alinhada à permissão de gestão com "publish". Verificado no código, com permissões granulares as duas checagens já resultavam no mesmo código `governance.guiding_documents.publish`. A diferença existia só na declaração (`7ad56c49`).
+6. **Líder do exercício:** só pode ser escolhido quem tem "execute" na unidade do plano, na página e na API. Registrar o resultado passou a exigir "execute" também no serviço e na API, como já era na página (`ffff3c35`).
+7. **Ativação do release:** a ativação conclui o release pelo mesmo helper da aceitação da etapa. Ele espera as operações pendentes e registra o evento de conclusão (`fc7d34de`).
+8. **Estado da licitação:** a licitação só avança. SELECTION pode voltar a PREPARATION enquanto nenhum lote tiver desfecho, por exemplo na republicação do edital. CONTRACTED é só automático, e o formulário oferece apenas os estados permitidos (`3052b1d3`).
+   - Não foi exigida justificativa para o retorno: a transição já fica na trilha de auditoria.
+9. **Avaliação de fornecedor:** a página ganhou "Descartar rascunho" (só o avaliador) e "Trocar avaliador" (com motivo, aviso ao novo avaliador). As duas ações usam os mesmos serviços que a API (`d0564b97`).
+10. **Triagem "Iniciativa existente" e "Adiada"** (`602d04e8`):
+    - **Iniciativa existente:** a demanda acompanha o projeto. Com o projeto concluído, o responsável pela demanda é avisado e pode marcá-la para verificação. Com o projeto cancelado, ela volta à triagem.
+    - **Adiada:** a demanda volta à triagem, com aviso aos gestores de planejamento, quando abre uma coleta de necessidades que cobre a sua unidade.

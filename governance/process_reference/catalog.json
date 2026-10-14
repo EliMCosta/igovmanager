@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "version": "2.1.0",
-  "verified_against": "Implementation parity review of every process, 2026-10-13",
+  "version": "2.2.0",
+  "verified_against": "Implementation parity review of every process and resolution of its open code questions, 2026-10-13",
   "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
