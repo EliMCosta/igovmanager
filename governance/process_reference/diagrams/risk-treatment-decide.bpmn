@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record authority response" processRef="Process_risk-treatment-decide" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-decide" isExecutable="false">
-    <bpmn:documentation>A risk manager other than the sender records the returned decision, date and supporting document without discarding the referral history.</bpmn:documentation>
+    <bpmn:documentation>A risk manager other than the sender records the outcome (approved, returned or rejected), decision date and guidance; approval requires the PDF decision. The owner is notified; a returned or rejected treatment is adjusted and sent again.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_treatment_decide_1" name="Record authority response">
-      <bpmn:documentation>A risk manager other than the sender records the returned decision, date and supporting document without discarding the referral history.</bpmn:documentation>
+      <bpmn:documentation>A risk manager other than the sender records the outcome (approved, returned or rejected), decision date and guidance; approval requires the PDF decision. The owner is notified; a returned or rejected treatment is adjusted and sent again.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

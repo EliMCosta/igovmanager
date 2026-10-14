@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record exception request" processRef="Process_control-exception-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-exception-prepare" isExecutable="false">
-    <bpmn:documentation>Document the requested exception, affected requirement, rationale and applicable validity.</bpmn:documentation>
+    <bpmn:documentation>Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_exception_prepare_1" name="Record exception request">
-      <bpmn:documentation>Document the requested exception, affected requirement, rationale and applicable validity.</bpmn:documentation>
+      <bpmn:documentation>Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

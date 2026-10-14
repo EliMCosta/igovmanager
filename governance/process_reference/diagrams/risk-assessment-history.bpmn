@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Preserve assessment snapshot" processRef="Process_risk-assessment-history" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-history" isExecutable="false">
-    <bpmn:documentation>Retain assessment and policy history and schedule applicable review alerts.</bpmn:documentation>
+    <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_risk_assessment_history_1" name="Preserve assessment snapshot">
-      <bpmn:documentation>Retain assessment and policy history and schedule applicable review alerts.</bpmn:documentation>
+      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

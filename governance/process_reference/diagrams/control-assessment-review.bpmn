@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Review assessment independently" processRef="Process_control-assessment-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-review" isExecutable="false">
-    <bpmn:documentation>Check result, evidence and tests, then approve or return for correction.</bpmn:documentation>
+    <bpmn:documentation>A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Second-line reviewer">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_assessment_review_1" name="Review assessment independently">
-      <bpmn:documentation>Check result, evidence and tests, then approve or return for correction.</bpmn:documentation>
+      <bpmn:documentation>A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

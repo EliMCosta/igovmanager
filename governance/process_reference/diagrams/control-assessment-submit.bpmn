@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Validate and submit assessment" processRef="Process_control-assessment-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-submit" isExecutable="false">
-    <bpmn:documentation>Resolve submission issues; a conforming result requires all existing tests to pass.</bpmn:documentation>
+    <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_assessment_submit_1" name="Validate and submit assessment">
-      <bpmn:documentation>Resolve submission issues; a conforming result requires all existing tests to pass.</bpmn:documentation>
+      <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

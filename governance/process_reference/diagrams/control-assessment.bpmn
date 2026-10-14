@@ -17,6 +17,8 @@
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_pending</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_withdraw</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_3" name="Second-line reviewer">
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
@@ -32,78 +34,93 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Execute assessment and tests" calledElement="Process_control-assessment-prepare">
-      <bpmn:documentation>Assess the selected control, record the result and execute applicable tests. Attach evidence for conforming or partial results; justify not-applicable assessments.</bpmn:documentation>
+      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Validate and submit assessment" calledElement="Process_control-assessment-submit">
-      <bpmn:documentation>Resolve submission issues; a conforming result requires all existing tests to pass.</bpmn:documentation>
+      <bpmn:documentation>Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review assessment independently" calledElement="Process_control-assessment-review">
-      <bpmn:documentation>Check result, evidence and tests, then approve or return for correction.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_pending" name="Withdrawn before review?">
+      <bpmn:documentation>Withdrawn before review?</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_withdraw" name="Withdraw a submitted assessment" calledElement="Process_control-assessment-withdraw">
+      <bpmn:documentation>Before the review, the assigned executor pulls the submitted assessment back with a reason to adjust it; the designated reviewer is notified and the review leaves the queue.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_review" name="Review assessment independently" calledElement="Process_control-assessment-review">
+      <bpmn:documentation>A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Approve or return?">
       <bpmn:documentation>Approve or return?</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_freeze" name="Preserve assessment and update campaign" calledElement="Process_control-assessment-freeze">
-      <bpmn:documentation>Retain the approved assessment, calculate next due date and complete the campaign when all assessments are approved.</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:documentation>Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Approved control assessment">
       <bpmn:documentation>Approved control assessment</bpmn:documentation>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:startEvent id="Event_campaign_start" name="Maintenance due">
       <bpmn:documentation>Maintenance due</bpmn:documentation>
-      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_campaign" name="Manage assessment campaigns" calledElement="Process_control-assessment-campaign">
-      <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Use the source reassignment service to designate an eligible independent reviewer and retain the reason. Cancel a campaign through its governed action and preserve assessment and cancellation history. Generate the applicable compliance work for due controls and campaigns while respecting current baseline and exception scope.</bpmn:documentation>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:documentation>Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_campaign_end" name="Maintenance recorded">
       <bpmn:documentation>Maintenance recorded</bpmn:documentation>
-      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_submit" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_5" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_freeze" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Event_campaign_start" targetRef="Activity_campaign" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_campaign" targetRef="Event_campaign_end" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Gateway_pending" />
+    <bpmn:sequenceFlow id="Flow_4" name="Withdrawn by the executor" sourceRef="Gateway_pending" targetRef="Activity_withdraw" />
+    <bpmn:sequenceFlow id="Flow_5" name="Left for review" sourceRef="Gateway_pending" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_withdraw" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_review" targetRef="Gateway_decision" />
+    <bpmn:sequenceFlow id="Flow_8" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_9" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_freeze" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Event_campaign_start" targetRef="Activity_campaign" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_campaign" targetRef="Event_campaign_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_control-assessment">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2340" height="1400" />
+        <dc:Bounds x="40" y="40" width="2760" height="1400" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2310" height="280" />
+        <dc:Bounds x="70" y="40" width="2730" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2310" height="280" />
+        <dc:Bounds x="70" y="320" width="2730" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2310" height="280" />
+        <dc:Bounds x="70" y="600" width="2730" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2310" height="280" />
+        <dc:Bounds x="70" y="880" width="2730" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1160" width="2310" height="280" />
+        <dc:Bounds x="70" y="1160" width="2730" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="757" y="772" width="36" height="36" />
@@ -117,22 +134,31 @@
       <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit" isExpanded="false">
         <dc:Bounds x="1116" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_pending_di" bpmnElement="Gateway_pending">
+        <dc:Bounds x="1380" y="765" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="827" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_withdraw_di" bpmnElement="Activity_withdraw" isExpanded="false">
+        <dc:Bounds x="1536" y="746" width="158" height="88" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1326" y="1026" width="158" height="88" />
+        <dc:Bounds x="1746" y="1026" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="1590" y="1045" width="50" height="50" />
+        <dc:Bounds x="2010" y="1045" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="1107" width="110" height="42" />
+          <dc:Bounds x="1980" y="1107" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze" isExpanded="false">
-        <dc:Bounds x="1746" y="1306" width="158" height="88" />
+        <dc:Bounds x="2166" y="1306" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2017" y="1332" width="36" height="36" />
+        <dc:Bounds x="2437" y="1332" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="1380" width="110" height="42" />
+          <dc:Bounds x="2400" y="1380" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_campaign_start_di" bpmnElement="Event_campaign_start">
@@ -160,47 +186,69 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
         <di:waypoint x="1274" y="790" />
-        <di:waypoint x="1290" y="790" />
-        <di:waypoint x="1290" y="640" />
-        <di:waypoint x="1310" y="640" />
-        <di:waypoint x="1310" y="1070" />
-        <di:waypoint x="1326" y="1070" />
+        <di:waypoint x="1380" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1484" y="1070" />
-        <di:waypoint x="1590" y="1070" />
+        <di:waypoint x="1430" y="790" />
+        <di:waypoint x="1536" y="790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="716" width="170" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1640" y="1070" />
-        <di:waypoint x="1656" y="1070" />
-        <di:waypoint x="1656" y="654" />
-        <di:waypoint x="890" y="654" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="1430" y="790" />
+        <di:waypoint x="1446" y="790" />
+        <di:waypoint x="1446" y="640" />
+        <di:waypoint x="1730" y="640" />
+        <di:waypoint x="1730" y="1070" />
+        <di:waypoint x="1746" y="1070" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1237" y="624" width="126" height="26" />
+          <dc:Bounds x="1562.5" y="610" width="105" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1640" y="1070" />
-        <di:waypoint x="1656" y="1070" />
-        <di:waypoint x="1656" y="920" />
-        <di:waypoint x="1730" y="920" />
-        <di:waypoint x="1730" y="1350" />
-        <di:waypoint x="1746" y="1350" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1690" y="890" width="60" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="1694" y="790" />
+        <di:waypoint x="1710" y="790" />
+        <di:waypoint x="1710" y="676" />
+        <di:waypoint x="890" y="676" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1904" y="1350" />
-        <di:waypoint x="2017" y="1350" />
+        <di:waypoint x="1904" y="1070" />
+        <di:waypoint x="2010" y="1070" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="2060" y="1070" />
+        <di:waypoint x="2076" y="1070" />
+        <di:waypoint x="2076" y="690" />
+        <di:waypoint x="890" y="690" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1447" y="660" width="126" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="2060" y="1070" />
+        <di:waypoint x="2076" y="1070" />
+        <di:waypoint x="2076" y="920" />
+        <di:waypoint x="2150" y="920" />
+        <di:waypoint x="2150" y="1350" />
+        <di:waypoint x="2166" y="1350" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2110" y="890" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="2324" y="1350" />
+        <di:waypoint x="2437" y="1350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
         <di:waypoint x="163" y="230" />
         <di:waypoint x="276" y="230" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
         <di:waypoint x="434" y="230" />
         <di:waypoint x="450" y="230" />
         <di:waypoint x="450" y="80" />

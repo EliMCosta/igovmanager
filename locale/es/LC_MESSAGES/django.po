@@ -66557,3 +66557,1143 @@ msgstr "Autorizaciones urgentes pendientes y aprobadas"
 msgctxt "process reference"
 msgid "Expired requests and regularization alerts. Verify the recorded expiry and the notifications."
 msgstr "Solicitudes expiradas y alertas de regularización. Verifique la expiración registrada y las notificaciones."
+
+msgctxt "process reference"
+msgid "Risk identified, review due or acceptance returned"
+msgstr "Riesgo identificado, revisión vencida o aceptación devuelta"
+
+msgctxt "process reference"
+msgid "Any risk manager of the unit registers a risk and records its assessment; afterwards only the risk owner changes the residual, response, treatment, dates or status, and only the owner records an acceptance. Being within tolerance permits acceptance but does not require it; response selection remains explicit."
+msgstr "Cualquier gestor de riesgos de la unidad registra un riesgo y su evaluación; después, solo el responsable del riesgo cambia el residual, la respuesta, el tratamiento, las fechas o el estado, y solo el responsable registra una aceptación. Estar dentro de la tolerancia permite la aceptación, pero no la exige; la elección de la respuesta sigue siendo explícita."
+
+msgctxt "process reference"
+msgid "Planning managers link risks to planning actions. Moving a risk to Under treatment requires a linked, authorized planning action; moving it to treatment, monitoring or closure also requires the approved external decision when one is required."
+msgstr "Los gestores de planificación vinculan riesgos a acciones de la planificación. Pasar un riesgo a En tratamiento exige una acción de la planificación vinculada y autorizada; pasarlo a tratamiento, seguimiento o cierre también exige la decisión externa aprobada cuando se requiera."
+
+msgctxt "process reference"
+msgid "An acceptance above the appetite waits for a risk manager other than the owner and whoever recorded it; a risk flagged for external decision gets that decision instead."
+msgstr "Una aceptación por encima del apetito espera a un gestor de riesgos distinto del responsable y de quien la registró; un riesgo marcado para decisión externa recibe esa decisión en su lugar."
+
+msgctxt "process reference"
+msgid "A risk policy is approved by a global governance approver who is none of its authors: its creator and everyone who saved the draft."
+msgstr "Una política de riesgo la aprueba un aprobador de gobernanza global que no sea ninguno de sus autores: quien la creó y todos los que guardaron el borrador."
+
+msgctxt "process reference"
+msgid "What does the response need?: Acceptance above appetite → Approve or return an acceptance above appetite; Acceptance needing no approval → Move an accepted risk to monitoring; Treatment under way → Review outcome?."
+msgstr "¿Qué exige la respuesta?: Aceptación por encima del apetito → Aprobar o devolver una aceptación por encima del apetito; Aceptación sin aprobación necesaria → Pasar un riesgo aceptado a seguimiento; Tratamiento en curso → ¿Resultado de la revisión?."
+
+msgctxt "process reference"
+msgid "Second-line decision?: Approved → Move an accepted risk to monitoring; Returned to the owner → Assess under current policy."
+msgstr "¿Decisión de la segunda línea?: Aprobado → Pasar un riesgo aceptado a seguimiento; Devuelto al responsable → Evaluar según la política vigente."
+
+msgctxt "process reference"
+msgid "Review outcome?: Reassess → Assess under current policy; Close the risk → Close the risk with justification."
+msgstr "¿Resultado de la revisión?: Reevaluar → Evaluar según la política vigente; Cerrar el riesgo → Cerrar el riesgo con justificación."
+
+msgctxt "process reference"
+msgid "Risk identified"
+msgstr "Riesgo identificado"
+
+msgctxt "process reference"
+msgid "Review due, acceptance returned or evidence changed"
+msgstr "Revisión vencida, aceptación devuelta o evidencia modificada"
+
+msgctxt "process reference"
+msgid "What does the response need?"
+msgstr "¿Qué exige la respuesta?"
+
+msgctxt "process reference"
+msgid "Approve or return an acceptance above appetite"
+msgstr "Aprobar o devolver una aceptación por encima del apetito"
+
+msgctxt "process reference"
+msgid "Second-line decision?"
+msgstr "¿Decisión de la segunda línea?"
+
+msgctxt "process reference"
+msgid "Move an accepted risk to monitoring"
+msgstr "Pasar un riesgo aceptado a seguimiento"
+
+msgctxt "process reference"
+msgid "Close the risk with justification"
+msgstr "Cerrar el riesgo con justificación"
+
+msgctxt "process reference"
+msgid "Risk closed"
+msgstr "Riesgo cerrado"
+
+msgctxt "process reference"
+msgid "Flag due risk reviews"
+msgstr "Señalar revisiones de riesgo vencidas"
+
+msgctxt "process reference"
+msgid "Owners and risk managers notified"
+msgstr "Responsables y gestores de riesgos notificados"
+
+msgctxt "process reference"
+msgid "Acceptance above appetite"
+msgstr "Aceptación por encima del apetito"
+
+msgctxt "process reference"
+msgid "Acceptance needing no approval"
+msgstr "Aceptación sin aprobación necesaria"
+
+msgctxt "process reference"
+msgid "Treatment under way"
+msgstr "Tratamiento en curso"
+
+msgctxt "process reference"
+msgid "Returned to the owner"
+msgstr "Devuelto al responsable"
+
+msgctxt "process reference"
+msgid "Reassess"
+msgstr "Reevaluar"
+
+msgctxt "process reference"
+msgid "Close the risk"
+msgstr "Cerrar el riesgo"
+
+msgctxt "process reference"
+msgid "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment."
+msgstr "Registre el riesgo en su unidad con un responsable que pueda actualizar riesgos en ella y vincule los controles afectados. El mismo formulario registra probabilidad, impacto y respuesta, y al guardar se registra la primera evaluación; solo el responsable puede registrar una aceptación. Los gestores de planificación vinculan las acciones de la planificación: pídales cobertura desde la página del riesgo cuando necesite tratamiento."
+
+msgctxt "process reference"
+msgid "Risk description, unit, eligible owner and affected controls"
+msgstr "Descripción del riesgo, unidad, responsable elegible y controles afectados"
+
+msgctxt "process reference"
+msgid "Registered risk with controls and its first assessment"
+msgstr "Riesgo registrado con controles y su primera evaluación"
+
+msgctxt "process reference"
+msgid "Risk identified from the risk list, a compliance finding or a failed control test"
+msgstr "Riesgo identificado en la lista de riesgos, en un hallazgo de cumplimiento o en una prueba de control fallida"
+
+msgctxt "process reference"
+msgid "Governance create permission in the risk unit; the owner is active and can update risks in that unit; an approved risk policy in effect."
+msgstr "Permiso de creación de gobernanza en la unidad del riesgo; el responsable está activo y puede actualizar riesgos en esa unidad; política de riesgo aprobada vigente."
+
+msgctxt "process reference"
+msgid "Saved risk, linked controls, first assessment snapshot and, when asked, an open planning coverage request."
+msgstr "Riesgo guardado, controles vinculados, registro de la primera evaluación y, cuando se pidió, una solicitud abierta de cobertura de la planificación."
+
+msgctxt "process reference"
+msgid "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval."
+msgstr "Reevalúe el riesgo según la política vigente cuando venza su revisión, se devuelva una aceptación o cambie la evidencia. Cualquier gestor de riesgos de la unidad puede actualizar la probabilidad y el impacto inherentes; solo el responsable cambia el residual, la respuesta, el tratamiento, las fechas o el estado. Cambiar un campo evaluado exige una justificación y registra una nueva evaluación; un nuevo residual o una nueva aceptación anula la aprobación anterior de la segunda línea."
+
+msgctxt "process reference"
+msgid "Risk evidence and the approved policy in effect"
+msgstr "Evidencias del riesgo y política aprobada vigente"
+
+msgctxt "process reference"
+msgid "Review due, acceptance returned or new evidence"
+msgstr "Revisión vencida, aceptación devuelta o nueva evidencia"
+
+msgctxt "process reference"
+msgid "Governance update permission in the risk unit and an approved risk policy in effect; owner-only fields require being the risk owner."
+msgstr "Permiso de actualización de gobernanza en la unidad del riesgo y política de riesgo aprobada vigente; los campos exclusivos del responsable exigen ser el responsable del riesgo."
+
+msgctxt "process reference"
+msgid "Updated risk and RISK_ASSESSED audit event with the assessment snapshot and justification."
+msgstr "Riesgo actualizado y evento de auditoría RISK_ASSESSED con el registro de la evaluación y la justificación."
+
+msgctxt "process reference"
+msgid "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead."
+msgstr "Solo el responsable del riesgo registra una aceptación, con justificación, fecha de vigencia futura y revisión hasta esa fecha, dentro de la tolerancia y por debajo del umbral de escalamiento. Por encima del apetito, espera la aprobación de la segunda línea antes del seguimiento; un riesgo marcado para decisión externa espera esa decisión en su lugar."
+
+msgctxt "process reference"
+msgid "Actor is the risk owner; residual exposure within tolerance and below the escalation threshold of the policy in effect."
+msgstr "El actor es el responsable del riesgo; exposición residual dentro de la tolerancia y por debajo del umbral de escalamiento de la política vigente."
+
+msgctxt "process reference"
+msgid "ACCEPTANCE assessment snapshot with validity date, review date and justification; second-line decision task when above appetite."
+msgstr "Registro de evaluación ACCEPTANCE con fecha de vigencia, fecha de revisión y justificación; tarea de decisión de la segunda línea cuando está por encima del apetito."
+
+msgctxt "process reference"
+msgid "Record the mitigate, transfer or avoid response and its treatment plan, flag when an external decision is required, and run the treatment in risk treatment. Setting the status to Under treatment requires a linked, authorized planning action and, when required, the approved external decision of the current treatment."
+msgstr "Registre la respuesta de mitigar, transferir o evitar y su plan de tratamiento, marque cuando se requiera una decisión externa y lleve el tratamiento en el tratamiento de riesgos. Pasar el estado a En tratamiento exige una acción de la planificación vinculada y autorizada y, cuando se requiera, la decisión externa aprobada del tratamiento actual."
+
+msgctxt "process reference"
+msgid "Actor is the risk owner. Under treatment: a planning action linked to the risk and authorized by an approved plan or urgent authorization; the approved external decision when the risk is flagged or at the escalation threshold."
+msgstr "El actor es el responsable del riesgo. En tratamiento: una acción de la planificación vinculada al riesgo y autorizada por un plan aprobado o por una autorización urgente; la decisión externa aprobada cuando el riesgo está marcado o en el umbral de escalamiento."
+
+msgctxt "process reference"
+msgid "TREATMENT or REASSESSMENT assessment snapshot with response, treatment plan and status."
+msgstr "Registro de evaluación TREATMENT o REASSESSMENT con respuesta, plan de tratamiento y estado."
+
+msgctxt "process reference"
+msgid "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers."
+msgstr "Cada evaluación guardada conserva un registro inmutable con la versión de la política, el tipo de decisión, las puntuaciones, la respuesta, las fechas, el estado y la justificación, y registra RISK_ASSESSED. Una aceptación por encima del apetito abre la tarea de decisión de la segunda línea y notifica a los demás gestores de riesgos de la unidad."
+
+msgctxt "process reference"
+msgid "Assessment and policy in effect"
+msgstr "Evaluación y política vigente"
+
+msgctxt "process reference"
+msgid "Risk snapshot and second-line decision task when needed"
+msgstr "Registro del riesgo y tarea de decisión de la segunda línea cuando se necesita"
+
+msgctxt "process reference"
+msgid "Risk registered or saved with a changed assessed field"
+msgstr "Riesgo registrado o guardado con un campo evaluado modificado"
+
+msgctxt "process reference"
+msgid "An approved risk policy in effect."
+msgstr "Política de riesgo aprobada vigente."
+
+msgctxt "process reference"
+msgid "Risk assessment snapshot and RISK_ASSESSED audit event."
+msgstr "Registro de la evaluación del riesgo y evento de auditoría RISK_ASSESSED."
+
+msgctxt "process reference"
+msgid "Risk requires treatment, external decision or the organizational program"
+msgstr "El riesgo requiere tratamiento, decisión externa o el programa organizacional"
+
+msgctxt "process reference"
+msgid "An external decision is required when the risk is flagged for it or its residual reaches the escalation threshold. Only an APPROVED return with a document for the unchanged current treatment releases treatment, monitoring and closure; a changed treatment must be sent again."
+msgstr "Se requiere una decisión externa cuando el riesgo está marcado para ella o su residual alcanza el umbral de escalamiento. Solo un retorno APPROVED con documento para el tratamiento actual sin cambios habilita tratamiento, seguimiento y cierre; un tratamiento modificado debe enviarse de nuevo."
+
+msgctxt "process reference"
+msgid "Mitigation actions are tasks owned by the risk and run outside the planning gate; the risk itself needs an authorized planning action to be Under treatment."
+msgstr "Las medidas de mitigación son tareas del propio riesgo y se ejecutan fuera del control de la planificación; el riesgo en sí necesita una acción de la planificación autorizada para estar En tratamiento."
+
+msgctxt "process reference"
+msgid "External decision required?: Yes → Send treatment for external decision; No → Follow treatment and reassess."
+msgstr "¿Se requiere decisión externa?: Sí → Enviar el tratamiento a decisión externa; No → Dar seguimiento al tratamiento y reevaluar."
+
+msgctxt "process reference"
+msgid "Authority response?: Approved for the current treatment → Follow treatment and reassess; Returned or rejected → Define treatment and actions."
+msgstr "¿Respuesta de la autoridad?: Aprobado para el tratamiento actual → Dar seguimiento al tratamiento y reevaluar; Devuelto o rechazado → Definir tratamiento y acciones."
+
+msgctxt "process reference"
+msgid "External decision required?"
+msgstr "¿Se requiere decisión externa?"
+
+msgctxt "process reference"
+msgid "Send treatment for external decision"
+msgstr "Enviar el tratamiento a decisión externa"
+
+msgctxt "process reference"
+msgid "Authority response?"
+msgstr "¿Respuesta de la autoridad?"
+
+msgctxt "process reference"
+msgid "Risk proposed for the organizational program"
+msgstr "Riesgo propuesto para el programa organizacional"
+
+msgctxt "process reference"
+msgid "Include a risk in the organizational program"
+msgstr "Incluir un riesgo en el programa organizacional"
+
+msgctxt "process reference"
+msgid "Risk in the organizational program"
+msgstr "Riesgo en el programa organizacional"
+
+msgctxt "process reference"
+msgid "Due returns queued for risk managers"
+msgstr "Retornos vencidos en la cola de los gestores de riesgos"
+
+msgctxt "process reference"
+msgid "When the response arrives"
+msgstr "Cuando llegue la respuesta"
+
+msgctxt "process reference"
+msgid "Approved for the current treatment"
+msgstr "Aprobado para el tratamiento actual"
+
+msgctxt "process reference"
+msgid "Returned or rejected"
+msgstr "Devuelto o rechazado"
+
+msgctxt "process reference"
+msgid "The risk owner records the treatment plan and adds mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the owner when done or cancelled. The owner may cancel an open action with a reason; a closed risk takes no new actions."
+msgstr "El responsable del riesgo registra el plan de tratamiento y agrega medidas de mitigación como tareas con responsable y plazo; se abren desde el riesgo, sin vínculo con una acción del plan, avisan al ejecutor e informan al responsable cuando se completan o cancelan. El responsable puede cancelar una medida abierta con un motivo; un riesgo cerrado no admite nuevas medidas."
+
+msgctxt "process reference"
+msgid "Actor is the risk owner with governance update permission in the risk unit; assignee active and able to work tasks in the unit."
+msgstr "El actor es el responsable del riesgo, con permiso de actualización de gobernanza en la unidad del riesgo; ejecutor activo y apto para trabajar en tareas de la unidad."
+
+msgctxt "process reference"
+msgid "Treatment plan, RiskTreatmentAction tasks and TREATMENT_ACTION_CANCELLED transitions for cancelled actions."
+msgstr "Plan de tratamiento, tareas RiskTreatmentAction y transiciones TREATMENT_ACTION_CANCELLED de las medidas canceladas."
+
+msgctxt "process reference"
+msgid "Any risk manager of the unit sends the current treatment to the external authority with protocol, sending date, expected return date and optional PDF. It freezes the treatment, replaces pending referrals of an earlier treatment and notifies the unit's other risk managers, who record the return."
+msgstr "Cualquier gestor de riesgos de la unidad envía el tratamiento actual a la autoridad externa con protocolo, fecha de envío, fecha prevista de retorno y PDF opcional. El envío congela el tratamiento, reemplaza las derivaciones pendientes de un tratamiento anterior y notifica a los demás gestores de riesgos de la unidad, que registran el retorno."
+
+msgctxt "process reference"
+msgid "Current treatment, authority, protocol and expected return date"
+msgstr "Tratamiento actual, autoridad, protocolo y fecha prevista de retorno"
+
+msgctxt "process reference"
+msgid "External decision required for the current treatment"
+msgstr "Decisión externa requerida para el tratamiento actual"
+
+msgctxt "process reference"
+msgid "Governance update permission in the risk unit; risk not closed; the current treatment is not already awaiting a return."
+msgstr "Permiso de actualización de gobernanza en la unidad del riesgo; riesgo no cerrado; el tratamiento actual aún no espera un retorno."
+
+msgctxt "process reference"
+msgid "Referral with treatment hash and snapshot, TREATMENT_SENT transition and replaced referrals."
+msgstr "Derivación con hash y registro del tratamiento, transición TREATMENT_SENT y derivaciones reemplazadas."
+
+msgctxt "process reference"
+msgid "A risk manager other than the sender records the outcome (approved, returned or rejected), decision date and guidance; approval requires the PDF decision. The owner is notified; a returned or rejected treatment is adjusted and sent again."
+msgstr "Un gestor de riesgos distinto de quien envió registra el resultado (aprobado, devuelto o rechazado), la fecha de la decisión y las orientaciones; la aprobación exige la decisión en PDF. Se notifica al responsable; un tratamiento devuelto o rechazado se ajusta y se envía de nuevo."
+
+msgctxt "process reference"
+msgid "Pending referral; governance update permission in the risk unit; actor is not the sender; decision date between sending and today."
+msgstr "Derivación pendiente; permiso de actualización de gobernanza en la unidad del riesgo; el actor no es quien envió; fecha de la decisión entre el envío y hoy."
+
+msgctxt "process reference"
+msgid "Referral outcome, decision date, notes, returning actor, optional document hash and TREATMENT_RETURNED transition."
+msgstr "Resultado de la derivación, fecha de la decisión, notas, actor que registró el retorno, hash opcional del documento y transición TREATMENT_RETURNED."
+
+msgctxt "process reference"
+msgid "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required."
+msgstr "Siga las medidas de mitigación y reevalúe el riesgo a medida que cambie la evidencia. Los cambios de estado pasan por la evaluación de riesgos: En tratamiento exige una acción de la planificación autorizada, y tratamiento, seguimiento y cierre exigen la decisión externa aprobada del tratamiento actual cuando se requiera."
+
+msgctxt "process reference"
+msgid "Actor is the risk owner; gates of risk assessment for status changes."
+msgstr "El actor es el responsable del riesgo; controles de la evaluación de riesgos para los cambios de estado."
+
+msgctxt "process reference"
+msgid "Finished or cancelled mitigation actions and a new assessment snapshot."
+msgstr "Medidas de mitigación completadas o canceladas y nuevo registro de evaluación."
+
+msgctxt "process reference"
+msgid "With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once."
+msgstr "En la programación diaria de los informes de GRC, cada derivación pendiente de un riesgo abierto cuya fecha prevista de retorno llegó se convierte en una tarea para los gestores de riesgos de la unidad distintos de quien envió, a quienes se les recuerda una vez."
+
+msgctxt "process reference"
+msgid "Pending referrals whose return is due"
+msgstr "Derivaciones pendientes con retorno vencido"
+
+msgctxt "process reference"
+msgid "Return tasks and reminders for risk managers"
+msgstr "Tareas de retorno y recordatorios para los gestores de riesgos"
+
+msgctxt "process reference"
+msgid "Scheduled grc.report.schedule job."
+msgstr "Trabajo programado grc.report.schedule."
+
+msgctxt "process reference"
+msgid "Pending return task per due referral and deduplicated notifications."
+msgstr "Tarea de retorno pendiente por derivación vencida y notificaciones sin duplicados."
+
+msgctxt "process reference"
+msgid "An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified. Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program."
+msgstr "Un gestor de gobernanza organizacional incluye un riesgo departamental, solo o a partir de las sugerencias de riesgos vinculados a hallazgos de auditoría externa. El riesgo recibe un identificador institucional; se notifica a su responsable y a los gestores de gobernanza. Vincular riesgos a un hallazgo incluye cada uno cuya evaluación sea una deficiencia MCR aprobada y registra el hallazgo como origen de los riesgos que ya están en el programa."
+
+msgctxt "process reference"
+msgid "Departmental risk or risk linked to a finding"
+msgstr "Riesgo departamental o riesgo vinculado a un hallazgo"
+
+msgctxt "process reference"
+msgid "Institutional risk identifier and notices"
+msgstr "Identificador institucional del riesgo y avisos"
+
+msgctxt "process reference"
+msgid "How is it included?"
+msgstr "¿Cómo se incluye?"
+
+msgctxt "process reference"
+msgid "Manual inclusion"
+msgstr "Inclusión manual"
+
+msgctxt "process reference"
+msgid "Linked to a finding"
+msgstr "Vinculado a un hallazgo"
+
+msgctxt "process reference"
+msgid "Include a risk manually"
+msgstr "Incluir un riesgo manualmente"
+
+msgctxt "process reference"
+msgid "Include a risk linked to a confirmed MCR finding"
+msgstr "Incluir un riesgo vinculado a un hallazgo MCR confirmado"
+
+msgctxt "process reference"
+msgid "An organizational governance manager includes a departmental risk, alone or from the suggestions of risks linked to external audit findings. The risk gets an institutional identifier; its owner and the governance managers are notified."
+msgstr "Un gestor de gobernanza organizacional incluye un riesgo departamental, solo o a partir de las sugerencias de riesgos vinculados a hallazgos de auditoría externa. El riesgo recibe un identificador institucional; se notifica a su responsable y a los gestores de gobernanza."
+
+msgctxt "process reference"
+msgid "Departmental risk with an eligible owner"
+msgstr "Riesgo departamental con responsable elegible"
+
+msgctxt "process reference"
+msgid "Global governance update permission; the risk owner is active and can update risks in the unit."
+msgstr "Permiso global de actualización de gobernanza; el responsable del riesgo está activo y puede actualizar riesgos en la unidad."
+
+msgctxt "process reference"
+msgid "Program, institutional identifier, inclusion date and RISK_INSTITUTIONAL_ADMISSION transition."
+msgstr "Programa, identificador institucional, fecha de inclusión y transición RISK_INSTITUTIONAL_ADMISSION."
+
+msgctxt "process reference"
+msgid "Linking risks to a finding includes each one whose assessment is an approved MCR deficiency, and records the finding as origin of risks already in the program."
+msgstr "Vincular riesgos a un hallazgo incluye cada uno cuya evaluación sea una deficiencia MCR aprobada y registra el hallazgo como origen de los riesgos que ya están en el programa."
+
+msgctxt "process reference"
+msgid "Finding with approved MCR deficiency and linked risks"
+msgstr "Hallazgo con deficiencia MCR aprobada y riesgos vinculados"
+
+msgctxt "process reference"
+msgid "Institutional risk and finding origin"
+msgstr "Riesgo institucional y origen en el hallazgo"
+
+msgctxt "process reference"
+msgid "Risk linked to a compliance finding"
+msgstr "Riesgo vinculado a un hallazgo de cumplimiento"
+
+msgctxt "process reference"
+msgid "Approved assessment of an MCR control with a partial or nonconforming result or a failed test."
+msgstr "Evaluación aprobada de un control MCR con resultado parcial o no conforme o con una prueba fallida."
+
+msgctxt "process reference"
+msgid "Institutional identifier and RISK_INSTITUTIONAL_ADMISSION or RISK_ORIGIN_LINKED transition."
+msgstr "Identificador institucional y transición RISK_INSTITUTIONAL_ADMISSION o RISK_ORIGIN_LINKED."
+
+msgctxt "process reference"
+msgid "Activation requires planning coverage: a management commitment in an approved, current plan or a valid urgent authorization."
+msgstr "La activación exige cobertura de la planificación: un compromiso de gestión en un plan aprobado y vigente o una autorización urgente válida."
+
+msgctxt "process reference"
+msgid "Carried-over tests get no approved procedure: a procedure is approved for its own test, so each copy is reviewed again before campaigns or recurrence use it."
+msgstr "Las pruebas heredadas no reciben procedimiento aprobado: un procedimiento se aprueba para su propia prueba, así que cada copia se revisa de nuevo antes de que las campañas o la recurrencia la usen."
+
+msgctxt "process reference"
+msgid "Ready to activate?: All checks ready → Activate baseline; Checks pending → Define requirements and responsibilities; Draft abandoned → Discard a draft baseline."
+msgstr "¿Lista para activar?: Todas las verificaciones listas → Activar línea base; Verificaciones pendientes → Definir requisitos y responsabilidades; Borrador abandonado → Descartar una línea base en borrador."
+
+msgctxt "process reference"
+msgid "Ready to activate?"
+msgstr "¿Lista para activar?"
+
+msgctxt "process reference"
+msgid "Discard a draft baseline"
+msgstr "Descartar una línea base en borrador"
+
+msgctxt "process reference"
+msgid "Discarded draft baseline"
+msgstr "Línea base en borrador descartada"
+
+msgctxt "process reference"
+msgid "Program no longer needed"
+msgstr "El programa ya no es necesario"
+
+msgctxt "process reference"
+msgid "Archive a compliance program"
+msgstr "Archivar un programa de cumplimiento"
+
+msgctxt "process reference"
+msgid "Archived program"
+msgstr "Programa archivado"
+
+msgctxt "process reference"
+msgid "All checks ready"
+msgstr "Todas las verificaciones listas"
+
+msgctxt "process reference"
+msgid "Checks pending"
+msgstr "Verificaciones pendientes"
+
+msgctxt "process reference"
+msgid "Draft abandoned"
+msgstr "Borrador abandonado"
+
+msgctxt "process reference"
+msgid "Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns."
+msgstr "Cree el programa y luego su próxima línea base en borrador para una versión del SCF; un programa de unidad adopta la revisión institucional activa. El borrador copia de la línea base actual los controles directos, los requisitos aún aprobados y mapeados a la versión, la configuración de los controles, los vínculos, la RASCI y las pruebas, y avisa lo que no se copió. Las pruebas heredadas llegan sin procedimiento aprobado, y el aviso indica cuántos procedimientos revisar de nuevo antes de las campañas."
+
+msgctxt "process reference"
+msgid "SCF release, institutional inheritance and current baseline"
+msgstr "Versión del SCF, herencia institucional y línea base actual"
+
+msgctxt "process reference"
+msgid "Program draft baseline and carry-over warnings"
+msgstr "Línea base en borrador del programa y avisos de la copia"
+
+msgctxt "process reference"
+msgid "Compliance program create permission in the program scope; program not archived and without another draft."
+msgstr "Permiso de creación en el programa de cumplimiento, en el alcance del programa; programa no archivado y sin otro borrador."
+
+msgctxt "process reference"
+msgid "DRAFT baseline revision and the warnings shown on creation."
+msgstr "Revisión de la línea base en DRAFT y los avisos mostrados al crearla."
+
+msgctxt "process reference"
+msgid "Add normative requirements and direct controls, apply or adjust each control's owner, execution mode, target maturity, cadence and linked resources, and assign the RASCI responsibilities. Ask the unit's planning managers for coverage when the baseline has no planning commitment."
+msgstr "Agregue requisitos normativos y controles directos, aplique o ajuste el responsable, el modo de ejecución, la madurez objetivo, la cadencia y los recursos vinculados de cada control y asigne las responsabilidades RASCI. Pida cobertura a los gestores de planificación de la unidad cuando la línea base no tenga compromiso en la planificación."
+
+msgctxt "process reference"
+msgid "Draft baseline; compliance program update and assign permissions in the program scope."
+msgstr "Línea base en borrador; permisos de actualización y asignación en el programa de cumplimiento, en el alcance del programa."
+
+msgctxt "process reference"
+msgid "Baseline requirements, program controls with settings and RASCI assignments."
+msgstr "Requisitos de la línea base, controles del programa con configuración y asignaciones RASCI."
+
+msgctxt "process reference"
+msgid "The draft baseline page lists each activation check with its pending count: approved normative sources, with laws, regulations and contracts classified as mandatory, at least one control, an active adopted organizational revision, decided exception requests, active owners, a valid RASCI, linked resources in the unit, target maturity, defined cadence and planning coverage. It only informs; activation enforces the same checks."
+msgstr "La página de la línea base en borrador enumera cada verificación de activación con su número de pendientes: fuentes normativas aprobadas, con leyes, reglamentos y contratos clasificados como obligatorios, al menos un control, una revisión organizacional adoptada y activa, solicitudes de excepción decididas, responsables activos, una RASCI válida, recursos vinculados en la unidad, madurez objetivo, cadencia definida y cobertura de la planificación. Solo informa; la activación aplica las mismas verificaciones."
+
+msgctxt "process reference"
+msgid "Readiness checklist"
+msgstr "Lista de verificación de preparación"
+
+msgctxt "process reference"
+msgid "Draft baseline."
+msgstr "Línea base en borrador."
+
+msgctxt "process reference"
+msgid "Readiness checklist on the baseline page."
+msgstr "Lista de verificación de preparación en la página de la línea base."
+
+msgctxt "process reference"
+msgid "Activate the ready baseline through the authorized program action. Activation rebuilds and checks the controls, requires planning coverage, replaces the previously active baseline and becomes the program's current one; its approved exceptions then remove their controls' open assessments from running campaigns."
+msgstr "Active la línea base lista mediante la acción autorizada del programa. La activación reconstruye y verifica los controles, exige cobertura de la planificación, reemplaza la línea base activa anterior y pasa a ser la actual del programa; sus excepciones aprobadas retiran entonces las evaluaciones abiertas de sus controles de las campañas en curso."
+
+msgctxt "process reference"
+msgid "Draft baseline passing every readiness check; compliance program execute permission; program not archived. Planning gate: a management commitment in an approved, current plan or a valid urgent authorization."
+msgstr "Línea base en borrador que pasa todas las verificaciones de preparación; permiso de ejecución en el programa de cumplimiento; programa no archivado. Control de la planificación: un compromiso de gestión en un plan aprobado y vigente o una autorización urgente válida."
+
+msgctxt "process reference"
+msgid "ACTIVE baseline with snapshot hash, superseded previous baseline and BASELINE_ACTIVATED audit event."
+msgstr "Línea base ACTIVE con hash del registro, línea base anterior reemplazada y evento de auditoría BASELINE_ACTIVATED."
+
+msgctxt "process reference"
+msgid "Reconcile risk links of removed controls to the active baseline, apply the approved exceptions to running campaigns and notify the RASCI holders of their planned controls. First assessments are scheduled separately."
+msgstr "Concilie con la línea base activa los vínculos de riesgo de los controles eliminados, aplique las excepciones aprobadas a las campañas en curso y notifique a los titulares de la RASCI sus controles planificados. Las primeras evaluaciones se programan aparte."
+
+msgctxt "process reference"
+msgid "Reconciled risk control links, removed excepted assessments and notifications."
+msgstr "Vínculos de riesgo y control conciliados, evaluaciones exceptuadas eliminadas y notificaciones."
+
+msgctxt "process reference"
+msgid "Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced."
+msgstr "Descarte un borrador que nunca se activará, por ejemplo cuando su revisión organizacional adoptada fue reemplazada, para que el programa pueda iniciar un nuevo borrador. El borrador queda en el historial como reemplazado."
+
+msgctxt "process reference"
+msgid "Draft baseline without pending exception requests"
+msgstr "Línea base en borrador sin solicitudes de excepción pendientes"
+
+msgctxt "process reference"
+msgid "Discarded draft kept in history"
+msgstr "Borrador descartado conservado en el historial"
+
+msgctxt "process reference"
+msgid "Draft baseline will not be activated"
+msgstr "La línea base en borrador no se activará"
+
+msgctxt "process reference"
+msgid "Draft baseline; compliance program delete permission; no exception request awaiting decision."
+msgstr "Línea base en borrador; permiso de eliminación en el programa de cumplimiento; ninguna solicitud de excepción en espera de decisión."
+
+msgctxt "process reference"
+msgid "Baseline in SUPERSEDED state and COMPLIANCE_BASELINE_DISCARDED audit event."
+msgstr "Línea base en estado SUPERSEDED y evento de auditoría COMPLIANCE_BASELINE_DISCARDED."
+
+msgctxt "process reference"
+msgid "Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it."
+msgstr "Archive el programa con un motivo cuando ninguna campaña esté activa. Un programa archivado no admite nuevas revisiones, activaciones, campañas ni excepciones, y los trabajos diarios lo omiten."
+
+msgctxt "process reference"
+msgid "Program without active campaigns and a reason"
+msgstr "Programa sin campañas activas y un motivo"
+
+msgctxt "process reference"
+msgid "Compliance program delete permission; no active campaign; nonempty reason."
+msgstr "Permiso de eliminación en el programa de cumplimiento; ninguna campaña activa; motivo no vacío."
+
+msgctxt "process reference"
+msgid "ARCHIVED status, archiving actor, timestamp, reason and COMPLIANCE_PROGRAM_ARCHIVED audit event."
+msgstr "Estado ARCHIVED, actor del archivo, fecha y hora, motivo y evento de auditoría COMPLIANCE_PROGRAM_ARCHIVED."
+
+msgctxt "process reference"
+msgid "Campaigns and recurrence run only on a baseline with planning coverage: a management commitment in an approved, current plan or a valid urgent authorization."
+msgstr "Las campañas y la recurrencia solo se ejecutan sobre una línea base con cobertura de la planificación: un compromiso de gestión en un plan aprobado y vigente o una autorización urgente válida."
+
+msgctxt "process reference"
+msgid "A campaign whose open assessments are all removed without any approval is cancelled automatically."
+msgstr "Una campaña cuyas evaluaciones abiertas se eliminan todas sin ninguna aprobación se cancela automáticamente."
+
+msgctxt "process reference"
+msgid "Withdrawn before review?: Withdrawn by the executor → Withdraw a submitted assessment; Left for review → Review assessment independently."
+msgstr "¿Retirada antes de la revisión?: Retirada por el ejecutor → Retirar una evaluación enviada; Mantenida para revisión → Revisar la evaluación de forma independiente."
+
+msgctxt "process reference"
+msgid "Withdrawn before review?"
+msgstr "¿Retirada antes de la revisión?"
+
+msgctxt "process reference"
+msgid "Withdraw a submitted assessment"
+msgstr "Retirar una evaluación enviada"
+
+msgctxt "process reference"
+msgid "Withdrawn by the executor"
+msgstr "Retirada por el ejecutor"
+
+msgctxt "process reference"
+msgid "Left for review"
+msgstr "Mantenida para revisión"
+
+msgctxt "process reference"
+msgid "Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones."
+msgstr "Evalúe el control seleccionado: registre el resultado de cada prueba, el resultado general y la madurez actual. El ejecutor o un gestor del programa puede agregar otra prueba activa del control; la evaluación guarda el registro de su procedimiento aprobado. Adjunte nueva evidencia o reutilice evidencia anterior para resultados conformes o parciales; describa la deficiencia de los resultados parciales o no conformes y justifique los no aplicables."
+
+msgctxt "process reference"
+msgid "Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure."
+msgstr "Evalúe el control seleccionado: registre el resultado de cada prueba, el resultado general y la madurez actual. El ejecutor o un gestor del programa puede agregar otra prueba activa del control; la evaluación guarda el registro de su procedimiento aprobado."
+
+msgctxt "process reference"
+msgid "Assigned executor with compliance program execute permission; active campaign; assessment in draft, in progress or returned. The campaign already passed the baseline planning gate."
+msgstr "Ejecutor asignado con permiso de ejecución en el programa de cumplimiento; campaña activa; evaluación en borrador, en curso o devuelta. La campaña ya pasó el control de la planificación de la línea base."
+
+msgctxt "process reference"
+msgid "Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones."
+msgstr "Adjunte nueva evidencia o reutilice evidencia anterior para resultados conformes o parciales; describa la deficiencia de los resultados parciales o no conformes y justifique los no aplicables."
+
+msgctxt "process reference"
+msgid "Assigned executor of an open assessment in an active campaign."
+msgstr "Ejecutor asignado de una evaluación abierta en una campaña activa."
+
+msgctxt "process reference"
+msgid "Only the assigned executor submits. Every test needs a Pass or Fail result, the assessment an overall result and maturity; a conforming or partial result needs unexpired evidence, a conforming one all tests passed; partial, nonconforming and not-applicable results need a justification, and any failed test a linked risk. The reviewers are notified."
+msgstr "Solo el ejecutor asignado envía. Toda prueba necesita un resultado Aprobado o Reprobado, y la evaluación, un resultado general y la madurez; un resultado conforme o parcial necesita evidencia vigente, y uno conforme, todas las pruebas aprobadas; los resultados parciales, no conformes y no aplicables necesitan justificación, y cualquier prueba fallida, un riesgo vinculado. Se notifica a los revisores."
+
+msgctxt "process reference"
+msgid "Assigned executor with execute permission; active campaign; assessment in draft, in progress or returned; no submission issue left."
+msgstr "Ejecutor asignado con permiso de ejecución; campaña activa; evaluación en borrador, en curso o devuelta; ningún pendiente de envío."
+
+msgctxt "process reference"
+msgid "SUBMITTED assessment, submitter, timestamp and SUBMIT transition."
+msgstr "Evaluación SUBMITTED, quien envió, fecha y hora y transición SUBMIT."
+
+msgctxt "process reference"
+msgid "A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction."
+msgstr "Un revisor de la segunda línea en el alcance del programa, distinto del ejecutor y de quien envió, y el revisor designado cuando lo hay, verifica el resultado, la evidencia y las pruebas y luego aprueba o devuelve con un motivo para corrección."
+
+msgctxt "process reference"
+msgid "SUBMITTED assessment in an active campaign; compliance program review permission (approve to approve) in the program scope; actor is not the executor or submitter."
+msgstr "Evaluación SUBMITTED en una campaña activa; permiso de revisión en el programa de cumplimiento (aprobación, para aprobar) en el alcance del programa; el actor no es el ejecutor ni quien envió."
+
+msgctxt "process reference"
+msgid "APPROVE or RETURN transition with notes; executor notified."
+msgstr "Transición APPROVE o RETURN con notas; ejecutor notificado."
+
+msgctxt "process reference"
+msgid "Approval makes the assessment immutable. A partial or nonconforming result or a failed test creates the finding for the control owner with its owner task and pending disposition, links the assessment risks and, when the reviewer may coordinate findings, a first action. GovTIC moves the control's next due date and completes the campaign once nothing is open."
+msgstr "La aprobación vuelve inmutable la evaluación. Un resultado parcial o no conforme o una prueba fallida crea el hallazgo para el responsable del control, con su tarea y la disposición pendiente, vincula los riesgos de la evaluación y, cuando el revisor puede coordinar hallazgos, una primera acción. GovTIC mueve la próxima fecha de vencimiento del control y completa la campaña cuando ya no queda nada abierto."
+
+msgctxt "process reference"
+msgid "Immutable assessment, finding follow-up, next due date and campaign state"
+msgstr "Evaluación inmutable, seguimiento del hallazgo, próxima fecha de vencimiento y estado de la campaña"
+
+msgctxt "process reference"
+msgid "APPROVED assessment, finding and pending disposition when deficient, next due date and campaign status."
+msgstr "Evaluación APPROVED, hallazgo y disposición pendiente cuando hay deficiencia, próxima fecha de vencimiento y estado de la campaña."
+
+msgctxt "process reference"
+msgid "Exceptions never suspend mandatory (MCR) requirements. While valid, an approved exception of a DSR control removes its open assessments and keeps it out of new campaigns and recurrence; compensating controls are recorded as text and are not assessed."
+msgstr "Las excepciones nunca suspenden requisitos obligatorios (MCR). Mientras es válida, una excepción aprobada de un control DSR elimina sus evaluaciones abiertas y lo mantiene fuera de nuevas campañas y de la recurrencia; los controles compensatorios se registran como texto y no se evalúan."
+
+msgctxt "process reference"
+msgid "Only a global compliance-program approver other than the requester decides or revokes an exception. The service rejects approval for MCR controls; the requester may withdraw a pending request."
+msgstr "Solo un aprobador global del programa de cumplimiento distinto del solicitante decide o revoca una excepción. El servicio rechaza la aprobación para controles MCR; el solicitante puede retirar una solicitud pendiente."
+
+msgctxt "process reference"
+msgid "Exception decision?: Approved → Follow an approved exception; Rejected with reason → Rejected exception."
+msgstr "¿Decisión de la excepción?: Aprobado → Seguir una excepción aprobada; Rechazado con motivo → Excepción rechazada."
+
+msgctxt "process reference"
+msgid "Renew before it ends?: Renewal requested → Record exception request; Validity ends → Exception validity ended."
+msgstr "¿Renovar antes de que termine?: Renovación solicitada → Registrar la solicitud de excepción; Termina la vigencia → Vigencia de la excepción terminada."
+
+msgctxt "process reference"
+msgid "Exception decision?"
+msgstr "¿Decisión de la excepción?"
+
+msgctxt "process reference"
+msgid "Rejected exception"
+msgstr "Excepción rechazada"
+
+msgctxt "process reference"
+msgid "Follow an approved exception"
+msgstr "Seguir una excepción aprobada"
+
+msgctxt "process reference"
+msgid "Renew before it ends?"
+msgstr "¿Renovar antes de que termine?"
+
+msgctxt "process reference"
+msgid "Exception validity ended"
+msgstr "Vigencia de la excepción terminada"
+
+msgctxt "process reference"
+msgid "Expire exceptions and send reminders"
+msgstr "Vencer excepciones y enviar recordatorios"
+
+msgctxt "process reference"
+msgid "Expired exceptions and reminders recorded"
+msgstr "Excepciones vencidas y recordatorios registrados"
+
+msgctxt "process reference"
+msgid "Rejected with reason"
+msgstr "Rechazado con motivo"
+
+msgctxt "process reference"
+msgid "Renewal requested"
+msgstr "Renovación solicitada"
+
+msgctxt "process reference"
+msgid "Validity ends"
+msgstr "Termina la vigencia"
+
+msgctxt "process reference"
+msgid "Document the requested exception for a control of a draft or active baseline: rationale, compensating controls and validity date. Only one request per control awaits decision; a renewal can be requested in the last 30 days of the approved exception and must end after it. The global deciders are notified and get the decision task."
+msgstr "Documente la excepción solicitada para un control de una línea base en borrador o activa: justificación, controles compensatorios y fecha de vigencia. Solo una solicitud por control espera decisión; una renovación puede solicitarse en los últimos 30 días de la excepción aprobada y debe terminar después de ella. Se notifica a los decisores globales, que reciben la tarea de decisión."
+
+msgctxt "process reference"
+msgid "Compliance program create permission in the program scope; draft or active baseline of an open program; no request awaiting decision for the control."
+msgstr "Permiso de creación en el programa de cumplimiento, en el alcance del programa; línea base en borrador o activa de un programa abierto; ninguna solicitud del control en espera de decisión."
+
+msgctxt "process reference"
+msgid "REQUESTED exception and pending decision task."
+msgstr "Excepción REQUESTED y tarea de decisión pendiente."
+
+msgctxt "process reference"
+msgid "Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity. These checks run in the same decision action; the requester never decides."
+msgstr "Rechace la aprobación de excepciones para requisitos obligatorios (MCR). La aprobación de controles elegibles no obligatorios exige vigencia no vencida. Estas verificaciones se hacen en la misma acción de decisión; el solicitante nunca decide."
+
+msgctxt "process reference"
+msgid "REQUESTED exception; global compliance-program approval permission; actor is not the requester."
+msgstr "Excepción REQUESTED; permiso global de aprobación del programa de cumplimiento; el actor no es el solicitante."
+
+msgctxt "process reference"
+msgid "Approve or reject the exception through its decision action; a rejection needs a reason. Approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated. The requester is notified."
+msgstr "Apruebe o rechace la excepción mediante su acción de decisión; un rechazo requiere un motivo. La aprobación retira las evaluaciones abiertas del control de las campañas en curso, citando la excepción; en una línea base en borrador, esto ocurre cuando se activa. Se notifica al solicitante."
+
+msgctxt "process reference"
+msgid "APPROVED or REJECTED exception, decider, timestamp, notes and closed decision task."
+msgstr "Excepción APPROVED o REJECTED, decisor, fecha y hora, notas y tarea de decisión cerrada."
+
+msgctxt "process reference"
+msgid "While the exception is valid the control stays out of new campaigns and recurrence; its compensating controls are text and are not assessed. Reminders arrive 7, 3, 1 and 0 days before it ends; request a renewal in its last 30 days or let it expire, after which the control is assessed again."
+msgstr "Mientras la excepción es válida, el control queda fuera de nuevas campañas y de la recurrencia; sus controles compensatorios son texto y no se evalúan. Los recordatorios llegan 7, 3, 1 y 0 días antes de que termine; solicite una renovación en sus últimos 30 días o deje que venza, y después el control vuelve a evaluarse."
+
+msgctxt "process reference"
+msgid "Approved exception and its validity"
+msgstr "Excepción aprobada y su vigencia"
+
+msgctxt "process reference"
+msgid "Renewal request or exception left to expire"
+msgstr "Solicitud de renovación o excepción que se deja vencer"
+
+msgctxt "process reference"
+msgid "Approved exception in force"
+msgstr "Excepción aprobada vigente"
+
+msgctxt "process reference"
+msgid "APPROVED exception; compliance program create permission to request its renewal."
+msgstr "Excepción APPROVED; permiso de creación en el programa de cumplimiento para solicitar su renovación."
+
+msgctxt "process reference"
+msgid "Renewal request, or the exception expired by the daily job."
+msgstr "Solicitud de renovación o la excepción vencida por el trabajo diario."
+
+msgctxt "process reference"
+msgid "Baseline control needs a test procedure"
+msgstr "Un control de la línea base necesita un procedimiento de prueba"
+
+msgctxt "process reference"
+msgid "A procedure is approved for its own test: tests carried over to a new baseline revision come without an approved procedure and are reviewed again before campaigns or recurrence use them."
+msgstr "Un procedimiento se aprueba para su propia prueba: las pruebas heredadas por una nueva revisión de la línea base llegan sin procedimiento aprobado y se revisan de nuevo antes de que las campañas o la recurrencia las usen."
+
+msgctxt "process reference"
+msgid "Procedure decision?: Returned → Prepare test procedures; Approved → Approved procedure in effect."
+msgstr "¿Decisión sobre el procedimiento?: Devuelto → Preparar los procedimientos de prueba; Aprobado → Procedimiento aprobado vigente."
+
+msgctxt "process reference"
+msgid "Test procedure needed"
+msgstr "Procedimiento de prueba necesario"
+
+msgctxt "process reference"
+msgid "Approved procedure in effect"
+msgstr "Procedimiento aprobado vigente"
+
+msgctxt "process reference"
+msgid "Assessment created with the test"
+msgstr "Evaluación creada con la prueba"
+
+msgctxt "process reference"
+msgid "Procedure snapshot in the assessment"
+msgstr "Registro del procedimiento en la evaluación"
+
+msgctxt "process reference"
+msgid "Generate drafts for selected baseline controls without an active test. Imported control questions and evidence requirements are draft material requiring review. Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A test carried over to a new baseline revision has no approved procedure: draft a revision from its copied text and submit it. Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision."
+msgstr "Generar borradores para los controles seleccionados de la línea base sin prueba activa. Las preguntas de control y los requisitos de evidencia importados son material en borrador que requiere revisión. Registrar nombre, objetivo, procedimiento y resultado esperado. Solo el redactor edita un borrador existente; las revisiones pendientes impiden cambios simultáneos del borrador. Una prueba heredada por una nueva revisión de la línea base no tiene procedimiento aprobado: redacte una revisión a partir del texto copiado y envíela. Cree una prueba para un control de la línea base a partir de la pregunta y los criterios de madurez importados del SCF, adaptados por el equipo; al guardar se abre su primera revisión en borrador."
+
+msgctxt "process reference"
+msgid "New test"
+msgstr "Nueva prueba"
+
+msgctxt "process reference"
+msgid "Existing or carried-over test"
+msgstr "Prueba existente o heredada"
+
+msgctxt "process reference"
+msgid "Create a test manually"
+msgstr "Crear una prueba manualmente"
+
+msgctxt "process reference"
+msgid "Record name, objective, procedure and expected result. Only the drafter edits an existing draft; pending reviews prevent concurrent draft changes. A test carried over to a new baseline revision has no approved procedure: draft a revision from its copied text and submit it."
+msgstr "Registrar nombre, objetivo, procedimiento y resultado esperado. Solo el redactor edita un borrador existente; las revisiones pendientes impiden cambios simultáneos del borrador. Una prueba heredada por una nueva revisión de la línea base no tiene procedimiento aprobado: redacte una revisión a partir del texto copiado y envíela."
+
+msgctxt "process reference"
+msgid "Create a test for a baseline control from the imported SCF question and maturity criteria, adapted by the team; saving opens its first draft revision."
+msgstr "Cree una prueba para un control de la línea base a partir de la pregunta y los criterios de madurez importados del SCF, adaptados por el equipo; al guardar se abre su primera revisión en borrador."
+
+msgctxt "process reference"
+msgid "Baseline control and imported SCF content"
+msgstr "Control de la línea base y contenido importado del SCF"
+
+msgctxt "process reference"
+msgid "New test with a draft revision"
+msgstr "Nueva prueba con una revisión en borrador"
+
+msgctxt "process reference"
+msgid "Control needs another or a first test."
+msgstr "El control necesita otra prueba o la primera."
+
+msgctxt "process reference"
+msgid "Compliance program create permission in the program scope."
+msgstr "Permiso de creación en el programa de cumplimiento, en el alcance del programa."
+
+msgctxt "process reference"
+msgid "Control test and DRAFT procedure revision by its author."
+msgstr "Prueba de control y revisión del procedimiento en DRAFT por su autor."
+
+msgctxt "process reference"
+msgid "When a campaign start, the daily recurrence or an added test creates the test execution, require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment."
+msgstr "Cuando el inicio de una campaña, la recurrencia diaria o una prueba agregada crea la ejecución de la prueba, exigir una prueba activa con revisión aprobada y copiar su procedimiento, resultado esperado e identidad de la revisión en la evaluación."
+
+msgctxt "process reference"
+msgid "Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead."
+msgstr "Iniciar la campaña con controles elegibles, procedimientos aprobados vigentes y ejecutores y revisores con alcance. Los controles con una excepción válida no son elegibles y los que ya están abiertos en otra campaña activa quedan fuera; el revisor no puede ejecutar ninguno de sus controles. Reasigne con un motivo el ejecutor o el revisor de una evaluación no aprobada en una campaña en curso; el nuevo revisor no puede ejecutar ni haber enviado ninguna evaluación de la campaña. Se notifica a la nueva persona y las tareas pasan a ella. Cancele una campaña abierta con un motivo; sus tareas de ejecutor y revisor se cierran y se conserva el historial de evaluaciones y de la cancelación. Todos los días, abrir una campaña de recurrencia para los controles vencidos de las líneas base activas, sin excepción válida ni evaluación abierta, y notificar a sus responsables. Los controles cuya línea base no tiene cobertura de la planificación, o sin procedimiento aprobado, se omiten y se informa el motivo a sus responsables. El trabajo también vence excepciones y envía recordatorios de plazo. Defina la primera fecha de vencimiento de los controles recurrentes de la línea base activa, opcionalmente repartida en varios días y filtrada por dominio; la activación los deja sin programar. La aprobación de cada evaluación mueve después la próxima fecha de vencimiento según la cadencia del control. Retire con un motivo una evaluación abierta de una campaña en curso; el registro queda en el historial, el control omite este ciclo y la campaña se completa o, sin ninguna aprobación, se cancela cuando ya no queda nada abierto. Complete una campaña en curso que tenga al menos una evaluación aprobada eliminando, con el motivo, las evaluaciones que siguen abiertas; sin ninguna aprobación, cancélela en su lugar."
+
+msgctxt "process reference"
+msgid "Schedule recurring assessments"
+msgstr "Programar evaluaciones recurrentes"
+
+msgctxt "process reference"
+msgid "Reassign executor or reviewer"
+msgstr "Reasignar ejecutor o revisor"
+
+msgctxt "process reference"
+msgid "Remove an assessment"
+msgstr "Eliminar una evaluación"
+
+msgctxt "process reference"
+msgid "Close with open assessments"
+msgstr "Cerrar con evaluaciones abiertas"
+
+msgctxt "process reference"
+msgid "Reassign assessment executor or reviewer"
+msgstr "Reasignar ejecutor o revisor de la evaluación"
+
+msgctxt "process reference"
+msgid "Remove an assessment from a campaign"
+msgstr "Eliminar una evaluación de una campaña"
+
+msgctxt "process reference"
+msgid "Close a campaign with open assessments"
+msgstr "Cerrar una campaña con evaluaciones abiertas"
+
+msgctxt "process reference"
+msgid "Start the campaign with eligible controls, current approved procedures and scoped executors and reviewers. Controls under a valid exception are not eligible and those already open in another active campaign are left out; the reviewer cannot execute any of its controls."
+msgstr "Iniciar la campaña con controles elegibles, procedimientos aprobados vigentes y ejecutores y revisores con alcance. Los controles con una excepción válida no son elegibles y los que ya están abiertos en otra campaña activa quedan fuera; el revisor no puede ejecutar ninguno de sus controles."
+
+msgctxt "process reference"
+msgid "Active baseline; compliance program create permission; program not archived; every selected control has an approved test procedure. Planning gate: the baseline has a management commitment in an approved, current plan or a valid urgent authorization on the start date."
+msgstr "Línea base activa; permiso de creación en el programa de cumplimiento; programa no archivado; cada control seleccionado tiene un procedimiento de prueba aprobado. Control de la planificación: la línea base tiene un compromiso de gestión en un plan aprobado y vigente o una autorización urgente válida en la fecha de inicio."
+
+msgctxt "process reference"
+msgid "Assessment campaigns"
+msgstr "Campañas de evaluación"
+
+msgctxt "process reference"
+msgid "Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; the new reviewer cannot execute or have submitted any assessment of the campaign. The new person is notified and the tasks move."
+msgstr "Reasigne con un motivo el ejecutor o el revisor de una evaluación no aprobada en una campaña en curso; el nuevo revisor no puede ejecutar ni haber enviado ninguna evaluación de la campaña. Se notifica a la nueva persona y las tareas pasan a ella."
+
+msgctxt "process reference"
+msgid "Open assessment, eligible person and reason"
+msgstr "Evaluación abierta, persona elegible y motivo"
+
+msgctxt "process reference"
+msgid "Updated assessment responsibility"
+msgstr "Responsabilidad de la evaluación actualizada"
+
+msgctxt "process reference"
+msgid "Open assessment and eligible executor or reviewer available."
+msgstr "Evaluación abierta y ejecutor o revisor elegible disponibles."
+
+msgctxt "process reference"
+msgid "Compliance program reassign permission; active campaign; assessment neither approved nor removed; nonempty reason."
+msgstr "Permiso de reasignación en el programa de cumplimiento; campaña activa; evaluación ni aprobada ni eliminada; motivo no vacío."
+
+msgctxt "process reference"
+msgid "Updated executor or reviewer and REASSIGN transition with reason."
+msgstr "Ejecutor o revisor actualizado y transición REASSIGN con motivo."
+
+msgctxt "process reference"
+msgid "Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept."
+msgstr "Cancele una campaña abierta con un motivo; sus tareas de ejecutor y revisor se cierran y se conserva el historial de evaluaciones y de la cancelación."
+
+msgctxt "process reference"
+msgid "Open campaign and cancellation reason; compliance program delete permission."
+msgstr "Campaña abierta y motivo de la cancelación; permiso de eliminación en el programa de cumplimiento."
+
+msgctxt "process reference"
+msgid "Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage, or without an approved procedure, are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders."
+msgstr "Todos los días, abrir una campaña de recurrencia para los controles vencidos de las líneas base activas, sin excepción válida ni evaluación abierta, y notificar a sus responsables. Los controles cuya línea base no tiene cobertura de la planificación, o sin procedimiento aprobado, se omiten y se informa el motivo a sus responsables. El trabajo también vence excepciones y envía recordatorios de plazo."
+
+msgctxt "process reference"
+msgid "Scheduled compliance.schedule job; control due with an active owner."
+msgstr "Trabajo programado compliance.schedule; control vencido con responsable activo."
+
+msgctxt "process reference"
+msgid "Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence."
+msgstr "Defina la primera fecha de vencimiento de los controles recurrentes de la línea base activa, opcionalmente repartida en varios días y filtrada por dominio; la activación los deja sin programar. La aprobación de cada evaluación mueve después la próxima fecha de vencimiento según la cadencia del control."
+
+msgctxt "process reference"
+msgid "Active baseline, first due date and spread"
+msgstr "Línea base activa, primera fecha de vencimiento y reparto"
+
+msgctxt "process reference"
+msgid "Next due dates for recurring controls"
+msgstr "Próximas fechas de vencimiento de los controles recurrentes"
+
+msgctxt "process reference"
+msgid "Active baseline with recurring controls"
+msgstr "Línea base activa con controles recurrentes"
+
+msgctxt "process reference"
+msgid "Active baseline; compliance program update permission."
+msgstr "Línea base activa; permiso de actualización en el programa de cumplimiento."
+
+msgctxt "process reference"
+msgid "Controls' next due dates and COMPLIANCE_BASELINE_SCHEDULED audit event."
+msgstr "Próximas fechas de vencimiento de los controles y evento de auditoría COMPLIANCE_BASELINE_SCHEDULED."
+
+msgctxt "process reference"
+msgid "Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open."
+msgstr "Retire con un motivo una evaluación abierta de una campaña en curso; el registro queda en el historial, el control omite este ciclo y la campaña se completa o, sin ninguna aprobación, se cancela cuando ya no queda nada abierto."
+
+msgctxt "process reference"
+msgid "Open assessment and reason"
+msgstr "Evaluación abierta y motivo"
+
+msgctxt "process reference"
+msgid "Removed assessment"
+msgstr "Evaluación eliminada"
+
+msgctxt "process reference"
+msgid "Open assessment that will not be carried out"
+msgstr "Evaluación abierta que no se realizará"
+
+msgctxt "process reference"
+msgid "Compliance program delete permission; active campaign; open assessment; nonempty reason."
+msgstr "Permiso de eliminación en el programa de cumplimiento; campaña activa; evaluación abierta; motivo no vacío."
+
+msgctxt "process reference"
+msgid "REMOVED state, remover, timestamp, reason and REMOVE transition."
+msgstr "Estado REMOVED, quien eliminó, fecha y hora, motivo y transición REMOVE."
+
+msgctxt "process reference"
+msgid "Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead."
+msgstr "Complete una campaña en curso que tenga al menos una evaluación aprobada eliminando, con el motivo, las evaluaciones que siguen abiertas; sin ninguna aprobación, cancélela en su lugar."
+
+msgctxt "process reference"
+msgid "Active campaign with an approved assessment and reason"
+msgstr "Campaña activa con una evaluación aprobada y motivo"
+
+msgctxt "process reference"
+msgid "Completed campaign"
+msgstr "Campaña completada"
+
+msgctxt "process reference"
+msgid "Campaign whose remaining assessments will not be finished"
+msgstr "Campaña cuyas evaluaciones restantes no se terminarán"
+
+msgctxt "process reference"
+msgid "Compliance program update permission; active campaign with at least one approved assessment; nonempty reason."
+msgstr "Permiso de actualización en el programa de cumplimiento; campaña activa con al menos una evaluación aprobada; motivo no vacío."
+
+msgctxt "process reference"
+msgid "COMPLETED campaign with closure note, removed assessments and COMPLIANCE_CAMPAIGN_CLOSED_WITH_OPEN_ITEMS audit event."
+msgstr "Campaña COMPLETED con nota de cierre, evaluaciones eliminadas y evento de auditoría COMPLIANCE_CAMPAIGN_CLOSED_WITH_OPEN_ITEMS."
+
+msgctxt "process reference"
+msgid "Before the review, the assigned executor pulls the submitted assessment back with a reason to adjust it; the designated reviewer is notified and the review leaves the queue."
+msgstr "Antes de la revisión, el ejecutor asignado retira la evaluación enviada con un motivo para ajustarla; se notifica al revisor designado y la revisión sale de la cola."
+
+msgctxt "process reference"
+msgid "Submitted assessment and reason"
+msgstr "Evaluación enviada y motivo"
+
+msgctxt "process reference"
+msgid "Assessment back with the executor"
+msgstr "Evaluación de vuelta con el ejecutor"
+
+msgctxt "process reference"
+msgid "Submitted assessment needs adjustment"
+msgstr "La evaluación enviada necesita ajustes"
+
+msgctxt "process reference"
+msgid "SUBMITTED assessment in an active campaign; actor is the assigned executor with execute permission; nonempty reason."
+msgstr "Evaluación SUBMITTED en una campaña activa; el actor es el ejecutor asignado con permiso de ejecución; motivo no vacío."
+
+msgctxt "process reference"
+msgid "RETURNED state and ASSESSMENT_WITHDRAW transition with reason."
+msgstr "Estado RETURNED y transición ASSESSMENT_WITHDRAW con motivo."
+
+msgctxt "process reference"
+msgid "Withdraw your own pending request with a reason. The service records a WITHDRAW transition and closes the pending decision task. Revoke an approved exception with a reason. The requester cannot revoke their own approved exception; the actor needs global compliance-program approval authority. A pending or approved renewal is revoked with it and the requesters are notified."
+msgstr "Retirar su propia solicitud pendiente con un motivo. El servicio registra una transición WITHDRAW y cierra la tarea de decisión pendiente. Revocar una excepción aprobada con un motivo. El solicitante no puede revocar su propia excepción aprobada; el actor necesita autoridad global de aprobación del programa de cumplimiento. Una renovación pendiente o aprobada se revoca con ella y se notifica a los solicitantes."
+
+msgctxt "process reference"
+msgid "Revoke an approved exception with a reason. The requester cannot revoke their own approved exception; the actor needs global compliance-program approval authority. A pending or approved renewal is revoked with it and the requesters are notified."
+msgstr "Revocar una excepción aprobada con un motivo. El solicitante no puede revocar su propia excepción aprobada; el actor necesita autoridad global de aprobación del programa de cumplimiento. Una renovación pendiente o aprobada se revoca con ella y se notifica a los solicitantes."
+
+msgctxt "process reference"
+msgid "Every day, approved exceptions past their validity become EXPIRED and the requester is told the control needs assessment again, unless an approved renewal takes over. Exceptions ending in 7, 3, 1 or 0 days without an approved renewal remind the requester and the control owner. Archived programs are skipped."
+msgstr "Todos los días, las excepciones aprobadas con vigencia vencida pasan a EXPIRED y se informa al solicitante que el control necesita evaluarse de nuevo, salvo que una renovación aprobada tome el relevo. Las excepciones que terminan en 7, 3, 1 o 0 días sin renovación aprobada avisan al solicitante y al responsable del control. Los programas archivados se omiten."
+
+msgctxt "process reference"
+msgid "Approved exceptions and their validity"
+msgstr "Excepciones aprobadas y su vigencia"
+
+msgctxt "process reference"
+msgid "Expired exceptions and reminders"
+msgstr "Excepciones vencidas y recordatorios"
+
+msgctxt "process reference"
+msgid "Scheduled compliance.schedule job."
+msgstr "Trabajo programado compliance.schedule."
+
+msgctxt "process reference"
+msgid "EXPIRED exceptions, job result count and deduplicated notifications."
+msgstr "Excepciones EXPIRED, recuento en el resultado del trabajo y notificaciones sin duplicados."
+
+msgctxt "process reference"
+msgid "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective."
+msgstr "Crear o revisar una política en borrador con umbrales de clasificación, apetito, tolerancia, límites de escalamiento, fecha de vigencia y fecha de revisión. Las políticas aprobadas y reemplazadas son inmutables; preparar un nuevo borrador para las reglas modificadas. Crear un borrador notifica a los aprobadores de gobernanza global. Un aprobador de gobernanza global que no sea ninguno de sus autores (quien la creó y todos los que guardaron el borrador) aprueba el borrador completo; las políticas aprobadas anteriores pasan a reemplazadas, salvo la vigente hasta una fecha de vigencia posterior, y las evaluaciones la usan desde su vigencia."
+
+msgctxt "process reference"
+msgid "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers."
+msgstr "Crear o revisar una política en borrador con umbrales de clasificación, apetito, tolerancia, límites de escalamiento, fecha de vigencia y fecha de revisión. Las políticas aprobadas y reemplazadas son inmutables; preparar un nuevo borrador para las reglas modificadas. Crear un borrador notifica a los aprobadores de gobernanza global."
+
+msgctxt "process reference"
+msgid "Saved DRAFT policy version with thresholds, validity, notes, creator and audited saves."
+msgstr "Versión de la política guardada en DRAFT con umbrales, vigencia, notas, creador y guardados auditados."
+
+msgctxt "process reference"
+msgid "A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective."
+msgstr "Un aprobador de gobernanza global que no sea ninguno de sus autores (quien la creó y todos los que guardaron el borrador) aprueba el borrador completo; las políticas aprobadas anteriores pasan a reemplazadas, salvo la vigente hasta una fecha de vigencia posterior, y las evaluaciones la usan desde su vigencia."
+
+msgctxt "process reference"
+msgid "DRAFT policy; global governance approval permission; actor did not create or save the draft; valid threshold and date configuration."
+msgstr "Política en DRAFT; permiso global de aprobación de gobernanza; el actor no creó ni guardó el borrador; configuración válida de umbrales y fechas."
+
+msgctxt "process reference"
+msgid "A risk manager of the unit who is neither the owner nor whoever recorded the acceptance approves it, or returns it to the owner with a reason. A returned acceptance leaves the queue until the owner records a new assessment; an approval lets the owner move the risk to monitoring."
+msgstr "Un gestor de riesgos de la unidad que no sea el responsable ni quien registró la aceptación la aprueba, o la devuelve al responsable con un motivo. Una aceptación devuelta sale de la cola hasta que el responsable registra una nueva evaluación; una aprobación permite al responsable pasar el riesgo a seguimiento."
+
+msgctxt "process reference"
+msgid "Pending acceptance above appetite"
+msgstr "Aceptación pendiente por encima del apetito"
+
+msgctxt "process reference"
+msgid "Approved or returned acceptance"
+msgstr "Aceptación aprobada o devuelta"
+
+msgctxt "process reference"
+msgid "Acceptance above appetite recorded"
+msgstr "Aceptación por encima del apetito registrada"
+
+msgctxt "process reference"
+msgid "Governance update permission in the risk unit; actor is not the owner or the acceptance recorder; acceptance above appetite and below the escalation threshold, not flagged for external decision, not yet returned."
+msgstr "Permiso de actualización de gobernanza en la unidad del riesgo; el actor no es el responsable ni quien registró la aceptación; aceptación por encima del apetito y por debajo del umbral de escalamiento, no marcada para decisión externa y aún no devuelta."
+
+msgctxt "process reference"
+msgid "Acceptance approver and timestamp, or RISK_ACCEPTANCE_RETURNED transition with reason; decision task closed and owner notified."
+msgstr "Aprobador y fecha y hora de la aceptación, o transición RISK_ACCEPTANCE_RETURNED con motivo; tarea de decisión cerrada y responsable notificado."
+
+msgctxt "process reference"
+msgid "The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over."
+msgstr "El responsable pasa un riesgo abierto y aceptado a seguimiento cuando no hay decisión pendiente de la segunda línea y la aceptación no venció; los términos y la justificación registrados se mantienen."
+
+msgctxt "process reference"
+msgid "Valid acceptance"
+msgstr "Aceptación válida"
+
+msgctxt "process reference"
+msgid "Risk in monitoring"
+msgstr "Riesgo en seguimiento"
+
+msgctxt "process reference"
+msgid "Open accepted risk awaiting no approval"
+msgstr "Riesgo abierto y aceptado sin aprobación pendiente"
+
+msgctxt "process reference"
+msgid "Actor is the risk owner; response Accept, status Open, acceptance still valid and approved when above appetite; the approved external decision when one is required."
+msgstr "El actor es el responsable del riesgo; respuesta Aceptar, estado Abierto, aceptación aún válida y aprobada cuando está por encima del apetito; la decisión externa aprobada cuando se requiera."
+
+msgctxt "process reference"
+msgid "Assessment snapshot with status In monitoring."
+msgstr "Registro de evaluación con estado En seguimiento."
+
+msgctxt "process reference"
+msgid "Set the status to Closed with a justification and the updated residual assessment. Every mitigation action must be done or cancelled and, when required, the current treatment approved by the external decision. Closing replaces pending referrals of an earlier treatment and stops chasing the current one."
+msgstr "Pase el estado a Cerrado con justificación y la evaluación residual actualizada. Toda medida de mitigación debe estar completada o cancelada y, cuando se requiera, el tratamiento actual aprobado por la decisión externa. Cerrar reemplaza las derivaciones pendientes de un tratamiento anterior y deja de reclamar la actual."
+
+msgctxt "process reference"
+msgid "Finished mitigation actions and updated residual"
+msgstr "Medidas de mitigación completadas y residual actualizado"
+
+msgctxt "process reference"
+msgid "Closed risk"
+msgstr "Riesgo cerrado"
+
+msgctxt "process reference"
+msgid "Treatment finished or risk no longer applicable"
+msgstr "Tratamiento completado o riesgo que ya no aplica"
+
+msgctxt "process reference"
+msgid "Actor is the risk owner; no open mitigation action; approved external decision when required."
+msgstr "El actor es el responsable del riesgo; ninguna medida de mitigación abierta; decisión externa aprobada cuando se requiera."
+
+msgctxt "process reference"
+msgid "CLOSURE assessment snapshot with justification; pending referral follow-ups cancelled."
+msgstr "Registro de evaluación CLOSURE con justificación; seguimientos de derivaciones pendientes cancelados."
+
+msgctxt "process reference"
+msgid "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation."
+msgstr "Todos los días, para cada riesgo abierto, mantener abierta la tarea de aceptación de la segunda línea exactamente mientras una aceptación la espere, y notificar al responsable cuando venza la revisión o la aceptación deje de ser válida; en el umbral de escalamiento o por encima, también se notifica a los gestores de riesgos. Un aviso por situación."
+
+msgctxt "process reference"
+msgid "Open risks, review dates and policy in effect"
+msgstr "Riesgos abiertos, fechas de revisión y política vigente"
+
+msgctxt "process reference"
+msgid "Review notices and reconciled acceptance tasks"
+msgstr "Avisos de revisión y tareas de aceptación conciliadas"
+
+msgctxt "process reference"
+msgid "Scheduled risk.schedule_reviews job."
+msgstr "Trabajo programado risk.schedule_reviews."
+
+msgctxt "process reference"
+msgid "Job result with the number of risks needing attention; deduplicated notifications."
+msgstr "Resultado del trabajo con el número de riesgos que requieren atención; notificaciones sin duplicados."

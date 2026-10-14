@@ -10,7 +10,13 @@
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_scope</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ready</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_activate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_discard</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_discard_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_archive_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_archive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_archive_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="GovTIC">
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
@@ -23,114 +29,221 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Prepare program and draft baseline" calledElement="Process_compliance-baseline-prepare">
-      <bpmn:documentation>Create the program or next draft baseline using the applicable SCF release and institutional inheritance.</bpmn:documentation>
+      <bpmn:documentation>Create the program, then its next draft baseline for an SCF release; a unit program adopts the active institutional revision. The draft copies the current baseline's direct controls, still-approved requirements mapped to the release, control settings, links, RASCI and tests, and warns about what was not copied. Carried-over tests come without an approved procedure, and the warning counts the procedures to review again before campaigns.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_scope" name="Define requirements and responsibilities" calledElement="Process_compliance-baseline-scope">
-      <bpmn:documentation>Add normative obligations and selected controls, and assign the required RASCI responsibilities.</bpmn:documentation>
+      <bpmn:documentation>Add normative requirements and direct controls, apply or adjust each control's owner, execution mode, target maturity, cadence and linked resources, and assign the RASCI responsibilities. Ask the unit's planning managers for coverage when the baseline has no planning commitment.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_validate" name="Check activation readiness" calledElement="Process_compliance-baseline-validate">
-      <bpmn:documentation>Verify institutional baseline compatibility, controls and responsibilities before activation.</bpmn:documentation>
+      <bpmn:documentation>The draft baseline page lists each activation check with its pending count: approved normative sources, with laws, regulations and contracts classified as mandatory, at least one control, an active adopted organizational revision, decided exception requests, active owners, a valid RASCI, linked resources in the unit, target maturity, defined cadence and planning coverage. It only informs; activation enforces the same checks.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_activate" name="Activate baseline" calledElement="Process_compliance-baseline-activate">
-      <bpmn:documentation>Activate the ready baseline through the authorized program action; its approved exceptions then remove their controls' open assessments from running campaigns.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_ready" name="Ready to activate?">
+      <bpmn:documentation>Ready to activate?</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_activate" name="Activate baseline" calledElement="Process_compliance-baseline-activate">
+      <bpmn:documentation>Activate the ready baseline through the authorized program action. Activation rebuilds and checks the controls, requires planning coverage, replaces the previously active baseline and becomes the program's current one; its approved exceptions then remove their controls' open assessments from running campaigns.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_reconcile" name="Reconcile risk/control references" calledElement="Process_compliance-baseline-reconcile">
-      <bpmn:documentation>Preserve removed-control identity and reconcile risk links to the active baseline.</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:documentation>Reconcile risk links of removed controls to the active baseline, apply the approved exceptions to running campaigns and notify the RASCI holders of their planned controls. First assessments are scheduled separately.</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Active compliance baseline">
       <bpmn:documentation>Active compliance baseline</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:callActivity id="Activity_discard" name="Discard a draft baseline" calledElement="Process_compliance-baseline-discard">
+      <bpmn:documentation>Discard a draft that will never be activated, for example when its adopted organizational revision was replaced, so the program can start a new draft. The draft stays in history as replaced.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_discard_end" name="Discarded draft baseline">
+      <bpmn:documentation>Discarded draft baseline</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_archive_start" name="Program no longer needed">
+      <bpmn:documentation>Program no longer needed</bpmn:documentation>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_archive" name="Archive a compliance program" calledElement="Process_compliance-baseline-archive">
+      <bpmn:documentation>Archive the program with a reason once no campaign is active. An archived program takes no new revisions, activations, campaigns or exceptions, and the daily jobs skip it.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_archive_end" name="Archived program">
+      <bpmn:documentation>Archived program</bpmn:documentation>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_scope" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_scope" targetRef="Activity_validate" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_validate" targetRef="Activity_activate" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_activate" targetRef="Activity_reconcile" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_reconcile" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_validate" targetRef="Gateway_ready" />
+    <bpmn:sequenceFlow id="Flow_5" name="All checks ready" sourceRef="Gateway_ready" targetRef="Activity_activate" />
+    <bpmn:sequenceFlow id="Flow_6" name="Checks pending" sourceRef="Gateway_ready" targetRef="Activity_scope" />
+    <bpmn:sequenceFlow id="Flow_7" name="Draft abandoned" sourceRef="Gateway_ready" targetRef="Activity_discard" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_activate" targetRef="Activity_reconcile" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_reconcile" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_discard" targetRef="Event_discard_end" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Event_archive_start" targetRef="Activity_archive" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_archive" targetRef="Event_archive_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_compliance-baseline">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1710" height="560" />
+        <dc:Bounds x="40" y="40" width="2970" height="588" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1680" height="280" />
+        <dc:Bounds x="70" y="40" width="2940" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1680" height="280" />
+        <dc:Bounds x="70" y="334" width="2940" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="757" y="226" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="720" y="274" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="906" y="200" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_scope_di" bpmnElement="Activity_scope" isExpanded="false">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
+        <dc:Bounds x="1116" y="200" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_validate_di" bpmnElement="Activity_validate" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="1326" y="494" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ready_di" bpmnElement="Gateway_ready">
+        <dc:Bounds x="1590" y="219" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1560" y="281" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_activate_di" bpmnElement="Activity_activate" isExpanded="false">
-        <dc:Bounds x="906" y="186" width="158" height="88" />
+        <dc:Bounds x="1746" y="200" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reconcile_di" bpmnElement="Activity_reconcile" isExpanded="false">
-        <dc:Bounds x="1116" y="466" width="158" height="88" />
+        <dc:Bounds x="1956" y="494" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1387" y="492" width="36" height="36" />
+        <dc:Bounds x="2227" y="520" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="540" width="110" height="42" />
+          <dc:Bounds x="2190" y="568" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_discard_di" bpmnElement="Activity_discard" isExpanded="false">
+        <dc:Bounds x="2376" y="200" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_discard_end_di" bpmnElement="Event_discard_end">
+        <dc:Bounds x="2647" y="226" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2610" y="274" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_archive_start_di" bpmnElement="Event_archive_start">
+        <dc:Bounds x="127" y="226" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="274" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_archive_di" bpmnElement="Activity_archive" isExpanded="false">
+        <dc:Bounds x="276" y="200" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_archive_end_di" bpmnElement="Event_archive_end">
+        <dc:Bounds x="547" y="226" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="274" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="793" y="244" />
+        <di:waypoint x="906" y="244" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="1064" y="244" />
+        <di:waypoint x="1116" y="244" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="230" />
-        <di:waypoint x="660" y="230" />
-        <di:waypoint x="660" y="80" />
-        <di:waypoint x="680" y="80" />
-        <di:waypoint x="680" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="1274" y="244" />
+        <di:waypoint x="1290" y="244" />
+        <di:waypoint x="1290" y="80" />
+        <di:waypoint x="1310" y="80" />
+        <di:waypoint x="1310" y="538" />
+        <di:waypoint x="1326" y="538" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="870" y="510" />
-        <di:waypoint x="870" y="94" />
-        <di:waypoint x="890" y="94" />
-        <di:waypoint x="890" y="230" />
-        <di:waypoint x="906" y="230" />
+        <di:waypoint x="1484" y="538" />
+        <di:waypoint x="1500" y="538" />
+        <di:waypoint x="1500" y="94" />
+        <di:waypoint x="1574" y="94" />
+        <di:waypoint x="1574" y="244" />
+        <di:waypoint x="1590" y="244" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1064" y="230" />
-        <di:waypoint x="1080" y="230" />
-        <di:waypoint x="1080" y="108" />
-        <di:waypoint x="1100" y="108" />
-        <di:waypoint x="1100" y="510" />
-        <di:waypoint x="1116" y="510" />
+        <di:waypoint x="1640" y="244" />
+        <di:waypoint x="1746" y="244" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1664" y="170" width="112" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1274" y="510" />
-        <di:waypoint x="1387" y="510" />
+        <di:waypoint x="1640" y="244" />
+        <di:waypoint x="1656" y="244" />
+        <di:waypoint x="1656" y="108" />
+        <di:waypoint x="1100" y="108" />
+        <di:waypoint x="1100" y="244" />
+        <di:waypoint x="1116" y="244" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1356" y="78" width="98" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1640" y="244" />
+        <di:waypoint x="1656" y="244" />
+        <di:waypoint x="1656" y="144" />
+        <di:waypoint x="2360" y="144" />
+        <di:waypoint x="2360" y="244" />
+        <di:waypoint x="2376" y="244" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1982.5" y="114" width="105" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1904" y="244" />
+        <di:waypoint x="1920" y="244" />
+        <di:waypoint x="1920" y="180" />
+        <di:waypoint x="1940" y="180" />
+        <di:waypoint x="1940" y="538" />
+        <di:waypoint x="1956" y="538" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="2114" y="538" />
+        <di:waypoint x="2227" y="538" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="2534" y="244" />
+        <di:waypoint x="2647" y="244" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="163" y="244" />
+        <di:waypoint x="276" y="244" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="434" y="244" />
+        <di:waypoint x="547" y="244" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

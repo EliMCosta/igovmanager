@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Schedule follow-up reminders" processRef="Process_risk-treatment-alert" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-alert" isExecutable="false">
-    <bpmn:documentation>The scheduler issues reminders for outstanding referrals while awaiting responses; reminders do not depend on receiving the response.</bpmn:documentation>
+    <bpmn:documentation>With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_risk_treatment_alert_1" name="Schedule follow-up reminders">
-      <bpmn:documentation>The scheduler issues reminders for outstanding referrals while awaiting responses; reminders do not depend on receiving the response.</bpmn:documentation>
+      <bpmn:documentation>With the daily GRC report scheduling, each pending referral of an open risk whose expected return date has arrived becomes a task for the unit's risk managers other than the sender, who are reminded once.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

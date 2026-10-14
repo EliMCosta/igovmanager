@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Check mandatory requirement boundary" processRef="Process_control-exception-assess" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-exception-assess" isExecutable="false">
-    <bpmn:documentation>Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity.</bpmn:documentation>
+    <bpmn:documentation>Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity. These checks run in the same decision action; the requester never decides.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Independent global reviewer">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_exception_assess_1" name="Check mandatory requirement boundary">
-      <bpmn:documentation>Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity.</bpmn:documentation>
+      <bpmn:documentation>Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity. These checks run in the same decision action; the requester never decides.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

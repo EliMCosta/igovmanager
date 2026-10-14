@@ -6,224 +6,462 @@
   <bpmn:process id="Process_risk-assessment" isExecutable="false">
     <bpmn:documentation>Apply the approved institutional risk policy and retain assessment and acceptance history.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Global governance policy author">
+      <bpmn:lane id="Lane_0" name="Worker">
+        <bpmn:flowNodeRef>Event_reviews_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_reviews</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_reviews_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Global governance policy author">
         <bpmn:flowNodeRef>Event_policy_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_policy</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_policy_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Risk manager">
+      <bpmn:lane id="Lane_2" name="Risk manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_identify</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Risk owner">
+        <bpmn:flowNodeRef>Event_review_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_accept</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Risk owner">
         <bpmn:flowNodeRef>Activity_acceptance</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_treat</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="GovTIC">
-        <bpmn:flowNodeRef>Gateway_accept</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_history</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_monitor</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_history</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_route</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_5" name="Independent second-line reviewer">
+        <bpmn:flowNodeRef>Activity_approval</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_approval_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Risk identified or review due">
-      <bpmn:documentation>Risk identified or review due</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Risk identified">
+      <bpmn:documentation>Risk identified</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_identify" name="Register risk and ownership" calledElement="Process_risk-assessment-identify">
-      <bpmn:documentation>Describe the risk and assign an eligible owner; link relevant controls and planning actions.</bpmn:documentation>
+      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_assess" name="Assess under current policy" calledElement="Process_risk-assessment-assess">
-      <bpmn:documentation>Record likelihood, impact and response rationale using the current approved policy.</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
+    <bpmn:startEvent id="Event_review_start" name="Review due, acceptance returned or evidence changed">
+      <bpmn:documentation>Review due, acceptance returned or evidence changed</bpmn:documentation>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_assess" name="Assess under current policy" calledElement="Process_risk-assessment-assess">
+      <bpmn:documentation>Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_accept" name="Accept within policy?">
       <bpmn:documentation>Accept within policy?</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_acceptance" name="Record time-bounded acceptance" calledElement="Process_risk-assessment-acceptance">
-      <bpmn:documentation>Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves or returns it before monitoring.</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_treat" name="Record treatment or escalation" calledElement="Process_risk-assessment-treat">
-      <bpmn:documentation>Define treatment or formal escalation when acceptance is not permitted.</bpmn:documentation>
+      <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_history" name="Preserve assessment snapshot" calledElement="Process_risk-assessment-history">
-      <bpmn:documentation>Retain assessment and policy history and schedule applicable review alerts.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_treat" name="Record treatment or escalation" calledElement="Process_risk-assessment-treat">
+      <bpmn:documentation>Record the mitigate, transfer or avoid response and its treatment plan, flag when an external decision is required, and run the treatment in risk treatment. Setting the status to Under treatment requires a linked, authorized planning action and, when required, the approved external decision of the current treatment.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Recorded risk assessment and response">
-      <bpmn:documentation>Recorded risk assessment and response</bpmn:documentation>
+    <bpmn:callActivity id="Activity_history" name="Preserve assessment snapshot" calledElement="Process_risk-assessment-history">
+      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_route" name="What does the response need?">
+      <bpmn:documentation>What does the response need?</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_approval" name="Approve or return an acceptance above appetite" calledElement="Process_risk-assessment-approval">
+      <bpmn:documentation>A risk manager of the unit who is neither the owner nor whoever recorded the acceptance approves it, or returns it to the owner with a reason. A returned acceptance leaves the queue until the owner records a new assessment; an approval lets the owner move the risk to monitoring.</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_approval_decision" name="Second-line decision?">
+      <bpmn:documentation>Second-line decision?</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_monitor" name="Move an accepted risk to monitoring" calledElement="Process_risk-assessment-monitor">
+      <bpmn:documentation>The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_review" name="Review outcome?">
+      <bpmn:documentation>Review outcome?</bpmn:documentation>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_close" name="Close the risk with justification" calledElement="Process_risk-assessment-close">
+      <bpmn:documentation>Set the status to Closed with a justification and the updated residual assessment. Every mitigation action must be done or cancelled and, when required, the current treatment approved by the external decision. Closing replaces pending referrals of an earlier treatment and stops chasing the current one.</bpmn:documentation>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_end" name="Risk closed">
+      <bpmn:documentation>Risk closed</bpmn:documentation>
+      <bpmn:incoming>Flow_19</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:startEvent id="Event_policy_start" name="Risk policy revision requested">
       <bpmn:documentation>Risk policy revision requested</bpmn:documentation>
-      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_policy" name="Prepare and approve risk policy" calledElement="Process_risk-assessment-policy">
-      <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective.</bpmn:documentation>
-      <bpmn:incoming>Flow_9</bpmn:incoming>
-      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_policy_end" name="Approved risk policy">
       <bpmn:documentation>Approved risk policy</bpmn:documentation>
-      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_reviews_start" name="Daily schedule">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_reviews" name="Flag due risk reviews" calledElement="Process_risk-assessment-reviews">
+      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation.</bpmn:documentation>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_reviews_end" name="Owners and risk managers notified">
+      <bpmn:documentation>Owners and risk managers notified</bpmn:documentation>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_identify" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_identify" targetRef="Activity_assess" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_assess" targetRef="Gateway_accept" />
-    <bpmn:sequenceFlow id="Flow_4" name="Yes, valid acceptance terms" sourceRef="Gateway_accept" targetRef="Activity_acceptance" />
-    <bpmn:sequenceFlow id="Flow_5" name="Treat, transfer, avoid or escalate" sourceRef="Gateway_accept" targetRef="Activity_treat" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_acceptance" targetRef="Activity_history" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_treat" targetRef="Activity_history" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_history" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_policy_start" targetRef="Activity_policy" />
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_policy" targetRef="Event_policy_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_identify" targetRef="Gateway_accept" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_review_start" targetRef="Activity_assess" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_assess" targetRef="Gateway_accept" />
+    <bpmn:sequenceFlow id="Flow_5" name="Yes, valid acceptance terms" sourceRef="Gateway_accept" targetRef="Activity_acceptance" />
+    <bpmn:sequenceFlow id="Flow_6" name="Treat, transfer, avoid or escalate" sourceRef="Gateway_accept" targetRef="Activity_treat" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_acceptance" targetRef="Activity_history" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_treat" targetRef="Activity_history" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_history" targetRef="Gateway_route" />
+    <bpmn:sequenceFlow id="Flow_10" name="Acceptance above appetite" sourceRef="Gateway_route" targetRef="Activity_approval" />
+    <bpmn:sequenceFlow id="Flow_11" name="Acceptance needing no approval" sourceRef="Gateway_route" targetRef="Activity_monitor" />
+    <bpmn:sequenceFlow id="Flow_12" name="Treatment under way" sourceRef="Gateway_route" targetRef="Gateway_review" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_approval" targetRef="Gateway_approval_decision" />
+    <bpmn:sequenceFlow id="Flow_14" name="Approved" sourceRef="Gateway_approval_decision" targetRef="Activity_monitor" />
+    <bpmn:sequenceFlow id="Flow_15" name="Returned to the owner" sourceRef="Gateway_approval_decision" targetRef="Activity_assess" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Activity_monitor" targetRef="Gateway_review" />
+    <bpmn:sequenceFlow id="Flow_17" name="Reassess" sourceRef="Gateway_review" targetRef="Activity_assess" />
+    <bpmn:sequenceFlow id="Flow_18" name="Close the risk" sourceRef="Gateway_review" targetRef="Activity_close" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Activity_close" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Event_policy_start" targetRef="Activity_policy" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_policy" targetRef="Event_policy_end" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Event_reviews_start" targetRef="Activity_reviews" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Activity_reviews" targetRef="Event_reviews_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_risk-assessment">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2550" height="1176" />
+        <dc:Bounds x="40" y="40" width="4650" height="2112" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2520" height="294" />
+        <dc:Bounds x="70" y="40" width="4620" height="352" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="334" width="2520" height="294" />
+        <dc:Bounds x="70" y="392" width="4620" height="352" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="628" width="2520" height="294" />
+        <dc:Bounds x="70" y="744" width="4620" height="352" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="922" width="2520" height="294" />
+        <dc:Bounds x="70" y="1096" width="4620" height="352" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
+        <dc:Bounds x="70" y="1448" width="4620" height="352" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
+        <dc:Bounds x="70" y="1800" width="4620" height="352" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="757" y="520" width="36" height="36" />
+        <dc:Bounds x="1597" y="988" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="568" width="110" height="42" />
+          <dc:Bounds x="1560" y="1036" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_identify_di" bpmnElement="Activity_identify" isExpanded="false">
-        <dc:Bounds x="906" y="494" width="158" height="88" />
+        <dc:Bounds x="1746" y="962" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_review_start_di" bpmnElement="Event_review_start">
+        <dc:Bounds x="1387" y="988" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="1036" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_assess_di" bpmnElement="Activity_assess" isExpanded="false">
-        <dc:Bounds x="1116" y="788" width="158" height="88" />
+        <dc:Bounds x="3846" y="962" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_accept_di" bpmnElement="Gateway_accept">
-        <dc:Bounds x="1380" y="1101" width="50" height="50" />
+        <dc:Bounds x="2010" y="981" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="1163" width="110" height="42" />
+          <dc:Bounds x="1980" y="1043" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_acceptance_di" bpmnElement="Activity_acceptance" isExpanded="false">
-        <dc:Bounds x="1536" y="788" width="158" height="88" />
+        <dc:Bounds x="2166" y="1314" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_treat_di" bpmnElement="Activity_treat" isExpanded="false">
-        <dc:Bounds x="1746" y="788" width="158" height="88" />
+        <dc:Bounds x="2376" y="1314" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_history_di" bpmnElement="Activity_history" isExpanded="false">
-        <dc:Bounds x="1956" y="1082" width="158" height="88" />
+        <dc:Bounds x="2586" y="1666" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_route_di" bpmnElement="Gateway_route">
+        <dc:Bounds x="2850" y="1685" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2820" y="1747" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_approval_di" bpmnElement="Activity_approval" isExpanded="false">
+        <dc:Bounds x="3006" y="2018" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_approval_decision_di" bpmnElement="Gateway_approval_decision">
+        <dc:Bounds x="3270" y="2037" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3240" y="2099" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_monitor_di" bpmnElement="Activity_monitor" isExpanded="false">
+        <dc:Bounds x="3426" y="1314" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_review_di" bpmnElement="Gateway_review">
+        <dc:Bounds x="3690" y="1333" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3660" y="1395" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
+        <dc:Bounds x="4056" y="1314" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2227" y="1108" width="36" height="36" />
+        <dc:Bounds x="4327" y="1340" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="1156" width="110" height="42" />
+          <dc:Bounds x="4290" y="1388" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_policy_start_di" bpmnElement="Event_policy_start">
-        <dc:Bounds x="127" y="226" width="36" height="36" />
+        <dc:Bounds x="757" y="636" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="274" width="110" height="42" />
+          <dc:Bounds x="720" y="684" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_policy_di" bpmnElement="Activity_policy" isExpanded="false">
-        <dc:Bounds x="276" y="200" width="158" height="88" />
+        <dc:Bounds x="906" y="610" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_policy_end_di" bpmnElement="Event_policy_end">
-        <dc:Bounds x="547" y="226" width="36" height="36" />
+        <dc:Bounds x="1177" y="636" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="274" width="110" height="42" />
+          <dc:Bounds x="1140" y="684" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_reviews_start_di" bpmnElement="Event_reviews_start">
+        <dc:Bounds x="127" y="284" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="332" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_reviews_di" bpmnElement="Activity_reviews" isExpanded="false">
+        <dc:Bounds x="276" y="258" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_reviews_end_di" bpmnElement="Event_reviews_end">
+        <dc:Bounds x="547" y="284" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="332" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="793" y="538" />
-        <di:waypoint x="906" y="538" />
+        <di:waypoint x="1633" y="1006" />
+        <di:waypoint x="1746" y="1006" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1064" y="538" />
-        <di:waypoint x="1080" y="538" />
-        <di:waypoint x="1080" y="374" />
-        <di:waypoint x="1100" y="374" />
-        <di:waypoint x="1100" y="832" />
-        <di:waypoint x="1116" y="832" />
+        <di:waypoint x="1904" y="1006" />
+        <di:waypoint x="2010" y="1006" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1274" y="832" />
-        <di:waypoint x="1290" y="832" />
-        <di:waypoint x="1290" y="668" />
-        <di:waypoint x="1364" y="668" />
-        <di:waypoint x="1364" y="1126" />
-        <di:waypoint x="1380" y="1126" />
+        <di:waypoint x="1423" y="1006" />
+        <di:waypoint x="1439" y="1006" />
+        <di:waypoint x="1439" y="784" />
+        <di:waypoint x="3830" y="784" />
+        <di:waypoint x="3830" y="1006" />
+        <di:waypoint x="3846" y="1006" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1430" y="1126" />
-        <di:waypoint x="1446" y="1126" />
-        <di:waypoint x="1446" y="682" />
-        <di:waypoint x="1520" y="682" />
-        <di:waypoint x="1520" y="832" />
-        <di:waypoint x="1536" y="832" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1425" y="652" width="170" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="4004" y="1006" />
+        <di:waypoint x="4020" y="1006" />
+        <di:waypoint x="4020" y="798" />
+        <di:waypoint x="1994" y="798" />
+        <di:waypoint x="1994" y="1006" />
+        <di:waypoint x="2010" y="1006" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1430" y="1126" />
-        <di:waypoint x="1446" y="1126" />
-        <di:waypoint x="1446" y="718" />
-        <di:waypoint x="1730" y="718" />
-        <di:waypoint x="1730" y="832" />
-        <di:waypoint x="1746" y="832" />
+        <di:waypoint x="2060" y="1006" />
+        <di:waypoint x="2076" y="1006" />
+        <di:waypoint x="2076" y="812" />
+        <di:waypoint x="2150" y="812" />
+        <di:waypoint x="2150" y="1358" />
+        <di:waypoint x="2166" y="1358" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1530" y="688" width="170" height="26" />
+          <dc:Bounds x="2055" y="782" width="170" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1694" y="832" />
-        <di:waypoint x="1710" y="832" />
-        <di:waypoint x="1710" y="754" />
-        <di:waypoint x="1940" y="754" />
-        <di:waypoint x="1940" y="1126" />
-        <di:waypoint x="1956" y="1126" />
+        <di:waypoint x="2060" y="1006" />
+        <di:waypoint x="2076" y="1006" />
+        <di:waypoint x="2076" y="848" />
+        <di:waypoint x="2360" y="848" />
+        <di:waypoint x="2360" y="1358" />
+        <di:waypoint x="2376" y="1358" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2160" y="818" width="170" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1904" y="832" />
-        <di:waypoint x="1920" y="832" />
-        <di:waypoint x="1920" y="768" />
-        <di:waypoint x="1940" y="768" />
-        <di:waypoint x="1940" y="1126" />
-        <di:waypoint x="1956" y="1126" />
+        <di:waypoint x="2324" y="1358" />
+        <di:waypoint x="2340" y="1358" />
+        <di:waypoint x="2340" y="1136" />
+        <di:waypoint x="2570" y="1136" />
+        <di:waypoint x="2570" y="1710" />
+        <di:waypoint x="2586" y="1710" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="2114" y="1126" />
-        <di:waypoint x="2227" y="1126" />
+        <di:waypoint x="2534" y="1358" />
+        <di:waypoint x="2550" y="1358" />
+        <di:waypoint x="2550" y="1150" />
+        <di:waypoint x="2570" y="1150" />
+        <di:waypoint x="2570" y="1710" />
+        <di:waypoint x="2586" y="1710" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="163" y="244" />
-        <di:waypoint x="276" y="244" />
+        <di:waypoint x="2744" y="1710" />
+        <di:waypoint x="2850" y="1710" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="434" y="244" />
-        <di:waypoint x="547" y="244" />
+        <di:waypoint x="2900" y="1710" />
+        <di:waypoint x="2916" y="1710" />
+        <di:waypoint x="2916" y="1488" />
+        <di:waypoint x="2990" y="1488" />
+        <di:waypoint x="2990" y="2062" />
+        <di:waypoint x="3006" y="2062" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2895" y="1458" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="2900" y="1710" />
+        <di:waypoint x="2916" y="1710" />
+        <di:waypoint x="2916" y="1164" />
+        <di:waypoint x="3410" y="1164" />
+        <di:waypoint x="3410" y="1358" />
+        <di:waypoint x="3426" y="1358" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3105" y="1134" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="2900" y="1710" />
+        <di:waypoint x="2916" y="1710" />
+        <di:waypoint x="2916" y="1200" />
+        <di:waypoint x="3674" y="1200" />
+        <di:waypoint x="3674" y="1358" />
+        <di:waypoint x="3690" y="1358" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3228.5" y="1170" width="133" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="3164" y="2062" />
+        <di:waypoint x="3270" y="2062" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="3320" y="2062" />
+        <di:waypoint x="3336" y="2062" />
+        <di:waypoint x="3336" y="1236" />
+        <di:waypoint x="3410" y="1236" />
+        <di:waypoint x="3410" y="1358" />
+        <di:waypoint x="3426" y="1358" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3370" y="1206" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="3320" y="2062" />
+        <di:waypoint x="3336" y="2062" />
+        <di:waypoint x="3336" y="884" />
+        <di:waypoint x="3830" y="884" />
+        <di:waypoint x="3830" y="1006" />
+        <di:waypoint x="3846" y="1006" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3536.5" y="854" width="147" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="3584" y="1358" />
+        <di:waypoint x="3690" y="1358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="3740" y="1358" />
+        <di:waypoint x="3756" y="1358" />
+        <di:waypoint x="3756" y="920" />
+        <di:waypoint x="3830" y="920" />
+        <di:waypoint x="3830" y="1006" />
+        <di:waypoint x="3846" y="1006" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3790" y="890" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="3740" y="1358" />
+        <di:waypoint x="3756" y="1358" />
+        <di:waypoint x="3756" y="1272" />
+        <di:waypoint x="4040" y="1272" />
+        <di:waypoint x="4040" y="1358" />
+        <di:waypoint x="4056" y="1358" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3876" y="1242" width="98" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="4214" y="1358" />
+        <di:waypoint x="4327" y="1358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="793" y="654" />
+        <di:waypoint x="906" y="654" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="1064" y="654" />
+        <di:waypoint x="1177" y="654" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="163" y="302" />
+        <di:waypoint x="276" y="302" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="434" y="302" />
+        <di:waypoint x="547" y="302" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

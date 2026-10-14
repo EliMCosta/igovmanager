@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record treatment or escalation" processRef="Process_risk-assessment-treat" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-treat" isExecutable="false">
-    <bpmn:documentation>Define treatment or formal escalation when acceptance is not permitted.</bpmn:documentation>
+    <bpmn:documentation>Record the mitigate, transfer or avoid response and its treatment plan, flag when an external decision is required, and run the treatment in risk treatment. Setting the status to Under treatment requires a linked, authorized planning action and, when required, the approved external decision of the current treatment.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_assessment_treat_1" name="Record treatment or escalation">
-      <bpmn:documentation>Define treatment or formal escalation when acceptance is not permitted.</bpmn:documentation>
+      <bpmn:documentation>Record the mitigate, transfer or avoid response and its treatment plan, flag when an external decision is required, and run the treatment in risk treatment. Setting the status to Under treatment requires a linked, authorized planning action and, when required, the approved external decision of the current treatment.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

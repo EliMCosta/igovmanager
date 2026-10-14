@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Check activation readiness" processRef="Process_compliance-baseline-validate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-baseline-validate" isExecutable="false">
-    <bpmn:documentation>Verify institutional baseline compatibility, controls and responsibilities before activation.</bpmn:documentation>
+    <bpmn:documentation>The draft baseline page lists each activation check with its pending count: approved normative sources, with laws, regulations and contracts classified as mandatory, at least one control, an active adopted organizational revision, decided exception requests, active owners, a valid RASCI, linked resources in the unit, target maturity, defined cadence and planning coverage. It only informs; activation enforces the same checks.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_compliance_baseline_validate_1" name="Check activation readiness">
-      <bpmn:documentation>Verify institutional baseline compatibility, controls and responsibilities before activation.</bpmn:documentation>
+      <bpmn:documentation>The draft baseline page lists each activation check with its pending count: approved normative sources, with laws, regulations and contracts classified as mandatory, at least one control, an active adopted organizational revision, decided exception requests, active owners, a valid RASCI, linked resources in the unit, target maturity, defined cadence and planning coverage. It only informs; activation enforces the same checks.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

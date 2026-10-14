@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Freeze the assessed procedure" processRef="Process_control-test-procedures-use" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-test-procedures-use" isExecutable="false">
-    <bpmn:documentation>Require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment.</bpmn:documentation>
+    <bpmn:documentation>When a campaign start, the daily recurrence or an added test creates the test execution, require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_control_test_procedures_use_snapshot" name="Capture the approved procedure for testing">
-      <bpmn:documentation>Require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment.</bpmn:documentation>
+      <bpmn:documentation>When a campaign start, the daily recurrence or an added test creates the test execution, require an active test with an approved revision and copy its procedure, expected result and revision identity into the assessment.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

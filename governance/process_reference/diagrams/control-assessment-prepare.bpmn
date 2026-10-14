@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Execute assessment and tests" processRef="Process_control-assessment-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-prepare" isExecutable="false">
-    <bpmn:documentation>Assess the selected control, record the result and execute applicable tests. Attach evidence for conforming or partial results; justify not-applicable assessments.</bpmn:documentation>
+    <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure. Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -18,12 +18,12 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_control_assessment_prepare_1" name="Execute control tests">
-      <bpmn:documentation>Assess the selected control, record the result and execute applicable tests.</bpmn:documentation>
+      <bpmn:documentation>Assess the selected control: record each test result, the overall result and the current maturity. The executor or a program manager may add another active test of the control; the assessment keeps the snapshot of its approved procedure.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_control_assessment_prepare_2" name="Record assessment evidence">
-      <bpmn:documentation>Attach evidence for conforming or partial results; justify not-applicable assessments.</bpmn:documentation>
+      <bpmn:documentation>Attach new evidence or reuse earlier evidence for conforming or partial results; describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

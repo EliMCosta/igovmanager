@@ -473,7 +473,7 @@
     "service_management.reviews": "service-practices-schedule-schedule",
     "service_management.collect_evidence": "service-levels-collect-1",
     "service_management.rollback": "release-delivery-rollback-1",
-    "risk.schedule_reviews": "risk-assessment-history-1",
+    "risk.schedule_reviews": "risk-assessment-reviews-schedule",
     "contract.renewal_alerts": "contract-renewal-alerts-alerts",
     "guiding_document.schedule_alerts": "guiding-documents-maintain-alerts",
     "planning.schedule_alerts": "planning-monitoring-alerts-alerts",

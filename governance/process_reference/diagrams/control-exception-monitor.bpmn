@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_control-exception-monitor" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_control-exception-monitor">
-    <bpmn:participant id="Pool" name="Retain control assessment scope" processRef="Process_control-exception-monitor" />
+    <bpmn:participant id="Pool" name="Follow an approved exception" processRef="Process_control-exception-monitor" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-exception-monitor" isExecutable="false">
-    <bpmn:documentation>Continue assessing mandatory requirements and alternative implementations; review exception validity.</bpmn:documentation>
+    <bpmn:documentation>While the exception is valid the control stays out of new campaigns and recurrence; its compensating controls are text and are not assessed. Reminders arrive 7, 3, 1 and 0 days before it ends; request a renewal in its last 30 days or let it expire, after which the control is assessed again.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Program manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_control_exception_monitor_1" name="Retain control assessment scope">
-      <bpmn:documentation>Continue assessing mandatory requirements and alternative implementations; review exception validity.</bpmn:documentation>
+    <bpmn:userTask id="Activity_control_exception_monitor_1" name="Follow an approved exception">
+      <bpmn:documentation>While the exception is valid the control stays out of new campaigns and recurrence; its compensating controls are text and are not assessed. Reminders arrive 7, 3, 1 and 0 days before it ends; request a renewal in its last 30 days or let it expire, after which the control is assessed again.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
