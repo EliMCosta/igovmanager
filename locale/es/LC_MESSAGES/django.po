@@ -68639,8 +68639,10 @@ msgid "Work past its target: %(record)s"
 msgstr "Trabajo más allá de la meta: %(record)s"
 
 #, python-format
-msgid "%(where)s has taken %(elapsed)s days; the target is %(target)s days."
-msgstr "%(where)s ha tardado %(elapsed)s días; la meta es de %(target)s días."
+msgid "%(where)s has taken %(elapsed)s days; the target is %(target)s day."
+msgid_plural "%(where)s has taken %(elapsed)s days; the target is %(target)s days."
+msgstr[0] "%(where)s ha tardado %(elapsed)s días; la meta es de %(target)s día."
+msgstr[1] "%(where)s ha tardado %(elapsed)s días; la meta es de %(target)s días."
 
 msgctxt "process reference"
 msgid "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence."

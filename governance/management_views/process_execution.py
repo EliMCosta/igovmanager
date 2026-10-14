@@ -297,9 +297,12 @@ def _improvement(user, key, summary, started) -> dict | None:
             for value, label in OperationalMeasure.choices
             if measures[value]["value"] is not None
         ],
+        # The measure that shows the deviation: missed targets, returns, or else the slow tail of cycle time.
         "selected": OperationalMeasure.DEADLINE_COMPLIANCE
         if compliance is not None and compliance < 100
-        else OperationalMeasure.REWORK_RATE,
+        else OperationalMeasure.REWORK_RATE
+        if rework
+        else OperationalMeasure.CYCLE_P90,
     }
 
 

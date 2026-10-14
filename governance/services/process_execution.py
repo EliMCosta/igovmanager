@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -28,7 +29,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import CharField, Count, Max, Min, Q
 from django.db.models.functions import Cast, Coalesce, TruncMonth
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
@@ -908,10 +909,13 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                         key=f"{base}{milestone}:{user.pk}",
                         title=gettext("Work past its target: %(record)s")
                         % {"record": execution.subject_label},
-                        message=gettext(
-                            "%(where)s has taken %(elapsed)s days; the target is %(target)s days."
+                        # Rounded up, the elapsed days always exceed a whole-day target, so they stay plural.
+                        message=ngettext(
+                            "%(where)s has taken %(elapsed)s days; the target is %(target)s day.",
+                            "%(where)s has taken %(elapsed)s days; the target is %(target)s days.",
+                            target,
                         )
-                        % {"where": where, "elapsed": int(elapsed), "target": target},
+                        % {"where": where, "elapsed": math.ceil(elapsed), "target": target},
                         link=reverse("management:process-execution-detail", args=[execution.pk]),
                         severity=NotificationSeverity.WARNING,
                     )
