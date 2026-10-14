@@ -2202,7 +2202,6 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
         "approve": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
         "return_item": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
         "reassign": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
-        "revoke": (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
     }
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
