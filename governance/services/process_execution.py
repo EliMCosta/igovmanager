@@ -33,9 +33,11 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import (
+    apply_active_unit_scope,
     authorized_queryset,
     globally_scoped,
     has_action_capability,
+    permitted_unit_ids,
     scope_queryset,
     unit_tree,
 )
@@ -965,8 +967,9 @@ def owners(actor) -> dict[str, set[int]]:
 def panel(actor, start: date, end: date) -> dict[str, dict]:
     """Health of every workflow the actor can monitor, from grouped queries.
 
-    Workflows sharing their read capabilities share one authorized scope, so the number of queries grows with
-    the distinct capability sets, not with the workflows or their executions.
+    Workflows whose read capabilities reach the same units share one query set, so the number of queries grows
+    with the distinct scopes the actor holds (usually one or two) and the workflows with a domain visibility
+    rule, not with the workflows or their executions.
     """
     since, until = period_bounds(start, end)
     now = timezone.now()
@@ -975,18 +978,30 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
         "process_key", "activity", "target_days"
     ):
         all_targets[key][activity] = target_days
-    groups = defaultdict(list)
+    scopes, groups = {}, defaultdict(list)
     for key in readable_processes(actor):
+        roles = BY_PROCESS[key].roles
+        if roles not in scopes:  # None: global reach; otherwise the units these capabilities reach
+            scopes[roles] = (
+                None
+                if globally_scoped(actor, list(roles))
+                else frozenset(permitted_unit_ids(actor, list(roles)))
+            )
         # A workflow whose domain restricts records further is computed on its own.
-        groups[BY_PROCESS[key].roles, key if getattr(BY_PROCESS[key], "visible", None) else ""].append(key)
+        groups[scopes[roles], key if getattr(BY_PROCESS[key], "visible", None) else ""].append(key)
+
+    def in_scope(queryset, units):
+        # authorized_queryset over unit_id, resolved once per scope, then the request's analysis filter.
+        return apply_active_unit_scope(
+            queryset if units is None else queryset.filter(unit_id__in=units), actor
+        )
+
     rows = {}
-    for (roles, own), keys in groups.items():
+    for (units, own), keys in groups.items():
         volumes = [key for key in keys if getattr(BY_PROCESS[key], "volume", False)]
         cases = [key for key in keys if key not in volumes]
         if volumes:
-            counted = scope_queryset(
-                OperationalEvent.objects.filter(process_key__in=volumes), actor, roles=roles
-            )
+            counted = in_scope(OperationalEvent.objects.filter(process_key__in=volumes), units)
             totals = dict(
                 counted.filter(occurred_at__gte=since, occurred_at__lt=until)
                 .values("process_key")
@@ -997,7 +1012,7 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
                 rows[key] = {"volume": True, "operations": totals.get(key, 0)}
         if not cases:
             continue
-        scoped = scope_queryset(ProcessExecution.objects.filter(process_key__in=cases), actor, roles=roles)
+        scoped = in_scope(ProcessExecution.objects.filter(process_key__in=cases), units)
         if own:
             scoped = restricted(scoped, actor, own)
         completed = Q(state=ExecutionState.COMPLETED, ended_at__gte=since, ended_at__lt=until)
@@ -1046,10 +1061,13 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
 
 
 def readable_processes(actor) -> list[str]:
+    reads = {}  # capability -> held; workflows share most of their capabilities
+    for capability in {role for instrumentation in BY_PROCESS.values() for role in instrumentation.roles}:
+        reads[capability] = has_action_capability(actor, capability, "read")
     return [
         key
         for key, instrumentation in BY_PROCESS.items()
-        if any(has_action_capability(actor, role, "read") for role in instrumentation.roles)
+        if any(reads[role] for role in instrumentation.roles)
     ]
 
 

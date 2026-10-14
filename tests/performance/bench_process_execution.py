@@ -113,6 +113,9 @@ def test_process_execution_benchmark(client, user_factory):
     start, end = today - timedelta(days=89), today
     runs = []
     for actor_name, actor in actors.items():
+        print(
+            json.dumps({"actor": actor_name, "readable_workflows": len(monitoring.readable_processes(actor))})
+        )
         queryset = monitoring.executions(actor, KEY)
         calls = {
             "summary": lambda queryset=queryset: monitoring.summary(queryset, start, end),
