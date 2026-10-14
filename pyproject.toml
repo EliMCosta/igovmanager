@@ -60,7 +60,7 @@ package = false
 DJANGO_SETTINGS_MODULE = "tests.settings.sqlite"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
-addopts = "-q --strict-markers -n8"
+addopts = "-q --strict-markers -n8 --dist=worksteal"
 faulthandler_timeout = 300
 markers = [
   "postgres: requires disposable PostgreSQL",

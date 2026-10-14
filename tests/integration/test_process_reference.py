@@ -23,6 +23,7 @@ from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import approve as approve
 from tests.support.bpm import start as start
 from tests.support.it_processes import make_process
+from tests.support.work import deferred_responsibility_sync
 
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
 actors = _fixture_actors
@@ -434,9 +435,11 @@ def test_legacy_snapshot_without_new_task_fields_still_renders(client, actors, u
 
 
 def test_every_current_process_adopts_with_enriched_tasks(actors, unit):
-    for process in (e for e in reference.entries().values() if e["level"] == "PROCESS"):
-        managed, created = adoption(actors[0], unit, process["key"])
-        assert created and managed.reference_snapshot["schema_version"] == 2
+    # This checks the complete adopted catalog; intermediate task history is irrelevant.
+    with deferred_responsibility_sync(actors[0]):
+        for process in (e for e in reference.entries().values() if e["level"] == "PROCESS"):
+            managed, created = adoption(actors[0], unit, process["key"])
+            assert created and managed.reference_snapshot["schema_version"] == 2
     assert ITProcess.objects.count() == len(reference.entries())
     for task in ITProcess.objects.filter(classification_level="TASK"):
         assert task.reference_snapshot["completion_evidence"]

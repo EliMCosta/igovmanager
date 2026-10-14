@@ -13,7 +13,7 @@
 | Static analysis and dependency/image findings | `tests.sast.run`, `tests.audit.run` | Scanner tools, network/cache, digest-pinned images where required |
 | Load, stress, recovery, soak | Existing `tests.performance`, `tests.load`, `tests.stress`, `tests.soak` | Disposable performance stack and matching workload/resources |
 
-Pytest defaults to eight xdist workers (`-n8`). Use `-n0` for a serial diagnostic run. Slow checks (migration replays, the full synthetic acceptance seed) carry the `slow` marker and run only with `--run-slow`; `deploy/release_check.sh` passes it. PostgreSQL, browser, and external cases are deselected until their requirements are explicitly enabled; selecting `-m postgres` without PostgreSQL settings fails rather than silently testing SQLite.
+Pytest defaults to eight xdist workers with work stealing (`-n8 --dist=worksteal`). Workers start with consecutive tests, reusing fixtures, and redistribute queued tests when another worker becomes idle. Use `-n0` for a serial diagnostic run or `--dist=load` to compare with the previous scheduler. Slow checks (migration replays, the full synthetic acceptance seed) carry the `slow` marker and run only with `--run-slow`; `deploy/release_check.sh` passes it. PostgreSQL, browser, and external cases are deselected until their requirements are explicitly enabled; selecting `-m postgres` without PostgreSQL settings fails rather than silently testing SQLite.
 
 ## Portable tests
 
