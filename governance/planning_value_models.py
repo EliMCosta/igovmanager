@@ -370,6 +370,14 @@ class PlanningProcurement(ValidatedRecord):
             )
         ]
 
+    # Forward only; cancelling is always open, and supplier selection may go back to preparation (a
+    # republished notice) while no lot has an outcome. Contracting follows from the awarded lots.
+    TRANSITIONS = {
+        "PLANNED": {"PREPARATION", "SELECTION", "CANCELLED"},
+        "PREPARATION": {"SELECTION", "CANCELLED"},
+        "SELECTION": {"PREPARATION", "CONTRACTED", "CANCELLED"},
+    }
+
     PHASE_DATES = {
         "PREPARATION": "preparation_started_on",
         "SELECTION": "selection_started_on",
@@ -424,8 +432,24 @@ class PlanningProcurement(ValidatedRecord):
             raise ValidationError(_("Conclude every lot and award at least one before contracting."))
         if self.state == "CANCELLED" and "AWARDED" in lots:
             raise ValidationError(_("A procurement with an awarded lot cannot be cancelled."))
-        if not self._state.adding and type(self).objects.get(pk=self.pk).demand_id != self.demand_id:
+        if self._state.adding:
+            return
+        previous = type(self).objects.values_list("demand_id", "state").get(pk=self.pk)
+        if previous[0] != self.demand_id:
             raise ValidationError(_("The parent demand is immutable."))
+        if previous[1] != self.state and self.state not in self.TRANSITIONS.get(previous[1], ()):
+            raise ValidationError(
+                {"state": _("A procurement moves forward only; cancel it to stop or register a new one.")}
+            )
+        if previous[1] == "SELECTION" and self.state == "PREPARATION" and lots - {"OPEN"}:
+            raise ValidationError(
+                {
+                    "state": _(
+                        "A lot already has an outcome; cancel the procurement or register a new one for the "
+                        "remaining scope."
+                    )
+                }
+            )
 
 
 class ProcurementLot(ValidatedRecord):

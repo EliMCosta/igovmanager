@@ -326,7 +326,14 @@ def test_lots_without_award_keep_supplier_selection(allocated, client):
     with pytest.raises(ValidationError, match="supplier selection can end"):
         value.close_lot(manager, first, "FAILED", "No valid bids")
     value.save_record(manager, record, {"state": "SELECTION"})
+    # A republished notice goes back to preparation while no lot has an outcome; never further back.
+    with pytest.raises(ValidationError, match="moves forward only"):
+        value.save_record(manager, record, {"state": "PLANNED"})
+    value.save_record(manager, record, {"state": "PREPARATION"})
+    value.save_record(manager, record, {"state": "SELECTION"})
     value.close_lot(manager, first, "FAILED", "No valid bids")
+    with pytest.raises(ValidationError, match="already has an outcome"):
+        value.save_record(manager, record, {"state": "PREPARATION"})
     client.force_login(manager)
     response = client.post(
         reverse("management:planning-lot-command", args=[second.pk, "close"]),
@@ -337,6 +344,12 @@ def test_lots_without_award_keep_supplier_selection(allocated, client):
     assert record.state == "SELECTION"
     page = client.get(reverse("management:planning-value-detail", args=["procurements", record.pk]))
     assert page.context["lots_unawarded"]
+    form = client.get(reverse("management:planning-value-edit", args=["procurements", record.pk]))
+    assert [value for value, _ in form.context["form"].fields["state"].choices] == [
+        "PREPARATION",
+        "SELECTION",
+        "CANCELLED",
+    ]
     # The demand says so too: its procurement waits on a decision, not on bidders.
     page = client.get(reverse("management:planning-value-detail", args=["needs", record.demand_id]))
     assert any("without an award" in str(item) for item in page.context["next_action"]["pending"])

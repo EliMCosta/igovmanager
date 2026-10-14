@@ -500,7 +500,7 @@
   },
   "procurement-flow": {
     "governance/flow_types.py#ProcurementFlow": "7ec7c7a0e6eb3cbb925e35559aabfb808f7da0eb720fcc22bc1756c48a09b661",
-    "governance/planning_value_models.py#PlanningProcurement": "226e44ba173c2bab366df1b1b18cc6dcd73b4e154806166e402a5c6f2b341466",
+    "governance/planning_value_models.py#PlanningProcurement": "55726a08515f121ba6221eee8b75ca5038015364007686a5347465f3197be165",
     "governance/services/planning_assurance.py#procurement_issues": "ed23079d4b6e01d4439a86ee4aa3ecc36aa7fb86e72132c1999c45a5a028a3ff",
     "governance/services/planning_assurance.py#require_procurement": "37e2f02b445ebdc1c8a92c646a529fb683e62bb01fa3fd42e5adc8e449b1ba23",
     "governance/services/planning_assurance.py#save_allocation": "88c84a0148f51c5083b91cb09c5d6ea6b4d4d89ce802a3525bab07e630bd6f21",

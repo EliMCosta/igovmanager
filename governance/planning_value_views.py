@@ -355,6 +355,12 @@ def edit(request, kind, pk=None):
             processes=[process_context.pk], unit=process_context.unit_id, owner=request.user.pk
         )
         form.fields["processes"].disabled = True
+    if kind == "procurements" and pk:
+        # Contracting follows from the awarded lots, never from the form.
+        allowed = {*m.PlanningProcurement.TRANSITIONS.get(instance.state, ())} - {"CONTRACTED"}
+        form.fields["state"].choices = [
+            choice for choice in form.fields["state"].choices if choice[0] in allowed | {instance.state}
+        ]
     if kind == "procurements" and m.GovernanceSettings.load().require_procurement_documents:
         # Mark up front what Procurement.clean demands; ETP and TR become due at supplier selection.
         form.fields["dfd_url"].required = True
