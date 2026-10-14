@@ -239,7 +239,7 @@ def test_execution_api_and_pages(actor, item, instrument, client):
         reverse("management:acquisition-execution-command", args=[item.pk, "supply-terms"]),
     ):
         assert client.get(url).status_code == 200
-    base = f"/api/v1/management/acquisition-items/{item.pk}/"
+    base = f"/api/v1/portfolio/acquisition-items/{item.pk}/"
     formalize(actor, item, instrument)
     result = client.post(
         base + "consumptions/",
@@ -380,7 +380,7 @@ def test_need_action_copy_approval_and_external_events(
     before = catalog_service.action_snapshot(need)
     client.force_login(actor)
     result = client.post(
-        f"/api/v1/management/acquisition-versions/{updated.pk}/resolve/",
+        f"/api/v1/portfolio/acquisition-catalogs/versions/{updated.pk}/resolve/",
         {
             "acquisitions": [str(source.pk), str(planned.pk)],
             "target": str(target.pk),
@@ -582,7 +582,7 @@ def test_definitive_acceptance_of_provisional_receipts(actor, manager, item, ins
     assert client.get(detail + "?history=acceptances").status_code == 200
     third = receipt(actor, item)
     result = client.post(
-        f"/api/v1/management/acquisition-items/{item.pk}/acceptances/",
+        f"/api/v1/portfolio/acquisition-items/{item.pk}/acceptances/",
         {**command(evidence="Term 3"), "receipt": str(third.pk), "effective_on": str(DAY)},
         content_type="application/json",
     )
@@ -725,7 +725,7 @@ def test_a_reader_of_contract_items_cannot_change_them(client, reviewer, item):
     with pytest.raises(PermissionDenied):
         catalog_service.save_item(reviewer, item, {"description": "Changed by the reviewer"})
     client.force_login(reviewer)
-    url = f"/api/v1/management/acquisition-items/{item.pk}/"
+    url = f"/api/v1/portfolio/acquisition-items/{item.pk}/"
     assert client.get(url).status_code == 200
     result = client.patch(url, {"description": "Changed by the reviewer"}, content_type="application/json")
     assert result.status_code == 403
@@ -737,7 +737,7 @@ def test_api_receipt_cannot_also_accept(client, reviewer, actor, item, instrumen
     formalize(actor, item, instrument)
     client.force_login(reviewer)
     result = client.post(
-        f"/api/v1/management/acquisition-items/{item.pk}/consumptions/",
+        f"/api/v1/portfolio/acquisition-items/{item.pk}/consumptions/",
         {**command(quantity="2", evidence="Receipt", accept=True), "effective_on": str(DAY)},
         content_type="application/json",
     )

@@ -4,7 +4,7 @@
 
 ## Discovery and versioning
 
-The ordinary REST API is rooted at `/api/v1/`. After authentication, its collection index provides registered resource links; `/api/v1/schema/` provides OpenAPI and `/api/v1/docs/` provides Swagger. Follow discovery and schema rather than constructing URLs from translated navigation labels. UI and API hierarchies are not always identical.
+The ordinary REST API is rooted at `/api/v1/`. After authentication, its collection index provides registered resource links; `/api/v1/schema/` provides OpenAPI and `/api/v1/docs/` provides Swagger. Follow discovery and schema rather than constructing URLs from translated navigation labels. Collections mirror the management pages: a resource with its own pages lives at the same path under `/api/v1/` as under `/manage/` (for example `/manage/management/risks/policies/` and `/api/v1/management/risks/policies/`), and a record edited inside another page's module lives within that module (for example contract obligations at `/api/v1/portfolio/contracts/obligations/`). Global tasks use `/api/v1/tasks/`.
 
 Routes are mounted from [API registration](../../config/api_urls.py), [governance resources](../../governance/api_urls.py), [work resources](../../work/api_urls.py), [compliance resources](../../compliance/api_urls.py), and [integrations](../../integrations/urls.py). Collections use trailing slashes; signed GLPI callbacks are separate routes. Fixed URLs remain English in all locales.
 

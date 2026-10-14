@@ -153,7 +153,7 @@ def test_supplier_registry_is_common_but_contracts_and_topology_stay_in_scope(
 
     suppliers = client.get("/api/v1/portfolio/suppliers/").json()["results"]
     assert {item["legal_name"] for item in suppliers} == {"TIC supplier", "ADM supplier"}
-    graph = client.get(f"/api/v1/management/topology/nodes/{visible_service.topology_node.pk}/graph/").json()
+    graph = client.get(f"/api/v1/management/topology/inventory/{visible_service.topology_node.pk}/graph/").json()
     graph_ids = {item["data"]["id"] for item in graph["nodes"]}
     assert str(visible_service.topology_node.pk) in graph_ids
     assert str(hidden_service.topology_node.pk) not in graph_ids
@@ -256,10 +256,10 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
         {"notes": "Change authorized by the manager."},
         content_type="application/json",
     )
-    denied_instrument_delete = client.delete(f"/api/v1/portfolio/instruments/{instrument.pk}/")
+    denied_instrument_delete = client.delete(f"/api/v1/portfolio/contracts/instruments/{instrument.pk}/")
 
     client.force_login(inspector)
-    allowed_instrument_delete = client.delete(f"/api/v1/portfolio/instruments/{instrument.pk}/")
+    allowed_instrument_delete = client.delete(f"/api/v1/portfolio/contracts/instruments/{instrument.pk}/")
 
     assert denied_contract_update.status_code == 403
     assert allowed_contract_update.status_code == 200

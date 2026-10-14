@@ -133,7 +133,7 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
         findings="Adequate service.",
     )
     client.force_login(approver)
-    rejected_delete = client.delete(f"/api/v1/management/supplier-evaluations/{evaluation.pk}/")
+    rejected_delete = client.delete(f"/api/v1/management/suppliers/assessments/{evaluation.pk}/")
     assert rejected_delete.status_code == 403
     assert SupplierEvaluation.objects.filter(pk=evaluation.pk).exists()
     assert evaluation.overall_score == Decimal("4.00")
@@ -388,7 +388,7 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_manager_can_repair
 
     client.force_login(manager)
     rejected = client.post(
-        "/api/v1/management/supplier-evaluations/",
+        "/api/v1/management/suppliers/assessments/",
         payload,
         content_type="application/json",
     )
@@ -410,7 +410,7 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_manager_can_repair
     )
     client.force_login(manager)
     repaired = client.patch(
-        f"/api/v1/management/supplier-evaluations/{legacy_draft.pk}/",
+        f"/api/v1/management/suppliers/assessments/{legacy_draft.pk}/",
         {"evaluator": manager.pk},
         content_type="application/json",
     )
@@ -531,7 +531,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
     plan.refresh_from_db()
     assert plan.status == "RETIRED"
     assert plan.retired_by == owner
-    delete_plan_response = client.delete(f"/api/v1/management/continuity/plans/{plan.pk}/")
+    delete_plan_response = client.delete(f"/api/v1/management/continuity/{plan.pk}/")
     assert delete_plan_response.status_code == 403
     assert ContinuityPlan.objects.filter(pk=plan.pk).exists()
     assert plan.exercises.count() == 2

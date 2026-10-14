@@ -15,7 +15,7 @@ test("API discovery and resources use the same groups as the pages", async ({ pa
     "portfolio/services/",
     "portfolio/projects/",
     "operation/publications/",
-    "settings/integrations/connections/",
+    "settings/integrations/glpi/",
   ]) {
     const url = resources[path.slice(0, -1)];
     expect(new URL(url).pathname).toBe(`/api/v1/${path}`);
@@ -23,7 +23,7 @@ test("API discovery and resources use the same groups as the pages", async ({ pa
     expect(response.status(), path).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/json");
   }
-  for (const path of ["projects/", "compliance/programs/", "governance/risks/", "integrations/connections/"]) {
+  for (const path of ["projects/", "compliance/programs/", "governance/risks/", "integrations/connections/", "settings/integrations/connections/"]) {
     expect((await page.request.get(`/api/v1/${path}`, { maxRedirects: 0 })).status()).toBe(404);
   }
 });

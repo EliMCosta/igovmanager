@@ -246,7 +246,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
     grant_synced_data_operation(administrator)
     client.force_login(administrator)
     update = client.patch(
-        f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/",
+        f"/api/v1/settings/integrations/glpi/{glpi_connection.pk}/",
         {
             "name": "Updated GLPI test",
             "app_token": "",
@@ -393,7 +393,7 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     client.force_login(user)
 
-    response = client.get("/api/v1/settings/integrations/connections/")
+    response = client.get("/api/v1/settings/integrations/glpi/")
 
     assert response.status_code == 200
     connection_payload = response.json()["results"][0]
@@ -438,7 +438,7 @@ def test_glpi_access_change_backfills_history_and_preserves_unchanged_credential
     def edit(values):
         if surface == "api":
             return client.patch(
-                f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/",
+                f"/api/v1/settings/integrations/glpi/{glpi_connection.pk}/",
                 values,
                 content_type="application/json",
             )
@@ -539,7 +539,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
 
     with patch("integrations.services.client_for", return_value=remote):
         api_response = client.post(
-            f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/",
+            f"/api/v1/settings/integrations/glpi/{glpi_connection.pk}/test/",
             content_type="application/json",
         )
     with patch("integrations.services.client_for", return_value=remote):
@@ -547,7 +547,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
     remote.test_connection.side_effect = RuntimeError("invalid credentials")
     with patch("integrations.services.client_for", return_value=remote):
         failed_response = client.post(
-            f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/",
+            f"/api/v1/settings/integrations/glpi/{glpi_connection.pk}/test/",
             content_type="application/json",
         )
 
@@ -575,7 +575,7 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
     url = (
         reverse("management:integration-test", args=[glpi_connection.pk])
         if channel == "web"
-        else f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/"
+        else f"/api/v1/settings/integrations/glpi/{glpi_connection.pk}/test/"
     )
     with patch("integrations.services.client_for", return_value=Mock()) as factory:
         response = client.post(url)

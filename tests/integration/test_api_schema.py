@@ -10,7 +10,7 @@ def test_schema_has_distinct_domain_components_and_complete_project_review_types
     schema = json.loads(output.getvalue())
     components = schema["components"]["schemas"]
     assert "/api/v1/management/strategy/ict-objectives/" in schema["paths"]
-    assert "/api/v1/management/planning/" in schema["paths"]
+    assert "/api/v1/management/planning/cycles/" in schema["paths"]
     assert not any(
         path.startswith(("/api/v1/governance/strategy/", "/api/v1/governance/planning/"))
         for path in schema["paths"]

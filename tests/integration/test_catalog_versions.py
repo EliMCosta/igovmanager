@@ -300,7 +300,7 @@ def test_api_rejects_noncanonical_versions(client, actor, label, unit):
     )
     client.force_login(actor)
     response = client.post(
-        "/api/v1/management/versions/",
+        "/api/v1/management/releases/versions/",
         {"product": str(product.pk), "label": label},
         content_type="application/json",
     )

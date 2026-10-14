@@ -248,17 +248,17 @@ def test_web_and_api_flow(actor, catalog, contract, client):
         assert result.status_code == 200, (route, result.content[:1000])
     for path in [
         "acquisition-catalogs",
-        "acquisition-profiles",
-        "acquisition-versions",
-        "acquisition-classifications",
-        "acquisition-catalog-items",
+        "acquisition-catalogs/profiles",
+        "acquisition-catalogs/versions",
+        "acquisition-catalogs/classifications",
+        "acquisition-catalogs/items",
         "acquisition-items",
-        "acquisition-compatibilities",
+        "acquisition-items/compatibilities",
     ]:
-        result = client.get(f"/api/v1/management/{path}/")
+        result = client.get(f"/api/v1/portfolio/{path}/")
         assert result.status_code == 200, (path, result.content[:1000])
     result = client.post(
-        "/api/v1/management/acquisition-items/",
+        "/api/v1/portfolio/acquisition-items/",
         data={
             "contract": str(contract.pk),
             "original_item": str(item.original_item_id),
@@ -509,13 +509,13 @@ def test_historical_api_retrieval_and_invalid_filter(actor, catalog, client):
     item = AcquisitionCatalogItem.objects.get(version=first)
     publish_rows(actor, catalog, [row(group="02")])
     client.force_login(actor)
-    assert client.get(f"/api/v1/management/acquisition-catalog-items/{item.pk}/").status_code == 200
+    assert client.get(f"/api/v1/portfolio/acquisition-catalogs/items/{item.pk}/").status_code == 200
     assert (
-        client.get(f"/api/v1/management/acquisition-classifications/{item.classification_id}/").status_code
+        client.get(f"/api/v1/portfolio/acquisition-catalogs/classifications/{item.classification_id}/").status_code
         == 200
     )
-    assert client.get("/api/v1/management/acquisition-catalog-items/?version=invalid").status_code == 400
-    assert client.get("/manage/acquisition-items/?contract=invalid").status_code == 400
+    assert client.get("/api/v1/portfolio/acquisition-catalogs/items/?version=invalid").status_code == 400
+    assert client.get("/manage/portfolio/acquisition-items/?contract=invalid").status_code == 400
 
 
 def test_reopened_old_acquisition_gets_current_classification(actor, catalog, contract):

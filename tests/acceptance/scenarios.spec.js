@@ -169,7 +169,7 @@ test("approved planning passes editorial publication in the browser", async ({ p
   test.setTimeout(120000);
   page.on("dialog", dialog => dialog.accept());
   await login(page, "operator.local");
-  const cycles = await apiList(page, "/api/v1/management/planning/");
+  const cycles = await apiList(page, "/api/v1/management/planning/cycles/");
   const cycle = cycles.find(item => item.code === "ACE-PLAN-2026");
   const plans = await apiList(page, "/api/v1/management/planning/plans/");
   const plan = plans.find(item => item.cycle === cycle.id);
@@ -202,7 +202,7 @@ test("contract review supports creation, editing, return, and independent approv
   await login(page, "elena.contratos");
   const contracts = await apiList(page, "/api/v1/portfolio/contracts/");
   const seedContract = contracts.find((item) => item.number === "ACE-001");
-  const seedReviews = await apiList(page, "/api/v1/portfolio/contract-performance-reviews/");
+  const seedReviews = await apiList(page, "/api/v1/portfolio/contracts/performance-reviews/");
   const seedReview = seedReviews.find(
     (item) => item.reviewer && item.state === "APPROVED",
   );
@@ -241,7 +241,7 @@ test("contract review supports creation, editing, return, and independent approv
   const review = await apiMutation(
     page,
     "post",
-    "/api/v1/portfolio/contract-performance-reviews/",
+    "/api/v1/portfolio/contracts/performance-reviews/",
     {
       contract: contract.id,
       kind: "PERIODIC",
@@ -258,14 +258,14 @@ test("contract review supports creation, editing, return, and independent approv
   const submitted = await apiMutation(
     page,
     "post",
-    `/api/v1/portfolio/contract-performance-reviews/${review.id}/submit/`,
+    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/submit/`,
     { reviewer: seedReview.reviewer },
   );
   expect(submitted.state).toBe("REVIEW");
 
   const csrf = await csrfToken(page);
   const selfApproval = await page.request.post(
-    `/api/v1/portfolio/contract-performance-reviews/${review.id}/approve/`,
+    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/approve/`,
     { data: {}, headers: { "X-CSRFToken": csrf } },
   );
   expect([400, 403]).toContain(selfApproval.status());
@@ -275,7 +275,7 @@ test("contract review supports creation, editing, return, and independent approv
   const returned = await apiMutation(
     page,
     "post",
-    `/api/v1/portfolio/contract-performance-reviews/${review.id}/return/`,
+    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/return/`,
     { reason: "Attach the inspection calculation worksheet." },
   );
   expect(returned.state).toBe("RETURNED");
@@ -285,7 +285,7 @@ test("contract review supports creation, editing, return, and independent approv
   await apiMutation(
     page,
     "post",
-    `/api/v1/portfolio/contract-performance-reviews/${review.id}/submit/`,
+    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/submit/`,
     {
       reviewer: seedReview.reviewer,
     },
@@ -295,7 +295,7 @@ test("contract review supports creation, editing, return, and independent approv
   const approved = await apiMutation(
     page,
     "post",
-    `/api/v1/portfolio/contract-performance-reviews/${review.id}/approve/`,
+    `/api/v1/portfolio/contracts/performance-reviews/${review.id}/approve/`,
     {},
   );
   expect(approved.state).toBe("APPROVED");
@@ -306,13 +306,13 @@ test("continuity supports return and segregated decisions", async ({
 }) => {
   const suffix = Date.now().toString(36);
   await login(page, "diego.arquiteto");
-  const plans = await apiList(page, "/api/v1/management/continuity/plans/");
+  const plans = await apiList(page, "/api/v1/management/continuity/");
   const seedPlan = plans.find((item) => item.code === "ACE-PCN-02");
   expect(seedPlan).toBeTruthy();
   const plan = await apiMutation(
     page,
     "post",
-    "/api/v1/management/continuity/plans/",
+    "/api/v1/management/continuity/",
     {
       code: `PW-PCN-${suffix}`,
       title: "Continuity plan created by Playwright",
@@ -336,7 +336,7 @@ test("continuity supports return and segregated decisions", async ({
   await apiMutation(
     page,
     "post",
-    `/api/v1/management/continuity/plans/${plan.id}/submit/`,
+    `/api/v1/management/continuity/${plan.id}/submit/`,
     {
       reviewer: seedPlan.reviewer,
     },
@@ -347,7 +347,7 @@ test("continuity supports return and segregated decisions", async ({
   const returnedPlan = await apiMutation(
     page,
     "post",
-    `/api/v1/management/continuity/plans/${plan.id}/return/`,
+    `/api/v1/management/continuity/${plan.id}/return/`,
     { reason: "Detail the recovery order of the dependencies." },
   );
   expect(returnedPlan.status).toBe("RETURNED");
@@ -356,7 +356,7 @@ test("continuity supports return and segregated decisions", async ({
   await apiMutation(
     page,
     "post",
-    `/api/v1/management/continuity/plans/${plan.id}/submit/`,
+    `/api/v1/management/continuity/${plan.id}/submit/`,
     {
       reviewer: seedPlan.reviewer,
     },
@@ -366,7 +366,7 @@ test("continuity supports return and segregated decisions", async ({
   const approvedPlan = await apiMutation(
     page,
     "post",
-    `/api/v1/management/continuity/plans/${plan.id}/approve/`,
+    `/api/v1/management/continuity/${plan.id}/approve/`,
     {},
   );
   expect(approvedPlan.status).toBe("APPROVED");

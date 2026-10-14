@@ -155,10 +155,11 @@ for resource, viewset in VIEWSETS.items():
     router.register(
         f"management/service-management/{resource}", viewset, basename=f"service-management-{resource}"
     )
-router.register("management/risk-programs", RiskProgramViewSet, basename="risk-program")
-router.register("management/risk-referrals", RiskReferralViewSet, basename="risk-referral")
+router.register("management/risks/program", RiskProgramViewSet, basename="risk-program")
+router.register("management/risks/policies", RiskPolicyViewSet, basename="risk-policy")
+router.register("management/referrals", RiskReferralViewSet, basename="risk-referral")
 router.register("management/grc-reports", GRCReportViewSet, basename="grc-report")
-router.register("management/grc-report-profiles", GRCReportProfileViewSet, basename="grc-report-profile")
+router.register("management/report-profiles", GRCReportProfileViewSet, basename="grc-report-profile")
 router.register("management/planning/annexes", PlanningAnnexViewSet)
 router.register("management/planning/improvement-proposals", PlanningProposalViewSet)
 router.register("management/planning/management-commitments", PlanningCommitmentViewSet)
@@ -172,16 +173,16 @@ router.register("portfolio/applications", ApplicationViewSet)
 router.register("portfolio/configuration-items", ConfigurationItemViewSet)
 router.register("portfolio/processes", ITProcessViewSet)
 router.register("portfolio/suppliers", SupplierViewSet)
-router.register("portfolio/contracts", ContractViewSet)
-router.register("portfolio/instruments", InstrumentViewSet)
-router.register("portfolio/contract-assignments", AssignmentViewSet)
-router.register("portfolio/financial-entries", FinancialEntryViewSet)
+router.register("portfolio/contracts/instruments", InstrumentViewSet)
+router.register("portfolio/contracts/responsible-people", AssignmentViewSet)
+router.register("portfolio/contracts/financial-entries", FinancialEntryViewSet)
 router.register("management/finance/appropriations", BudgetAppropriationViewSet)
 router.register("management/finance/movements", BudgetMovementViewSet)
 router.register("management/finance/forecasts", FinancialForecastViewSet)
-router.register("management/finance/direct-entries", DirectEntryViewSet, basename="finance-direct-entry")
-router.register("portfolio/contract-obligations", ContractObligationViewSet)
-router.register("portfolio/contract-performance-reviews", ContractPerformanceReviewViewSet)
+router.register("management/finance/entries", DirectEntryViewSet, basename="finance-direct-entry")
+router.register("portfolio/contracts/obligations", ContractObligationViewSet)
+router.register("portfolio/contracts/performance-reviews", ContractPerformanceReviewViewSet)
+router.register("portfolio/contracts", ContractViewSet)
 router.register("governance/decisions", GovernanceDecisionViewSet)
 router.register("governance/organization/bodies", GovernanceBodyViewSet)
 router.register(
@@ -197,24 +198,23 @@ router.register(
     InstitutionalObjectiveVersionViewSet,
 )
 router.register(
-    "governance/guiding-documents/institutional-themes",
+    "governance/guiding-documents/themes",
     InstitutionalThemeViewSet,
 )
 router.register(
-    "governance/guiding-documents/institutional-targets",
+    "governance/guiding-documents/goals",
     InstitutionalIndicatorTargetViewSet,
 )
 router.register("governance/guiding-documents", GuidingDocumentViewSet)
 router.register("management/risks", GovernanceRiskViewSet)
-router.register("management/risk-policies", RiskPolicyViewSet, basename="risk-policy")
 router.register("management/indicators", PerformanceIndicatorViewSet)
 router.register("management/measurements", IndicatorMeasurementViewSet)
 router.register("management/changes", ChangeAssessmentViewSet)
-router.register("management/continuity/plans", ContinuityPlanViewSet)
 router.register("management/continuity/exercises", ContinuityExerciseViewSet)
-router.register("management/supplier-evaluations", SupplierEvaluationViewSet)
+router.register("management/continuity", ContinuityPlanViewSet)
+router.register("management/suppliers/assessments", SupplierEvaluationViewSet)
 router.register(
-    "management/planning/foundation-revisions",
+    "management/planning/base",
     PlanningFoundationRevisionViewSet,
 )
 router.register("management/planning/campaigns", PlanningNeedCampaignViewSet)
@@ -233,7 +233,7 @@ router.register("management/planning/foundation-sections", PlanningFoundationSec
 router.register("management/planning/criteria", PlanningPriorityCriterionViewSet)
 router.register("management/planning/plans", ICTPlanViewSet)
 router.register(
-    "management/planning/plan-revisions",
+    "management/planning/revisions",
     ICTPlanRevisionViewSet,
 )
 router.register("management/planning/needs", PlanningNeedViewSet)
@@ -269,21 +269,21 @@ router.register(
 router.register("management/planning/risks", PlanningRiskViewSet)
 router.register("management/planning/plan-sections", PlanningPlanSectionViewSet)
 router.register(
-    "management/planning/periods",
+    "management/planning/monitoring",
     PlanningMonitoringPeriodViewSet,
 )
 router.register("management/planning/dispositions", PlanningNeedDispositionViewSet)
-router.register("management/planning", PlanningCycleViewSet)
-router.register("settings/capabilities", CapabilityViewSet)
+router.register("management/planning/cycles", PlanningCycleViewSet)
+router.register("settings/roles/capabilities", CapabilityViewSet)
 router.register("settings/roles", AccessRoleViewSet)
 router.register("settings/assignments", RoleAssignmentViewSet)
 router.register("settings/segregation", SegregationRuleViewSet, basename="segregation-rule")
 router.register("settings/users", ResponsibleViewSet, basename="responsible")
+router.register("settings/units/positions", PositionViewSet)
 router.register("settings/units", OrganizationUnitViewSet)
 router.register("settings/job-positions", JobPositionViewSet)
-router.register("settings/positions", PositionViewSet)
 router.register("settings/lists", ReferenceValueViewSet)
-router.register("management/topology/nodes", TopologyNodeViewSet)
+router.register("management/topology/inventory", TopologyNodeViewSet)
 router.register("management/topology/relationships", TopologyEdgeViewSet)
 router.register("operation/publications", PublicationViewSet)
 router.register("operation/imports", ImportBatchViewSet)
@@ -291,45 +291,32 @@ router.register("operation/imports", ImportBatchViewSet)
 
 from . import release_api  # noqa: E402
 
-router.register("management/versions", release_api.VersionViewSet, basename="versions")
-router.register(
-    "management/version-dependencies", release_api.DependencyViewSet, basename="version-dependencies"
-)
-router.register(
-    "management/technical-documents", release_api.TechnicalDocumentViewSet, basename="technical-documents"
-)
+for resource, viewset, basename in (
+    ("versions", release_api.VersionViewSet, "versions"),
+    ("dependencies", release_api.DependencyViewSet, "version-dependencies"),
+    ("documents", release_api.TechnicalDocumentViewSet, "technical-documents"),
+    ("items", release_api.ReleaseItemViewSet, "release-items"),
+    ("stages", release_api.ReleaseStageViewSet, "release-stages"),
+    ("stage-items", release_api.StageItemViewSet, "release-stage-items"),
+    ("targets", release_api.DeploymentTargetViewSet, "deployment-targets"),
+    ("deployment-states", release_api.DeploymentStateViewSet, "deployment-states"),
+    ("executions", release_api.ReleaseExecutionViewSet, "release-executions"),
+    ("executors", release_api.ReleaseExecutorViewSet, "release-executors"),
+    ("projects", release_api.VersionProjectViewSet, "version-projects"),
+    ("deliveries", release_api.ReleaseDeliveryViewSet, "release-deliveries"),
+):
+    router.register(f"management/releases/{resource}", viewset, basename=basename)
 router.register("management/releases", release_api.ReleaseViewSet, basename="releases")
-router.register("management/release-items", release_api.ReleaseItemViewSet, basename="release-items")
-router.register("management/release-stages", release_api.ReleaseStageViewSet, basename="release-stages")
-router.register(
-    "management/release-stage-items", release_api.StageItemViewSet, basename="release-stage-items"
-)
-router.register(
-    "management/deployment-targets", release_api.DeploymentTargetViewSet, basename="deployment-targets"
-)
-router.register(
-    "management/deployment-states", release_api.DeploymentStateViewSet, basename="deployment-states"
-)
-router.register(
-    "management/release-executions", release_api.ReleaseExecutionViewSet, basename="release-executions"
-)
-router.register(
-    "management/release-executors", release_api.ReleaseExecutorViewSet, basename="release-executors"
-)
-router.register("management/version-projects", release_api.VersionProjectViewSet, basename="version-projects")
-router.register(
-    "management/release-deliveries", release_api.ReleaseDeliveryViewSet, basename="release-deliveries"
-)
 
 for resource, viewset, basename in (
+    ("acquisition-catalogs/profiles", acquisition_api.ProfileViewSet, "acquisition-profile"),
+    ("acquisition-catalogs/versions", acquisition_api.VersionViewSet, "acquisition-version"),
+    ("acquisition-catalogs/classifications", acquisition_api.ClassificationViewSet, "acquisition-classification"),
+    ("acquisition-catalogs/items", acquisition_api.CatalogItemViewSet, "acquisition-catalog-item"),
     ("acquisition-catalogs", acquisition_api.CatalogViewSet, "acquisition-catalog"),
-    ("acquisition-profiles", acquisition_api.ProfileViewSet, "acquisition-profile"),
-    ("acquisition-versions", acquisition_api.VersionViewSet, "acquisition-version"),
-    ("acquisition-classifications", acquisition_api.ClassificationViewSet, "acquisition-classification"),
-    ("acquisition-catalog-items", acquisition_api.CatalogItemViewSet, "acquisition-catalog-item"),
+    ("acquisition-items/compatibilities", acquisition_api.CompatibilityViewSet, "acquisition-compatibility"),
     ("acquisition-items", acquisition_api.ItemViewSet, "acquisition-item"),
-    ("acquisition-compatibilities", acquisition_api.CompatibilityViewSet, "acquisition-compatibility"),
 ):
-    router.register(f"management/{resource}", viewset, basename=basename)
+    router.register(f"portfolio/{resource}", viewset, basename=basename)
 
 urlpatterns = router.urls

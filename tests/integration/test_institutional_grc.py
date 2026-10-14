@@ -1326,7 +1326,7 @@ def test_report_api_rejects_unknown_and_invalid_parameters(grc_case, client):
     ]:
         assert client.patch(endpoint, payload, content_type="application/json").status_code == 400
     profile = client.post(
-        "/api/v1/management/grc-report-profiles/",
+        "/api/v1/management/report-profiles/",
         {
             "program": str(report.program_id),
             "name": "Committee quarterly",

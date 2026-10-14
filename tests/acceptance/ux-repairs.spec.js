@@ -96,7 +96,7 @@ test('catalog and notification guidance remains readable on desktop and mobile',
   await language(page, 'en');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/manage/acquisition-catalogs/new/');
+    await page.goto('/manage/portfolio/acquisition-catalogs/new/');
     await expect(page.getByText('Name the organization or system that supplies this catalog.', { exact: true })).toBeVisible();
     await expect(page.getByText('Choose whether the catalog classifies goods, services, or both.', { exact: true })).toBeVisible();
     await page.screenshot({ path: `artifacts/tests/acceptance/ux-catalog-${width}.png`, fullPage: true });

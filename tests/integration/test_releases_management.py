@@ -247,9 +247,9 @@ def test_release_pages_and_api_are_available(release_setup, client):
     ][:-1]:
         response = client.get(url)
         assert response.status_code == 200, (url, response.content[:1000])
-    response = client.get("/api/v1/management/versions/")
+    response = client.get("/api/v1/management/releases/versions/")
     assert response.status_code == 200
-    response = client.get("/api/v1/management/release-executors/")
+    response = client.get("/api/v1/management/releases/executors/")
     assert response.status_code == 200
     assert b"xxxxxxxx" not in response.content
 
@@ -408,7 +408,7 @@ def test_api_rejects_cross_scope_references(release_setup, other_unit, client):
     )
     client.force_login(s["actor"])
     response = client.post(
-        "/api/v1/management/versions/",
+        "/api/v1/management/releases/versions/",
         {"product": str(hidden.pk), "label": "1.0.0"},
         content_type="application/json",
     )
@@ -444,11 +444,11 @@ def test_two_production_audiences_keep_independent_versions(release_setup, clien
     assert DeploymentState.objects.get(target_environment=general).installed_id == s["old"].pk
     assert DeploymentState.objects.get(target_environment=pilot).installed_id == s["new"].pk
     client.force_login(s["actor"])
-    response = client.get("/api/v1/management/deployment-states/", HTTP_ACCEPT_LANGUAGE=language)
+    response = client.get("/api/v1/management/releases/deployment-states/", HTTP_ACCEPT_LANGUAGE=language)
     assert response.status_code == 200
     assert [row["available"] for row in response.json()["results"]] == [str(s["old"].pk)]
     response = client.get(
-        "/api/v1/management/deployment-states/?audience=Pilot", HTTP_ACCEPT_LANGUAGE=language
+        "/api/v1/management/releases/deployment-states/?audience=Pilot", HTTP_ACCEPT_LANGUAGE=language
     )
     assert [row["available"] for row in response.json()["results"]] == [str(s["new"].pk)]
 
@@ -562,7 +562,7 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
     )
     client.force_login(s["actor"])
     assert client.get(reverse("management:release-version-download", args=[version.pk])).status_code == 409
-    response = client.get(f"/api/v1/management/versions/{version.pk}/download/")
+    response = client.get(f"/api/v1/management/releases/versions/{version.pk}/download/")
     assert response.status_code == 400 and b"corrupted" not in response.content
 
 

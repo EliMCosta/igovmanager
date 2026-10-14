@@ -144,7 +144,7 @@ def test_database_enforces_single_global_row():
         (
             "contract-reviews",
             "management:contract-review-list",
-            "/api/v1/portfolio/contract-performance-reviews/",
+            "/api/v1/portfolio/contracts/performance-reviews/",
         ),
         (
             "compliance-assessments",

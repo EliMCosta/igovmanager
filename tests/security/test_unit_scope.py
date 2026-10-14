@@ -368,7 +368,7 @@ def test_parent_cannot_link_or_delete_child_records_through_the_api(client, user
         gross_amount=Decimal("1000.00"),
         recommendation=AcceptanceRecommendation.ACCEPT,
     )
-    review_url = f"/api/v1/portfolio/contract-performance-reviews/{review.pk}/"
+    review_url = f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/"
     for unit, edge_status, delete_statuses in [(root, 403, {403, 404}), (tic, 201, {204})]:
         client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))
         response = client.post(

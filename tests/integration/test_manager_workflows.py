@@ -397,7 +397,7 @@ def test_review_api_validates_reviewer_and_return_reason(review_case, contract, 
         recommendation="ACCEPT_WITH_DEDUCTION",
     )
     review.measurements.add(measurement)
-    url = f"/api/v1/portfolio/contract-performance-reviews/{review.pk}/"
+    url = f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/"
     client.force_login(inspector)
     for value in ("invalid-user", 10**80, [], {}, None):
         response = client.post(url + "submit/", {"reviewer": value}, content_type="application/json")

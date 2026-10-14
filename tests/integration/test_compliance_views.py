@@ -263,7 +263,7 @@ def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, us
     assert 'aria-labelledby="dashboard-rcm-dsr-heading"' in body
     assert 'aria-labelledby="dashboard-coverage-source-heading"' in body
     assert body.count('class="ui-table-scroll operational-table"') >= 2
-    api_response = client.get("/api/v1/management/compliance/catalogs/")
+    api_response = client.get("/api/v1/management/compliance/catalog/")
     assert api_response.status_code == 200
 
 
@@ -464,7 +464,7 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     assert client.delete(f"/api/v1/management/compliance/programs/{local.pk}/").status_code == 403
 
     client.force_login(unrelated)
-    assert client.get("/api/v1/management/compliance/catalogs/").status_code == 403
+    assert client.get("/api/v1/management/compliance/catalog/").status_code == 403
 
     baseline, _ = create_next_baseline(local, release, manager, parent_revision=parent)
     item = baseline.controls.get()

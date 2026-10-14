@@ -119,7 +119,7 @@ def test_lot_item_form_lists_allocated_planned_items(allocated, client):
         reverse("management:planning-value-create", args=["lots"]) + f"?procurement={first.procurement_id}"
     )
     assert client.get(create_lot).context["cancel_url"] == procurement_url
-    assert client.get(f"/api/v1/management/acquisition-items/{created.pk}/").json()["lot"] == str(first.pk)
+    assert client.get(f"/api/v1/portfolio/acquisition-items/{created.pk}/").json()["lot"] == str(first.pk)
 
 
 @pytest.mark.parametrize("manual", [False, True])
@@ -157,7 +157,7 @@ def test_lot_items_remain_editable_after_catalog_publication(allocated, client, 
     assert item.original_item_id == desk.pk
 
     response = client.patch(
-        f"/api/v1/management/acquisition-items/{item.pk}/",
+        f"/api/v1/portfolio/acquisition-items/{item.pk}/",
         {"sources": [{"source": str(planned.pk), "quantity": "6"}]},
         content_type="application/json",
     )

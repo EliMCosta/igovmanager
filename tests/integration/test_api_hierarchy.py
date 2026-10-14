@@ -1,3 +1,4 @@
+import uuid
 from urllib.parse import urlsplit
 
 import pytest
@@ -10,13 +11,21 @@ from django.urls import Resolver404, URLResolver, get_resolver, resolve, reverse
         ("guidingdocument-list", "/api/v1/governance/guiding-documents/"),
         ("governancebody-list", "/api/v1/governance/organization/bodies/"),
         ("governancerisk-list", "/api/v1/management/risks/"),
+        ("risk-policy-list", "/api/v1/management/risks/policies/"),
+        ("versions-list", "/api/v1/management/releases/versions/"),
+        ("supplierevaluation-list", "/api/v1/management/suppliers/assessments/"),
+        ("planningcycle-list", "/api/v1/management/planning/cycles/"),
+        ("compliance-external-audit-diligence-list", "/api/v1/management/compliance/diligences/"),
+        ("contractperformancereview-list", "/api/v1/portfolio/contracts/performance-reviews/"),
+        ("management-program-list", "/api/v1/portfolio/portfolio-management/program/"),
+        ("acquisition-catalog-list", "/api/v1/portfolio/acquisition-catalogs/"),
         ("service-management-benefits-list", "/api/v1/management/service-management/benefits/"),
         ("compliance-program-list", "/api/v1/management/compliance/programs/"),
         ("project-list", "/api/v1/portfolio/projects/"),
         ("service-list", "/api/v1/portfolio/services/"),
         ("publication-list", "/api/v1/operation/publications/"),
         ("importbatch-list", "/api/v1/operation/imports/"),
-        ("integrations:glpiconnection-list", "/api/v1/settings/integrations/connections/"),
+        ("integrations:glpiconnection-list", "/api/v1/settings/integrations/glpi/"),
         ("task-pool-policy-list", "/api/v1/tasks/pool-policies/"),
         ("task-list", "/api/v1/tasks/"),
     ],
@@ -49,6 +58,34 @@ def test_all_api_collections_have_an_explicit_group_or_global_resource():
             "tasks",
         }, path
         assert path.endswith("/"), path
+
+
+def management_routes(patterns=None, prefix=""):
+    for pattern in get_resolver().url_patterns if patterns is None else patterns:
+        route = prefix + str(pattern.pattern)
+        if isinstance(pattern, URLResolver):
+            yield from management_routes(pattern.url_patterns, route)
+        elif route.startswith("manage/"):
+            yield route
+
+
+def has_management_pages(path, routes):
+    for probe in (f"/manage/{path}/", f"/manage/{path}/{uuid.uuid4()}/"):
+        try:
+            if resolve(probe).route.startswith("manage/"):
+                return True
+        except Resolver404:
+            pass
+    return any(route.startswith(f"manage/{path}/") for route in routes)
+
+
+def test_api_collections_mirror_management_pages():
+    """A collection lives where its pages live, or inside the module of its parent's pages."""
+    routes = set(management_routes())
+    for name in set(api_collections()):
+        path = reverse(name).removeprefix("/api/v1/").rstrip("/")
+        module = path.rpartition("/")[0]
+        assert has_management_pages(path, routes) or ("/" in module and has_management_pages(module, routes)), path
 
 
 def test_index_contains_only_existing_collection_routes():
@@ -101,6 +138,15 @@ def test_api_index_requires_authentication(client):
         "/api/v1/releases/",
         "/api/v1/integrations/",
         "/api/v1/integrations/connections/",
+        "/api/v1/settings/integrations/connections/",
+        "/api/v1/management/risk-policies/",
+        "/api/v1/management/versions/",
+        "/api/v1/management/supplier-evaluations/",
+        "/api/v1/management/acquisition-catalogs/",
+        "/api/v1/management/compliance/audit-diligences/",
+        "/api/v1/portfolio/contract-obligations/",
+        "/api/v1/portfolio/project-programs/",
+        "/manage/acquisition-catalogs/",
     ],
 )
 def test_old_api_paths_are_unregistered(path):

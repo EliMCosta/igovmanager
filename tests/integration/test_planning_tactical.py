@@ -611,7 +611,7 @@ def _submit_final_report(period, client, entrypoint, lessons):
     url = (
         reverse("management:planning-monitoring-submit", args=[period.pk])
         if entrypoint == "html"
-        else f"/api/v1/management/planning/periods/{period.pk}/submit/"
+        else f"/api/v1/management/planning/monitoring/{period.pk}/submit/"
     )
     # A period closes only once it has ended.
     with patch("django.utils.timezone.localdate", return_value=period.period_end):

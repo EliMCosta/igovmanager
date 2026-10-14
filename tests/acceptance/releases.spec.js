@@ -28,7 +28,7 @@ test("versions, projects, and releases pass through testing, pilot, and producti
     await page.getByRole('button', {name:'Accept and make available', exact:true}).click();
     await expect(page.getByRole('alert')).toContainText('Stage accepted.');
     await expect(page.getByText('Available', {exact:true})).toBeVisible();
-    const response = await page.request.get('/api/v1/management/deployment-states/?all_destinations=true');
+    const response = await page.request.get('/api/v1/management/releases/deployment-states/?all_destinations=true');
     expect(response.ok()).toBeTruthy();
     const payload = await response.json();
     const states = payload.results || payload;

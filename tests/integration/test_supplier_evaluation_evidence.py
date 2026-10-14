@@ -158,7 +158,7 @@ def test_evaluation_api_takes_only_the_suppliers_of_the_evaluator_units(client, 
         "compliance_score": 3,
         "findings": "Observed",
     }
-    url = "/api/v1/management/supplier-evaluations/"
+    url = "/api/v1/management/suppliers/assessments/"
 
     refused = client.post(url, {**payload, "supplier": str(elsewhere.pk)}, content_type="application/json")
     assert refused.status_code == 403
@@ -440,7 +440,7 @@ def test_evaluation_form_shows_the_evidence_for_a_contract_chosen_before_the_sup
     assert page.context["evidence"]["obligations_total"] == 1
 
 
-API = "/api/v1/management/supplier-evaluations/"
+API = "/api/v1/management/suppliers/assessments/"
 
 
 def _api_payload(evaluator, supplier, contract, unit, **overrides):

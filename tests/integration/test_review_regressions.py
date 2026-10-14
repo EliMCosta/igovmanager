@@ -88,7 +88,7 @@ def test_release_collection_authorizes_linked_items_independently_of_analysis_fi
     local = release(actor, unit, "LOCAL_WITH_SHARED_ITEM")
     client.force_login(actor)
     created = client.post(
-        "/api/v1/management/release-items/",
+        "/api/v1/management/releases/items/",
         {"release": str(local.pk), "version": str(linked.pk)},
         content_type="application/json",
     )
@@ -99,7 +99,7 @@ def test_release_collection_authorizes_linked_items_independently_of_analysis_fi
     assert plain.status_code == scoped.status_code == detail.status_code == 200
     assert str(local.pk) in {row["id"] for row in plain.json()["results"]}
     assert str(local.pk) in {row["id"] for row in scoped.json()["results"]}
-    items = client.get("/api/v1/management/release-items/", {"scope_unit": str(unit.pk)})
+    items = client.get("/api/v1/management/releases/items/", {"scope_unit": str(unit.pk)})
     assert items.status_code == 200
     assert items.json()["results"][0]["version"] == str(linked.pk)
     grant = actor.role_assignments.get()

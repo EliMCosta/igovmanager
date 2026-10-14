@@ -60,7 +60,7 @@ def test_release_artifact_download_requires_export(client, unit, user_factory, r
     version = release_setup["new"]
     client.force_login(user_factory(role=Role.VIEWER, unit=unit))
     assert client.get(reverse("management:release-version-download", args=[version.pk])).status_code == 403
-    assert client.get(f"/api/v1/management/versions/{version.pk}/download/").status_code == 403
+    assert client.get(f"/api/v1/management/releases/versions/{version.pk}/download/").status_code == 403
     client.force_login(release_setup["actor"])
     # The actor passes authorization and reaches the missing-file check.
     assert client.get(reverse("management:release-version-download", args=[version.pk])).status_code == 404
@@ -96,7 +96,7 @@ def test_administrator_role_never_lists_projects_even_with_legacy_business_rows(
 
 @pytest.mark.django_db
 def test_integration_operations_require_global_integration_management(client, user_factory):
-    base = "/api/v1/settings/integrations/connections/"
+    base = "/api/v1/settings/integrations/glpi/"
     client.force_login(user_factory(role=Role.VIEWER))
     assert client.get(base).status_code == 403
     client.force_login(user_factory(role=Role.AUDITOR))

@@ -8,7 +8,7 @@ app_name = "integrations"
 
 router = Router()
 router.include_root_view = False
-router.register("settings/integrations/connections", GLPIConnectionViewSet)
+router.register("settings/integrations/glpi", GLPIConnectionViewSet)
 router.register("settings/integrations/mappings", ExternalMappingViewSet)
 router.register("settings/integrations/webhook-subscriptions", GLPIWebhookSubscriptionViewSet)
 

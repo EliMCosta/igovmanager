@@ -117,7 +117,7 @@ def main(selected=()):
             get("perf001", reverse("management:ppm-detail", args=["portfolio", portfolio.pk])),
             False,
         ),
-        "ppm_api:global": (get("perf001", "/api/v1/portfolio/management-portfolios/"), False),
+        "ppm_api:global": (get("perf001", "/api/v1/portfolio/portfolio-management/portfolio/"), False),
         "gantt_page": (get("chain-manager", workspace(chain, "gantt")), False),
         "gantt_data_api": (get("chain-manager", f"/api/v1/portfolio/projects/{chain.pk}/gantt/data/"), False),
         "scrum_backlog": (get("scrum-manager", workspace(scrum, "backlog")), False),

@@ -47,7 +47,7 @@ test('integration secrets stay masked and TLS cannot be disabled', async ({page}
   await expect(page.locator('input[name=app_token]')).toHaveValue('');
   await expect(page.locator('[name=verify_tls]')).toHaveCount(0);
   const headers = {'X-CSRFToken':await csrf(page)};
-  const result = await page.request.patch(`/api/v1/settings/integrations/connections/${fixture.connection}/`, {data:{verify_tls:false}, headers});
+  const result = await page.request.patch(`/api/v1/settings/integrations/glpi/${fixture.connection}/`, {data:{verify_tls:false}, headers});
   expect(result.status()).toBe(400);
   await page.goto('/admin/integrations/glpiwebhooksubscription/add/');
   await page.locator('[name=connection]').selectOption(fixture.connection);

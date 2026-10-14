@@ -42,7 +42,7 @@ def test_contract_snapshot_and_download_respect_contract_scope(planning_case, cl
     manager.save(update_fields=["is_superuser"])
     assert not scope_queryset(m.Contract.objects.all(), manager).filter(pk=contract.pk).exists()
     client.force_login(manager)
-    response = client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/")
+    response = client.get(f"/api/v1/management/planning/revisions/{revision.pk}/")
     assert response.status_code == 200
     rows = response.json()["snapshot"].get("renewals", [])
     assert rows == []
@@ -59,7 +59,7 @@ def test_contract_snapshot_and_download_respect_contract_scope(planning_case, cl
     role = AccessRole.objects.create(code="REVIEW_CONTRACTS", name="Contracts")
     role.capabilities.set(Capability.objects.filter(code__startswith="contracts."))
     assignment = RoleAssignment.objects.create(user=manager, role=role)
-    response = client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/")
+    response = client.get(f"/api/v1/management/planning/revisions/{revision.pk}/")
     assert response.json()["snapshot"]["renewals"][0]["contract_id"] == str(contract.pk)
     for url in artifacts:
         response = client.get(url)

@@ -14,7 +14,7 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   const scenario = await acquisitionScenario(page, {contractId: fixture.contract});
   await page.setViewportSize({width:1440,height:1000});
   async function create(kind, parent, description, source) {
-    await page.goto(`/manage/acquisition-items/new/?${kind}=${parent}&q=${encodeURIComponent(scenario.classificationDescription)}${source ? '&planned='+source : ''}`);
+    await page.goto(`/manage/portfolio/acquisition-items/new/?${kind}=${parent}&q=${encodeURIComponent(scenario.classificationDescription)}${source ? '&planned='+source : ''}`);
     await page.getByRole('link', {name:'Select 001',exact:true}).click();
     await page.locator('#id_description').fill(description);
     await page.locator('#id_reference_date').fill('2026-01-10');
@@ -34,7 +34,7 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   const needItem=await create('need',fixture.need,'Execution need');
   const planned=await create('action',fixture.action,'Execution plan',needItem);
   const supplied=await create('contract',fixture.contract,'Execution supply',planned);
-  const detail=`/manage/acquisition-items/${supplied}/`;
+  const detail=`/manage/portfolio/acquisition-items/${supplied}/`;
   async function common(reason) {
     await page.locator('#id_effective_on').fill('2026-01-10');
     await page.locator('#id_reason').fill(reason);
@@ -91,18 +91,18 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await common('Conforming delivery');
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.getByRole('region', {name:'History'}).getByText('Definitive acceptance',{exact:false})).toBeVisible();
-  await page.goto('/manage/acquisition-items/?view=accepted');
+  await page.goto('/manage/portfolio/acquisition-items/?view=accepted');
   await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toBeVisible();
   await page.goto(detail);
   await page.getByRole('link',{name:'Reverse',exact:true}).click();
   await common('Correct the recorded receipt');
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.getByRole('region', {name:'History'}).getByText('Reversed',{exact:false}).first()).toBeVisible();
-  await page.goto('/manage/acquisition-items/?view=consumed');
+  await page.goto('/manage/portfolio/acquisition-items/?view=consumed');
   await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toHaveCount(0);
-  await page.goto('/manage/acquisition-items/?view=accepted');
+  await page.goto('/manage/portfolio/acquisition-items/?view=accepted');
   await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toHaveCount(0);
-  await page.goto('/manage/acquisition-items/?view=contracted');
+  await page.goto('/manage/portfolio/acquisition-items/?view=contracted');
   await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toBeVisible();
   expect(errors).toEqual([]);
 });

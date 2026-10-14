@@ -141,9 +141,9 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert all(goal["indicators"] for goal in revision.snapshot["public"]["goals"])
     client.force_login(editor)
     # Editors publish through the publication workflow, not the planning area.
-    assert client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/").status_code == 404
+    assert client.get(f"/api/v1/management/planning/revisions/{revision.pk}/").status_code == 404
     client.force_login(reader)
-    api_revision = client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/")
+    api_revision = client.get(f"/api/v1/management/planning/revisions/{revision.pk}/")
     assert api_revision.status_code == 200
     assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" not in str(api_revision.json()["snapshot"])
     for tab in (
@@ -243,7 +243,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     manager.save(update_fields=["password"])
     client.force_login(manager)
     objective_update_api = client.post(
-        f"/api/v1/management/planning/periods/{period.pk}/update-objective/",
+        f"/api/v1/management/planning/monitoring/{period.pk}/update-objective/",
         {
             "objective_version": str(objective.pk),
             "status": "ACTIVE",
@@ -278,7 +278,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert "RESTRICTED-MONITORING-DO-NOT-SHOW" in str(period.snapshot["restricted"])
     assert "RESTRICTED-MONITORING-DO-NOT-SHOW" not in str(period.snapshot["internal"])
     client.force_login(reader)
-    monitoring_api = client.get(f"/api/v1/management/planning/periods/{period.pk}/")
+    monitoring_api = client.get(f"/api/v1/management/planning/monitoring/{period.pk}/")
     assert monitoring_api.status_code == 200
     assert "RESTRICTED-MONITORING-DO-NOT-SHOW" not in str(monitoring_api.json()["snapshot"])
     monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))

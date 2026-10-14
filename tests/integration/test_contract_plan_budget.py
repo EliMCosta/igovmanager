@@ -189,7 +189,7 @@ def test_contract_screens_and_api_charge_the_plan_budget(charged, contract_case,
     [row] = client.get(reverse("management:contract-detail", args=[contract.pk])).context["budget_rows"]
     assert (row["available"], row["own"]["committed"]) == (Decimal("99750"), Decimal("250"))
 
-    url = "/api/v1/portfolio/financial-entries/"
+    url = "/api/v1/portfolio/contracts/financial-entries/"
     other = _second_contract(contract, "BUDGET-API")
     entry = m.FinancialEntry.objects.get(reference="NE-UI")
     response = client.patch(f"{url}{entry.pk}/", {"contract": str(other.pk)}, content_type="application/json")

@@ -559,7 +559,7 @@ def test_new_cycle_owner_takes_the_coordination_task_through_the_api(
     client.force_login(manager)
     with django_capture_on_commit_callbacks(execute=True):
         response = client.patch(
-            f"/api/v1/management/planning/{cycle.pk}/",
+            f"/api/v1/management/planning/cycles/{cycle.pk}/",
             {"owner": successor.pk},
             content_type="application/json",
         )

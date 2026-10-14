@@ -68,7 +68,7 @@ def test_supplier_evaluation_authorization_uses_original_author(client, contract
     )
     client.force_login(editor)
     response = client.patch(
-        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        f"/api/v1/management/suppliers/assessments/{item.pk}/",
         {"evaluator": editor.pk, "findings": "Changed without authorization"},
         content_type="application/json",
     )
@@ -78,13 +78,13 @@ def test_supplier_evaluation_authorization_uses_original_author(client, contract
     # An authorized reassignment remains possible, but cannot also rewrite the evaluation.
     role.capabilities.add("governance.supplier-evaluations.reassign")
     response = client.patch(
-        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        f"/api/v1/management/suppliers/assessments/{item.pk}/",
         {"evaluator": editor.pk, "findings": "Changed with reassignment"},
         content_type="application/json",
     )
     assert response.status_code == 403
     response = client.patch(
-        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        f"/api/v1/management/suppliers/assessments/{item.pk}/",
         {"evaluator": editor.pk},
         content_type="application/json",
     )
@@ -100,7 +100,7 @@ def test_supplier_evaluation_cannot_link_hidden_contract(client, contract_case, 
     client.force_login(actor)
     assert client.get(f"/api/v1/portfolio/contracts/{hidden.pk}/").status_code == 404
     response = client.patch(
-        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        f"/api/v1/management/suppliers/assessments/{item.pk}/",
         {"contract": str(hidden.pk)},
         content_type="application/json",
     )
@@ -289,7 +289,7 @@ def test_reversal_api_and_form_scope_source_and_validate_remaining_amount(client
         "occurred_on": str(timezone.localdate()),
         "reversal_of": str(foreign.pk),
     }
-    url = "/api/v1/portfolio/financial-entries/"
+    url = "/api/v1/portfolio/contracts/financial-entries/"
     assert client.post(url, data, content_type="application/json").status_code == 400
     data["reversal_of"] = str(original.pk)
     response = client.post(url, data, content_type="application/json")
@@ -435,7 +435,7 @@ def test_closed_contract_takes_no_new_records(client, contract_case):
     client.force_login(actor)
     assert client.get(reverse("management:instrument-create", args=[contract.pk])).status_code == 403
     response = client.post(
-        "/api/v1/portfolio/instruments/",
+        "/api/v1/portfolio/contracts/instruments/",
         {"contract": str(contract.pk), "instrument_type": "ADDENDUM", "sequence": 1},
         content_type="application/json",
     )
@@ -455,7 +455,7 @@ def test_closed_contract_takes_no_new_records(client, contract_case):
         ]
     )
     assert refused_post(client.post(reverse("management:contract-review-delete", args=[draft.pk])))
-    assert client.delete(f"/api/v1/portfolio/contract-performance-reviews/{draft.pk}/").status_code == 400
+    assert client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{draft.pk}/").status_code == 400
     assert ContractPerformanceReview.objects.filter(pk=draft.pk).exists()
     with pytest.raises(ValidationError, match="Closed contracts are read-only"):
         submit_contract_review(draft, actor, actor)

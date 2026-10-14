@@ -72,7 +72,7 @@ test("Ticket and Change webhooks require signatures, deduplicate, and update map
 }) => {
   await login(page, "operator.local");
   const connectionsResponse = await page.request.get(
-    "/api/v1/settings/integrations/connections/",
+    "/api/v1/settings/integrations/glpi/",
   );
   expect(connectionsResponse.status()).toBe(200);
   const connection = paginatedResults(await connectionsResponse.json()).find(

@@ -212,7 +212,7 @@ def test_roleless_user_cannot_view_institutional_planning(client, user_factory):
 
     assert not scoped_planning_cycles(roleless).filter(pk=cycle.pk).exists()
     client.force_login(roleless)
-    api_response = client.get("/api/v1/management/planning/")
+    api_response = client.get("/api/v1/management/planning/cycles/")
     assert api_response.status_code == 200
     assert str(cycle.pk) not in {item["id"] for item in api_response.json()["results"]}
     # Without governance read the list answers 403 instead of an empty page.
@@ -624,7 +624,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     with pytest.raises(PermissionDenied):
         submit_need(need, outsider)
     client.force_login(reader)
-    listed_cycles = client.get("/api/v1/management/planning/")
+    listed_cycles = client.get("/api/v1/management/planning/cycles/")
     assert listed_cycles.status_code == 200
     assert str(cycle.pk) in {item["id"] for item in listed_cycles.json()["results"]}
     restricted_references = client.get("/api/v1/management/planning/references/")

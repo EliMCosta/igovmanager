@@ -2,7 +2,7 @@ const { expect } = require('@playwright/test');
 
 async function acquisitionScenario(page, { contractId, suffix = Date.now().toString() }) {
   const csv = (description) => Buffer.from('\ufeffcode;description;nature;active;level_1_code;level_1_name\n001;' + description + ';GOODS;true;01;Equipment\n');
-  await page.goto('/manage/acquisition-catalogs/new/');
+  await page.goto('/manage/portfolio/acquisition-catalogs/new/');
   await page.locator('#id_identifier').fill(`browser-${suffix}`);
   await page.locator('#id_name').fill(`Browser catalog ${suffix}`);
   await page.locator('#id_nature').selectOption('GOODS');
@@ -21,7 +21,7 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
     await expect.poll(async () => { await page.reload(); return page.getByText('Processing in the background.', { exact: false }).count(); }, { timeout: 60000 }).toBe(0);
     return page.url();
   }
-  await page.goto('/manage/acquisition-catalogs/profiles/new/');
+  await page.goto('/manage/portfolio/acquisition-catalogs/profiles/new/');
   await page.locator('#id_name').fill(`Browser profile ${suffix}`);
   await page.locator('#id_encoding').selectOption('utf-8-sig');
   await page.locator('#id_code').fill('code');
@@ -31,14 +31,14 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
   await page.locator('#id_level_1_code').fill('level_1_code');
   await page.locator('#id_level_1_name').fill('level_1_name');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page).toHaveURL(url => url.pathname === "/manage/acquisition-catalogs/");
+  await expect(page).toHaveURL(url => url.pathname === "/manage/portfolio/acquisition-catalogs/");
   await uploadAndPublish(`Original browser item ${suffix}`);
-  await page.goto(`/manage/acquisition-items/new/?contract=${contractId}&q=${encodeURIComponent(`Original browser item ${suffix}`)}`);
+  await page.goto(`/manage/portfolio/acquisition-items/new/?contract=${contractId}&q=${encodeURIComponent(`Original browser item ${suffix}`)}`);
   await page.getByRole('link', { name: 'Select 001', exact: true }).click();
   await page.locator('#id_reference_date').fill('2026-09-16');
   await page.locator('#id_description').fill(`Acquisition browser ${suffix}`);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page).toHaveURL(url => url.pathname === "/manage/acquisition-items/" && url.searchParams.get("contract") === contractId);
+  await expect(page).toHaveURL(url => url.pathname === "/manage/portfolio/acquisition-items/" && url.searchParams.get("contract") === contractId);
   await expect(page.getByText(`Original browser item ${suffix}`, { exact: false }).first()).toBeVisible();
   const versionUrl = await uploadAndPublish(`Replacement browser item ${suffix}`);
   await page.getByRole('link', { name: 'Reconcile classifications', exact: true }).click();
@@ -47,7 +47,7 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
   await page.locator('#reason').fill('Equivalent verified against the official source.');
   await page.getByRole('button', { name: 'Record decision', exact: true }).click();
   await expect(page.getByText('No pending acquisitions found.', { exact: true })).toBeVisible();
-  await page.goto(`/manage/acquisition-items/?contract=${contractId}`);
+  await page.goto(`/manage/portfolio/acquisition-items/?contract=${contractId}`);
   const row = page.getByRole('row').filter({ hasText: `Acquisition browser ${suffix}` });
   await expect(row).toContainText(`Original browser item ${suffix}`);
   await expect(row).toContainText(`Replacement browser item ${suffix}`);

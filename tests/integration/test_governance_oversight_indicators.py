@@ -333,7 +333,7 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
     )
     review.measurements.add(measurement)
     client.force_login(approver)
-    rejected_delete = client.delete(f"/api/v1/portfolio/contract-performance-reviews/{review.pk}/")
+    rejected_delete = client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{review.pk}/")
     assert rejected_delete.status_code == 403
     assert ContractPerformanceReview.objects.filter(pk=review.pk).exists()
     submit_contract_review(review, inspector, approver)
@@ -583,7 +583,7 @@ def test_supplier_reviewer_needs_execute_permission_to_complete_action_through_a
     plan_source_execution(evaluation)
     client.force_login(reviewer)
 
-    url = f"/api/v1/management/supplier-evaluations/{evaluation.pk}/complete/"
+    url = f"/api/v1/management/suppliers/assessments/{evaluation.pk}/complete/"
     payload = {
         "responsible": reviewer.pk,
         "notes": "Follow-up reviewed by the segregated reviewer.",

@@ -35,7 +35,7 @@ router = Router()
 router.include_root_view = False
 router.register("procedure-revisions", ProcedureRevisionViewSet, basename="procedure-revision")
 router.register("finding-dispositions", FindingDispositionViewSet, basename="finding-disposition")
-router.register("catalogs", CatalogReleaseViewSet)
+router.register("catalog", CatalogReleaseViewSet)
 router.register("domains", DomainViewSet)
 router.register("controls", ControlViewSet, basename="compliance-control")
 router.register("sources", ReferenceSourceViewSet, basename="compliance-source")
@@ -56,28 +56,28 @@ router.register(
     basename="compliance-external-audit-engagement",
 )
 router.register(
-    "audit-diligences",
+    "diligences",
     ExternalAuditDiligenceViewSet,
     basename="compliance-external-audit-diligence",
 )
 router.register(
-    "audit-diligence-documents",
+    "diligence-documents",
     ExternalAuditDiligenceArtifactViewSet,
     basename="compliance-external-audit-diligence-artifact",
 )
 router.register(
-    "audit-diligence-responses",
+    "diligence-responses",
     ExternalAuditDiligenceResponseViewSet,
     basename="compliance-external-audit-diligence-response",
 )
 router.register(
-    "audit-diligence-extensions",
+    "diligence-extensions",
     ExternalAuditDiligenceExtensionViewSet,
     basename="compliance-external-audit-diligence-extension",
 )
 router.register("audit-reports", ExternalAuditReportViewSet, basename="compliance-external-report")
 router.register("findings", FindingViewSet, basename="compliance-finding")
-router.register("finding-actions", FindingActionViewSet, basename="compliance-finding-action")
+router.register("actions", FindingActionViewSet, basename="compliance-finding-action")
 router.register("finding-responses", FindingResponseViewSet, basename="compliance-finding-response")
 router.register(
     "finding-extensions",

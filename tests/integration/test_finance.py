@@ -194,11 +194,11 @@ def test_ledger_is_scoped_by_contract_or_appropriation_unit(unit, other_unit, us
     assert finance.entries_for(insider).count() == 1
     client.force_login(outsider)
     assert "NE-SCOPED" not in client.get(reverse("management:finance-entry-list")).content.decode()
-    assert client.get("/api/v1/management/finance/direct-entries/").json()["count"] == 0
+    assert client.get("/api/v1/management/finance/entries/").json()["count"] == 0
     client.force_login(insider)
     assert "NE-SCOPED" in client.get(reverse("management:finance-entry-list")).content.decode()
     response = client.post(
-        "/api/v1/management/finance/direct-entries/",
+        "/api/v1/management/finance/entries/",
         {
             "supplier": str(supplier.pk),
             "appropriation": str(appropriation.pk),
@@ -220,7 +220,7 @@ def test_api_entries_cannot_charge_another_units_budget(unit, other_unit, user_f
     client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
     # A reversal is scoped on the original's appropriation, not the one sent.
     response = client.post(
-        "/api/v1/management/finance/direct-entries/",
+        "/api/v1/management/finance/entries/",
         {
             "supplier": str(supplier.pk),
             "appropriation": str(_appropriation(unit).pk),
@@ -235,7 +235,7 @@ def test_api_entries_cannot_charge_another_units_budget(unit, other_unit, user_f
     )
     assert response.status_code == 403, response.content
     response = client.post(
-        "/api/v1/portfolio/financial-entries/",
+        "/api/v1/portfolio/contracts/financial-entries/",
         {
             "contract": str(_contract(unit).pk),
             "appropriation": str(theirs.pk),

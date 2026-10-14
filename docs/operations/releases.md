@@ -33,6 +33,65 @@ Rotate runtime passwords in maintenance: update protected configuration, run `py
 
 Before release, run `deploy/release_check.sh`, PostgreSQL tests, and a representative-volume restore drill. Verify HTTPS/hosts/CSRF, least privilege, recoverable sets in the backup platform, timers, backend telemetry, an external probe, and delivered alerts. Record RPO/RTO and upgrade/rollback evidence. Local test success alone does not approve production: real endpoints, certificates, alert recipients, and data require operator validation.
 
+## API paths mirror the pages
+
+Each API collection now lives at the path of its management pages, or within the module of the page that edits it. Acquisition pages move from `/manage/acquisition-catalogs/` and `/manage/acquisition-items/` to `/manage/portfolio/acquisition-catalogs/` and `/manage/portfolio/acquisition-items/`, matching their Portfolio menu group; stored notification links are rewritten by migration `core.0028`. There are no redirects or compatibility aliases: the previous paths return 404, including write endpoints. Django route names, actions, payloads, and JSON format suffixes are unchanged. Update API clients in the same maintenance window as the web and worker images.
+
+Paths below are relative to `/api/v1/`; the planning cycle collection moves from `management/planning/` itself.
+
+| Previous path | Current path |
+| --- | --- |
+| `governance/guiding-documents/institutional-targets/` | `governance/guiding-documents/goals/` |
+| `governance/guiding-documents/institutional-themes/` | `governance/guiding-documents/themes/` |
+| `management/acquisition-catalog-items/` | `portfolio/acquisition-catalogs/items/` |
+| `management/acquisition-catalogs/` | `portfolio/acquisition-catalogs/` |
+| `management/acquisition-classifications/` | `portfolio/acquisition-catalogs/classifications/` |
+| `management/acquisition-compatibilities/` | `portfolio/acquisition-items/compatibilities/` |
+| `management/acquisition-items/` | `portfolio/acquisition-items/` |
+| `management/acquisition-profiles/` | `portfolio/acquisition-catalogs/profiles/` |
+| `management/acquisition-versions/` | `portfolio/acquisition-catalogs/versions/` |
+| `management/compliance/audit-diligence-documents/` | `management/compliance/diligence-documents/` |
+| `management/compliance/audit-diligence-extensions/` | `management/compliance/diligence-extensions/` |
+| `management/compliance/audit-diligence-responses/` | `management/compliance/diligence-responses/` |
+| `management/compliance/audit-diligences/` | `management/compliance/diligences/` |
+| `management/compliance/catalogs/` | `management/compliance/catalog/` |
+| `management/compliance/finding-actions/` | `management/compliance/actions/` |
+| `management/continuity/plans/` | `management/continuity/` |
+| `management/deployment-states/` | `management/releases/deployment-states/` |
+| `management/deployment-targets/` | `management/releases/targets/` |
+| `management/finance/direct-entries/` | `management/finance/entries/` |
+| `management/grc-report-profiles/` | `management/report-profiles/` |
+| `management/planning/` | `management/planning/cycles/` |
+| `management/planning/foundation-revisions/` | `management/planning/base/` |
+| `management/planning/periods/` | `management/planning/monitoring/` |
+| `management/planning/plan-revisions/` | `management/planning/revisions/` |
+| `management/release-deliveries/` | `management/releases/deliveries/` |
+| `management/release-executions/` | `management/releases/executions/` |
+| `management/release-executors/` | `management/releases/executors/` |
+| `management/release-items/` | `management/releases/items/` |
+| `management/release-stage-items/` | `management/releases/stage-items/` |
+| `management/release-stages/` | `management/releases/stages/` |
+| `management/risk-policies/` | `management/risks/policies/` |
+| `management/risk-programs/` | `management/risks/program/` |
+| `management/risk-referrals/` | `management/referrals/` |
+| `management/supplier-evaluations/` | `management/suppliers/assessments/` |
+| `management/technical-documents/` | `management/releases/documents/` |
+| `management/topology/nodes/` | `management/topology/inventory/` |
+| `management/version-dependencies/` | `management/releases/dependencies/` |
+| `management/version-projects/` | `management/releases/projects/` |
+| `management/versions/` | `management/releases/versions/` |
+| `portfolio/consolidated-management/` | `portfolio/portfolio-management/` |
+| `portfolio/contract-assignments/` | `portfolio/contracts/responsible-people/` |
+| `portfolio/contract-obligations/` | `portfolio/contracts/obligations/` |
+| `portfolio/contract-performance-reviews/` | `portfolio/contracts/performance-reviews/` |
+| `portfolio/financial-entries/` | `portfolio/contracts/financial-entries/` |
+| `portfolio/instruments/` | `portfolio/contracts/instruments/` |
+| `portfolio/management-portfolios/` | `portfolio/portfolio-management/portfolio/` |
+| `portfolio/project-programs/` | `portfolio/portfolio-management/program/` |
+| `settings/capabilities/` | `settings/roles/capabilities/` |
+| `settings/integrations/connections/` | `settings/integrations/glpi/` |
+| `settings/positions/` | `settings/units/positions/` |
+
 ## English URL and API cutover
 
 This section records the historical route cutover for upgrades from older installations. Use [current API discovery](../reference/api.md) and [URL registration](../../config/urls.py) for the current contract.

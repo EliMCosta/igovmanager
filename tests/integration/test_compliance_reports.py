@@ -183,7 +183,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert engagement_response.status_code == 201
         engagement_id = engagement_response.json()["id"]
         diligence_response = client.post(
-            "/api/v1/management/compliance/audit-diligences/",
+            "/api/v1/management/compliance/diligences/",
             {
                 "engagement": engagement_id,
                 "reference": "DIL-API-01",
