@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Coordinate delivery tasks" processRef="Process_project-delivery-execute" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-execute" isExecutable="false">
-    <bpmn:documentation>Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.</bpmn:documentation>
+    <bpmn:documentation>Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion. While the project is active or paused, its planned dates, scope and cost baseline change only through a project change request.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_delivery_execute_1" name="Coordinate delivery tasks">
-      <bpmn:documentation>Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.</bpmn:documentation>
+      <bpmn:documentation>Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion. While the project is active or paused, its planned dates, scope and cost baseline change only through a project change request.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Close project" processRef="Process_project-delivery-close" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-close" isExecutable="false">
-    <bpmn:documentation>Complete the project once closure checks pass; pending project change requests are rejected automatically.</bpmn:documentation>
+    <bpmn:documentation>Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_delivery_close_1" name="Close project">
-      <bpmn:documentation>Complete the project once closure checks pass; pending project change requests are rejected automatically.</bpmn:documentation>
+      <bpmn:documentation>Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

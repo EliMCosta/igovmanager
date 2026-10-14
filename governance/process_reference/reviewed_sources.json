@@ -270,22 +270,34 @@
     "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8"
   },
   "project-changes": {
-    "work/project_services.py": "ecab2fbca928967de3b2d9b133c786f7358fb90e1805a2c3456bb9010735c7e6",
+    "work/project_services.py#can_decide_change": "a8ab66edf94c82aef309407954ebf16fc2e2e58b9ef41e90501c0938a896b479",
+    "work/project_services.py#can_request_change": "1c0154bf35b054ea59db9cd09770a90bbac6c646241001dae7579466ec1930f1",
     "work/project_services.py#decide_change": "7f69b24b18435db7a1a54483efa7a10ea60866af8c6609b5a6cb7e3faaada441",
-    "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176"
+    "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176",
+    "work/scheduling.py#review_mutation": "5bd82225562fe6934f5412ad67f3c59c98a28c81971d55836c09ea8314e4ee14",
+    "work/services.py#transition_project": "88023ac4cece592663efa7672f24e4b47414314b9422625d35955c5933acab1e"
   },
   "project-delivery": {
     "governance/services/pdca.py#require_project": "8d4bebeaf5836d657e74b72aef73f6307aa24966e1417e8f60cb1eeced543b56",
-    "work/services.py": "5a805806c4a03bdd8cabf26fdf58f110baa64c253b27af49b29a8262b4716fb8",
+    "work/planning.py#create_linked_project": "698fea1a3a81177aa043991f93ecebbf251f4f057b2e13e413643da11bf7e741",
+    "work/planning.py#link_project": "6f8ceae91dc91f7ff19f60560ccf3c5041c2a4b5e5fc1f8c7921e44a4b092a90",
+    "work/project_configuration.py#require_portfolio_ready": "d119b06dc2831f4f76b5991883406f4550147091ca84850295cc89ef3b02d6f4",
+    "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176",
+    "work/services.py#_activation_baseline": "b33d3ef18acafb6879dcaea9885d9de1c8298637e72c8388f0d9adf420bac099",
+    "work/services.py#_cancel_open_project_tasks": "9f88ecca983653fd46d457d50eab0dcd8f8d1c3b5cd6a2cc185f083d658621bd",
     "work/services.py#create_project": "6dad1626c358a1b3b98e698851732cc354fbeb6eaf6bd4d39d59c21017758557",
+    "work/services.py#project_close_issues": "b7b261348062c3e974bcda0cb74f0071fa75c5ef92e1ecbfdf939211dee126b2",
     "work/services.py#transition_project": "88023ac4cece592663efa7672f24e4b47414314b9422625d35955c5933acab1e"
   },
   "project-scheduling": {
     "work/gantt_services.py#apply_gantt": "da01381c8b98dc202e11a6f45a5fa784b692cb62bba143b2b5f31bf53cdc58af",
-    "work/project_services.py": "ecab2fbca928967de3b2d9b133c786f7358fb90e1805a2c3456bb9010735c7e6",
     "work/project_services.py#apply_schedule": "270305e951f0f8e05b65eaf70f7cde8518b85b89593bd3bc6d1abcb48f33fcd2",
     "work/project_services.py#create_baseline": "42d9902d1d868800fbd87fdb38f969fefb7e570d039b2a592e40db868c193da3",
-    "work/project_services.py#simulate_schedule": "87504dbc46a983f763589d7736edf9217ae9a1cf9188f3602ab9a0aa2b7fb414"
+    "work/project_services.py#save_dependency": "86aa6c1b23827211978e96efe0fde200b9d9f256236af8661cad201c46390742",
+    "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176",
+    "work/project_services.py#simulate_schedule": "87504dbc46a983f763589d7736edf9217ae9a1cf9188f3602ab9a0aa2b7fb414",
+    "work/services.py#_activation_baseline": "b33d3ef18acafb6879dcaea9885d9de1c8298637e72c8388f0d9adf420bac099",
+    "work/services.py#update_task": "251aa784ade67895f35b45ed58f6d5c4a27c5869f737c1105fdb8dba0ef51226"
   },
   "publication": {
     "governance/services/publication.py#approve": "c7f13c5f79b96c11db143b05fe5e62271f3930f9cfef02427496a41f16c3f857",
@@ -338,10 +350,15 @@
     "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8"
   },
   "scrum-delivery": {
-    "work/scrum_services.py": "35386744a059c25ec22a7ec3f7e8a0168ac624d82eff99e53eb2529e56a11756",
+    "work/project_services.py#move_card": "bfed769f9679bdac6a392510fdb6481ccc184386c9d24587b274fbfdfd4815a7",
+    "work/scrum_services.py#finish_sprint": "ddb36bc6014e352657efb4144606f253fb698851db20f90ba3a6449ee8fb129d",
     "work/scrum_services.py#move_scrum_card": "be2200bccec891bfa4f1996a40bfee97afa816f8b735b92937323efffae0d08c",
+    "work/scrum_services.py#save_scrum": "b46dda176d36701666c3f07c738ca11ac4a63b947b4ba727dd3e38160396535c",
     "work/scrum_services.py#scrum_action": "e0cbce5b1cfa35a89c59a0069b352c55aed5dcc8ca87edad706601f79355458e",
-    "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944"
+    "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944",
+    "work/scrum_services.py#validate_project_scrum": "6aee60e6418c60c49872e6a59cf12517c3ae0abc52db849ae5276638ecac0009",
+    "work/services.py#transition_project": "88023ac4cece592663efa7672f24e4b47414314b9422625d35955c5933acab1e",
+    "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8"
   },
   "service-handover": {
     "governance/services/planning_assurance.py": "9bfb71ea2ab40a1308da460953d6ef8bd1fbda0b09b5bac2217a411daf1473ea",
@@ -404,17 +421,22 @@
     "governance/services/planning.py#submit_plan_revision": "8bacffc20189e9bc9a03b5e11e39fe52eac754c7cf1126237705fe5827b24d20"
   },
   "task-execution": {
+    "work/execution.py#require_task_start": "86e95632183c544feae280ff36ac826b6b046a80ea995a682a8679a953d9053f",
     "work/jobs.py#reconcile_work": "03f2d9c151651d225e3e858951e46c816e731a973e8eedecd447a6b8aaf66fa0",
     "work/jobs.py#work_deadline_alerts": "ef180904efe0124ec0c1b118c3cb9b24249b8f76e741b8213ede015541d8e443",
     "work/reconciliation.py#reconcile_all_tasks": "85fd9f1a5300d643607c0143f6f87ba169e8bb15bd441b47c35fa227fd600ec3",
-    "work/services.py": "5a805806c4a03bdd8cabf26fdf58f110baa64c253b27af49b29a8262b4716fb8",
+    "work/services.py#add_attachment": "524b906517ff17f083aacc56f5abd8934de7397bd3e698880821deb7682c68ef",
+    "work/services.py#add_comment": "39b18c34b2cdb3944366b051062749afa378ed39a0f5fbc8b60ec2a255c273cb",
     "work/services.py#assign_task": "28553e74d159b18a2e34c4557e818183d4d7f10c075a2fb377a7ca9237f328d9",
     "work/services.py#claim_task": "079e9a4e2e559965065eba59d621e1fb22ffb52e5a90629823cbdabcc5872cd8",
     "work/services.py#close_source_task": "231b0c2d3d0cd99b1f297903056b84af0addcda392db9f88e3dcb82f829a731d",
     "work/services.py#create_task": "fef5cbf9c6990174b894f8f8ccc55e267973a9366faccbbf2a466be955b7448d",
     "work/services.py#emit_deadline_alerts": "27f8f4f651c476cbf4dfd238b5e47d2ad1b1b4ef01ab6948f03624e8b66449d9",
+    "work/services.py#log_time": "7f3a32ec18ecc480f3be91a8e611b0bcd3582e566e2f0fc7aec5e6b512ea54e7",
+    "work/services.py#prepare_task_transition": "d8a1cf703fc56af5b20b1453becc26a502faafdc093b90ad233a0247d0aee265",
     "work/services.py#return_task_to_pool": "317c839d32b22c9cda11f2ba20c5840ee92a61a20668ab7f9c846f206d629a98",
+    "work/services.py#toggle_checklist_item": "4d4da54e726dd3b0e83308ff01a6c68b279fb5058a3ce377b7f8fad15e9c3f61",
     "work/services.py#transition_task": "2f37838049dcb2183efe01876f1214fbeef1fa34da6d67dda0a663327107f6e8",
-    "work/task_workflow.py#transition_options": "89ae375a076235f2052793fc28d9e470cad0c5a1a3ecdcf919f4fa5fa5cc2fdd"
+    "work/task_workflow.py#evaluate_project_transition": "502bccaf8f8aa787267e29747d113d376bea7991a59c870d305be9fbcf3a9f29"
   }
 }

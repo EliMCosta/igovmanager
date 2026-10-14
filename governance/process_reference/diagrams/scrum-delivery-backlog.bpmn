@@ -4,37 +4,54 @@
     <bpmn:participant id="Pool" name="Refine and order backlog" processRef="Process_scrum-delivery-backlog" />
   </bpmn:collaboration>
   <bpmn:process id="Process_scrum-delivery-backlog" isExecutable="false">
-    <bpmn:documentation>Create and refine eligible backlog items and order them by delivery priority.</bpmn:documentation>
+    <bpmn:documentation>Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones. Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project team">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_scrum_delivery_backlog_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Project manager">
+        <bpmn:flowNodeRef>Activity_scrum_delivery_backlog_1</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Project manager or product owner">
+        <bpmn:flowNodeRef>Activity_scrum_delivery_backlog_settle</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_scrum_delivery_backlog_1" name="Refine and order backlog">
-      <bpmn:documentation>Create and refine eligible backlog items and order them by delivery priority.</bpmn:documentation>
+    <bpmn:userTask id="Activity_scrum_delivery_backlog_1" name="Create and refine backlog items">
+      <bpmn:documentation>Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
+    <bpmn:userTask id="Activity_scrum_delivery_backlog_settle" name="Order and settle backlog items">
+      <bpmn:documentation>Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
     <bpmn:endEvent id="Event_end" name="Activity completed">
       <bpmn:documentation>Activity completed</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_scrum_delivery_backlog_1" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_scrum_delivery_backlog_1" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_scrum_delivery_backlog_1" targetRef="Activity_scrum_delivery_backlog_settle" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_scrum_delivery_backlog_settle" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_scrum-delivery-backlog">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="1080" height="840" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="840" height="280" />
+        <dc:Bounds x="70" y="40" width="1050" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1050" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="1050" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -43,21 +60,40 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_scrum_delivery_backlog_1_di" bpmnElement="Activity_scrum_delivery_backlog_1">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_scrum_delivery_backlog_settle_di" bpmnElement="Activity_scrum_delivery_backlog_settle">
+        <dc:Bounds x="486" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="757" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="720" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="179" y="230" />
+        <di:waypoint x="179" y="80" />
+        <di:waypoint x="260" y="80" />
+        <di:waypoint x="260" y="510" />
+        <di:waypoint x="276" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="434" y="510" />
+        <di:waypoint x="450" y="510" />
+        <di:waypoint x="450" y="360" />
+        <di:waypoint x="470" y="360" />
+        <di:waypoint x="470" y="790" />
+        <di:waypoint x="486" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="644" y="790" />
+        <di:waypoint x="660" y="790" />
+        <di:waypoint x="660" y="94" />
+        <di:waypoint x="741" y="94" />
+        <di:waypoint x="741" y="230" />
+        <di:waypoint x="757" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,23 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_scrum-delivery-review" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_scrum-delivery-review">
-    <bpmn:participant id="Pool" name="Review sprint and carry remaining work" processRef="Process_scrum-delivery-review" />
+    <bpmn:participant id="Pool" name="Close sprint and return unfinished work" processRef="Process_scrum-delivery-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_scrum-delivery-review" isExecutable="false">
-    <bpmn:documentation>Record the sprint outcome and move unfinished work according to the available sprint actions.</bpmn:documentation>
+    <bpmn:documentation>Close the active sprint. Each allocated item's outcome is recorded as done or returned, and unfinished items go back to the product backlog for a later sprint.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project team">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_scrum_delivery_review_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Project manager">
+        <bpmn:flowNodeRef>Activity_scrum_delivery_review_1</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_scrum_delivery_review_1" name="Review sprint and carry remaining work">
-      <bpmn:documentation>Record the sprint outcome and move unfinished work according to the available sprint actions.</bpmn:documentation>
+    <bpmn:userTask id="Activity_scrum_delivery_review_1" name="Close sprint and return unfinished work">
+      <bpmn:documentation>Close the active sprint. Each allocated item's outcome is recorded as done or returned, and unfinished items go back to the product backlog for a later sprint.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -31,10 +33,13 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_scrum-delivery-review">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="870" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="840" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="840" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -43,7 +48,7 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_scrum_delivery_review_1_di" bpmnElement="Activity_scrum_delivery_review_1">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
         <dc:Bounds x="547" y="212" width="36" height="36" />
@@ -53,10 +58,18 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="179" y="230" />
+        <di:waypoint x="179" y="80" />
+        <di:waypoint x="260" y="80" />
+        <di:waypoint x="260" y="510" />
+        <di:waypoint x="276" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
+        <di:waypoint x="434" y="510" />
+        <di:waypoint x="450" y="510" />
+        <di:waypoint x="450" y="94" />
+        <di:waypoint x="531" y="94" />
+        <di:waypoint x="531" y="230" />
         <di:waypoint x="547" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>

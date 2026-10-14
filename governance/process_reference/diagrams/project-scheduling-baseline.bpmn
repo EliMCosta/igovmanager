@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Capture schedule baseline" processRef="Process_project-scheduling-baseline" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-scheduling-baseline" isExecutable="false">
-    <bpmn:documentation>Preserve the agreed schedule for later comparison.</bpmn:documentation>
+    <bpmn:documentation>Preserve the agreed schedule for later comparison, with a title and the required justification.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_scheduling_baseline_1" name="Capture schedule baseline">
-      <bpmn:documentation>Preserve the agreed schedule for later comparison.</bpmn:documentation>
+      <bpmn:documentation>Preserve the agreed schedule for later comparison, with a title and the required justification.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

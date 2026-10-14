@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Validate start and dependencies" processRef="Process_task-execution-check" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-check" isExecutable="false">
-    <bpmn:documentation>Check source, current state, project activation, dependencies and execution authority.</bpmn:documentation>
+    <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_task_execution_check_1" name="Validate start and dependencies">
-      <bpmn:documentation>Check source, current state, project activation, dependencies and execution authority.</bpmn:documentation>
+      <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -58600,3 +58600,891 @@ msgstr "Decisão sobre o procedimento?: Devolvido → Preparar procedimentos de 
 msgctxt "process reference"
 msgid "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Maintenance complete → Work concluded."
 msgstr "Ação de acompanhamento?: Correção justificada → Corrigir o horário do evento observado; Preparar medição → Preparar evidências de acompanhamento; Manutenção concluída → Trabalho concluído."
+
+msgctxt "process reference"
+msgid "Project completed or cancelled"
+msgstr "Projeto concluído ou cancelado"
+
+msgctxt "process reference"
+msgid "Project work needed"
+msgstr "Trabalho de projeto necessário"
+
+msgctxt "process reference"
+msgid "Source-domain decisions remain in their owning modules."
+msgstr "As decisões do domínio de origem permanecem nos módulos responsáveis."
+
+msgctxt "process reference"
+msgid "Activate or cancel?: Activate → Activate eligible project; Cancel before activation → Cancel the project."
+msgstr "Ativar ou cancelar?: Ativar → Ativar projeto elegível; Cancelar antes da ativação → Cancelar o projeto."
+
+msgctxt "process reference"
+msgid "Next project transition?: Closure blockers remain → Coordinate delivery tasks; Complete → Close project; Pause → Pause the project; Cancel → Cancel the project."
+msgstr "Próxima transição do projeto?: Persistem impedimentos ao encerramento → Coordenar tarefas de entrega; Concluir → Encerrar projeto; Pausar → Pausar o projeto; Cancelar → Cancelar o projeto."
+
+msgctxt "process reference"
+msgid "Resume or cancel?: Resume → Coordinate delivery tasks; Cancel while paused → Cancel the project."
+msgstr "Retomar ou cancelar?: Retomar → Coordenar tarefas de entrega; Cancelar enquanto pausado → Cancelar o projeto."
+
+msgctxt "process reference"
+msgid "Reopen the project?: Stays completed → Project delivery closed; Reopen → Reopen a completed project."
+msgstr "Reabrir o projeto?: Permanece concluído → Entrega do projeto encerrada; Reabrir → Reabrir um projeto concluído."
+
+msgctxt "process reference"
+msgid "Activate or cancel?"
+msgstr "Ativar ou cancelar?"
+
+msgctxt "process reference"
+msgid "Next project transition?"
+msgstr "Próxima transição do projeto?"
+
+msgctxt "process reference"
+msgid "Pause the project"
+msgstr "Pausar o projeto"
+
+msgctxt "process reference"
+msgid "Resume or cancel?"
+msgstr "Retomar ou cancelar?"
+
+msgctxt "process reference"
+msgid "Reopen the project?"
+msgstr "Reabrir o projeto?"
+
+msgctxt "process reference"
+msgid "Reopen a completed project"
+msgstr "Reabrir um projeto concluído"
+
+msgctxt "process reference"
+msgid "Cancel the project"
+msgstr "Cancelar o projeto"
+
+msgctxt "process reference"
+msgid "Project cancelled"
+msgstr "Projeto cancelado"
+
+msgctxt "process reference"
+msgid "Activate"
+msgstr "Ativar"
+
+msgctxt "process reference"
+msgid "Cancel before activation"
+msgstr "Cancelar antes da ativação"
+
+msgctxt "process reference"
+msgid "Closure blockers remain"
+msgstr "Persistem impedimentos ao encerramento"
+
+msgctxt "process reference"
+msgid "Cancel while paused"
+msgstr "Cancelar enquanto pausado"
+
+msgctxt "process reference"
+msgid "Stays completed"
+msgstr "Permanece concluído"
+
+msgctxt "process reference"
+msgid "Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members. From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager."
+msgstr "Crie o projeto pelo formulário de projeto, pela página de projetos de uma ação do plano, por um ciclo de melhoria de processo ou por uma versão de release; designe um gerente responsável com acesso a projetos na unidade e adicione participantes elegíveis. Na página de projetos da ação do plano, um gestor do ciclo de planejamento vincula um projeto elegível ou cria um já vinculado enquanto a revisão do plano está em preparação, devolvida ou aprovada. O vínculo guarda o escopo de execução da ação e avisa o gerente do projeto."
+
+msgctxt "process reference"
+msgid "Ready to define project and membership: Project created from the project form, a plan action, a process cycle or a release version."
+msgstr "Pronto para definir o projeto e os participantes: Projeto criado pelo formulário de projeto, por uma ação do plano, por um ciclo de processo ou por uma versão de release."
+
+msgctxt "process reference"
+msgid "Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members."
+msgstr "Crie o projeto pelo formulário de projeto, pela página de projetos de uma ação do plano, por um ciclo de melhoria de processo ou por uma versão de release; designe um gerente responsável com acesso a projetos na unidade e adicione participantes elegíveis."
+
+msgctxt "process reference"
+msgid "Project scope, manager and members; project creation authority in the unit."
+msgstr "Escopo, gerente e participantes do projeto; autoridade para criar projetos na unidade."
+
+msgctxt "process reference"
+msgid "New project"
+msgstr "Novo projeto"
+
+msgctxt "process reference"
+msgid "From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager."
+msgstr "Na página de projetos da ação do plano, um gestor do ciclo de planejamento vincula um projeto elegível ou cria um já vinculado enquanto a revisão do plano está em preparação, devolvida ou aprovada. O vínculo guarda o escopo de execução da ação e avisa o gerente do projeto."
+
+msgctxt "process reference"
+msgid "Project and plan action"
+msgstr "Projeto e ação do plano"
+
+msgctxt "process reference"
+msgid "Project and plan action within the planning cycle scope available."
+msgstr "Projeto e ação do plano no escopo do ciclo de planejamento disponíveis."
+
+msgctxt "process reference"
+msgid "Planning cycle management authority; plan revision in preparation, returned or approved; project within the cycle scope and your access."
+msgstr "Autoridade de gestão do ciclo de planejamento; revisão do plano em preparação, devolvida ou aprovada; projeto no escopo do ciclo e no seu acesso."
+
+msgctxt "process reference"
+msgid "Project planning lineage. Verify the link on the plan action and the project history."
+msgstr "Rastreabilidade do planejamento do projeto. Verifique o vínculo na ação do plano e no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope. When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand."
+msgstr "Ative um projeto planejado quando seus produtos e serviços tiverem responsáveis ativos. Aplica-se a exigência de autorização do planejamento: uma ação do plano vinculada precisa estar autorizada, pela revisão aprovada dentro da janela de execução ou por uma autorização urgente válida, e cobrir o escopo de execução do projeto. Quando um projeto é ativado pela primeira vez sem linha de base do cronograma, registre o cronograma atual como linha de base de ativação, com justificativa automática. Se quem ativa não puder ver todas as tarefas, nada é registrado e um gerente registra a linha de base manualmente."
+
+msgctxt "process reference"
+msgid "Active project and activation baseline"
+msgstr "Projeto ativo e linha de base de ativação"
+
+msgctxt "process reference"
+msgid "Record the activation baseline"
+msgstr "Registrar a linha de base de ativação"
+
+msgctxt "process reference"
+msgid "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope."
+msgstr "Ative um projeto planejado quando seus produtos e serviços tiverem responsáveis ativos. Aplica-se a exigência de autorização do planejamento: uma ação do plano vinculada precisa estar autorizada, pela revisão aprovada dentro da janela de execução ou por uma autorização urgente válida, e cobrir o escopo de execução do projeto."
+
+msgctxt "process reference"
+msgid "Planned project with ready portfolio items; planning authorization gate satisfied by an authorized linked plan action or a valid urgent authorization; project execution authority."
+msgstr "Projeto planejado com itens de portfólio prontos; exigência de autorização do planejamento atendida por uma ação do plano vinculada autorizada ou por uma autorização urgente válida; autoridade de execução do projeto."
+
+msgctxt "process reference"
+msgid "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand."
+msgstr "Quando um projeto é ativado pela primeira vez sem linha de base do cronograma, registre o cronograma atual como linha de base de ativação, com justificativa automática. Se quem ativa não puder ver todas as tarefas, nada é registrado e um gerente registra a linha de base manualmente."
+
+msgctxt "process reference"
+msgid "Activated project schedule"
+msgstr "Cronograma do projeto ativado"
+
+msgctxt "process reference"
+msgid "Activation baseline"
+msgstr "Linha de base de ativação"
+
+msgctxt "process reference"
+msgid "Project activated for the first time."
+msgstr "Projeto ativado pela primeira vez."
+
+msgctxt "process reference"
+msgid "First activation of a project that has no schedule baseline."
+msgstr "Primeira ativação de um projeto sem linha de base do cronograma."
+
+msgctxt "process reference"
+msgid "Activation baseline in the project's schedule history."
+msgstr "Linha de base de ativação no histórico do cronograma do projeto."
+
+msgctxt "process reference"
+msgid "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion. While the project is active or paused, its planned dates, scope and cost baseline change only through a project change request."
+msgstr "Resolva as tarefas abertas; quando existir termo de abertura, registre a aceitação e as lições aprendidas antes da conclusão. Enquanto o projeto estiver ativo ou pausado, suas datas planejadas, escopo e linha de base de custos mudam somente por solicitação de mudança do projeto."
+
+msgctxt "process reference"
+msgid "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically."
+msgstr "Conclua o projeto quando as verificações de encerramento forem atendidas: nenhuma tarefa aberta e, quando existir termo de abertura, aceitação e lições aprendidas. Pacotes vazios são encerrados, sprints planejadas são canceladas e as solicitações de mudança pendentes do projeto são rejeitadas automaticamente."
+
+msgctxt "process reference"
+msgid "Active project with resolved tasks, acceptance and lessons; project execution authority."
+msgstr "Projeto ativo com tarefas resolvidas, aceitação e lições; autoridade de execução do projeto."
+
+msgctxt "process reference"
+msgid "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check."
+msgstr "Pause um projeto ativo com justificativa. Suas tarefas não podem ser iniciadas enquanto estiver pausado. A retomada o devolve a ativo quando seus itens de portfólio tiverem responsáveis ativos, sem nova verificação do planejamento."
+
+msgctxt "process reference"
+msgid "Active project and pause justification"
+msgstr "Projeto ativo e justificativa da pausa"
+
+msgctxt "process reference"
+msgid "Paused project"
+msgstr "Projeto pausado"
+
+msgctxt "process reference"
+msgid "Ready to pause the project: Active project and pause justification."
+msgstr "Pronto para pausar o projeto: Projeto ativo e justificativa da pausa."
+
+msgctxt "process reference"
+msgid "Active project and pause justification available."
+msgstr "Projeto ativo e justificativa da pausa disponíveis."
+
+msgctxt "process reference"
+msgid "Active project; justification; project execution authority."
+msgstr "Projeto ativo; justificativa; autoridade de execução do projeto."
+
+msgctxt "process reference"
+msgid "Paused project with its justification in the project history."
+msgstr "Projeto pausado com a justificativa no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically."
+msgstr "Cancele um projeto planejado, ativo ou pausado com justificativa, podendo cancelar no mesmo passo suas tarefas manuais abertas; as tarefas de um módulo de origem são encerradas antes nele, e uma sprint ativa é encerrada ou cancelada antes. Pacotes vazios e sprints planejadas são cancelados e as solicitações de mudança pendentes são rejeitadas automaticamente."
+
+msgctxt "process reference"
+msgid "Planned, active or paused project and cancellation justification"
+msgstr "Projeto planejado, ativo ou pausado e justificativa do cancelamento"
+
+msgctxt "process reference"
+msgid "Cancelled project"
+msgstr "Projeto cancelado"
+
+msgctxt "process reference"
+msgid "Ready to cancel the project: Planned, active or paused project and cancellation justification."
+msgstr "Pronto para cancelar o projeto: Projeto planejado, ativo ou pausado e justificativa do cancelamento."
+
+msgctxt "process reference"
+msgid "Planned, active or paused project and cancellation justification available."
+msgstr "Projeto planejado, ativo ou pausado e justificativa do cancelamento disponíveis."
+
+msgctxt "process reference"
+msgid "Planned, active or paused project; justification; every task closed, or the option to cancel open manual tasks; project execution authority."
+msgstr "Projeto planejado, ativo ou pausado; justificativa; todas as tarefas encerradas, ou a opção de cancelar as tarefas manuais abertas; autoridade de execução do projeto."
+
+msgctxt "process reference"
+msgid "Cancelled project with its justification in the project history."
+msgstr "Projeto cancelado com a justificativa no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Reopen a completed project with a justification. The planning authorization gate is checked again before it returns to active; its tasks can then be reopened or added."
+msgstr "Reabra um projeto concluído com justificativa. A exigência de autorização do planejamento é verificada novamente antes de ele voltar a ativo; depois, suas tarefas podem ser reabertas ou adicionadas."
+
+msgctxt "process reference"
+msgid "Completed project and reopening justification"
+msgstr "Projeto concluído e justificativa da reabertura"
+
+msgctxt "process reference"
+msgid "Ready to reopen a completed project: Completed project and reopening justification."
+msgstr "Pronto para reabrir um projeto concluído: Projeto concluído e justificativa da reabertura."
+
+msgctxt "process reference"
+msgid "Completed project and reopening justification available."
+msgstr "Projeto concluído e justificativa da reabertura disponíveis."
+
+msgctxt "process reference"
+msgid "Completed project; justification; planning authorization gate satisfied by an authorized linked plan action or a valid urgent authorization; project execution authority."
+msgstr "Projeto concluído; justificativa; exigência de autorização do planejamento atendida por uma ação do plano vinculada autorizada ou por uma autorização urgente válida; autoridade de execução do projeto."
+
+msgctxt "process reference"
+msgid "Active project with the reopening justification in the project history."
+msgstr "Projeto ativo com a justificativa da reabertura no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Cancelling and reopening need task management authority and a reason; source-owned tasks change only in their source module."
+msgstr "Cancelar e reabrir exigem autoridade de gestão de tarefas e um motivo; tarefas da origem só mudam no módulo de origem."
+
+msgctxt "process reference"
+msgid "Start or cancel?: Start work → Validate start and dependencies; Cancel before start → Apply permitted completion."
+msgstr "Iniciar ou cancelar?: Iniciar o trabalho → Validar início e dependências; Cancelar antes do início → Aplicar a conclusão permitida."
+
+msgctxt "process reference"
+msgid "Execution outcome?: Waiting or blocked → Execute and record evidence; Done or cancelled → Apply permitted completion; Returned to pool → Assign or claim work."
+msgstr "Resultado da execução?: Em espera ou bloqueada → Executar e registrar evidência; Concluída ou cancelada → Aplicar a conclusão permitida; Devolvida à fila → Atribuir ou assumir trabalho."
+
+msgctxt "process reference"
+msgid "Reopen the task?: Stays closed → Task completed or cancelled; Reopen → Reopen a closed task."
+msgstr "Reabrir a tarefa?: Permanece encerrada → Tarefa concluída ou cancelada; Reabrir → Reabrir uma tarefa encerrada."
+
+msgctxt "process reference"
+msgid "Start or cancel?"
+msgstr "Iniciar ou cancelar?"
+
+msgctxt "process reference"
+msgid "Reopen the task?"
+msgstr "Reabrir a tarefa?"
+
+msgctxt "process reference"
+msgid "Reopen a closed task"
+msgstr "Reabrir uma tarefa encerrada"
+
+msgctxt "process reference"
+msgid "Daily schedule"
+msgstr "Agendamento diário"
+
+msgctxt "process reference"
+msgid "Start work"
+msgstr "Iniciar o trabalho"
+
+msgctxt "process reference"
+msgid "Cancel before start"
+msgstr "Cancelar antes do início"
+
+msgctxt "process reference"
+msgid "Done or cancelled"
+msgstr "Concluída ou cancelada"
+
+msgctxt "process reference"
+msgid "Returned to pool"
+msgstr "Devolvida à fila"
+
+msgctxt "process reference"
+msgid "Stays closed"
+msgstr "Permanece encerrada"
+
+msgctxt "process reference"
+msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it."
+msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo configurado a que a etapa pertence. Assumir para si uma tarefa não atribuída. O GovTIC bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso. Devolva a tarefa à fila de tarefas com justificativa, antes ou durante a execução; ela volta para A fazer, sem responsável, e pode ser assumida ou atribuída de novo. Seu responsável ou alguém com autoridade de reatribuição pode devolvê-la."
+
+msgctxt "process reference"
+msgid "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes."
+msgstr "Verifique origem, estado atual, ativação do projeto, dependências, o fluxo de tarefas do projeto e a exigência de autorização do planejamento antes de a tarefa iniciar ou ser concluída."
+
+msgctxt "process reference"
+msgid "Task state, dependencies and execution authority; for project tasks and gated activities, an authorized plan action or a valid urgent authorization."
+msgstr "Estado da tarefa, dependências e autoridade de execução; para tarefas de projeto e atividades sujeitas ao planejamento, uma ação do plano autorizada ou uma autorização urgente válida."
+
+msgctxt "process reference"
+msgid "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module."
+msgstr "Marque a tarefa como concluída, com a nota de conclusão que a origem pedir, quando a lista de verificação e as dependências permitirem. Tarefas manuais, etapas de fluxos configurados e ações de mitigação de riscos são concluídas aqui; os demais trabalhos da origem se encerram pelo registro responsável. Refletir a decisão da origem de referência na tarefa derivada sem criar uma aprovação independente da tarefa. Cancele uma tarefa manual aberta, a partir de A fazer, com justificativa. Cancelar exige autoridade de exclusão de tarefas na unidade da tarefa; tarefas de projeto seguem também o fluxo de tarefas do projeto, e tarefas da origem são canceladas no módulo de origem."
+
+msgctxt "process reference"
+msgid "Completed or cancelled task"
+msgstr "Tarefa concluída ou cancelada"
+
+msgctxt "process reference"
+msgid "Done here"
+msgstr "Concluída aqui"
+
+msgctxt "process reference"
+msgid "Cancelled here"
+msgstr "Cancelada aqui"
+
+msgctxt "process reference"
+msgid "Closed by the source"
+msgstr "Encerrada pela origem"
+
+msgctxt "process reference"
+msgid "Complete the task"
+msgstr "Concluir a tarefa"
+
+msgctxt "process reference"
+msgid "Cancel manual work"
+msgstr "Cancelar trabalho manual"
+
+msgctxt "process reference"
+msgid "Sprint outcomes recorded"
+msgstr "Resultados das sprints registrados"
+
+msgctxt "process reference"
+msgid "The project manager creates items and plans, starts, closes and cancels sprints; the manager or a product owner, the owner of a product or service the project delivers, orders, completes, reopens and archives backlog items."
+msgstr "O gerente do projeto cria itens e planeja, inicia, encerra e cancela sprints; o gerente ou um product owner, o responsável por um produto ou serviço que o projeto entrega, ordena, conclui, reabre e arquiva itens do backlog."
+
+msgctxt "process reference"
+msgid "Only one sprint is active at a time. An active sprint blocks project closure; completing or cancelling the project cancels its planned sprints."
+msgstr "Só uma sprint fica ativa por vez. Uma sprint ativa impede o encerramento do projeto; concluir ou cancelar o projeto cancela suas sprints planejadas."
+
+msgctxt "process reference"
+msgid "Start or cancel the sprint?: Start → Start the sprint; Cancel → Cancel the sprint."
+msgstr "Iniciar ou cancelar a sprint?: Iniciar → Iniciar a sprint; Cancelar → Cancelar a sprint."
+
+msgctxt "process reference"
+msgid "Close or cancel the sprint?: Close → Close sprint and return unfinished work; Cancel → Cancel the sprint."
+msgstr "Encerrar ou cancelar a sprint?: Encerrar → Encerrar a sprint e devolver o trabalho não concluído; Cancelar → Cancelar a sprint."
+
+msgctxt "process reference"
+msgid "Plan another sprint?: Next sprint → Refine and order backlog; Delivery ends → Sprint outcomes recorded."
+msgstr "Planejar outra sprint?: Próxima sprint → Refinar e ordenar o backlog; Entrega encerrada → Resultados das sprints registrados."
+
+msgctxt "process reference"
+msgid "Start or cancel the sprint?"
+msgstr "Iniciar ou cancelar a sprint?"
+
+msgctxt "process reference"
+msgid "Start the sprint"
+msgstr "Iniciar a sprint"
+
+msgctxt "process reference"
+msgid "Close or cancel the sprint?"
+msgstr "Encerrar ou cancelar a sprint?"
+
+msgctxt "process reference"
+msgid "Close sprint and return unfinished work"
+msgstr "Encerrar a sprint e devolver o trabalho não concluído"
+
+msgctxt "process reference"
+msgid "Cancel the sprint"
+msgstr "Cancelar a sprint"
+
+msgctxt "process reference"
+msgid "Plan another sprint?"
+msgstr "Planejar outra sprint?"
+
+msgctxt "process reference"
+msgid "Cancel planned sprints with the project"
+msgstr "Cancelar as sprints planejadas com o projeto"
+
+msgctxt "process reference"
+msgid "Planned sprints cancelled"
+msgstr "Sprints planejadas canceladas"
+
+msgctxt "process reference"
+msgid "Start"
+msgstr "Iniciar"
+
+msgctxt "process reference"
+msgid "Next sprint"
+msgstr "Próxima sprint"
+
+msgctxt "process reference"
+msgid "Delivery ends"
+msgstr "Entrega encerrada"
+
+msgctxt "process reference"
+msgid "Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones. Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it."
+msgstr "Crie itens do backlog como novas entregas ou a partir de entregas existentes do projeto e refine os itens pendentes. O gerente do projeto cria itens; o gerente ou um product owner edita os pendentes. Ordene o backlog do produto, conclua um item pendente quando suas tarefas estiverem concluídas ou canceladas, reabra-o ou arquive-o quando nenhuma sprint o contiver."
+
+msgctxt "process reference"
+msgid "Create and refine backlog items"
+msgstr "Criar e refinar itens do backlog"
+
+msgctxt "process reference"
+msgid "Order and settle backlog items"
+msgstr "Ordenar e resolver itens do backlog"
+
+msgctxt "process reference"
+msgid "Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones."
+msgstr "Crie itens do backlog como novas entregas ou a partir de entregas existentes do projeto e refine os itens pendentes. O gerente do projeto cria itens; o gerente ou um product owner edita os pendentes."
+
+msgctxt "process reference"
+msgid "Delivery demand or existing project delivery"
+msgstr "Demanda de entrega ou entrega existente do projeto"
+
+msgctxt "process reference"
+msgid "Refined backlog items"
+msgstr "Itens do backlog refinados"
+
+msgctxt "process reference"
+msgid "Delivery demand for the Scrum project available."
+msgstr "Demanda de entrega para o projeto Scrum disponível."
+
+msgctxt "process reference"
+msgid "Scrum enabled on an open agile project; project management authority, or product ownership to edit."
+msgstr "Scrum habilitado em um projeto ágil aberto; autoridade de gestão do projeto, ou responsabilidade pelo produto para editar."
+
+msgctxt "process reference"
+msgid "Refined backlog items. Verify the saved items and the project history."
+msgstr "Itens do backlog refinados. Verifique os itens salvos e o histórico do projeto."
+
+msgctxt "process reference"
+msgid "Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it."
+msgstr "Ordene o backlog do produto, conclua um item pendente quando suas tarefas estiverem concluídas ou canceladas, reabra-o ou arquive-o quando nenhuma sprint o contiver."
+
+msgctxt "process reference"
+msgid "Backlog items and their tasks"
+msgstr "Itens do backlog e suas tarefas"
+
+msgctxt "process reference"
+msgid "Ordered product backlog and settled items"
+msgstr "Backlog do produto ordenado e itens resolvidos"
+
+msgctxt "process reference"
+msgid "Pending or settled backlog items available."
+msgstr "Itens do backlog pendentes ou resolvidos disponíveis."
+
+msgctxt "process reference"
+msgid "Project manager or product owner"
+msgstr "Gerente de projeto ou product owner"
+
+msgctxt "process reference"
+msgid "Open Scrum project; project management authority or ownership of a delivered product or service."
+msgstr "Projeto Scrum aberto; autoridade de gestão do projeto ou responsabilidade por um produto ou serviço entregue."
+
+msgctxt "process reference"
+msgid "Ordered product backlog and settled items in the project history."
+msgstr "Backlog do produto ordenado e itens resolvidos no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Create or edit a planned sprint with its dates, goal and capacity; allocate pending backlog items, one sprint per item; order the sprint backlog and link manual tasks to items."
+msgstr "Crie ou edite uma sprint planejada com datas, meta e capacidade; aloque itens pendentes do backlog, uma sprint por item; ordene o backlog da sprint e vincule tarefas manuais aos itens."
+
+msgctxt "process reference"
+msgid "Ordered backlog and sprint dates within the project period; project management authority."
+msgstr "Backlog ordenado e datas da sprint dentro do período do projeto; autoridade de gestão do projeto."
+
+msgctxt "process reference"
+msgid "On the Scrum board, move backlog items between the backlog and planned or active sprints and reorder them. A move does not change task status and is refused when the board changed meanwhile. Move task cards through the statuses the project task workflow allows and keep evidence current; in an agile project a task is assigned or claimed before it is executed."
+msgstr "No quadro Scrum, mova itens entre o backlog e sprints planejadas ou ativas e reordene-os. Mover não altera o status das tarefas e é recusado se o quadro mudou nesse meio-tempo. Mova os cartões de tarefa pelos status que o fluxo de tarefas do projeto permite e mantenha a evidência atualizada; em projeto ágil, a tarefa é atribuída ou assumida antes de ser executada."
+
+msgctxt "process reference"
+msgid "Move cards between backlog and sprints"
+msgstr "Mover cartões entre o backlog e as sprints"
+
+msgctxt "process reference"
+msgid "Update task execution"
+msgstr "Atualizar a execução das tarefas"
+
+msgctxt "process reference"
+msgid "On the Scrum board, move backlog items between the backlog and planned or active sprints and reorder them. A move does not change task status and is refused when the board changed meanwhile."
+msgstr "No quadro Scrum, mova itens entre o backlog e sprints planejadas ou ativas e reordene-os. Mover não altera o status das tarefas e é recusado se o quadro mudou nesse meio-tempo."
+
+msgctxt "process reference"
+msgid "Backlog items and open sprints"
+msgstr "Itens do backlog e sprints abertas"
+
+msgctxt "process reference"
+msgid "Updated sprint allocation and order"
+msgstr "Alocação e ordem das sprints atualizadas"
+
+msgctxt "process reference"
+msgid "Backlog items and open sprints available."
+msgstr "Itens do backlog e sprints abertas disponíveis."
+
+msgctxt "process reference"
+msgid "Pending items and planned or active sprints; project management authority."
+msgstr "Itens pendentes e sprints planejadas ou ativas; autoridade de gestão do projeto."
+
+msgctxt "process reference"
+msgid "Updated sprint allocation and order in the project history."
+msgstr "Alocação e ordem das sprints atualizadas no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Move task cards through the statuses the project task workflow allows and keep evidence current; in an agile project a task is assigned or claimed before it is executed."
+msgstr "Mova os cartões de tarefa pelos status que o fluxo de tarefas do projeto permite e mantenha a evidência atualizada; em projeto ágil, a tarefa é atribuída ou assumida antes de ser executada."
+
+msgctxt "process reference"
+msgid "Assigned sprint tasks"
+msgstr "Tarefas atribuídas da sprint"
+
+msgctxt "process reference"
+msgid "Updated task status and evidence"
+msgstr "Status e evidência das tarefas atualizados"
+
+msgctxt "process reference"
+msgid "Assigned sprint tasks available."
+msgstr "Tarefas atribuídas da sprint disponíveis."
+
+msgctxt "process reference"
+msgid "Active project; assigned task; task execution authority."
+msgstr "Projeto ativo; tarefa atribuída; autoridade de execução de tarefas."
+
+msgctxt "process reference"
+msgid "Updated task status and evidence in the task history."
+msgstr "Status e evidência atualizados no histórico da tarefa."
+
+msgctxt "process reference"
+msgid "Close the active sprint. Each allocated item's outcome is recorded as done or returned, and unfinished items go back to the product backlog for a later sprint."
+msgstr "Encerre a sprint ativa. O resultado de cada item alocado é registrado como concluído ou devolvido, e os itens não concluídos voltam ao backlog do produto para uma sprint posterior."
+
+msgctxt "process reference"
+msgid "Closed sprint and returned work"
+msgstr "Sprint encerrada e trabalho devolvido"
+
+msgctxt "process reference"
+msgid "Ready to close the sprint: Active sprint outcomes and unfinished work."
+msgstr "Pronto para encerrar a sprint: Resultados da sprint ativa e trabalho não concluído."
+
+msgctxt "process reference"
+msgid "Active sprint outcomes and unfinished work available."
+msgstr "Resultados da sprint ativa e trabalho não concluído disponíveis."
+
+msgctxt "process reference"
+msgid "Active sprint; project management authority."
+msgstr "Sprint ativa; autoridade de gestão do projeto."
+
+msgctxt "process reference"
+msgid "Closed sprint with recorded item outcomes in the project history."
+msgstr "Sprint encerrada com os resultados dos itens registrados no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Start a planned sprint once it has a goal and its end date has not passed; only one sprint can be active in the project."
+msgstr "Inicie uma sprint planejada quando ela tiver meta e sua data de término ainda não tiver passado; só uma sprint pode estar ativa no projeto."
+
+msgctxt "process reference"
+msgid "Planned sprint with goal and allocated items"
+msgstr "Sprint planejada com meta e itens alocados"
+
+msgctxt "process reference"
+msgid "Active sprint"
+msgstr "Sprint ativa"
+
+msgctxt "process reference"
+msgid "Ready to start the sprint: Planned sprint with goal and allocated items."
+msgstr "Pronto para iniciar a sprint: Sprint planejada com meta e itens alocados."
+
+msgctxt "process reference"
+msgid "Planned sprint with goal and allocated items available."
+msgstr "Sprint planejada com meta e itens alocados disponível."
+
+msgctxt "process reference"
+msgid "Planned sprint with a goal and an end date not yet passed; no other active sprint; project management authority."
+msgstr "Sprint planejada com meta e data de término ainda não passada; nenhuma outra sprint ativa; autoridade de gestão do projeto."
+
+msgctxt "process reference"
+msgid "Active sprint in the project history."
+msgstr "Sprint ativa no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Cancel a planned or active sprint with a justification; its unfinished items return to the product backlog."
+msgstr "Cancele uma sprint planejada ou ativa com justificativa; seus itens não concluídos voltam ao backlog do produto."
+
+msgctxt "process reference"
+msgid "Planned or active sprint and cancellation justification"
+msgstr "Sprint planejada ou ativa e justificativa do cancelamento"
+
+msgctxt "process reference"
+msgid "Cancelled sprint and returned work"
+msgstr "Sprint cancelada e trabalho devolvido"
+
+msgctxt "process reference"
+msgid "Ready to cancel the sprint: Planned or active sprint and cancellation justification."
+msgstr "Pronto para cancelar a sprint: Sprint planejada ou ativa e justificativa do cancelamento."
+
+msgctxt "process reference"
+msgid "Planned or active sprint and cancellation justification available."
+msgstr "Sprint planejada ou ativa e justificativa do cancelamento disponíveis."
+
+msgctxt "process reference"
+msgid "Planned or active sprint; justification; project management authority."
+msgstr "Sprint planejada ou ativa; justificativa; autoridade de gestão do projeto."
+
+msgctxt "process reference"
+msgid "Cancelled sprint with its justification in the project history."
+msgstr "Sprint cancelada com a justificativa no histórico do projeto."
+
+msgctxt "process reference"
+msgid "When the project is completed or cancelled, cancel its planned sprints and return their items to the backlog. An active sprint blocks project closure until it is closed or cancelled."
+msgstr "Quando o projeto for concluído ou cancelado, cancele suas sprints planejadas e devolva os itens ao backlog. Uma sprint ativa impede o encerramento do projeto até ser encerrada ou cancelada."
+
+msgctxt "process reference"
+msgid "Completed or cancelled project"
+msgstr "Projeto concluído ou cancelado"
+
+msgctxt "process reference"
+msgid "Cancelled planned sprints"
+msgstr "Sprints planejadas canceladas"
+
+msgctxt "process reference"
+msgid "Ready to cancel planned sprints with the project: Completed or cancelled project."
+msgstr "Pronto para cancelar as sprints planejadas com o projeto: Projeto concluído ou cancelado."
+
+msgctxt "process reference"
+msgid "Project completed or cancelled."
+msgstr "Projeto concluído ou cancelado."
+
+msgctxt "process reference"
+msgid "Project completed or cancelled with no active sprint."
+msgstr "Projeto concluído ou cancelado sem sprint ativa."
+
+msgctxt "process reference"
+msgid "Cancelled planned sprints in the project history."
+msgstr "Sprints planejadas canceladas no histórico do projeto."
+
+msgctxt "process reference"
+msgid "First project activation"
+msgstr "Primeira ativação do projeto"
+
+msgctxt "process reference"
+msgid "Apply a proposal only against its matching current schedule fingerprint. Only the user who simulated it can apply it, within one hour; an expired or changed proposal is simulated again."
+msgstr "Aplique uma proposta somente contra a impressão digital do cronograma atual correspondente. Só quem a simulou pode aplicá-la, em até uma hora; uma proposta vencida ou alterada é simulada novamente."
+
+msgctxt "process reference"
+msgid "Preserve the agreed schedule for later comparison, with a title and the required justification."
+msgstr "Preserve o cronograma acordado para comparação posterior, com título e a justificativa exigida."
+
+msgctxt "process reference"
+msgid "Agreed current schedule and justification; project management authority and access to every task."
+msgstr "Cronograma atual acordado e justificativa; autoridade de gestão do projeto e acesso a todas as tarefas."
+
+msgctxt "process reference"
+msgid "Ready to record the activation baseline: First project activation."
+msgstr "Pronto para registrar a linha de base de ativação: Primeira ativação do projeto."
+
+msgctxt "process reference"
+msgid "Decisions require a pending request, a justification and a decider other than the requester: another manager of the project or a portfolio approver of its unit."
+msgstr "As decisões exigem uma solicitação pendente, justificativa e um decisor diferente do solicitante: outro gerente do projeto ou um aprovador de portfólio da unidade."
+
+msgctxt "process reference"
+msgid "Reject pending requests with the project"
+msgstr "Rejeitar as solicitações pendentes com o projeto"
+
+msgctxt "process reference"
+msgid "Any project member, the manager included, registers requested scope, schedule or budget changes with a justification while the project is open. Requests cannot be edited once saved; the deciders are notified, and the baseline of an active or paused project changes only this way."
+msgstr "Qualquer participante do projeto, inclusive o gerente, registra mudanças solicitadas de escopo, cronograma ou orçamento com justificativa enquanto o projeto está aberto. Solicitações não podem ser editadas depois de salvas; os decisores são avisados, e a linha de base de um projeto ativo ou pausado só muda dessa forma."
+
+msgctxt "process reference"
+msgid "Open project; project membership or management authority."
+msgstr "Projeto aberto; participação no projeto ou autoridade de gestão."
+
+msgctxt "process reference"
+msgid "Assess the requested change and preview any affected schedule before deciding. Someone other than the requester decides: the project's manager or creator with project management authority, or a portfolio approver of the project unit."
+msgstr "Avalie a mudança solicitada e visualize o cronograma afetado antes de decidir. Decide alguém diferente do solicitante: o gerente ou o criador do projeto com autoridade de gestão de projetos, ou um aprovador de portfólio da unidade do projeto."
+
+msgctxt "process reference"
+msgid "Project manager or portfolio approver"
+msgstr "Gerente de projeto ou aprovador de portfólio"
+
+msgctxt "process reference"
+msgid "Pending request and current schedule; you did not request the change."
+msgstr "Solicitação pendente e cronograma atual; você não solicitou a mudança."
+
+msgctxt "process reference"
+msgid "Reject the pending request with the required justification; the requester is notified."
+msgstr "Rejeite a solicitação pendente com a justificativa exigida; o solicitante é avisado."
+
+msgctxt "process reference"
+msgid "Pending request and rejection reason; you did not request the change."
+msgstr "Solicitação pendente e motivo da rejeição; você não solicitou a mudança."
+
+msgctxt "process reference"
+msgid "Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter."
+msgstr "Aplique os valores aprovados com a prévia de cronograma aceita, o escopo ao termo de abertura, as datas ao projeto e a estimativa ao registro de custo; depois registre a decisão e avise o solicitante. Uma mudança de escopo exige termo de abertura."
+
+msgctxt "process reference"
+msgid "When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester."
+msgstr "Quando o projeto for concluído ou cancelado, rejeite suas solicitações de mudança pendentes com o motivo e avise cada solicitante."
+
+msgctxt "process reference"
+msgid "Completed or cancelled project and its pending requests"
+msgstr "Projeto concluído ou cancelado e suas solicitações pendentes"
+
+msgctxt "process reference"
+msgid "Rejected pending requests"
+msgstr "Solicitações pendentes rejeitadas"
+
+msgctxt "process reference"
+msgid "Ready to reject pending requests with the project: Completed or cancelled project."
+msgstr "Pronto para rejeitar as solicitações pendentes com o projeto: Projeto concluído ou cancelado."
+
+msgctxt "process reference"
+msgid "Project completed or cancelled with pending change requests."
+msgstr "Projeto concluído ou cancelado com solicitações de mudança pendentes."
+
+msgctxt "process reference"
+msgid "Rejected requests with the automatic reason in the project history."
+msgstr "Solicitações rejeitadas com o motivo automático no histórico do projeto."
+
+msgctxt "process reference"
+msgid "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to."
+msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo configurado a que a etapa pertence."
+
+msgctxt "process reference"
+msgid "Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it."
+msgstr "Devolva a tarefa à fila de tarefas com justificativa, antes ou durante a execução; ela volta para A fazer, sem responsável, e pode ser assumida ou atribuída de novo. Seu responsável ou alguém com autoridade de reatribuição pode devolvê-la."
+
+msgctxt "process reference"
+msgid "Open task with a pool role or permission"
+msgstr "Tarefa aberta com papel ou permissão de fila"
+
+msgctxt "process reference"
+msgid "Open task with a pool role or permission available."
+msgstr "Tarefa aberta com papel ou permissão de fila disponível."
+
+msgctxt "process reference"
+msgid "Open task with a pool role or permission; you are its assignee or hold reassignment authority."
+msgstr "Tarefa aberta com papel ou permissão de fila; você é o responsável por ela ou tem autoridade de reatribuição."
+
+msgctxt "process reference"
+msgid "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record."
+msgstr "Marque a tarefa como concluída, com a nota de conclusão que a origem pedir, quando a lista de verificação e as dependências permitirem. Tarefas manuais, etapas de fluxos configurados e ações de mitigação de riscos são concluídas aqui; os demais trabalhos da origem se encerram pelo registro responsável."
+
+msgctxt "process reference"
+msgid "Task result and allowed transition"
+msgstr "Resultado da tarefa e transição permitida"
+
+msgctxt "process reference"
+msgid "Completed task"
+msgstr "Tarefa concluída"
+
+msgctxt "process reference"
+msgid "Task result and allowed transition available."
+msgstr "Resultado da tarefa e transição permitida disponíveis."
+
+msgctxt "process reference"
+msgid "Task result and allowed transition; you are the assignee, or the project manager of a project task, with task execution authority."
+msgstr "Resultado da tarefa e transição permitida; você é o responsável, ou o gerente do projeto de uma tarefa de projeto, com autoridade de execução de tarefas."
+
+msgctxt "process reference"
+msgid "Completed task. Retain the source record and supporting evidence."
+msgstr "Tarefa concluída. Mantenha o registro de origem e a evidência de apoio."
+
+msgctxt "process reference"
+msgid "Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module."
+msgstr "Cancele uma tarefa manual aberta, a partir de A fazer, com justificativa. Cancelar exige autoridade de exclusão de tarefas na unidade da tarefa; tarefas de projeto seguem também o fluxo de tarefas do projeto, e tarefas da origem são canceladas no módulo de origem."
+
+msgctxt "process reference"
+msgid "Open manual task and cancellation justification"
+msgstr "Tarefa manual aberta e justificativa do cancelamento"
+
+msgctxt "process reference"
+msgid "Cancelled manual task"
+msgstr "Tarefa manual cancelada"
+
+msgctxt "process reference"
+msgid "Open manual task and cancellation justification available."
+msgstr "Tarefa manual aberta e justificativa do cancelamento disponíveis."
+
+msgctxt "process reference"
+msgid "Open manual task; justification; task deletion authority in the task's unit."
+msgstr "Tarefa manual aberta; justificativa; autoridade de exclusão de tarefas na unidade da tarefa."
+
+msgctxt "process reference"
+msgid "Cancelled manual task with its justification in the task history."
+msgstr "Tarefa manual cancelada com a justificativa no histórico da tarefa."
+
+msgctxt "process reference"
+msgid "Pause active generation with a reason; keep already generated tasks. While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes."
+msgstr "Pausar a geração ativa com um motivo; manter as tarefas já geradas. Enquanto pausada, edite a rotina como uma ativa: mantenha a unidade e o fuso horário e faça as mudanças de agendamento entrarem em vigor em uma data futura. A geração fica parada até a retomada."
+
+msgctxt "process reference"
+msgid "Open pause interval and updated routine"
+msgstr "Intervalo de pausa aberto e rotina atualizada"
+
+msgctxt "process reference"
+msgid "Change the paused routine?"
+msgstr "Alterar a rotina pausada?"
+
+msgctxt "process reference"
+msgid "Edit routine"
+msgstr "Editar a rotina"
+
+msgctxt "process reference"
+msgid "Edit a paused routine"
+msgstr "Editar uma rotina pausada"
+
+msgctxt "process reference"
+msgid "While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes."
+msgstr "Enquanto pausada, edite a rotina como uma ativa: mantenha a unidade e o fuso horário e faça as mudanças de agendamento entrarem em vigor em uma data futura. A geração fica parada até a retomada."
+
+msgctxt "process reference"
+msgid "Paused routine and requested change"
+msgstr "Rotina pausada e mudança solicitada"
+
+msgctxt "process reference"
+msgid "Updated paused routine"
+msgstr "Rotina pausada atualizada"
+
+msgctxt "process reference"
+msgid "Paused routine needing a change available."
+msgstr "Rotina pausada que precisa de alteração disponível."
+
+msgctxt "process reference"
+msgid "Paused routine; task management authority in the routine unit."
+msgstr "Rotina pausada; autoridade de gestão de tarefas na unidade da rotina."
+
+msgctxt "process reference"
+msgid "Updated paused routine and versioned schedule in the routine history."
+msgstr "Rotina pausada atualizada e agendamento versionado no histórico da rotina."
+
+msgctxt "process reference"
+msgid "Each day, notify the assignee three days before, on and one day after each open task's due date and deadline. Unassigned tasks notify task managers, overdue alerts also reach them, and each alert is sent once."
+msgstr "Todos os dias, avise o responsável três dias antes, no dia e um dia depois do vencimento e do prazo final de cada tarefa aberta. Tarefas sem responsável avisam os gestores de tarefas, os alertas de atraso também chegam a eles e cada alerta é enviado uma única vez."
+
+msgctxt "process reference"
+msgid "Daily schedule."
+msgstr "Agendamento diário."
+
+msgctxt "process reference"
+msgid "Reopen a done or cancelled task with a reason; it returns to To do, or to another status the project task workflow allows. Reopening needs task management authority; tasks of a completed or cancelled project and source-owned tasks cannot be reopened here."
+msgstr "Reabra uma tarefa concluída ou cancelada com um motivo; ela volta para A fazer, ou para outro status que o fluxo de tarefas do projeto permita. Reabrir exige autoridade de gestão de tarefas; tarefas de projeto concluído ou cancelado e tarefas da origem não podem ser reabertas aqui."
+
+msgctxt "process reference"
+msgid "Done or cancelled task and reopening reason"
+msgstr "Tarefa concluída ou cancelada e motivo da reabertura"
+
+msgctxt "process reference"
+msgid "Reopened task"
+msgstr "Tarefa reaberta"
+
+msgctxt "process reference"
+msgid "Ready to reopen a closed task: Done or cancelled task and reopening reason."
+msgstr "Pronto para reabrir uma tarefa encerrada: Tarefa concluída ou cancelada e motivo da reabertura."
+
+msgctxt "process reference"
+msgid "Done or cancelled task and reopening reason available."
+msgstr "Tarefa concluída ou cancelada e motivo da reabertura disponíveis."
+
+msgctxt "process reference"
+msgid "Done or cancelled manual task in an open project or without one; reason; task management authority."
+msgstr "Tarefa manual concluída ou cancelada, em projeto aberto ou sem projeto; motivo; autoridade de gestão de tarefas."
+
+msgctxt "process reference"
+msgid "Reopened task with its reason in the task history."
+msgstr "Tarefa reaberta com o motivo no histórico da tarefa."

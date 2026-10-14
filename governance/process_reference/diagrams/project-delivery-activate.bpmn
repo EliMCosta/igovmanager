@@ -4,12 +4,15 @@
     <bpmn:participant id="Pool" name="Activate eligible project" processRef="Process_project-delivery-activate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-activate" isExecutable="false">
-    <bpmn:documentation>Activate the project after portfolio readiness validation; execution also requires current planning coverage or an applicable urgent authorization.</bpmn:documentation>
+    <bpmn:documentation>Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope. When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_project_delivery_activate_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_project_delivery_activate_baseline</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
@@ -17,24 +20,33 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_delivery_activate_1" name="Activate eligible project">
-      <bpmn:documentation>Activate the project after portfolio readiness validation; execution also requires current planning coverage or an applicable urgent authorization.</bpmn:documentation>
+      <bpmn:documentation>Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_project_delivery_activate_baseline" name="Record the activation baseline">
+      <bpmn:documentation>When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
     <bpmn:endEvent id="Event_end" name="Activity completed">
       <bpmn:documentation>Activity completed</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_project_delivery_activate_1" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_project_delivery_activate_1" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_project_delivery_activate_1" targetRef="Activity_project_delivery_activate_baseline" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_project_delivery_activate_baseline" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_project-delivery-activate">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="1080" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="840" height="280" />
+        <dc:Bounds x="70" y="40" width="1050" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1050" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -45,10 +57,13 @@
       <bpmndi:BPMNShape id="Activity_project_delivery_activate_1_di" bpmnElement="Activity_project_delivery_activate_1">
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_project_delivery_activate_baseline_di" bpmnElement="Activity_project_delivery_activate_baseline">
+        <dc:Bounds x="486" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="757" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="720" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -57,7 +72,19 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="644" y="510" />
+        <di:waypoint x="660" y="510" />
+        <di:waypoint x="660" y="94" />
+        <di:waypoint x="741" y="94" />
+        <di:waypoint x="741" y="230" />
+        <di:waypoint x="757" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Monitor task deadlines" processRef="Process_task-execution-alerts" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-alerts" isExecutable="false">
-    <bpmn:documentation>Notify responsible actors when supported task deadlines cross configured milestones without duplicating alerts.</bpmn:documentation>
+    <bpmn:documentation>Each day, notify the assignee three days before, on and one day after each open task's due date and deadline. Unassigned tasks notify task managers, overdue alerts also reach them, and each alert is sent once.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_task_execution_alerts_alerts" name="Issue task deadline alerts">
-      <bpmn:documentation>Notify responsible actors when supported task deadlines cross configured milestones without duplicating alerts.</bpmn:documentation>
+      <bpmn:documentation>Each day, notify the assignee three days before, on and one day after each open task's due date and deadline. Unassigned tasks notify task managers, overdue alerts also reach them, and each alert is sent once.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

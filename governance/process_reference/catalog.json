@@ -6698,19 +6698,25 @@
       "description": "Create governed projects, organize membership and close work only after delivery conditions are satisfied.",
       "purpose": "Create governed projects, organize membership and close work only after delivery conditions are satisfied.",
       "inputs": "Project scope, manager, members, dates and planning coverage.",
-      "outputs": "Project delivery closed",
-      "trigger": "Project proposal accepted",
+      "outputs": "Project completed or cancelled",
+      "trigger": "Project work needed",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Project proposal accepted",
+          "name": "Project work needed",
           "actor": "Project manager"
         },
         {
           "id": "create",
           "type": "userTask",
           "name": "Define project and membership",
+          "actor": "Project manager"
+        },
+        {
+          "id": "ready",
+          "type": "exclusiveGateway",
+          "name": "Activate or cancel?",
           "actor": "Project manager"
         },
         {
@@ -6728,7 +6734,19 @@
         {
           "id": "open",
           "type": "exclusiveGateway",
-          "name": "Closure blockers remain?",
+          "name": "Next project transition?",
+          "actor": "Project manager"
+        },
+        {
+          "id": "pause",
+          "type": "userTask",
+          "name": "Pause the project",
+          "actor": "Project manager"
+        },
+        {
+          "id": "paused",
+          "type": "exclusiveGateway",
+          "name": "Resume or cancel?",
           "actor": "Project manager"
         },
         {
@@ -6738,9 +6756,33 @@
           "actor": "Project manager"
         },
         {
+          "id": "completed",
+          "type": "exclusiveGateway",
+          "name": "Reopen the project?",
+          "actor": "Project manager"
+        },
+        {
+          "id": "reopen",
+          "type": "userTask",
+          "name": "Reopen a completed project",
+          "actor": "Project manager"
+        },
+        {
+          "id": "cancel",
+          "type": "userTask",
+          "name": "Cancel the project",
+          "actor": "Project manager"
+        },
+        {
           "id": "end",
           "type": "endEvent",
           "name": "Project delivery closed",
+          "actor": "Project manager"
+        },
+        {
+          "id": "cancelled",
+          "type": "endEvent",
+          "name": "Project cancelled",
           "actor": "Project manager"
         }
       ],
@@ -6752,8 +6794,18 @@
         },
         {
           "source": "create",
-          "target": "activate",
+          "target": "ready",
           "label": ""
+        },
+        {
+          "source": "ready",
+          "target": "activate",
+          "label": "Activate"
+        },
+        {
+          "source": "ready",
+          "target": "cancel",
+          "label": "Cancel before activation"
         },
         {
           "source": "activate",
@@ -6768,23 +6820,74 @@
         {
           "source": "open",
           "target": "execute",
-          "label": "Yes"
+          "label": "Closure blockers remain"
         },
         {
           "source": "open",
           "target": "close",
-          "label": "No"
+          "label": "Complete"
+        },
+        {
+          "source": "open",
+          "target": "pause",
+          "label": "Pause"
+        },
+        {
+          "source": "open",
+          "target": "cancel",
+          "label": "Cancel"
+        },
+        {
+          "source": "pause",
+          "target": "paused",
+          "label": ""
+        },
+        {
+          "source": "paused",
+          "target": "execute",
+          "label": "Resume"
+        },
+        {
+          "source": "paused",
+          "target": "cancel",
+          "label": "Cancel while paused"
         },
         {
           "source": "close",
+          "target": "completed",
+          "label": ""
+        },
+        {
+          "source": "completed",
           "target": "end",
+          "label": "Stays completed"
+        },
+        {
+          "source": "completed",
+          "target": "reopen",
+          "label": "Reopen"
+        },
+        {
+          "source": "reopen",
+          "target": "execute",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "cancelled",
           "label": ""
         }
       ],
       "sources": [
         "governance/services/pdca.py#require_project",
-        "work/services.py",
+        "work/planning.py#create_linked_project",
+        "work/planning.py#link_project",
+        "work/project_configuration.py#require_portfolio_ready",
+        "work/project_services.py#save_resource",
+        "work/services.py#_activation_baseline",
+        "work/services.py#_cancel_open_project_tasks",
         "work/services.py#create_project",
+        "work/services.py#project_close_issues",
         "work/services.py#transition_project"
       ],
       "destinations": [
@@ -6796,7 +6899,7 @@
       ],
       "rules": [
         "Projects cannot close with open tasks. New execution requires current planning coverage or a valid explicit urgent authorization.",
-        "The historical legacy-unplanned flag is an explicit exception. Source-domain decisions remain in their owning modules.",
+        "Source-domain decisions remain in their owning modules.",
         "Completion requires, when a charter exists, acceptance and lessons learned. Pause, cancellation and reopening require justification; terminal transitions require tasks to be resolved."
       ],
       "measures": [
@@ -6810,7 +6913,10 @@
         }
       ],
       "decisions": [
-        "Closure blockers remain?: Yes → Coordinate delivery tasks; No → Close project."
+        "Activate or cancel?: Activate → Activate eligible project; Cancel before activation → Cancel the project.",
+        "Next project transition?: Closure blockers remain → Coordinate delivery tasks; Complete → Close project; Pause → Pause the project; Cancel → Cancel the project.",
+        "Resume or cancel?: Resume → Coordinate delivery tasks; Cancel while paused → Cancel the project.",
+        "Reopen the project?: Stays completed → Project delivery closed; Reopen → Reopen a completed project."
       ],
       "related": [
         {
@@ -6839,16 +6945,18 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Create the project, assign a responsible manager and add eligible members. Link planning actions while retaining their approved snapshots.",
+      "description": "Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members. From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager.",
       "purpose": "Define project and membership",
       "inputs": "Project scope, manager and members",
       "outputs": "Project and approved planning links",
       "actor": "Project manager",
       "element_id": "Activity_create",
       "sources": [
+        "work/planning.py#create_linked_project",
+        "work/planning.py#link_project",
         "work/services.py#create_project"
       ],
-      "trigger": "Ready to define project and membership: Project scope, manager and members.",
+      "trigger": "Ready to define project and membership: Project created from the project form, a plan action, a process cycle or a release version.",
       "nodes": [
         {
           "id": "start",
@@ -6897,7 +7005,7 @@
       "level_label": "Task",
       "parent": "project-delivery-create",
       "operational_category": "OPERATION",
-      "description": "Create the project, assign a responsible manager and add eligible members.",
+      "description": "Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members.",
       "purpose": "Define project and membership",
       "inputs": "Project scope and eligible team",
       "outputs": "Project with responsible manager and members",
@@ -6906,16 +7014,16 @@
       "sources": [
         "work/services.py#create_project"
       ],
-      "instructions": "Create the project, assign a responsible manager and add eligible members.",
+      "instructions": "Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Project scope and eligible team available.",
-      "prerequisites": "Project scope, manager and members. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Project scope, manager and members; project creation authority in the unit.",
       "completion_evidence": "Project with responsible manager and members. Verify the saved record and its source evidence.",
       "destinations": [
         {
-          "route": "management:project-list",
-          "label": "Projects",
+          "route": "management:project-create",
+          "label": "New project",
           "args": []
         }
       ],
@@ -6931,25 +7039,26 @@
       "level_label": "Task",
       "parent": "project-delivery-create",
       "operational_category": "OPERATION",
-      "description": "Link planning actions while retaining their approved snapshots.",
+      "description": "From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager.",
       "purpose": "Define project and membership",
-      "inputs": "Project and approved action snapshots",
+      "inputs": "Project and plan action",
       "outputs": "Project planning lineage",
-      "actor": "Project manager",
+      "actor": "Planning manager",
       "element_id": "Activity_project_delivery_create_2",
       "sources": [
-        "work/services.py#create_project"
+        "work/planning.py#create_linked_project",
+        "work/planning.py#link_project"
       ],
-      "instructions": "Link planning actions while retaining their approved snapshots.",
+      "instructions": "From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Project and approved action snapshots available.",
-      "prerequisites": "Project scope, manager and members. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Project planning lineage. Verify the saved record and its source evidence.",
+      "trigger": "Project and plan action within the planning cycle scope available.",
+      "prerequisites": "Planning cycle management authority; plan revision in preparation, returned or approved; project within the cycle scope and your access.",
+      "completion_evidence": "Project planning lineage. Verify the link on the plan action and the project history.",
       "destinations": [
         {
-          "route": "management:project-list",
-          "label": "Projects",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -6965,14 +7074,16 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Activate the project after portfolio readiness validation; execution also requires current planning coverage or an applicable urgent authorization.",
+      "description": "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope. When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
       "purpose": "Activate eligible project",
       "inputs": "Project readiness and current planning authority",
-      "outputs": "Active project",
+      "outputs": "Active project and activation baseline",
       "actor": "Project manager",
       "element_id": "Activity_activate",
       "sources": [
         "governance/services/pdca.py#require_project",
+        "work/project_configuration.py#require_portfolio_ready",
+        "work/services.py#_activation_baseline",
         "work/services.py#transition_project"
       ],
       "trigger": "Ready to activate eligible project: Project readiness and current planning authority.",
@@ -6986,6 +7097,10 @@
         {
           "id": "project-delivery-activate-1",
           "task_key": "project-delivery-activate-1"
+        },
+        {
+          "id": "project-delivery-activate-baseline",
+          "task_key": "project-delivery-activate-baseline"
         },
         {
           "id": "end",
@@ -7002,6 +7117,11 @@
         },
         {
           "source": "project-delivery-activate-1",
+          "target": "project-delivery-activate-baseline",
+          "label": ""
+        },
+        {
+          "source": "project-delivery-activate-baseline",
           "target": "end",
           "label": ""
         }
@@ -7015,7 +7135,7 @@
       "level_label": "Task",
       "parent": "project-delivery-activate",
       "operational_category": "OPERATION",
-      "description": "Activate the project after portfolio readiness validation; execution also requires current planning coverage or an applicable urgent authorization.",
+      "description": "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope.",
       "purpose": "Activate eligible project",
       "inputs": "Project readiness and current planning authority",
       "outputs": "Active project",
@@ -7023,14 +7143,49 @@
       "element_id": "Activity_project_delivery_activate_1",
       "sources": [
         "work/services.py#transition_project",
-        "governance/services/pdca.py#require_project"
+        "governance/services/pdca.py#require_project",
+        "work/project_configuration.py#require_portfolio_ready"
       ],
-      "instructions": "Activate the project after portfolio readiness validation; execution also requires current planning coverage or an applicable urgent authorization.",
+      "instructions": "Activate a planned project once its products and services have active owners. The planning authorization gate applies: a linked plan action must be authorized, by its approved revision within the execution window or a valid urgent authorization, and cover the project's execution scope.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to activate eligible project: Project readiness and current planning authority.",
-      "prerequisites": "Project readiness and current planning authority. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Planned project with ready portfolio items; planning authorization gate satisfied by an authorized linked plan action or a valid urgent authorization; project execution authority.",
       "completion_evidence": "Active project. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "project-delivery-activate-baseline",
+      "code": "GOVTIC-3.1.1.2.2",
+      "name": "Record the activation baseline",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "project-delivery-activate",
+      "operational_category": "OPERATION",
+      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "purpose": "Activate eligible project",
+      "inputs": "Activated project schedule",
+      "outputs": "Activation baseline",
+      "actor": "GovTIC",
+      "element_id": "Activity_project_delivery_activate_baseline",
+      "sources": [
+        "work/services.py#_activation_baseline"
+      ],
+      "instructions": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Project activated for the first time.",
+      "prerequisites": "First activation of a project that has no schedule baseline.",
+      "completion_evidence": "Activation baseline in the project's schedule history.",
       "destinations": [
         {
           "route": "management:project-list",
@@ -7050,14 +7205,15 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.",
+      "description": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion. While the project is active or paused, its planned dates, scope and cost baseline change only through a project change request.",
       "purpose": "Coordinate delivery tasks",
       "inputs": "Active project and delivery tasks",
       "outputs": "Delivery evidence and closure preparation",
       "actor": "Project manager",
       "element_id": "Activity_execute",
       "sources": [
-        "work/services.py"
+        "work/project_services.py#save_resource",
+        "work/services.py#project_close_issues"
       ],
       "trigger": "Ready to coordinate delivery tasks: Active project and delivery tasks.",
       "nodes": [
@@ -7099,16 +7255,17 @@
       "level_label": "Task",
       "parent": "project-delivery-execute",
       "operational_category": "OPERATION",
-      "description": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.",
+      "description": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion. While the project is active or paused, its planned dates, scope and cost baseline change only through a project change request.",
       "purpose": "Coordinate delivery tasks",
       "inputs": "Active project and delivery tasks",
       "outputs": "Delivery evidence and closure preparation",
       "actor": "Project manager",
       "element_id": "Activity_project_delivery_execute_1",
       "sources": [
-        "work/services.py"
+        "work/services.py#project_close_issues",
+        "work/project_services.py#save_resource"
       ],
-      "instructions": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.",
+      "instructions": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion. While the project is active or paused, its planned dates, scope and cost baseline change only through a project change request.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to coordinate delivery tasks: Active project and delivery tasks.",
@@ -7133,13 +7290,14 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Complete the project once closure checks pass; pending project change requests are rejected automatically.",
+      "description": "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
       "purpose": "Close project",
       "inputs": "Resolved tasks, acceptance and lessons",
       "outputs": "Completed project and closed change requests",
       "actor": "Project manager",
       "element_id": "Activity_close",
       "sources": [
+        "work/services.py#project_close_issues",
         "work/services.py#transition_project"
       ],
       "trigger": "Ready to close project: Resolved tasks, acceptance and lessons.",
@@ -7182,21 +7340,275 @@
       "level_label": "Task",
       "parent": "project-delivery-close",
       "operational_category": "OPERATION",
-      "description": "Complete the project once closure checks pass; pending project change requests are rejected automatically.",
+      "description": "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
       "purpose": "Close project",
       "inputs": "Resolved tasks, acceptance and lessons",
       "outputs": "Completed project and closed change requests",
       "actor": "Project manager",
       "element_id": "Activity_project_delivery_close_1",
       "sources": [
+        "work/services.py#project_close_issues",
         "work/services.py#transition_project"
       ],
-      "instructions": "Complete the project once closure checks pass; pending project change requests are rejected automatically.",
+      "instructions": "Complete the project once closure checks pass: no open tasks and, when a charter exists, acceptance and lessons learned. Empty packages close, planned sprints are cancelled and pending project change requests are rejected automatically.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to close project: Resolved tasks, acceptance and lessons.",
-      "prerequisites": "Resolved tasks, acceptance and lessons. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Active project with resolved tasks, acceptance and lessons; project execution authority.",
       "completion_evidence": "Completed project and closed change requests. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "project-delivery-pause",
+      "code": "GOVTIC-3.1.1.5",
+      "name": "Pause the project",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "project-delivery",
+      "operational_category": "OPERATION",
+      "description": "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.",
+      "purpose": "Pause the project",
+      "inputs": "Active project and pause justification",
+      "outputs": "Paused project",
+      "actor": "Project manager",
+      "element_id": "Activity_pause",
+      "sources": [
+        "work/services.py#transition_project"
+      ],
+      "trigger": "Ready to pause the project: Active project and pause justification.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Project manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "project-delivery-pause-pause",
+          "task_key": "project-delivery-pause-pause"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Project manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "project-delivery-pause-pause",
+          "label": ""
+        },
+        {
+          "source": "project-delivery-pause-pause",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "project-delivery-pause-pause",
+      "code": "GOVTIC-3.1.1.5.1",
+      "name": "Pause the project",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "project-delivery-pause",
+      "operational_category": "OPERATION",
+      "description": "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.",
+      "purpose": "Pause the project",
+      "inputs": "Active project and pause justification",
+      "outputs": "Paused project",
+      "actor": "Project manager",
+      "element_id": "Activity_project_delivery_pause_pause",
+      "sources": [
+        "work/services.py#transition_project"
+      ],
+      "instructions": "Pause an active project with a justification. Its tasks cannot start while it is paused. Resuming returns it to active once its portfolio items have active owners, without a new planning check.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Active project and pause justification available.",
+      "prerequisites": "Active project; justification; project execution authority.",
+      "completion_evidence": "Paused project with its justification in the project history.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "project-delivery-cancel",
+      "code": "GOVTIC-3.1.1.6",
+      "name": "Cancel the project",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "project-delivery",
+      "operational_category": "OPERATION",
+      "description": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
+      "purpose": "Cancel the project",
+      "inputs": "Planned, active or paused project and cancellation justification",
+      "outputs": "Cancelled project",
+      "actor": "Project manager",
+      "element_id": "Activity_cancel",
+      "sources": [
+        "work/services.py#_cancel_open_project_tasks",
+        "work/services.py#transition_project"
+      ],
+      "trigger": "Ready to cancel the project: Planned, active or paused project and cancellation justification.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Project manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "project-delivery-cancel-cancel",
+          "task_key": "project-delivery-cancel-cancel"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Project manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "project-delivery-cancel-cancel",
+          "label": ""
+        },
+        {
+          "source": "project-delivery-cancel-cancel",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "project-delivery-cancel-cancel",
+      "code": "GOVTIC-3.1.1.6.1",
+      "name": "Cancel the project",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "project-delivery-cancel",
+      "operational_category": "OPERATION",
+      "description": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
+      "purpose": "Cancel the project",
+      "inputs": "Planned, active or paused project and cancellation justification",
+      "outputs": "Cancelled project",
+      "actor": "Project manager",
+      "element_id": "Activity_project_delivery_cancel_cancel",
+      "sources": [
+        "work/services.py#_cancel_open_project_tasks",
+        "work/services.py#transition_project"
+      ],
+      "instructions": "Cancel a planned, active or paused project with a justification, optionally cancelling its open manual tasks in the same step; tasks owned by a source module are closed there first and an active sprint is closed or cancelled first. Empty packages and planned sprints are cancelled and pending change requests are rejected automatically.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Planned, active or paused project and cancellation justification available.",
+      "prerequisites": "Planned, active or paused project; justification; every task closed, or the option to cancel open manual tasks; project execution authority.",
+      "completion_evidence": "Cancelled project with its justification in the project history.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "project-delivery-reopen",
+      "code": "GOVTIC-3.1.1.7",
+      "name": "Reopen a completed project",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "project-delivery",
+      "operational_category": "OPERATION",
+      "description": "Reopen a completed project with a justification. The planning authorization gate is checked again before it returns to active; its tasks can then be reopened or added.",
+      "purpose": "Reopen a completed project",
+      "inputs": "Completed project and reopening justification",
+      "outputs": "Active project",
+      "actor": "Project manager",
+      "element_id": "Activity_reopen",
+      "sources": [
+        "governance/services/pdca.py#require_project",
+        "work/services.py#transition_project"
+      ],
+      "trigger": "Ready to reopen a completed project: Completed project and reopening justification.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Project manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "project-delivery-reopen-reopen",
+          "task_key": "project-delivery-reopen-reopen"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Project manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "project-delivery-reopen-reopen",
+          "label": ""
+        },
+        {
+          "source": "project-delivery-reopen-reopen",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "project-delivery-reopen-reopen",
+      "code": "GOVTIC-3.1.1.7.1",
+      "name": "Reopen a completed project",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "project-delivery-reopen",
+      "operational_category": "OPERATION",
+      "description": "Reopen a completed project with a justification. The planning authorization gate is checked again before it returns to active; its tasks can then be reopened or added.",
+      "purpose": "Reopen a completed project",
+      "inputs": "Completed project and reopening justification",
+      "outputs": "Active project",
+      "actor": "Project manager",
+      "element_id": "Activity_project_delivery_reopen_reopen",
+      "sources": [
+        "governance/services/pdca.py#require_project",
+        "work/services.py#transition_project"
+      ],
+      "instructions": "Reopen a completed project with a justification. The planning authorization gate is checked again before it returns to active; its tasks can then be reopened or added.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Completed project and reopening justification available.",
+      "prerequisites": "Completed project; justification; planning authorization gate satisfied by an authorized linked plan action or a valid urgent authorization; project execution authority.",
+      "completion_evidence": "Active project with the reopening justification in the project history.",
       "destinations": [
         {
           "route": "management:project-list",
@@ -7241,6 +7653,12 @@
           "actor": "Executor"
         },
         {
+          "id": "begin",
+          "type": "exclusiveGateway",
+          "name": "Start or cancel?",
+          "actor": "Executor"
+        },
+        {
           "id": "check",
           "type": "serviceTask",
           "name": "Validate start and dependencies",
@@ -7255,7 +7673,7 @@
         {
           "id": "resolution",
           "type": "exclusiveGateway",
-          "name": "Resolution available?",
+          "name": "Execution outcome?",
           "actor": "Executor"
         },
         {
@@ -7263,6 +7681,18 @@
           "type": "userTask",
           "name": "Apply permitted completion",
           "actor": "Executor"
+        },
+        {
+          "id": "closed",
+          "type": "exclusiveGateway",
+          "name": "Reopen the task?",
+          "actor": "Task manager"
+        },
+        {
+          "id": "reopen",
+          "type": "userTask",
+          "name": "Reopen a closed task",
+          "actor": "Task manager"
         },
         {
           "id": "end",
@@ -7274,7 +7704,7 @@
           "id": "alerts_start",
           "type": "startEvent",
           "actor": "Worker",
-          "name": "Maintenance due"
+          "name": "Daily schedule"
         },
         {
           "id": "alerts",
@@ -7302,8 +7732,18 @@
         },
         {
           "source": "assign",
-          "target": "check",
+          "target": "begin",
           "label": ""
+        },
+        {
+          "source": "begin",
+          "target": "check",
+          "label": "Start work"
+        },
+        {
+          "source": "begin",
+          "target": "complete",
+          "label": "Cancel before start"
         },
         {
           "source": "check",
@@ -7323,11 +7763,31 @@
         {
           "source": "resolution",
           "target": "complete",
-          "label": "Resolved"
+          "label": "Done or cancelled"
+        },
+        {
+          "source": "resolution",
+          "target": "assign",
+          "label": "Returned to pool"
         },
         {
           "source": "complete",
+          "target": "closed",
+          "label": ""
+        },
+        {
+          "source": "closed",
           "target": "end",
+          "label": "Stays closed"
+        },
+        {
+          "source": "closed",
+          "target": "reopen",
+          "label": "Reopen"
+        },
+        {
+          "source": "reopen",
+          "target": "begin",
           "label": ""
         },
         {
@@ -7342,18 +7802,23 @@
         }
       ],
       "sources": [
+        "work/execution.py#require_task_start",
         "work/jobs.py#reconcile_work",
         "work/jobs.py#work_deadline_alerts",
         "work/reconciliation.py#reconcile_all_tasks",
-        "work/services.py",
+        "work/services.py#add_attachment",
+        "work/services.py#add_comment",
         "work/services.py#assign_task",
         "work/services.py#claim_task",
         "work/services.py#close_source_task",
         "work/services.py#create_task",
         "work/services.py#emit_deadline_alerts",
+        "work/services.py#log_time",
+        "work/services.py#prepare_task_transition",
         "work/services.py#return_task_to_pool",
+        "work/services.py#toggle_checklist_item",
         "work/services.py#transition_task",
-        "work/task_workflow.py#transition_options"
+        "work/task_workflow.py#evaluate_project_transition"
       ],
       "destinations": [
         {
@@ -7364,7 +7829,8 @@
       ],
       "rules": [
         "Supported statuses include TODO, IN_PROGRESS, WAITING, BLOCKED, DONE and CANCELLED. Allowed transitions depend on source, permissions and state.",
-        "Concurrent claims resolve to one assignee. Task completion never substitutes for a formal domain approval."
+        "Concurrent claims resolve to one assignee. Task completion never substitutes for a formal domain approval.",
+        "Cancelling and reopening need task management authority and a reason; source-owned tasks change only in their source module."
       ],
       "measures": [
         {
@@ -7377,7 +7843,9 @@
         }
       ],
       "decisions": [
-        "Resolution available?: Waiting or blocked → Execute and record evidence; Resolved → Apply permitted completion."
+        "Start or cancel?: Start work → Validate start and dependencies; Cancel before start → Apply permitted completion.",
+        "Execution outcome?: Waiting or blocked → Execute and record evidence; Done or cancelled → Apply permitted completion; Returned to pool → Assign or claim work.",
+        "Reopen the task?: Stays closed → Task completed or cancelled; Reopen → Reopen a closed task."
       ],
       "related": [
         {
@@ -7482,7 +7950,7 @@
       "level_label": "Activity",
       "parent": "task-execution",
       "operational_category": "OPERATION",
-      "description": "Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply.",
+      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.",
       "purpose": "Assign or claim work",
       "inputs": "Unassigned task and eligible participants",
       "outputs": "Accountable executor",
@@ -7572,15 +8040,16 @@
       "level_label": "Activity",
       "parent": "task-execution",
       "operational_category": "OPERATION",
-      "description": "Check source, current state, project activation, dependencies and execution authority.",
+      "description": "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.",
       "purpose": "Validate start and dependencies",
       "inputs": "Task state, dependencies and execution authority",
       "outputs": "Validated task transition",
       "actor": "GovTIC",
       "element_id": "Activity_check",
       "sources": [
-        "work/services.py",
-        "work/task_workflow.py#transition_options"
+        "work/execution.py#require_task_start",
+        "work/services.py#prepare_task_transition",
+        "work/task_workflow.py#evaluate_project_transition"
       ],
       "trigger": "Ready to validate start and dependencies: Task state, dependencies and execution authority.",
       "nodes": [
@@ -7622,21 +8091,22 @@
       "level_label": "Task",
       "parent": "task-execution-check",
       "operational_category": "OPERATION",
-      "description": "Check source, current state, project activation, dependencies and execution authority.",
+      "description": "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.",
       "purpose": "Validate start and dependencies",
       "inputs": "Task state, dependencies and execution authority",
       "outputs": "Validated task transition",
       "actor": "GovTIC",
       "element_id": "Activity_task_execution_check_1",
       "sources": [
-        "work/services.py",
-        "work/task_workflow.py#transition_options"
+        "work/execution.py#require_task_start",
+        "work/services.py#prepare_task_transition",
+        "work/task_workflow.py#evaluate_project_transition"
       ],
-      "instructions": "Check source, current state, project activation, dependencies and execution authority.",
+      "instructions": "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to validate start and dependencies: Task state, dependencies and execution authority.",
-      "prerequisites": "Task state, dependencies and execution authority. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Task state, dependencies and execution authority; for project tasks and gated activities, an authorized plan action or a valid urgent authorization.",
       "completion_evidence": "Validated task transition. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -7664,7 +8134,11 @@
       "actor": "Executor",
       "element_id": "Activity_execute",
       "sources": [
-        "work/services.py"
+        "work/services.py#add_attachment",
+        "work/services.py#add_comment",
+        "work/services.py#log_time",
+        "work/services.py#toggle_checklist_item",
+        "work/services.py#transition_task"
       ],
       "trigger": "Ready to execute and record evidence: Assigned executable work.",
       "nodes": [
@@ -7713,7 +8187,11 @@
       "actor": "Executor",
       "element_id": "Activity_task_execution_execute_1",
       "sources": [
-        "work/services.py"
+        "work/services.py#add_attachment",
+        "work/services.py#add_comment",
+        "work/services.py#log_time",
+        "work/services.py#toggle_checklist_item",
+        "work/services.py#transition_task"
       ],
       "instructions": "Update progress, comments, checklists and attachments; use WAITING or BLOCKED where appropriate.",
       "task_type": "human",
@@ -7740,15 +8218,16 @@
       "level_label": "Activity",
       "parent": "task-execution",
       "operational_category": "OPERATION",
-      "description": "Use the permitted terminal transition and record required evidence or cancellation justification. Source-controlled work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval.",
+      "description": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval. Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.",
       "purpose": "Apply permitted completion",
       "inputs": "Work result or source decision",
-      "outputs": "Permitted terminal task state",
+      "outputs": "Completed or cancelled task",
       "actor": "Executor",
       "element_id": "Activity_complete",
       "sources": [
         "work/services.py#close_source_task",
-        "work/services.py#transition_task"
+        "work/services.py#transition_task",
+        "work/task_workflow.py#evaluate_project_transition"
       ],
       "trigger": "Ready to apply permitted completion: Work result or source decision.",
       "nodes": [
@@ -7765,6 +8244,10 @@
         {
           "id": "source",
           "task_key": "task-execution-complete-source"
+        },
+        {
+          "id": "cancel",
+          "task_key": "task-execution-complete-cancel"
         },
         {
           "id": "origin",
@@ -7788,15 +8271,25 @@
         {
           "source": "origin",
           "target": "complete",
-          "label": "Manual work"
+          "label": "Done here"
+        },
+        {
+          "source": "origin",
+          "target": "cancel",
+          "label": "Cancelled here"
         },
         {
           "source": "origin",
           "target": "source",
-          "label": "Source-owned work"
+          "label": "Closed by the source"
         },
         {
           "source": "complete",
+          "target": "end",
+          "label": ""
+        },
+        {
+          "source": "cancel",
           "target": "end",
           "label": ""
         },
@@ -7818,25 +8311,37 @@
       "description": "Coordinate backlog and sprint work within a project while preserving project execution authority.",
       "purpose": "Coordinate backlog and sprint work within a project while preserving project execution authority.",
       "inputs": "Project backlog, sprint scope and eligible team.",
-      "outputs": "Sprint outcome recorded",
+      "outputs": "Sprint outcomes recorded",
       "trigger": "Scrum project has delivery demand",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
           "name": "Scrum project has delivery demand",
-          "actor": "Project team"
+          "actor": "Project manager"
         },
         {
           "id": "backlog",
           "type": "userTask",
           "name": "Refine and order backlog",
-          "actor": "Project team"
+          "actor": "Project manager"
         },
         {
           "id": "plan",
           "type": "userTask",
           "name": "Plan sprint scope",
+          "actor": "Project manager"
+        },
+        {
+          "id": "go",
+          "type": "exclusiveGateway",
+          "name": "Start or cancel the sprint?",
+          "actor": "Project manager"
+        },
+        {
+          "id": "launch",
+          "type": "userTask",
+          "name": "Start the sprint",
           "actor": "Project manager"
         },
         {
@@ -7846,16 +8351,52 @@
           "actor": "Project team"
         },
         {
+          "id": "outcome",
+          "type": "exclusiveGateway",
+          "name": "Close or cancel the sprint?",
+          "actor": "Project manager"
+        },
+        {
           "id": "review",
           "type": "userTask",
-          "name": "Review sprint and carry remaining work",
-          "actor": "Project team"
+          "name": "Close sprint and return unfinished work",
+          "actor": "Project manager"
+        },
+        {
+          "id": "cancel",
+          "type": "userTask",
+          "name": "Cancel the sprint",
+          "actor": "Project manager"
+        },
+        {
+          "id": "next",
+          "type": "exclusiveGateway",
+          "name": "Plan another sprint?",
+          "actor": "Project manager"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Sprint outcome recorded",
-          "actor": "Project team"
+          "name": "Sprint outcomes recorded",
+          "actor": "Project manager"
+        },
+        {
+          "id": "project_closed",
+          "type": "startEvent",
+          "name": "Project completed or cancelled",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "autocancel",
+          "type": "serviceTask",
+          "name": "Cancel planned sprints with the project",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "autocancel_end",
+          "type": "endEvent",
+          "name": "Planned sprints cancelled",
+          "actor": "GovTIC"
         }
       ],
       "flows": [
@@ -7871,25 +8412,80 @@
         },
         {
           "source": "plan",
+          "target": "go",
+          "label": ""
+        },
+        {
+          "source": "go",
+          "target": "launch",
+          "label": "Start"
+        },
+        {
+          "source": "go",
+          "target": "cancel",
+          "label": "Cancel"
+        },
+        {
+          "source": "launch",
           "target": "execute",
           "label": ""
         },
         {
           "source": "execute",
-          "target": "review",
+          "target": "outcome",
           "label": ""
         },
         {
+          "source": "outcome",
+          "target": "review",
+          "label": "Close"
+        },
+        {
+          "source": "outcome",
+          "target": "cancel",
+          "label": "Cancel"
+        },
+        {
           "source": "review",
+          "target": "next",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "next",
+          "label": ""
+        },
+        {
+          "source": "next",
+          "target": "backlog",
+          "label": "Next sprint"
+        },
+        {
+          "source": "next",
           "target": "end",
+          "label": "Delivery ends"
+        },
+        {
+          "source": "project_closed",
+          "target": "autocancel",
+          "label": ""
+        },
+        {
+          "source": "autocancel",
+          "target": "autocancel_end",
           "label": ""
         }
       ],
       "sources": [
-        "work/scrum_services.py",
+        "work/project_services.py#move_card",
+        "work/scrum_services.py#finish_sprint",
         "work/scrum_services.py#move_scrum_card",
+        "work/scrum_services.py#save_scrum",
         "work/scrum_services.py#scrum_action",
-        "work/scrum_services.py#snapshot"
+        "work/scrum_services.py#snapshot",
+        "work/scrum_services.py#validate_project_scrum",
+        "work/services.py#transition_project",
+        "work/services.py#transition_task"
       ],
       "destinations": [
         {
@@ -7900,7 +8496,9 @@
       ],
       "rules": [
         "Scrum operations retain project membership, scope and optimistic concurrency checks.",
-        "Sprint planning and board movement do not bypass task execution authority."
+        "Sprint planning and board movement do not bypass task execution authority.",
+        "The project manager creates items and plans, starts, closes and cancels sprints; the manager or a product owner, the owner of a product or service the project delivers, orders, completes, reopens and archives backlog items.",
+        "Only one sprint is active at a time. An active sprint blocks project closure; completing or cancelling the project cancels its planned sprints."
       ],
       "measures": [
         {
@@ -7912,7 +8510,11 @@
           "limits": "State the counting basis before measurement and use the recorded sprint scope; do not substitute current backlog totals."
         }
       ],
-      "decisions": [],
+      "decisions": [
+        "Start or cancel the sprint?: Start → Start the sprint; Cancel → Cancel the sprint.",
+        "Close or cancel the sprint?: Close → Close sprint and return unfinished work; Cancel → Cancel the sprint.",
+        "Plan another sprint?: Next sprint → Refine and order backlog; Delivery ends → Sprint outcomes recorded."
+      ],
       "related": [
         {
           "key": "task-execution",
@@ -7940,14 +8542,15 @@
       "level_label": "Activity",
       "parent": "scrum-delivery",
       "operational_category": "OPERATION",
-      "description": "Create and refine eligible backlog items and order them by delivery priority.",
+      "description": "Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones. Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it.",
       "purpose": "Refine and order backlog",
       "inputs": "Eligible backlog work",
       "outputs": "Ordered refined backlog",
-      "actor": "Project team",
+      "actor": "Project manager",
       "element_id": "Activity_backlog",
       "sources": [
-        "work/scrum_services.py"
+        "work/scrum_services.py#save_scrum",
+        "work/scrum_services.py#scrum_action"
       ],
       "trigger": "Ready to refine and order backlog: Eligible backlog work.",
       "nodes": [
@@ -7960,6 +8563,10 @@
         {
           "id": "scrum-delivery-backlog-1",
           "task_key": "scrum-delivery-backlog-1"
+        },
+        {
+          "id": "scrum-delivery-backlog-settle",
+          "task_key": "scrum-delivery-backlog-settle"
         },
         {
           "id": "end",
@@ -7976,6 +8583,11 @@
         },
         {
           "source": "scrum-delivery-backlog-1",
+          "target": "scrum-delivery-backlog-settle",
+          "label": ""
+        },
+        {
+          "source": "scrum-delivery-backlog-settle",
           "target": "end",
           "label": ""
         }
@@ -7984,26 +8596,60 @@
     {
       "key": "scrum-delivery-backlog-1",
       "code": "GOVTIC-3.1.3.1.1",
-      "name": "Refine and order backlog",
+      "name": "Create and refine backlog items",
       "level": "TASK",
       "level_label": "Task",
       "parent": "scrum-delivery-backlog",
       "operational_category": "OPERATION",
-      "description": "Create and refine eligible backlog items and order them by delivery priority.",
+      "description": "Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones.",
       "purpose": "Refine and order backlog",
-      "inputs": "Eligible backlog work",
-      "outputs": "Ordered refined backlog",
-      "actor": "Project team",
+      "inputs": "Delivery demand or existing project delivery",
+      "outputs": "Refined backlog items",
+      "actor": "Project manager",
       "element_id": "Activity_scrum_delivery_backlog_1",
       "sources": [
-        "work/scrum_services.py"
+        "work/scrum_services.py#save_scrum"
       ],
-      "instructions": "Create and refine eligible backlog items and order them by delivery priority.",
+      "instructions": "Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to refine and order backlog: Eligible backlog work.",
-      "prerequisites": "Eligible backlog work. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Ordered refined backlog. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Delivery demand for the Scrum project available.",
+      "prerequisites": "Scrum enabled on an open agile project; project management authority, or product ownership to edit.",
+      "completion_evidence": "Refined backlog items. Verify the saved items and the project history.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "scrum-delivery-backlog-settle",
+      "code": "GOVTIC-3.1.3.1.2",
+      "name": "Order and settle backlog items",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "scrum-delivery-backlog",
+      "operational_category": "OPERATION",
+      "description": "Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it.",
+      "purpose": "Refine and order backlog",
+      "inputs": "Backlog items and their tasks",
+      "outputs": "Ordered product backlog and settled items",
+      "actor": "Project manager or product owner",
+      "element_id": "Activity_scrum_delivery_backlog_settle",
+      "sources": [
+        "work/scrum_services.py#scrum_action"
+      ],
+      "instructions": "Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Pending or settled backlog items available.",
+      "prerequisites": "Open Scrum project; project management authority or ownership of a delivered product or service.",
+      "completion_evidence": "Ordered product backlog and settled items in the project history.",
       "destinations": [
         {
           "route": "management:project-list",
@@ -8023,14 +8669,15 @@
       "level_label": "Activity",
       "parent": "scrum-delivery",
       "operational_category": "OPERATION",
-      "description": "Set sprint dates and select backlog work into the sprint.",
+      "description": "Create or edit a planned sprint with its dates, goal and capacity; allocate pending backlog items, one sprint per item; order the sprint backlog and link manual tasks to items.",
       "purpose": "Plan sprint scope",
       "inputs": "Backlog priority and sprint dates",
       "outputs": "Sprint scope",
       "actor": "Project manager",
       "element_id": "Activity_plan",
       "sources": [
-        "work/scrum_services.py"
+        "work/scrum_services.py#save_scrum",
+        "work/scrum_services.py#scrum_action"
       ],
       "trigger": "Ready to plan sprint scope: Backlog priority and sprint dates.",
       "nodes": [
@@ -8072,20 +8719,21 @@
       "level_label": "Task",
       "parent": "scrum-delivery-plan",
       "operational_category": "OPERATION",
-      "description": "Set sprint dates and select backlog work into the sprint.",
+      "description": "Create or edit a planned sprint with its dates, goal and capacity; allocate pending backlog items, one sprint per item; order the sprint backlog and link manual tasks to items.",
       "purpose": "Plan sprint scope",
       "inputs": "Backlog priority and sprint dates",
       "outputs": "Sprint scope",
       "actor": "Project manager",
       "element_id": "Activity_scrum_delivery_plan_1",
       "sources": [
-        "work/scrum_services.py"
+        "work/scrum_services.py#save_scrum",
+        "work/scrum_services.py#scrum_action"
       ],
-      "instructions": "Set sprint dates and select backlog work into the sprint.",
+      "instructions": "Create or edit a planned sprint with its dates, goal and capacity; allocate pending backlog items, one sprint per item; order the sprint backlog and link manual tasks to items.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to plan sprint scope: Backlog priority and sprint dates.",
-      "prerequisites": "Backlog priority and sprint dates. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Ordered backlog and sprint dates within the project period; project management authority.",
       "completion_evidence": "Sprint scope. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -8106,16 +8754,17 @@
       "level_label": "Activity",
       "parent": "scrum-delivery",
       "operational_category": "OPERATION",
-      "description": "Move cards through allowed states and keep the linked task execution current.",
+      "description": "On the Scrum board, move backlog items between the backlog and planned or active sprints and reorder them. A move does not change task status and is refused when the board changed meanwhile. Move task cards through the statuses the project task workflow allows and keep evidence current; in an agile project a task is assigned or claimed before it is executed.",
       "purpose": "Move work and update execution",
       "inputs": "Sprint cards and executable tasks",
       "outputs": "Updated board and linked execution",
       "actor": "Project team",
       "element_id": "Activity_execute",
       "sources": [
-        "work/scrum_services.py",
+        "work/project_services.py#move_card",
         "work/scrum_services.py#move_scrum_card",
-        "work/scrum_services.py#scrum_action"
+        "work/scrum_services.py#scrum_action",
+        "work/services.py#transition_task"
       ],
       "trigger": "Ready to move work and update execution: Sprint cards and executable tasks.",
       "nodes": [
@@ -8128,6 +8777,10 @@
         {
           "id": "scrum-delivery-execute-1",
           "task_key": "scrum-delivery-execute-1"
+        },
+        {
+          "id": "scrum-delivery-execute-tasks",
+          "task_key": "scrum-delivery-execute-tasks"
         },
         {
           "id": "end",
@@ -8144,6 +8797,11 @@
         },
         {
           "source": "scrum-delivery-execute-1",
+          "target": "scrum-delivery-execute-tasks",
+          "label": ""
+        },
+        {
+          "source": "scrum-delivery-execute-tasks",
           "target": "end",
           "label": ""
         }
@@ -8152,28 +8810,62 @@
     {
       "key": "scrum-delivery-execute-1",
       "code": "GOVTIC-3.1.3.3.1",
-      "name": "Move work and update execution",
+      "name": "Move cards between backlog and sprints",
       "level": "TASK",
       "level_label": "Task",
       "parent": "scrum-delivery-execute",
       "operational_category": "OPERATION",
-      "description": "Move cards through allowed states and keep the linked task execution current.",
+      "description": "On the Scrum board, move backlog items between the backlog and planned or active sprints and reorder them. A move does not change task status and is refused when the board changed meanwhile.",
       "purpose": "Move work and update execution",
-      "inputs": "Sprint cards and executable tasks",
-      "outputs": "Updated board and linked execution",
-      "actor": "Project team",
+      "inputs": "Backlog items and open sprints",
+      "outputs": "Updated sprint allocation and order",
+      "actor": "Project manager",
       "element_id": "Activity_scrum_delivery_execute_1",
       "sources": [
-        "work/scrum_services.py",
-        "work/scrum_services.py#scrum_action",
-        "work/scrum_services.py#move_scrum_card"
+        "work/scrum_services.py#move_scrum_card",
+        "work/scrum_services.py#scrum_action"
       ],
-      "instructions": "Move cards through allowed states and keep the linked task execution current.",
+      "instructions": "On the Scrum board, move backlog items between the backlog and planned or active sprints and reorder them. A move does not change task status and is refused when the board changed meanwhile.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to move work and update execution: Sprint cards and executable tasks.",
-      "prerequisites": "Sprint cards and executable tasks. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Updated board and linked execution. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Backlog items and open sprints available.",
+      "prerequisites": "Pending items and planned or active sprints; project management authority.",
+      "completion_evidence": "Updated sprint allocation and order in the project history.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "scrum-delivery-execute-tasks",
+      "code": "GOVTIC-3.1.3.3.2",
+      "name": "Update task execution",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "scrum-delivery-execute",
+      "operational_category": "OPERATION",
+      "description": "Move task cards through the statuses the project task workflow allows and keep evidence current; in an agile project a task is assigned or claimed before it is executed.",
+      "purpose": "Move work and update execution",
+      "inputs": "Assigned sprint tasks",
+      "outputs": "Updated task status and evidence",
+      "actor": "Assigned executor",
+      "element_id": "Activity_scrum_delivery_execute_tasks",
+      "sources": [
+        "work/project_services.py#move_card",
+        "work/services.py#transition_task"
+      ],
+      "instructions": "Move task cards through the statuses the project task workflow allows and keep evidence current; in an agile project a task is assigned or claimed before it is executed.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Assigned sprint tasks available.",
+      "prerequisites": "Active project; assigned task; task execution authority.",
+      "completion_evidence": "Updated task status and evidence in the task history.",
       "destinations": [
         {
           "route": "management:project-list",
@@ -8188,22 +8880,23 @@
     {
       "key": "scrum-delivery-review",
       "code": "GOVTIC-3.1.3.4",
-      "name": "Review sprint and carry remaining work",
+      "name": "Close sprint and return unfinished work",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "scrum-delivery",
       "operational_category": "OPERATION",
-      "description": "Record the sprint outcome and move unfinished work according to the available sprint actions.",
-      "purpose": "Review sprint and carry remaining work",
+      "description": "Close the active sprint. Each allocated item's outcome is recorded as done or returned, and unfinished items go back to the product backlog for a later sprint.",
+      "purpose": "Close sprint and return unfinished work",
       "inputs": "Sprint outcomes and unfinished work",
-      "outputs": "Reviewed sprint and carried work",
-      "actor": "Project team",
+      "outputs": "Closed sprint and returned work",
+      "actor": "Project manager",
       "element_id": "Activity_review",
       "sources": [
-        "work/scrum_services.py",
+        "work/scrum_services.py#finish_sprint",
+        "work/scrum_services.py#scrum_action",
         "work/scrum_services.py#snapshot"
       ],
-      "trigger": "Ready to review sprint and carry remaining work: Sprint outcomes and unfinished work.",
+      "trigger": "Ready to close the sprint: Active sprint outcomes and unfinished work.",
       "nodes": [
         {
           "id": "start",
@@ -8238,27 +8931,283 @@
     {
       "key": "scrum-delivery-review-1",
       "code": "GOVTIC-3.1.3.4.1",
-      "name": "Review sprint and carry remaining work",
+      "name": "Close sprint and return unfinished work",
       "level": "TASK",
       "level_label": "Task",
       "parent": "scrum-delivery-review",
       "operational_category": "OPERATION",
-      "description": "Record the sprint outcome and move unfinished work according to the available sprint actions.",
-      "purpose": "Review sprint and carry remaining work",
+      "description": "Close the active sprint. Each allocated item's outcome is recorded as done or returned, and unfinished items go back to the product backlog for a later sprint.",
+      "purpose": "Close sprint and return unfinished work",
       "inputs": "Sprint outcomes and unfinished work",
-      "outputs": "Reviewed sprint and carried work",
-      "actor": "Project team",
+      "outputs": "Closed sprint and returned work",
+      "actor": "Project manager",
       "element_id": "Activity_scrum_delivery_review_1",
       "sources": [
-        "work/scrum_services.py",
+        "work/scrum_services.py#finish_sprint",
+        "work/scrum_services.py#scrum_action",
         "work/scrum_services.py#snapshot"
       ],
-      "instructions": "Record the sprint outcome and move unfinished work according to the available sprint actions.",
+      "instructions": "Close the active sprint. Each allocated item's outcome is recorded as done or returned, and unfinished items go back to the product backlog for a later sprint.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to review sprint and carry remaining work: Sprint outcomes and unfinished work.",
-      "prerequisites": "Sprint outcomes and unfinished work. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Reviewed sprint and carried work. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Active sprint outcomes and unfinished work available.",
+      "prerequisites": "Active sprint; project management authority.",
+      "completion_evidence": "Closed sprint with recorded item outcomes in the project history.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "scrum-delivery-launch",
+      "code": "GOVTIC-3.1.3.5",
+      "name": "Start the sprint",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "scrum-delivery",
+      "operational_category": "OPERATION",
+      "description": "Start a planned sprint once it has a goal and its end date has not passed; only one sprint can be active in the project.",
+      "purpose": "Start the sprint",
+      "inputs": "Planned sprint with goal and allocated items",
+      "outputs": "Active sprint",
+      "actor": "Project manager",
+      "element_id": "Activity_launch",
+      "sources": [
+        "work/scrum_services.py#scrum_action"
+      ],
+      "trigger": "Ready to start the sprint: Planned sprint with goal and allocated items.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Project manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "scrum-delivery-launch-start",
+          "task_key": "scrum-delivery-launch-start"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Project manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "scrum-delivery-launch-start",
+          "label": ""
+        },
+        {
+          "source": "scrum-delivery-launch-start",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "scrum-delivery-launch-start",
+      "code": "GOVTIC-3.1.3.5.1",
+      "name": "Start the sprint",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "scrum-delivery-launch",
+      "operational_category": "OPERATION",
+      "description": "Start a planned sprint once it has a goal and its end date has not passed; only one sprint can be active in the project.",
+      "purpose": "Start the sprint",
+      "inputs": "Planned sprint with goal and allocated items",
+      "outputs": "Active sprint",
+      "actor": "Project manager",
+      "element_id": "Activity_scrum_delivery_launch_start",
+      "sources": [
+        "work/scrum_services.py#scrum_action"
+      ],
+      "instructions": "Start a planned sprint once it has a goal and its end date has not passed; only one sprint can be active in the project.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Planned sprint with goal and allocated items available.",
+      "prerequisites": "Planned sprint with a goal and an end date not yet passed; no other active sprint; project management authority.",
+      "completion_evidence": "Active sprint in the project history.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "scrum-delivery-cancel",
+      "code": "GOVTIC-3.1.3.6",
+      "name": "Cancel the sprint",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "scrum-delivery",
+      "operational_category": "OPERATION",
+      "description": "Cancel a planned or active sprint with a justification; its unfinished items return to the product backlog.",
+      "purpose": "Cancel the sprint",
+      "inputs": "Planned or active sprint and cancellation justification",
+      "outputs": "Cancelled sprint and returned work",
+      "actor": "Project manager",
+      "element_id": "Activity_cancel",
+      "sources": [
+        "work/scrum_services.py#finish_sprint",
+        "work/scrum_services.py#scrum_action"
+      ],
+      "trigger": "Ready to cancel the sprint: Planned or active sprint and cancellation justification.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Project manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "scrum-delivery-cancel-cancel",
+          "task_key": "scrum-delivery-cancel-cancel"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Project manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "scrum-delivery-cancel-cancel",
+          "label": ""
+        },
+        {
+          "source": "scrum-delivery-cancel-cancel",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "scrum-delivery-cancel-cancel",
+      "code": "GOVTIC-3.1.3.6.1",
+      "name": "Cancel the sprint",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "scrum-delivery-cancel",
+      "operational_category": "OPERATION",
+      "description": "Cancel a planned or active sprint with a justification; its unfinished items return to the product backlog.",
+      "purpose": "Cancel the sprint",
+      "inputs": "Planned or active sprint and cancellation justification",
+      "outputs": "Cancelled sprint and returned work",
+      "actor": "Project manager",
+      "element_id": "Activity_scrum_delivery_cancel_cancel",
+      "sources": [
+        "work/scrum_services.py#finish_sprint",
+        "work/scrum_services.py#scrum_action"
+      ],
+      "instructions": "Cancel a planned or active sprint with a justification; its unfinished items return to the product backlog.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Planned or active sprint and cancellation justification available.",
+      "prerequisites": "Planned or active sprint; justification; project management authority.",
+      "completion_evidence": "Cancelled sprint with its justification in the project history.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "scrum-delivery-autocancel",
+      "code": "GOVTIC-3.1.3.7",
+      "name": "Cancel planned sprints with the project",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "scrum-delivery",
+      "operational_category": "OPERATION",
+      "description": "When the project is completed or cancelled, cancel its planned sprints and return their items to the backlog. An active sprint blocks project closure until it is closed or cancelled.",
+      "purpose": "Cancel planned sprints with the project",
+      "inputs": "Completed or cancelled project",
+      "outputs": "Cancelled planned sprints",
+      "actor": "GovTIC",
+      "element_id": "Activity_autocancel",
+      "sources": [
+        "work/scrum_services.py#finish_sprint",
+        "work/scrum_services.py#validate_project_scrum",
+        "work/services.py#transition_project"
+      ],
+      "trigger": "Ready to cancel planned sprints with the project: Completed or cancelled project.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "scrum-delivery-autocancel-cancel",
+          "task_key": "scrum-delivery-autocancel-cancel"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "scrum-delivery-autocancel-cancel",
+          "label": ""
+        },
+        {
+          "source": "scrum-delivery-autocancel-cancel",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "scrum-delivery-autocancel-cancel",
+      "code": "GOVTIC-3.1.3.7.1",
+      "name": "Cancel planned sprints with the project",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "scrum-delivery-autocancel",
+      "operational_category": "OPERATION",
+      "description": "When the project is completed or cancelled, cancel its planned sprints and return their items to the backlog. An active sprint blocks project closure until it is closed or cancelled.",
+      "purpose": "Cancel planned sprints with the project",
+      "inputs": "Completed or cancelled project",
+      "outputs": "Cancelled planned sprints",
+      "actor": "GovTIC",
+      "element_id": "Activity_scrum_delivery_autocancel_cancel",
+      "sources": [
+        "work/scrum_services.py#finish_sprint",
+        "work/scrum_services.py#validate_project_scrum",
+        "work/services.py#transition_project"
+      ],
+      "instructions": "When the project is completed or cancelled, cancel its planned sprints and return their items to the backlog. An active sprint blocks project closure until it is closed or cancelled.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Project completed or cancelled.",
+      "prerequisites": "Project completed or cancelled with no active sprint.",
+      "completion_evidence": "Cancelled planned sprints in the project history.",
       "destinations": [
         {
           "route": "management:project-list",
@@ -8327,6 +9276,18 @@
           "actor": "Project manager"
         },
         {
+          "id": "activated",
+          "type": "startEvent",
+          "name": "First project activation",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "activation",
+          "type": "serviceTask",
+          "name": "Record the activation baseline",
+          "actor": "GovTIC"
+        },
+        {
           "id": "end",
           "type": "endEvent",
           "name": "Validated schedule or baseline",
@@ -8378,14 +9339,27 @@
           "source": "capture",
           "target": "end",
           "label": "No"
+        },
+        {
+          "source": "activated",
+          "target": "activation",
+          "label": ""
+        },
+        {
+          "source": "activation",
+          "target": "end",
+          "label": ""
         }
       ],
       "sources": [
         "work/gantt_services.py#apply_gantt",
-        "work/project_services.py",
         "work/project_services.py#apply_schedule",
         "work/project_services.py#create_baseline",
-        "work/project_services.py#simulate_schedule"
+        "work/project_services.py#save_dependency",
+        "work/project_services.py#save_resource",
+        "work/project_services.py#simulate_schedule",
+        "work/services.py#_activation_baseline",
+        "work/services.py#update_task"
       ],
       "destinations": [
         {
@@ -8446,7 +9420,9 @@
       "actor": "Project manager",
       "element_id": "Activity_define",
       "sources": [
-        "work/project_services.py"
+        "work/project_services.py#save_dependency",
+        "work/project_services.py#save_resource",
+        "work/services.py#update_task"
       ],
       "trigger": "Ready to define tasks and dependencies: Task structure and working calendar.",
       "nodes": [
@@ -8495,7 +9471,9 @@
       "actor": "Project manager",
       "element_id": "Activity_project_scheduling_define_1",
       "sources": [
-        "work/project_services.py"
+        "work/project_services.py#save_dependency",
+        "work/project_services.py#save_resource",
+        "work/services.py#update_task"
       ],
       "instructions": "Maintain task structure, durations, dates, dependency types and working calendars.",
       "task_type": "human",
@@ -8605,7 +9583,7 @@
       "level_label": "Activity",
       "parent": "project-scheduling",
       "operational_category": "OPERATION",
-      "description": "Apply a proposal only against its matching current schedule fingerprint.",
+      "description": "Apply a proposal only against its matching current schedule fingerprint. Only the user who simulated it can apply it, within one hour; an expired or changed proposal is simulated again.",
       "purpose": "Apply current schedule proposal",
       "inputs": "Proposal matching current fingerprint",
       "outputs": "Applied schedule",
@@ -8655,7 +9633,7 @@
       "level_label": "Task",
       "parent": "project-scheduling-apply",
       "operational_category": "OPERATION",
-      "description": "Apply a proposal only against its matching current schedule fingerprint.",
+      "description": "Apply a proposal only against its matching current schedule fingerprint. Only the user who simulated it can apply it, within one hour; an expired or changed proposal is simulated again.",
       "purpose": "Apply current schedule proposal",
       "inputs": "Proposal matching current fingerprint",
       "outputs": "Applied schedule",
@@ -8665,7 +9643,7 @@
         "work/project_services.py#apply_schedule",
         "work/gantt_services.py#apply_gantt"
       ],
-      "instructions": "Apply a proposal only against its matching current schedule fingerprint.",
+      "instructions": "Apply a proposal only against its matching current schedule fingerprint. Only the user who simulated it can apply it, within one hour; an expired or changed proposal is simulated again.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to apply current schedule proposal: Proposal matching current fingerprint.",
@@ -8690,7 +9668,7 @@
       "level_label": "Activity",
       "parent": "project-scheduling",
       "operational_category": "OPERATION",
-      "description": "Preserve the agreed schedule for later comparison.",
+      "description": "Preserve the agreed schedule for later comparison, with a title and the required justification.",
       "purpose": "Capture schedule baseline",
       "inputs": "Agreed current schedule",
       "outputs": "Immutable schedule baseline",
@@ -8739,7 +9717,7 @@
       "level_label": "Task",
       "parent": "project-scheduling-baseline",
       "operational_category": "OPERATION",
-      "description": "Preserve the agreed schedule for later comparison.",
+      "description": "Preserve the agreed schedule for later comparison, with a title and the required justification.",
       "purpose": "Capture schedule baseline",
       "inputs": "Agreed current schedule",
       "outputs": "Immutable schedule baseline",
@@ -8748,12 +9726,97 @@
       "sources": [
         "work/project_services.py#create_baseline"
       ],
-      "instructions": "Preserve the agreed schedule for later comparison.",
+      "instructions": "Preserve the agreed schedule for later comparison, with a title and the required justification.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to capture schedule baseline: Agreed current schedule.",
-      "prerequisites": "Agreed current schedule. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Agreed current schedule and justification; project management authority and access to every task.",
       "completion_evidence": "Immutable schedule baseline. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Projects",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "project-scheduling-activation",
+      "code": "GOVTIC-3.1.4.5",
+      "name": "Record the activation baseline",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "project-scheduling",
+      "operational_category": "OPERATION",
+      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "purpose": "Record the activation baseline",
+      "inputs": "Activated project schedule",
+      "outputs": "Activation baseline",
+      "actor": "GovTIC",
+      "element_id": "Activity_activation",
+      "sources": [
+        "work/project_services.py#create_baseline",
+        "work/services.py#_activation_baseline"
+      ],
+      "trigger": "Ready to record the activation baseline: First project activation.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "project-scheduling-activation-record",
+          "task_key": "project-scheduling-activation-record"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "project-scheduling-activation-record",
+          "label": ""
+        },
+        {
+          "source": "project-scheduling-activation-record",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "project-scheduling-activation-record",
+      "code": "GOVTIC-3.1.4.5.1",
+      "name": "Record the activation baseline",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "project-scheduling-activation",
+      "operational_category": "OPERATION",
+      "description": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "purpose": "Record the activation baseline",
+      "inputs": "Activated project schedule",
+      "outputs": "Activation baseline",
+      "actor": "GovTIC",
+      "element_id": "Activity_project_scheduling_activation_record",
+      "sources": [
+        "work/project_services.py#create_baseline",
+        "work/services.py#_activation_baseline"
+      ],
+      "instructions": "When a project is first activated without a schedule baseline, record its current schedule as the activation baseline with an automatic justification. If the activator cannot see every task, none is recorded and a manager captures the baseline by hand.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Project activated for the first time.",
+      "prerequisites": "First activation of a project that has no schedule baseline.",
+      "completion_evidence": "Activation baseline in the project's schedule history.",
       "destinations": [
         {
           "route": "management:project-list",
@@ -25162,36 +26225,48 @@
           "id": "start",
           "type": "startEvent",
           "name": "Project change request recorded",
-          "actor": "Project manager"
+          "actor": "Project team"
         },
         {
           "id": "request",
           "type": "userTask",
           "name": "Record project change request",
-          "actor": "Project manager"
+          "actor": "Project team"
         },
         {
           "id": "review",
           "type": "userTask",
           "name": "Review impact and schedule",
-          "actor": "Project manager"
+          "actor": "Project manager or portfolio approver"
         },
         {
           "id": "decision",
           "type": "exclusiveGateway",
           "name": "Approve requested change?",
-          "actor": "Project manager"
+          "actor": "Project manager or portfolio approver"
         },
         {
           "id": "reject",
           "type": "userTask",
           "name": "Record rejection",
-          "actor": "Project manager"
+          "actor": "Project manager or portfolio approver"
         },
         {
           "id": "apply",
           "type": "serviceTask",
           "name": "Apply validated change",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "project_closed",
+          "type": "startEvent",
+          "name": "Project completed or cancelled",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "expire",
+          "type": "serviceTask",
+          "name": "Reject pending requests with the project",
           "actor": "GovTIC"
         },
         {
@@ -25236,12 +26311,25 @@
           "source": "apply",
           "target": "end",
           "label": ""
+        },
+        {
+          "source": "project_closed",
+          "target": "expire",
+          "label": ""
+        },
+        {
+          "source": "expire",
+          "target": "end",
+          "label": ""
         }
       ],
       "sources": [
-        "work/project_services.py",
+        "work/project_services.py#can_decide_change",
+        "work/project_services.py#can_request_change",
         "work/project_services.py#decide_change",
-        "work/project_services.py#save_resource"
+        "work/project_services.py#save_resource",
+        "work/scheduling.py#review_mutation",
+        "work/services.py#transition_project"
       ],
       "destinations": [
         {
@@ -25251,7 +26339,7 @@
         }
       ],
       "rules": [
-        "Decisions require a pending request, project management authority and justification. This workflow does not impose the independent reviewer rule used for operational change assessments.",
+        "Decisions require a pending request, a justification and a decider other than the requester: another manager of the project or a portfolio approver of its unit.",
         "Schedule-affecting decisions retain current-preview validation. Project risk, stakeholder, charter and cost records support the impact assessment."
       ],
       "measures": [
@@ -25298,14 +26386,14 @@
       "level_label": "Activity",
       "parent": "project-changes",
       "operational_category": "OPERATION",
-      "description": "Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way.",
+      "description": "Any project member, the manager included, registers requested scope, schedule or budget changes with a justification while the project is open. Requests cannot be edited once saved; the deciders are notified, and the baseline of an active or paused project changes only this way.",
       "purpose": "Record project change request",
       "inputs": "Proposed scope, schedule or budget change",
       "outputs": "Pending justified change request",
-      "actor": "Project manager",
+      "actor": "Project team",
       "element_id": "Activity_request",
       "sources": [
-        "work/project_services.py",
+        "work/project_services.py#can_request_change",
         "work/project_services.py#save_resource"
       ],
       "trigger": "Ready to record project change request: Proposed scope, schedule or budget change.",
@@ -25348,21 +26436,21 @@
       "level_label": "Task",
       "parent": "project-changes-request",
       "operational_category": "OPERATION",
-      "description": "Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way.",
+      "description": "Any project member, the manager included, registers requested scope, schedule or budget changes with a justification while the project is open. Requests cannot be edited once saved; the deciders are notified, and the baseline of an active or paused project changes only this way.",
       "purpose": "Record project change request",
       "inputs": "Proposed scope, schedule or budget change",
       "outputs": "Pending justified change request",
-      "actor": "Project manager",
+      "actor": "Project team",
       "element_id": "Activity_project_changes_request_1",
       "sources": [
-        "work/project_services.py",
+        "work/project_services.py#can_request_change",
         "work/project_services.py#save_resource"
       ],
-      "instructions": "Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way.",
+      "instructions": "Any project member, the manager included, registers requested scope, schedule or budget changes with a justification while the project is open. Requests cannot be edited once saved; the deciders are notified, and the baseline of an active or paused project changes only this way.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record project change request: Proposed scope, schedule or budget change.",
-      "prerequisites": "Proposed scope, schedule or budget change. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Open project; project membership or management authority.",
       "completion_evidence": "Pending justified change request. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25383,14 +26471,15 @@
       "level_label": "Activity",
       "parent": "project-changes",
       "operational_category": "OPERATION",
-      "description": "Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides.",
+      "description": "Assess the requested change and preview any affected schedule before deciding. Someone other than the requester decides: the project's manager or creator with project management authority, or a portfolio approver of the project unit.",
       "purpose": "Review impact and schedule",
       "inputs": "Pending request and current schedule",
       "outputs": "Independent impact assessment",
-      "actor": "Project manager",
+      "actor": "Project manager or portfolio approver",
       "element_id": "Activity_review",
       "sources": [
-        "work/project_services.py"
+        "work/project_services.py#can_decide_change",
+        "work/scheduling.py#review_mutation"
       ],
       "trigger": "Ready to review impact and schedule: Pending request and current schedule.",
       "nodes": [
@@ -25432,20 +26521,21 @@
       "level_label": "Task",
       "parent": "project-changes-review",
       "operational_category": "OPERATION",
-      "description": "Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides.",
+      "description": "Assess the requested change and preview any affected schedule before deciding. Someone other than the requester decides: the project's manager or creator with project management authority, or a portfolio approver of the project unit.",
       "purpose": "Review impact and schedule",
       "inputs": "Pending request and current schedule",
       "outputs": "Independent impact assessment",
-      "actor": "Project manager",
+      "actor": "Project manager or portfolio approver",
       "element_id": "Activity_project_changes_review_1",
       "sources": [
-        "work/project_services.py"
+        "work/project_services.py#can_decide_change",
+        "work/scheduling.py#review_mutation"
       ],
-      "instructions": "Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides.",
+      "instructions": "Assess the requested change and preview any affected schedule before deciding. Someone other than the requester decides: the project's manager or creator with project management authority, or a portfolio approver of the project unit.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review impact and schedule: Pending request and current schedule.",
-      "prerequisites": "Pending request and current schedule. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Pending request and current schedule; you did not request the change.",
       "completion_evidence": "Independent impact assessment. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25466,14 +26556,14 @@
       "level_label": "Activity",
       "parent": "project-changes",
       "operational_category": "OPERATION",
-      "description": "Reject the pending request with the required justification.",
+      "description": "Reject the pending request with the required justification; the requester is notified.",
       "purpose": "Record rejection",
       "inputs": "Pending request and rejection reason",
       "outputs": "Rejected change request",
-      "actor": "Project manager",
+      "actor": "Project manager or portfolio approver",
       "element_id": "Activity_reject",
       "sources": [
-        "work/project_services.py"
+        "work/project_services.py#decide_change"
       ],
       "trigger": "Ready to record rejection: Pending request and rejection reason.",
       "nodes": [
@@ -25515,20 +26605,20 @@
       "level_label": "Task",
       "parent": "project-changes-reject",
       "operational_category": "OPERATION",
-      "description": "Reject the pending request with the required justification.",
+      "description": "Reject the pending request with the required justification; the requester is notified.",
       "purpose": "Record rejection",
       "inputs": "Pending request and rejection reason",
       "outputs": "Rejected change request",
-      "actor": "Project manager",
+      "actor": "Project manager or portfolio approver",
       "element_id": "Activity_project_changes_reject_1",
       "sources": [
-        "work/project_services.py"
+        "work/project_services.py#decide_change"
       ],
-      "instructions": "Reject the pending request with the required justification.",
+      "instructions": "Reject the pending request with the required justification; the requester is notified.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record rejection: Pending request and rejection reason.",
-      "prerequisites": "Pending request and rejection reason. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Pending request and rejection reason; you did not request the change.",
       "completion_evidence": "Rejected change request. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -25549,14 +26639,13 @@
       "level_label": "Activity",
       "parent": "project-changes",
       "operational_category": "OPERATION",
-      "description": "Apply approved values and the accepted schedule calculation, then record the decision.",
+      "description": "Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter.",
       "purpose": "Apply validated change",
       "inputs": "Approved change and schedule calculation",
       "outputs": "Applied baseline values and decision",
       "actor": "GovTIC",
       "element_id": "Activity_apply",
       "sources": [
-        "work/project_services.py",
         "work/project_services.py#decide_change"
       ],
       "trigger": "Ready to apply validated change: Approved change and schedule calculation.",
@@ -25599,22 +26688,104 @@
       "level_label": "Task",
       "parent": "project-changes-apply",
       "operational_category": "OPERATION",
-      "description": "Apply approved values and the accepted schedule calculation, then record the decision.",
+      "description": "Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter.",
       "purpose": "Apply validated change",
       "inputs": "Approved change and schedule calculation",
       "outputs": "Applied baseline values and decision",
       "actor": "GovTIC",
       "element_id": "Activity_project_changes_apply_1",
       "sources": [
-        "work/project_services.py",
         "work/project_services.py#decide_change"
       ],
-      "instructions": "Apply approved values and the accepted schedule calculation, then record the decision.",
+      "instructions": "Apply the approved values with the accepted schedule preview, scope to the charter, dates to the project and estimate to the cost record, then record the decision and notify the requester. A scope change needs a charter.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to apply validated change: Approved change and schedule calculation.",
       "prerequisites": "Approved change and schedule calculation. The documented actor must have the applicable authority in the source record scope.",
       "completion_evidence": "Applied baseline values and decision. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:project-list",
+          "label": "Project change requests",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "project-changes-expire",
+      "code": "GOVTIC-3.1.6.5",
+      "name": "Reject pending requests with the project",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "project-changes",
+      "operational_category": "OPERATION",
+      "description": "When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.",
+      "purpose": "Reject pending requests with the project",
+      "inputs": "Completed or cancelled project and its pending requests",
+      "outputs": "Rejected pending requests",
+      "actor": "GovTIC",
+      "element_id": "Activity_expire",
+      "sources": [
+        "work/services.py#transition_project"
+      ],
+      "trigger": "Ready to reject pending requests with the project: Completed or cancelled project.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "project-changes-expire-reject",
+          "task_key": "project-changes-expire-reject"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "project-changes-expire-reject",
+          "label": ""
+        },
+        {
+          "source": "project-changes-expire-reject",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "project-changes-expire-reject",
+      "code": "GOVTIC-3.1.6.5.1",
+      "name": "Reject pending requests with the project",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "project-changes-expire",
+      "operational_category": "OPERATION",
+      "description": "When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.",
+      "purpose": "Reject pending requests with the project",
+      "inputs": "Completed or cancelled project and its pending requests",
+      "outputs": "Rejected pending requests",
+      "actor": "GovTIC",
+      "element_id": "Activity_project_changes_expire_reject",
+      "sources": [
+        "work/services.py#transition_project"
+      ],
+      "instructions": "When the project is completed or cancelled, reject its pending change requests with the reason and notify each requester.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Project completed or cancelled.",
+      "prerequisites": "Project completed or cancelled with pending change requests.",
+      "completion_evidence": "Rejected requests with the automatic reason in the project history.",
       "destinations": [
         {
           "route": "management:project-list",
@@ -26280,10 +27451,10 @@
       "level_label": "Task",
       "parent": "task-execution-assign",
       "operational_category": "OPERATION",
-      "description": "Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority.",
+      "description": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to.",
       "purpose": "Assign an executor",
       "actor": "Task manager",
-      "instructions": "Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority.",
+      "instructions": "Select an eligible executor using the reassignment action; an optional reason is kept in the assignment history. Assigning another person requires reassignment authority, or having started the configured flow the step belongs to.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Open assignable task and eligible executor available.",
@@ -26348,16 +27519,16 @@
       "level_label": "Task",
       "parent": "task-execution-assign",
       "operational_category": "OPERATION",
-      "description": "Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply.",
+      "description": "Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.",
       "purpose": "Return work to the pool",
       "actor": "Authorized executor or task manager",
-      "instructions": "Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply.",
+      "instructions": "Return the task to the pool with a justification, before or during execution; it goes back to To do without an assignee and can be claimed or assigned again. Its assignee or someone with reassignment authority can return it.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Assigned task eligible for return available.",
-      "inputs": "Assigned task eligible for return",
+      "trigger": "Open task with a pool role or permission available.",
+      "inputs": "Open task with a pool role or permission",
       "outputs": "Unassigned pool task and return justification",
-      "prerequisites": "Assigned task eligible for return; applicable source-record permissions and scope.",
+      "prerequisites": "Open task with a pool role or permission; you are its assignee or hold reassignment authority.",
       "completion_evidence": "Unassigned pool task and return justification. Retain the source record and supporting evidence.",
       "destinations": [
         {
@@ -26446,22 +27617,22 @@
     {
       "key": "task-execution-complete-complete",
       "code": "GOVTIC-3.1.2.5.2",
-      "name": "Complete or cancel manual work",
+      "name": "Complete the task",
       "level": "TASK",
       "level_label": "Task",
       "parent": "task-execution-complete",
       "operational_category": "OPERATION",
-      "description": "Use the permitted terminal transition and record required evidence or cancellation justification. Source-controlled work closes through its owning record.",
+      "description": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.",
       "purpose": "Complete or cancel manual work",
       "actor": "Executor",
-      "instructions": "Use the permitted terminal transition and record required evidence or cancellation justification. Source-controlled work closes through its owning record.",
+      "instructions": "Mark the task done, with any completion note its source asks for, once its checklist and dependencies allow. Manual tasks, configured flow steps and risk mitigation actions are completed here; other source-owned work closes through its owning record.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Manual task result and allowed transition available.",
-      "inputs": "Manual task result and allowed transition",
-      "outputs": "Completed or cancelled manual task",
-      "prerequisites": "Manual task result and allowed transition; applicable source-record permissions and scope.",
-      "completion_evidence": "Completed or cancelled manual task. Retain the source record and supporting evidence.",
+      "trigger": "Task result and allowed transition available.",
+      "inputs": "Task result and allowed transition",
+      "outputs": "Completed task",
+      "prerequisites": "Task result and allowed transition; you are the assignee, or the project manager of a project task, with task execution authority.",
+      "completion_evidence": "Completed task. Retain the source record and supporting evidence.",
       "destinations": [
         {
           "route": "management:task-list",
@@ -26507,6 +27678,41 @@
         "work/services.py#close_source_task"
       ],
       "element_id": "Activity_task_execution_complete_source",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "task-execution-complete-cancel",
+      "code": "GOVTIC-3.1.2.5.4",
+      "name": "Cancel manual work",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "task-execution-complete",
+      "operational_category": "OPERATION",
+      "description": "Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.",
+      "purpose": "Apply permitted completion",
+      "actor": "Task manager",
+      "instructions": "Cancel an open manual task, from To do onwards, with a justification. Cancelling needs task deletion authority in the task's unit; project tasks also follow the project task workflow, and source-owned tasks are cancelled in their source module.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Open manual task and cancellation justification available.",
+      "inputs": "Open manual task and cancellation justification",
+      "outputs": "Cancelled manual task",
+      "prerequisites": "Open manual task; justification; task deletion authority in the task's unit.",
+      "completion_evidence": "Cancelled manual task with its justification in the task history.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
+      "sources": [
+        "work/services.py#transition_task",
+        "work/task_workflow.py#evaluate_project_transition"
+      ],
+      "element_id": "Activity_task_execution_complete_cancel",
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -27437,10 +28643,10 @@
       "level_label": "Activity",
       "parent": "routine-lifecycle",
       "operational_category": "OPERATION",
-      "description": "Pause active generation with a reason; keep already generated tasks.",
+      "description": "Pause active generation with a reason; keep already generated tasks. While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes.",
       "purpose": "Pause generation",
       "inputs": "Active routine and pause reason",
-      "outputs": "Open pause interval",
+      "outputs": "Open pause interval and updated routine",
       "actor": "Routine manager",
       "element_id": "Activity_pause",
       "nodes": [
@@ -27453,6 +28659,16 @@
         {
           "id": "pause",
           "task_key": "routine-lifecycle-pause-pause"
+        },
+        {
+          "id": "change",
+          "type": "exclusiveGateway",
+          "name": "Change the paused routine?",
+          "actor": "Routine manager"
+        },
+        {
+          "id": "edit",
+          "task_key": "routine-lifecycle-pause-edit"
         },
         {
           "id": "end",
@@ -27469,12 +28685,28 @@
         },
         {
           "source": "pause",
+          "target": "change",
+          "label": ""
+        },
+        {
+          "source": "change",
+          "target": "edit",
+          "label": "Edit routine"
+        },
+        {
+          "source": "change",
+          "target": "end",
+          "label": "No change"
+        },
+        {
+          "source": "edit",
           "target": "end",
           "label": ""
         }
       ],
       "sources": [
-        "work/routines.py#change_state"
+        "work/routines.py#change_state",
+        "work/routines.py#save_routine"
       ]
     },
     {
@@ -27512,6 +28744,45 @@
         "work/routines.py#change_state"
       ],
       "element_id": "Activity_routine_lifecycle_pause_pause",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "routine-lifecycle-pause-edit",
+      "code": "GOVTIC-3.1.7.5.2",
+      "name": "Edit a paused routine",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "routine-lifecycle-pause",
+      "operational_category": "OPERATION",
+      "description": "While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes.",
+      "purpose": "Pause generation",
+      "actor": "Routine manager",
+      "instructions": "While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Paused routine needing a change available.",
+      "inputs": "Paused routine and requested change",
+      "outputs": "Updated paused routine",
+      "prerequisites": "Paused routine; task management authority in the routine unit.",
+      "completion_evidence": "Updated paused routine and versioned schedule in the routine history.",
+      "destinations": [
+        {
+          "route": "management:routine-list",
+          "label": "Routines",
+          "args": []
+        },
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
+      "sources": [
+        "work/routines.py#save_routine"
+      ],
+      "element_id": "Activity_routine_lifecycle_pause_edit",
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -33208,7 +34479,7 @@
       "level_label": "Activity",
       "parent": "task-execution",
       "operational_category": "OPERATION",
-      "description": "Notify responsible actors when supported task deadlines cross configured milestones without duplicating alerts.",
+      "description": "Each day, notify the assignee three days before, on and one day after each open task's due date and deadline. Unassigned tasks notify task managers, overdue alerts also reach them, and each alert is sent once.",
       "purpose": "Monitor task deadlines",
       "inputs": "Open tasks and due dates",
       "outputs": "Deadline notifications",
@@ -33257,13 +34528,13 @@
       "level_label": "Task",
       "parent": "task-execution-alerts",
       "operational_category": "OPERATION",
-      "description": "Notify responsible actors when supported task deadlines cross configured milestones without duplicating alerts.",
+      "description": "Each day, notify the assignee three days before, on and one day after each open task's due date and deadline. Unassigned tasks notify task managers, overdue alerts also reach them, and each alert is sent once.",
       "purpose": "Issue task deadline alerts",
       "actor": "Worker",
-      "instructions": "Notify responsible actors when supported task deadlines cross configured milestones without duplicating alerts.",
+      "instructions": "Each day, notify the assignee three days before, on and one day after each open task's due date and deadline. Unassigned tasks notify task managers, overdue alerts also reach them, and each alert is sent once.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Open tasks and due dates available.",
+      "trigger": "Daily schedule.",
       "inputs": "Open tasks and due dates",
       "outputs": "Deadline notifications",
       "prerequisites": "Open tasks and due dates; applicable source-record permissions and scope.",
@@ -33280,6 +34551,91 @@
         "work/services.py#emit_deadline_alerts"
       ],
       "element_id": "Activity_task_execution_alerts_alerts",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "task-execution-reopen",
+      "code": "GOVTIC-3.1.2.7",
+      "name": "Reopen a closed task",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "task-execution",
+      "operational_category": "OPERATION",
+      "description": "Reopen a done or cancelled task with a reason; it returns to To do, or to another status the project task workflow allows. Reopening needs task management authority; tasks of a completed or cancelled project and source-owned tasks cannot be reopened here.",
+      "purpose": "Reopen a closed task",
+      "inputs": "Done or cancelled task and reopening reason",
+      "outputs": "Reopened task",
+      "actor": "Task manager",
+      "element_id": "Activity_reopen",
+      "sources": [
+        "work/services.py#transition_task",
+        "work/task_workflow.py#evaluate_project_transition"
+      ],
+      "trigger": "Ready to reopen a closed task: Done or cancelled task and reopening reason.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Task manager",
+          "name": "Activity ready"
+        },
+        {
+          "id": "task-execution-reopen-reopen",
+          "task_key": "task-execution-reopen-reopen"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Task manager",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "task-execution-reopen-reopen",
+          "label": ""
+        },
+        {
+          "source": "task-execution-reopen-reopen",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "task-execution-reopen-reopen",
+      "code": "GOVTIC-3.1.2.7.1",
+      "name": "Reopen a closed task",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "task-execution-reopen",
+      "operational_category": "OPERATION",
+      "description": "Reopen a done or cancelled task with a reason; it returns to To do, or to another status the project task workflow allows. Reopening needs task management authority; tasks of a completed or cancelled project and source-owned tasks cannot be reopened here.",
+      "purpose": "Reopen a closed task",
+      "inputs": "Done or cancelled task and reopening reason",
+      "outputs": "Reopened task",
+      "actor": "Task manager",
+      "element_id": "Activity_task_execution_reopen_reopen",
+      "sources": [
+        "work/services.py#transition_task",
+        "work/task_workflow.py#evaluate_project_transition"
+      ],
+      "instructions": "Reopen a done or cancelled task with a reason; it returns to To do, or to another status the project task workflow allows. Reopening needs task management authority; tasks of a completed or cancelled project and source-owned tasks cannot be reopened here.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Done or cancelled task and reopening reason available.",
+      "prerequisites": "Done or cancelled manual task in an open project or without one; reason; task management authority.",
+      "completion_evidence": "Reopened task with its reason in the task history.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
+          "args": []
+        }
+      ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -34513,7 +35869,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 272,
-    "TASK": 320
+    "ACTIVITY": 281,
+    "TASK": 334
   }
 }

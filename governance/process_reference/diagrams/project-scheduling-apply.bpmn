@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Apply current schedule proposal" processRef="Process_project-scheduling-apply" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-scheduling-apply" isExecutable="false">
-    <bpmn:documentation>Apply a proposal only against its matching current schedule fingerprint.</bpmn:documentation>
+    <bpmn:documentation>Apply a proposal only against its matching current schedule fingerprint. Only the user who simulated it can apply it, within one hour; an expired or changed proposal is simulated again.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_scheduling_apply_1" name="Apply current schedule proposal">
-      <bpmn:documentation>Apply a proposal only against its matching current schedule fingerprint.</bpmn:documentation>
+      <bpmn:documentation>Apply a proposal only against its matching current schedule fingerprint. Only the user who simulated it can apply it, within one hour; an expired or changed proposal is simulated again.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

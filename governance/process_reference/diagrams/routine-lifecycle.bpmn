@@ -54,7 +54,7 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_pause" name="Pause generation" calledElement="Process_routine-lifecycle-pause">
-      <bpmn:documentation>Pause active generation with a reason; keep already generated tasks.</bpmn:documentation>
+      <bpmn:documentation>Pause active generation with a reason; keep already generated tasks. While paused, edit the routine as an active one: keep its unit and time zone and date schedule changes in the future. Generation stays stopped until it resumes.</bpmn:documentation>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>

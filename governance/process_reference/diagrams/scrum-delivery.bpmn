@@ -6,15 +6,25 @@
   <bpmn:process id="Process_scrum-delivery" isExecutable="false">
     <bpmn:documentation>Coordinate backlog and sprint work within a project while preserving project execution authority.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Project team">
-        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_backlog</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_0" name="GovTIC">
+        <bpmn:flowNodeRef>Event_project_closed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_autocancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_autocancel_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Project manager">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_backlog</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_plan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_go</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_launch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_outcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_next</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Project team">
+        <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Scrum project has delivery demand">
@@ -22,97 +32,267 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_backlog" name="Refine and order backlog" calledElement="Process_scrum-delivery-backlog">
-      <bpmn:documentation>Create and refine eligible backlog items and order them by delivery priority.</bpmn:documentation>
+      <bpmn:documentation>Create backlog items as new deliveries or from existing project deliveries, and refine pending items. The project manager creates items; the manager or a product owner edits pending ones. Order the product backlog, complete a pending item once its tasks are done or cancelled, reopen it, or archive it when no sprint holds it.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_plan" name="Plan sprint scope" calledElement="Process_scrum-delivery-plan">
-      <bpmn:documentation>Set sprint dates and select backlog work into the sprint.</bpmn:documentation>
+      <bpmn:documentation>Create or edit a planned sprint with its dates, goal and capacity; allocate pending backlog items, one sprint per item; order the sprint backlog and link manual tasks to items.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_execute" name="Move work and update execution" calledElement="Process_scrum-delivery-execute">
-      <bpmn:documentation>Move cards through allowed states and keep the linked task execution current.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_go" name="Start or cancel the sprint?">
+      <bpmn:documentation>Start or cancel the sprint?</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review sprint and carry remaining work" calledElement="Process_scrum-delivery-review">
-      <bpmn:documentation>Record the sprint outcome and move unfinished work according to the available sprint actions.</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_launch" name="Start the sprint" calledElement="Process_scrum-delivery-launch">
+      <bpmn:documentation>Start a planned sprint once it has a goal and its end date has not passed; only one sprint can be active in the project.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Sprint outcome recorded">
-      <bpmn:documentation>Sprint outcome recorded</bpmn:documentation>
+    <bpmn:callActivity id="Activity_execute" name="Move work and update execution" calledElement="Process_scrum-delivery-execute">
+      <bpmn:documentation>On the Scrum board, move backlog items between the backlog and planned or active sprints and reorder them. A move does not change task status and is refused when the board changed meanwhile. Move task cards through the statuses the project task workflow allows and keep evidence current; in an agile project a task is assigned or claimed before it is executed.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_outcome" name="Close or cancel the sprint?">
+      <bpmn:documentation>Close or cancel the sprint?</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_review" name="Close sprint and return unfinished work" calledElement="Process_scrum-delivery-review">
+      <bpmn:documentation>Close the active sprint. Each allocated item's outcome is recorded as done or returned, and unfinished items go back to the product backlog for a later sprint.</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_cancel" name="Cancel the sprint" calledElement="Process_scrum-delivery-cancel">
+      <bpmn:documentation>Cancel a planned or active sprint with a justification; its unfinished items return to the product backlog.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_next" name="Plan another sprint?">
+      <bpmn:documentation>Plan another sprint?</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Sprint outcomes recorded">
+      <bpmn:documentation>Sprint outcomes recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_project_closed" name="Project completed or cancelled">
+      <bpmn:documentation>Project completed or cancelled</bpmn:documentation>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_autocancel" name="Cancel planned sprints with the project" calledElement="Process_scrum-delivery-autocancel">
+      <bpmn:documentation>When the project is completed or cancelled, cancel its planned sprints and return their items to the backlog. An active sprint blocks project closure until it is closed or cancelled.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_autocancel_end" name="Planned sprints cancelled">
+      <bpmn:documentation>Planned sprints cancelled</bpmn:documentation>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_backlog" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_backlog" targetRef="Activity_plan" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_plan" targetRef="Activity_execute" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_execute" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_review" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_plan" targetRef="Gateway_go" />
+    <bpmn:sequenceFlow id="Flow_4" name="Start" sourceRef="Gateway_go" targetRef="Activity_launch" />
+    <bpmn:sequenceFlow id="Flow_5" name="Cancel" sourceRef="Gateway_go" targetRef="Activity_cancel" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_launch" targetRef="Activity_execute" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_execute" targetRef="Gateway_outcome" />
+    <bpmn:sequenceFlow id="Flow_8" name="Close" sourceRef="Gateway_outcome" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_9" name="Cancel" sourceRef="Gateway_outcome" targetRef="Activity_cancel" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_review" targetRef="Gateway_next" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_cancel" targetRef="Gateway_next" />
+    <bpmn:sequenceFlow id="Flow_12" name="Next sprint" sourceRef="Gateway_next" targetRef="Activity_backlog" />
+    <bpmn:sequenceFlow id="Flow_13" name="Delivery ends" sourceRef="Gateway_next" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Event_project_closed" targetRef="Activity_autocancel" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_autocancel" targetRef="Event_autocancel_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_scrum-delivery">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1500" height="560" />
+        <dc:Bounds x="40" y="40" width="3180" height="990" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1470" height="280" />
+        <dc:Bounds x="70" y="40" width="3150" height="330" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1470" height="280" />
+        <dc:Bounds x="70" y="370" width="3150" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="700" width="3150" height="330" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="757" y="592" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="720" y="640" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_backlog_di" bpmnElement="Activity_backlog" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="906" y="566" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_plan_di" bpmnElement="Activity_plan" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="1116" y="566" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_go_di" bpmnElement="Gateway_go">
+        <dc:Bounds x="1380" y="585" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="647" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_launch_di" bpmnElement="Activity_launch" isExpanded="false">
+        <dc:Bounds x="1536" y="566" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
+        <dc:Bounds x="1746" y="896" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_outcome_di" bpmnElement="Gateway_outcome">
+        <dc:Bounds x="2010" y="585" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1980" y="647" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="906" y="186" width="158" height="88" />
+        <dc:Bounds x="2166" y="566" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_cancel_di" bpmnElement="Activity_cancel" isExpanded="false">
+        <dc:Bounds x="2376" y="566" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_next_di" bpmnElement="Gateway_next">
+        <dc:Bounds x="2640" y="585" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2610" y="647" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1177" y="212" width="36" height="36" />
+        <dc:Bounds x="2857" y="592" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="260" width="110" height="42" />
+          <dc:Bounds x="2820" y="640" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_project_closed_di" bpmnElement="Event_project_closed">
+        <dc:Bounds x="127" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="310" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_autocancel_di" bpmnElement="Activity_autocancel" isExpanded="false">
+        <dc:Bounds x="276" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_autocancel_end_di" bpmnElement="Event_autocancel_end">
+        <dc:Bounds x="547" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="310" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="793" y="610" />
+        <di:waypoint x="906" y="610" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="1064" y="610" />
+        <di:waypoint x="1116" y="610" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="660" y="510" />
-        <di:waypoint x="660" y="94" />
-        <di:waypoint x="680" y="94" />
-        <di:waypoint x="680" y="230" />
-        <di:waypoint x="696" y="230" />
+        <di:waypoint x="1274" y="610" />
+        <di:waypoint x="1380" y="610" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="230" />
-        <di:waypoint x="906" y="230" />
+        <di:waypoint x="1430" y="610" />
+        <di:waypoint x="1536" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1480" y="536" width="60" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1064" y="230" />
-        <di:waypoint x="1177" y="230" />
+        <di:waypoint x="1430" y="610" />
+        <di:waypoint x="1446" y="610" />
+        <di:waypoint x="1446" y="410" />
+        <di:waypoint x="2360" y="410" />
+        <di:waypoint x="2360" y="610" />
+        <di:waypoint x="2376" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1900" y="380" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1694" y="610" />
+        <di:waypoint x="1710" y="610" />
+        <di:waypoint x="1710" y="446" />
+        <di:waypoint x="1730" y="446" />
+        <di:waypoint x="1730" y="940" />
+        <di:waypoint x="1746" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1904" y="940" />
+        <di:waypoint x="1920" y="940" />
+        <di:waypoint x="1920" y="460" />
+        <di:waypoint x="1994" y="460" />
+        <di:waypoint x="1994" y="610" />
+        <di:waypoint x="2010" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="2060" y="610" />
+        <di:waypoint x="2166" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2110" y="536" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="2060" y="610" />
+        <di:waypoint x="2076" y="610" />
+        <di:waypoint x="2076" y="474" />
+        <di:waypoint x="2360" y="474" />
+        <di:waypoint x="2360" y="610" />
+        <di:waypoint x="2376" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2215" y="444" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="2324" y="610" />
+        <di:waypoint x="2340" y="610" />
+        <di:waypoint x="2340" y="510" />
+        <di:waypoint x="2624" y="510" />
+        <di:waypoint x="2624" y="610" />
+        <di:waypoint x="2640" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="2534" y="610" />
+        <di:waypoint x="2640" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="2690" y="610" />
+        <di:waypoint x="2706" y="610" />
+        <di:waypoint x="2706" y="524" />
+        <di:waypoint x="890" y="524" />
+        <di:waypoint x="890" y="610" />
+        <di:waypoint x="906" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1786.5" y="494" width="77" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="2690" y="610" />
+        <di:waypoint x="2857" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2724.5" y="536" width="91" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="163" y="280" />
+        <di:waypoint x="276" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="434" y="280" />
+        <di:waypoint x="547" y="280" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

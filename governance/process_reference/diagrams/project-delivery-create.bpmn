@@ -4,13 +4,15 @@
     <bpmn:participant id="Pool" name="Define project and membership" processRef="Process_project-delivery-create" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-create" isExecutable="false">
-    <bpmn:documentation>Create the project, assign a responsible manager and add eligible members. Link planning actions while retaining their approved snapshots.</bpmn:documentation>
+    <bpmn:documentation>Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members. From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_project_delivery_create_1</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_project_delivery_create_2</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Planning manager">
+        <bpmn:flowNodeRef>Activity_project_delivery_create_2</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
@@ -18,12 +20,12 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_delivery_create_1" name="Define project and membership">
-      <bpmn:documentation>Create the project, assign a responsible manager and add eligible members.</bpmn:documentation>
+      <bpmn:documentation>Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_project_delivery_create_2" name="Link approved planning actions">
-      <bpmn:documentation>Link planning actions while retaining their approved snapshots.</bpmn:documentation>
+      <bpmn:documentation>From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
@@ -38,10 +40,13 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_project-delivery-create">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1080" height="280" />
+        <dc:Bounds x="40" y="40" width="1080" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="1050" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1050" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -53,7 +58,7 @@
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_project_delivery_create_2_di" bpmnElement="Activity_project_delivery_create_2">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
+        <dc:Bounds x="486" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
         <dc:Bounds x="757" y="212" width="36" height="36" />
@@ -67,10 +72,18 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="230" />
+        <di:waypoint x="644" y="510" />
+        <di:waypoint x="660" y="510" />
+        <di:waypoint x="660" y="94" />
+        <di:waypoint x="741" y="94" />
+        <di:waypoint x="741" y="230" />
         <di:waypoint x="757" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
