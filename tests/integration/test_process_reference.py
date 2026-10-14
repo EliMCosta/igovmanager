@@ -211,6 +211,22 @@ def test_reference_links_respect_destination_permissions(client, unit, user_fact
     assert response.status_code == 200 and response.context["reference_document"]["xml"]
 
 
+def test_every_reference_destination_has_a_read_rule(monkeypatch):
+    # A destination the permission map does not know would show as plain text even to its readers.
+    import compliance.permissions
+    from governance import process_reference_views as views
+
+    granted = lambda *args, **kwargs: True  # noqa: E731
+    for module, name in (
+        (views, "has_action_capability"),
+        (views, "can_read_navigation"),
+        (compliance.permissions, "can_access_compliance"),
+    ):
+        monkeypatch.setattr(module, name, granted)
+    routes = {d["route"] for entry in reference.entries().values() for d in entry.get("destinations", [])}
+    assert [route for route in sorted(routes) if not views.destination_allowed(None, route)] == []
+
+
 def test_destination_only_reader_keeps_the_reference_list(client, unit, user_factory):
     from core.models import AccessRole, Capability, RoleAssignment
 

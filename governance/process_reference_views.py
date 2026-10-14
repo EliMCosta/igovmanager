@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.module_access import current_availability
-from core.navigation import can_read_navigation
+from core.navigation import READ_RULES, ROUTES, can_read_navigation
 from core.permissions import has_action_capability
 from core.unit_scope import scope_url
 from governance import process_reference as reference
@@ -27,7 +27,7 @@ def destination_allowed(actor, route):
     from compliance.permissions import can_access_compliance
     from governance.services import releases, service_management
 
-    if route == "compliance:program-list":
+    if route.startswith("compliance:"):
         return can_access_compliance(actor)
     navigation_keys = {
         "management:guiding-document-list": "guiding_documents",
@@ -73,6 +73,9 @@ def destination_allowed(actor, route):
         ),
         "management:task-list": (cap.TASKS_MANAGE,),
         "management:routine-list": (cap.TASKS_MANAGE,),
+        "management:flow-run-list": (cap.TASKS_MANAGE,),
+        "management:user-list": (cap.SETTINGS_USERS_MANAGE,),
+        "management:segregation-rule-list": (cap.SETTINGS_SOD_MANAGE,),
         "management:flow-template-list": (cap.SETTINGS_FLOWS_MANAGE,),
         "management:topology": (cap.TOPOLOGY_MANAGE,),
     }
@@ -80,7 +83,13 @@ def destination_allowed(actor, route):
         "management:access-role-list",
         "management:audit-list",
         "management:flow-template-list",
+        "management:user-list",
+        "management:segregation-rule-list",
     }
+    if route not in capabilities:
+        # Other destinations follow the read rule of the menu entry that owns them.
+        owner = ROUTES.get(tuple(route.split(":", 1)))
+        return bool(owner and owner.item in READ_RULES and can_read_navigation(actor, owner.item))
     return any(
         has_action_capability(actor, value, "read", unit_id="" if route in global_routes else None)
         for value in capabilities.get(route, ())
