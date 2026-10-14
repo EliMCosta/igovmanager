@@ -1656,6 +1656,65 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
 
 
 @transaction.atomic
+def discard_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> None:
+    """The assigned evaluator discards a draft or returned evaluation; submitted ones stay as history."""
+    lock_graph()
+    evaluation = SupplierEvaluation.objects.select_for_update(of=("self",)).get(pk=evaluation.pk)
+    if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+        raise ValidationError(gettext("Only editable evaluations can be deleted."))
+    if evaluation.evaluator_id != actor.pk:
+        raise PermissionDenied(gettext("Only the assigned evaluator can delete the evaluation."))
+    record_transition(evaluation, actor, "DISCARD")
+    evaluation.delete()
+
+
+@transaction.atomic
+def reassign_supplier_evaluator(
+    evaluation: SupplierEvaluation, actor, evaluator, *, reason: str
+) -> SupplierEvaluation:
+    """Hand a draft or returned evaluation to another evaluator of its unit."""
+    lock_graph()
+    evaluation = (
+        SupplierEvaluation.objects.select_for_update(of=("self",))
+        .select_related("supplier")
+        .get(pk=evaluation.pk)
+    )
+    if not has_action_capability(
+        actor, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "reassign", unit_id=str(evaluation.unit_id)
+    ):
+        raise PermissionDenied(gettext("You do not have the permission to reassign the evaluation."))
+    if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
+        raise ValidationError(gettext("Only editable evaluations can be changed."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Give the reason for the reassignment."))
+    previous_id = evaluation.evaluator_id
+    if previous_id == evaluator.pk:
+        raise ValidationError(gettext("Select a different evaluator from the current one."))
+    evaluation.evaluator = evaluator
+    evaluation.full_clean()
+    evaluation.save(update_fields=["evaluator", "updated_at"])
+    notify(
+        evaluator,
+        key=f"supplier-evaluator-reassigned:{evaluation.pk}:{evaluation.updated_at.isoformat()}:{evaluator.pk}",
+        title=format_lazy(
+            gettext_lazy("Supplier evaluation assigned to you: {value0}"),
+            value0=f"{evaluation.supplier.legal_name}",
+        ),
+        message=reason,
+        link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
+        about=evaluation,
+    )
+    record_transition(
+        evaluation,
+        actor,
+        "REASSIGN",
+        metadata={"role": "evaluator", "from": previous_id, "to": evaluator.pk, "reason": reason},
+    )
+    return evaluation
+
+
+@transaction.atomic
 def reassign_supplier_evaluation(
     evaluation: SupplierEvaluation, actor, reviewer, *, reason: str
 ) -> SupplierEvaluation:

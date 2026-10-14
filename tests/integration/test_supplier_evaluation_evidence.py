@@ -576,3 +576,35 @@ def test_moving_a_stored_evaluation_to_another_contract_derives_the_new_unit(uni
     evaluation.clean()
     assert evaluation.unit == unit
     assert own.unit == other_unit
+
+
+def test_evaluation_page_discards_a_draft_and_hands_it_to_another_evaluator(client, unit, user_factory):
+    from core.models import Notification
+
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    successor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    evaluation = _evaluation(unit, evaluator, supplier)
+    detail = reverse("management:supplier-evaluation-detail", args=[evaluation.pk])
+
+    client.force_login(evaluator)
+    page = client.get(detail)
+    assert successor in page.context["evaluator_choices"]
+    assert reverse("management:supplier-evaluation-delete", args=[evaluation.pk]) in page.content.decode()
+    url = reverse("management:supplier-evaluation-evaluator", args=[evaluation.pk])
+    assert client.post(url, {"evaluator": successor.pk, "reason": ""}).status_code == 302
+    evaluation.refresh_from_db()
+    assert evaluation.evaluator == evaluator
+    client.post(url, {"evaluator": successor.pk, "reason": "Evaluator on leave."})
+    evaluation.refresh_from_db()
+    assert evaluation.evaluator == successor
+    assert Notification.objects.filter(recipient=successor, message="Evaluator on leave.").exists()
+
+    # Only the assigned evaluator discards the draft.
+    delete = reverse("management:supplier-evaluation-delete", args=[evaluation.pk])
+    assert not client.get(detail).context["can_discard"]
+    client.post(delete)
+    assert SupplierEvaluation.objects.filter(pk=evaluation.pk).exists()
+    client.force_login(successor)
+    assert client.post(delete).url.startswith(reverse("management:supplier-evaluation-list"))
+    assert not SupplierEvaluation.objects.filter(pk=evaluation.pk).exists()

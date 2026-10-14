@@ -3125,6 +3125,18 @@ urlpatterns = [
         item="supplier-performance",
     ),
     nav_path(
+        "management/suppliers/assessments/<uuid:pk>/delete/",
+        supplier_evaluations.supplier_evaluation_delete,
+        name="supplier-evaluation-delete",
+        item="supplier-performance",
+    ),
+    nav_path(
+        "management/suppliers/assessments/<uuid:pk>/evaluator/",
+        supplier_evaluations.supplier_evaluation_evaluator,
+        name="supplier-evaluation-evaluator",
+        item="supplier-performance",
+    ),
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/complete-plan/",
         supplier_evaluations.supplier_evaluation_complete_action,
         name="supplier-evaluation-complete-action",

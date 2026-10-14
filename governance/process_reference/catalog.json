@@ -19848,6 +19848,12 @@
           "name": "Supplier evaluation discarded"
         },
         {
+          "id": "handover",
+          "type": "userTask",
+          "actor": "Authorized reassigner",
+          "name": "Hand the evaluation to another evaluator"
+        },
+        {
           "id": "submit",
           "type": "userTask",
           "actor": "Supplier assessor",
@@ -19924,6 +19930,11 @@
           "label": "Discard the draft"
         },
         {
+          "source": "draft",
+          "target": "handover",
+          "label": "Hand to another evaluator"
+        },
+        {
           "source": "discard",
           "target": "discarded",
           "label": ""
@@ -19972,15 +19983,23 @@
           "source": "complete",
           "target": "complete_end",
           "label": ""
+        },
+        {
+          "source": "handover",
+          "target": "prepare",
+          "label": ""
         }
       ],
       "sources": [
-        "governance/api.py#SupplierEvaluationViewSet",
+        "governance/management_views/supplier_evaluations.py#supplier_evaluation_delete",
+        "governance/management_views/supplier_evaluations.py#supplier_evaluation_evaluator",
         "governance/management_views/supplier_evaluations.py#supplier_evaluation_reassign",
         "governance/services/oversight.py",
         "governance/services/oversight.py#approve_supplier_evaluation",
         "governance/services/oversight.py#complete_supplier_action",
+        "governance/services/oversight.py#discard_supplier_evaluation",
         "governance/services/oversight.py#reassign_supplier_evaluation",
+        "governance/services/oversight.py#reassign_supplier_evaluator",
         "governance/services/oversight.py#return_supplier_evaluation",
         "governance/services/oversight.py#submit_supplier_evaluation"
       ],
@@ -19994,7 +20013,7 @@
       "rules": [
         "The overall score is the mean of four dimensions. Only the designated reviewer decides.",
         "Improvement plans can be completed after assessment approval; approval alone does not complete them.",
-        "Only the evaluator discards a draft or returned evaluation. An evaluation under review can be handed to another eligible reviewer who is not the evaluator."
+        "Only the evaluator discards a draft or returned evaluation. An evaluation under review can be handed to another eligible reviewer who is not the evaluator. A draft or returned evaluation can be handed to another evaluator of its unit, with a reason."
       ],
       "measures": [
         {
@@ -20007,7 +20026,7 @@
         }
       ],
       "decisions": [
-        "Draft outcome?: Submit for review → Submit supplier evaluation; Discard the draft → Discard a draft or returned evaluation.",
+        "Draft outcome?: Submit for review → Submit supplier evaluation; Discard the draft → Discard a draft or returned evaluation; Hand to another evaluator → Hand the evaluation to another evaluator.",
         "Review outcome?: Return with reason → Record assessment scores; Approve → Preserve result and follow actions; Reassign reviewer → Reassign the evaluation reviewer."
       ],
       "related": [
@@ -47166,14 +47185,15 @@
       "level_label": "Activity",
       "parent": "supplier-evaluation",
       "operational_category": "MANAGEMENT",
-      "description": "Through the API, the assigned evaluator deletes an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted.",
+      "description": "On the evaluation page, the assigned evaluator discards an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted.",
       "purpose": "Discard a draft or returned evaluation",
       "inputs": "Draft or returned supplier evaluation",
       "outputs": "Deleted supplier evaluation",
       "actor": "Supplier assessor",
       "element_id": "Activity_discard",
       "sources": [
-        "governance/api.py#SupplierEvaluationViewSet"
+        "governance/management_views/supplier_evaluations.py#supplier_evaluation_delete",
+        "governance/services/oversight.py#discard_supplier_evaluation"
       ],
       "trigger": "Supplier evaluation no longer needed.",
       "nodes": [
@@ -47215,16 +47235,17 @@
       "level_label": "Task",
       "parent": "supplier-evaluation-discard",
       "operational_category": "MANAGEMENT",
-      "description": "Through the API, the assigned evaluator deletes an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted.",
+      "description": "On the evaluation page, the assigned evaluator discards an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted.",
       "purpose": "Discard a draft or returned evaluation",
       "inputs": "Draft or returned supplier evaluation",
       "outputs": "Deleted supplier evaluation",
       "actor": "Supplier assessor",
       "element_id": "Activity_supplier_evaluation_discard_1",
       "sources": [
-        "governance/api.py#SupplierEvaluationViewSet"
+        "governance/services/oversight.py#discard_supplier_evaluation",
+        "governance/management_views/supplier_evaluations.py#supplier_evaluation_delete"
       ],
-      "instructions": "Through the API, the assigned evaluator deletes an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted.",
+      "instructions": "On the evaluation page, the assigned evaluator discards an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Supplier evaluation no longer needed.",
@@ -47324,6 +47345,91 @@
       ],
       "rules": [
         "The evaluator is never the reviewer."
+      ]
+    },
+    {
+      "key": "supplier-evaluation-handover",
+      "code": "GOVTIC-4.2.3.8",
+      "name": "Hand the evaluation to another evaluator",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "supplier-evaluation",
+      "operational_category": "MANAGEMENT",
+      "description": "While the evaluation is a draft or was returned, choose another person who manages supplier evaluations in its unit and give a reason. The new evaluator is notified and continues the draft.",
+      "purpose": "Hand the evaluation to another evaluator",
+      "inputs": "Draft or returned evaluation and an eligible evaluator",
+      "outputs": "Evaluation with a new evaluator",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_handover",
+      "sources": [
+        "governance/management_views/supplier_evaluations.py#supplier_evaluation_evaluator",
+        "governance/services/oversight.py#reassign_supplier_evaluator"
+      ],
+      "trigger": "Evaluator unavailable before submission.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "Authorized reassigner",
+          "name": "Activity ready"
+        },
+        {
+          "id": "supplier-evaluation-handover-1",
+          "task_key": "supplier-evaluation-handover-1"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "Authorized reassigner",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "supplier-evaluation-handover-1",
+          "label": ""
+        },
+        {
+          "source": "supplier-evaluation-handover-1",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "supplier-evaluation-handover-1",
+      "code": "GOVTIC-4.2.3.8.1",
+      "name": "Hand the evaluation to another evaluator",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "supplier-evaluation-handover",
+      "operational_category": "MANAGEMENT",
+      "description": "While the evaluation is a draft or was returned, choose another person who manages supplier evaluations in its unit and give a reason. The new evaluator is notified and continues the draft.",
+      "purpose": "Hand the evaluation to another evaluator",
+      "inputs": "Draft or returned evaluation and an eligible evaluator",
+      "outputs": "Evaluation with a new evaluator",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_supplier_evaluation_handover_1",
+      "sources": [
+        "governance/services/oversight.py#reassign_supplier_evaluator",
+        "governance/management_views/supplier_evaluations.py#supplier_evaluation_evaluator"
+      ],
+      "instructions": "While the evaluation is a draft or was returned, choose another person who manages supplier evaluations in its unit and give a reason. The new evaluator is notified and continues the draft.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Evaluator unavailable before submission.",
+      "prerequisites": "Draft or returned evaluation; supplier evaluation management reassignment permission in the evaluation unit.",
+      "completion_evidence": "New evaluator, reason and the reassignment audit event.",
+      "destinations": [
+        {
+          "route": "management:supplier-evaluation-list",
+          "label": "Supplier evaluations",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Only a draft or returned evaluation changes evaluator; the previous evaluator loses the draft."
       ]
     },
     {
@@ -48552,7 +48658,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 358,
-    "TASK": 463
+    "ACTIVITY": 359,
+    "TASK": 464
   }
 }

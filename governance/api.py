@@ -246,6 +246,7 @@ from governance.services.oversight import (
     complete_supplier_action,
     decide_change,
     discard_measurement,
+    discard_supplier_evaluation,
     implement_decision,
     reassign_change,
     reassign_continuity_plan,
@@ -3235,11 +3236,10 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
-        if instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable evaluations can be deleted."))
-        if instance.evaluator_id != self.request.user.pk:
-            raise PermissionDenied(gettext("Only the assigned evaluator can delete the evaluation."))
-        instance.delete()
+        try:
+            discard_supplier_evaluation(instance, self.request.user)
+        except DjangoValidationError as exc:
+            raise PermissionDenied(exc.messages[0]) from exc
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):

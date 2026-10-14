@@ -50,7 +50,9 @@ from governance.services.finance import _is_uuid
 from governance.services.oversight import (
     approve_supplier_evaluation,
     complete_supplier_action,
+    discard_supplier_evaluation,
     reassign_supplier_evaluation,
+    reassign_supplier_evaluator,
     return_supplier_evaluation,
     submit_supplier_evaluation,
 )
@@ -227,11 +229,17 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             )
         )
     )
+    editable = evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
+    can_change_evaluator = editable and has_action_capability(
+        request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "reassign", unit_id=str(evaluation.unit_id)
+    )
     return render(
         request,
         "management/supplier_evaluation_detail.html",
         {
             "evaluation": evaluation,
+            "can_discard": editable and evaluation.evaluator_id == request.user.pk,
+            "evaluator_choices": _evaluator_choices(evaluation) if can_change_evaluator else None,
             "contract_readable": bool(evaluation.contract_id)
             and scope_queryset(Contract.objects.filter(pk=evaluation.contract_id), request.user).exists(),
             "evidence": supplier_period_evidence(evaluation, request.user),
@@ -480,6 +488,47 @@ def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:supplier-evaluation-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def supplier_evaluation_delete(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
+    _check_action_unit(request.user, evaluation.unit_id, "delete", *SUPPLIER_EVALUATION_ROLES)
+    try:
+        discard_supplier_evaluation(evaluation, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+        return redirect("management:supplier-evaluation-detail", pk=pk)
+    messages.success(request, gettext("Draft evaluation discarded."))
+    return redirect("management:supplier-evaluation-list")
+
+
+@login_required
+@require_POST
+def supplier_evaluation_evaluator(request: HttpRequest, pk) -> HttpResponse:
+    evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
+    _check_action_unit(request.user, evaluation.unit_id, "reassign", *SUPPLIER_EVALUATION_ROLES)
+    evaluator = _evaluator_choices(evaluation).filter(pk=request.POST.get("evaluator") or None).first()
+    try:
+        if evaluator is None:
+            raise ValidationError(gettext("Select a valid evaluator."))
+        reassign_supplier_evaluator(
+            evaluation, request.user, evaluator, reason=request.POST.get("reason", "")
+        )
+        messages.success(request, gettext("Evaluator changed."))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:supplier-evaluation-detail", pk=pk)
+
+
+def _evaluator_choices(evaluation):
+    """Who may take over the evaluation: those managing supplier evaluations in its unit."""
+    from work.permissions import eligible_users
+
+    return eligible_users(
+        {evaluation.unit_id}, capability=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, action="update"
+    ).exclude(pk=evaluation.evaluator_id)
 
 
 @login_required

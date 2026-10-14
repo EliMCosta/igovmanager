@@ -67755,3 +67755,78 @@ msgstr "Ejercicio planificado en un plan aprobado o con revisión requerida; aut
 
 msgid "Select a lead who can record the exercise result in the plan's unit."
 msgstr "Seleccione un responsable que pueda registrar el resultado del ejercicio en la unidad del plan."
+
+msgctxt "process reference"
+msgid "Only the evaluator discards a draft or returned evaluation. An evaluation under review can be handed to another eligible reviewer who is not the evaluator. A draft or returned evaluation can be handed to another evaluator of its unit, with a reason."
+msgstr "Solo el evaluador descarta una evaluación en borrador o devuelta. Una evaluación en revisión puede pasarse a otro revisor elegible que no sea el evaluador. Una evaluación en borrador o devuelta puede pasarse a otro evaluador de su unidad, con un motivo."
+
+msgctxt "process reference"
+msgid "Draft outcome?: Submit for review → Submit supplier evaluation; Discard the draft → Discard a draft or returned evaluation; Hand to another evaluator → Hand the evaluation to another evaluator."
+msgstr "¿Destino del borrador?: Enviar a revisión → Enviar evaluación de proveedor; Descartar el borrador → Descartar una evaluación en borrador o devuelta; Pasar a otro evaluador → Pasar la evaluación a otro evaluador."
+
+msgctxt "process reference"
+msgid "Hand the evaluation to another evaluator"
+msgstr "Pasar la evaluación a otro evaluador"
+
+msgctxt "process reference"
+msgid "Hand to another evaluator"
+msgstr "Pasar a otro evaluador"
+
+msgctxt "process reference"
+msgid "On the evaluation page, the assigned evaluator discards an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted."
+msgstr "En la página de la evaluación, el evaluador asignado descarta una evaluación aún en borrador o devuelta. Las evaluaciones en revisión o aprobadas no se pueden eliminar."
+
+msgctxt "process reference"
+msgid "While the evaluation is a draft or was returned, choose another person who manages supplier evaluations in its unit and give a reason. The new evaluator is notified and continues the draft."
+msgstr "Mientras la evaluación esté en borrador o devuelta, elija otra persona que gestione evaluaciones de proveedores en su unidad e indique el motivo. El nuevo evaluador recibe aviso y continúa el borrador."
+
+msgctxt "process reference"
+msgid "Draft or returned evaluation and an eligible evaluator"
+msgstr "Evaluación en borrador o devuelta y un evaluador elegible"
+
+msgctxt "process reference"
+msgid "Evaluation with a new evaluator"
+msgstr "Evaluación con un nuevo evaluador"
+
+msgctxt "process reference"
+msgid "Evaluator unavailable before submission."
+msgstr "Evaluador no disponible antes del envío."
+
+msgctxt "process reference"
+msgid "Draft or returned evaluation; supplier evaluation management reassignment permission in the evaluation unit."
+msgstr "Evaluación en borrador o devuelta; permiso de reasignación de la gestión de evaluaciones de proveedores en la unidad de la evaluación."
+
+msgctxt "process reference"
+msgid "New evaluator, reason and the reassignment audit event."
+msgstr "Nuevo evaluador, motivo y el evento de auditoría de la reasignación."
+
+msgctxt "process reference"
+msgid "Only a draft or returned evaluation changes evaluator; the previous evaluator loses the draft."
+msgstr "Solo una evaluación en borrador o devuelta cambia de evaluador; el evaluador anterior deja de tener el borrador."
+
+msgid "Select a different evaluator from the current one."
+msgstr "Seleccione un evaluador distinto del actual."
+
+msgid "You do not have the permission to reassign the evaluation."
+msgstr "No tiene permiso para reasignar la evaluación."
+
+msgid "Supplier evaluation assigned to you: {value0}"
+msgstr "Evaluación de proveedor asignada a usted: {value0}"
+
+msgid "Draft evaluation discarded."
+msgstr "Evaluación en borrador descartada."
+
+msgid "Select a valid evaluator."
+msgstr "Seleccione un evaluador válido."
+
+msgid "Evaluator changed."
+msgstr "Evaluador cambiado."
+
+msgid "Change evaluator"
+msgstr "Cambiar evaluador"
+
+msgid "New evaluator"
+msgstr "Nuevo evaluador"
+
+msgid "Discard this draft evaluation?"
+msgstr "¿Descartar esta evaluación en borrador?"
