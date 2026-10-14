@@ -12,7 +12,7 @@
         <bpmn:flowNodeRef>Gateway_assigned</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_change_control_review_1</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Authorized manager">
+      <bpmn:lane id="Lane_1" name="Authorized reassigner">
         <bpmn:flowNodeRef>Activity_change_control_review_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>

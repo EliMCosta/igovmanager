@@ -6,7 +6,7 @@
   <bpmn:process id="Process_contract-review-reassign" isExecutable="false">
     <bpmn:documentation>While the record is under review, choose a different eligible reviewer who did not prepare it and give a reason. The new reviewer is notified and decides.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Authorized monitoring reviewer">
+      <bpmn:lane id="Lane_0" name="Authorized reassigner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_contract_review_reassign_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>

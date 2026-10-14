@@ -425,7 +425,7 @@
           "id": "reassign",
           "type": "userTask",
           "name": "Reassign reviewer",
-          "actor": "Authorized reviewer"
+          "actor": "Authorized reassigner"
         }
       ],
       "flows": [
@@ -15376,7 +15376,7 @@
       "purpose": "Review change independently",
       "inputs": "Change awaiting decision and eligible reviewer",
       "outputs": "Change with a new designated reviewer",
-      "actor": "Authorized manager",
+      "actor": "Authorized reassigner",
       "element_id": "Activity_change_control_review_reassign",
       "sources": [
         "governance/services/oversight.py#reassign_change"
@@ -19161,7 +19161,7 @@
         {
           "id": "reassign",
           "type": "userTask",
-          "actor": "Authorized monitoring reviewer",
+          "actor": "Authorized reassigner",
           "name": "Reassign the monitoring reviewer"
         },
         {
@@ -19721,7 +19721,7 @@
       "purpose": "Reassign the monitoring reviewer",
       "inputs": "Monitoring record under review and an eligible reviewer",
       "outputs": "Monitoring record with a new reviewer",
-      "actor": "Authorized monitoring reviewer",
+      "actor": "Authorized reassigner",
       "element_id": "Activity_reassign",
       "sources": [
         "governance/management_views/contracts.py#contract_review_reassign",
@@ -19732,7 +19732,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Authorized monitoring reviewer",
+          "actor": "Authorized reassigner",
           "name": "Activity ready"
         },
         {
@@ -19742,7 +19742,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Authorized monitoring reviewer",
+          "actor": "Authorized reassigner",
           "name": "Activity completed"
         }
       ],
@@ -19771,7 +19771,7 @@
       "purpose": "Reassign the monitoring reviewer",
       "inputs": "Monitoring record under review and an eligible reviewer",
       "outputs": "Monitoring record with a new reviewer",
-      "actor": "Authorized monitoring reviewer",
+      "actor": "Authorized reassigner",
       "element_id": "Activity_contract_review_reassign_1",
       "sources": [
         "governance/services/oversight.py#reassign_contract_review",
@@ -27839,7 +27839,7 @@
         {
           "id": "reassign",
           "type": "userTask",
-          "actor": "Authorized manager",
+          "actor": "Authorized reassigner",
           "name": "Reassign measurement reviewer"
         },
         {
@@ -28332,7 +28332,7 @@
       "purpose": "Reassign measurement reviewer",
       "inputs": "Measurement in review, eligible reviewer and reason",
       "outputs": "Measurement assigned to the new reviewer",
-      "actor": "Authorized manager",
+      "actor": "Authorized reassigner",
       "element_id": "Activity_reassign",
       "sources": [
         "governance/services/oversight.py#reassign_measurement"
@@ -28342,7 +28342,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Authorized manager",
+          "actor": "Authorized reassigner",
           "name": "Activity ready"
         },
         {
@@ -28352,7 +28352,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Authorized manager",
+          "actor": "Authorized reassigner",
           "name": "Activity completed"
         }
       ],
@@ -28464,7 +28464,7 @@
       "purpose": "Reassign measurement reviewer",
       "inputs": "Measurement in review, eligible reviewer and reason",
       "outputs": "Measurement assigned to the new reviewer",
-      "actor": "Authorized manager",
+      "actor": "Authorized reassigner",
       "element_id": "Activity_measurement_approval_reassign_1",
       "sources": [
         "governance/services/oversight.py#reassign_measurement"
@@ -44307,7 +44307,7 @@
       "purpose": "Reassign reviewer",
       "inputs": "Revision under review and another eligible reviewer",
       "outputs": "Revision assigned to the new reviewer",
-      "actor": "Authorized reviewer",
+      "actor": "Authorized reassigner",
       "element_id": "Activity_reassign",
       "sources": [
         "governance/services/guiding_documents.py#reassign_revision"
@@ -44318,13 +44318,13 @@
           "id": "start",
           "type": "startEvent",
           "name": "Activity ready",
-          "actor": "Authorized reviewer"
+          "actor": "Authorized reassigner"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Activity completed",
-          "actor": "Authorized reviewer"
+          "actor": "Authorized reassigner"
         },
         {
           "id": "guiding-documents-reassign-reassign",
@@ -44356,7 +44356,7 @@
       "purpose": "Reassign reviewer",
       "inputs": "Revision under review, new reviewer and reason",
       "outputs": "Revision assigned to the new reviewer",
-      "actor": "Authorized reviewer",
+      "actor": "Authorized reassigner",
       "element_id": "Activity_guiding_documents_reassign_reassign",
       "sources": [
         "governance/services/guiding_documents.py#reassign_revision"

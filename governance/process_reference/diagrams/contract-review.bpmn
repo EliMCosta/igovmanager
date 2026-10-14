@@ -22,7 +22,7 @@
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Authorized monitoring reviewer">
+      <bpmn:lane id="Lane_3" name="Authorized reassigner">
         <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>

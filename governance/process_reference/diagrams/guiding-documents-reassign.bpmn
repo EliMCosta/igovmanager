@@ -6,7 +6,7 @@
   <bpmn:process id="Process_guiding-documents-reassign" isExecutable="false">
     <bpmn:documentation>While the revision is under review, choose another eligible reviewer who is not an author and record the reason. The new reviewer is notified and a REASSIGN transition records both reviewers.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Authorized reviewer">
+      <bpmn:lane id="Lane_0" name="Authorized reassigner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_guiding_documents_reassign_reassign</bpmn:flowNodeRef>

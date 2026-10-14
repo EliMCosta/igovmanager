@@ -6,7 +6,7 @@
   <bpmn:process id="Process_measurement-approval-reassign" isExecutable="false">
     <bpmn:documentation>While the measurement is in review, a holder of indicator review reassignment authority in the indicator's unit designates another eligible reviewer, other than the recorder and the current reviewer, with a reason; the new reviewer is notified.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Authorized manager">
+      <bpmn:lane id="Lane_0" name="Authorized reassigner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_measurement_approval_reassign_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
