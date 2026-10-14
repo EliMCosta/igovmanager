@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Preserve foundation decision" processRef="Process_planning-foundation-freeze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-foundation-freeze" isExecutable="false">
-    <bpmn:documentation>Record the gate decision and freeze the approved preparation evidence.</bpmn:documentation>
+    <bpmn:documentation>Record the gate decision, or link the reused predecessor decision, and freeze the approved preparation evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_planning_foundation_freeze_1" name="Preserve foundation decision">
-      <bpmn:documentation>Record the gate decision and freeze the approved preparation evidence.</bpmn:documentation>
+      <bpmn:documentation>Record the gate decision, or link the reused predecessor decision, and freeze the approved preparation evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

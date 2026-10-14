@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Analyze shared solution alternatives" processRef="Process_demand-solutions-compare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-compare" isExecutable="false">
-    <bpmn:documentation>Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions.</bpmn:documentation>
+    <bpmn:documentation>Group accepted needs of the revision's inventory in a solution of the revision and compare its alternatives with proportional analysis; new solutions, procurement, partnerships, significant changes and high risk need complete analysis.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_demand_solutions_compare_1" name="Analyze shared solution alternatives">
-      <bpmn:documentation>Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions.</bpmn:documentation>
+      <bpmn:documentation>Group accepted needs of the revision's inventory in a solution of the revision and compare its alternatives with proportional analysis; new solutions, procurement, partnerships, significant changes and high risk need complete analysis.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

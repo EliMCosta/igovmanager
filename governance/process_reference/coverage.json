@@ -45,7 +45,7 @@
     },
     {
       "workflow": "demand-solutions",
-      "task": "demand-solutions-route-derive",
+      "task": "demand-solutions-propose-propose",
       "implementation": "governance/services/planning_value.py#adopt_demand"
     },
     {

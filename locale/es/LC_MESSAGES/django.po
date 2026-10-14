@@ -65429,3 +65429,1131 @@ msgstr "Evaluación en revisión; permiso de reasignación de la revisión de ev
 msgctxt "process reference"
 msgid "The evaluator is never the reviewer."
 msgstr "El evaluador nunca es el revisor."
+
+msgctxt "process reference"
+msgid "An unchanged work plan whose predecessor's approved decision matches its content reuses that decision on submission and skips the deliberation."
+msgstr "Un plan de trabajo sin cambios cuya decisión aprobada del predecesor coincide con su contenido reutiliza esa decisión al enviarse y omite la deliberación."
+
+msgctxt "process reference"
+msgid "A planning manager holding reassign authority in every unit of the cycle may replace the decision recorder of a record in deliberation, giving a reason; the replacement must differ from the submitter and be eligible for the body deliberating the current stage."
+msgstr "Un gestor de planificación con autoridad de reasignación en todas las unidades del ciclo puede reemplazar al registrador de decisión de un registro en deliberación, indicando el motivo; el reemplazo debe ser distinto de quien envió y apto para el órgano que delibera la etapa actual."
+
+msgctxt "process reference"
+msgid "Equivalent approved work plan?: Yes; same approved content → Preserve foundation decision; No → Record governing-body decision."
+msgstr "¿Plan de trabajo aprobado equivalente?: Sí; mismo contenido aprobado → Preservar la decisión de la base; No → Registrar decisión del órgano de gobernanza."
+
+msgctxt "process reference"
+msgid "Equivalent approved work plan?"
+msgstr "¿Plan de trabajo aprobado equivalente?"
+
+msgctxt "process reference"
+msgid "Yes; same approved content"
+msgstr "Sí; mismo contenido aprobado"
+
+msgctxt "process reference"
+msgid "Resolve preparation issues and designate an eligible decision recorder; an unchanged work plan reuses its predecessor's approval."
+msgstr "Resuelva los pendientes de la preparación y designe un registrador de decisión apto; un plan de trabajo sin cambios reutiliza la aprobación del predecesor."
+
+msgctxt "process reference"
+msgid "Prepared work plan and eligible recorder. Planning management publish authority as cycle owner or team member; scope, current guiding documents, coordination, principles, mission and vision recorded."
+msgstr "Plan de trabajo preparado y registrador apto. Autoridad de publicación en la gestión de la planificación como responsable del ciclo o miembro del equipo; alcance, documentos orientadores vigentes, coordinación, principios, misión y visión registrados."
+
+msgctxt "process reference"
+msgid "Record the decision, supporting minutes or official address, and return rationale where needed. Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled."
+msgstr "Registre la decisión, el acta de apoyo o la dirección oficial y, cuando sea necesario, la justificación de la devolución. Reemplace al registrador de decisión del registro en deliberación por un miembro apto del órgano deliberante, indicando el motivo. El nuevo registrador es notificado y la solicitud del anterior se da por atendida."
+
+msgctxt "process reference"
+msgid "Replace the recorder?"
+msgstr "¿Reemplazar al registrador?"
+
+msgctxt "process reference"
+msgid "Reassign the decision recorder"
+msgstr "Reasignar al registrador de decisión"
+
+msgctxt "process reference"
+msgid "Work plan in deliberation. Only the assigned recorder, still eligible for the preparation body, records it; content changed after submission is refused."
+msgstr "Plan de trabajo en deliberación. Solo el registrador designado, aún apto para el órgano de la preparación, la registra; el contenido modificado tras el envío se rechaza."
+
+msgctxt "process reference"
+msgid "Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled."
+msgstr "Reemplace al registrador de decisión del registro en deliberación por un miembro apto del órgano deliberante, indicando el motivo. El nuevo registrador es notificado y la solicitud del anterior se da por atendida."
+
+msgctxt "process reference"
+msgid "Record in deliberation, eligible replacement and reason"
+msgstr "Registro en deliberación, reemplazo apto y motivo"
+
+msgctxt "process reference"
+msgid "Replaced decision recorder"
+msgstr "Registrador de decisión reemplazado"
+
+msgctxt "process reference"
+msgid "Decision recorder unable to record the deliberation."
+msgstr "Registrador de decisión impedido de registrar la deliberación."
+
+msgctxt "process reference"
+msgid "Record in deliberation. Planning management reassign authority in every unit of the cycle; the replacement passes the decision-recorder rules for the same body."
+msgstr "Registro en deliberación. Autoridad de reasignación en la gestión de la planificación en todas las unidades del ciclo; el reemplazo cumple las reglas de registrador de decisión del mismo órgano."
+
+msgctxt "process reference"
+msgid "Replaced decision recorder. Verify the recorded reason and the notice to the new recorder."
+msgstr "Registrador de decisión reemplazado. Verifique el motivo registrado y el aviso al nuevo registrador."
+
+msgctxt "process reference"
+msgid "Record the gate decision, or link the reused predecessor decision, and freeze the approved preparation evidence."
+msgstr "Registre la decisión de la etapa, o vincule la decisión reutilizada del predecesor, y congele las evidencias aprobadas de la preparación."
+
+msgctxt "process reference"
+msgid "Priority criterion weights total 100%; each accepted need is scored from 0 to 5 on every criterion."
+msgstr "Los pesos de los criterios de prioridad suman 100%; cada necesidad aceptada se puntúa de 0 a 5 en todos los criterios."
+
+msgctxt "process reference"
+msgid "The cycle's managers (planning management as cycle owner or team member) open, extend and close the collection, triage, score, rank and consolidate needs; coordinators and collaborators with planning contribution for a unit draft and send its needs."
+msgstr "Los gestores del ciclo (gestión de la planificación como responsable del ciclo o miembro del equipo) abren, prorrogan y cierran la recopilación y clasifican, puntúan, ordenan y consolidan las necesidades; coordinadores y colaboradores con contribución de planificación para una unidad redactan y envían sus necesidades."
+
+msgctxt "process reference"
+msgid "A returned need goes back to its sender and may be resent after the collection closes; consolidation is refused while any need is submitted or returned."
+msgstr "Una necesidad devuelta vuelve a quien la envió y puede reenviarse tras el cierre de la recopilación; la consolidación se rechaza mientras haya necesidades enviadas o devueltas."
+
+msgctxt "process reference"
+msgid "An unchanged inventory whose predecessor's approved decision matches its content reuses that decision on submission and is approved without deliberation."
+msgstr "Un inventario sin cambios cuya decisión aprobada del predecesor coincide con su contenido reutiliza esa decisión al enviarse y se aprueba sin deliberación."
+
+msgctxt "process reference"
+msgid "A returned inventory reopens the triage of its needs and lets the collection be opened again."
+msgstr "Un inventario devuelto reabre la clasificación de sus necesidades y permite volver a abrir la recopilación."
+
+msgctxt "process reference"
+msgid "Equivalent approved inventory?: Yes; same approved content → Freeze inventory decision; No → Review inventory decision."
+msgstr "¿Inventario aprobado equivalente?: Sí; mismo contenido aprobado → Congelar decisión del inventario; No → Revisar la decisión sobre el inventario."
+
+msgctxt "process reference"
+msgid "Work plan approved"
+msgstr "Plan de trabajo aprobado"
+
+msgctxt "process reference"
+msgid "Equivalent approved inventory?"
+msgstr "¿Inventario aprobado equivalente?"
+
+msgctxt "process reference"
+msgid "Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline."
+msgstr "Redacte cada necesidad de una unidad cubierta, vincúlela a un objetivo organizacional del ciclo y envíela mientras la recopilación esté abierta; la envía quien la solicitó o un coordinador de la unidad. Corrija y reenvíe las necesidades devueltas, también tras el cierre de la recopilación. Acepte, devuelva, fusione o rechace cada necesidad enviada, indicando el motivo salvo en la aceptación; la aceptación vuelve a verificar la alineación y una necesidad solo se fusiona con una necesidad aceptada de la misma campaña. Tras la devolución del inventario, las necesidades ya decididas pueden clasificarse de nuevo. Abra la recopilación dentro de su período, una vez aprobado el plan de trabajo; se notifica a los contribuyentes. Prorrogue una recopilación abierta a una fecha posterior con una justificación, que se comunica a los contribuyentes. Cada día, recuerde al responsable del ciclo las recopilaciones que cierran en 15 días o menos y, en los últimos 3 días, a todos los contribuyentes, una vez por plazo."
+
+msgctxt "process reference"
+msgid "Triaged needs with source lineage"
+msgstr "Necesidades clasificadas con linaje de origen"
+
+msgctxt "process reference"
+msgid "Triage outcome?"
+msgstr "¿Cuál es el resultado de la clasificación?"
+
+msgctxt "process reference"
+msgid "Accepted, merged or rejected"
+msgstr "Aceptada, fusionada o rechazada"
+
+msgctxt "process reference"
+msgid "Open and extend the collection"
+msgstr "Abrir y prorrogar la recopilación"
+
+msgctxt "process reference"
+msgid "Remind of the collection deadline"
+msgstr "Recordar el plazo de la recopilación"
+
+msgctxt "process reference"
+msgid "Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes."
+msgstr "Redacte cada necesidad de una unidad cubierta, vincúlela a un objetivo organizacional del ciclo y envíela mientras la recopilación esté abierta; la envía quien la solicitó o un coordinador de la unidad. Corrija y reenvíe las necesidades devueltas, también tras el cierre de la recopilación."
+
+msgctxt "process reference"
+msgid "Open collection and institutional objectives"
+msgstr "Recopilación abierta y objetivos institucionales"
+
+msgctxt "process reference"
+msgid "Submitted needs"
+msgstr "Necesidades enviadas"
+
+msgctxt "process reference"
+msgid "Open collection and institutional objectives available."
+msgstr "Recopilación abierta y objetivos institucionales disponibles."
+
+msgctxt "process reference"
+msgid "Open collection within its period, or a returned need. Coordinator or collaborator of the cycle team with planning contribution for the unit."
+msgstr "Recopilación abierta dentro de su período, o necesidad devuelta. Coordinador o colaborador del equipo del ciclo con contribución de planificación para la unidad."
+
+msgctxt "process reference"
+msgid "Submitted needs. Verify each need's alignment and submission record."
+msgstr "Necesidades enviadas. Verifique la alineación y el registro de envío de cada necesidad."
+
+msgctxt "process reference"
+msgid "Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again."
+msgstr "Acepte, devuelva, fusione o rechace cada necesidad enviada, indicando el motivo salvo en la aceptación; la aceptación vuelve a verificar la alineación y una necesidad solo se fusiona con una necesidad aceptada de la misma campaña. Tras la devolución del inventario, las necesidades ya decididas pueden clasificarse de nuevo."
+
+msgctxt "process reference"
+msgid "Accepted, merged, returned or rejected needs"
+msgstr "Necesidades aceptadas, fusionadas, devueltas o rechazadas"
+
+msgctxt "process reference"
+msgid "Submitted needs available."
+msgstr "Necesidades enviadas disponibles."
+
+msgctxt "process reference"
+msgid "Submitted needs in an open or closed collection. Planning management execute authority as cycle owner or team member."
+msgstr "Necesidades enviadas en una recopilación abierta o cerrada. Autoridad de ejecución en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Accepted, merged, returned or rejected needs. Verify the recorded reason and the requester notice."
+msgstr "Necesidades aceptadas, fusionadas, devueltas o rechazadas. Verifique el motivo registrado y el aviso a quien la solicitó."
+
+msgctxt "process reference"
+msgid "Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told."
+msgstr "Abra la recopilación dentro de su período, una vez aprobado el plan de trabajo; se notifica a los contribuyentes. Prorrogue una recopilación abierta a una fecha posterior con una justificación, que se comunica a los contribuyentes."
+
+msgctxt "process reference"
+msgid "Approved work plan, collection period and contributors"
+msgstr "Plan de trabajo aprobado, período de la recopilación y contribuyentes"
+
+msgctxt "process reference"
+msgid "Open collection and notified contributors"
+msgstr "Recopilación abierta y contribuyentes notificados"
+
+msgctxt "process reference"
+msgid "Work plan approved and collection period started."
+msgstr "Plan de trabajo aprobado y período de la recopilación iniciado."
+
+msgctxt "process reference"
+msgid "Approved work plan. Planning management execute authority as cycle owner or team member."
+msgstr "Plan de trabajo aprobado. Autoridad de ejecución en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Open collection and notified contributors. Verify the recorded opening or extension and its reason."
+msgstr "Recopilación abierta y contribuyentes notificados. Verifique la apertura o prórroga registrada y su motivo."
+
+msgctxt "process reference"
+msgid "Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline."
+msgstr "Cada día, recuerde al responsable del ciclo las recopilaciones que cierran en 15 días o menos y, en los últimos 3 días, a todos los contribuyentes, una vez por plazo."
+
+msgctxt "process reference"
+msgid "Open collections ending within 15 days"
+msgstr "Recopilaciones abiertas que cierran en 15 días o menos"
+
+msgctxt "process reference"
+msgid "Collection deadline reminders"
+msgstr "Recordatorios del plazo de la recopilación"
+
+msgctxt "process reference"
+msgid "Daily planning alert job."
+msgstr "Proceso diario de alertas de la planificación."
+
+msgctxt "process reference"
+msgid "Daily scheduler running."
+msgstr "Programador diario en ejecución."
+
+msgctxt "process reference"
+msgid "Collection deadline reminders. Verify the notifications recorded for each deadline."
+msgstr "Recordatorios del plazo de la recopilación. Verifique las notificaciones registradas para cada plazo."
+
+msgctxt "process reference"
+msgid "Close the collection, then score each accepted need from 0 to 5 on every criterion, with weights totaling 100%, and justify manual rank changes. Consolidate once no need is submitted or returned and every accepted need is scored, then submit the inventory with an eligible decision recorder; an unchanged inventory reuses its predecessor's approval."
+msgstr "Cierre la recopilación y luego puntúe cada necesidad aceptada de 0 a 5 en todos los criterios, con pesos que suman 100%, y justifique los cambios manuales de posición. Consolide cuando no haya necesidades enviadas o devueltas y todas las aceptadas estén puntuadas; luego envíe el inventario con un registrador de decisión apto. Un inventario sin cambios reutiliza la aprobación del predecesor."
+
+msgctxt "process reference"
+msgid "Close the collection, then score each accepted need from 0 to 5 on every criterion, with weights totaling 100%, and justify manual rank changes."
+msgstr "Cierre la recopilación y luego puntúe cada necesidad aceptada de 0 a 5 en todos los criterios, con pesos que suman 100%, y justifique los cambios manuales de posición."
+
+msgctxt "process reference"
+msgid "Open collection to close, then accepted needs and criteria. Planning management execute authority as cycle owner or team member."
+msgstr "Recopilación abierta por cerrar, luego necesidades aceptadas y criterios. Autoridad de ejecución en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Consolidate once no need is submitted or returned and every accepted need is scored, then submit the inventory with an eligible decision recorder; an unchanged inventory reuses its predecessor's approval."
+msgstr "Consolide cuando no haya necesidades enviadas o devueltas y todas las aceptadas estén puntuadas; luego envíe el inventario con un registrador de decisión apto. Un inventario sin cambios reutiliza la aprobación del predecesor."
+
+msgctxt "process reference"
+msgid "Closed scored campaign. Planning management execute authority to consolidate and publish authority to submit, as cycle owner or team member."
+msgstr "Campaña cerrada y puntuada. Autoridad de ejecución para consolidar y de publicación para enviar, en la gestión de la planificación, como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Check the prioritized needs and record approval or justified return; a return closes the consolidation for rework. Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled."
+msgstr "Verifique las necesidades priorizadas y registre la aprobación o la devolución justificada; la devolución deshace la consolidación para retrabajo. Reemplace al registrador de decisión del registro en deliberación por un miembro apto del órgano deliberante, indicando el motivo. El nuevo registrador es notificado y la solicitud del anterior se da por atendida."
+
+msgctxt "process reference"
+msgid "Check the prioritized needs and record approval or justified return; a return closes the consolidation for rework."
+msgstr "Verifique las necesidades priorizadas y registre la aprobación o la devolución justificada; la devolución deshace la consolidación para retrabajo."
+
+msgctxt "process reference"
+msgid "Inventory in deliberation. Only the assigned recorder, still eligible for the inventory body, records it; content changed after submission is refused."
+msgstr "Inventario en deliberación. Solo el registrador designado, aún apto para el órgano del inventario, la registra; el contenido modificado tras el envío se rechaza."
+
+msgctxt "process reference"
+msgid "Preserve the approved or reused inventory decision as the cycle's current base for subsequent plans and retain source need lineage."
+msgstr "Preserve la decisión aprobada o reutilizada del inventario como base vigente del ciclo para los planes siguientes y conserve el linaje de las necesidades de origen."
+
+msgctxt "process reference"
+msgid "Only the submitter withdraws a revision in appraisal or final review, with a reason; it returns to draft and its recorder is cleared."
+msgstr "Solo quien envió retira una revisión en apreciación o en revisión final, con motivo; vuelve a borrador y se quita su registrador."
+
+msgctxt "process reference"
+msgid "A plan with no revision in progress may record an already approved historical plan, which becomes the revision in force."
+msgstr "Un plan sin revisión en curso puede registrar un plan histórico ya aprobado, que pasa a ser la revisión en vigor."
+
+msgctxt "process reference"
+msgid "Submit or discard?: Submit → Submit plan revision; Discard → Discard the revision."
+msgstr "¿Enviar o descartar?: Enviar → Enviar revisión del plan; Descartar → Descartar la revisión."
+
+msgctxt "process reference"
+msgid "Committee appraisal outcome?: Return → Define strategy and alignment; Approve → Record final plan decision; Withdrawn by the submitter → Withdraw from deliberation."
+msgstr "¿Cuál es el resultado de la apreciación del comité?: Devolver → Definir estrategia y alineación; Aprobar → Registrar decisión final del plan; Retirada por quien envió → Retirar de la deliberación."
+
+msgctxt "process reference"
+msgid "Final decision outcome?: Return with reason → Define strategy and alignment; Approve → Freeze revision and queue artifacts; Withdrawn by the submitter → Withdraw from deliberation."
+msgstr "¿Cuál es el resultado de la decisión final?: Devolver con motivo → Definir estrategia y alineación; Aprobar → Congelar revisión y encolar artefactos; Retirada por quien envió → Retirar de la deliberación."
+
+msgctxt "process reference"
+msgid "Historical plan to record"
+msgstr "Plan histórico por registrar"
+
+msgctxt "process reference"
+msgid "Committee appraisal outcome?"
+msgstr "¿Cuál es el resultado de la apreciación del comité?"
+
+msgctxt "process reference"
+msgid "Final decision outcome?"
+msgstr "¿Cuál es el resultado de la decisión final?"
+
+msgctxt "process reference"
+msgid "Withdraw from deliberation"
+msgstr "Retirar de la deliberación"
+
+msgctxt "process reference"
+msgid "Register a historical plan"
+msgstr "Registrar un plan histórico"
+
+msgctxt "process reference"
+msgid "Historical plan in force"
+msgstr "Plan histórico en vigor"
+
+msgctxt "process reference"
+msgid "Withdrawn by the submitter"
+msgstr "Retirada por quien envió"
+
+msgctxt "process reference"
+msgid "Complete current strategic revision with an approved planning base. Planning management publish authority as cycle owner or team member; someone eligible to record both the appraisal and the final approval. In consolidated mode, every accepted need is covered by an action or deferred with a reason."
+msgstr "Revisión estratégica actual completa, con base de planificación aprobada. Autoridad de publicación en la gestión de la planificación como responsable del ciclo o miembro del equipo; alguien apto para registrar tanto la apreciación como la aprobación final. En modo consolidado, toda necesidad aceptada está cubierta por una acción o aplazada con motivo."
+
+msgctxt "process reference"
+msgid "After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return. Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled."
+msgstr "Tras el dictamen del comité, registre la decisión final de la autoridad sobre el mismo hash de contenido, con evidencia o motivo de la devolución. Reemplace al registrador de decisión del registro en deliberación por un miembro apto del órgano deliberante, indicando el motivo. El nuevo registrador es notificado y la solicitud del anterior se da por atendida."
+
+msgctxt "process reference"
+msgid "Appraised revision in review. Only the assigned recorder, eligible for the plan's approving body, records it; approval is refused if the content, technical evidence or authority changed."
+msgstr "Revisión apreciada en revisión final. Solo el registrador designado, apto para el órgano aprobador del plan, la registra; la aprobación se rechaza si cambiaron el contenido, las evidencias técnicas o la autoridad."
+
+msgctxt "process reference"
+msgid "Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts. On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse."
+msgstr "Congele la revisión aprobada o reutilizada, sustituya la revisión anterior en vigor y cancele sus períodos de seguimiento abiertos; abra los nuevos períodos de seguimiento, marque como planificadas las demandas que cubre y encole los artefactos internos y públicos. Con una nueva revisión estratégica en vigor, devuelva para reajuste las revisiones tácticas en deliberación sobre la anterior, redirija hacia ella los borradores tácticos abiertos dentro de su ventana o pida al responsable del ciclo que corrija las correspondencias faltantes, saque de vigor los planes tácticos que ya no mantiene y, cuando su aprobación se reutilizó, apruebe por reutilización los borradores tácticos sin cambios."
+
+msgctxt "process reference"
+msgid "Realign dependent tactical plans"
+msgstr "Realinear los planes tácticos dependientes"
+
+msgctxt "process reference"
+msgid "Freeze the approved or reused revision, supersede the prior revision in force and cancel its open monitoring periods; open the new monitoring periods, mark the demands it covers as planned and queue internal and public artifacts."
+msgstr "Congele la revisión aprobada o reutilizada, sustituya la revisión anterior en vigor y cancele sus períodos de seguimiento abiertos; abra los nuevos períodos de seguimiento, marque como planificadas las demandas que cubre y encole los artefactos internos y públicos."
+
+msgctxt "process reference"
+msgid "On a new strategic revision in force, return tactical revisions in deliberation on the previous one for realignment, retarget open tactical drafts within its window or ask the cycle owner to correct missing correspondences, take out of force the tactical plans it no longer holds and, when its own approval was reused, approve unchanged tactical drafts by reuse."
+msgstr "Con una nueva revisión estratégica en vigor, devuelva para reajuste las revisiones tácticas en deliberación sobre la anterior, redirija hacia ella los borradores tácticos abiertos dentro de su ventana o pida al responsable del ciclo que corrija las correspondencias faltantes, saque de vigor los planes tácticos que ya no mantiene y, cuando su aprobación se reutilizó, apruebe por reutilización los borradores tácticos sin cambios."
+
+msgctxt "process reference"
+msgid "Approved strategic revision and dependent tactical revisions"
+msgstr "Revisión estratégica aprobada y revisiones tácticas dependientes"
+
+msgctxt "process reference"
+msgid "Returned, retargeted, carried or invalidated tactical revisions"
+msgstr "Revisiones tácticas devueltas, redirigidas, aprobadas por reutilización o invalidadas"
+
+msgctxt "process reference"
+msgid "New strategic revision approved."
+msgstr "Nueva revisión estratégica aprobada."
+
+msgctxt "process reference"
+msgid "Approved strategic revision with a predecessor."
+msgstr "Revisión estratégica aprobada con predecesora."
+
+msgctxt "process reference"
+msgid "Returned, retargeted, carried or invalidated tactical revisions. Verify the recorded transitions and the notices to submitters and the cycle owner."
+msgstr "Revisiones tácticas devueltas, redirigidas, aprobadas por reutilización o invalidadas. Verifique las transiciones registradas y los avisos a quienes enviaron y al responsable del ciclo."
+
+msgctxt "process reference"
+msgid "Submission requires every accepted need of the inventory to be covered by an action or deferred with a reason."
+msgstr "El envío exige que toda necesidad aceptada del inventario esté cubierta por una acción o aplazada con motivo."
+
+msgctxt "process reference"
+msgid "Committee appraisal outcome?: Return → Define tactical delivery; Approve → Record final plan decision; Withdrawn by the submitter → Withdraw from deliberation."
+msgstr "¿Cuál es el resultado de la apreciación del comité?: Devolver → Definir la entrega táctica; Aprobar → Registrar decisión final del plan; Retirada por quien envió → Retirar de la deliberación."
+
+msgctxt "process reference"
+msgid "Final decision outcome?: Return with reason → Define tactical delivery; Approve → Freeze revision and queue artifacts; Withdrawn by the submitter → Withdraw from deliberation."
+msgstr "¿Cuál es el resultado de la decisión final?: Devolver con motivo → Definir la entrega táctica; Aprobar → Congelar revisión y encolar artefactos; Retirada por quien envió → Retirar de la deliberación."
+
+msgctxt "process reference"
+msgid "Realignment outcome?: Returned, retargeted or out of force → Define tactical delivery; Unchanged draft; approvals reused → Freeze revision and queue artifacts; Still held; stays in force → Tactical revision stays in force."
+msgstr "¿Cuál es el resultado del reajuste?: Devuelta, redirigida o fuera de vigor → Definir la entrega táctica; Borrador sin cambios; aprobaciones reutilizadas → Congelar revisión y encolar artefactos; Aún mantenida; permanece en vigor → La revisión táctica permanece en vigor."
+
+msgctxt "process reference"
+msgid "New strategic revision approved"
+msgstr "Nueva revisión estratégica aprobada"
+
+msgctxt "process reference"
+msgid "Realign to the approved strategy"
+msgstr "Realinear a la estrategia aprobada"
+
+msgctxt "process reference"
+msgid "Realignment outcome?"
+msgstr "¿Cuál es el resultado del reajuste?"
+
+msgctxt "process reference"
+msgid "Tactical revision stays in force"
+msgstr "La revisión táctica permanece en vigor"
+
+msgctxt "process reference"
+msgid "Returned, retargeted or out of force"
+msgstr "Devuelta, redirigida o fuera de vigor"
+
+msgctxt "process reference"
+msgid "Unchanged draft; approvals reused"
+msgstr "Borrador sin cambios; aprobaciones reutilizadas"
+
+msgctxt "process reference"
+msgid "Still held; stays in force"
+msgstr "Aún mantenida; permanece en vigor"
+
+msgctxt "process reference"
+msgid "Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs; detail here the solutions chosen in the strategic plan. Complete resource commitments, assurance and execution arrangements before submission. Include each accepted need not covered by an action, or defer it with a reason, one by one or below a rank cut-off; an included need must be covered by an action and a deferred one must not be."
+msgstr "Defina los objetivos tácticos bajo los objetivos estratégicos de TI, con KPIs/KRIs, metas y programas, y luego los objetivos operativos, con KPIs, metas y acciones vinculadas a las necesidades aceptadas; detalle aquí las soluciones elegidas en el plan estratégico. Complete los compromisos de recursos, el aseguramiento y los acuerdos de ejecución antes del envío. Incluya cada necesidad aceptada no cubierta por una acción, o aplácela con motivo, una a una o por debajo de una línea de corte de la clasificación; una necesidad incluida debe estar cubierta por una acción y una aplazada no puede estarlo."
+
+msgctxt "process reference"
+msgid "Decide the destination of each accepted need"
+msgstr "Decidir el destino de cada necesidad aceptada"
+
+msgctxt "process reference"
+msgid "Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs; detail here the solutions chosen in the strategic plan."
+msgstr "Defina los objetivos tácticos bajo los objetivos estratégicos de TI, con KPIs/KRIs, metas y programas, y luego los objetivos operativos, con KPIs, metas y acciones vinculadas a las necesidades aceptadas; detalle aquí las soluciones elegidas en el plan estratégico."
+
+msgctxt "process reference"
+msgid "Include each accepted need not covered by an action, or defer it with a reason, one by one or below a rank cut-off; an included need must be covered by an action and a deferred one must not be."
+msgstr "Incluya cada necesidad aceptada no cubierta por una acción, o aplácela con motivo, una a una o por debajo de una línea de corte de la clasificación; una necesidad incluida debe estar cubierta por una acción y una aplazada no puede estarlo."
+
+msgctxt "process reference"
+msgid "Accepted needs and draft actions"
+msgstr "Necesidades aceptadas y acciones en borrador"
+
+msgctxt "process reference"
+msgid "Included and deferred needs"
+msgstr "Necesidades incluidas y aplazadas"
+
+msgctxt "process reference"
+msgid "Accepted needs and draft actions available."
+msgstr "Necesidades aceptadas y acciones en borrador disponibles."
+
+msgctxt "process reference"
+msgid "Draft or returned tactical revision. Planning management update authority as cycle owner or team member."
+msgstr "Revisión táctica en borrador o devuelta. Autoridad de actualización en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Included and deferred needs. Verify each recorded disposition and deferral reason."
+msgstr "Necesidades incluidas y aplazadas. Verifique cada destino registrado y el motivo del aplazamiento."
+
+msgctxt "process reference"
+msgid "Complete current tactical revision with an approved planning base. Planning management publish authority as cycle owner or team member; someone eligible to record both the appraisal and the final approval. Every accepted need is covered by an action or deferred with a reason, and each action stays within the window of the strategic action authorizing it."
+msgstr "Revisión táctica actual completa, con base de planificación aprobada. Autoridad de publicación en la gestión de la planificación como responsable del ciclo o miembro del equipo; alguien apto para registrar tanto la apreciación como la aprobación final. Toda necesidad aceptada está cubierta por una acción o aplazada con motivo, y cada acción queda dentro de la ventana de la acción estratégica que la autoriza."
+
+msgctxt "process reference"
+msgid "Verified, routed, deferred or withdrawn demand"
+msgstr "Demanda verificada, derivada, aplazada o retirada"
+
+msgctxt "process reference"
+msgid "Demand registered or referred"
+msgstr "Demanda registrada o derivada"
+
+msgctxt "process reference"
+msgid "Open untriaged demands become a task for the unit's planning managers, who hold planning management execute authority; owners and requesters who only contribute do not triage. The requester is notified of the triage, the proposal to a collection and the plan approval."
+msgstr "Las demandas abiertas sin clasificar se convierten en tarea para los gestores de planificación de la unidad, que tienen autoridad de ejecución en la gestión de la planificación; responsables y solicitantes que solo contribuyen no las clasifican. Quien la solicitó es notificado de la clasificación, de la propuesta a una recopilación y de la aprobación del plan."
+
+msgctxt "process reference"
+msgid "Proposing a demand still awaiting triage to a needs collection records its triage as plan investment."
+msgstr "Proponer a la recopilación de necesidades una demanda aún pendiente de clasificación registra su clasificación como inversión del plan."
+
+msgctxt "process reference"
+msgid "An open, planned or awaiting-verification demand can be triaged again; an existing service or improvement referral is kept, and a different destination needs another demand."
+msgstr "Una demanda abierta, planificada o pendiente de verificación puede clasificarse de nuevo; la derivación existente a un servicio o mejora se conserva, y un destino distinto exige otra demanda."
+
+msgctxt "process reference"
+msgid "Approving a plan revision that covers the demand marks it planned. It is marked ready for verification by hand, once an approved plan action covers it or its service referral task is done with handover evidence, and after every operational handover of its actions is accepted."
+msgstr "Aprobar una revisión de plan que cubre la demanda la marca como planificada. Se marca manualmente como lista para verificación cuando una acción de plan aprobada la cubre o la tarea de derivación al servicio está concluida con evidencia de traspaso, y después de aceptado cada traspaso operativo de sus acciones."
+
+msgctxt "process reference"
+msgid "The demand owner reviews each committed indicator with approved measurements; the demand is satisfied only when every target is met, otherwise a follow-up review is scheduled."
+msgstr "El responsable de la demanda revisa cada indicador comprometido con mediciones aprobadas; la demanda solo se satisface cuando se alcanzan todas las metas; de lo contrario, se programa una nueva revisión."
+
+msgctxt "process reference"
+msgid "A demand may be withdrawn or reopened with a reason; a satisfied or withdrawn demand is reopened before any change."
+msgstr "Una demanda puede retirarse o reabrirse con motivo; una demanda satisfecha o retirada se reabre antes de cualquier cambio."
+
+msgctxt "process reference"
+msgid "Triage disposition?: Plan investment → Propose the demand to a needs collection; Existing service → Deliver through the service owner; Service improvement → Deliver through the service owner; Existing initiative → Routed to an existing initiative; Deferred → Demand deferred."
+msgstr "¿Cuál es el destino de la clasificación?: Inversión del plan → Proponer la demanda a la recopilación de necesidades; Servicio existente → Entregar a través del responsable del servicio; Mejora de servicio → Entregar a través del responsable del servicio; Iniciativa existente → Derivada a una iniciativa existente; Aplazada → Demanda aplazada."
+
+msgctxt "process reference"
+msgid "Need accepted?: Accepted or merged → Analyze shared solution alternatives; Rejected or left unsent → Propose the demand to a needs collection."
+msgstr "¿Se aceptó la necesidad?: Aceptada o fusionada → Analizar alternativas de solución compartida; Rechazada o no enviada → Proponer la demanda a la recopilación de necesidades."
+
+msgctxt "process reference"
+msgid "Tactical action in force?: No; only the strategy covers it → Detail the solution in the tactical plan; Yes → Create or link a project for each action."
+msgstr "¿Hay una acción táctica en vigor?: No; solo la estrategia la cubre → Detallar la solución en el plan táctico; Sí → Crear o vincular un proyecto para cada acción."
+
+msgctxt "process reference"
+msgid "Every committed target met?: Yes → Demand satisfied; No; follow-up scheduled → Review delivered value."
+msgstr "¿Se alcanzaron todas las metas comprometidas?: Sí → Demanda satisfecha; No; seguimiento programado → Revisar el valor entregado."
+
+msgctxt "process reference"
+msgid "Withdraw or reopen?: Withdraw → Demand withdrawn; Reopen → Triage the demand."
+msgstr "¿Retirar o reabrir?: Retirar → Demanda retirada; Reabrir → Clasificar la demanda."
+
+msgctxt "process reference"
+msgid "Withdrawal or reopening requested"
+msgstr "Retiro o reapertura solicitada"
+
+msgctxt "process reference"
+msgid "Register or refer a demand"
+msgstr "Registrar o derivar una demanda"
+
+msgctxt "process reference"
+msgid "Triage the demand"
+msgstr "Clasificar la demanda"
+
+msgctxt "process reference"
+msgid "Triage disposition?"
+msgstr "¿Cuál es el destino de la clasificación?"
+
+msgctxt "process reference"
+msgid "Propose the demand to a needs collection"
+msgstr "Proponer la demanda a la recopilación de necesidades"
+
+msgctxt "process reference"
+msgid "Qualify the proposed need"
+msgstr "Calificar la necesidad propuesta"
+
+msgctxt "process reference"
+msgid "Need accepted?"
+msgstr "¿Se aceptó la necesidad?"
+
+msgctxt "process reference"
+msgid "Tactical action in force?"
+msgstr "¿Hay una acción táctica en vigor?"
+
+msgctxt "process reference"
+msgid "Detail the solution in the tactical plan"
+msgstr "Detallar la solución en el plan táctico"
+
+msgctxt "process reference"
+msgid "Create or link a project for each action"
+msgstr "Crear o vincular un proyecto para cada acción"
+
+msgctxt "process reference"
+msgid "Deliver through the service owner"
+msgstr "Entregar a través del responsable del servicio"
+
+msgctxt "process reference"
+msgid "Mark the demand ready for verification"
+msgstr "Marcar la demanda como lista para verificación"
+
+msgctxt "process reference"
+msgid "Every committed target met?"
+msgstr "¿Se alcanzaron todas las metas comprometidas?"
+
+msgctxt "process reference"
+msgid "Demand satisfied"
+msgstr "Demanda satisfecha"
+
+msgctxt "process reference"
+msgid "Routed to an existing initiative"
+msgstr "Derivada a una iniciativa existente"
+
+msgctxt "process reference"
+msgid "Demand deferred"
+msgstr "Demanda aplazada"
+
+msgctxt "process reference"
+msgid "Withdraw or reopen the demand"
+msgstr "Retirar o reabrir la demanda"
+
+msgctxt "process reference"
+msgid "Withdraw or reopen?"
+msgstr "¿Retirar o reabrir?"
+
+msgctxt "process reference"
+msgid "Demand withdrawn"
+msgstr "Demanda retirada"
+
+msgctxt "process reference"
+msgid "Plan investment"
+msgstr "Inversión del plan"
+
+msgctxt "process reference"
+msgid "Existing service"
+msgstr "Servicio existente"
+
+msgctxt "process reference"
+msgid "Service improvement"
+msgstr "Mejora de servicio"
+
+msgctxt "process reference"
+msgid "Existing initiative"
+msgstr "Iniciativa existente"
+
+msgctxt "process reference"
+msgid "Deferred"
+msgstr "Aplazada"
+
+msgctxt "process reference"
+msgid "Accepted or merged"
+msgstr "Aceptada o fusionada"
+
+msgctxt "process reference"
+msgid "Rejected or left unsent"
+msgstr "Rechazada o no enviada"
+
+msgctxt "process reference"
+msgid "No; only the strategy covers it"
+msgstr "No; solo la estrategia la cubre"
+
+msgctxt "process reference"
+msgid "No; follow-up scheduled"
+msgstr "No; seguimiento programado"
+
+msgctxt "process reference"
+msgid "Withdraw"
+msgstr "Retirar"
+
+msgctxt "process reference"
+msgid "Record the problem, justification, expected result, unit and owner, or refer a demand from a service improvement, risk, decision, operation, finding, contract or result review; the unit's planning managers are told it awaits triage."
+msgstr "Registre el problema, la justificación, el resultado esperado, la unidad y el responsable, o derive una demanda desde una mejora de servicio, riesgo, decisión, operación, hallazgo, contrato o revisión de resultado; se avisa a los gestores de planificación de la unidad que está pendiente de clasificación."
+
+msgctxt "process reference"
+msgid "Problem, beneficiaries and expected result"
+msgstr "Problema, beneficiarios y resultado esperado"
+
+msgctxt "process reference"
+msgid "Open demand awaiting triage"
+msgstr "Demanda abierta pendiente de clasificación"
+
+msgctxt "process reference"
+msgid "Ready to register or refer a demand: Problem, beneficiaries and expected result."
+msgstr "Listo para registrar o derivar una demanda: problema, beneficiarios y resultado esperado."
+
+msgctxt "process reference"
+msgid "Problem, beneficiaries and expected result available."
+msgstr "Problema, beneficiarios y resultado esperado disponibles."
+
+msgctxt "process reference"
+msgid "Planning management or contribution create authority in the demand's unit; naming another owner takes assign authority."
+msgstr "Autoridad de creación en la gestión o en la contribución de la planificación en la unidad de la demanda; designar a otro responsable exige autoridad de asignación."
+
+msgctxt "process reference"
+msgid "Open demand awaiting triage. Verify the demand, its source link and the triage notice."
+msgstr "Demanda abierta pendiente de clasificación. Verifique la demanda, su vínculo con el origen y el aviso de clasificación."
+
+msgctxt "process reference"
+msgid "Group accepted needs of the revision's inventory in a solution of the revision and compare its alternatives with proportional analysis; new solutions, procurement, partnerships, significant changes and high risk need complete analysis."
+msgstr "Agrupe necesidades aceptadas del inventario de la revisión en una solución de la revisión y compare sus alternativas con análisis proporcional; las soluciones nuevas, contrataciones, alianzas, cambios significativos y alto riesgo exigen análisis completo."
+
+msgctxt "process reference"
+msgid "Accepted needs and a draft or returned revision. Formal cycle team member with planning management authority in the solution's unit."
+msgstr "Necesidades aceptadas y revisión en borrador o devuelta. Miembro formal del equipo del ciclo con autoridad de gestión de la planificación en la unidad de la solución."
+
+msgctxt "process reference"
+msgid "Solutions"
+msgstr "Soluciones"
+
+msgctxt "process reference"
+msgid "Once the assessment of the proposed alternative is consolidated, choose it for this revision with a reason and link measurable goals with indicators, targets, deadlines and owners. Changing the solution's needs, goals or analysis framing reopens the choice."
+msgstr "Consolidada la evaluación de la alternativa propuesta, elíjala para esta revisión con motivo y vincule metas medibles con indicadores, objetivos, plazos y responsables. Cambiar las necesidades, las metas o el encuadre del análisis de la solución reabre la elección."
+
+msgctxt "process reference"
+msgid "Ready to choose solution and measurable goals: Consolidated assessment of the proposed alternative."
+msgstr "Listo para elegir la solución y las metas medibles: evaluación consolidada de la alternativa propuesta."
+
+msgctxt "process reference"
+msgid "Current consolidated assessment of the alternative. Cycle coordination role and planning management execute authority as cycle owner or team member."
+msgstr "Evaluación consolidada y vigente de la alternativa. Rol de coordinación del ciclo y autoridad de ejecución en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Selected solution and goals. Verify the recorded choice and its reason."
+msgstr "Solución seleccionada y metas. Verifique la elección registrada y su motivo."
+
+msgctxt "process reference"
+msgid "Derive the actions of the chosen solution in the revision, linking only its needs and goals, with execution scope and resource commitments. Use the strategic or tactical plan approval workflow: committee appraisal, then the final decision on the same content. The recorder must satisfy decision authority and independence rules; external decisions use the explicitly configured recorder policy. Approve or reject the urgent request with a reference and evidence before its regularization deadline; an action changed since the request can only be rejected. The regular plan approval still follows. Include each accepted need no action covers, or defer it with a reason; the deferral is part of the revision and takes effect only once the plan is approved. For an action that must start before the plan is approved, request a scoped urgent authorization with justification and regularization deadline; eligible recorders of the final-draft body are notified and the chair, or another of them, gets the task. On approval of a revision covering the demand, mark it planned, also when satisfied but no longer complete, and notify its requester once per cycle. Each day, expire pending urgent requests past their regularization deadline and notify the requester, and alert on approved ones whose deadline passed without an approved plan. Discarding the revision also expires its pending requests."
+msgstr "Derive las acciones de la solución elegida en la revisión, vinculando solo sus necesidades y metas, con alcance de ejecución y compromisos de recursos. Use el flujo de aprobación del plan estratégico o táctico: apreciación del comité y luego la decisión final sobre el mismo contenido. El registrador debe cumplir las reglas de autoridad de decisión y de independencia; las decisiones externas usan la política de registrador configurada explícitamente. Apruebe o rechace la solicitud urgente con referencia y evidencias antes de su plazo de regularización; una acción modificada desde la solicitud solo puede rechazarse. La aprobación regular del plan sigue siendo necesaria. Incluya cada necesidad aceptada que ninguna acción cubre, o aplácela con motivo; el aplazamiento forma parte de la revisión y solo rige una vez aprobado el plan. Para una acción que debe empezar antes de aprobarse el plan, solicite una autorización urgente con alcance, justificación y plazo de regularización; se notifica a los registradores aptos del órgano de la versión final y el presidente, u otro de ellos, recibe la tarea. Al aprobarse una revisión que cubre la demanda, márquela como planificada, también cuando esté satisfecha pero ya no completa, y notifique a quien la solicitó una vez por ciclo. Cada día, haga expirar las solicitudes urgentes pendientes con plazo de regularización vencido y notifique a quien las solicitó, y alerte sobre las aprobadas cuyo plazo pasó sin plan aprobado. Descartar la revisión también hace expirar sus solicitudes pendientes."
+
+msgctxt "process reference"
+msgid "Approved plan coverage, with any urgent authorization and deferral"
+msgstr "Cobertura del plan aprobada, con eventual autorización urgente y aplazamiento"
+
+msgctxt "process reference"
+msgid "Urgent start before approval?"
+msgstr "¿Inicio urgente antes de la aprobación?"
+
+msgctxt "process reference"
+msgid "Include or defer uncovered needs"
+msgstr "Incluir o aplazar necesidades sin cobertura"
+
+msgctxt "process reference"
+msgid "Mark covered demands planned"
+msgstr "Marcar como planificadas las demandas cubiertas"
+
+msgctxt "process reference"
+msgid "Expire overdue urgent requests"
+msgstr "Hacer expirar las solicitudes urgentes vencidas"
+
+msgctxt "process reference"
+msgid "As the demand's owner, review each committed indicator with an approved measurement and an analysis; a target not met needs a future follow-up date. The demand is satisfied once every committed target is met; otherwise it stays awaiting verification."
+msgstr "Como responsable de la demanda, revise cada indicador comprometido con una medición aprobada y un análisis; una meta no alcanzada exige una fecha futura de seguimiento. La demanda se satisface cuando se alcanzan todas las metas comprometidas; de lo contrario, sigue pendiente de verificación."
+
+msgctxt "process reference"
+msgid "Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it."
+msgstr "Derive la demanda con motivo: a un servicio existente, lo que asigna una tarea a su responsable; a una mejora de servicio, que también abre la mejora; a una iniciativa existente; a inversión del plan; o aplácela."
+
+msgctxt "process reference"
+msgid "Open demand and candidate service, process or initiative"
+msgstr "Demanda abierta y servicio, proceso o iniciativa candidatos"
+
+msgctxt "process reference"
+msgid "Triaged demand and any referral task"
+msgstr "Demanda clasificada y eventual tarea de derivación"
+
+msgctxt "process reference"
+msgid "Ready to triage the demand: Open demand awaiting triage."
+msgstr "Listo para clasificar la demanda: demanda abierta pendiente de clasificación."
+
+msgctxt "process reference"
+msgid "Propose the demand, with a need code, to an open collection of a cycle covering its unit; it becomes a draft need with the demand's content, service, process and single matching objective alignment."
+msgstr "Proponga la demanda, con un código de necesidad, a una recopilación abierta de un ciclo que cubra su unidad; se convierte en una necesidad en borrador con el contenido, el servicio, el proceso y la única alineación a objetivo correspondiente de la demanda."
+
+msgctxt "process reference"
+msgid "Demand, open collection and need code"
+msgstr "Demanda, recopilación abierta y código de la necesidad"
+
+msgctxt "process reference"
+msgid "Draft need in the collection"
+msgstr "Necesidad en borrador en la recopilación"
+
+msgctxt "process reference"
+msgid "Ready to propose the demand to a needs collection: Demand triaged as plan investment."
+msgstr "Listo para proponer la demanda a la recopilación de necesidades: demanda clasificada como inversión del plan."
+
+msgctxt "process reference"
+msgid "Send the draft need and have it triaged in the needs inventory: its requester or a unit coordinator sends it and the cycle's managers accept, merge, return or reject it. A rejected need, or a draft left unsent when its collection closes, frees the demand to be proposed again."
+msgstr "Envíe la necesidad en borrador y llévela a clasificación en el inventario de necesidades: la envía quien la solicitó o un coordinador de la unidad, y los gestores del ciclo la aceptan, fusionan, devuelven o rechazan. Una necesidad rechazada, o un borrador no enviado al cerrar la recopilación, libera la demanda para proponerse de nuevo."
+
+msgctxt "process reference"
+msgid "Draft need and its objective alignment"
+msgstr "Necesidad en borrador y su alineación a objetivo"
+
+msgctxt "process reference"
+msgid "Accepted, merged or rejected need"
+msgstr "Necesidad aceptada, fusionada o rechazada"
+
+msgctxt "process reference"
+msgid "Ready to qualify the proposed need: Draft need in an open collection."
+msgstr "Listo para calificar la necesidad propuesta: necesidad en borrador en una recopilación abierta."
+
+msgctxt "process reference"
+msgid "Copy the solution chosen in the strategic revision into a tactical draft that follows it, keeping its needs, goals, alternatives and assessment; the choice carries over when the copied assessment is unchanged, otherwise it is consolidated and chosen again."
+msgstr "Copie la solución elegida en la revisión estratégica a un borrador táctico que la sigue, conservando necesidades, metas, alternativas y evaluación; la elección se mantiene cuando la evaluación copiada no cambia; de lo contrario, se consolida y se elige de nuevo."
+
+msgctxt "process reference"
+msgid "Solution chosen in the strategic revision and a tactical draft following it"
+msgstr "Solución elegida en la revisión estratégica y borrador táctico que la sigue"
+
+msgctxt "process reference"
+msgid "Solution detailed in the tactical draft"
+msgstr "Solución detallada en el borrador táctico"
+
+msgctxt "process reference"
+msgid "Ready to detail the solution in the tactical plan: Demand covered only by the strategy in force."
+msgstr "Listo para detallar la solución en el plan táctico: demanda cubierta solo por la estrategia en vigor."
+
+msgctxt "process reference"
+msgid "Link a project, or create one, for each plan action in force that covers the demand; its manager is told when execution may start. The action owners then deliver it."
+msgstr "Vincule un proyecto, o cree uno, para cada acción de plan en vigor que cubre la demanda; se avisa a su gerente de cuándo puede empezar la ejecución. Luego los responsables de las acciones la entregan."
+
+msgctxt "process reference"
+msgid "Plan action in force and eligible projects"
+msgstr "Acción de plan en vigor y proyectos elegibles"
+
+msgctxt "process reference"
+msgid "Project linked to each action"
+msgstr "Proyecto vinculado a cada acción"
+
+msgctxt "process reference"
+msgid "Ready to create or link a project for each action: Plan action in force covering the demand."
+msgstr "Listo para crear o vincular un proyecto para cada acción: acción de plan en vigor que cubre la demanda."
+
+msgctxt "process reference"
+msgid "Complete the task the triage assigned to the service or process owner, and for an improvement the service improvement it opened; link the demand to an operational outcome commitment with handover evidence and an indicator target."
+msgstr "Concluya la tarea que la clasificación asignó al responsable del servicio o proceso y, en el caso de una mejora, la mejora de servicio abierta; vincule la demanda a un compromiso de resultado operativo con evidencia de traspaso y meta de indicador."
+
+msgctxt "process reference"
+msgid "Referral task and service improvement"
+msgstr "Tarea de derivación y mejora de servicio"
+
+msgctxt "process reference"
+msgid "Done task and operational outcome commitment"
+msgstr "Tarea concluida y compromiso de resultado operativo"
+
+msgctxt "process reference"
+msgid "Ready to deliver through the service owner: Referral task from the triage."
+msgstr "Listo para entregar a través del responsable del servicio: tarea de derivación de la clasificación."
+
+msgctxt "process reference"
+msgid "With a reason, mark the demand ready for outcome verification once an approved plan action covers it or its service referral is done with handover evidence; every operational handover of its approved actions must be accepted first."
+msgstr "Con motivo, marque la demanda como lista para verificar el resultado cuando una acción de plan aprobada la cubra o la derivación al servicio esté concluida con evidencia de traspaso; antes, todo traspaso operativo de sus acciones aprobadas debe estar aceptado."
+
+msgctxt "process reference"
+msgid "Approved coverage or done referral, and accepted handovers"
+msgstr "Cobertura aprobada o derivación concluida, y traspasos aceptados"
+
+msgctxt "process reference"
+msgid "Demand awaiting outcome verification"
+msgstr "Demanda pendiente de verificación del resultado"
+
+msgctxt "process reference"
+msgid "Ready to mark the demand ready for verification: Delivered actions or service referral."
+msgstr "Listo para marcar la demanda como lista para verificación: acciones entregadas o derivación al servicio."
+
+msgctxt "process reference"
+msgid "With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again."
+msgstr "Con motivo, retire una demanda que ya no se atenderá, o reabra una demanda retirada, satisfecha u otra para derivarla de nuevo."
+
+msgctxt "process reference"
+msgid "Demand and the reason for the change"
+msgstr "Demanda y motivo del cambio"
+
+msgctxt "process reference"
+msgid "Withdrawn or reopened demand"
+msgstr "Demanda retirada o reabierta"
+
+msgctxt "process reference"
+msgid "Ready to withdraw or reopen the demand: Demand and the reason for the change."
+msgstr "Listo para retirar o reabrir la demanda: demanda y motivo del cambio."
+
+msgctxt "process reference"
+msgid "Demand withdrawal or reopening requested."
+msgstr "Retiro o reapertura de la demanda solicitada."
+
+msgctxt "process reference"
+msgid "Demand update authority: its owner or requester with planning contribution, or a planning manager of the unit."
+msgstr "Autoridad de actualización de la demanda: su responsable o solicitante con contribución de planificación, o un gestor de planificación de la unidad."
+
+msgctxt "process reference"
+msgid "Withdrawn or reopened demand. Verify the recorded transition and reason."
+msgstr "Demanda retirada o reabierta. Verifique la transición registrada y su motivo."
+
+msgctxt "process reference"
+msgid "Delivered actions or service referral."
+msgstr "Acciones entregadas o derivación al servicio."
+
+msgctxt "process reference"
+msgid "Demand awaiting outcome verification. Verify the recorded transition and reason."
+msgstr "Demanda pendiente de verificación del resultado. Verifique la transición registrada y su motivo."
+
+msgctxt "process reference"
+msgid "Referral task from the triage."
+msgstr "Tarea de derivación de la clasificación."
+
+msgctxt "process reference"
+msgid "Task assigned by the triage to the owner of the selected service or process."
+msgstr "Tarea asignada por la clasificación al responsable del servicio o proceso seleccionado."
+
+msgctxt "process reference"
+msgid "Done task and operational outcome commitment. Verify the task status and the handover evidence."
+msgstr "Tarea concluida y compromiso de resultado operativo. Verifique el estado de la tarea y la evidencia de traspaso."
+
+msgctxt "process reference"
+msgid "Plan action in force covering the demand, with no project."
+msgstr "Acción de plan en vigor que cubre la demanda, sin proyecto."
+
+msgctxt "process reference"
+msgid "Approved tactical or consolidated action. Planning management authority as cycle owner or team member."
+msgstr "Acción táctica o consolidada aprobada. Autoridad de gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Project linked to each action. Verify the link and its execution scope snapshot."
+msgstr "Proyecto vinculado a cada acción. Verifique el vínculo y la instantánea del alcance de ejecución."
+
+msgctxt "process reference"
+msgid "Demand covered only by the strategy in force."
+msgstr "Demanda cubierta solo por la estrategia en vigor."
+
+msgctxt "process reference"
+msgid "Solution selected in the strategic revision the tactical draft details. Planning management create authority as cycle owner or team member."
+msgstr "Solución seleccionada en la revisión estratégica que detalla el borrador táctico. Autoridad de creación en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Solution detailed in the tactical draft. Verify the recorded derivation."
+msgstr "Solución detallada en el borrador táctico. Verifique la derivación registrada."
+
+msgctxt "process reference"
+msgid "Draft need in an open collection."
+msgstr "Necesidad en borrador en una recopilación abierta."
+
+msgctxt "process reference"
+msgid "Sending takes the need's requester or a unit coordinator with planning contribution; triage takes planning management execute authority as cycle owner or team member."
+msgstr "El envío corresponde a quien solicitó la necesidad o a un coordinador de la unidad con contribución de planificación; la clasificación exige autoridad de ejecución en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Accepted, merged or rejected need. Verify the submission and triage records of the need."
+msgstr "Necesidad aceptada, fusionada o rechazada. Verifique los registros de envío y de clasificación de la necesidad."
+
+msgctxt "process reference"
+msgid "Demand triaged as plan investment, or awaiting triage."
+msgstr "Demanda clasificada como inversión del plan, o pendiente de clasificación."
+
+msgctxt "process reference"
+msgid "No need of the demand in a collection or accepted for a plan. Demand update authority and planning management create authority as cycle owner or team member; the collection is open within its period."
+msgstr "Ninguna necesidad de la demanda en una recopilación o aceptada para un plan. Autoridad de actualización de la demanda y autoridad de creación en la gestión de la planificación como responsable del ciclo o miembro del equipo; la recopilación está abierta dentro de su período."
+
+msgctxt "process reference"
+msgid "Draft need in the collection. Verify the need's link to the demand and the requester notice."
+msgstr "Necesidad en borrador en la recopilación. Verifique el vínculo de la necesidad con la demanda y el aviso a quien la solicitó."
+
+msgctxt "process reference"
+msgid "Open demand awaiting triage."
+msgstr "Demanda abierta pendiente de clasificación."
+
+msgctxt "process reference"
+msgid "Demand not satisfied or withdrawn. Planning management execute authority in the demand's unit."
+msgstr "Demanda no satisfecha ni retirada. Autoridad de ejecución en la gestión de la planificación en la unidad de la demanda."
+
+msgctxt "process reference"
+msgid "Triaged demand and any referral task. Verify the recorded disposition, reason and requester notice."
+msgstr "Demanda clasificada y eventual tarea de derivación. Verifique el destino registrado, el motivo y el aviso a quien la solicitó."
+
+msgctxt "process reference"
+msgid "Demand awaiting verification or satisfied. Only its owner, with demand update authority, records the review."
+msgstr "Demanda pendiente de verificación o satisfecha. Solo su responsable, con autoridad de actualización de la demanda, registra la revisión."
+
+msgctxt "process reference"
+msgid "Record committee appraisal of this exact revision and its evidence, or return it for correction. Replace the decision recorder of the record in deliberation with an eligible member of the deliberating body, giving the reason. The new recorder is notified and the previous recorder's request is settled."
+msgstr "Registrar la apreciación del comité sobre esta revisión exacta y su evidencia, o devolverla para corrección. Reemplace al registrador de decisión del registro en deliberación por un miembro apto del órgano deliberante, indicando el motivo. El nuevo registrador es notificado y la solicitud del anterior se da por atendida."
+
+msgctxt "process reference"
+msgid "Withdraw the submitted revision, giving the reason; it returns to draft, its decision recorder is cleared and notified, and the next submission designates a recorder again."
+msgstr "Retire la revisión enviada, indicando el motivo; vuelve a borrador, se quita y notifica a su registrador de decisión, y el próximo envío designa de nuevo un registrador."
+
+msgctxt "process reference"
+msgid "Revision in appraisal or final review and reason"
+msgstr "Revisión en apreciación o revisión final y motivo"
+
+msgctxt "process reference"
+msgid "Revision back in draft"
+msgstr "Revisión de vuelta a borrador"
+
+msgctxt "process reference"
+msgid "Ready to withdraw from deliberation: Revision in appraisal or final review."
+msgstr "Listo para retirar de la deliberación: revisión en apreciación o revisión final."
+
+msgctxt "process reference"
+msgid "Discard a draft or returned revision that will not be approved; one in deliberation is withdrawn first. It stays in history, its elaboration tasks are cancelled, its pending urgent authorizations expire and the plan may open a new revision."
+msgstr "Descarte una revisión en borrador o devuelta que no se aprobará; una en deliberación se retira antes. Permanece en el historial, sus tareas de elaboración se cancelan, sus autorizaciones urgentes pendientes expiran y el plan puede abrir una nueva revisión."
+
+msgctxt "process reference"
+msgid "Discarded revision kept in history"
+msgstr "Revisión descartada conservada en el historial"
+
+msgctxt "process reference"
+msgid "Ready to discard the revision: Draft or returned revision that will not be approved."
+msgstr "Listo para descartar la revisión: revisión en borrador o devuelta que no se aprobará."
+
+msgctxt "process reference"
+msgid "Record an already approved plan from its signed PDF, validity dates and final decision evidence, with an eligible recorder of the final-draft body; it becomes the plan's revision in force and supersedes the previous one, without structured content or monitoring."
+msgstr "Registre un plan ya aprobado a partir de su PDF firmado, sus fechas de vigencia y las evidencias de la decisión final, con un registrador apto del órgano de la versión final; pasa a ser la revisión en vigor del plan y sustituye a la anterior, sin contenido estructurado ni seguimiento."
+
+msgctxt "process reference"
+msgid "Signed plan, validity dates and final decision evidence"
+msgstr "Plan firmado, fechas de vigencia y evidencias de la decisión final"
+
+msgctxt "process reference"
+msgid "Historical revision in force"
+msgstr "Revisión histórica en vigor"
+
+msgctxt "process reference"
+msgid "Ready to register a historical plan: Signed plan and its final decision evidence."
+msgstr "Listo para registrar un plan histórico: plan firmado y evidencias de la decisión final."
+
+msgctxt "process reference"
+msgid "Signed historical plan and decision evidence available."
+msgstr "Plan histórico firmado y evidencias de la decisión disponibles."
+
+msgctxt "process reference"
+msgid "No revision in draft, appraisal, review or returned. Planning management import authority as cycle owner or team member."
+msgstr "Ninguna revisión en borrador, apreciación, revisión final o devuelta. Autoridad de importación en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Historical revision in force. Verify the signed artifact and the recorded final decision."
+msgstr "Revisión histórica en vigor. Verifique el artefacto firmado y la decisión final registrada."
+
+msgctxt "process reference"
+msgid "Draft or returned revision that will not be approved."
+msgstr "Revisión en borrador o devuelta que no se aprobará."
+
+msgctxt "process reference"
+msgid "Draft or returned revision. Planning management delete authority as cycle owner or team member."
+msgstr "Revisión en borrador o devuelta. Autoridad de eliminación en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Discarded revision kept in history. Verify the recorded discard and the expired authorizations."
+msgstr "Revisión descartada conservada en el historial. Verifique el descarte registrado y las autorizaciones expiradas."
+
+msgctxt "process reference"
+msgid "Revision in appraisal or final review available."
+msgstr "Revisión en apreciación o revisión final disponible."
+
+msgctxt "process reference"
+msgid "Revision in appraisal or review, submitted by the actor. Planning management publish authority as cycle owner or team member."
+msgstr "Revisión en apreciación o revisión final, enviada por quien la retira. Autoridad de publicación en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Revision back in draft. Verify the recorded withdrawal reason and previous stage."
+msgstr "Revisión de vuelta a borrador. Verifique el motivo del retiro registrado y la etapa anterior."
+
+msgctxt "process reference"
+msgid "Revision in appraisal. Only the assigned recorder, still eligible for the appraisal body, records it."
+msgstr "Revisión en apreciación. Solo el registrador designado, aún apto para el órgano de la apreciación, la registra."
+
+msgctxt "process reference"
+msgid "Return a revision in deliberation on the previous strategy for realignment; retarget an open draft within the new window, or ask the cycle owner to correct missing correspondences; take the plan in force out of force when the new strategy no longer holds it; and, when the strategy's approval was reused, approve an unchanged draft by reuse."
+msgstr "Devuelva para reajuste una revisión en deliberación sobre la estrategia anterior; redirija un borrador abierto dentro de la nueva ventana, o pida al responsable del ciclo que corrija las correspondencias faltantes; saque de vigor el plan vigente cuando la nueva estrategia ya no lo mantenga; y, cuando la aprobación de la estrategia se reutilizó, apruebe por reutilización un borrador sin cambios."
+
+msgctxt "process reference"
+msgid "Approved strategic revision and this plan's revisions"
+msgstr "Revisión estratégica aprobada y revisiones de este plan"
+
+msgctxt "process reference"
+msgid "Returned, retargeted, carried or invalidated tactical revision"
+msgstr "Revisión táctica devuelta, redirigida, aprobada por reutilización o invalidada"
+
+msgctxt "process reference"
+msgid "Ready to realign to the approved strategy: New strategic revision in force."
+msgstr "Listo para realinear a la estrategia aprobada: nueva revisión estratégica en vigor."
+
+msgctxt "process reference"
+msgid "Approved strategic revision whose predecessor this plan follows."
+msgstr "Revisión estratégica aprobada cuya predecesora sigue este plan."
+
+msgctxt "process reference"
+msgid "Returned, retargeted, carried or invalidated tactical revision. Verify the recorded transition and the notice to the submitter or cycle owner."
+msgstr "Revisión táctica devuelta, redirigida, aprobada por reutilización o invalidada. Verifique la transición registrada y el aviso a quien envió o al responsable del ciclo."
+
+msgctxt "process reference"
+msgid "Derive the actions of the chosen solution in the revision, linking only its needs and goals, with execution scope and resource commitments."
+msgstr "Derive las acciones de la solución elegida en la revisión, vinculando solo sus necesidades y metas, con alcance de ejecución y compromisos de recursos."
+
+msgctxt "process reference"
+msgid "Selected solution in a draft or returned revision. Planning management authority as cycle owner or team member."
+msgstr "Solución seleccionada en una revisión en borrador o devuelta. Autoridad de gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Use the strategic or tactical plan approval workflow: committee appraisal, then the final decision on the same content. The recorder must satisfy decision authority and independence rules; external decisions use the explicitly configured recorder policy."
+msgstr "Use el flujo de aprobación del plan estratégico o táctico: apreciación del comité y luego la decisión final sobre el mismo contenido. El registrador debe cumplir las reglas de autoridad de decisión y de independencia; las decisiones externas usan la política de registrador configurada explícitamente."
+
+msgctxt "process reference"
+msgid "Approve or reject the urgent request with a reference and evidence before its regularization deadline; an action changed since the request can only be rejected. The regular plan approval still follows."
+msgstr "Apruebe o rechace la solicitud urgente con referencia y evidencias antes de su plazo de regularización; una acción modificada desde la solicitud solo puede rechazarse. La aprobación regular del plan sigue siendo necesaria."
+
+msgctxt "process reference"
+msgid "Pending request within its deadline. The recorder is eligible for the final-draft body and differs from the requester."
+msgstr "Solicitud pendiente dentro de su plazo. El registrador es apto para el órgano de la versión final y distinto de quien la solicitó."
+
+msgctxt "process reference"
+msgid "Include each accepted need no action covers, or defer it with a reason; the deferral is part of the revision and takes effect only once the plan is approved."
+msgstr "Incluya cada necesidad aceptada que ninguna acción cubre, o aplácela con motivo; el aplazamiento forma parte de la revisión y solo rige una vez aprobado el plan."
+
+msgctxt "process reference"
+msgid "Accepted needs without action coverage"
+msgstr "Necesidades aceptadas sin cobertura de acción"
+
+msgctxt "process reference"
+msgid "Included or deferred needs in the revision"
+msgstr "Necesidades incluidas o aplazadas en la revisión"
+
+msgctxt "process reference"
+msgid "Accepted needs without action coverage available."
+msgstr "Necesidades aceptadas sin cobertura de acción disponibles."
+
+msgctxt "process reference"
+msgid "Draft or returned revision. Planning management update authority as cycle owner or team member."
+msgstr "Revisión en borrador o devuelta. Autoridad de actualización en la gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Included or deferred needs in the revision. Retain the source record and supporting evidence."
+msgstr "Necesidades incluidas o aplazadas en la revisión. Conserve el registro de origen y las evidencias de respaldo."
+
+msgctxt "process reference"
+msgid "For an action that must start before the plan is approved, request a scoped urgent authorization with justification and regularization deadline; eligible recorders of the final-draft body are notified and the chair, or another of them, gets the task."
+msgstr "Para una acción que debe empezar antes de aprobarse el plan, solicite una autorización urgente con alcance, justificación y plazo de regularización; se notifica a los registradores aptos del órgano de la versión final y el presidente, u otro de ellos, recibe la tarea."
+
+msgctxt "process reference"
+msgid "Urgent action, justification, scope and regularization deadline"
+msgstr "Acción urgente, justificación, alcance y plazo de regularización"
+
+msgctxt "process reference"
+msgid "Pending urgent authorization"
+msgstr "Autorización urgente pendiente"
+
+msgctxt "process reference"
+msgid "Urgent action in a draft or returned revision."
+msgstr "Acción urgente en una revisión en borrador o devuelta."
+
+msgctxt "process reference"
+msgid "Action of a draft or returned revision. Planning management authority as cycle owner or team member."
+msgstr "Acción de una revisión en borrador o devuelta. Autoridad de gestión de la planificación como responsable del ciclo o miembro del equipo."
+
+msgctxt "process reference"
+msgid "Pending urgent authorization. Retain the request and its action definition snapshot."
+msgstr "Autorización urgente pendiente. Conserve la solicitud y la instantánea de la definición de la acción."
+
+msgctxt "process reference"
+msgid "On approval of a revision covering the demand, mark it planned, also when satisfied but no longer complete, and notify its requester once per cycle."
+msgstr "Al aprobarse una revisión que cubre la demanda, márquela como planificada, también cuando esté satisfecha pero ya no completa, y notifique a quien la solicitó una vez por ciclo."
+
+msgctxt "process reference"
+msgid "Approved revision and the demands its needs come from"
+msgstr "Revisión aprobada y demandas de las que provienen sus necesidades"
+
+msgctxt "process reference"
+msgid "Planned demand and requester notice"
+msgstr "Demanda planificada y aviso a quien la solicitó"
+
+msgctxt "process reference"
+msgid "Plan revision covering the demand approved."
+msgstr "Revisión de plan que cubre la demanda aprobada."
+
+msgctxt "process reference"
+msgid "Approved revision whose actions cover needs proposed from demands."
+msgstr "Revisión aprobada cuyas acciones cubren necesidades propuestas a partir de demandas."
+
+msgctxt "process reference"
+msgid "Planned demand and requester notice. Verify the demand state and the notification."
+msgstr "Demanda planificada y aviso a quien la solicitó. Verifique el estado de la demanda y la notificación."
+
+msgctxt "process reference"
+msgid "Each day, expire pending urgent requests past their regularization deadline and notify the requester, and alert on approved ones whose deadline passed without an approved plan. Discarding the revision also expires its pending requests."
+msgstr "Cada día, haga expirar las solicitudes urgentes pendientes con plazo de regularización vencido y notifique a quien las solicitó, y alerte sobre las aprobadas cuyo plazo pasó sin plan aprobado. Descartar la revisión también hace expirar sus solicitudes pendientes."
+
+msgctxt "process reference"
+msgid "Pending and approved urgent authorizations"
+msgstr "Autorizaciones urgentes pendientes y aprobadas"
+
+msgctxt "process reference"
+msgid "Expired requests and regularization alerts. Verify the recorded expiry and the notifications."
+msgstr "Solicitudes expiradas y alertas de regularización. Verifique la expiración registrada y las notificaciones."

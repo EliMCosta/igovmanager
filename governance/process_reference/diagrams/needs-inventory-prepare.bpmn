@@ -4,74 +4,183 @@
     <bpmn:participant id="Pool" name="Collect and triage needs" processRef="Process_needs-inventory-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_needs-inventory-prepare" isExecutable="false">
-    <bpmn:documentation>Open a campaign, receive unit submissions and link each need to its institutional contribution. Accept, reject or merge needs with the required rationale and traceability.</bpmn:documentation>
+    <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Planning team">
+      <bpmn:lane id="Lane_0" name="Worker">
+        <bpmn:flowNodeRef>Event_daily</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_needs_inventory_prepare_alerts</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Planning team">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_needs_inventory_prepare_1</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_needs_inventory_prepare_2</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Planning manager">
+        <bpmn:flowNodeRef>Activity_needs_inventory_prepare_open</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_needs_inventory_prepare_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_triaged</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_needs_inventory_prepare_1" name="Collect unit needs">
-      <bpmn:documentation>Open a campaign, receive unit submissions and link each need to its institutional contribution.</bpmn:documentation>
+    <bpmn:startEvent id="Event_daily" name="Daily schedule">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_needs_inventory_prepare_open" name="Open and extend the collection">
+      <bpmn:documentation>Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_needs_inventory_prepare_2" name="Triage submitted needs">
-      <bpmn:documentation>Accept, reject or merge needs with the required rationale and traceability.</bpmn:documentation>
+    <bpmn:userTask id="Activity_needs_inventory_prepare_1" name="Collect unit needs">
+      <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
+    <bpmn:userTask id="Activity_needs_inventory_prepare_2" name="Triage submitted needs">
+      <bpmn:documentation>Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_triaged" name="Triage outcome?">
+      <bpmn:documentation>Triage outcome?</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Activity_needs_inventory_prepare_alerts" name="Remind of the collection deadline">
+      <bpmn:documentation>Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
     <bpmn:endEvent id="Event_end" name="Activity completed">
       <bpmn:documentation>Activity completed</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_needs_inventory_prepare_1" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_needs_inventory_prepare_1" targetRef="Activity_needs_inventory_prepare_2" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_needs_inventory_prepare_2" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_needs_inventory_prepare_open" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_needs_inventory_prepare_open" targetRef="Activity_needs_inventory_prepare_1" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Event_daily" targetRef="Activity_needs_inventory_prepare_alerts" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_needs_inventory_prepare_alerts" targetRef="Activity_needs_inventory_prepare_1" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_needs_inventory_prepare_1" targetRef="Activity_needs_inventory_prepare_2" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_needs_inventory_prepare_2" targetRef="Gateway_triaged" />
+    <bpmn:sequenceFlow id="Flow_7" name="Returned" sourceRef="Gateway_triaged" targetRef="Activity_needs_inventory_prepare_1" />
+    <bpmn:sequenceFlow id="Flow_8" name="Accepted, merged or rejected" sourceRef="Gateway_triaged" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_needs-inventory-prepare">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1080" height="280" />
+        <dc:Bounds x="40" y="40" width="1920" height="882" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1050" height="280" />
+        <dc:Bounds x="70" y="40" width="1890" height="294" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="334" width="1890" height="294" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="628" width="1890" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="547" y="520" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="510" y="568" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_daily_di" bpmnElement="Event_daily">
+        <dc:Bounds x="127" y="226" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="274" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_needs_inventory_prepare_open_di" bpmnElement="Activity_needs_inventory_prepare_open">
+        <dc:Bounds x="696" y="788" width="158" height="88" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_needs_inventory_prepare_1_di" bpmnElement="Activity_needs_inventory_prepare_1">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="906" y="494" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_needs_inventory_prepare_2_di" bpmnElement="Activity_needs_inventory_prepare_2">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
+        <dc:Bounds x="1116" y="788" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_triaged_di" bpmnElement="Gateway_triaged">
+        <dc:Bounds x="1380" y="807" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="869" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_needs_inventory_prepare_alerts_di" bpmnElement="Activity_needs_inventory_prepare_alerts">
+        <dc:Bounds x="276" y="200" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="757" y="212" width="36" height="36" />
+        <dc:Bounds x="1597" y="520" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="260" width="110" height="42" />
+          <dc:Bounds x="1560" y="568" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="583" y="538" />
+        <di:waypoint x="599" y="538" />
+        <di:waypoint x="599" y="374" />
+        <di:waypoint x="680" y="374" />
+        <di:waypoint x="680" y="832" />
+        <di:waypoint x="696" y="832" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="854" y="832" />
+        <di:waypoint x="870" y="832" />
+        <di:waypoint x="870" y="388" />
+        <di:waypoint x="890" y="388" />
+        <di:waypoint x="890" y="538" />
+        <di:waypoint x="906" y="538" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="230" />
-        <di:waypoint x="757" y="230" />
+        <di:waypoint x="163" y="244" />
+        <di:waypoint x="276" y="244" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="434" y="244" />
+        <di:waypoint x="450" y="244" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="890" y="80" />
+        <di:waypoint x="890" y="538" />
+        <di:waypoint x="906" y="538" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1064" y="538" />
+        <di:waypoint x="1080" y="538" />
+        <di:waypoint x="1080" y="402" />
+        <di:waypoint x="1100" y="402" />
+        <di:waypoint x="1100" y="832" />
+        <di:waypoint x="1116" y="832" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1274" y="832" />
+        <di:waypoint x="1380" y="832" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1430" y="832" />
+        <di:waypoint x="1446" y="832" />
+        <di:waypoint x="1446" y="416" />
+        <di:waypoint x="890" y="416" />
+        <di:waypoint x="890" y="538" />
+        <di:waypoint x="906" y="538" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1165" y="386" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1430" y="832" />
+        <di:waypoint x="1446" y="832" />
+        <di:waypoint x="1446" y="452" />
+        <di:waypoint x="1581" y="452" />
+        <di:waypoint x="1581" y="538" />
+        <di:waypoint x="1597" y="538" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1425" y="422" width="170" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

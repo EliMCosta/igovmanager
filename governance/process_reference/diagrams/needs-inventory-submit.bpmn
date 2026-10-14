@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Score and consolidate inventory" processRef="Process_needs-inventory-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_needs-inventory-submit" isExecutable="false">
-    <bpmn:documentation>Close the campaign before scoring accepted needs; validate criterion weights, complete scores and justify manual ranking changes. Consolidate the closed campaign, then submit the inventory gate.</bpmn:documentation>
+    <bpmn:documentation>Close the collection, then score each accepted need from 0 to 5 on every criterion, with weights totaling 100%, and justify manual rank changes. Consolidate once no need is submitted or returned and every accepted need is scored, then submit the inventory with an eligible decision recorder; an unchanged inventory reuses its predecessor's approval.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -18,12 +18,12 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_needs_inventory_submit_1" name="Close and score the campaign">
-      <bpmn:documentation>Close the campaign before scoring accepted needs; validate criterion weights, complete scores and justify manual ranking changes.</bpmn:documentation>
+      <bpmn:documentation>Close the collection, then score each accepted need from 0 to 5 on every criterion, with weights totaling 100%, and justify manual rank changes.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_needs_inventory_submit_2" name="Consolidate and submit inventory">
-      <bpmn:documentation>Consolidate the closed campaign, then submit the inventory gate.</bpmn:documentation>
+      <bpmn:documentation>Consolidate once no need is submitted or returned and every accepted need is scored, then submit the inventory with an eligible decision recorder; an unchanged inventory reuses its predecessor's approval.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_demand-solutions-register" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_demand-solutions-register">
-    <bpmn:participant id="Pool" name="Qualify and prioritize needs" processRef="Process_demand-solutions-register" />
+    <bpmn:participant id="Pool" name="Register or refer a demand" processRef="Process_demand-solutions-register" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-register" isExecutable="false">
-    <bpmn:documentation>Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions.</bpmn:documentation>
+    <bpmn:documentation>Record the problem, justification, expected result, unit and owner, or refer a demand from a service improvement, risk, decision, operation, finding, contract or result review; the unit's planning managers are told it awaits triage.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Need owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_demand_solutions_register_1" name="Qualify and prioritize needs">
-      <bpmn:documentation>Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions.</bpmn:documentation>
+    <bpmn:userTask id="Activity_demand_solutions_register_1" name="Register or refer a demand">
+      <bpmn:documentation>Record the problem, justification, expected result, unit and owner, or refer a demand from a service improvement, risk, decision, operation, finding, contract or result review; the unit's planning managers are told it awaits triage.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

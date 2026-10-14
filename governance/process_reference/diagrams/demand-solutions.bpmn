@@ -7,126 +7,523 @@
     <bpmn:documentation>Qualify and prioritize needs, choose a shared solution within each plan revision, define measurable goals and actions, approve execution and verify outcomes.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Need owner">
+        <bpmn:flowNodeRef>Event_status_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_register</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_verify</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_reviewed</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_status</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_status_choice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_withdrawn_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Planning manager">
+        <bpmn:flowNodeRef>Activity_triage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_triaged</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_propose</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_qualify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_qualified</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_compare</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_select</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_route</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_covered</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_detail</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_existing_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_deferred_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Cycle coordinator">
+        <bpmn:flowNodeRef>Activity_select</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Service manager">
+        <bpmn:flowNodeRef>Activity_handoff</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Need or referral recorded">
-      <bpmn:documentation>Need or referral recorded</bpmn:documentation>
+    <bpmn:startEvent id="Event_status_start" name="Withdrawal or reopening requested">
+      <bpmn:documentation>Withdrawal or reopening requested</bpmn:documentation>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Event_start" name="Demand registered or referred">
+      <bpmn:documentation>Demand registered or referred</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_register" name="Qualify and prioritize needs" calledElement="Process_demand-solutions-register">
-      <bpmn:documentation>Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_register" name="Register or refer a demand" calledElement="Process_demand-solutions-register">
+      <bpmn:documentation>Record the problem, justification, expected result, unit and owner, or refer a demand from a service improvement, risk, decision, operation, finding, contract or result review; the unit's planning managers are told it awaits triage.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_compare" name="Analyze shared solution alternatives" calledElement="Process_demand-solutions-compare">
-      <bpmn:documentation>Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_triage" name="Triage the demand" calledElement="Process_demand-solutions-triage">
+      <bpmn:documentation>Route the demand with a reason: to an existing service, which assigns a task to its owner; to a service improvement, which also opens the improvement; to an existing initiative; to plan investment; or defer it.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_28</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_select" name="Choose solution and measurable goals" calledElement="Process_demand-solutions-select">
-      <bpmn:documentation>Consolidate the assessment, document the choice for this revision and define measurable goals with indicators, targets, deadlines and owners.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_triaged" name="Triage disposition?">
+      <bpmn:documentation>Triage disposition?</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_propose" name="Propose the demand to a needs collection" calledElement="Process_demand-solutions-propose">
+      <bpmn:documentation>Propose the demand, with a need code, to an open collection of a cycle covering its unit; it becomes a draft need with the demand's content, service, process and single matching objective alignment.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_qualify" name="Qualify the proposed need" calledElement="Process_demand-solutions-qualify">
+      <bpmn:documentation>Send the draft need and have it triaged in the needs inventory: its requester or a unit coordinator sends it and the cycle's managers accept, merge, return or reject it. A rejected need, or a draft left unsent when its collection closes, frees the demand to be proposed again.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_qualified" name="Need accepted?">
+      <bpmn:documentation>Need accepted?</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_compare" name="Analyze shared solution alternatives" calledElement="Process_demand-solutions-compare">
+      <bpmn:documentation>Group accepted needs of the revision's inventory in a solution of the revision and compare its alternatives with proportional analysis; new solutions, procurement, partnerships, significant changes and high risk need complete analysis.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_select" name="Choose solution and measurable goals" calledElement="Process_demand-solutions-select">
+      <bpmn:documentation>Once the assessment of the proposed alternative is consolidated, choose it for this revision with a reason and link measurable goals with indicators, targets, deadlines and owners. Changing the solution's needs, goals or analysis framing reopens the choice.</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_route" name="Plan actions and authorize delivery" calledElement="Process_demand-solutions-route">
-      <bpmn:documentation>Derive shared actions from the selected solution and validate coverage, resource capacity and budgets for the revision. Use the plan approval workflow and the applicable governing-body evidence. The recorder must satisfy decision authority and independence rules; external decisions use the explicitly configured recorder policy. Where regular approved planning coverage is absent, decide the separately requested urgent authorization, its scope and regularization deadline with evidence. Record why uncovered needs are deferred and retain their planning lineage.</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:documentation>Derive the actions of the chosen solution in the revision, linking only its needs and goals, with execution scope and resource commitments. Use the strategic or tactical plan approval workflow: committee appraisal, then the final decision on the same content. The recorder must satisfy decision authority and independence rules; external decisions use the explicitly configured recorder policy. Approve or reject the urgent request with a reference and evidence before its regularization deadline; an action changed since the request can only be rejected. The regular plan approval still follows. Include each accepted need no action covers, or defer it with a reason; the deferral is part of the revision and takes effect only once the plan is approved. For an action that must start before the plan is approved, request a scoped urgent authorization with justification and regularization deadline; eligible recorders of the final-draft body are notified and the chair, or another of them, gets the task. On approval of a revision covering the demand, mark it planned, also when satisfied but no longer complete, and notify its requester once per cycle. Each day, expire pending urgent requests past their regularization deadline and notify the requester, and alert on approved ones whose deadline passed without an approved plan. Discarding the revision also expires its pending requests.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_covered" name="Tactical action in force?">
+      <bpmn:documentation>Tactical action in force?</bpmn:documentation>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_detail" name="Detail the solution in the tactical plan" calledElement="Process_demand-solutions-detail">
+      <bpmn:documentation>Copy the solution chosen in the strategic revision into a tactical draft that follows it, keeping its needs, goals, alternatives and assessment; the choice carries over when the copied assessment is unchanged, otherwise it is consolidated and chosen again.</bpmn:documentation>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_execute" name="Create or link a project for each action" calledElement="Process_demand-solutions-execute">
+      <bpmn:documentation>Link a project, or create one, for each plan action in force that covers the demand; its manager is told when execution may start. The action owners then deliver it.</bpmn:documentation>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_handoff" name="Deliver through the service owner" calledElement="Process_demand-solutions-handoff">
+      <bpmn:documentation>Complete the task the triage assigned to the service or process owner, and for an improvement the service improvement it opened; link the demand to an operational outcome commitment with handover evidence and an indicator target.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_verify" name="Mark the demand ready for verification" calledElement="Process_demand-solutions-verify">
+      <bpmn:documentation>With a reason, mark the demand ready for outcome verification once an approved plan action covers it or its service referral is done with handover evidence; every operational handover of its approved actions must be accepted first.</bpmn:documentation>
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_review" name="Review delivered value" calledElement="Process_demand-solutions-review">
-      <bpmn:documentation>Link approved indicator evidence to the result review and record the observed outcome.</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:documentation>As the demand's owner, review each committed indicator with an approved measurement and an analysis; a target not met needs a future follow-up date. The demand is satisfied once every committed target is met; otherwise it stays awaiting verification.</bpmn:documentation>
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Selected solution with delivery traceability">
-      <bpmn:documentation>Selected solution with delivery traceability</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
+    <bpmn:exclusiveGateway id="Gateway_reviewed" name="Every committed target met?">
+      <bpmn:documentation>Every committed target met?</bpmn:documentation>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Demand satisfied">
+      <bpmn:documentation>Demand satisfied</bpmn:documentation>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_existing_end" name="Routed to an existing initiative">
+      <bpmn:documentation>Routed to an existing initiative</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_deferred_end" name="Demand deferred">
+      <bpmn:documentation>Demand deferred</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:callActivity id="Activity_status" name="Withdraw or reopen the demand" calledElement="Process_demand-solutions-status">
+      <bpmn:documentation>With a reason, withdraw a demand no longer pursued, or reopen a withdrawn, satisfied or other demand to route it again.</bpmn:documentation>
+      <bpmn:incoming>Flow_25</bpmn:incoming>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_status_choice" name="Withdraw or reopen?">
+      <bpmn:documentation>Withdraw or reopen?</bpmn:documentation>
+      <bpmn:incoming>Flow_26</bpmn:incoming>
+      <bpmn:outgoing>Flow_27</bpmn:outgoing>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_withdrawn_end" name="Demand withdrawn">
+      <bpmn:documentation>Demand withdrawn</bpmn:documentation>
+      <bpmn:incoming>Flow_27</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_register" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_register" targetRef="Activity_compare" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_compare" targetRef="Activity_select" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_select" targetRef="Activity_route" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_route" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_review" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_register" targetRef="Activity_triage" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_triage" targetRef="Gateway_triaged" />
+    <bpmn:sequenceFlow id="Flow_4" name="Plan investment" sourceRef="Gateway_triaged" targetRef="Activity_propose" />
+    <bpmn:sequenceFlow id="Flow_5" name="Existing service" sourceRef="Gateway_triaged" targetRef="Activity_handoff" />
+    <bpmn:sequenceFlow id="Flow_6" name="Service improvement" sourceRef="Gateway_triaged" targetRef="Activity_handoff" />
+    <bpmn:sequenceFlow id="Flow_7" name="Existing initiative" sourceRef="Gateway_triaged" targetRef="Event_existing_end" />
+    <bpmn:sequenceFlow id="Flow_8" name="Deferred" sourceRef="Gateway_triaged" targetRef="Event_deferred_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_propose" targetRef="Activity_qualify" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_qualify" targetRef="Gateway_qualified" />
+    <bpmn:sequenceFlow id="Flow_11" name="Accepted or merged" sourceRef="Gateway_qualified" targetRef="Activity_compare" />
+    <bpmn:sequenceFlow id="Flow_12" name="Rejected or left unsent" sourceRef="Gateway_qualified" targetRef="Activity_propose" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_compare" targetRef="Activity_select" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Activity_select" targetRef="Activity_route" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_route" targetRef="Gateway_covered" />
+    <bpmn:sequenceFlow id="Flow_16" name="No; only the strategy covers it" sourceRef="Gateway_covered" targetRef="Activity_detail" />
+    <bpmn:sequenceFlow id="Flow_17" name="Yes" sourceRef="Gateway_covered" targetRef="Activity_execute" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Activity_detail" targetRef="Activity_route" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Activity_execute" targetRef="Activity_verify" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Activity_handoff" targetRef="Activity_verify" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Activity_verify" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Activity_review" targetRef="Gateway_reviewed" />
+    <bpmn:sequenceFlow id="Flow_23" name="Yes" sourceRef="Gateway_reviewed" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_24" name="No; follow-up scheduled" sourceRef="Gateway_reviewed" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Event_status_start" targetRef="Activity_status" />
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Activity_status" targetRef="Gateway_status_choice" />
+    <bpmn:sequenceFlow id="Flow_27" name="Withdraw" sourceRef="Gateway_status_choice" targetRef="Event_withdrawn_end" />
+    <bpmn:sequenceFlow id="Flow_28" name="Reopen" sourceRef="Gateway_status_choice" targetRef="Activity_triage" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_demand-solutions">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1710" height="560" />
+        <dc:Bounds x="40" y="40" width="5280" height="1752" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1680" height="280" />
+        <dc:Bounds x="70" y="40" width="5250" height="438" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1680" height="280" />
+        <dc:Bounds x="70" y="478" width="5250" height="438" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="916" width="5250" height="438" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="70" y="1354" width="5250" height="438" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_status_start_di" bpmnElement="Event_status_start">
+        <dc:Bounds x="547" y="370" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="418" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="127" y="370" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="90" y="418" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="344" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_triage_di" bpmnElement="Activity_triage" isExpanded="false">
+        <dc:Bounds x="1326" y="782" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_triaged_di" bpmnElement="Gateway_triaged">
+        <dc:Bounds x="1590" y="801" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1560" y="863" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_propose_di" bpmnElement="Activity_propose" isExpanded="false">
+        <dc:Bounds x="1746" y="782" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_qualify_di" bpmnElement="Activity_qualify" isExpanded="false">
+        <dc:Bounds x="1956" y="782" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_qualified_di" bpmnElement="Gateway_qualified">
+        <dc:Bounds x="2220" y="801" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2190" y="863" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_compare_di" bpmnElement="Activity_compare" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="2376" y="782" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_select_di" bpmnElement="Activity_select" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="2586" y="1220" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_route_di" bpmnElement="Activity_route" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="2796" y="782" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_covered_di" bpmnElement="Gateway_covered">
+        <dc:Bounds x="3060" y="801" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3030" y="863" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_detail_di" bpmnElement="Activity_detail" isExpanded="false">
+        <dc:Bounds x="3216" y="782" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
+        <dc:Bounds x="3426" y="782" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_handoff_di" bpmnElement="Activity_handoff" isExpanded="false">
+        <dc:Bounds x="3636" y="1658" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_verify_di" bpmnElement="Activity_verify" isExpanded="false">
+        <dc:Bounds x="3846" y="344" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1116" y="186" width="158" height="88" />
+        <dc:Bounds x="4056" y="344" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_reviewed_di" bpmnElement="Gateway_reviewed">
+        <dc:Bounds x="4320" y="363" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4290" y="425" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1387" y="212" width="36" height="36" />
+        <dc:Bounds x="4537" y="370" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="260" width="110" height="42" />
+          <dc:Bounds x="4500" y="418" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_existing_end_di" bpmnElement="Event_existing_end">
+        <dc:Bounds x="4747" y="808" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4710" y="856" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_deferred_end_di" bpmnElement="Event_deferred_end">
+        <dc:Bounds x="4957" y="808" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4920" y="856" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_status_di" bpmnElement="Activity_status" isExpanded="false">
+        <dc:Bounds x="696" y="344" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_status_choice_di" bpmnElement="Gateway_status_choice">
+        <dc:Bounds x="960" y="363" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="425" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_withdrawn_end_di" bpmnElement="Event_withdrawn_end">
+        <dc:Bounds x="1177" y="370" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1140" y="418" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="163" y="388" />
+        <di:waypoint x="276" y="388" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
+        <di:waypoint x="434" y="388" />
+        <di:waypoint x="450" y="388" />
         <di:waypoint x="450" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="1310" y="80" />
+        <di:waypoint x="1310" y="826" />
+        <di:waypoint x="1326" y="826" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="1484" y="826" />
+        <di:waypoint x="1590" y="826" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="1640" y="826" />
+        <di:waypoint x="1746" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1667.5" y="752" width="105" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1080" y="510" />
-        <di:waypoint x="1080" y="94" />
-        <di:waypoint x="1100" y="94" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="1640" y="826" />
+        <di:waypoint x="1656" y="826" />
+        <di:waypoint x="1656" y="518" />
+        <di:waypoint x="3620" y="518" />
+        <di:waypoint x="3620" y="1702" />
+        <di:waypoint x="3636" y="1702" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2609" y="488" width="112" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1274" y="230" />
-        <di:waypoint x="1387" y="230" />
+        <di:waypoint x="1640" y="826" />
+        <di:waypoint x="1656" y="826" />
+        <di:waypoint x="1656" y="554" />
+        <di:waypoint x="3620" y="554" />
+        <di:waypoint x="3620" y="1702" />
+        <di:waypoint x="3636" y="1702" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2598.5" y="524" width="133" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1640" y="826" />
+        <di:waypoint x="1656" y="826" />
+        <di:waypoint x="1656" y="590" />
+        <di:waypoint x="4731" y="590" />
+        <di:waypoint x="4731" y="826" />
+        <di:waypoint x="4747" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3123.5" y="560" width="133" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1640" y="826" />
+        <di:waypoint x="1656" y="826" />
+        <di:waypoint x="1656" y="626" />
+        <di:waypoint x="4941" y="626" />
+        <di:waypoint x="4941" y="826" />
+        <di:waypoint x="4957" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3265" y="596" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1904" y="826" />
+        <di:waypoint x="1956" y="826" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="2114" y="826" />
+        <di:waypoint x="2220" y="826" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="2270" y="826" />
+        <di:waypoint x="2376" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2287" y="752" width="126" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="2270" y="826" />
+        <di:waypoint x="2286" y="826" />
+        <di:waypoint x="2286" y="662" />
+        <di:waypoint x="1730" y="662" />
+        <di:waypoint x="1730" y="826" />
+        <di:waypoint x="1746" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1954.5" y="632" width="161" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="2534" y="826" />
+        <di:waypoint x="2550" y="826" />
+        <di:waypoint x="2550" y="698" />
+        <di:waypoint x="2570" y="698" />
+        <di:waypoint x="2570" y="1264" />
+        <di:waypoint x="2586" y="1264" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="2744" y="1264" />
+        <di:waypoint x="2760" y="1264" />
+        <di:waypoint x="2760" y="712" />
+        <di:waypoint x="2780" y="712" />
+        <di:waypoint x="2780" y="826" />
+        <di:waypoint x="2796" y="826" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="2954" y="826" />
+        <di:waypoint x="3060" y="826" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="3110" y="826" />
+        <di:waypoint x="3216" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3105" y="752" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="3110" y="826" />
+        <di:waypoint x="3126" y="826" />
+        <di:waypoint x="3126" y="726" />
+        <di:waypoint x="3410" y="726" />
+        <di:waypoint x="3410" y="826" />
+        <di:waypoint x="3426" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3265" y="696" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="3374" y="826" />
+        <di:waypoint x="3390" y="826" />
+        <di:waypoint x="3390" y="762" />
+        <di:waypoint x="2780" y="762" />
+        <di:waypoint x="2780" y="826" />
+        <di:waypoint x="2796" y="826" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="3584" y="826" />
+        <di:waypoint x="3600" y="826" />
+        <di:waypoint x="3600" y="94" />
+        <di:waypoint x="3830" y="94" />
+        <di:waypoint x="3830" y="388" />
+        <di:waypoint x="3846" y="388" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="3794" y="1702" />
+        <di:waypoint x="3810" y="1702" />
+        <di:waypoint x="3810" y="108" />
+        <di:waypoint x="3830" y="108" />
+        <di:waypoint x="3830" y="388" />
+        <di:waypoint x="3846" y="388" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="4004" y="388" />
+        <di:waypoint x="4056" y="388" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="4214" y="388" />
+        <di:waypoint x="4320" y="388" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="4370" y="388" />
+        <di:waypoint x="4537" y="388" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4420" y="314" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="4370" y="388" />
+        <di:waypoint x="4386" y="388" />
+        <di:waypoint x="4386" y="122" />
+        <di:waypoint x="4040" y="122" />
+        <di:waypoint x="4040" y="388" />
+        <di:waypoint x="4056" y="388" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4159.5" y="92" width="161" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="583" y="388" />
+        <di:waypoint x="696" y="388" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
+        <di:waypoint x="854" y="388" />
+        <di:waypoint x="960" y="388" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
+        <di:waypoint x="1010" y="388" />
+        <di:waypoint x="1177" y="388" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1060" y="314" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
+        <di:waypoint x="1010" y="388" />
+        <di:waypoint x="1026" y="388" />
+        <di:waypoint x="1026" y="158" />
+        <di:waypoint x="1310" y="158" />
+        <di:waypoint x="1310" y="826" />
+        <di:waypoint x="1326" y="826" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1165" y="128" width="60" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
