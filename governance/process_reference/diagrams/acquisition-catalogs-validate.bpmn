@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Import and preview version" processRef="Process_acquisition-catalogs-validate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_acquisition-catalogs-validate" isExecutable="false">
-    <bpmn:documentation>Parse and validate the file; prepare the version preview and compatibility analysis.</bpmn:documentation>
+    <bpmn:documentation>The import job parses and validates the file into a catalog version. The publisher then previews new, removed, changed, inactivated and reclassified items and how many linked acquisitions will match automatically.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_acquisition_catalogs_validate_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_acquisition_catalogs_validate_1" name="Import and preview version">
-      <bpmn:documentation>Parse and validate the file; prepare the version preview and compatibility analysis.</bpmn:documentation>
+      <bpmn:documentation>The import job parses and validates the file into a catalog version. The publisher then previews new, removed, changed, inactivated and reclassified items and how many linked acquisitions will match automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

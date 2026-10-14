@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Record terms and contract ceiling" processRef="Process_acquisition-execution-terms" />
   </bpmn:collaboration>
   <bpmn:process id="Process_acquisition-execution-terms" isExecutable="false">
-    <bpmn:documentation>Record supply arrangements and applicable contract ceilings for the acquisition item.</bpmn:documentation>
+    <bpmn:documentation>On a contract item, formalize or revise the supply conditions against an instrument signed on or before the effective date, and declare the shared contract ceiling, including when no ceiling is stipulated.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Acquisition manager">
+      <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_acquisition_execution_terms_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_acquisition_execution_terms_1" name="Record terms and contract ceiling">
-      <bpmn:documentation>Record supply arrangements and applicable contract ceilings for the acquisition item.</bpmn:documentation>
+      <bpmn:documentation>On a contract item, formalize or revise the supply conditions against an instrument signed on or before the effective date, and declare the shared contract ceiling, including when no ceiling is stipulated.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

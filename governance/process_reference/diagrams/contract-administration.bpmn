@@ -8,14 +8,16 @@
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_method</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_register</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_track</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_import</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_closure_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_closure</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_closure_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Contract inspector">
+        <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_track</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -24,61 +26,76 @@
       <bpmn:documentation>Contract or instrument registered</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_register" name="Register contract and supplier" calledElement="Process_contract-administration-register">
-      <bpmn:documentation>Record the contract identity, supplier, scope, dates and responsible unit.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_method" name="Registration method?">
+      <bpmn:documentation>Registration method?</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_assign" name="Maintain assignments and instruments" calledElement="Process_contract-administration-assign">
-      <bpmn:documentation>Record management and inspection assignments among people who can inspect in the contract unit, notify them, and record relevant instruments.</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_track" name="Record finances and obligations" calledElement="Process_contract-administration-track">
-      <bpmn:documentation>Maintain authorized financial entries and track contractual obligations and due dates.</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_register" name="Register contract and supplier" calledElement="Process_contract-administration-register">
+      <bpmn:documentation>Record the contract identity, supplier, subject, status, phase and responsible unit. A blocked supplier cannot take a new contract.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review fulfillment and risk" calledElement="Process_contract-administration-review">
-      <bpmn:documentation>Inspect outstanding obligations and refer performance evidence to execution monitoring.</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
+    <bpmn:callActivity id="Activity_import" name="Import contracts from a CSV file" calledElement="Process_contract-administration-import">
+      <bpmn:documentation>Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Current contract oversight records">
-      <bpmn:documentation>Current contract oversight records</bpmn:documentation>
+    <bpmn:callActivity id="Activity_assign" name="Maintain assignments and instruments" calledElement="Process_contract-administration-assign">
+      <bpmn:documentation>Record management and inspection designations among people who can inspect in the contract unit, and notify each designated user. Record the original instrument, which fixes the term and value, and later instruments and addenda.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
-    </bpmn:endEvent>
-    <bpmn:startEvent id="Event_closure_start" name="Maintenance due">
-      <bpmn:documentation>Maintenance due</bpmn:documentation>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
-    </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_closure" name="Close or reopen the contract" calledElement="Process_contract-administration-closure">
-      <bpmn:documentation>Record the closure reason, achievement of objectives and lessons learned; retain outstanding-obligation warnings. Closure cancels running renewal flows through the source service. Give a reason and reopen through the contract action. Restore the prior phase from the closure audit event, or the supported execution fallback.</bpmn:documentation>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_track" name="Record finances and obligations" calledElement="Process_contract-administration-track">
+      <bpmn:documentation>Record the contractual obligations with their due dates and keep their fulfillment up to date. Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_review" name="Review fulfillment and risk" calledElement="Process_contract-administration-review">
+      <bpmn:documentation>Inspect outstanding obligations and refer performance evidence to execution monitoring.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_end" name="Current contract oversight records">
+      <bpmn:documentation>Current contract oversight records</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_closure_start" name="Maintenance due">
+      <bpmn:documentation>Maintenance due</bpmn:documentation>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_closure" name="Suspend, close or reopen the contract" calledElement="Process_contract-administration-closure">
+      <bpmn:documentation>Record the closure reason, achievement of objectives and lessons learned; retain outstanding-obligation warnings. Closure cancels running renewal flows through the source service. Give a reason and reopen through the contract action. Restore the prior phase from the closure audit event, or the supported execution fallback. Change the contract status between active and suspended on the contract form. Closing and reopening remain explicit actions with their reason.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_closure_end" name="Maintenance recorded">
       <bpmn:documentation>Maintenance recorded</bpmn:documentation>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_register" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_register" targetRef="Activity_assign" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_assign" targetRef="Activity_track" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_track" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_review" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Event_closure_start" targetRef="Activity_closure" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_closure" targetRef="Event_closure_end" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_method" />
+    <bpmn:sequenceFlow id="Flow_2" name="Register on the contract page" sourceRef="Gateway_method" targetRef="Activity_register" />
+    <bpmn:sequenceFlow id="Flow_3" name="Import from a CSV file" sourceRef="Gateway_method" targetRef="Activity_import" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_register" targetRef="Activity_assign" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_import" targetRef="Activity_assign" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_assign" targetRef="Activity_track" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_track" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_review" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_closure_start" targetRef="Activity_closure" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_closure" targetRef="Event_closure_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_contract-administration">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2130" height="560" />
+        <dc:Bounds x="40" y="40" width="2550" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2100" height="280" />
+        <dc:Bounds x="70" y="40" width="2520" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2100" height="280" />
+        <dc:Bounds x="70" y="320" width="2520" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="757" y="212" width="36" height="36" />
@@ -86,22 +103,31 @@
           <dc:Bounds x="720" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register" isExpanded="false">
-        <dc:Bounds x="906" y="186" width="158" height="88" />
+      <bpmndi:BPMNShape id="Gateway_method_di" bpmnElement="Gateway_method">
+        <dc:Bounds x="960" y="205" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="267" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign" isExpanded="false">
+      <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register" isExpanded="false">
         <dc:Bounds x="1116" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_track_di" bpmnElement="Activity_track" isExpanded="false">
+      <bpmndi:BPMNShape id="Activity_import_di" bpmnElement="Activity_import" isExpanded="false">
         <dc:Bounds x="1326" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
+      <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign" isExpanded="false">
         <dc:Bounds x="1536" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_track_di" bpmnElement="Activity_track" isExpanded="false">
+        <dc:Bounds x="1746" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
+        <dc:Bounds x="1956" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1807" y="492" width="36" height="36" />
+        <dc:Bounds x="2227" y="492" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1770" y="540" width="110" height="42" />
+          <dc:Bounds x="2190" y="540" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_closure_start_di" bpmnElement="Event_closure_start">
@@ -121,33 +147,59 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="793" y="230" />
-        <di:waypoint x="906" y="230" />
+        <di:waypoint x="960" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1064" y="230" />
+        <di:waypoint x="1010" y="230" />
         <di:waypoint x="1116" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1005" y="156" width="170" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1274" y="230" />
+        <di:waypoint x="1010" y="230" />
+        <di:waypoint x="1026" y="230" />
+        <di:waypoint x="1026" y="80" />
+        <di:waypoint x="1310" y="80" />
+        <di:waypoint x="1310" y="230" />
         <di:waypoint x="1326" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1118" y="50" width="154" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1484" y="230" />
-        <di:waypoint x="1500" y="230" />
-        <di:waypoint x="1500" y="80" />
-        <di:waypoint x="1520" y="80" />
+        <di:waypoint x="1274" y="230" />
+        <di:waypoint x="1290" y="230" />
+        <di:waypoint x="1290" y="116" />
+        <di:waypoint x="1520" y="116" />
         <di:waypoint x="1520" y="510" />
         <di:waypoint x="1536" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1694" y="510" />
-        <di:waypoint x="1807" y="510" />
+        <di:waypoint x="1484" y="230" />
+        <di:waypoint x="1500" y="230" />
+        <di:waypoint x="1500" y="130" />
+        <di:waypoint x="1520" y="130" />
+        <di:waypoint x="1520" y="510" />
+        <di:waypoint x="1536" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1694" y="510" />
+        <di:waypoint x="1746" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1904" y="510" />
+        <di:waypoint x="1956" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="2114" y="510" />
+        <di:waypoint x="2227" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
         <di:waypoint x="163" y="230" />
         <di:waypoint x="276" y="230" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
         <di:waypoint x="434" y="230" />
         <di:waypoint x="547" y="230" />
       </bpmndi:BPMNEdge>

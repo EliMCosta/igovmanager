@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Cancel an open flow" processRef="Process_contract-renewal-cancel" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-cancel" isExecutable="false">
-    <bpmn:documentation>Provide a reason and use the subject-authorized cancellation action. Existing open step tasks are cancelled through the source service and the flow type applies its cancellation hook.</bpmn:documentation>
+    <bpmn:documentation>Provide a reason and use the subject-authorized cancellation action. Open step tasks are cancelled, and the renewal start date this run set is cleared; the Renew decision stays.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_contract_renewal_cancel_cancel" name="Request flow cancellation">
-      <bpmn:documentation>Provide a reason and use the subject-authorized cancellation action. Existing open step tasks are cancelled through the source service and the flow type applies its cancellation hook.</bpmn:documentation>
+      <bpmn:documentation>Provide a reason and use the subject-authorized cancellation action. Open step tasks are cancelled, and the renewal start date this run set is cleared; the Renew decision stays.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

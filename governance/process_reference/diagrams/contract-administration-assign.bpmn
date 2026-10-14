@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Maintain assignments and instruments" processRef="Process_contract-administration-assign" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-administration-assign" isExecutable="false">
-    <bpmn:documentation>Record management and inspection assignments among people who can inspect in the contract unit, notify them, and record relevant instruments.</bpmn:documentation>
+    <bpmn:documentation>Record management and inspection designations among people who can inspect in the contract unit, and notify each designated user. Record the original instrument, which fixes the term and value, and later instruments and addenda.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Contract manager">
+      <bpmn:lane id="Lane_0" name="Contract inspector">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_contract_administration_assign_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_contract_administration_assign_1" name="Maintain assignments and instruments">
-      <bpmn:documentation>Record management and inspection assignments among people who can inspect in the contract unit, notify them, and record relevant instruments.</bpmn:documentation>
+      <bpmn:documentation>Record management and inspection designations among people who can inspect in the contract unit, and notify each designated user. Record the original instrument, which fixes the term and value, and later instruments and addenda.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

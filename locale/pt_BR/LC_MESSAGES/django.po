@@ -63624,3 +63624,1503 @@ msgstr "Novo publicador designado, notificação e transição REASSIGN com o mo
 msgctxt "process reference"
 msgid "The new publisher must still be independent of the editor and submitter."
 msgstr "O novo publicador continua tendo de ser independente do editor e de quem enviou."
+
+msgctxt "process reference"
+msgid "After publication an exact code and description match links an acquisition automatically; anything else stays pending until resolved manually."
+msgstr "Após a publicação, a correspondência exata de código e descrição vincula a aquisição automaticamente; o restante fica pendente até ser resolvido manualmente."
+
+msgctxt "process reference"
+msgid "Pending compatibilities?: Yes → Resolve pending compatibilities; No → Published catalog and reconciled references."
+msgstr "Compatibilidades pendentes?: Sim → Resolver compatibilidades pendentes; Não → Catálogo publicado e referências reconciliadas."
+
+msgctxt "process reference"
+msgid "Pending compatibilities?"
+msgstr "Compatibilidades pendentes?"
+
+msgctxt "process reference"
+msgid "Resolve pending compatibilities"
+msgstr "Resolver compatibilidades pendentes"
+
+msgctxt "process reference"
+msgid "The import job parses and validates the file into a catalog version. The publisher then previews new, removed, changed, inactivated and reclassified items and how many linked acquisitions will match automatically."
+msgstr "A tarefa de importação interpreta e valida o arquivo como uma versão do catálogo. Quem publica vê então a prévia dos itens novos, removidos, alterados, inativados e reclassificados e de quantas aquisições vinculadas terão correspondência automática."
+
+msgctxt "process reference"
+msgid "Catalog source uploaded."
+msgstr "Fonte do catálogo enviada."
+
+msgctxt "process reference"
+msgid "Stored source and a valid import profile; the preview needs catalog publication permission."
+msgstr "Fonte armazenada e perfil de importação válido; a prévia exige permissão de publicação do catálogo."
+
+msgctxt "process reference"
+msgid "Validated version with its preview counts, or a failed import with its errors."
+msgstr "Versão validada com as contagens da prévia, ou importação com falha e seus erros."
+
+msgctxt "process reference"
+msgid "A failed or unpublished version never changes linked acquisitions."
+msgstr "Uma versão com falha ou não publicada nunca altera as aquisições vinculadas."
+
+msgctxt "process reference"
+msgid "After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version."
+msgstr "Após a publicação, a tarefa de compatibilidade vincula cada aquisição da janela de histórico do catálogo à nova versão: a correspondência exata de código e descrição é registrada como automática, o restante como pendente. Salvar ou operar um item depois concilia esse item com a versão vigente."
+
+msgctxt "process reference"
+msgid "Version published, or an acquisition item saved or operated."
+msgstr "Versão publicada, ou item de aquisição salvo ou operado."
+
+msgctxt "process reference"
+msgid "Published current version; publication waits while a compatibility job is running."
+msgstr "Versão vigente publicada; a publicação aguarda enquanto houver tarefa de compatibilidade em execução."
+
+msgctxt "process reference"
+msgid "Automatic or pending compatibility per linked acquisition and the job's audit batches."
+msgstr "Compatibilidade automática ou pendente por aquisição vinculada e os lotes de auditoria da tarefa."
+
+msgctxt "process reference"
+msgid "Reconciliation records compatibility; it never rewrites approved plan content."
+msgstr "A conciliação registra a compatibilidade; nunca reescreve conteúdo de plano aprovado."
+
+msgctxt "process reference"
+msgid "Select up to 1,000 acquisitions of the current version and record either a replacement item that is selectable in that version or that there is no equivalent, with a reason. Refresh when the catalog version changed."
+msgstr "Selecione até 1.000 aquisições da versão vigente e registre um item substituto selecionável nessa versão ou que não há equivalente, com o motivo. Atualize a página quando a versão do catálogo tiver mudado."
+
+msgctxt "process reference"
+msgid "Pending compatibilities of the current version"
+msgstr "Compatibilidades pendentes da versão vigente"
+
+msgctxt "process reference"
+msgid "Manual replacement or no-equivalent decision"
+msgstr "Substituição manual ou decisão de sem equivalente"
+
+msgctxt "process reference"
+msgid "Published version with pending compatibilities."
+msgstr "Versão publicada com compatibilidades pendentes."
+
+msgctxt "process reference"
+msgid "Current published version; catalog reconciliation permission and authority over each item: contract update in the contract unit for contract items, planning authority over the lot for lot items, the planning cycle manager for action and need items."
+msgstr "Versão publicada vigente; permissão de conciliação do catálogo e autoridade sobre cada item: atualização de contratos na unidade do contrato para itens de contrato, autoridade de planejamento sobre o lote para itens de lote, gestor do ciclo de planejamento para itens de ação e de necessidade."
+
+msgctxt "process reference"
+msgid "Compatibility recorded as manual or no equivalent with the reason and deciding user, and its audit event."
+msgstr "Compatibilidade registrada como manual ou sem equivalente, com o motivo e o usuário que decidiu, e seu evento de auditoria."
+
+msgctxt "process reference"
+msgid "A resolution annotates the acquisition; it never rewrites approved plan content."
+msgstr "A resolução anota a aquisição; nunca reescreve conteúdo de plano aprovado."
+
+msgctxt "process reference"
+msgid "A later decision on the same version replaces the earlier one; the audit trail keeps the previous target."
+msgstr "Uma decisão posterior na mesma versão substitui a anterior; a trilha de auditoria guarda o destino anterior."
+
+msgctxt "process reference"
+msgid "On contract items the contract reviewer records the provisional receipt; the contract manager records supply conditions, the contract ceiling, reversals, operations and the definitive acceptance. Nobody accepts a receipt they recorded."
+msgstr "Nos itens de contrato, o fiscal do contrato registra o recebimento provisório; o gestor do contrato registra as condições de fornecimento, o teto do contrato, os estornos, as operações e o aceite definitivo. Ninguém aceita um recebimento que registrou."
+
+msgctxt "process reference"
+msgid "Supply terms, ceilings, receipts, acceptances and reversals apply only to contract items; action and need items take operational events only. Lot items are refused: they are executed through the contract items created when the lot is awarded."
+msgstr "Condições de fornecimento, tetos, recebimentos, aceites e estornos valem só para itens de contrato; itens de ação e de necessidade recebem apenas eventos operacionais. Itens de lote são recusados: são executados pelos itens de contrato criados na adjudicação do lote."
+
+msgctxt "process reference"
+msgid "Item kind?: Contract item → Record terms and contract ceiling; Action or need item → Validate execution context."
+msgstr "Tipo de item?: Item de contrato → Registrar condições e teto do contrato; Item de ação ou de necessidade → Validar o contexto de execução."
+
+msgctxt "process reference"
+msgid "Acquisition items"
+msgstr "Itens de aquisição"
+
+msgctxt "process reference"
+msgid "Item kind?"
+msgstr "Tipo de item?"
+
+msgctxt "process reference"
+msgid "Contract item"
+msgstr "Item de contrato"
+
+msgctxt "process reference"
+msgid "Action or need item"
+msgstr "Item de ação ou de necessidade"
+
+msgctxt "process reference"
+msgid "On a contract item, formalize or revise the supply conditions against an instrument signed on or before the effective date, and declare the shared contract ceiling, including when no ceiling is stipulated."
+msgstr "Em um item de contrato, formalize ou revise as condições de fornecimento com base em instrumento assinado até a data de vigência e declare o teto compartilhado do contrato, inclusive quando não houver teto estipulado."
+
+msgctxt "process reference"
+msgid "Contract item and a signed instrument; contract update and supply-conditions permissions in the contract unit."
+msgstr "Item de contrato e instrumento assinado; permissões de atualização de contratos e de condições de fornecimento na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Dated supply terms with the instrument snapshot and the ceiling declaration, validated against the contract ledger."
+msgstr "Condições de fornecimento datadas com o retrato do instrumento e a declaração de teto, validadas contra o razão do contrato."
+
+msgctxt "process reference"
+msgid "Before each command, confirm the item is in the actor's scope and refuse lot items. Contract items need contract update permission, or contract inspection to record a receipt; action items need the planning cycle manager; need items the cycle manager or the need's requester. The operation's acquisition permission is checked in the same unit."
+msgstr "Antes de cada comando, confirme que o item está no escopo do ator e recuse itens de lote. Itens de contrato exigem permissão de atualização de contratos, ou de fiscalização de contratos para registrar recebimento; itens de ação exigem o gestor do ciclo de planejamento; itens de necessidade, o gestor do ciclo ou o solicitante da necessidade. A permissão de aquisição da operação é verificada na mesma unidade."
+
+msgctxt "process reference"
+msgid "Operation, actor and acquisition item in scope."
+msgstr "Operação, ator e item de aquisição no escopo."
+
+msgctxt "process reference"
+msgid "Authorized command, or a refusal before anything is recorded."
+msgstr "Comando autorizado, ou recusa antes de qualquer registro."
+
+msgctxt "process reference"
+msgid "Record the dated provisional delivery and its evidence on a contract item with supply terms in effect. A receipt cannot be in the future, and one dated today or later needs an active contract that is not suspended. The contract's designated managers are notified to accept it. Accept a standing provisional receipt of the item, not reversed or already accepted, with dated evidence. Someone other than the person who recorded the receipt accepts it. Record the item's dated operational status: open, suspended, closed or cancelled. An open or suspended status queues the item's catalog compatibility check."
+msgstr "Registre a entrega provisória datada e sua evidência em um item de contrato com condições de fornecimento vigentes. O recebimento não pode ser futuro, e um recebimento datado de hoje em diante exige contrato ativo e não suspenso. Os gestores designados do contrato são notificados para dar o aceite. Dê o aceite a um recebimento provisório vigente do item, não estornado nem já aceito, com evidência datada. Quem aceita não pode ser quem registrou o recebimento. Registre a situação operacional datada do item: aberto, suspenso, encerrado ou cancelado. A situação aberta ou suspensa enfileira a verificação de compatibilidade do item com o catálogo."
+
+msgctxt "process reference"
+msgid "Record an operational status event"
+msgstr "Registrar um evento de situação operacional"
+
+msgctxt "process reference"
+msgid "Reverse a provisional receipt through its explicit reversal action: the reversal copies the original quantity, unit, amount and evidence, is dated between the original date and today, and keeps the original record."
+msgstr "Estorne um recebimento provisório pela ação explícita de estorno: o estorno copia quantidade, unidade, valor e evidência originais, é datado entre a data original e hoje e preserva o registro original."
+
+msgctxt "process reference"
+msgid "Standing receipt not yet reversed; contract update and acquisition reversal permissions in the contract unit."
+msgstr "Recebimento vigente ainda não estornado; permissões de atualização de contratos e de estorno de aquisições na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Review net receipts, acceptances, coverage and the position at the relevant reporting date in the acquisition items portfolio."
+msgstr "Revise recebimentos líquidos, aceites, cobertura e a posição na data de referência no portfólio de itens de aquisição."
+
+msgctxt "process reference"
+msgid "Read access to the acquisition items in scope."
+msgstr "Acesso de leitura aos itens de aquisição do escopo."
+
+msgctxt "process reference"
+msgid "Assignments, instruments and obligations need the contract inspection permission, held by contract managers and contract reviewers; financial entries take contract inspection or budget management."
+msgstr "Designações, instrumentos e obrigações exigem a permissão de fiscalização de contratos, que gestores e fiscais de contrato têm; lançamentos financeiros aceitam fiscalização de contratos ou gestão orçamentária."
+
+msgctxt "process reference"
+msgid "A suspended contract takes no acquisition receipt dated today or later until it is active again."
+msgstr "Um contrato suspenso não recebe recebimento de aquisição datado de hoje em diante até voltar a ficar ativo."
+
+msgctxt "process reference"
+msgid "Registration method?: Register on the contract page → Register contract and supplier; Import from a CSV file → Import contracts from a CSV file."
+msgstr "Forma de registro?: Registrar na página do contrato → Registrar contrato e fornecedor; Importar de um arquivo CSV → Importar contratos de um arquivo CSV."
+
+msgctxt "process reference"
+msgid "Registration method?"
+msgstr "Forma de registro?"
+
+msgctxt "process reference"
+msgid "Import contracts from a CSV file"
+msgstr "Importar contratos de um arquivo CSV"
+
+msgctxt "process reference"
+msgid "Suspend, close or reopen the contract"
+msgstr "Suspender, encerrar ou reabrir o contrato"
+
+msgctxt "process reference"
+msgid "Register on the contract page"
+msgstr "Registrar na página do contrato"
+
+msgctxt "process reference"
+msgid "Import from a CSV file"
+msgstr "Importar de um arquivo CSV"
+
+msgctxt "process reference"
+msgid "Record the contract identity, supplier, subject, status, phase and responsible unit. A blocked supplier cannot take a new contract."
+msgstr "Registre a identificação, o fornecedor, o objeto, a situação, a fase e a unidade responsável do contrato. Um fornecedor bloqueado não pode receber novo contrato."
+
+msgctxt "process reference"
+msgid "Contract identity, supplier and scope; contract create permission in the unit."
+msgstr "Identificação, fornecedor e escopo do contrato; permissão de criação de contratos na unidade."
+
+msgctxt "process reference"
+msgid "Record management and inspection designations among people who can inspect in the contract unit, and notify each designated user. Record the original instrument, which fixes the term and value, and later instruments and addenda."
+msgstr "Registre as designações de gestão e fiscalização entre pessoas que podem fiscalizar na unidade do contrato e notifique cada usuário designado. Registre o instrumento original, que fixa a vigência e o valor, e os instrumentos e aditivos posteriores."
+
+msgctxt "process reference"
+msgid "Open contract; contract inspection permission in the contract unit."
+msgstr "Contrato aberto; permissão de fiscalização de contratos na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Record the contractual obligations with their due dates and keep their fulfillment up to date. Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process."
+msgstr "Registre as obrigações contratuais com seus prazos e mantenha seu cumprimento atualizado. Registre empenhos, liquidações, pagamentos e ajustes no razão do contrato, que continua liquidando um contrato encerrado. Um lançamento registrado é corrigido por estorno vinculado, como no processo do razão financeiro."
+
+msgctxt "process reference"
+msgid "Record type?"
+msgstr "Tipo de registro?"
+
+msgctxt "process reference"
+msgid "Obligation"
+msgstr "Obrigação"
+
+msgctxt "process reference"
+msgid "Financial entry"
+msgstr "Lançamento financeiro"
+
+msgctxt "process reference"
+msgid "Record obligations and due dates"
+msgstr "Registrar obrigações e prazos"
+
+msgctxt "process reference"
+msgid "Record financial entries"
+msgstr "Registrar lançamentos financeiros"
+
+msgctxt "process reference"
+msgid "Record the contractual obligations with their due dates and keep their fulfillment up to date."
+msgstr "Registre as obrigações contratuais com seus prazos e mantenha seu cumprimento atualizado."
+
+msgctxt "process reference"
+msgid "Record commitments, recognitions, payments and adjustments on the contract ledger, which keeps settling a closed contract. A recorded entry is corrected through a linked reversal, as in the financial ledger process."
+msgstr "Registre empenhos, liquidações, pagamentos e ajustes no razão do contrato, que continua liquidando um contrato encerrado. Um lançamento registrado é corrigido por estorno vinculado, como no processo do razão financeiro."
+
+msgctxt "process reference"
+msgid "Financial evidence"
+msgstr "Evidência financeira"
+
+msgctxt "process reference"
+msgid "Updated contract ledger"
+msgstr "Razão do contrato atualizado"
+
+msgctxt "process reference"
+msgid "Financial event of the contract."
+msgstr "Evento financeiro do contrato."
+
+msgctxt "process reference"
+msgid "Contract inspection or budget management permission in the contract unit."
+msgstr "Permissão de fiscalização de contratos ou de gestão orçamentária na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Ledger entry with its warnings about the contract balance."
+msgstr "Lançamento no razão com os alertas sobre o saldo do contrato."
+
+msgctxt "process reference"
+msgid "A recorded entry keeps its amount, type, charges and dates and is never deleted; an edit changes only the document number, process reference, description and notes."
+msgstr "Um lançamento registrado mantém valor, tipo, encargos e datas e nunca é excluído; a edição altera apenas o número do documento, a referência do processo, a descrição e as observações."
+
+msgctxt "process reference"
+msgid "Only the preparer discards a draft or returned record. A record under review can be handed to another eligible reviewer who did not prepare it."
+msgstr "Só quem preparou descarta um registro em rascunho ou devolvido. Um registro em revisão pode ser passado a outro revisor elegível que não o preparou."
+
+msgctxt "process reference"
+msgid "Draft outcome?: Submit for review → Validate amounts and submit; Discard the draft → Discard a draft or returned monitoring record."
+msgstr "Destino do rascunho?: Enviar para revisão → Validar valores e enviar; Descartar o rascunho → Descartar registro de acompanhamento em rascunho ou devolvido."
+
+msgctxt "process reference"
+msgid "Review outcome?: Return with reason → Prepare monitoring record; Approve → Preserve approved monitoring record; Reassign reviewer → Reassign the monitoring reviewer."
+msgstr "Resultado da análise?: Devolver com motivo → Preparar registro de acompanhamento; Aprovar → Preservar registro de acompanhamento aprovado; Reatribuir revisor → Reatribuir o revisor do acompanhamento."
+
+msgctxt "process reference"
+msgid "Draft outcome?"
+msgstr "Destino do rascunho?"
+
+msgctxt "process reference"
+msgid "Discard a draft or returned monitoring record"
+msgstr "Descartar registro de acompanhamento em rascunho ou devolvido"
+
+msgctxt "process reference"
+msgid "Monitoring record discarded"
+msgstr "Registro de acompanhamento descartado"
+
+msgctxt "process reference"
+msgid "Reassign the monitoring reviewer"
+msgstr "Reatribuir o revisor do acompanhamento"
+
+msgctxt "process reference"
+msgid "Discard the draft"
+msgstr "Descartar o rascunho"
+
+msgctxt "process reference"
+msgid "The preparer deletes a monitoring record that is still a draft or was returned. Records under review or approved cannot be deleted, and the contract must be open."
+msgstr "Quem preparou exclui um registro de acompanhamento ainda em rascunho ou devolvido. Registros em revisão ou aprovados não podem ser excluídos, e o contrato precisa estar aberto."
+
+msgctxt "process reference"
+msgid "Draft or returned monitoring record"
+msgstr "Registro de acompanhamento em rascunho ou devolvido"
+
+msgctxt "process reference"
+msgid "Deleted monitoring record"
+msgstr "Registro de acompanhamento excluído"
+
+msgctxt "process reference"
+msgid "Monitoring record no longer needed."
+msgstr "Registro de acompanhamento não é mais necessário."
+
+msgctxt "process reference"
+msgid "Draft or returned record prepared by the actor; contract inspection delete permission in the contract unit; open contract."
+msgstr "Registro em rascunho ou devolvido preparado pelo ator; permissão de exclusão na fiscalização de contratos na unidade do contrato; contrato aberto."
+
+msgctxt "process reference"
+msgid "The record no longer appears in the contract's execution monitoring."
+msgstr "O registro não aparece mais no acompanhamento da execução do contrato."
+
+msgctxt "process reference"
+msgid "Only those who prepared the monitoring record can delete it."
+msgstr "Só quem preparou o registro de acompanhamento pode excluí-lo."
+
+msgctxt "process reference"
+msgid "While the record is under review, choose a different eligible reviewer who did not prepare it and give a reason. The new reviewer is notified and decides."
+msgstr "Enquanto o registro estiver em revisão, escolha outro revisor elegível que não o preparou e informe o motivo. O novo revisor é notificado e decide."
+
+msgctxt "process reference"
+msgid "Monitoring record under review and an eligible reviewer"
+msgstr "Registro de acompanhamento em revisão e um revisor elegível"
+
+msgctxt "process reference"
+msgid "Monitoring record with a new reviewer"
+msgstr "Registro de acompanhamento com novo revisor"
+
+msgctxt "process reference"
+msgid "Designated reviewer unavailable or conflicted."
+msgstr "Revisor designado indisponível ou em conflito."
+
+msgctxt "process reference"
+msgid "Authorized monitoring reviewer"
+msgstr "Revisor de acompanhamento autorizado"
+
+msgctxt "process reference"
+msgid "Record under review; monitoring review reassignment permission in the contract unit; the new reviewer can review there and sees the record's measurements."
+msgstr "Registro em revisão; permissão de reatribuição da revisão do acompanhamento na unidade do contrato; o novo revisor pode revisar ali e vê as medições do registro."
+
+msgctxt "process reference"
+msgid "New reviewer, reason and the reassignment audit event."
+msgstr "Novo revisor, motivo e o evento de auditoria da reatribuição."
+
+msgctxt "process reference"
+msgid "The preparer is never the reviewer."
+msgstr "Quem prepara nunca é o revisor."
+
+msgctxt "process reference"
+msgid "Only the evaluator discards a draft or returned evaluation. An evaluation under review can be handed to another eligible reviewer who is not the evaluator."
+msgstr "Só o avaliador descarta uma avaliação em rascunho ou devolvida. Uma avaliação em revisão pode ser passada a outro revisor elegível que não seja o avaliador."
+
+msgctxt "process reference"
+msgid "Draft outcome?: Submit for review → Submit supplier evaluation; Discard the draft → Discard a draft or returned evaluation."
+msgstr "Destino do rascunho?: Enviar para revisão → Enviar avaliação de fornecedor; Descartar o rascunho → Descartar avaliação em rascunho ou devolvida."
+
+msgctxt "process reference"
+msgid "Review outcome?: Return with reason → Record assessment scores; Approve → Preserve result and follow actions; Reassign reviewer → Reassign the evaluation reviewer."
+msgstr "Resultado da análise?: Devolver com motivo → Registrar notas da avaliação; Aprovar → Preservar resultado e acompanhar ações; Reatribuir revisor → Reatribuir o revisor da avaliação."
+
+msgctxt "process reference"
+msgid "Discard a draft or returned evaluation"
+msgstr "Descartar avaliação em rascunho ou devolvida"
+
+msgctxt "process reference"
+msgid "Supplier evaluation discarded"
+msgstr "Avaliação de fornecedor descartada"
+
+msgctxt "process reference"
+msgid "Reassign the evaluation reviewer"
+msgstr "Reatribuir o revisor da avaliação"
+
+msgctxt "process reference"
+msgid "Prepare, authorize and conclude a procurement by lot, with its optional configured flow."
+msgstr "Preparar, autorizar e concluir uma contratação por lote, com seu fluxo configurado opcional."
+
+msgctxt "process reference"
+msgid "Demand, planning authorization, lots and procurement documents"
+msgstr "Demanda, autorização do planejamento, lotes e documentos da contratação"
+
+msgctxt "process reference"
+msgid "Contracted or cancelled procurement and its flow"
+msgstr "Contratação contratada ou cancelada e seu fluxo"
+
+msgctxt "process reference"
+msgid "A demand needs a procurement."
+msgstr "Uma demanda precisa de contratação."
+
+msgctxt "process reference"
+msgid "A procurement moves from planned to preparation, supplier selection, and contracted or cancelled; concluded procurements and lots are kept as history."
+msgstr "A contratação passa de planejada a preparação, seleção do fornecedor e contratada ou cancelada; contratações e lotes concluídos ficam como histórico."
+
+msgctxt "process reference"
+msgid "Supplier selection and every award need a current approved planning authorization. Lots, documents, participating demands and allocations are organized before supplier selection."
+msgstr "A seleção do fornecedor e cada adjudicação exigem autorização vigente e aprovada do planejamento. Lotes, documentos, demandas participantes e alocações são organizados antes da seleção do fornecedor."
+
+msgctxt "process reference"
+msgid "The configured flow runs alongside the procurement: awards do not wait for it, and its steps may continue after the procurement is contracted."
+msgstr "O fluxo configurado corre em paralelo à contratação: as adjudicações não esperam por ele, e suas etapas podem continuar depois que a contratação é contratada."
+
+msgctxt "process reference"
+msgid "Procurement decision?: Start supplier selection → Start supplier selection; Cancel the procurement → Cancel the procurement."
+msgstr "Decisão sobre a contratação?: Iniciar a seleção do fornecedor → Iniciar a seleção do fornecedor; Cancelar a contratação → Cancelar a contratação."
+
+msgctxt "process reference"
+msgid "Lot outcomes?: Lots still open → Conclude procurement lots; A lot awarded and none open → Mark the procurement contracted; Every lot ended without an award → Flag the unawarded procurement on the demand."
+msgstr "Resultados dos lotes?: Lotes ainda abertos → Concluir lotes da contratação; Um lote adjudicado e nenhum aberto → Marcar a contratação como contratada; Todos os lotes terminaram sem adjudicação → Sinalizar na demanda a contratação sem adjudicação."
+
+msgctxt "process reference"
+msgid "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Flow concluded or cancelled; Steps or procurement cancelled → Cancel the flow automatically."
+msgstr "Resultado do fluxo?: Mais etapas → Executar as tarefas configuradas; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Fluxo concluído ou cancelado; Etapas ou contratação canceladas → Cancelar o fluxo automaticamente."
+
+msgctxt "process reference"
+msgid "Procurement registered"
+msgstr "Contratação registrada"
+
+msgctxt "process reference"
+msgid "Prepare the procurement"
+msgstr "Preparar a contratação"
+
+msgctxt "process reference"
+msgid "Procurement decision?"
+msgstr "Decisão sobre a contratação?"
+
+msgctxt "process reference"
+msgid "Start supplier selection"
+msgstr "Iniciar a seleção do fornecedor"
+
+msgctxt "process reference"
+msgid "Lot outcomes?"
+msgstr "Resultados dos lotes?"
+
+msgctxt "process reference"
+msgid "Mark the procurement contracted"
+msgstr "Marcar a contratação como contratada"
+
+msgctxt "process reference"
+msgid "Procurement contracted"
+msgstr "Contratação contratada"
+
+msgctxt "process reference"
+msgid "Flag the unawarded procurement on the demand"
+msgstr "Sinalizar na demanda a contratação sem adjudicação"
+
+msgctxt "process reference"
+msgid "Cancel the procurement"
+msgstr "Cancelar a contratação"
+
+msgctxt "process reference"
+msgid "Procurement cancelled"
+msgstr "Contratação cancelada"
+
+msgctxt "process reference"
+msgid "Configured flow requested"
+msgstr "Fluxo configurado solicitado"
+
+msgctxt "process reference"
+msgid "Cancel the flow automatically"
+msgstr "Cancelar o fluxo automaticamente"
+
+msgctxt "process reference"
+msgid "Flow concluded or cancelled"
+msgstr "Fluxo concluído ou cancelado"
+
+msgctxt "process reference"
+msgid "Lots still open"
+msgstr "Lotes ainda abertos"
+
+msgctxt "process reference"
+msgid "A lot awarded and none open"
+msgstr "Um lote adjudicado e nenhum aberto"
+
+msgctxt "process reference"
+msgid "Every lot ended without an award"
+msgstr "Todos os lotes terminaram sem adjudicação"
+
+msgctxt "process reference"
+msgid "Steps or procurement cancelled"
+msgstr "Etapas ou contratação canceladas"
+
+msgctxt "process reference"
+msgid "Register the procurement against its demand with the procurement plan item, fiscal year and authoritative record; add lots, participating demands and the demand request document, and, when the settings require procurement documents, the business case and terms of reference. Lots, their items and participating demands change only while the procurement is planned or in preparation. Allocate the procurement to an approved assessment and the annual allocation of a plan action in force. The procurement page lists what the authorization still lacks; allocations change only before supplier selection."
+msgstr "Registre a contratação na sua demanda com o item do plano de contratações, o exercício e o registro oficial; acrescente lotes, demandas participantes e o documento de formalização da demanda e, quando a configuração exigir documentos da contratação, o estudo técnico preliminar e o termo de referência. Lotes, seus itens e demandas participantes só mudam enquanto a contratação está planejada ou em preparação. Aloque a contratação a uma avaliação aprovada e à alocação anual de uma ação de plano vigente. A página da contratação lista o que ainda falta à autorização; as alocações só mudam antes da seleção do fornecedor."
+
+msgctxt "process reference"
+msgid "Demand, procurement plan item and lots"
+msgstr "Demanda, item do plano de contratações e lotes"
+
+msgctxt "process reference"
+msgid "Procurement ready for supplier selection"
+msgstr "Contratação pronta para a seleção do fornecedor"
+
+msgctxt "process reference"
+msgid "Organize scope, lots and documents"
+msgstr "Organizar escopo, lotes e documentos"
+
+msgctxt "process reference"
+msgid "Link the planning authorization"
+msgstr "Vincular a autorização do planejamento"
+
+msgctxt "process reference"
+msgid "Register the procurement against its demand with the procurement plan item, fiscal year and authoritative record; add lots, participating demands and the demand request document, and, when the settings require procurement documents, the business case and terms of reference. Lots, their items and participating demands change only while the procurement is planned or in preparation."
+msgstr "Registre a contratação na sua demanda com o item do plano de contratações, o exercício e o registro oficial; acrescente lotes, demandas participantes e o documento de formalização da demanda e, quando a configuração exigir documentos da contratação, o estudo técnico preliminar e o termo de referência. Lotes, seus itens e demandas participantes só mudam enquanto a contratação está planejada ou em preparação."
+
+msgctxt "process reference"
+msgid "Organized procurement and lots"
+msgstr "Contratação e lotes organizados"
+
+msgctxt "process reference"
+msgid "Demand not satisfied or withdrawn; planning management create and update permissions in the lead demand's unit."
+msgstr "Demanda não atendida nem retirada; permissões de criação e atualização na gestão do planejamento na unidade da demanda principal."
+
+msgctxt "process reference"
+msgid "Procurement with its lots, participating demands and documents."
+msgstr "Contratação com seus lotes, demandas participantes e documentos."
+
+msgctxt "process reference"
+msgid "Allocate the procurement to an approved assessment and the annual allocation of a plan action in force. The procurement page lists what the authorization still lacks; allocations change only before supplier selection."
+msgstr "Aloque a contratação a uma avaliação aprovada e à alocação anual de uma ação de plano vigente. A página da contratação lista o que ainda falta à autorização; as alocações só mudam antes da seleção do fornecedor."
+
+msgctxt "process reference"
+msgid "Approved assessment and plan action in force"
+msgstr "Avaliação aprovada e ação de plano vigente"
+
+msgctxt "process reference"
+msgid "Authorized procurement allocations"
+msgstr "Alocações autorizadas da contratação"
+
+msgctxt "process reference"
+msgid "Organized procurement awaiting authorization."
+msgstr "Contratação organizada aguardando autorização."
+
+msgctxt "process reference"
+msgid "Procurement planned or in preparation; planning management update permission in the lead demand's unit."
+msgstr "Contratação planejada ou em preparação; permissão de atualização na gestão do planejamento na unidade da demanda principal."
+
+msgctxt "process reference"
+msgid "Allocations and an authorization panel without issues."
+msgstr "Alocações e painel de autorização sem pendências."
+
+msgctxt "process reference"
+msgid "The authorization limits the procurement to the approved scope; a catalog that already meets the need blocks a duplicate procurement."
+msgstr "A autorização limita a contratação ao escopo aprovado; um catálogo que já atende à necessidade bloqueia contratação duplicada."
+
+msgctxt "process reference"
+msgid "Select an active matching template and target date, by default the term end of the contract the demand renews. GovTIC locks the procurement, refuses a cancelled procurement or a second running flow, and copies every saved step into a real task with frozen predecessor codes and baseline dates."
+msgstr "Selecione um modelo ativo compatível e a data-alvo, por padrão o fim da vigência do contrato que a demanda renova. O GovTIC bloqueia a contratação, recusa contratação cancelada ou um segundo fluxo em andamento e copia cada etapa salva para uma tarefa real com códigos predecessores e datas de linha de base congelados."
+
+msgctxt "process reference"
+msgid "Configured flow requested for a procurement."
+msgstr "Fluxo configurado solicitado para uma contratação."
+
+msgctxt "process reference"
+msgid "Procurement not cancelled; planning management update permission in the lead demand's unit; active procurement template whose steps have eligible executors."
+msgstr "Contratação não cancelada; permissão de atualização na gestão do planejamento na unidade da demanda principal; modelo ativo de contratação cujas etapas tenham executores elegíveis."
+
+msgctxt "process reference"
+msgid "Running flow with its step tasks and baseline."
+msgstr "Fluxo em andamento com as tarefas das etapas e a linha de base."
+
+msgctxt "process reference"
+msgid "Procurement flows have no start alerts; the procurement decides when to start one."
+msgstr "Fluxos de contratação não têm alertas de início; a contratação decide quando iniciar um."
+
+msgctxt "process reference"
+msgid "Flows"
+msgstr "Fluxos"
+
+msgctxt "process reference"
+msgid "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement."
+msgstr "Use as definições congeladas da execução e as datas reais das tarefas com o calendário institucional. Atualize datas projetadas, alertas de prazo e conclusão; alterar o modelo não substitui as etapas da execução. Concluir a execução não altera a contratação."
+
+msgctxt "process reference"
+msgid "A step task changes, or the daily flow job runs."
+msgstr "Uma tarefa de etapa muda, ou a tarefa diária de fluxos é executada."
+
+msgctxt "process reference"
+msgid "Running flow and cancellation reason; planning management update permission in the lead demand's unit."
+msgstr "Fluxo em andamento e motivo do cancelamento; permissão de atualização na gestão do planejamento na unidade da demanda principal."
+
+msgctxt "process reference"
+msgid "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification. Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification."
+msgstr "Um gestor de planejamento da unidade da demanda principal, ou um gestor de contrato de uma unidade de adjudicação, escolhe um contrato ativo das unidades das demandas ou das unidades abaixo delas cujo fornecedor não esteja bloqueado e registra a justificativa e uma data de adjudicação não futura. O GovTIC copia os itens classificados do lote para o contrato; cada item precisa de classificação vigente selecionável. Registre um lote em seleção do fornecedor como fracassado (sem proposta aceitável) ou deserto (sem propostas), ou cancele um lote aberto de contratação não concluída, com justificativa."
+
+msgctxt "process reference"
+msgid "Awarded lot or lot closed without award"
+msgstr "Lote adjudicado ou encerrado sem adjudicação"
+
+msgctxt "process reference"
+msgid "Procurement in supplier selection."
+msgstr "Contratação em seleção do fornecedor."
+
+msgctxt "process reference"
+msgid "A planning manager of the lead demand's unit, or a contract manager of an award unit, picks an active contract of the demand units or the units below them whose supplier is not blocked, and records the justification and an award date not in the future. GovTIC copies the lot's classified items to the contract; every item needs a current selectable classification."
+msgstr "Um gestor de planejamento da unidade da demanda principal, ou um gestor de contrato de uma unidade de adjudicação, escolhe um contrato ativo das unidades das demandas ou das unidades abaixo delas cujo fornecedor não esteja bloqueado e registra a justificativa e uma data de adjudicação não futura. O GovTIC copia os itens classificados do lote para o contrato; cada item precisa de classificação vigente selecionável."
+
+msgctxt "process reference"
+msgid "Open lot of a procurement in supplier selection."
+msgstr "Lote aberto de contratação em seleção do fornecedor."
+
+msgctxt "process reference"
+msgid "Open lot of a procurement in supplier selection; current planning authorization; planning management update and execute permissions in the lead demand's unit, or contract update permission in an award unit; contract update on the chosen contract and acquisition catalog access."
+msgstr "Lote aberto de contratação em seleção do fornecedor; autorização vigente do planejamento; permissões de atualização e execução na gestão do planejamento na unidade da demanda principal, ou permissão de atualização de contratos em uma unidade de adjudicação; atualização do contrato escolhido e acesso ao catálogo de aquisições."
+
+msgctxt "process reference"
+msgid "Awarded lot, contract acquisition items and the award audit event."
+msgstr "Lote adjudicado, itens de aquisição do contrato e o evento de auditoria da adjudicação."
+
+msgctxt "process reference"
+msgid "Record a lot under supplier selection as failed (no acceptable bid) or deserted (no bids), or cancel an open lot of a procurement that is not concluded, with a justification."
+msgstr "Registre um lote em seleção do fornecedor como fracassado (sem proposta aceitável) ou deserto (sem propostas), ou cancele um lote aberto de contratação não concluída, com justificativa."
+
+msgctxt "process reference"
+msgid "Open lot that will not be awarded."
+msgstr "Lote aberto que não será adjudicado."
+
+msgctxt "process reference"
+msgid "Open lot; planning management update and execute permissions in the lead demand's unit."
+msgstr "Lote aberto; permissões de atualização e execução na gestão do planejamento na unidade da demanda principal."
+
+msgctxt "process reference"
+msgid "Lot outcome, justification and audit event."
+msgstr "Resultado do lote, justificativa e evento de auditoria."
+
+msgctxt "process reference"
+msgid "Change the procurement status to supplier selection. GovTIC refuses it without at least one lot, without the business case and terms of reference when procurement documents are required, or when the planning authorization check fails."
+msgstr "Altere a situação da contratação para seleção do fornecedor. O GovTIC recusa sem ao menos um lote, sem o estudo técnico preliminar e o termo de referência quando os documentos da contratação são exigidos, ou quando a verificação da autorização do planejamento falha."
+
+msgctxt "process reference"
+msgid "Prepared procurement with lots"
+msgstr "Contratação preparada com lotes"
+
+msgctxt "process reference"
+msgid "Procurement in supplier selection"
+msgstr "Contratação em seleção do fornecedor"
+
+msgctxt "process reference"
+msgid "Procurement prepared and authorized."
+msgstr "Contratação preparada e autorizada."
+
+msgctxt "process reference"
+msgid "Move the procurement to supplier selection"
+msgstr "Passar a contratação para a seleção do fornecedor"
+
+msgctxt "process reference"
+msgid "At least one lot; planning management update permission in the lead demand's unit; a current approved tactical or consolidated plan authorizing the action, with committee appraisal and final approval, and an approved assessment."
+msgstr "Ao menos um lote; permissão de atualização na gestão do planejamento na unidade da demanda principal; plano tático ou consolidado vigente e aprovado autorizando a ação, com apreciação pelo comitê e aprovação final, e avaliação aprovada."
+
+msgctxt "process reference"
+msgid "Procurement in supplier selection with its selection start date."
+msgstr "Contratação em seleção do fornecedor com a data de início da seleção."
+
+msgctxt "process reference"
+msgid "Lots, allocations and participating demands are frozen from supplier selection on."
+msgstr "Lotes, alocações e demandas participantes ficam congelados a partir da seleção do fornecedor."
+
+msgctxt "process reference"
+msgid "After each lot decision, when no lot is open and at least one was awarded, GovTIC sets the procurement to contracted, dated by the latest award."
+msgstr "Após cada decisão de lote, quando nenhum lote está aberto e ao menos um foi adjudicado, o GovTIC marca a contratação como contratada, datada pela última adjudicação."
+
+msgctxt "process reference"
+msgid "Lot outcomes of the procurement"
+msgstr "Resultados dos lotes da contratação"
+
+msgctxt "process reference"
+msgid "Contracted procurement"
+msgstr "Contratação contratada"
+
+msgctxt "process reference"
+msgid "Lot awarded or closed without award."
+msgstr "Lote adjudicado ou encerrado sem adjudicação."
+
+msgctxt "process reference"
+msgid "No open lot and at least one awarded lot."
+msgstr "Nenhum lote aberto e ao menos um lote adjudicado."
+
+msgctxt "process reference"
+msgid "Contracted status, contract date and audit event."
+msgstr "Situação contratada, data da contratação e evento de auditoria."
+
+msgctxt "process reference"
+msgid "A contracted procurement is kept as history and no longer changes."
+msgstr "Uma contratação contratada fica como histórico e não muda mais."
+
+msgctxt "process reference"
+msgid "A procurement whose lots all failed, were deserted or were cancelled stays in supplier selection. While its demand is open or planned, the demand's next step and the procurement page ask to cancel the procurement or register a new procurement for the remaining scope."
+msgstr "Uma contratação cujos lotes fracassaram, ficaram desertos ou foram cancelados permanece em seleção do fornecedor. Enquanto a demanda estiver aberta ou planejada, o próximo passo da demanda e a página da contratação pedem que se cancele a contratação ou se registre nova contratação para o escopo restante."
+
+msgctxt "process reference"
+msgid "Procurement in supplier selection without open or awarded lots"
+msgstr "Contratação em seleção do fornecedor sem lotes abertos ou adjudicados"
+
+msgctxt "process reference"
+msgid "Pending item on the demand"
+msgstr "Pendência na demanda"
+
+msgctxt "process reference"
+msgid "Every lot ended without an award."
+msgstr "Todos os lotes terminaram sem adjudicação."
+
+msgctxt "process reference"
+msgid "Procurement in supplier selection with lots, none open or awarded."
+msgstr "Contratação em seleção do fornecedor com lotes, nenhum aberto ou adjudicado."
+
+msgctxt "process reference"
+msgid "Pending item on the demand and notice on the procurement page."
+msgstr "Pendência na demanda e aviso na página da contratação."
+
+msgctxt "process reference"
+msgid "The procurement is not cancelled automatically; a planning manager decides."
+msgstr "A contratação não é cancelada automaticamente; um gestor de planejamento decide."
+
+msgctxt "process reference"
+msgid "Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again. GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\""
+msgstr "Altere a situação da contratação para cancelada no formulário. Registre o escopo restante como nova contratação, que inicia este processo de novo. O GovTIC cancela cada lote aberto, registrando cada um na trilha de auditoria, e cancela o fluxo em andamento da contratação e as tarefas abertas das etapas com o motivo \"Contratação cancelada.\""
+
+msgctxt "process reference"
+msgid "Procurement without awarded lots and a reason"
+msgstr "Contratação sem lotes adjudicados e um motivo"
+
+msgctxt "process reference"
+msgid "Cancelled procurement, lots and flow"
+msgstr "Contratação, lotes e fluxo cancelados"
+
+msgctxt "process reference"
+msgid "Procurement abandoned or ended without an award."
+msgstr "Contratação abandonada ou encerrada sem adjudicação."
+
+msgctxt "process reference"
+msgid "Cancel open lots and the running flow"
+msgstr "Cancelar os lotes abertos e o fluxo em andamento"
+
+msgctxt "process reference"
+msgid "Set the procurement status to cancelled on its form. Register any remaining scope as a new procurement, which starts this process again."
+msgstr "Altere a situação da contratação para cancelada no formulário. Registre o escopo restante como nova contratação, que inicia este processo de novo."
+
+msgctxt "process reference"
+msgid "Procurement without awarded lots"
+msgstr "Contratação sem lotes adjudicados"
+
+msgctxt "process reference"
+msgid "Cancelled procurement"
+msgstr "Contratação cancelada"
+
+msgctxt "process reference"
+msgid "Procurement not contracted or cancelled and without an awarded lot; planning management update permission in the lead demand's unit."
+msgstr "Contratação não contratada nem cancelada e sem lote adjudicado; permissão de atualização na gestão do planejamento na unidade da demanda principal."
+
+msgctxt "process reference"
+msgid "Cancelled status, cancellation date and audit event."
+msgstr "Situação cancelada, data do cancelamento e evento de auditoria."
+
+msgctxt "process reference"
+msgid "A procurement with an awarded lot cannot be cancelled."
+msgstr "Uma contratação com lote adjudicado não pode ser cancelada."
+
+msgctxt "process reference"
+msgid "GovTIC cancels each open lot, recording each in the audit trail, and cancels the procurement's running flow and its open step tasks with the reason \"Procurement cancelled.\""
+msgstr "O GovTIC cancela cada lote aberto, registrando cada um na trilha de auditoria, e cancela o fluxo em andamento da contratação e as tarefas abertas das etapas com o motivo \"Contratação cancelada.\""
+
+msgctxt "process reference"
+msgid "Cancelled lots and flow"
+msgstr "Lotes e fluxo cancelados"
+
+msgctxt "process reference"
+msgid "Procurement cancelled."
+msgstr "Contratação cancelada."
+
+msgctxt "process reference"
+msgid "Cancelled lots and flow with their audit events."
+msgstr "Lotes e fluxo cancelados com seus eventos de auditoria."
+
+msgctxt "process reference"
+msgid "Awarded lots are never cancelled."
+msgstr "Lotes adjudicados nunca são cancelados."
+
+msgctxt "process reference"
+msgid "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose procurement was cancelled or removed."
+msgstr "A reprojeção cancela um fluxo em andamento cujas etapas foram todas canceladas; a tarefa diária de fluxos cancela execuções cuja contratação foi cancelada ou removida."
+
+msgctxt "process reference"
+msgid "Running flow"
+msgstr "Fluxo em andamento"
+
+msgctxt "process reference"
+msgid "Cancelled flow"
+msgstr "Fluxo cancelado"
+
+msgctxt "process reference"
+msgid "All steps cancelled or procurement cancelled."
+msgstr "Todas as etapas canceladas ou contratação cancelada."
+
+msgctxt "process reference"
+msgid "Running flow."
+msgstr "Fluxo em andamento."
+
+msgctxt "process reference"
+msgid "Cancelled flow with its recorded reason."
+msgstr "Fluxo cancelado com o motivo registrado."
+
+msgctxt "process reference"
+msgid "A contracted procurement keeps its flow running."
+msgstr "Uma contratação contratada mantém seu fluxo em andamento."
+
+msgctxt "process reference"
+msgid "Decide and carry out the renewal of a contract term, with its optional configured flow."
+msgstr "Decidir e executar a renovação da vigência de um contrato, com seu fluxo configurado opcional."
+
+msgctxt "process reference"
+msgid "Contract term, approved supplier evaluation, renewal decision and renewal template"
+msgstr "Vigência do contrato, avaliação de fornecedor aprovada, decisão de renovação e modelo de renovação"
+
+msgctxt "process reference"
+msgid "Extended term, new procurement demand or decision not to renew"
+msgstr "Vigência prorrogada, demanda de nova contratação ou decisão de não renovar"
+
+msgctxt "process reference"
+msgid "Contract term enters the renewal window."
+msgstr "A vigência do contrato entra na janela de renovação."
+
+msgctxt "process reference"
+msgid "A renewal decision is recorded inside the renewal window and rests on an approved performance evaluation of the contract from the last 12 months; an ended term cannot be renewed."
+msgstr "A decisão de renovação é registrada dentro da janela de renovação e se apoia em avaliação de desempenho aprovada do contrato dos últimos 12 meses; uma vigência encerrada não pode ser renovada."
+
+msgctxt "process reference"
+msgid "The configured flow starts only after a Renew decision, inside the window and before the term ends. Cancelling it clears the renewal start date it set; completing it does not, and the contract stays renewing until an addendum extends the term."
+msgstr "O fluxo configurado só começa após a decisão Renovar, dentro da janela e antes do fim da vigência. Cancelá-lo limpa a data de início da renovação que ele definiu; concluí-lo não, e o contrato segue em renovação até que um aditivo prorrogue a vigência."
+
+msgctxt "process reference"
+msgid "Term alerts and latest-start alerts are daily jobs, independent of any running flow."
+msgstr "Alertas de vigência e de último início são tarefas diárias, independentes de qualquer fluxo em andamento."
+
+msgctxt "process reference"
+msgid "Renewal decision?: Renew → Use a configured flow?; New procurement → Plan the renewal or new procurement demand; No renewal → Contract ends without renewal."
+msgstr "Decisão de renovação?: Renovar → Usar um fluxo configurado?; Nova contratação → Planejar a demanda de renovação ou de nova contratação; Sem renovação → Contrato termina sem renovação."
+
+msgctxt "process reference"
+msgid "Use a configured flow?: Start configured flow → Start the configured flow; Formalize without a flow → Formalize the term extension."
+msgstr "Usar um fluxo configurado?: Iniciar fluxo configurado → Iniciar o fluxo configurado; Formalizar sem fluxo → Formalizar a prorrogação da vigência."
+
+msgctxt "process reference"
+msgid "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Formalize the term extension; Steps cancelled or renewal ended → Cancel the flow automatically."
+msgstr "Resultado do fluxo?: Mais etapas → Executar as tarefas configuradas; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Formalizar a prorrogação da vigência; Etapas canceladas ou renovação encerrada → Cancelar o fluxo automaticamente."
+
+msgctxt "process reference"
+msgid "Renewal window opens"
+msgstr "Janela de renovação aberta"
+
+msgctxt "process reference"
+msgid "Prepare the renewal decision"
+msgstr "Preparar a decisão de renovação"
+
+msgctxt "process reference"
+msgid "Record the renewal decision"
+msgstr "Registrar a decisão de renovação"
+
+msgctxt "process reference"
+msgid "Renewal decision?"
+msgstr "Decisão de renovação?"
+
+msgctxt "process reference"
+msgid "Plan the renewal or new procurement demand"
+msgstr "Planejar a demanda de renovação ou de nova contratação"
+
+msgctxt "process reference"
+msgid "New procurement demand registered"
+msgstr "Demanda de nova contratação registrada"
+
+msgctxt "process reference"
+msgid "Contract ends without renewal"
+msgstr "Contrato termina sem renovação"
+
+msgctxt "process reference"
+msgid "Renewal flow cancelled"
+msgstr "Fluxo de renovação cancelado"
+
+msgctxt "process reference"
+msgid "Formalize the term extension"
+msgstr "Formalizar a prorrogação da vigência"
+
+msgctxt "process reference"
+msgid "Term extended; next renewal cycle"
+msgstr "Vigência prorrogada; próximo ciclo de renovação"
+
+msgctxt "process reference"
+msgid "Renewal alerts issued"
+msgstr "Alertas de renovação emitidos"
+
+msgctxt "process reference"
+msgid "Renew"
+msgstr "Renovar"
+
+msgctxt "process reference"
+msgid "New procurement"
+msgstr "Nova contratação"
+
+msgctxt "process reference"
+msgid "No renewal"
+msgstr "Sem renovação"
+
+msgctxt "process reference"
+msgid "Formalize without a flow"
+msgstr "Formalizar sem fluxo"
+
+msgctxt "process reference"
+msgid "Steps cancelled or renewal ended"
+msgstr "Etapas canceladas ou renovação encerrada"
+
+msgctxt "process reference"
+msgid "From the configured number of days before the term ends, the contract's designated people see it in their work queue as renewal decision due, then overdue. Check the term and the responsible people, and that an approved performance evaluation of this contract from the last 12 months exists; start one in supplier evaluation when it is missing."
+msgstr "A partir do número configurado de dias antes do fim da vigência, as pessoas designadas no contrato o veem na fila de trabalho como decisão de renovação pendente e depois atrasada. Confira a vigência e os responsáveis e se existe avaliação de desempenho aprovada deste contrato dos últimos 12 meses; inicie uma na avaliação de fornecedores quando faltar."
+
+msgctxt "process reference"
+msgid "Contract term, designations and supplier evaluations"
+msgstr "Vigência do contrato, designações e avaliações de fornecedor"
+
+msgctxt "process reference"
+msgid "Contract ready for the renewal decision"
+msgstr "Contrato pronto para a decisão de renovação"
+
+msgctxt "process reference"
+msgid "Active contract with a dated term inside the renewal window; current designation on the contract."
+msgstr "Contrato ativo com vigência datada dentro da janela de renovação; designação vigente no contrato."
+
+msgctxt "process reference"
+msgid "Approved recent evaluation available for the decision."
+msgstr "Avaliação recente aprovada disponível para a decisão."
+
+msgctxt "process reference"
+msgid "Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates."
+msgstr "Selecione um modelo ativo compatível e a data-alvo, por padrão o fim da vigência. O GovTIC recusa um segundo fluxo em andamento, marca o contrato como em renovação ao definir a data de início da renovação e copia cada etapa salva para uma tarefa real com códigos predecessores e datas de linha de base congelados."
+
+msgctxt "process reference"
+msgid "Renew decision recorded inside the renewal window."
+msgstr "Decisão Renovar registrada dentro da janela de renovação."
+
+msgctxt "process reference"
+msgid "Active contract with a Renew decision, inside the renewal window and before the term ends; contract update permission in the contract unit; active renewal template whose steps have eligible executors."
+msgstr "Contrato ativo com decisão Renovar, dentro da janela de renovação e antes do fim da vigência; permissão de atualização de contratos na unidade do contrato; modelo ativo de renovação cujas etapas tenham executores elegíveis."
+
+msgctxt "process reference"
+msgid "Running flow, renewal start date on the contract and step tasks."
+msgstr "Fluxo em andamento, data de início da renovação no contrato e tarefas das etapas."
+
+msgctxt "process reference"
+msgid "Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run leaves the contract renewing until an addendum extends the term."
+msgstr "Use as definições congeladas da execução e as datas reais das tarefas com o calendário institucional. Atualize datas projetadas, alertas de prazo e conclusão; alterar o modelo não substitui as etapas da execução. Concluir a execução deixa o contrato em renovação até que um aditivo prorrogue a vigência."
+
+msgctxt "process reference"
+msgid "Provide a reason and use the subject-authorized cancellation action. Open step tasks are cancelled, and the renewal start date this run set is cleared; the Renew decision stays."
+msgstr "Informe o motivo e use a ação de cancelamento autorizada pelo registro. As tarefas abertas das etapas são canceladas e a data de início da renovação definida por esta execução é limpa; a decisão Renovar permanece."
+
+msgctxt "process reference"
+msgid "Running flow and cancellation reason; contract update permission in the contract unit."
+msgstr "Fluxo em andamento e motivo do cancelamento; permissão de atualização de contratos na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends. In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes."
+msgstr "Todo dia, para contratos ativos com vigência datada, exceto os decididos a não renovar sem nova contratação cuja vigência ainda não terminou, notifique o gestor, o fiscal e o fiscal substituto vigentes quando a vigência passa por cada dia de alerta configurado e depois que termina. Na tarefa diária de fluxos, para contratos ativos sem decisão ou decididos a renovar, sem início de renovação e cuja vigência termina dentro da duração e da margem do modelo padrão, avise as pessoas designadas quando o último início viável se aproxima ou passa."
+
+msgctxt "process reference"
+msgid "Daily job?"
+msgstr "Tarefa diária?"
+
+msgctxt "process reference"
+msgid "Term alerts"
+msgstr "Alertas de vigência"
+
+msgctxt "process reference"
+msgid "Flow start alerts"
+msgstr "Alertas de início do fluxo"
+
+msgctxt "process reference"
+msgid "Issue contract term alerts"
+msgstr "Emitir alertas de vigência do contrato"
+
+msgctxt "process reference"
+msgid "Issue latest flow start alerts"
+msgstr "Emitir alertas de último início do fluxo"
+
+msgctxt "process reference"
+msgid "Each day, for active contracts with a dated term, except those decided not to renew without a new procurement whose term has not ended, notify the current manager, inspector and substitute inspector as the term crosses each configured alert day and after it ends."
+msgstr "Todo dia, para contratos ativos com vigência datada, exceto os decididos a não renovar sem nova contratação cuja vigência ainda não terminou, notifique o gestor, o fiscal e o fiscal substituto vigentes quando a vigência passa por cada dia de alerta configurado e depois que termina."
+
+msgctxt "process reference"
+msgid "Active contracts with a dated term"
+msgstr "Contratos ativos com vigência datada"
+
+msgctxt "process reference"
+msgid "Deduplicated term alerts"
+msgstr "Alertas de vigência sem duplicidade"
+
+msgctxt "process reference"
+msgid "Configured alert days; current designations with users."
+msgstr "Dias de alerta configurados; designações vigentes com usuários."
+
+msgctxt "process reference"
+msgid "One notification per term end, milestone and person."
+msgstr "Uma notificação por fim de vigência, marco e pessoa."
+
+msgctxt "process reference"
+msgid "Alerts never record a decision or start a flow."
+msgstr "Alertas nunca registram decisão nem iniciam fluxo."
+
+msgctxt "process reference"
+msgid "In the daily flow job, for active contracts undecided or decided to renew, without a renewal start, whose term ends within the default template's duration and margin, warn the designated people as the latest viable start approaches or passes."
+msgstr "Na tarefa diária de fluxos, para contratos ativos sem decisão ou decididos a renovar, sem início de renovação e cuja vigência termina dentro da duração e da margem do modelo padrão, avise as pessoas designadas quando o último início viável se aproxima ou passa."
+
+msgctxt "process reference"
+msgid "Default renewal template and contract terms"
+msgstr "Modelo padrão de renovação e vigências dos contratos"
+
+msgctxt "process reference"
+msgid "Deduplicated start alerts"
+msgstr "Alertas de início sem duplicidade"
+
+msgctxt "process reference"
+msgid "Default active renewal template; current designations with users."
+msgstr "Modelo padrão ativo de renovação; designações vigentes com usuários."
+
+msgctxt "process reference"
+msgid "One notification per deadline, milestone and person."
+msgstr "Uma notificação por data-limite, marco e pessoa."
+
+msgctxt "process reference"
+msgid "Contracts with a running renewal flow get no start alert."
+msgstr "Contratos com fluxo de renovação em andamento não recebem alerta de início."
+
+msgctxt "process reference"
+msgid "On the contract form choose Renew, Do not renew – new procurement, or Do not renew – no new procurement, and select the approved evaluation it rests on. GovTIC refuses a changed decision before the renewal window opens, Renew once the term has ended, and any decision without an approved evaluation of this contract covering the last 12 months."
+msgstr "No formulário do contrato escolha Renovar, Não renovar – nova contratação ou Não renovar – sem nova contratação e selecione a avaliação aprovada em que a decisão se apoia. O GovTIC recusa decisão alterada antes da abertura da janela de renovação, Renovar depois do fim da vigência e qualquer decisão sem avaliação aprovada deste contrato cobrindo os últimos 12 meses."
+
+msgctxt "process reference"
+msgid "Contract term and approved evaluation"
+msgstr "Vigência do contrato e avaliação aprovada"
+
+msgctxt "process reference"
+msgid "Recorded renewal decision"
+msgstr "Decisão de renovação registrada"
+
+msgctxt "process reference"
+msgid "Approved recent evaluation available."
+msgstr "Avaliação recente aprovada disponível."
+
+msgctxt "process reference"
+msgid "Open contract inside the renewal window; contract update permission in the contract unit."
+msgstr "Contrato aberto dentro da janela de renovação; permissão de atualização de contratos na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Renewal decision and evaluation on the contract and its audit trail."
+msgstr "Decisão de renovação e avaliação no contrato e sua trilha de auditoria."
+
+msgctxt "process reference"
+msgid "Only an undecided or Renew contract gets latest-start alerts; a decision not to renew without a new procurement also stops term alerts until the term ends."
+msgstr "Só contratos sem decisão ou com decisão Renovar recebem alertas de último início; a decisão de não renovar sem nova contratação também suspende os alertas de vigência até o fim da vigência."
+
+msgctxt "process reference"
+msgid "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it. From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process."
+msgstr "Um gestor de contrato sem acesso ao planejamento pede aos gestores de planejamento da unidade a demanda de renovação ou de nova contratação; o pedido também está disponível após a decisão Renovar. O GovTIC recusa quando já há demanda aberta para o contrato, o planejamento já foi solicitado para esta vigência ou nenhum gestor de planejamento pode registrá-la. A partir do contrato, registre sua demanda. O GovTIC cria uma demanda de contratação cuja justificativa registra o fim da vigência, o valor atual e a decisão de renovação, envia-a para triagem, atende à solicitação ao planejamento e avisa os gestores do contrato. Uma nova contratação segue então o processo de contratação."
+
+msgctxt "process reference"
+msgid "Contract with a Renew or new-procurement decision"
+msgstr "Contrato com decisão Renovar ou de nova contratação"
+
+msgctxt "process reference"
+msgid "Registered planning demand"
+msgstr "Demanda de planejamento registrada"
+
+msgctxt "process reference"
+msgid "Renew or new-procurement decision recorded."
+msgstr "Decisão Renovar ou de nova contratação registrada."
+
+msgctxt "process reference"
+msgid "Who registers?"
+msgstr "Quem registra?"
+
+msgctxt "process reference"
+msgid "Contract manager without planning access"
+msgstr "Gestor de contrato sem acesso ao planejamento"
+
+msgctxt "process reference"
+msgid "Request the demand from planning"
+msgstr "Solicitar a demanda ao planejamento"
+
+msgctxt "process reference"
+msgid "Register the renewal or new procurement demand"
+msgstr "Registrar a demanda de renovação ou de nova contratação"
+
+msgctxt "process reference"
+msgid "A contract manager without planning access asks the unit's planning managers for the renewal or new procurement demand; it is also available after a Renew decision. GovTIC refuses it when a demand for the contract is already open, planning was already requested for this term, or no planning manager can register it."
+msgstr "Um gestor de contrato sem acesso ao planejamento pede aos gestores de planejamento da unidade a demanda de renovação ou de nova contratação; o pedido também está disponível após a decisão Renovar. O GovTIC recusa quando já há demanda aberta para o contrato, o planejamento já foi solicitado para esta vigência ou nenhum gestor de planejamento pode registrá-la."
+
+msgctxt "process reference"
+msgid "Planning request"
+msgstr "Solicitação ao planejamento"
+
+msgctxt "process reference"
+msgid "Open contract with a Renew or new-procurement decision; contract update permission in the contract unit."
+msgstr "Contrato aberto com decisão Renovar ou de nova contratação; permissão de atualização de contratos na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Request recorded on the contract for the current term and a notification to each planning manager."
+msgstr "Solicitação registrada no contrato para a vigência atual e notificação a cada gestor de planejamento."
+
+msgctxt "process reference"
+msgid "One request per contract term."
+msgstr "Uma solicitação por vigência do contrato."
+
+msgctxt "process reference"
+msgid "From the contract, register its demand. GovTIC creates a contracting demand whose justification records the term end, current value and renewal decision, sends it to triage, settles the planning request and tells the contract managers. A new procurement then follows the procurement process."
+msgstr "A partir do contrato, registre sua demanda. O GovTIC cria uma demanda de contratação cuja justificativa registra o fim da vigência, o valor atual e a decisão de renovação, envia-a para triagem, atende à solicitação ao planejamento e avisa os gestores do contrato. Uma nova contratação segue então o processo de contratação."
+
+msgctxt "process reference"
+msgid "Planning request received or demand needed."
+msgstr "Solicitação ao planejamento recebida ou demanda necessária."
+
+msgctxt "process reference"
+msgid "Visible contract; planning management or contribution create permission in the contract unit; no other open demand for the contract."
+msgstr "Contrato visível; permissão de criação na gestão ou na contribuição do planejamento na unidade do contrato; nenhuma outra demanda aberta para o contrato."
+
+msgctxt "process reference"
+msgid "Demand linked to the contract and the notifications to the contract managers."
+msgstr "Demanda vinculada ao contrato e as notificações aos gestores do contrato."
+
+msgctxt "process reference"
+msgid "A satisfied or withdrawn earlier demand does not block the demand for a later renewal."
+msgstr "Uma demanda anterior atendida ou retirada não bloqueia a demanda de uma renovação posterior."
+
+msgctxt "process reference"
+msgid "Reprojection cancels a running flow whose steps were all cancelled; the daily flow job cancels runs whose contract was closed or no longer renews. Closing the contract cancels its running renewal flow at once. Each cancellation clears the renewal start date the run set."
+msgstr "A reprojeção cancela um fluxo em andamento cujas etapas foram todas canceladas; a tarefa diária de fluxos cancela execuções cujo contrato foi encerrado ou não será mais renovado. Encerrar o contrato cancela de imediato seu fluxo de renovação em andamento. Cada cancelamento limpa a data de início da renovação definida pela execução."
+
+msgctxt "process reference"
+msgid "All steps cancelled or contract closed."
+msgstr "Todas as etapas canceladas ou contrato encerrado."
+
+msgctxt "process reference"
+msgid "An earlier renewal start date recorded by hand is kept."
+msgstr "Uma data de início da renovação registrada antes à mão é mantida."
+
+msgctxt "process reference"
+msgid "Record the signed addendum whose end date extends the term, from the contract's next action. When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle."
+msgstr "Registre o aditivo assinado cuja data final prorroga a vigência, a partir da próxima ação do contrato. Quando um instrumento prorroga a vigência, o GovTIC recalcula vigência e valor e reinicia a decisão de renovação, sua avaliação e a data de início da renovação, para que a próxima janela comece um novo ciclo."
+
+msgctxt "process reference"
+msgid "Signed term-extension addendum"
+msgstr "Aditivo de prorrogação assinado"
+
+msgctxt "process reference"
+msgid "Extended term and reset renewal decision"
+msgstr "Vigência prorrogada e decisão de renovação reiniciada"
+
+msgctxt "process reference"
+msgid "Renewal ready to formalize."
+msgstr "Renovação pronta para formalizar."
+
+msgctxt "process reference"
+msgid "Add the term-extension addendum"
+msgstr "Incluir o aditivo de prorrogação"
+
+msgctxt "process reference"
+msgid "Start the next renewal cycle"
+msgstr "Iniciar o próximo ciclo de renovação"
+
+msgctxt "process reference"
+msgid "Record the signed addendum whose end date extends the term, from the contract's next action."
+msgstr "Registre o aditivo assinado cuja data final prorroga a vigência, a partir da próxima ação do contrato."
+
+msgctxt "process reference"
+msgid "Recorded addendum"
+msgstr "Aditivo registrado"
+
+msgctxt "process reference"
+msgid "Addendum with its new end date on the contract."
+msgstr "Aditivo com a nova data final no contrato."
+
+msgctxt "process reference"
+msgid "The term follows the original instrument and its addenda; administrative changes do not change it."
+msgstr "A vigência segue o instrumento original e seus aditivos; apostilamentos não a alteram."
+
+msgctxt "process reference"
+msgid "When an instrument extends the term, GovTIC recalculates the term and value and resets the renewal decision, its evaluation and the renewal start date, so the next window starts a new cycle."
+msgstr "Quando um instrumento prorroga a vigência, o GovTIC recalcula vigência e valor e reinicia a decisão de renovação, sua avaliação e a data de início da renovação, para que a próxima janela comece um novo ciclo."
+
+msgctxt "process reference"
+msgid "Addendum extends the term."
+msgstr "Aditivo prorroga a vigência."
+
+msgctxt "process reference"
+msgid "Instrument end date later than the current term."
+msgstr "Data final do instrumento posterior à vigência atual."
+
+msgctxt "process reference"
+msgid "New term end and undecided renewal on the contract."
+msgstr "Novo fim de vigência e renovação sem decisão no contrato."
+
+msgctxt "process reference"
+msgid "A running renewal flow survives a late-recorded extension."
+msgstr "Um fluxo de renovação em andamento sobrevive a uma prorrogação registrada tardiamente."
+
+msgctxt "process reference"
+msgid "Record the dated provisional delivery and its evidence on a contract item with supply terms in effect. A receipt cannot be in the future, and one dated today or later needs an active contract that is not suspended. The contract's designated managers are notified to accept it."
+msgstr "Registre a entrega provisória datada e sua evidência em um item de contrato com condições de fornecimento vigentes. O recebimento não pode ser futuro, e um recebimento datado de hoje em diante exige contrato ativo e não suspenso. Os gestores designados do contrato são notificados para dar o aceite."
+
+msgctxt "process reference"
+msgid "Contract item with supply terms in effect; contract inspection and acquisition receipt permissions in the contract unit."
+msgstr "Item de contrato com condições de fornecimento vigentes; permissões de fiscalização de contratos e de recebimento de aquisições na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Provisional receipt event and the acceptance request to the contract managers."
+msgstr "Evento de recebimento provisório e o pedido de aceite aos gestores do contrato."
+
+msgctxt "process reference"
+msgid "Accept a standing provisional receipt of the item, not reversed or already accepted, with dated evidence. Someone other than the person who recorded the receipt accepts it."
+msgstr "Dê o aceite a um recebimento provisório vigente do item, não estornado nem já aceito, com evidência datada. Quem aceita não pode ser quem registrou o recebimento."
+
+msgctxt "process reference"
+msgid "Standing provisional receipt; contract update and acquisition acceptance permissions in the contract unit; not the receipt's recorder."
+msgstr "Recebimento provisório vigente; permissões de atualização de contratos e de aceite de aquisições na unidade do contrato; não ser quem registrou o recebimento."
+
+msgctxt "process reference"
+msgid "Record the item's dated operational status: open, suspended, closed or cancelled. An open or suspended status queues the item's catalog compatibility check."
+msgstr "Registre a situação operacional datada do item: aberto, suspenso, encerrado ou cancelado. A situação aberta ou suspensa enfileira a verificação de compatibilidade do item com o catálogo."
+
+msgctxt "process reference"
+msgid "Acquisition item and operational status"
+msgstr "Item de aquisição e situação operacional"
+
+msgctxt "process reference"
+msgid "Operational status event"
+msgstr "Evento de situação operacional"
+
+msgctxt "process reference"
+msgid "Operational status change of an acquisition item."
+msgstr "Mudança da situação operacional de um item de aquisição."
+
+msgctxt "process reference"
+msgid "Contract, action or need item; acquisition operations permission and the item's authority (contract update, planning cycle manager, or the need's requester)."
+msgstr "Item de contrato, de ação ou de necessidade; permissão de operações de aquisição e a autoridade do item (atualização de contratos, gestor do ciclo de planejamento ou solicitante da necessidade)."
+
+msgctxt "process reference"
+msgid "Operational status event with its effective date."
+msgstr "Evento de situação operacional com sua data de vigência."
+
+msgctxt "process reference"
+msgid "Record the closure reason, achievement of objectives and lessons learned; retain outstanding-obligation warnings. Closure cancels running renewal flows through the source service. Give a reason and reopen through the contract action. Restore the prior phase from the closure audit event, or the supported execution fallback. Change the contract status between active and suspended on the contract form. Closing and reopening remain explicit actions with their reason."
+msgstr "Registrar o motivo do encerramento, o cumprimento dos objetivos e as lições aprendidas; manter os avisos de obrigações pendentes. O encerramento cancela os fluxos de renovação em execução pelo serviço de origem. Informar um motivo e reabrir pela ação do contrato. Restaurar a fase anterior a partir do evento de auditoria do encerramento ou do mecanismo alternativo de execução compatível. Altere a situação do contrato entre ativo e suspenso no formulário do contrato. Encerrar e reabrir continuam sendo ações explícitas com motivo."
+
+msgctxt "process reference"
+msgid "Suspended, active, closed or reopened contract"
+msgstr "Contrato suspenso, ativo, encerrado ou reaberto"
+
+msgctxt "process reference"
+msgid "Contract lifecycle change requested."
+msgstr "Mudança no ciclo de vida do contrato solicitada."
+
+msgctxt "process reference"
+msgid "Suspend or resume active contract"
+msgstr "Suspender ou retomar contrato ativo"
+
+msgctxt "process reference"
+msgid "Suspend or resume the contract"
+msgstr "Suspender ou retomar o contrato"
+
+msgctxt "process reference"
+msgid "Open contract; contract update permission in the contract unit; reason, achievement of objectives and lessons learned."
+msgstr "Contrato aberto; permissão de atualização de contratos na unidade do contrato; motivo, alcance dos objetivos e lições aprendidas."
+
+msgctxt "process reference"
+msgid "Closed contract and reopening reason; contract update permission in the contract unit."
+msgstr "Contrato encerrado e motivo da reabertura; permissão de atualização de contratos na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Change the contract status between active and suspended on the contract form. Closing and reopening remain explicit actions with their reason."
+msgstr "Altere a situação do contrato entre ativo e suspenso no formulário do contrato. Encerrar e reabrir continuam sendo ações explícitas com motivo."
+
+msgctxt "process reference"
+msgid "Open contract and suspension decision"
+msgstr "Contrato aberto e decisão de suspensão"
+
+msgctxt "process reference"
+msgid "Suspended or active contract"
+msgstr "Contrato suspenso ou ativo"
+
+msgctxt "process reference"
+msgid "Contract execution suspended or resumed."
+msgstr "Execução do contrato suspensa ou retomada."
+
+msgctxt "process reference"
+msgid "Open contract; contract update permission in the contract unit."
+msgstr "Contrato aberto; permissão de atualização de contratos na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Contract status and its audit trail."
+msgstr "Situação do contrato e sua trilha de auditoria."
+
+msgctxt "process reference"
+msgid "Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused. The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid. Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again. The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation."
+msgstr "Envie o arquivo CSV para validação, seguindo o modelo disponível para download e a orientação das colunas. Um arquivo já enviado antes é recusado. A tarefa de preparação normaliza cada linha e a marca como válida, com alertas ou inválida. São inválidas as linhas que indicam fornecedor bloqueado, encerram ou reabrem contrato existente ou alteram decisão ou início de renovação fora da janela de renovação. Revise as linhas validadas e confirme o lote. Um lote com linhas inválidas não pode ser confirmado; corrija o arquivo e envie-o de novo. A tarefa de importação cria ou atualiza fornecedores e contratos, designações de gestor e fiscal por nome e instrumentos; recalcula a vigência e aplica as células de renovação. Um contrato novo pode chegar já encerrado; um existente mantém sua situação de aberto ou encerrado. Uma linha bloqueada após a validação recusa a confirmação inteira."
+
+msgctxt "process reference"
+msgid "Contract CSV file"
+msgstr "Arquivo CSV de contratos"
+
+msgctxt "process reference"
+msgid "Contracts, suppliers, designations and instruments registered from the file"
+msgstr "Contratos, fornecedores, designações e instrumentos registrados a partir do arquivo"
+
+msgctxt "process reference"
+msgid "Contract CSV file available."
+msgstr "Arquivo CSV de contratos disponível."
+
+msgctxt "process reference"
+msgid "Invalid lines?"
+msgstr "Linhas inválidas?"
+
+msgctxt "process reference"
+msgid "Correct the file and send it again"
+msgstr "Corrigir o arquivo e enviá-lo de novo"
+
+msgctxt "process reference"
+msgid "Upload the contract CSV file"
+msgstr "Enviar o arquivo CSV de contratos"
+
+msgctxt "process reference"
+msgid "Validate the import lines"
+msgstr "Validar as linhas da importação"
+
+msgctxt "process reference"
+msgid "Confirm the import"
+msgstr "Confirmar a importação"
+
+msgctxt "process reference"
+msgid "Apply the imported contracts"
+msgstr "Aplicar os contratos importados"
+
+msgctxt "process reference"
+msgid "Send the CSV file, following the downloadable template and column guidance, for validation. A file already sent before is refused."
+msgstr "Envie o arquivo CSV para validação, seguindo o modelo disponível para download e a orientação das colunas. Um arquivo já enviado antes é recusado."
+
+msgctxt "process reference"
+msgid "Stored import batch and queued validation"
+msgstr "Lote de importação armazenado e validação enfileirada"
+
+msgctxt "process reference"
+msgid "Global contract import permission."
+msgstr "Permissão global de importação de contratos."
+
+msgctxt "process reference"
+msgid "Import batch with its validation job."
+msgstr "Lote de importação com sua tarefa de validação."
+
+msgctxt "process reference"
+msgid "The import loads records; their later maintenance follows this process."
+msgstr "A importação carrega registros; a manutenção posterior segue este processo."
+
+msgctxt "process reference"
+msgid "Contract imports"
+msgstr "Importações de contratos"
+
+msgctxt "process reference"
+msgid "The staging job normalizes each line and marks it valid, with warnings or invalid. Lines that name a blocked supplier, close or reopen an existing contract, or change a renewal decision or start outside the renewal window are invalid."
+msgstr "A tarefa de preparação normaliza cada linha e a marca como válida, com alertas ou inválida. São inválidas as linhas que indicam fornecedor bloqueado, encerram ou reabrem contrato existente ou alteram decisão ou início de renovação fora da janela de renovação."
+
+msgctxt "process reference"
+msgid "Stored import batch"
+msgstr "Lote de importação armazenado"
+
+msgctxt "process reference"
+msgid "Validated lines with messages"
+msgstr "Linhas validadas com mensagens"
+
+msgctxt "process reference"
+msgid "Import batch uploaded."
+msgstr "Lote de importação enviado."
+
+msgctxt "process reference"
+msgid "Uploaded batch with pending content."
+msgstr "Lote enviado com conteúdo pendente."
+
+msgctxt "process reference"
+msgid "Batch validated with per-line status and messages, or failed with its error."
+msgstr "Lote validado com situação e mensagens por linha, ou com falha e seu erro."
+
+msgctxt "process reference"
+msgid "Closing and reopening an existing contract happen only on its page, with the final report or reason."
+msgstr "Encerrar e reabrir um contrato existente acontecem só na página dele, com o relatório final ou o motivo."
+
+msgctxt "process reference"
+msgid "Review the validated lines and confirm the batch. A batch with invalid lines cannot be confirmed; correct the file and send it again."
+msgstr "Revise as linhas validadas e confirme o lote. Um lote com linhas inválidas não pode ser confirmado; corrija o arquivo e envie-o de novo."
+
+msgctxt "process reference"
+msgid "Validated import batch"
+msgstr "Lote de importação validado"
+
+msgctxt "process reference"
+msgid "Queued import"
+msgstr "Importação enfileirada"
+
+msgctxt "process reference"
+msgid "Batch validated without invalid lines."
+msgstr "Lote validado sem linhas inválidas."
+
+msgctxt "process reference"
+msgid "Confirmation time and queued import job."
+msgstr "Momento da confirmação e tarefa de importação enfileirada."
+
+msgctxt "process reference"
+msgid "Confirmation applies every line or none."
+msgstr "A confirmação aplica todas as linhas ou nenhuma."
+
+msgctxt "process reference"
+msgid "The import job creates or updates suppliers and contracts, manager and inspector designations by name, and instruments; it recalculates the term and applies the renewal cells. A new contract may arrive already closed; an existing one keeps its open or closed status. A line blocked after validation refuses the whole confirmation."
+msgstr "A tarefa de importação cria ou atualiza fornecedores e contratos, designações de gestor e fiscal por nome e instrumentos; recalcula a vigência e aplica as células de renovação. Um contrato novo pode chegar já encerrado; um existente mantém sua situação de aberto ou encerrado. Uma linha bloqueada após a validação recusa a confirmação inteira."
+
+msgctxt "process reference"
+msgid "Confirmed import batch"
+msgstr "Lote de importação confirmado"
+
+msgctxt "process reference"
+msgid "Registered contracts and completed batch"
+msgstr "Contratos registrados e lote concluído"
+
+msgctxt "process reference"
+msgid "Import confirmed."
+msgstr "Importação confirmada."
+
+msgctxt "process reference"
+msgid "Confirmed batch without invalid lines."
+msgstr "Lote confirmado sem linhas inválidas."
+
+msgctxt "process reference"
+msgid "Imported lines linked to their contracts and a completed batch summary."
+msgstr "Linhas importadas vinculadas aos seus contratos e resumo do lote concluído."
+
+msgctxt "process reference"
+msgid "The supplier of a contract with financial entries, evaluations or monitoring does not change."
+msgstr "O fornecedor de um contrato com lançamentos financeiros, avaliações ou acompanhamento não muda."
+
+msgctxt "process reference"
+msgid "Through the API, the assigned evaluator deletes an evaluation that is still a draft or was returned. Evaluations under review or approved cannot be deleted."
+msgstr "Pela API, o avaliador atribuído exclui uma avaliação ainda em rascunho ou devolvida. Avaliações em revisão ou aprovadas não podem ser excluídas."
+
+msgctxt "process reference"
+msgid "Draft or returned supplier evaluation"
+msgstr "Avaliação de fornecedor em rascunho ou devolvida"
+
+msgctxt "process reference"
+msgid "Deleted supplier evaluation"
+msgstr "Avaliação de fornecedor excluída"
+
+msgctxt "process reference"
+msgid "Supplier evaluation no longer needed."
+msgstr "Avaliação de fornecedor não é mais necessária."
+
+msgctxt "process reference"
+msgid "Draft or returned evaluation assigned to the actor as evaluator; supplier evaluation management permission."
+msgstr "Avaliação em rascunho ou devolvida atribuída ao ator como avaliador; permissão de gestão de avaliações de fornecedores."
+
+msgctxt "process reference"
+msgid "The evaluation no longer appears in the supplier evaluations."
+msgstr "A avaliação não aparece mais nas avaliações de fornecedores."
+
+msgctxt "process reference"
+msgid "Only the assigned evaluator can delete the evaluation."
+msgstr "Só o avaliador atribuído pode excluir a avaliação."
+
+msgctxt "process reference"
+msgid "While the evaluation is under review, choose a different eligible reviewer who is not the evaluator and give a reason. The new reviewer is notified and decides."
+msgstr "Enquanto a avaliação estiver em revisão, escolha outro revisor elegível que não seja o avaliador e informe o motivo. O novo revisor é notificado e decide."
+
+msgctxt "process reference"
+msgid "Evaluation under review and an eligible reviewer"
+msgstr "Avaliação em revisão e um revisor elegível"
+
+msgctxt "process reference"
+msgid "Evaluation with a new reviewer"
+msgstr "Avaliação com novo revisor"
+
+msgctxt "process reference"
+msgid "Evaluation under review; supplier evaluation review reassignment permission in the evaluation unit."
+msgstr "Avaliação em revisão; permissão de reatribuição da revisão de avaliações de fornecedores na unidade da avaliação."
+
+msgctxt "process reference"
+msgid "The evaluator is never the reviewer."
+msgstr "O avaliador nunca é o revisor."

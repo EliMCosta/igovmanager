@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Project progress and completion" processRef="Process_procurement-flow-project" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-project" isExecutable="false">
-    <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps.</bpmn:documentation>
+    <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_procurement_flow_project_project" name="Reproject the running flow">
-      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps.</bpmn:documentation>
+      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps. Completing the run does not change the procurement.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

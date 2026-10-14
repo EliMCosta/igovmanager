@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Record linked reversal" processRef="Process_acquisition-execution-reverse" />
   </bpmn:collaboration>
   <bpmn:process id="Process_acquisition-execution-reverse" isExecutable="false">
-    <bpmn:documentation>Reverse the original event through its explicit reversal action, retaining the source transaction.</bpmn:documentation>
+    <bpmn:documentation>Reverse a provisional receipt through its explicit reversal action: the reversal copies the original quantity, unit, amount and evidence, is dated between the original date and today, and keeps the original record.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Acquisition manager">
+      <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_acquisition_execution_reverse_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_acquisition_execution_reverse_1" name="Record linked reversal">
-      <bpmn:documentation>Reverse the original event through its explicit reversal action, retaining the source transaction.</bpmn:documentation>
+      <bpmn:documentation>Reverse a provisional receipt through its explicit reversal action: the reversal copies the original quantity, unit, amount and evidence, is dated between the original date and today, and keeps the original record.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

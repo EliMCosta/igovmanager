@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Register contract and supplier" processRef="Process_contract-administration-register" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-administration-register" isExecutable="false">
-    <bpmn:documentation>Record the contract identity, supplier, scope, dates and responsible unit.</bpmn:documentation>
+    <bpmn:documentation>Record the contract identity, supplier, subject, status, phase and responsible unit. A blocked supplier cannot take a new contract.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_contract_administration_register_1" name="Register contract and supplier">
-      <bpmn:documentation>Record the contract identity, supplier, scope, dates and responsible unit.</bpmn:documentation>
+      <bpmn:documentation>Record the contract identity, supplier, subject, status, phase and responsible unit. A blocked supplier cannot take a new contract.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

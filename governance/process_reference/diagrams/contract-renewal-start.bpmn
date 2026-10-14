@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Start the configured flow" processRef="Process_contract-renewal-start" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-renewal-start" isExecutable="false">
-    <bpmn:documentation>Select an active matching template and target date. GovTIC locks the subject, prevents concurrent running flows and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+    <bpmn:documentation>Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract manager">
         <bpmn:flowNodeRef>Event_begin</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_contract_renewal_start_start" name="Start a saved template">
-      <bpmn:documentation>Select an active matching template and target date. GovTIC locks the subject, prevents concurrent running flows and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+      <bpmn:documentation>Select an active matching template and target date, by default the term end. GovTIC refuses a second running flow, marks the contract as renewing by setting its renewal start date, and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

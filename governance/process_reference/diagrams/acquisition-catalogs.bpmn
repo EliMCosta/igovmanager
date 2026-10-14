@@ -12,11 +12,13 @@
         <bpmn:flowNodeRef>Gateway_valid</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_correct</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_publish</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_pending</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_resolve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="Worker">
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_reconcile</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Acquisition catalog file received">
@@ -30,7 +32,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_validate" name="Import and preview version" calledElement="Process_acquisition-catalogs-validate">
-      <bpmn:documentation>Parse and validate the file; prepare the version preview and compatibility analysis.</bpmn:documentation>
+      <bpmn:documentation>The import job parses and validates the file into a catalog version. The publisher then previews new, removed, changed, inactivated and reclassified items and how many linked acquisitions will match automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -51,13 +53,25 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_reconcile" name="Reconcile linked acquisitions" calledElement="Process_acquisition-catalogs-reconcile">
-      <bpmn:documentation>Reconcile impacted needs and actions; preserve unresolved changes for explicit resolution.</bpmn:documentation>
+      <bpmn:documentation>After publication the compatibility job links each acquisition in the catalog's history window to the new version: an exact code and description match is recorded as automatic, anything else as pending. Saving or operating an item later reconciles that item with the current version.</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_pending" name="Pending compatibilities?">
+      <bpmn:documentation>Pending compatibilities?</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_resolve" name="Resolve pending compatibilities" calledElement="Process_acquisition-catalogs-resolve">
+      <bpmn:documentation>Select up to 1,000 acquisitions of the current version and record either a replacement item that is selectable in that version or that there is no equivalent, with a reason. Refresh when the catalog version changed.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Published catalog and reconciled references">
       <bpmn:documentation>Published catalog and reconciled references</bpmn:documentation>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_upload" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_upload" targetRef="Activity_validate" />
@@ -66,109 +80,147 @@
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_correct" targetRef="Activity_upload" />
     <bpmn:sequenceFlow id="Flow_6" name="Yes" sourceRef="Gateway_valid" targetRef="Activity_publish" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_publish" targetRef="Activity_reconcile" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_reconcile" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_reconcile" targetRef="Gateway_pending" />
+    <bpmn:sequenceFlow id="Flow_9" name="Yes" sourceRef="Gateway_pending" targetRef="Activity_resolve" />
+    <bpmn:sequenceFlow id="Flow_10" name="No" sourceRef="Gateway_pending" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_resolve" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_acquisition-catalogs">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1920" height="560" />
+        <dc:Bounds x="40" y="40" width="2340" height="644" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1890" height="280" />
+        <dc:Bounds x="70" y="40" width="2310" height="322" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1890" height="280" />
+        <dc:Bounds x="70" y="362" width="2310" height="322" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="127" y="254" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="90" y="302" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_upload_di" bpmnElement="Activity_upload" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="228" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_validate_di" bpmnElement="Activity_validate" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
+        <dc:Bounds x="486" y="550" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_valid_di" bpmnElement="Gateway_valid">
-        <dc:Bounds x="750" y="205" width="50" height="50" />
+        <dc:Bounds x="750" y="247" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="267" width="110" height="42" />
+          <dc:Bounds x="720" y="309" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_correct_di" bpmnElement="Activity_correct" isExpanded="false">
-        <dc:Bounds x="906" y="186" width="158" height="88" />
+        <dc:Bounds x="906" y="228" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_publish_di" bpmnElement="Activity_publish" isExpanded="false">
-        <dc:Bounds x="1116" y="186" width="158" height="88" />
+        <dc:Bounds x="1116" y="228" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_reconcile_di" bpmnElement="Activity_reconcile" isExpanded="false">
-        <dc:Bounds x="1326" y="466" width="158" height="88" />
+        <dc:Bounds x="1326" y="550" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_pending_di" bpmnElement="Gateway_pending">
+        <dc:Bounds x="1590" y="247" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1560" y="309" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_resolve_di" bpmnElement="Activity_resolve" isExpanded="false">
+        <dc:Bounds x="1746" y="228" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1597" y="492" width="36" height="36" />
+        <dc:Bounds x="2017" y="254" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="540" width="110" height="42" />
+          <dc:Bounds x="1980" y="302" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="163" y="272" />
+        <di:waypoint x="276" y="272" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
+        <di:waypoint x="434" y="272" />
+        <di:waypoint x="450" y="272" />
         <di:waypoint x="450" y="80" />
         <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="470" y="594" />
+        <di:waypoint x="486" y="594" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="660" y="510" />
+        <di:waypoint x="644" y="594" />
+        <di:waypoint x="660" y="594" />
         <di:waypoint x="660" y="94" />
         <di:waypoint x="734" y="94" />
-        <di:waypoint x="734" y="230" />
-        <di:waypoint x="750" y="230" />
+        <di:waypoint x="734" y="272" />
+        <di:waypoint x="750" y="272" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="800" y="230" />
-        <di:waypoint x="906" y="230" />
+        <di:waypoint x="800" y="272" />
+        <di:waypoint x="906" y="272" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="850" y="156" width="60" height="26" />
+          <dc:Bounds x="850" y="198" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1064" y="230" />
-        <di:waypoint x="1080" y="230" />
+        <di:waypoint x="1064" y="272" />
+        <di:waypoint x="1080" y="272" />
         <di:waypoint x="1080" y="108" />
         <di:waypoint x="260" y="108" />
-        <di:waypoint x="260" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="260" y="272" />
+        <di:waypoint x="276" y="272" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="800" y="230" />
-        <di:waypoint x="816" y="230" />
+        <di:waypoint x="800" y="272" />
+        <di:waypoint x="816" y="272" />
         <di:waypoint x="816" y="122" />
         <di:waypoint x="1100" y="122" />
-        <di:waypoint x="1100" y="230" />
-        <di:waypoint x="1116" y="230" />
+        <di:waypoint x="1100" y="272" />
+        <di:waypoint x="1116" y="272" />
         <bpmndi:BPMNLabel>
           <dc:Bounds x="955" y="92" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1274" y="230" />
-        <di:waypoint x="1290" y="230" />
+        <di:waypoint x="1274" y="272" />
+        <di:waypoint x="1290" y="272" />
         <di:waypoint x="1290" y="158" />
         <di:waypoint x="1310" y="158" />
-        <di:waypoint x="1310" y="510" />
-        <di:waypoint x="1326" y="510" />
+        <di:waypoint x="1310" y="594" />
+        <di:waypoint x="1326" y="594" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1484" y="510" />
-        <di:waypoint x="1597" y="510" />
+        <di:waypoint x="1484" y="594" />
+        <di:waypoint x="1500" y="594" />
+        <di:waypoint x="1500" y="172" />
+        <di:waypoint x="1574" y="172" />
+        <di:waypoint x="1574" y="272" />
+        <di:waypoint x="1590" y="272" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1640" y="272" />
+        <di:waypoint x="1746" y="272" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1690" y="198" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1640" y="272" />
+        <di:waypoint x="1656" y="272" />
+        <di:waypoint x="1656" y="186" />
+        <di:waypoint x="2001" y="186" />
+        <di:waypoint x="2001" y="272" />
+        <di:waypoint x="2017" y="272" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1795" y="156" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1904" y="272" />
+        <di:waypoint x="2017" y="272" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
