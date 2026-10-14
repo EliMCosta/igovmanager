@@ -67784,17 +67784,11 @@ msgctxt "process reference"
 msgid "Saved stage restored; command complete"
 msgstr "Etapa preservada restaurada; comando concluído"
 
-msgctxt "process reference"
-msgid "Activate or close?: Activate draft → Activate scheduled work; Close draft → Close the routine; Active routine updated → Next eligible local date."
-msgstr "Ativar ou encerrar?: Ativar rascunho → Ativar trabalho agendado; Encerrar rascunho → Encerrar a rotina; Rotina ativa atualizada → Próxima data local elegível."
 
 msgctxt "process reference"
 msgid "Next lifecycle operation?: Next eligible date → Next eligible local date; Future schedule change → Define and preview the routine; Pause → Pause generation; Close → Close the routine."
 msgstr "Próxima operação do ciclo de vida?: Próxima data elegível → Próxima data local elegível; Alteração futura da agenda → Definir e visualizar a rotina; Pausar → Pausar a geração; Encerrar → Encerrar a rotina."
 
-msgctxt "process reference"
-msgid "The routine owns its versioned schedule; each generated occurrence is an ordinary task. Waiting for the next eligible local date does not generate a new occurrence immediately. The existing worker checks due dates every 15 minutes."
-msgstr "A rotina possui sua agenda versionada; cada ocorrência gerada é uma tarefa comum. A espera pela próxima data local elegível não gera uma nova ocorrência imediatamente. O worker existente verifica as datas devidas a cada 15 minutos."
 
 msgctxt "process reference"
 msgid "Next eligible local date"
