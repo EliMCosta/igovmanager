@@ -67830,3 +67830,122 @@ msgstr "Nuevo evaluador"
 
 msgid "Discard this draft evaluation?"
 msgstr "¿Descartar esta evaluación en borrador?"
+
+msgctxt "process reference"
+msgid "Approving a plan revision that covers the demand marks it planned. It is marked ready for verification by hand, once an approved plan action covers it, its service referral task is done with handover evidence or the project of its existing initiative is completed, and after every operational handover of its actions is accepted."
+msgstr "Aprobar una revisión de plan que cubre la demanda la marca como planificada. Se marca manualmente como lista para verificación cuando una acción de plan aprobada la cubre, la tarea de derivación al servicio está concluida con evidencia de traspaso o el proyecto de su iniciativa existente está concluido, y después de aceptado cada traspaso operativo de sus acciones."
+
+msgctxt "process reference"
+msgid "A demand triaged to an existing initiative follows its project, and returns to triage if the project is cancelled. A deferred demand returns to triage when a needs collection covering its unit opens."
+msgstr "Una demanda derivada a una iniciativa existente sigue su proyecto y vuelve a la clasificación si el proyecto se cancela. Una demanda aplazada vuelve a la clasificación cuando se abre una recopilación de necesidades que cubre su unidad."
+
+msgctxt "process reference"
+msgid "Triage disposition?: Plan investment → Propose the demand to a needs collection; Existing service → Deliver through the service owner; Service improvement → Deliver through the service owner; Existing initiative → Follow the existing initiative; Deferred → Return the deferred demand to triage."
+msgstr "¿Cuál es el destino de la clasificación?: Inversión del plan → Proponer la demanda a la recopilación de necesidades; Servicio existente → Entregar a través del responsable del servicio; Mejora de servicio → Entregar a través del responsable del servicio; Iniciativa existente → Seguir la iniciativa existente; Aplazada → Devolver la demanda aplazada a la clasificación."
+
+msgctxt "process reference"
+msgid "Project outcome?: Completed → Mark the demand ready for verification; Cancelled → Triage the demand."
+msgstr "¿Resultado del proyecto?: Completado → Marcar la demanda como lista para verificación; Cancelado → Clasificar la demanda."
+
+msgctxt "process reference"
+msgid "Follow the existing initiative"
+msgstr "Seguir la iniciativa existente"
+
+msgctxt "process reference"
+msgid "Project outcome?"
+msgstr "¿Resultado del proyecto?"
+
+msgctxt "process reference"
+msgid "Return the deferred demand to triage"
+msgstr "Devolver la demanda aplazada a la clasificación"
+
+msgctxt "process reference"
+msgid "With a reason, mark the demand ready for outcome verification once an approved plan action covers it, its service referral is done with handover evidence, or the project of its existing initiative is completed; every operational handover of its approved actions must be accepted first."
+msgstr "Con motivo, marque la demanda como lista para verificar el resultado cuando una acción de plan aprobada la cubra, la derivación al servicio esté concluida con evidencia de traspaso o el proyecto de su iniciativa existente esté concluido; antes, todo traspaso operativo de sus acciones aprobadas debe estar aceptado."
+
+msgctxt "process reference"
+msgid "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified."
+msgstr "Una demanda derivada a una iniciativa existente sigue su proyecto: el próximo paso de la demanda indica el proyecto y su gerente. Cuando el proyecto concluye, GovTIC avisa al responsable de la demanda, que la marca como lista para verificación; cuando se cancela, la demanda vuelve a la clasificación y su responsable recibe aviso."
+
+msgctxt "process reference"
+msgid "Triaged demand and its linked project"
+msgstr "Demanda clasificada y su proyecto vinculado"
+
+msgctxt "process reference"
+msgid "Demand ready for verification or back in triage"
+msgstr "Demanda lista para verificación o de vuelta en clasificación"
+
+msgctxt "process reference"
+msgid "Demand triaged to an existing initiative."
+msgstr "Demanda derivada a una iniciativa existente."
+
+msgctxt "process reference"
+msgid "Open demand triaged to an existing initiative with its project."
+msgstr "Demanda abierta derivada a una iniciativa existente, con su proyecto."
+
+msgctxt "process reference"
+msgid "Owner notification, and the triage audit event when the project was cancelled."
+msgstr "Aviso al responsable y, cuando el proyecto se canceló, el evento de auditoría de la clasificación."
+
+msgctxt "process reference"
+msgid "The demand follows the project it was triaged to; it is never closed automatically."
+msgstr "La demanda sigue el proyecto al que fue derivada; nunca se cierra automáticamente."
+
+msgctxt "process reference"
+msgid "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection."
+msgstr "Cuando se abre una recopilación de necesidades de un ciclo que cubre la unidad de la demanda, GovTIC devuelve cada demanda abierta aplazada a la clasificación y avisa a los gestores de planificación de la unidad. Hasta entonces, el próximo paso de la demanda indica que espera esa recopilación."
+
+msgctxt "process reference"
+msgid "Deferred open demand and the opened needs collection"
+msgstr "Demanda abierta aplazada y la recopilación de necesidades abierta"
+
+msgctxt "process reference"
+msgid "Demand awaiting triage"
+msgstr "Demanda pendiente de clasificación"
+
+msgctxt "process reference"
+msgid "A needs collection covering the demand's unit opens."
+msgstr "Se abre una recopilación de necesidades que cubre la unidad de la demanda."
+
+msgctxt "process reference"
+msgid "Open demand triaged as deferred."
+msgstr "Demanda abierta clasificada como aplazada."
+
+msgctxt "process reference"
+msgid "Triage audit event and the planning managers' notification."
+msgstr "Evento de auditoría de la clasificación y el aviso a los gestores de planificación."
+
+msgctxt "process reference"
+msgid "The deferral reason stays in the triage history."
+msgstr "El motivo del aplazamiento permanece en el historial de la clasificación."
+
+msgid "The demand was deferred to a needs collection; {value0} is now open."
+msgstr "La demanda se aplazó a una recopilación de necesidades; {value0} ya está abierta."
+
+msgid "Initiative ended for demand: {value0}"
+msgstr "Iniciativa terminada para la demanda: {value0}"
+
+msgid "Project {value0} is completed: move the demand to outcome verification."
+msgstr "El proyecto {value0} concluyó: lleve la demanda a la verificación del resultado."
+
+msgid "Project {value0} was cancelled: the demand returns to triage."
+msgstr "El proyecto {value0} se canceló: la demanda vuelve a la clasificación."
+
+#, python-format
+msgid "Project %(code)s is completed: move the demand to outcome verification"
+msgstr "El proyecto %(code)s concluyó: lleve la demanda a la verificación del resultado"
+
+#, python-format
+msgid "Follow project %(code)s; verify the outcome once it completes"
+msgstr "Siga el proyecto %(code)s; verifique el resultado cuando concluya"
+
+msgid "Deferred: the demand returns to triage when a needs collection covering it opens"
+msgstr "Aplazada: la demanda vuelve a la clasificación cuando se abra una recopilación de necesidades que la cubra"
+
+msgctxt "process reference"
+msgid "Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told."
+msgstr "Abra la recopilación dentro de su período, una vez aprobado el plan de trabajo; se notifica a los contribuyentes, y las demandas aplazadas de las unidades cubiertas vuelven a la clasificación. Prorrogue una recopilación abierta a una fecha posterior con una justificación, que se comunica a los contribuyentes."
+
+msgctxt "process reference"
+msgid "Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline."
+msgstr "Redacte cada necesidad de una unidad cubierta, vincúlela a un objetivo organizacional del ciclo y envíela mientras la recopilación esté abierta; la envía quien la solicitó o un coordinador de la unidad. Corrija y reenvíe las necesidades devueltas, también tras el cierre de la recopilación. Acepte, devuelva, fusione o rechace cada necesidad enviada, indicando el motivo salvo en la aceptación; la aceptación vuelve a verificar la alineación y una necesidad solo se fusiona con una necesidad aceptada de la misma campaña. Tras la devolución del inventario, las necesidades ya decididas pueden clasificarse de nuevo. Abra la recopilación dentro de su período, una vez aprobado el plan de trabajo; se notifica a los contribuyentes, y las demandas aplazadas de las unidades cubiertas vuelven a la clasificación. Prorrogue una recopilación abierta a una fecha posterior con una justificación, que se comunica a los contribuyentes. Cada día, recuerde al responsable del ciclo las recopilaciones que cierran en 15 días o menos y, en los últimos 3 días, a todos los contribuyentes, una vez por plazo."

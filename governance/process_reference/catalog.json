@@ -3831,7 +3831,7 @@
       "level_label": "Activity",
       "parent": "needs-inventory",
       "operational_category": "MANAGEMENT",
-      "description": "Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.",
+      "description": "Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.",
       "purpose": "Collect and triage needs",
       "inputs": "Unit needs and institutional objectives",
       "outputs": "Triaged needs with source lineage",
@@ -4012,7 +4012,7 @@
       "level_label": "Task",
       "parent": "needs-inventory-prepare",
       "operational_category": "MANAGEMENT",
-      "description": "Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told.",
+      "description": "Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told.",
       "purpose": "Open and extend the collection",
       "inputs": "Approved work plan, collection period and contributors",
       "outputs": "Open collection and notified contributors",
@@ -4023,7 +4023,7 @@
         "governance/services/planning.py#extend_need_campaign",
         "governance/services/planning.py#campaign_open_issue"
       ],
-      "instructions": "Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told.",
+      "instructions": "Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Work plan approved and collection period started.",
@@ -6214,16 +6214,22 @@
           "actor": "Need owner"
         },
         {
-          "id": "existing_end",
-          "type": "endEvent",
-          "name": "Routed to an existing initiative",
-          "actor": "Planning manager"
+          "id": "follow",
+          "type": "serviceTask",
+          "actor": "GovTIC",
+          "name": "Follow the existing initiative"
         },
         {
-          "id": "deferred_end",
-          "type": "endEvent",
-          "name": "Demand deferred",
-          "actor": "Planning manager"
+          "id": "initiative_outcome",
+          "type": "exclusiveGateway",
+          "actor": "GovTIC",
+          "name": "Project outcome?"
+        },
+        {
+          "id": "requeue",
+          "type": "serviceTask",
+          "actor": "GovTIC",
+          "name": "Return the deferred demand to triage"
         },
         {
           "id": "status",
@@ -6277,13 +6283,33 @@
         },
         {
           "source": "triaged",
-          "target": "existing_end",
+          "target": "follow",
           "label": "Existing initiative"
         },
         {
+          "source": "follow",
+          "target": "initiative_outcome",
+          "label": ""
+        },
+        {
+          "source": "initiative_outcome",
+          "target": "verify",
+          "label": "Completed"
+        },
+        {
+          "source": "initiative_outcome",
+          "target": "triage",
+          "label": "Cancelled"
+        },
+        {
           "source": "triaged",
-          "target": "deferred_end",
+          "target": "requeue",
           "label": "Deferred"
+        },
+        {
+          "source": "requeue",
+          "target": "triage",
+          "label": ""
         },
         {
           "source": "propose",
@@ -6393,6 +6419,7 @@
         "governance/services/planning.py#decide_plan_revision",
         "governance/services/planning.py#defer_needs_below_rank",
         "governance/services/planning.py#discard_plan_revision",
+        "governance/services/planning.py#open_need_campaign",
         "governance/services/planning.py#set_need_disposition",
         "governance/services/planning.py#submit_need",
         "governance/services/planning.py#triage_need",
@@ -6413,11 +6440,14 @@
         "governance/services/planning_value.py#_tactical_detail_step",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#collection_guidance",
+        "governance/services/planning_value.py#existing_initiative_completed",
+        "governance/services/planning_value.py#initiative_ended",
         "governance/services/planning_value.py#mark_plan_demands",
         "governance/services/planning_value.py#notify_triage",
         "governance/services/planning_value.py#outcome_complete",
         "governance/services/planning_value.py#proposed_need",
         "governance/services/planning_value.py#refer_source",
+        "governance/services/planning_value.py#return_deferred_demands",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_value.py#save_record",
         "governance/services/planning_value.py#transition_demand",
@@ -6440,9 +6470,10 @@
         "Proposing a demand still awaiting triage to a needs collection records its triage as plan investment.",
         "A demand is in one collection at a time: while its newest need is in a collection or accepted for a plan, it cannot be proposed again; it can once that need is rejected or was left unsent when its collection closed, or once the demand is reopened after an approved plan met it.",
         "An open, planned or awaiting-verification demand can be triaged again; an existing service or improvement referral is kept, and a different destination needs another demand.",
-        "Approving a plan revision that covers the demand marks it planned. It is marked ready for verification by hand, once an approved plan action covers it or its service referral task is done with handover evidence, and after every operational handover of its actions is accepted.",
+        "Approving a plan revision that covers the demand marks it planned. It is marked ready for verification by hand, once an approved plan action covers it, its service referral task is done with handover evidence or the project of its existing initiative is completed, and after every operational handover of its actions is accepted.",
         "The demand owner reviews each committed indicator with approved measurements; the demand is satisfied only when every target is met, otherwise a follow-up review is scheduled.",
-        "A demand may be withdrawn or reopened with a reason; a satisfied or withdrawn demand is reopened before any change."
+        "A demand may be withdrawn or reopened with a reason; a satisfied or withdrawn demand is reopened before any change.",
+        "A demand triaged to an existing initiative follows its project, and returns to triage if the project is cancelled. A deferred demand returns to triage when a needs collection covering its unit opens."
       ],
       "measures": [
         {
@@ -6455,10 +6486,11 @@
         }
       ],
       "decisions": [
-        "Triage disposition?: Plan investment → Propose the demand to a needs collection; Existing service → Deliver through the service owner; Service improvement → Deliver through the service owner; Existing initiative → Routed to an existing initiative; Deferred → Demand deferred.",
+        "Triage disposition?: Plan investment → Propose the demand to a needs collection; Existing service → Deliver through the service owner; Service improvement → Deliver through the service owner; Existing initiative → Follow the existing initiative; Deferred → Return the deferred demand to triage.",
         "Need accepted?: Accepted or merged → Analyze shared solution alternatives; Rejected or left unsent → Propose the demand to a needs collection.",
         "Tactical action in force?: No; only the strategy covers it → Detail the solution in the tactical plan; Yes → Create or link a project for each action.",
         "Every committed target met?: Yes → Demand satisfied; No; follow-up scheduled → Review delivered value.",
+        "Project outcome?: Completed → Mark the demand ready for verification; Cancelled → Triage the demand.",
         "Withdraw or reopen?: Withdraw → Demand withdrawn; Reopen → Triage the demand."
       ],
       "related": [
@@ -7257,7 +7289,7 @@
       "level_label": "Activity",
       "parent": "demand-solutions",
       "operational_category": "MANAGEMENT",
-      "description": "With a reason, mark the demand ready for outcome verification once an approved plan action covers it or its service referral is done with handover evidence; every operational handover of its approved actions must be accepted first.",
+      "description": "With a reason, mark the demand ready for outcome verification once an approved plan action covers it, its service referral is done with handover evidence, or the project of its existing initiative is completed; every operational handover of its approved actions must be accepted first.",
       "purpose": "Mark the demand ready for verification",
       "inputs": "Approved coverage or done referral, and accepted handovers",
       "outputs": "Demand awaiting outcome verification",
@@ -7265,6 +7297,7 @@
       "element_id": "Activity_verify",
       "sources": [
         "governance/services/planning_assurance.py#delivery_issues",
+        "governance/services/planning_value.py#existing_initiative_completed",
         "governance/services/planning_value.py#transition_demand"
       ],
       "trigger": "Ready to mark the demand ready for verification: Delivered actions or service referral.",
@@ -7392,7 +7425,7 @@
       "level_label": "Task",
       "parent": "demand-solutions-verify",
       "operational_category": "MANAGEMENT",
-      "description": "With a reason, mark the demand ready for outcome verification once an approved plan action covers it or its service referral is done with handover evidence; every operational handover of its approved actions must be accepted first.",
+      "description": "With a reason, mark the demand ready for outcome verification once an approved plan action covers it, its service referral is done with handover evidence, or the project of its existing initiative is completed; every operational handover of its approved actions must be accepted first.",
       "purpose": "Mark the demand ready for verification",
       "inputs": "Approved coverage or done referral, and accepted handovers",
       "outputs": "Demand awaiting outcome verification",
@@ -7400,9 +7433,10 @@
       "element_id": "Activity_demand_solutions_verify_verify",
       "sources": [
         "governance/services/planning_value.py#transition_demand",
-        "governance/services/planning_assurance.py#delivery_issues"
+        "governance/services/planning_assurance.py#delivery_issues",
+        "governance/services/planning_value.py#existing_initiative_completed"
       ],
-      "instructions": "With a reason, mark the demand ready for outcome verification once an approved plan action covers it or its service referral is done with handover evidence; every operational handover of its approved actions must be accepted first.",
+      "instructions": "With a reason, mark the demand ready for outcome verification once an approved plan action covers it, its service referral is done with handover evidence, or the project of its existing initiative is completed; every operational handover of its approved actions must be accepted first.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Delivered actions or service referral.",
@@ -36576,6 +36610,184 @@
       ]
     },
     {
+      "key": "demand-solutions-follow",
+      "code": "GOVTIC-2.3.1.14",
+      "name": "Follow the existing initiative",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "demand-solutions",
+      "operational_category": "MANAGEMENT",
+      "description": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
+      "purpose": "Follow the existing initiative",
+      "inputs": "Triaged demand and its linked project",
+      "outputs": "Demand ready for verification or back in triage",
+      "actor": "GovTIC",
+      "element_id": "Activity_follow",
+      "sources": [
+        "governance/services/planning_value.py#_demand_step",
+        "governance/services/planning_value.py#existing_initiative_completed",
+        "governance/services/planning_value.py#initiative_ended"
+      ],
+      "trigger": "Demand triaged to an existing initiative.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "demand-solutions-follow-follow",
+          "task_key": "demand-solutions-follow-follow"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "demand-solutions-follow-follow",
+          "label": ""
+        },
+        {
+          "source": "demand-solutions-follow-follow",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "demand-solutions-follow-follow",
+      "code": "GOVTIC-2.3.1.14.1",
+      "name": "Follow the existing initiative",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "demand-solutions-follow",
+      "operational_category": "MANAGEMENT",
+      "description": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
+      "purpose": "Follow the existing initiative",
+      "inputs": "Triaged demand and its linked project",
+      "outputs": "Demand ready for verification or back in triage",
+      "actor": "GovTIC",
+      "element_id": "Activity_demand_solutions_follow_follow",
+      "sources": [
+        "governance/services/planning_value.py#initiative_ended",
+        "governance/services/planning_value.py#existing_initiative_completed",
+        "governance/services/planning_value.py#_demand_step"
+      ],
+      "instructions": "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Demand triaged to an existing initiative.",
+      "prerequisites": "Open demand triaged to an existing initiative with its project.",
+      "completion_evidence": "Owner notification, and the triage audit event when the project was cancelled.",
+      "destinations": [
+        {
+          "route": "management:planning-value-list",
+          "label": "Needs and values",
+          "args": [
+            "needs"
+          ]
+        }
+      ],
+      "rules": [
+        "The demand follows the project it was triaged to; it is never closed automatically."
+      ]
+    },
+    {
+      "key": "demand-solutions-requeue",
+      "code": "GOVTIC-2.3.1.15",
+      "name": "Return the deferred demand to triage",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "demand-solutions",
+      "operational_category": "MANAGEMENT",
+      "description": "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
+      "purpose": "Return the deferred demand to triage",
+      "inputs": "Deferred open demand and the opened needs collection",
+      "outputs": "Demand awaiting triage",
+      "actor": "GovTIC",
+      "element_id": "Activity_requeue",
+      "sources": [
+        "governance/services/planning.py#open_need_campaign",
+        "governance/services/planning_value.py#notify_triage",
+        "governance/services/planning_value.py#return_deferred_demands"
+      ],
+      "trigger": "A needs collection covering the demand's unit opens.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "actor": "GovTIC",
+          "name": "Activity ready"
+        },
+        {
+          "id": "demand-solutions-requeue-requeue",
+          "task_key": "demand-solutions-requeue-requeue"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "actor": "GovTIC",
+          "name": "Activity completed"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "demand-solutions-requeue-requeue",
+          "label": ""
+        },
+        {
+          "source": "demand-solutions-requeue-requeue",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "demand-solutions-requeue-requeue",
+      "code": "GOVTIC-2.3.1.15.1",
+      "name": "Return the deferred demand to triage",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "demand-solutions-requeue",
+      "operational_category": "MANAGEMENT",
+      "description": "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
+      "purpose": "Return the deferred demand to triage",
+      "inputs": "Deferred open demand and the opened needs collection",
+      "outputs": "Demand awaiting triage",
+      "actor": "GovTIC",
+      "element_id": "Activity_demand_solutions_requeue_requeue",
+      "sources": [
+        "governance/services/planning_value.py#return_deferred_demands",
+        "governance/services/planning_value.py#notify_triage",
+        "governance/services/planning.py#open_need_campaign"
+      ],
+      "instructions": "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "A needs collection covering the demand's unit opens.",
+      "prerequisites": "Open demand triaged as deferred.",
+      "completion_evidence": "Triage audit event and the planning managers' notification.",
+      "destinations": [
+        {
+          "route": "management:planning-value-list",
+          "label": "Needs and values",
+          "args": [
+            "needs"
+          ]
+        }
+      ],
+      "rules": [
+        "The deferral reason stays in the triage history."
+      ]
+    },
+    {
       "key": "release-delivery-versions-draft",
       "code": "GOVTIC-3.3.2.1.2",
       "name": "Prepare an item or document version",
@@ -48658,7 +48870,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 359,
-    "TASK": 464
+    "ACTIVITY": 361,
+    "TASK": 466
   }
 }

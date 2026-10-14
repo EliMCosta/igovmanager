@@ -328,10 +328,22 @@ def cycle_coordination(cycles, action="update"):
     return [user for user in planning_access.cycle_managers(cycles, action=action) if user.pk in coordination]
 
 
-def notify_triage(demand, actor):
-    """Tell who triages the demand (``demand_handlers``) that it awaits them."""
+def notify_triage(demand, actor, *, campaign=None):
+    """Tell who triages the demand (``demand_handlers``) that it awaits them: on registration, or when the
+    needs ``campaign`` it was deferred to opens."""
     from core.forms import person_label
 
+    if campaign is None:
+        message = format_lazy(
+            gettext_lazy("{value0} registered a demand of {value1}."),
+            value0=person_label(actor),
+            value1=str(demand.unit),
+        )
+    else:
+        message = format_lazy(
+            gettext_lazy("The demand was deferred to a needs collection; {value0} is now open."),
+            value0=campaign.title,
+        )
     for user in demand_handlers(demand, "execute")[1]:
         # A restricted demand stays with its owner and requester (superusers see it, but are not told).
         private = demand.visibility == PlanningVisibility.RESTRICTED
@@ -341,17 +353,72 @@ def notify_triage(demand, actor):
             continue
         notify(
             user,
-            key=f"planning-demand-registered:{demand.pk}:{user.pk}",
+            key=f"planning-demand-registered:{demand.pk}:{user.pk}"
+            if campaign is None
+            else f"planning-demand-deferred:{demand.pk}:{campaign.pk}:{user.pk}",
             title=format_lazy(gettext_lazy("Demand awaiting triage: {value0}"), value0=demand.title),
+            message=message,
+            link=reverse("management:planning-value-detail", args=["needs", demand.pk]),
+            actor=actor,
+            about=demand,
+        )
+
+
+def return_deferred_demands(campaign, actor):
+    """Deferred demands of the units a needs collection covers return to triage when it opens."""
+    cycle = campaign.foundation.cycle
+    demands = m.PlanningDemand.objects.filter(state="OPEN", triage="DEFERRED")
+    if cycle.scope != PlanningScope.INSTITUTIONAL:
+        demands = demands.filter(unit__in=cycle.covered_units.all())
+    for demand in demands.select_for_update():
+        demand.triage = "PENDING"
+        demand.save(update_fields=["triage", "updated_at"])
+        record_transition(
+            demand, actor, "NEED_TRIAGE", metadata={"disposition": "PENDING", "campaign": str(campaign.pk)}
+        )
+        notify_triage(demand, actor, campaign=campaign)
+
+
+def initiative_ended(project, actor):
+    """Demands triaged to the project as an existing initiative follow its end: a completed project lets
+    their owners verify the outcome, a cancelled one sends them back to triage."""
+    from work.models import ProjectStatus
+
+    completed = project.status == ProjectStatus.COMPLETED
+    for demand in m.PlanningDemand.objects.filter(
+        state="OPEN", triage="EXISTING", triage_project=project
+    ).select_for_update():
+        if not completed:
+            demand.triage = "PENDING"
+            demand.save(update_fields=["triage", "updated_at"])
+            record_transition(
+                demand, actor, "NEED_TRIAGE", metadata={"disposition": "PENDING", "project": str(project.pk)}
+            )
+        notify(
+            demand.owner,
+            key=f"planning-demand-initiative:{demand.pk}:{project.pk}:{project.status}",
+            title=format_lazy(gettext_lazy("Initiative ended for demand: {value0}"), value0=demand.title),
             message=format_lazy(
-                gettext_lazy("{value0} registered a demand of {value1}."),
-                value0=person_label(actor),
-                value1=str(demand.unit),
+                gettext_lazy("Project {value0} is completed: move the demand to outcome verification.")
+                if completed
+                else gettext_lazy("Project {value0} was cancelled: the demand returns to triage."),
+                value0=project.code,
             ),
             link=reverse("management:planning-value-detail", args=["needs", demand.pk]),
             actor=actor,
             about=demand,
         )
+
+
+def existing_initiative_completed(demand) -> bool:
+    """A demand triaged to an existing initiative is verified once that project completes."""
+    from work.models import ProjectStatus
+
+    return bool(
+        demand.triage == "EXISTING"
+        and demand.triage_project_id
+        and demand.triage_project.status == ProjectStatus.COMPLETED
+    )
 
 
 def _check_participants(actor, procurement, rows, adding, previous_state):
@@ -658,6 +725,27 @@ def _demand_step(demand, plan_entries, restricted_blocked=None, *, actor=None) -
         if responsible:
             step["responsible"] = responsible
         return step
+    if demand.triage == "EXISTING" and demand.triage_project_id:
+        project = demand.triage_project
+        if existing_initiative_completed(demand):
+            return {
+                "action": _("Project %(code)s is completed: move the demand to outcome verification")
+                % {"code": project.code},
+                "responsible": person_label(demand.owner),
+                "step": 3,
+            }
+        return {
+            "action": _("Follow project %(code)s; verify the outcome once it completes")
+            % {"code": project.code},
+            "responsible": person_label(project.manager),
+            "step": 3,
+        }
+    if demand.triage == "DEFERRED":
+        return {
+            "action": _("Deferred: the demand returns to triage when a needs collection covering it opens"),
+            "responsible": managers,
+            "step": 2,
+        }
     return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
 
 
@@ -1146,6 +1234,7 @@ def transition_demand(actor, demand, state, reason):
             and demand.operational_benefit_id
             and demand.operational_benefit.handover_evidence.strip()
         )
+        and not existing_initiative_completed(demand)
     ):
         raise ValidationError(_("Outcome verification requires an approved planning commitment."))
     if state == "VERIFY" and (issues := planning_assurance.delivery_issues(demand)):

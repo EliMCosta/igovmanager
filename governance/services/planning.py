@@ -2333,6 +2333,9 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
     campaign.opened_at = timezone.now()
     campaign.save(update_fields=["state", "opened_at", "updated_at"])
     record_transition(campaign, actor, "PLANNING_NEEDS_OPEN")
+    from governance.services.planning_value import return_deferred_demands
+
+    return_deferred_demands(campaign, actor)
     for contributor in need_campaign_contributors(campaign):
         notify(
             contributor,

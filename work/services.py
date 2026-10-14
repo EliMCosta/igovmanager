@@ -671,6 +671,9 @@ def transition_project(
     project.full_clean()
     project.save()
     if target_status in TERMINAL_PROJECT_STATUSES:
+        from governance.services.planning_value import initiative_ended
+
+        initiative_ended(project, actor)
         for change in project.change_requests.select_for_update().filter(state="PENDING"):
             change.state = "REJECTED"
             change.decision_note = (

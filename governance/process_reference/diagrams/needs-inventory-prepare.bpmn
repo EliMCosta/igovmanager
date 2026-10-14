@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Collect and triage needs" processRef="Process_needs-inventory-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_needs-inventory-prepare" isExecutable="false">
-    <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
+    <bpmn:documentation>Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_daily</bpmn:flowNodeRef>
@@ -30,7 +30,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_needs_inventory_prepare_open" name="Open and extend the collection">
-      <bpmn:documentation>Open the collection within its period once the work plan is approved; contributors are notified. Extend an open collection to a later date with a justification, which contributors are told.</bpmn:documentation>
+      <bpmn:documentation>Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

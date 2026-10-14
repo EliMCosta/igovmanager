@@ -67525,3 +67525,122 @@ msgstr "Novo avaliador"
 
 msgid "Discard this draft evaluation?"
 msgstr "Descartar esta avaliação em rascunho?"
+
+msgctxt "process reference"
+msgid "Approving a plan revision that covers the demand marks it planned. It is marked ready for verification by hand, once an approved plan action covers it, its service referral task is done with handover evidence or the project of its existing initiative is completed, and after every operational handover of its actions is accepted."
+msgstr "Aprovar uma revisão de plano que cobre a demanda a marca como planejada. Ela é marcada manualmente como pronta para verificação quando uma ação de plano aprovada a cobre, a tarefa de encaminhamento ao serviço está concluída com evidência de transição ou o projeto da sua iniciativa existente está concluído, e depois de aceita cada transição operacional de suas ações."
+
+msgctxt "process reference"
+msgid "A demand triaged to an existing initiative follows its project, and returns to triage if the project is cancelled. A deferred demand returns to triage when a needs collection covering its unit opens."
+msgstr "Uma demanda encaminhada a uma iniciativa existente acompanha o seu projeto e volta à triagem se o projeto for cancelado. Uma demanda adiada volta à triagem quando abre uma coleta de necessidades que cobre a sua unidade."
+
+msgctxt "process reference"
+msgid "Triage disposition?: Plan investment → Propose the demand to a needs collection; Existing service → Deliver through the service owner; Service improvement → Deliver through the service owner; Existing initiative → Follow the existing initiative; Deferred → Return the deferred demand to triage."
+msgstr "Qual é o destino da triagem?: Investimento do plano → Propor a demanda à coleta de necessidades; Serviço existente → Entregar pelo responsável pelo serviço; Melhoria de serviço → Entregar pelo responsável pelo serviço; Iniciativa existente → Acompanhar a iniciativa existente; Adiada → Devolver a demanda adiada à triagem."
+
+msgctxt "process reference"
+msgid "Project outcome?: Completed → Mark the demand ready for verification; Cancelled → Triage the demand."
+msgstr "Desfecho do projeto?: Concluído → Marcar a demanda como pronta para verificação; Cancelado → Fazer a triagem da demanda."
+
+msgctxt "process reference"
+msgid "Follow the existing initiative"
+msgstr "Acompanhar a iniciativa existente"
+
+msgctxt "process reference"
+msgid "Project outcome?"
+msgstr "Desfecho do projeto?"
+
+msgctxt "process reference"
+msgid "Return the deferred demand to triage"
+msgstr "Devolver a demanda adiada à triagem"
+
+msgctxt "process reference"
+msgid "With a reason, mark the demand ready for outcome verification once an approved plan action covers it, its service referral is done with handover evidence, or the project of its existing initiative is completed; every operational handover of its approved actions must be accepted first."
+msgstr "Com motivo, marque a demanda como pronta para verificação do resultado quando uma ação de plano aprovada a cobrir, o encaminhamento ao serviço estiver concluído com evidência de transição ou o projeto da sua iniciativa existente estiver concluído; antes, toda transição operacional de suas ações aprovadas deve estar aceita."
+
+msgctxt "process reference"
+msgid "A demand triaged to an existing initiative follows its project: the demand's next step names the project and its manager. When the project completes, GovTIC notifies the demand owner, who marks the demand ready for verification; when it is cancelled, the demand returns to triage and its owner is notified."
+msgstr "Uma demanda encaminhada a uma iniciativa existente acompanha o seu projeto: o próximo passo da demanda indica o projeto e o seu gerente. Quando o projeto é concluído, o GovTIC avisa o responsável pela demanda, que a marca como pronta para verificação; quando é cancelado, a demanda volta à triagem e o seu responsável é avisado."
+
+msgctxt "process reference"
+msgid "Triaged demand and its linked project"
+msgstr "Demanda triada e o projeto vinculado"
+
+msgctxt "process reference"
+msgid "Demand ready for verification or back in triage"
+msgstr "Demanda pronta para verificação ou de volta à triagem"
+
+msgctxt "process reference"
+msgid "Demand triaged to an existing initiative."
+msgstr "Demanda encaminhada a uma iniciativa existente."
+
+msgctxt "process reference"
+msgid "Open demand triaged to an existing initiative with its project."
+msgstr "Demanda aberta encaminhada a uma iniciativa existente, com o seu projeto."
+
+msgctxt "process reference"
+msgid "Owner notification, and the triage audit event when the project was cancelled."
+msgstr "Aviso ao responsável e, quando o projeto foi cancelado, o evento de auditoria da triagem."
+
+msgctxt "process reference"
+msgid "The demand follows the project it was triaged to; it is never closed automatically."
+msgstr "A demanda acompanha o projeto ao qual foi encaminhada; ela nunca é encerrada automaticamente."
+
+msgctxt "process reference"
+msgid "When a needs collection of a cycle covering the demand's unit opens, GovTIC returns each deferred open demand to triage and tells the unit's planning managers. Until then, the demand's next step says it waits for that collection."
+msgstr "Quando abre uma coleta de necessidades de um ciclo que cobre a unidade da demanda, o GovTIC devolve cada demanda aberta adiada à triagem e avisa os gestores de planejamento da unidade. Até lá, o próximo passo da demanda informa que ela aguarda essa coleta."
+
+msgctxt "process reference"
+msgid "Deferred open demand and the opened needs collection"
+msgstr "Demanda aberta adiada e a coleta de necessidades aberta"
+
+msgctxt "process reference"
+msgid "Demand awaiting triage"
+msgstr "Demanda aguardando triagem"
+
+msgctxt "process reference"
+msgid "A needs collection covering the demand's unit opens."
+msgstr "Abre uma coleta de necessidades que cobre a unidade da demanda."
+
+msgctxt "process reference"
+msgid "Open demand triaged as deferred."
+msgstr "Demanda aberta triada como adiada."
+
+msgctxt "process reference"
+msgid "Triage audit event and the planning managers' notification."
+msgstr "Evento de auditoria da triagem e o aviso aos gestores de planejamento."
+
+msgctxt "process reference"
+msgid "The deferral reason stays in the triage history."
+msgstr "O motivo do adiamento permanece no histórico da triagem."
+
+msgid "The demand was deferred to a needs collection; {value0} is now open."
+msgstr "A demanda foi adiada para uma coleta de necessidades; {value0} está aberta agora."
+
+msgid "Initiative ended for demand: {value0}"
+msgstr "Iniciativa encerrada para a demanda: {value0}"
+
+msgid "Project {value0} is completed: move the demand to outcome verification."
+msgstr "O projeto {value0} foi concluído: leve a demanda à verificação do resultado."
+
+msgid "Project {value0} was cancelled: the demand returns to triage."
+msgstr "O projeto {value0} foi cancelado: a demanda volta à triagem."
+
+#, python-format
+msgid "Project %(code)s is completed: move the demand to outcome verification"
+msgstr "O projeto %(code)s foi concluído: leve a demanda à verificação do resultado"
+
+#, python-format
+msgid "Follow project %(code)s; verify the outcome once it completes"
+msgstr "Acompanhe o projeto %(code)s; verifique o resultado quando ele for concluído"
+
+msgid "Deferred: the demand returns to triage when a needs collection covering it opens"
+msgstr "Adiada: a demanda volta à triagem quando abrir uma coleta de necessidades que a cubra"
+
+msgctxt "process reference"
+msgid "Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told."
+msgstr "Abra a coleta dentro do período, depois de aprovado o plano de trabalho; os contribuidores são notificados, e as demandas adiadas das unidades cobertas voltam à triagem. Prorrogue uma coleta aberta para uma data posterior com justificativa, que é informada aos contribuidores."
+
+msgctxt "process reference"
+msgid "Draft each need of a covered unit, link it to an organizational objective of the cycle and send it while the collection is open; the requester or a coordinator of the unit sends it. Correct and resend returned needs, also after the collection closes. Accept, return, merge or reject each submitted need, giving the reason except for acceptance; acceptance rechecks the alignment and a need merges only into an accepted need of the same campaign. After an inventory return, decided needs may be triaged again. Open the collection within its period once the work plan is approved; contributors are notified, and deferred demands of the covered units return to triage. Extend an open collection to a later date with a justification, which contributors are told. Each day, remind the cycle owner of collections closing within 15 days and, in the last 3 days, every contributor, once per deadline."
+msgstr "Elabore cada necessidade de uma unidade abrangida, vincule-a a um objetivo organizacional do ciclo e envie-a enquanto a coleta estiver aberta; quem a solicitou ou um coordenador da unidade a envia. Corrija e reenvie as necessidades devolvidas, também após o encerramento da coleta. Aceite, devolva, mescle ou rejeite cada necessidade enviada, informando o motivo, exceto na aceitação; a aceitação verifica de novo o alinhamento e uma necessidade só se mescla a uma necessidade aceita da mesma campanha. Após a devolução do inventário, as necessidades já decididas podem ser triadas novamente. Abra a coleta dentro do período, depois de aprovado o plano de trabalho; os contribuidores são notificados, e as demandas adiadas das unidades cobertas voltam à triagem. Prorrogue uma coleta aberta para uma data posterior com justificativa, que é informada aos contribuidores. Todos os dias, lembre o responsável pelo ciclo das coletas que se encerram em até 15 dias e, nos últimos 3 dias, todos os contribuidores, uma vez por prazo."

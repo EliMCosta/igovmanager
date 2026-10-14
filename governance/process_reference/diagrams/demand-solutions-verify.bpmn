@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Mark the demand ready for verification" processRef="Process_demand-solutions-verify" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions-verify" isExecutable="false">
-    <bpmn:documentation>With a reason, mark the demand ready for outcome verification once an approved plan action covers it or its service referral is done with handover evidence; every operational handover of its approved actions must be accepted first.</bpmn:documentation>
+    <bpmn:documentation>With a reason, mark the demand ready for outcome verification once an approved plan action covers it, its service referral is done with handover evidence, or the project of its existing initiative is completed; every operational handover of its approved actions must be accepted first.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Need owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_demand_solutions_verify_verify" name="Mark the demand ready for verification">
-      <bpmn:documentation>With a reason, mark the demand ready for outcome verification once an approved plan action covers it or its service referral is done with handover evidence; every operational handover of its approved actions must be accepted first.</bpmn:documentation>
+      <bpmn:documentation>With a reason, mark the demand ready for outcome verification once an approved plan action covers it, its service referral is done with handover evidence, or the project of its existing initiative is completed; every operational handover of its approved actions must be accepted first.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

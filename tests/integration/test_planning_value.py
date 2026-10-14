@@ -329,6 +329,70 @@ def test_untriaged_demand_is_a_manager_task_and_triage_notifies_the_requester(pl
     assert Notification.objects.filter(recipient=requester, dedup_key__startswith=key).exists()
 
 
+def test_deferred_demand_returns_to_triage_when_a_collection_opens(planning_case, user_factory):
+    from core.models import Notification
+    from governance.services import planning_assurance
+
+    manager, *_, need, _, _ = planning_case
+    item = m.PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=manager,
+        requester=user_factory(role=None),
+        title="Deferred demand",
+        category=need.category,
+        description="Slow service",
+        justification="Citizen access",
+        expected_outcome="Faster service",
+    )
+    item = planning_assurance.triage(manager, item, "DEFERRED", "Next budget year")
+    assert "needs collection" in str(value.demand_next_action(item, [], actor=manager)["action"])
+    # Opened by another coordinator: the triaging manager is told the demand is back.
+    value.return_deferred_demands(need.campaign, user_factory(superuser=True))
+    item.refresh_from_db()
+    assert item.triage == "PENDING"
+    assert Notification.objects.filter(
+        recipient=manager, dedup_key=f"planning-demand-deferred:{item.pk}:{need.campaign.pk}:{manager.pk}"
+    ).exists()
+
+
+def test_demand_for_an_existing_initiative_follows_its_project(planning_case, user_factory):
+    from core.models import Notification
+    from governance.services import planning_assurance
+    from tests.support.planning_helpers import plan_execution
+    from tests.support.work_regressions import make_project
+    from work.models import ProjectStatus
+    from work.services import transition_project
+
+    manager, *_, need, _, _ = planning_case
+    project = make_project(manager, unit=need.unit)
+    owner = user_factory(superuser=True)
+    item = m.PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=owner,
+        requester=user_factory(role=None),
+        title="Covered demand",
+        category=need.category,
+        description="Slow service",
+        justification="Citizen access",
+        expected_outcome="Faster service",
+    )
+    item = planning_assurance.triage(
+        manager, item, "EXISTING", "Already in the portal project", project=project
+    )
+    assert project.code in str(value.demand_next_action(item, [], actor=manager)["action"])
+    with pytest.raises(ValidationError, match="approved planning commitment"):
+        value.transition_demand(manager, item, "VERIFY", "Delivered")
+    plan_execution(project=project)
+    transition_project(actor=manager, project=project, target_status=ProjectStatus.ACTIVE)
+    transition_project(actor=manager, project=project, target_status=ProjectStatus.COMPLETED)
+    assert Notification.objects.filter(
+        recipient=owner, dedup_key=f"planning-demand-initiative:{item.pk}:{project.pk}:COMPLETED"
+    ).exists()
+    item.refresh_from_db()
+    assert "outcome verification" in str(value.demand_next_action(item, [], actor=manager)["action"])
+    assert value.transition_demand(manager, item, "VERIFY", "Delivered by the project").state == "VERIFY"
+
+
 def test_new_demand_form_prefills_owner_and_asks_the_title_first(client, planning_case):
     manager = planning_case[0]
     client.force_login(manager)
