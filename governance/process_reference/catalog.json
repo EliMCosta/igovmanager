@@ -9875,7 +9875,7 @@
         {
           "id": "review",
           "type": "userTask",
-          "name": "Review or revoke policy",
+          "name": "Review practice or policy",
           "actor": "Service manager"
         },
         {
@@ -9901,6 +9901,18 @@
           "type": "endEvent",
           "actor": "Worker",
           "name": "Maintenance recorded"
+        },
+        {
+          "id": "obsolete",
+          "type": "exclusiveGateway",
+          "name": "Revoke the policy?",
+          "actor": "Service manager"
+        },
+        {
+          "id": "revoke",
+          "type": "userTask",
+          "name": "Revoke obsolete policy",
+          "actor": "Authorized approver"
         }
       ],
       "flows": [
@@ -9925,11 +9937,6 @@
           "label": ""
         },
         {
-          "source": "review",
-          "target": "end",
-          "label": ""
-        },
-        {
           "source": "policy",
           "target": "approve",
           "label": "Yes"
@@ -9948,10 +9955,31 @@
           "source": "schedule",
           "target": "schedule_end",
           "label": ""
+        },
+        {
+          "source": "review",
+          "target": "obsolete",
+          "label": ""
+        },
+        {
+          "source": "obsolete",
+          "target": "revoke",
+          "label": "Obsolete policy"
+        },
+        {
+          "source": "obsolete",
+          "target": "end",
+          "label": "Practice or policy kept"
+        },
+        {
+          "source": "revoke",
+          "target": "end",
+          "label": ""
         }
       ],
       "sources": [
         "governance/jobs.py#service_management_reviews",
+        "governance/service_management_views.py#edit",
         "governance/services/service_management.py",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#revoke_policy",
@@ -9966,7 +9994,8 @@
       ],
       "rules": [
         "Service management uses record-specific permissions and validation. Approval does not bypass the independent controls of changes or releases.",
-        "Standard change policies must remain applicable to the actual change context."
+        "Standard change policies must remain applicable to the actual change context.",
+        "An approved policy revision is immutable: a change of terms is a new revision approved again. Approving and revoking a policy need change review approval authority; the approver cannot be the policy owner."
       ],
       "measures": [
         {
@@ -9979,7 +10008,8 @@
         }
       ],
       "decisions": [
-        "Change policy?: Yes → Approve eligible record; Practice only → Apply governed practice."
+        "Change policy?: Yes → Approve eligible record; Practice only → Apply governed practice.",
+        "Revoke the policy?: Obsolete policy → Revoke obsolete policy; Practice or policy kept → Practice or policy reviewed."
       ],
       "related": [
         {
@@ -10012,15 +10042,15 @@
       "level_label": "Activity",
       "parent": "service-practices",
       "operational_category": "OPERATION",
-      "description": "Record process practice, operational scope and the required supporting documentation.",
+      "description": "Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).",
       "purpose": "Define practice or policy",
       "inputs": "Operational scope and practice evidence",
       "outputs": "Practice or draft policy",
       "actor": "Service manager",
       "element_id": "Activity_prepare",
       "sources": [
-        "governance/services/service_management.py",
-        "governance/services/service_management.py#revoke_policy"
+        "governance/service_management_views.py#edit",
+        "governance/services/service_management.py"
       ],
       "trigger": "Ready to define practice or policy: Operational scope and practice evidence.",
       "nodes": [
@@ -10062,17 +10092,17 @@
       "level_label": "Task",
       "parent": "service-practices-prepare",
       "operational_category": "OPERATION",
-      "description": "Record process practice, operational scope and the required supporting documentation.",
+      "description": "Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).",
       "purpose": "Define practice or policy",
       "inputs": "Operational scope and practice evidence",
       "outputs": "Practice or draft policy",
       "actor": "Service manager",
       "element_id": "Activity_service_practices_prepare_1",
       "sources": [
-        "governance/services/service_management.py",
-        "governance/services/service_management.py#revoke_policy"
+        "governance/service_management_views.py#edit",
+        "governance/services/service_management.py"
       ],
-      "instructions": "Record process practice, operational scope and the required supporting documentation.",
+      "instructions": "Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to define practice or policy: Operational scope and practice evidence.",
@@ -10080,9 +10110,18 @@
       "completion_evidence": "Practice or draft policy. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Process practices",
+          "args": [
+            "practices"
+          ]
+        },
+        {
+          "route": "management:service-management-list",
+          "label": "Change policies",
+          "args": [
+            "policies"
+          ]
         }
       ],
       "rules": [
@@ -10097,7 +10136,7 @@
       "level_label": "Activity",
       "parent": "service-practices",
       "operational_category": "OPERATION",
-      "description": "Independently approve the applicable change policy through its service-management action; practice definitions themselves have no approval state.",
+      "description": "A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.",
       "purpose": "Approve eligible record",
       "inputs": "Draft policy and independent authority",
       "outputs": "Approved policy",
@@ -10147,7 +10186,7 @@
       "level_label": "Task",
       "parent": "service-practices-approve",
       "operational_category": "OPERATION",
-      "description": "Independently approve the applicable change policy through its service-management action; practice definitions themselves have no approval state.",
+      "description": "A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.",
       "purpose": "Approve eligible record",
       "inputs": "Draft policy and independent authority",
       "outputs": "Approved policy",
@@ -10157,7 +10196,7 @@
         "governance/services/service_management.py",
         "governance/services/service_management.py#approve_record"
       ],
-      "instructions": "Independently approve the applicable change policy through its service-management action; practice definitions themselves have no approval state.",
+      "instructions": "A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to approve eligible record: Draft policy and independent authority.",
@@ -10165,9 +10204,11 @@
       "completion_evidence": "Approved policy. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Change policies",
+          "args": [
+            "policies"
+          ]
         }
       ],
       "rules": [
@@ -10260,18 +10301,19 @@
     {
       "key": "service-practices-review",
       "code": "GOVTIC-3.2.1.4",
-      "name": "Review or revoke policy",
+      "name": "Review practice or policy",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "service-practices",
       "operational_category": "OPERATION",
-      "description": "Review effectiveness and validity; revoke an obsolete policy with a reason.",
-      "purpose": "Review or revoke policy",
+      "description": "When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.",
+      "purpose": "Review practice or policy",
       "inputs": "Policy validity and effectiveness evidence",
-      "outputs": "Reviewed or revoked policy",
+      "outputs": "Reviewed practice or policy",
       "actor": "Service manager",
       "element_id": "Activity_review",
       "sources": [
+        "governance/service_management_views.py#edit",
         "governance/services/service_management.py"
       ],
       "trigger": "Ready to review or revoke policy: Policy validity and effectiveness evidence.",
@@ -10309,31 +10351,41 @@
     {
       "key": "service-practices-review-1",
       "code": "GOVTIC-3.2.1.4.1",
-      "name": "Review or revoke policy",
+      "name": "Review practice or policy",
       "level": "TASK",
       "level_label": "Task",
       "parent": "service-practices-review",
       "operational_category": "OPERATION",
-      "description": "Review effectiveness and validity; revoke an obsolete policy with a reason.",
-      "purpose": "Review or revoke policy",
+      "description": "When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.",
+      "purpose": "Review practice or policy",
       "inputs": "Policy validity and effectiveness evidence",
-      "outputs": "Reviewed or revoked policy",
+      "outputs": "Reviewed practice or policy",
       "actor": "Service manager",
       "element_id": "Activity_service_practices_review_1",
       "sources": [
+        "governance/service_management_views.py#edit",
         "governance/services/service_management.py"
       ],
-      "instructions": "Review effectiveness and validity; revoke an obsolete policy with a reason.",
+      "instructions": "When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review or revoke policy: Policy validity and effectiveness evidence.",
       "prerequisites": "Policy validity and effectiveness evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Reviewed or revoked policy. Verify the resulting source record and its recorded evidence.",
+      "completion_evidence": "Reviewed practice or policy. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Process practices",
+          "args": [
+            "practices"
+          ]
+        },
+        {
+          "route": "management:service-management-list",
+          "label": "Change policies",
+          "args": [
+            "policies"
+          ]
         }
       ],
       "rules": [
@@ -10358,12 +10410,6 @@
           "id": "start",
           "type": "startEvent",
           "name": "Service observation or reporting period",
-          "actor": "Service manager"
-        },
-        {
-          "id": "kind",
-          "type": "exclusiveGateway",
-          "name": "Evidence source?",
           "actor": "Service manager"
         },
         {
@@ -10412,26 +10458,28 @@
           "id": "refer",
           "type": "userTask",
           "name": "Prepare monitoring record",
-          "actor": "Contract inspector"
+          "actor": "Service manager and contract inspector"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Service evidence available for review",
-          "actor": "Contract inspector"
+          "actor": "Service manager"
+        },
+        {
+          "id": "collect_start",
+          "type": "startEvent",
+          "name": "Release execution confirmed",
+          "actor": "Worker"
+        },
+        {
+          "id": "collect_end",
+          "type": "endEvent",
+          "name": "Evidence attached to control test",
+          "actor": "Worker"
         }
       ],
       "flows": [
-        {
-          "source": "start",
-          "target": "kind",
-          "label": ""
-        },
-        {
-          "source": "kind",
-          "target": "agreement",
-          "label": "Observation"
-        },
         {
           "source": "agreement",
           "target": "approve",
@@ -10445,16 +10493,6 @@
         {
           "source": "observe",
           "target": "inspect",
-          "label": ""
-        },
-        {
-          "source": "kind",
-          "target": "collect",
-          "label": "Release execution evidence"
-        },
-        {
-          "source": "collect",
-          "target": "end",
           "label": ""
         },
         {
@@ -10481,19 +10519,38 @@
           "source": "contract",
           "target": "end",
           "label": "No"
+        },
+        {
+          "source": "start",
+          "target": "agreement",
+          "label": ""
+        },
+        {
+          "source": "collect_start",
+          "target": "collect",
+          "label": ""
+        },
+        {
+          "source": "collect",
+          "target": "collect_end",
+          "label": ""
         }
       ],
       "sources": [
         "governance/jobs.py#service_management_collect_evidence",
         "governance/services/oversight.py#approve_measurement",
+        "governance/services/oversight.py#return_measurement",
+        "governance/services/oversight.py#submit_measurement",
         "governance/services/service_management.py",
         "governance/services/service_management.py#_observation_measurement_values",
         "governance/services/service_management.py#_project_observation",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#collect_execution_evidence",
         "governance/services/service_management.py#ingest_observation",
+        "governance/services/service_management.py#open_improvement",
         "governance/services/service_management.py#prepare_contract_review",
         "governance/services/service_management.py#queue_execution_evidence",
+        "governance/services/service_management.py#request_agreement_approval",
         "governance/services/service_outcomes.py#agreement_coverage",
         "integrations/operations.py#import_service_measurement"
       ],
@@ -10506,7 +10563,9 @@
       ],
       "rules": [
         "Observed service data and collected execution evidence retain their sources. Missing observations must remain visible as gaps.",
-        "A prepared monitoring record still requires its normal submission and independent approval."
+        "A prepared monitoring record still requires its normal submission and independent approval.",
+        "Only a complete observation becomes a draft measurement. Incomplete observations, including every GLPI import, are kept as evidence without a measurement.",
+        "Execution evidence collection starts on its own when a release operation is confirmed; it is not a choice of the service manager."
       ],
       "measures": [
         {
@@ -10519,7 +10578,6 @@
         }
       ],
       "decisions": [
-        "Evidence source?: Observation → Maintain service agreement; Release execution evidence → Collect execution evidence.",
         "Prepare monitoring record?: Yes → Obtain approved measurements; No → Service evidence available for review."
       ],
       "related": [
@@ -10553,14 +10611,15 @@
       "level_label": "Activity",
       "parent": "service-levels",
       "operational_category": "OPERATION",
-      "description": "Define the agreement scope, service and relevant performance obligations.",
+      "description": "Define the agreement scope, service, contract when applicable and performance obligations, then submit the revision for independent approval.",
       "purpose": "Maintain service agreement",
       "inputs": "Service scope and obligations",
       "outputs": "Draft service agreement",
       "actor": "Service manager",
       "element_id": "Activity_agreement",
       "sources": [
-        "governance/services/service_management.py"
+        "governance/services/service_management.py",
+        "governance/services/service_management.py#request_agreement_approval"
       ],
       "trigger": "Ready to maintain service agreement: Service scope and obligations.",
       "nodes": [
@@ -10602,16 +10661,17 @@
       "level_label": "Task",
       "parent": "service-levels-agreement",
       "operational_category": "OPERATION",
-      "description": "Define the agreement scope, service and relevant performance obligations.",
+      "description": "Define the agreement scope, service, contract when applicable and performance obligations, then submit the revision for independent approval.",
       "purpose": "Maintain service agreement",
       "inputs": "Service scope and obligations",
       "outputs": "Draft service agreement",
       "actor": "Service manager",
       "element_id": "Activity_service_levels_agreement_1",
       "sources": [
-        "governance/services/service_management.py"
+        "governance/services/service_management.py",
+        "governance/services/service_management.py#request_agreement_approval"
       ],
-      "instructions": "Define the agreement scope, service and relevant performance obligations.",
+      "instructions": "Define the agreement scope, service, contract when applicable and performance obligations, then submit the revision for independent approval.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to maintain service agreement: Service scope and obligations.",
@@ -10619,9 +10679,11 @@
       "completion_evidence": "Draft service agreement. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service agreements",
+          "args": [
+            "agreements"
+          ]
         }
       ],
       "rules": [
@@ -10636,7 +10698,7 @@
       "level_label": "Activity",
       "parent": "service-levels",
       "operational_category": "OPERATION",
-      "description": "Record the dated observation interval and evidence under a current approved service agreement. Preserve source event identity and explain the observation. Import the configured operational service measurement with its external source identity under the approved agreement and authorized integration scope. Combine comparable, disjoint complete intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements; breaches create service improvements.",
+      "description": "Record the dated observation interval and evidence under a current approved service agreement. Preserve source event identity and explain the observation. Import a resolved GLPI ticket of a service with an agreement as an observation with its external identity, response and resolution minutes and no availability. Imports are recorded as INCOMPLETE and never become a measurement. For a COMPLETE observation, combine comparable, disjoint intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements. When the observation misses the availability target or exceeds the response or resolution time, open one improvement per observation for the agreement owner, due in seven days. This applies to complete and incomplete observations.",
       "purpose": "Record service observation",
       "inputs": "Approved agreement and observation interval",
       "outputs": "Preserved observation and draft measurement",
@@ -10646,6 +10708,7 @@
         "governance/services/service_management.py#_observation_measurement_values",
         "governance/services/service_management.py#_project_observation",
         "governance/services/service_management.py#ingest_observation",
+        "governance/services/service_management.py#open_improvement",
         "integrations/operations.py#import_service_measurement"
       ],
       "trigger": "Ready to record service observation: Approved agreement and observation interval.",
@@ -10675,6 +10738,16 @@
           "task_key": "service-levels-observe-project"
         },
         {
+          "id": "quality",
+          "type": "exclusiveGateway",
+          "name": "Observation complete?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "breach",
+          "task_key": "service-levels-observe-breach"
+        },
+        {
           "id": "end",
           "type": "endEvent",
           "name": "Evidence projected",
@@ -10699,16 +10772,31 @@
         },
         {
           "source": "manual",
-          "target": "project",
+          "target": "quality",
           "label": ""
         },
         {
           "source": "import",
-          "target": "project",
+          "target": "quality",
           "label": ""
         },
         {
+          "source": "quality",
+          "target": "project",
+          "label": "Complete"
+        },
+        {
+          "source": "quality",
+          "target": "breach",
+          "label": "Incomplete, including GLPI imports"
+        },
+        {
           "source": "project",
+          "target": "breach",
+          "label": ""
+        },
+        {
+          "source": "breach",
           "target": "end",
           "label": ""
         }
@@ -10894,11 +10982,11 @@
       "level_label": "Activity",
       "parent": "service-levels",
       "operational_category": "OPERATION",
-      "description": "Use eligible agreement evidence to prepare the monitoring record.",
+      "description": "From an approved agreement linked to a contract, prepare the periodic monitoring record for a month with its gross amount, recommendation and rationale. It includes the approved contract-linked measurements of that month; a month already covered by a monitoring record is refused.",
       "purpose": "Prepare monitoring record",
       "inputs": "Eligible approved service measurements",
       "outputs": "Draft contract monitoring record",
-      "actor": "Contract inspector",
+      "actor": "Service manager and contract inspector",
       "element_id": "Activity_refer",
       "sources": [
         "governance/services/service_management.py#prepare_contract_review"
@@ -10908,7 +10996,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Contract inspector",
+          "actor": "Service manager and contract inspector",
           "name": "Activity ready"
         },
         {
@@ -10918,7 +11006,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Contract inspector",
+          "actor": "Service manager and contract inspector",
           "name": "Activity completed"
         }
       ],
@@ -10943,26 +11031,28 @@
       "level_label": "Task",
       "parent": "service-levels-refer",
       "operational_category": "OPERATION",
-      "description": "Use eligible agreement evidence to prepare the monitoring record.",
+      "description": "From an approved agreement linked to a contract, prepare the periodic monitoring record for a month with its gross amount, recommendation and rationale. It includes the approved contract-linked measurements of that month; a month already covered by a monitoring record is refused.",
       "purpose": "Prepare monitoring record",
       "inputs": "Eligible approved service measurements",
       "outputs": "Draft contract monitoring record",
-      "actor": "Contract inspector",
+      "actor": "Service manager and contract inspector",
       "element_id": "Activity_service_levels_refer_1",
       "sources": [
         "governance/services/service_management.py#prepare_contract_review"
       ],
-      "instructions": "Use eligible agreement evidence to prepare the monitoring record.",
+      "instructions": "From an approved agreement linked to a contract, prepare the periodic monitoring record for a month with its gross amount, recommendation and rationale. It includes the approved contract-linked measurements of that month; a month already covered by a monitoring record is refused.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to prepare monitoring record: Eligible approved service measurements.",
-      "prerequisites": "Eligible approved service measurements. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Service management update authority on the agreement, which shows the action, and contract inspection authority in the agreement unit; approved contract-linked measurements for the month.",
       "completion_evidence": "Draft contract monitoring record. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service agreements",
+          "args": [
+            "agreements"
+          ]
         }
       ],
       "rules": [
@@ -10987,18 +11077,18 @@
           "id": "start",
           "type": "startEvent",
           "name": "Planned action reaches handover",
-          "actor": "Delivery owner"
+          "actor": "Planning manager"
         },
         {
           "id": "prepare",
           "type": "userTask",
           "name": "Prepare operational handover",
-          "actor": "Delivery owner"
+          "actor": "Planning manager"
         },
         {
           "id": "check",
           "type": "serviceTask",
-          "name": "Check delivery readiness",
+          "name": "Check acceptance conditions",
           "actor": "GovTIC"
         },
         {
@@ -11011,7 +11101,19 @@
           "id": "end",
           "type": "endEvent",
           "name": "Accepted operational handover",
-          "actor": "Authorized accepting actor"
+          "actor": "GovTIC"
+        },
+        {
+          "id": "ready",
+          "type": "exclusiveGateway",
+          "name": "Acceptance conditions met?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "gate",
+          "type": "serviceTask",
+          "name": "Unblock need outcome verification",
+          "actor": "GovTIC"
         }
       ],
       "flows": [
@@ -11027,20 +11129,35 @@
         },
         {
           "source": "check",
-          "target": "accept",
+          "target": "ready",
           "label": ""
         },
         {
+          "source": "ready",
+          "target": "accept",
+          "label": "Yes"
+        },
+        {
+          "source": "ready",
+          "target": "check",
+          "label": "Not yet: complete the linked work"
+        },
+        {
           "source": "accept",
+          "target": "gate",
+          "label": ""
+        },
+        {
+          "source": "gate",
           "target": "end",
           "label": ""
         }
       ],
       "sources": [
-        "governance/services/planning_assurance.py",
         "governance/services/planning_assurance.py#accept_handover",
         "governance/services/planning_assurance.py#delivery_issues",
-        "governance/services/planning_assurance.py#save_handover"
+        "governance/services/planning_assurance.py#save_handover",
+        "governance/services/planning_value.py#transition_demand"
       ],
       "destinations": [
         {
@@ -11051,7 +11168,8 @@
       ],
       "rules": [
         "This checkout implements handover records attached to planning actions. It does not provide a separate quarterly operational-plan lifecycle.",
-        "Acceptance is recorded through the handover authority and cannot be inferred from an unrelated completed task."
+        "Acceptance is recorded through the handover authority and cannot be inferred from an unrelated completed task.",
+        "A need whose approved action is under assurance restriction cannot move to outcome verification until the handover of that action is accepted."
       ],
       "measures": [
         {
@@ -11063,7 +11181,9 @@
           "limits": "Collect from authorized records in a consistent scope and period. Collection and target selection are manual; no automatic measurement is created by this catalog."
         }
       ],
-      "decisions": [],
+      "decisions": [
+        "Acceptance conditions met?: Yes → Accept operational responsibility; Not yet: complete the linked work → Check acceptance conditions."
+      ],
       "related": [
         {
           "key": "tactical-plan",
@@ -11095,14 +11215,13 @@
       "level_label": "Activity",
       "parent": "service-handover",
       "operational_category": "OPERATION",
-      "description": "Record operational ownership, support and recovery requirements for the planning action.",
+      "description": "A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.",
       "purpose": "Prepare operational handover",
       "inputs": "Planning action and operational needs",
       "outputs": "Handover ownership and support requirements",
-      "actor": "Delivery owner",
+      "actor": "Planning manager",
       "element_id": "Activity_prepare",
       "sources": [
-        "governance/services/planning_assurance.py",
         "governance/services/planning_assurance.py#save_handover"
       ],
       "trigger": "Ready to prepare operational handover: Planning action and operational needs.",
@@ -11110,7 +11229,7 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Delivery owner",
+          "actor": "Planning manager",
           "name": "Activity ready"
         },
         {
@@ -11120,7 +11239,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Delivery owner",
+          "actor": "Planning manager",
           "name": "Activity completed"
         }
       ],
@@ -11145,21 +11264,20 @@
       "level_label": "Task",
       "parent": "service-handover-prepare",
       "operational_category": "OPERATION",
-      "description": "Record operational ownership, support and recovery requirements for the planning action.",
+      "description": "A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.",
       "purpose": "Prepare operational handover",
       "inputs": "Planning action and operational needs",
       "outputs": "Handover ownership and support requirements",
-      "actor": "Delivery owner",
+      "actor": "Planning manager",
       "element_id": "Activity_service_handover_prepare_1",
       "sources": [
-        "governance/services/planning_assurance.py",
         "governance/services/planning_assurance.py#save_handover"
       ],
-      "instructions": "Record operational ownership, support and recovery requirements for the planning action.",
+      "instructions": "A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to prepare operational handover: Planning action and operational needs.",
-      "prerequisites": "Planning action and operational needs. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Action of an APPROVED plan revision; planning management authority as cycle owner or team member.",
       "completion_evidence": "Handover ownership and support requirements. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -11175,20 +11293,19 @@
     {
       "key": "service-handover-check",
       "code": "GOVTIC-3.2.3.2",
-      "name": "Check delivery readiness",
+      "name": "Check acceptance conditions",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "service-handover",
       "operational_category": "OPERATION",
-      "description": "Validate the handover and applicable delivery conditions against its planning context.",
-      "purpose": "Check delivery readiness",
-      "inputs": "Handover and linked delivery evidence",
-      "outputs": "Delivery readiness result",
+      "description": "On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.",
+      "purpose": "Check acceptance conditions",
+      "inputs": "Handover, linked task, release stage and architecture transitions",
+      "outputs": "Acceptance allowed or refused",
       "actor": "GovTIC",
       "element_id": "Activity_check",
       "sources": [
-        "governance/services/planning_assurance.py",
-        "governance/services/planning_assurance.py#delivery_issues"
+        "governance/services/planning_assurance.py#accept_handover"
       ],
       "trigger": "Ready to check delivery readiness: Handover and linked delivery evidence.",
       "nodes": [
@@ -11225,27 +11342,26 @@
     {
       "key": "service-handover-check-1",
       "code": "GOVTIC-3.2.3.2.1",
-      "name": "Check delivery readiness",
+      "name": "Check acceptance conditions",
       "level": "TASK",
       "level_label": "Task",
       "parent": "service-handover-check",
       "operational_category": "OPERATION",
-      "description": "Validate the handover and applicable delivery conditions against its planning context.",
-      "purpose": "Check delivery readiness",
-      "inputs": "Handover and linked delivery evidence",
-      "outputs": "Delivery readiness result",
+      "description": "On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.",
+      "purpose": "Check acceptance conditions",
+      "inputs": "Handover, linked task, release stage and architecture transitions",
+      "outputs": "Acceptance allowed or refused",
       "actor": "GovTIC",
       "element_id": "Activity_service_handover_check_1",
       "sources": [
-        "governance/services/planning_assurance.py",
-        "governance/services/planning_assurance.py#delivery_issues"
+        "governance/services/planning_assurance.py#accept_handover"
       ],
-      "instructions": "Validate the handover and applicable delivery conditions against its planning context.",
+      "instructions": "On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Ready to check delivery readiness: Handover and linked delivery evidence.",
-      "prerequisites": "Handover and linked delivery evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Delivery readiness result. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Operational owner asks to accept the handover.",
+      "prerequisites": "Prepared handover.",
+      "completion_evidence": "Refusal message naming the missing condition, or acceptance.",
       "destinations": [
         {
           "route": "management:planning-list",
@@ -11265,14 +11381,13 @@
       "level_label": "Activity",
       "parent": "service-handover",
       "operational_category": "OPERATION",
-      "description": "The operational owner accepts the handover after any linked release is accepted and architecture transitions are realized; service execution authority or planning execution authority is required.",
+      "description": "Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.",
       "purpose": "Accept operational responsibility",
       "inputs": "Accepted release and realized architecture",
       "outputs": "Accepted operational responsibility",
       "actor": "Authorized accepting actor",
       "element_id": "Activity_accept",
       "sources": [
-        "governance/services/planning_assurance.py",
         "governance/services/planning_assurance.py#accept_handover"
       ],
       "trigger": "Ready to accept operational responsibility: Accepted release and realized architecture.",
@@ -11315,27 +11430,113 @@
       "level_label": "Task",
       "parent": "service-handover-accept",
       "operational_category": "OPERATION",
-      "description": "The operational owner accepts the handover after any linked release is accepted and architecture transitions are realized; service execution authority or planning execution authority is required.",
+      "description": "Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.",
       "purpose": "Accept operational responsibility",
       "inputs": "Accepted release and realized architecture",
       "outputs": "Accepted operational responsibility",
       "actor": "Authorized accepting actor",
       "element_id": "Activity_service_handover_accept_1",
       "sources": [
-        "governance/services/planning_assurance.py",
         "governance/services/planning_assurance.py#accept_handover"
       ],
-      "instructions": "The operational owner accepts the handover after any linked release is accepted and architecture transitions are realized; service execution authority or planning execution authority is required.",
+      "instructions": "Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to accept operational responsibility: Accepted release and realized architecture.",
-      "prerequisites": "Accepted release and realized architecture. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Linked task DONE, release stage ACCEPTED and architecture transitions realized; actor is the operational owner.",
       "completion_evidence": "Accepted operational responsibility. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
           "route": "management:planning-list",
           "label": "IT planning",
           "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "service-handover-gate",
+      "code": "GOVTIC-3.2.3.4",
+      "name": "Unblock need outcome verification",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "service-handover",
+      "operational_category": "OPERATION",
+      "description": "When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.",
+      "purpose": "Unblock need outcome verification",
+      "inputs": "Need, approved actions and accepted handovers",
+      "outputs": "Outcome verification allowed",
+      "actor": "GovTIC",
+      "element_id": "Activity_gate",
+      "sources": [
+        "governance/services/planning_assurance.py#delivery_issues",
+        "governance/services/planning_value.py#transition_demand"
+      ],
+      "trigger": "Need of a handed-over action moves to outcome verification.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "gate",
+          "task_key": "service-handover-gate-gate"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "GovTIC"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "gate",
+          "label": ""
+        },
+        {
+          "source": "gate",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "service-handover-gate-gate",
+      "code": "GOVTIC-3.2.3.4.1",
+      "name": "Unblock need outcome verification",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "service-handover-gate",
+      "operational_category": "OPERATION",
+      "description": "When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.",
+      "purpose": "Unblock need outcome verification",
+      "inputs": "Need, approved actions and accepted handovers",
+      "outputs": "Outcome verification allowed",
+      "actor": "GovTIC",
+      "element_id": "Activity_service_handover_gate_gate",
+      "sources": [
+        "governance/services/planning_assurance.py#delivery_issues",
+        "governance/services/planning_value.py#transition_demand"
+      ],
+      "instructions": "When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Need of a handed-over action moves to outcome verification.",
+      "prerequisites": "Need linked to an action of an approved plan revision.",
+      "completion_evidence": "Need in outcome verification, or refusal asking to accept the handover first.",
+      "destinations": [
+        {
+          "route": "management:planning-value-list",
+          "label": "Needs and values",
+          "args": [
+            "needs"
+          ]
         }
       ],
       "rules": [
@@ -11390,13 +11591,25 @@
           "id": "follow",
           "type": "userTask",
           "name": "Reconcile through improvement work",
-          "actor": "Service manager"
+          "actor": "Improvement owner"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Configuration observation and drift record",
-          "actor": "Service manager"
+          "actor": "Authorized verifier"
+        },
+        {
+          "id": "verify",
+          "type": "userTask",
+          "name": "Verify reconciliation effectiveness",
+          "actor": "Authorized verifier"
+        },
+        {
+          "id": "effective",
+          "type": "exclusiveGateway",
+          "name": "Effective?",
+          "actor": "Authorized verifier"
         }
       ],
       "flows": [
@@ -11432,12 +11645,30 @@
         },
         {
           "source": "follow",
-          "target": "end",
+          "target": "verify",
           "label": ""
+        },
+        {
+          "source": "verify",
+          "target": "effective",
+          "label": ""
+        },
+        {
+          "source": "effective",
+          "target": "end",
+          "label": "Effective"
+        },
+        {
+          "source": "effective",
+          "target": "follow",
+          "label": "Further improvement required"
         }
       ],
       "sources": [
+        "governance/services/service_management.py#create_improvement_task",
         "governance/services/service_management.py#observe_configuration",
+        "governance/services/service_management.py#record_improvement_action",
+        "governance/services/service_management.py#start_treatment",
         "governance/services/service_management.py#verify_record"
       ],
       "destinations": [
@@ -11449,7 +11680,8 @@
       ],
       "rules": [
         "Repeated source events must have identical content; a conflicting replay is rejected.",
-        "An observation records drift. Effectiveness verification belongs to its linked service improvement, not the observation itself."
+        "An observation records drift. Effectiveness verification belongs to its linked service improvement, not the observation itself.",
+        "The improvement is linked to its observation by its source key, not by a record reference. Its owner never verifies it."
       ],
       "measures": [
         {
@@ -11462,7 +11694,8 @@
         }
       ],
       "decisions": [
-        "Configuration drift found?: No → Configuration observation and drift record; Yes → Create reconciliation improvement."
+        "Configuration drift found?: No → Configuration observation and drift record; Yes → Create reconciliation improvement.",
+        "Effective?: Effective → Configuration observation and drift record; Further improvement required → Reconcile through improvement work."
       ],
       "related": [
         {
@@ -11561,9 +11794,11 @@
       "completion_evidence": "Configuration observation. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Configuration observations",
+          "args": [
+            "configuration-observations"
+          ]
         }
       ],
       "rules": [
@@ -11661,7 +11896,7 @@
       "level_label": "Activity",
       "parent": "configuration-verification",
       "operational_category": "OPERATION",
-      "description": "Create an idempotent service improvement for the drift with the observation evidence.",
+      "description": "Open one service improvement per drifting observation, keyed by the observation (source key configuration:<observation>), owned by the observation owner and due in two days. The owner is notified.",
       "purpose": "Create reconciliation improvement",
       "inputs": "Detected drift and observation evidence",
       "outputs": "Idempotent improvement referral",
@@ -11710,7 +11945,7 @@
       "level_label": "Task",
       "parent": "configuration-verification-refer",
       "operational_category": "OPERATION",
-      "description": "Create an idempotent service improvement for the drift with the observation evidence.",
+      "description": "Open one service improvement per drifting observation, keyed by the observation (source key configuration:<observation>), owned by the observation owner and due in two days. The owner is notified.",
       "purpose": "Create reconciliation improvement",
       "inputs": "Detected drift and observation evidence",
       "outputs": "Idempotent improvement referral",
@@ -11719,7 +11954,7 @@
       "sources": [
         "governance/services/service_management.py#observe_configuration"
       ],
-      "instructions": "Create an idempotent service improvement for the drift with the observation evidence.",
+      "instructions": "Open one service improvement per drifting observation, keyed by the observation (source key configuration:<observation>), owned by the observation owner and due in two days. The owner is notified.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to create reconciliation improvement: Detected drift and observation evidence.",
@@ -11727,9 +11962,11 @@
       "completion_evidence": "Idempotent improvement referral. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service improvements",
+          "args": [
+            "improvements"
+          ]
         }
       ],
       "rules": [
@@ -11744,21 +11981,23 @@
       "level_label": "Activity",
       "parent": "configuration-verification",
       "operational_category": "OPERATION",
-      "description": "Follow the linked improvement and obtain independent verification of its effectiveness.",
+      "description": "The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.",
       "purpose": "Reconcile through improvement work",
       "inputs": "Configuration improvement and delivery evidence",
-      "outputs": "Verified reconciliation outcome",
-      "actor": "Service manager",
+      "outputs": "Action taken awaiting verification",
+      "actor": "Improvement owner",
       "element_id": "Activity_follow",
       "sources": [
-        "governance/services/service_management.py#verify_record"
+        "governance/services/service_management.py#create_improvement_task",
+        "governance/services/service_management.py#record_improvement_action",
+        "governance/services/service_management.py#start_treatment"
       ],
       "trigger": "Ready to reconcile through improvement work: Configuration improvement and delivery evidence.",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Service manager",
+          "actor": "Improvement owner",
           "name": "Activity ready"
         },
         {
@@ -11768,7 +12007,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Service manager",
+          "actor": "Improvement owner",
           "name": "Activity completed"
         }
       ],
@@ -11788,31 +12027,120 @@
     {
       "key": "configuration-verification-follow-1",
       "code": "GOVTIC-3.2.4.4.1",
-      "name": "Reconcile through improvement work",
+      "name": "Treat the reconciliation improvement",
       "level": "TASK",
       "level_label": "Task",
       "parent": "configuration-verification-follow",
       "operational_category": "OPERATION",
-      "description": "Follow the linked improvement and obtain independent verification of its effectiveness.",
+      "description": "The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.",
       "purpose": "Reconcile through improvement work",
       "inputs": "Configuration improvement and delivery evidence",
-      "outputs": "Verified reconciliation outcome",
-      "actor": "Service manager",
+      "outputs": "Action taken awaiting verification",
+      "actor": "Improvement owner",
       "element_id": "Activity_configuration_verification_follow_1",
       "sources": [
-        "governance/services/service_management.py#verify_record"
+        "governance/services/service_management.py#start_treatment",
+        "governance/services/service_management.py#record_improvement_action",
+        "governance/services/service_management.py#create_improvement_task"
       ],
-      "instructions": "Follow the linked improvement and obtain independent verification of its effectiveness.",
+      "instructions": "The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to reconcile through improvement work: Configuration improvement and delivery evidence.",
-      "prerequisites": "Configuration improvement and delivery evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Verified reconciliation outcome. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Open configuration improvement owned by the actor.",
+      "completion_evidence": "Recorded action awaiting verification.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service improvements",
+          "args": [
+            "improvements"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "configuration-verification-verify",
+      "code": "GOVTIC-3.2.4.5",
+      "name": "Verify reconciliation effectiveness",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "configuration-verification",
+      "operational_category": "OPERATION",
+      "description": "A holder of governance review authority other than the owner verifies the recorded action with evidence: effective closes the improvement; further improvement required returns it to its owner for another action.",
+      "purpose": "Verify reconciliation effectiveness",
+      "inputs": "Recorded action and reconciliation evidence",
+      "outputs": "Effective or returned improvement",
+      "actor": "Authorized verifier",
+      "element_id": "Activity_verify",
+      "sources": [
+        "governance/services/service_management.py#verify_record"
+      ],
+      "trigger": "Improvement action recorded.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized verifier"
+        },
+        {
+          "id": "verify",
+          "task_key": "configuration-verification-verify-verify"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized verifier"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "verify",
+          "label": ""
+        },
+        {
+          "source": "verify",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "configuration-verification-verify-verify",
+      "code": "GOVTIC-3.2.4.5.1",
+      "name": "Verify reconciliation effectiveness",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "configuration-verification-verify",
+      "operational_category": "OPERATION",
+      "description": "A holder of governance review authority other than the owner verifies the recorded action with evidence: effective closes the improvement; further improvement required returns it to its owner for another action.",
+      "purpose": "Verify reconciliation effectiveness",
+      "inputs": "Recorded action and reconciliation evidence",
+      "outputs": "Effective or returned improvement",
+      "actor": "Authorized verifier",
+      "element_id": "Activity_configuration_verification_verify_verify",
+      "sources": [
+        "governance/services/service_management.py#verify_record"
+      ],
+      "instructions": "A holder of governance review authority other than the owner verifies the recorded action with evidence: effective closes the improvement; further improvement required returns it to its owner for another action.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Improvement action recorded.",
+      "prerequisites": "Improvement awaiting verification; governance review authority in its unit; actor is not the owner.",
+      "completion_evidence": "Verification result, evidence, verifier and time.",
+      "destinations": [
+        {
+          "route": "management:service-management-list",
+          "label": "Service improvements",
+          "args": [
+            "improvements"
+          ]
         }
       ],
       "rules": [
@@ -11854,8 +12182,8 @@
         {
           "id": "standard",
           "type": "exclusiveGateway",
-          "name": "Automatic policy eligible?",
-          "actor": "GovTIC"
+          "name": "Authorization route?",
+          "actor": "Change manager"
         },
         {
           "id": "policy",
@@ -11898,6 +12226,60 @@
           "type": "endEvent",
           "name": "Change outcome recorded",
           "actor": "Change manager"
+        },
+        {
+          "id": "policy_result",
+          "type": "exclusiveGateway",
+          "name": "Policy outcome?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "outcome",
+          "type": "exclusiveGateway",
+          "name": "Implementation outcome?",
+          "actor": "Change manager"
+        },
+        {
+          "id": "consolidate",
+          "type": "serviceTask",
+          "name": "Consolidate outcome from release stages",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "cancel",
+          "type": "userTask",
+          "name": "Cancel or withdraw change",
+          "actor": "Change manager"
+        },
+        {
+          "id": "review_due",
+          "type": "exclusiveGateway",
+          "name": "Post-change review required?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "postreview",
+          "type": "userTask",
+          "name": "Verify post-change review",
+          "actor": "Independent reviewer"
+        },
+        {
+          "id": "overdue_start",
+          "type": "startEvent",
+          "name": "Daily schedule",
+          "actor": "Worker"
+        },
+        {
+          "id": "overdue",
+          "type": "serviceTask",
+          "name": "Remind overdue post-change reviews",
+          "actor": "Worker"
+        },
+        {
+          "id": "overdue_end",
+          "type": "endEvent",
+          "name": "Reminders sent",
+          "actor": "Worker"
         }
       ],
       "flows": [
@@ -11908,28 +12290,48 @@
         },
         {
           "source": "prepare",
-          "target": "assess",
-          "label": ""
-        },
-        {
-          "source": "assess",
           "target": "standard",
           "label": ""
         },
         {
           "source": "standard",
-          "target": "policy",
-          "label": "Yes"
+          "target": "assess",
+          "label": "Normal or emergency change"
         },
         {
           "source": "standard",
+          "target": "policy",
+          "label": "Standard change with policy"
+        },
+        {
+          "source": "standard",
+          "target": "cancel",
+          "label": "Withdraw or cancel"
+        },
+        {
+          "source": "assess",
           "target": "review",
-          "label": "No"
+          "label": ""
         },
         {
           "source": "policy",
-          "target": "execute",
+          "target": "policy_result",
           "label": ""
+        },
+        {
+          "source": "policy_result",
+          "target": "execute",
+          "label": "Automatic: authorized"
+        },
+        {
+          "source": "policy_result",
+          "target": "review",
+          "label": "Observe only: awaits decision"
+        },
+        {
+          "source": "policy_result",
+          "target": "prepare",
+          "label": "Not eligible: refused"
         },
         {
           "source": "review",
@@ -11953,21 +12355,91 @@
         },
         {
           "source": "execute",
+          "target": "outcome",
+          "label": ""
+        },
+        {
+          "source": "outcome",
+          "target": "consolidate",
+          "label": "Release stages resolved"
+        },
+        {
+          "source": "outcome",
           "target": "close",
+          "label": "Record the result"
+        },
+        {
+          "source": "outcome",
+          "target": "prepare",
+          "label": "Replan after approval"
+        },
+        {
+          "source": "outcome",
+          "target": "standard",
+          "label": "Authorization outdated: resubmit"
+        },
+        {
+          "source": "outcome",
+          "target": "cancel",
+          "label": "Cancel"
+        },
+        {
+          "source": "consolidate",
+          "target": "review_due",
           "label": ""
         },
         {
           "source": "close",
+          "target": "review_due",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "review_due",
+          "label": ""
+        },
+        {
+          "source": "review_due",
+          "target": "postreview",
+          "label": "Emergency, failed or reverted"
+        },
+        {
+          "source": "review_due",
           "target": "end",
+          "label": "No"
+        },
+        {
+          "source": "postreview",
+          "target": "end",
+          "label": ""
+        },
+        {
+          "source": "overdue_start",
+          "target": "overdue",
+          "label": ""
+        },
+        {
+          "source": "overdue",
+          "target": "overdue_end",
           "label": ""
         }
       ],
       "sources": [
+        "governance/jobs.py#service_management_reviews",
+        "governance/management_views/changes.py#change_edit",
         "governance/services/oversight.py",
         "governance/services/oversight.py#assess_change",
         "governance/services/oversight.py#close_change",
         "governance/services/oversight.py#decide_change",
-        "governance/services/service_management.py#authorize_standard"
+        "governance/services/oversight.py#own_withdrawal",
+        "governance/services/oversight.py#reassign_change",
+        "governance/services/oversight.py#return_change",
+        "governance/services/service_management.py#authorize_standard",
+        "governance/services/service_management.py#consolidate_change",
+        "governance/services/service_management.py#ensure_change_review",
+        "governance/services/service_management.py#policy_blockers",
+        "governance/services/service_management.py#schedule_reviews",
+        "governance/services/service_management.py#verify_record"
       ],
       "destinations": [
         {
@@ -11978,9 +12450,10 @@
       ],
       "rules": [
         "Scope is editable only in DRAFT or RETURNED. Requester, assessor and owner cannot decide their own change.",
-        "Automatic authorization requires an eligible approved automatic policy. OBSERVE policies only record eligibility and leave the change awaiting a decision. GLPI Change webhooks do not create local change assessments.",
+        "Automatic authorization requires an eligible approved automatic policy; an ineligible standard change is refused and stays editable. OBSERVE policies only record eligibility and leave the change awaiting the policy approver's decision. GLPI Change webhooks do not create local change assessments.",
         "A completed or failed result is recorded only after the planned start. Draft or returned changes can be withdrawn; a rejected change can be copied into a new draft.",
-        "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return."
+        "The approval covers scope, not schedule: a release stage moved inside the change window keeps it. A later scope edit outdates it, and the owner resubmits the change for decision without a return.",
+        "Release stages consolidate an approved change automatically. Emergency, failed or reverted changes get an independent post-change review."
       ],
       "measures": [
         {
@@ -11993,8 +12466,11 @@
         }
       ],
       "decisions": [
-        "Automatic policy eligible?: Yes → Validate and capture policy authorization; No → Review change independently.",
-        "Review outcome?: Return → Register change scope; Reject → Change rejected; Approve → Execute authorized change."
+        "Authorization route?: Normal or emergency change → Assess impact and authorization route; Standard change with policy → Validate and capture policy authorization; Withdraw or cancel → Cancel or withdraw change.",
+        "Review outcome?: Return → Register change scope; Reject → Change rejected; Approve → Execute authorized change.",
+        "Policy outcome?: Automatic: authorized → Execute authorized change; Observe only: awaits decision → Review change independently; Not eligible: refused → Register change scope.",
+        "Implementation outcome?: Release stages resolved → Consolidate outcome from release stages; Record the result → Record implemented or failed outcome; Replan after approval → Register change scope; Authorization outdated: resubmit → Authorization route?; Cancel → Cancel or withdraw change.",
+        "Post-change review required?: Emergency, failed or reverted → Verify post-change review; No → Change outcome recorded."
       ],
       "related": [
         {
@@ -12011,13 +12487,14 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "Record the proposed change, affected records and expected execution window.",
+      "description": "Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again.",
       "purpose": "Register change scope",
       "inputs": "Proposed change and affected records",
       "outputs": "Change scope and window",
       "actor": "Change manager",
       "element_id": "Activity_prepare",
       "sources": [
+        "governance/management_views/changes.py#change_edit",
         "governance/services/oversight.py"
       ],
       "trigger": "Ready to register change scope: Proposed change and affected records.",
@@ -12060,16 +12537,17 @@
       "level_label": "Task",
       "parent": "change-control-prepare",
       "operational_category": "OPERATION",
-      "description": "Record the proposed change, affected records and expected execution window.",
+      "description": "Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again.",
       "purpose": "Register change scope",
       "inputs": "Proposed change and affected records",
       "outputs": "Change scope and window",
       "actor": "Change manager",
       "element_id": "Activity_change_control_prepare_1",
       "sources": [
-        "governance/services/oversight.py"
+        "governance/services/oversight.py",
+        "governance/management_views/changes.py#change_edit"
       ],
-      "instructions": "Record the proposed change, affected records and expected execution window.",
+      "instructions": "Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to register change scope: Proposed change and affected records.",
@@ -12094,7 +12572,7 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "Capture impact and conflicts; select an eligible reviewer or applicable standard policy.",
+      "description": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.",
       "purpose": "Assess impact and authorization route",
       "inputs": "Change scope and dependency impact",
       "outputs": "Assessment and authorization route",
@@ -12143,7 +12621,7 @@
       "level_label": "Task",
       "parent": "change-control-assess",
       "operational_category": "OPERATION",
-      "description": "Capture impact and conflicts; select an eligible reviewer or applicable standard policy.",
+      "description": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.",
       "purpose": "Assess impact and authorization route",
       "inputs": "Change scope and dependency impact",
       "outputs": "Assessment and authorization route",
@@ -12152,11 +12630,11 @@
       "sources": [
         "governance/services/oversight.py#assess_change"
       ],
-      "instructions": "Capture impact and conflicts; select an eligible reviewer or applicable standard policy.",
+      "instructions": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to assess impact and authorization route: Change scope and dependency impact.",
-      "prerequisites": "Change scope and dependency impact. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Targets in the change unit; change execution authority; DRAFT or RETURNED change, or APPROVED with an outdated authorization.",
       "completion_evidence": "Assessment and authorization route. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -12177,15 +12655,15 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "Check current approved policy conditions and capture applicable authorization.",
+      "description": "For a STANDARD change with a policy, submit it with the policy approver as reviewer and check the policy: approved and active, same unit, validity and review date, window, independent authority, evidence, scope, risk, duration, conflicts and usage limit. An ineligible change is refused and stays editable. An AUTOMATIC policy captures the authorization and approves; an OBSERVE policy records eligibility and leaves the change awaiting the policy approver's decision.",
       "purpose": "Validate and capture policy authorization",
       "inputs": "Current approved standard policy",
-      "outputs": "Policy authorization snapshot",
+      "outputs": "Policy authorization snapshot, pending decision or refusal",
       "actor": "GovTIC",
       "element_id": "Activity_policy",
       "sources": [
-        "governance/services/oversight.py",
-        "governance/services/service_management.py#authorize_standard"
+        "governance/services/service_management.py#authorize_standard",
+        "governance/services/service_management.py#policy_blockers"
       ],
       "trigger": "Ready to validate and capture policy authorization: Current approved standard policy.",
       "nodes": [
@@ -12227,17 +12705,17 @@
       "level_label": "Task",
       "parent": "change-control-policy",
       "operational_category": "OPERATION",
-      "description": "Check current approved policy conditions and capture applicable authorization.",
+      "description": "For a STANDARD change with a policy, submit it with the policy approver as reviewer and check the policy: approved and active, same unit, validity and review date, window, independent authority, evidence, scope, risk, duration, conflicts and usage limit. An ineligible change is refused and stays editable. An AUTOMATIC policy captures the authorization and approves; an OBSERVE policy records eligibility and leaves the change awaiting the policy approver's decision.",
       "purpose": "Validate and capture policy authorization",
       "inputs": "Current approved standard policy",
-      "outputs": "Policy authorization snapshot",
+      "outputs": "Policy authorization snapshot, pending decision or refusal",
       "actor": "GovTIC",
       "element_id": "Activity_change_control_policy_1",
       "sources": [
-        "governance/services/oversight.py",
-        "governance/services/service_management.py#authorize_standard"
+        "governance/services/service_management.py#authorize_standard",
+        "governance/services/service_management.py#policy_blockers"
       ],
-      "instructions": "Check current approved policy conditions and capture applicable authorization.",
+      "instructions": "For a STANDARD change with a policy, submit it with the policy approver as reviewer and check the policy: approved and active, same unit, validity and review date, window, independent authority, evidence, scope, risk, duration, conflicts and usage limit. An ineligible change is refused and stays editable. An AUTOMATIC policy captures the authorization and approves; an OBSERVE policy records eligibility and leaves the change awaiting the policy approver's decision.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to validate and capture policy authorization: Current approved standard policy.",
@@ -12262,14 +12740,16 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "Approve, reject or return the change with the required decision evidence.",
+      "description": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.",
       "purpose": "Review change independently",
       "inputs": "Assessed change and review authority",
       "outputs": "Approved, rejected or returned change",
       "actor": "Designated reviewer",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/oversight.py#decide_change"
+        "governance/services/oversight.py#decide_change",
+        "governance/services/oversight.py#reassign_change",
+        "governance/services/oversight.py#return_change"
       ],
       "trigger": "Ready to review change independently: Assessed change and review authority.",
       "nodes": [
@@ -12280,19 +12760,44 @@
           "name": "Activity ready"
         },
         {
-          "id": "change-control-review-1",
-          "task_key": "change-control-review-1"
-        },
-        {
           "id": "end",
           "type": "endEvent",
           "actor": "Designated reviewer",
           "name": "Activity completed"
+        },
+        {
+          "id": "assigned",
+          "type": "exclusiveGateway",
+          "name": "Reviewer available?",
+          "actor": "Designated reviewer"
+        },
+        {
+          "id": "reassign",
+          "task_key": "change-control-review-reassign"
+        },
+        {
+          "id": "change-control-review-1",
+          "task_key": "change-control-review-1"
         }
       ],
       "flows": [
         {
           "source": "start",
+          "target": "assigned",
+          "label": ""
+        },
+        {
+          "source": "assigned",
+          "target": "change-control-review-1",
+          "label": "Assigned reviewer decides"
+        },
+        {
+          "source": "assigned",
+          "target": "reassign",
+          "label": "Reassign the decision"
+        },
+        {
+          "source": "reassign",
           "target": "change-control-review-1",
           "label": ""
         },
@@ -12311,21 +12816,56 @@
       "level_label": "Task",
       "parent": "change-control-review",
       "operational_category": "OPERATION",
-      "description": "Approve, reject or return the change with the required decision evidence.",
+      "description": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date.",
       "purpose": "Review change independently",
       "inputs": "Assessed change and review authority",
       "outputs": "Approved, rejected or returned change",
       "actor": "Designated reviewer",
       "element_id": "Activity_change_control_review_1",
       "sources": [
-        "governance/services/oversight.py#decide_change"
+        "governance/services/oversight.py#decide_change",
+        "governance/services/oversight.py#return_change"
       ],
-      "instructions": "Approve, reject or return the change with the required decision evidence.",
+      "instructions": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review change independently: Assessed change and review authority.",
       "prerequisites": "Assessed change and review authority. The documented actor must have the applicable authority in the source record scope.",
       "completion_evidence": "Approved, rejected or returned change. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:change-list",
+          "label": "Changes",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "change-control-review-reassign",
+      "code": "GOVTIC-3.3.1.4.2",
+      "name": "Reassign the change decision",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "change-control-review",
+      "operational_category": "OPERATION",
+      "description": "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.",
+      "purpose": "Review change independently",
+      "inputs": "Change awaiting decision and eligible reviewer",
+      "outputs": "Change with a new designated reviewer",
+      "actor": "Authorized manager",
+      "element_id": "Activity_change_control_review_reassign",
+      "sources": [
+        "governance/services/oversight.py#reassign_change"
+      ],
+      "instructions": "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Change awaiting decision needs another reviewer.",
+      "prerequisites": "ASSESSED change; change review reassignment authority in its unit.",
+      "completion_evidence": "Reassignment with reason in the change history.",
       "destinations": [
         {
           "route": "management:change-list",
@@ -12345,7 +12885,7 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "Coordinate the authorized execution through its delivery records.",
+      "description": "Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.",
       "purpose": "Execute authorized change",
       "inputs": "Authorized change and delivery records",
       "outputs": "Implementation evidence",
@@ -12394,7 +12934,7 @@
       "level_label": "Task",
       "parent": "change-control-execute",
       "operational_category": "OPERATION",
-      "description": "Coordinate the authorized execution through its delivery records.",
+      "description": "Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.",
       "purpose": "Execute authorized change",
       "inputs": "Authorized change and delivery records",
       "outputs": "Implementation evidence",
@@ -12403,7 +12943,7 @@
       "sources": [
         "governance/services/oversight.py"
       ],
-      "instructions": "Coordinate the authorized execution through its delivery records.",
+      "instructions": "Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to execute authorized change: Authorized change and delivery records.",
@@ -12428,7 +12968,7 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "Consolidate delivery evidence and close the change with the observed outcome.",
+      "description": "A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED.",
       "purpose": "Record implemented or failed outcome",
       "inputs": "Delivery results and observed outcome",
       "outputs": "Closed change outcome",
@@ -12477,7 +13017,7 @@
       "level_label": "Task",
       "parent": "change-control-close",
       "operational_category": "OPERATION",
-      "description": "Consolidate delivery evidence and close the change with the observed outcome.",
+      "description": "A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED.",
       "purpose": "Record implemented or failed outcome",
       "inputs": "Delivery results and observed outcome",
       "outputs": "Closed change outcome",
@@ -12486,17 +13026,403 @@
       "sources": [
         "governance/services/oversight.py#close_change"
       ],
-      "instructions": "Consolidate delivery evidence and close the change with the observed outcome.",
+      "instructions": "A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record implemented or failed outcome: Delivery results and observed outcome.",
-      "prerequisites": "Delivery results and observed outcome. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "APPROVED change after its planned start; change execution authority in its unit.",
       "completion_evidence": "Closed change outcome. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
           "route": "management:change-list",
           "label": "Changes",
           "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "change-control-consolidate",
+      "code": "GOVTIC-3.3.1.7",
+      "name": "Consolidate outcome from release stages",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "change-control",
+      "operational_category": "OPERATION",
+      "description": "After a stage acceptance, confirmed result or activation, an APPROVED change whose required stages are all ACCEPTED, FAILED or ROLLED_BACK becomes IMPLEMENTED when all are accepted and FAILED otherwise.",
+      "purpose": "Consolidate outcome from release stages",
+      "inputs": "Approved change and its required release stages",
+      "outputs": "Implemented or failed change",
+      "actor": "GovTIC",
+      "element_id": "Activity_consolidate",
+      "sources": [
+        "governance/services/service_management.py#consolidate_change"
+      ],
+      "trigger": "A required release stage of the change is resolved.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "consolidate",
+          "task_key": "change-control-consolidate-consolidate"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "GovTIC"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "consolidate",
+          "label": ""
+        },
+        {
+          "source": "consolidate",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "change-control-consolidate-consolidate",
+      "code": "GOVTIC-3.3.1.7.1",
+      "name": "Consolidate outcome from release stages",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "change-control-consolidate",
+      "operational_category": "OPERATION",
+      "description": "After a stage acceptance, confirmed result or activation, an APPROVED change whose required stages are all ACCEPTED, FAILED or ROLLED_BACK becomes IMPLEMENTED when all are accepted and FAILED otherwise.",
+      "purpose": "Consolidate outcome from release stages",
+      "inputs": "Approved change and its required release stages",
+      "outputs": "Implemented or failed change",
+      "actor": "GovTIC",
+      "element_id": "Activity_change_control_consolidate_consolidate",
+      "sources": [
+        "governance/services/service_management.py#consolidate_change"
+      ],
+      "instructions": "After a stage acceptance, confirmed result or activation, an APPROVED change whose required stages are all ACCEPTED, FAILED or ROLLED_BACK becomes IMPLEMENTED when all are accepted and FAILED otherwise.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "A required release stage of the change is resolved.",
+      "prerequisites": "APPROVED change with required release stages.",
+      "completion_evidence": "Consolidated status in the change history.",
+      "destinations": [
+        {
+          "route": "management:change-list",
+          "label": "Changes",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "change-control-cancel",
+      "code": "GOVTIC-3.3.1.8",
+      "name": "Cancel or withdraw change",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "change-control",
+      "operational_category": "OPERATION",
+      "description": "Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority.",
+      "purpose": "Cancel or withdraw change",
+      "inputs": "Open or approved change and justification",
+      "outputs": "Cancelled change",
+      "actor": "Change manager",
+      "element_id": "Activity_cancel",
+      "sources": [
+        "governance/services/oversight.py#close_change",
+        "governance/services/oversight.py#own_withdrawal"
+      ],
+      "trigger": "Change no longer needed.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Change manager"
+        },
+        {
+          "id": "cancel",
+          "task_key": "change-control-cancel-cancel"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Change manager"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "cancel",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "change-control-cancel-cancel",
+      "code": "GOVTIC-3.3.1.8.1",
+      "name": "Cancel or withdraw change",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "change-control-cancel",
+      "operational_category": "OPERATION",
+      "description": "Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority.",
+      "purpose": "Cancel or withdraw change",
+      "inputs": "Open or approved change and justification",
+      "outputs": "Cancelled change",
+      "actor": "Change manager",
+      "element_id": "Activity_change_control_cancel_cancel",
+      "sources": [
+        "governance/services/oversight.py#close_change",
+        "governance/services/oversight.py#own_withdrawal"
+      ],
+      "instructions": "Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Change no longer needed.",
+      "prerequisites": "DRAFT, ASSESSED, RETURNED or APPROVED change; justification.",
+      "completion_evidence": "CANCELLED change with justification in its history.",
+      "destinations": [
+        {
+          "route": "management:change-list",
+          "label": "Changes",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "change-control-postreview",
+      "code": "GOVTIC-3.3.1.9",
+      "name": "Verify post-change review",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "change-control",
+      "operational_category": "OPERATION",
+      "description": "Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner. A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED.",
+      "purpose": "Verify post-change review",
+      "inputs": "Closed change and review evidence",
+      "outputs": "Verified post-change review",
+      "actor": "Independent reviewer",
+      "element_id": "Activity_postreview",
+      "sources": [
+        "governance/services/service_management.py#ensure_change_review",
+        "governance/services/service_management.py#verify_record"
+      ],
+      "trigger": "Emergency, failed or reverted change closed.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "open",
+          "task_key": "change-control-postreview-open"
+        },
+        {
+          "id": "verify",
+          "task_key": "change-control-postreview-verify"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Independent reviewer"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "open",
+          "label": ""
+        },
+        {
+          "source": "open",
+          "target": "verify",
+          "label": ""
+        },
+        {
+          "source": "verify",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "change-control-postreview-open",
+      "code": "GOVTIC-3.3.1.9.1",
+      "name": "Open the post-change review",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "change-control-postreview",
+      "operational_category": "OPERATION",
+      "description": "Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner.",
+      "purpose": "Verify post-change review",
+      "inputs": "Change outcome and release stages",
+      "outputs": "Post-change review",
+      "actor": "GovTIC",
+      "element_id": "Activity_change_control_postreview_open",
+      "sources": [
+        "governance/services/service_management.py#ensure_change_review"
+      ],
+      "instructions": "Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Emergency change closed, or change or release stage failed or reverted.",
+      "prerequisites": "Change recorded, consolidated or cancelled.",
+      "completion_evidence": "Post-change review with due date and notifications.",
+      "destinations": [
+        {
+          "route": "management:service-management-list",
+          "label": "Post-change reviews",
+          "args": [
+            "reviews"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "change-control-postreview-verify",
+      "code": "GOVTIC-3.3.1.9.2",
+      "name": "Verify the post-change review",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "change-control-postreview",
+      "operational_category": "OPERATION",
+      "description": "A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED.",
+      "purpose": "Verify post-change review",
+      "inputs": "Change outcome and review evidence",
+      "outputs": "Verified post-change review",
+      "actor": "Independent reviewer",
+      "element_id": "Activity_change_control_postreview_verify",
+      "sources": [
+        "governance/services/service_management.py#verify_record"
+      ],
+      "instructions": "A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Post-change review open for a closed change.",
+      "prerequisites": "Unverified post-change review; change IMPLEMENTED, FAILED or CANCELLED; change review authority; actor is not the owner.",
+      "completion_evidence": "Verification evidence, verifier and time.",
+      "destinations": [
+        {
+          "route": "management:service-management-list",
+          "label": "Post-change reviews",
+          "args": [
+            "reviews"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "change-control-overdue",
+      "code": "GOVTIC-3.3.1.10",
+      "name": "Remind overdue post-change reviews",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "change-control",
+      "operational_category": "OPERATION",
+      "description": "Each day, notify the change owner of every unverified post-change review past its due date, once per overdue milestone.",
+      "purpose": "Remind overdue post-change reviews",
+      "inputs": "Unverified post-change reviews past their due date",
+      "outputs": "Overdue reminders",
+      "actor": "Worker",
+      "element_id": "Activity_overdue",
+      "sources": [
+        "governance/jobs.py#service_management_reviews",
+        "governance/services/service_management.py#schedule_reviews"
+      ],
+      "trigger": "Daily schedule",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Daily schedule",
+          "actor": "Worker"
+        },
+        {
+          "id": "remind",
+          "task_key": "change-control-overdue-remind"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Reminders sent",
+          "actor": "Worker"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "remind",
+          "label": ""
+        },
+        {
+          "source": "remind",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "change-control-overdue-remind",
+      "code": "GOVTIC-3.3.1.10.1",
+      "name": "Remind overdue post-change reviews",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "change-control-overdue",
+      "operational_category": "OPERATION",
+      "description": "Each day, notify the change owner of every unverified post-change review past its due date, once per overdue milestone.",
+      "purpose": "Remind overdue post-change reviews",
+      "inputs": "Unverified post-change reviews past their due date",
+      "outputs": "Overdue reminders",
+      "actor": "Worker",
+      "element_id": "Activity_change_control_overdue_remind",
+      "sources": [
+        "governance/jobs.py#service_management_reviews",
+        "governance/services/service_management.py#schedule_reviews"
+      ],
+      "instructions": "Each day, notify the change owner of every unverified post-change review past its due date, once per overdue milestone.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Daily schedule",
+      "prerequisites": "Daily service review job enabled.",
+      "completion_evidence": "Overdue notifications to the change owners.",
+      "destinations": [
+        {
+          "route": "management:service-management-list",
+          "label": "Post-change reviews",
+          "args": [
+            "reviews"
+          ]
         }
       ],
       "rules": [
@@ -12586,13 +13512,13 @@
         {
           "id": "remaining",
           "type": "exclusiveGateway",
-          "name": "Required stages unresolved?",
+          "name": "Further stage work?",
           "actor": "Release owner"
         },
         {
           "id": "recovery",
           "type": "exclusiveGateway",
-          "name": "Replan or close outcomes?",
+          "name": "Replan, retry, reverse or close?",
           "actor": "Release owner"
         },
         {
@@ -12630,6 +13556,36 @@
           "type": "endEvent",
           "actor": "Worker",
           "name": "Maintenance recorded"
+        },
+        {
+          "id": "proceed",
+          "type": "exclusiveGateway",
+          "name": "Release proceeds?",
+          "actor": "Release manager"
+        },
+        {
+          "id": "go",
+          "type": "exclusiveGateway",
+          "name": "Run or cancel?",
+          "actor": "Release manager"
+        },
+        {
+          "id": "failure",
+          "type": "exclusiveGateway",
+          "name": "Automatic rollback authorized?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "cancel",
+          "type": "userTask",
+          "name": "Cancel unstarted release",
+          "actor": "Release manager"
+        },
+        {
+          "id": "cancelled",
+          "type": "endEvent",
+          "name": "Release cancelled",
+          "actor": "Release manager"
         }
       ],
       "flows": [
@@ -12645,12 +13601,37 @@
         },
         {
           "source": "plan",
-          "target": "approve",
+          "target": "proceed",
           "label": ""
         },
         {
+          "source": "proceed",
+          "target": "approve",
+          "label": "Submit for owner approval"
+        },
+        {
+          "source": "proceed",
+          "target": "cancel",
+          "label": "Cancel before any stage starts"
+        },
+        {
           "source": "approve",
+          "target": "go",
+          "label": ""
+        },
+        {
+          "source": "go",
           "target": "execute",
+          "label": "Run stage in its window"
+        },
+        {
+          "source": "go",
+          "target": "cancel",
+          "label": "Cancel before any stage starts"
+        },
+        {
+          "source": "cancel",
+          "target": "cancelled",
           "label": ""
         },
         {
@@ -12660,13 +13641,33 @@
         },
         {
           "source": "result",
-          "target": "rollback",
+          "target": "accept",
+          "label": "Deployment confirmed"
+        },
+        {
+          "source": "result",
+          "target": "failure",
           "label": "Confirmed failure"
         },
         {
           "source": "result",
-          "target": "accept",
-          "label": "Deployment confirmed"
+          "target": "recovery",
+          "label": "Stage blocked"
+        },
+        {
+          "source": "failure",
+          "target": "rollback",
+          "label": "Yes"
+        },
+        {
+          "source": "failure",
+          "target": "recovery",
+          "label": "No"
+        },
+        {
+          "source": "rollback",
+          "target": "recovery",
+          "label": ""
         },
         {
           "source": "accept",
@@ -12677,6 +13678,11 @@
           "source": "activation",
           "target": "activate",
           "label": "Yes"
+        },
+        {
+          "source": "activation",
+          "target": "remaining",
+          "label": "No"
         },
         {
           "source": "activate",
@@ -12694,14 +13700,19 @@
           "label": "Confirmed"
         },
         {
-          "source": "activation",
-          "target": "remaining",
-          "label": "No"
-        },
-        {
           "source": "remaining",
           "target": "execute",
           "label": "Next stage"
+        },
+        {
+          "source": "remaining",
+          "target": "rollback",
+          "label": "Reverse a stage"
+        },
+        {
+          "source": "remaining",
+          "target": "activate",
+          "label": "Deactivate for users"
         },
         {
           "source": "remaining",
@@ -12719,14 +13730,19 @@
           "label": "Recorded mixed outcomes"
         },
         {
-          "source": "rollback",
-          "target": "recovery",
-          "label": ""
-        },
-        {
           "source": "recovery",
           "target": "plan",
           "label": "Replan"
+        },
+        {
+          "source": "recovery",
+          "target": "execute",
+          "label": "Retry blocked stage"
+        },
+        {
+          "source": "recovery",
+          "target": "rollback",
+          "label": "Reverse a stage"
         },
         {
           "source": "recovery",
@@ -12753,21 +13769,27 @@
         "governance/jobs.py#service_management_rollback",
         "governance/services/release_activation.py#finish_activation",
         "governance/services/release_activation.py#start_activation",
+        "governance/services/release_activation.py#validate_activation",
         "governance/services/releases.py",
         "governance/services/releases.py#accept_delivery",
         "governance/services/releases.py#accept_stage",
         "governance/services/releases.py#approve_release",
         "governance/services/releases.py#approve_version",
+        "governance/services/releases.py#cancel_release",
         "governance/services/releases.py#close_release",
         "governance/services/releases.py#create_version",
+        "governance/services/releases.py#hand_off_release_approval",
+        "governance/services/releases.py#reassign_release_owner",
         "governance/services/releases.py#replan_release",
         "governance/services/releases.py#schedule_releases",
         "governance/services/releases.py#start_execution",
         "governance/services/releases.py#validate_dependency",
         "governance/services/releases.py#validate_rollback",
+        "governance/services/service_management.py#queue_execution_evidence",
         "integrations/release_transport.py#apply_callback",
         "integrations/release_transport.py#dispatch_release",
-        "integrations/release_transport.py#release_callback"
+        "integrations/release_transport.py#release_callback",
+        "integrations/release_transport.py#resolve_execution"
       ],
       "destinations": [
         {
@@ -12777,11 +13799,12 @@
         }
       ],
       "rules": [
-        "Approved release scope is protected; changes require the provided replanning path.",
+        "Approved release scope is protected; changes require the provided replanning path. Replanning is available for any open release without a pending operation; started stages keep their state.",
         "Baseline, dependencies, delivery fingerprint and execution authority are checked before action. Acceptance records actual evidence.",
-        "Cancellation and version retirement use explicit governed actions; diagrams do not deploy software themselves.",
-        "All accepted required stages complete the release automatically when no operation is pending. Explicit closure also accepts confirmed failed or rolled-back outcomes; COMPLETED does not imply every deployment succeeded.",
-        "Before the first start or direct execution, linked standalone source responsibilities also check planning coverage. Formal acceptance and decisions remain within release governance."
+        "Cancellation and version retirement use explicit governed actions; diagrams do not deploy software themselves. Only a DRAFT or APPROVED release with no started stage and no pending operation can be cancelled.",
+        "Stage acceptance completes the release when every required stage is ACCEPTED and no operation is pending; a confirmed activation completes it once every required stage is ACCEPTED, without checking pending operations. Explicit closure also accepts confirmed failed or rolled-back outcomes; COMPLETED does not imply every deployment succeeded.",
+        "Before the first start or direct execution, linked standalone source responsibilities also check planning coverage. Formal acceptance and decisions remain within release governance.",
+        "A manual executor has no callback, so its operation awaits confirmation from the start. An automated operation without a result by its deadline, or whose delivery to the executor failed, also awaits confirmation; an authorized operator then records the confirmed result."
       ],
       "measures": [
         {
@@ -12794,12 +13817,15 @@
         }
       ],
       "decisions": [
-        "Execution outcome?: Confirmed failure → Handle failure or rollback; Deployment confirmed → Accept delivery evidence.",
-        "External activation required?: Yes → Request and confirm activation; No → Required stages unresolved?.",
-        "Activation confirmed?: Not confirmed; resolve and retry → Request and confirm activation; Confirmed → Required stages unresolved?.",
-        "Required stages unresolved?: Next stage → Start stage execution; No → Release already completed?.",
-        "Replan or close outcomes?: Replan → Plan release and stages; All required outcomes terminal → Close release.",
-        "Release already completed?: All required stages accepted → Release outcomes closed; Recorded mixed outcomes → Close release."
+        "Execution outcome?: Deployment confirmed → Accept delivery evidence; Confirmed failure → Automatic rollback authorized?; Stage blocked → Replan, retry, reverse or close?.",
+        "External activation required?: Yes → Request and confirm activation; No → Further stage work?.",
+        "Activation confirmed?: Not confirmed; resolve and retry → Request and confirm activation; Confirmed → Further stage work?.",
+        "Further stage work?: Next stage → Start stage execution; Reverse a stage → Handle failure or rollback; Deactivate for users → Request and confirm activation; No → Release already completed?.",
+        "Replan, retry, reverse or close?: Replan → Plan release and stages; Retry blocked stage → Start stage execution; Reverse a stage → Handle failure or rollback; All required outcomes terminal → Close release.",
+        "Release already completed?: All required stages accepted → Release outcomes closed; Recorded mixed outcomes → Close release.",
+        "Release proceeds?: Submit for owner approval → Approve release readiness; Cancel before any stage starts → Cancel unstarted release.",
+        "Run or cancel?: Run stage in its window → Start stage execution; Cancel before any stage starts → Cancel unstarted release.",
+        "Automatic rollback authorized?: Yes → Handle failure or rollback; No → Replan, retry, reverse or close?."
       ],
       "related": [
         {
@@ -12905,7 +13931,7 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "Select version scope, targets, stages and linked delivery tasks. Accept a DONE delivery task with evidence for its linked version and project. Preserve the accepted task snapshot; release readiness checks this acceptance separately from deployment acceptance.",
+      "description": "Select version scope, targets, stages, executors and linked delivery tasks. Once a required stage is planned, the release owner receives the approval task when they hold release approval and execution authority. Accept a DONE delivery task with evidence for its linked version and project. Preserve the accepted task snapshot; release readiness checks this acceptance separately from deployment acceptance. With release update authority and a justification, return an open release to DRAFT: the approval is cleared, unstarted stages return to PLANNED without blockers and the owner receives a new approval task. Refused while an operation awaits confirmation.",
       "purpose": "Plan release and stages",
       "inputs": "Version scope, targets and delivery tasks",
       "outputs": "Release stages and plan",
@@ -12913,7 +13939,9 @@
       "element_id": "Activity_plan",
       "sources": [
         "governance/services/releases.py",
-        "governance/services/releases.py#accept_delivery"
+        "governance/services/releases.py#accept_delivery",
+        "governance/services/releases.py#hand_off_release_approval",
+        "governance/services/releases.py#replan_release"
       ],
       "trigger": "Ready to plan release and stages: Version scope, targets and delivery tasks.",
       "nodes": [
@@ -12942,14 +13970,19 @@
           "type": "exclusiveGateway",
           "actor": "Release manager",
           "name": "Project delivery acceptance?"
+        },
+        {
+          "id": "mode",
+          "type": "exclusiveGateway",
+          "name": "Replanning an open release?",
+          "actor": "Release manager"
+        },
+        {
+          "id": "replan",
+          "task_key": "release-delivery-plan-replan"
         }
       ],
       "flows": [
-        {
-          "source": "start",
-          "target": "release-delivery-plan-1",
-          "label": ""
-        },
         {
           "source": "release-delivery-plan-1",
           "target": "delivery",
@@ -12969,6 +14002,26 @@
           "source": "accept_delivery",
           "target": "end",
           "label": ""
+        },
+        {
+          "source": "start",
+          "target": "mode",
+          "label": ""
+        },
+        {
+          "source": "mode",
+          "target": "release-delivery-plan-1",
+          "label": "New release"
+        },
+        {
+          "source": "mode",
+          "target": "replan",
+          "label": "Replan approved or running release"
+        },
+        {
+          "source": "replan",
+          "target": "release-delivery-plan-1",
+          "label": ""
         }
       ]
     },
@@ -12980,16 +14033,17 @@
       "level_label": "Task",
       "parent": "release-delivery-plan",
       "operational_category": "OPERATION",
-      "description": "Select version scope, targets, stages and linked delivery tasks.",
+      "description": "Select version scope, targets, stages, executors and linked delivery tasks. Once a required stage is planned, the release owner receives the approval task when they hold release approval and execution authority.",
       "purpose": "Plan release and stages",
       "inputs": "Version scope, targets and delivery tasks",
       "outputs": "Release stages and plan",
       "actor": "Release manager",
       "element_id": "Activity_release_delivery_plan_1",
       "sources": [
-        "governance/services/releases.py"
+        "governance/services/releases.py",
+        "governance/services/releases.py#hand_off_release_approval"
       ],
-      "instructions": "Select version scope, targets, stages and linked delivery tasks.",
+      "instructions": "Select version scope, targets, stages, executors and linked delivery tasks. Once a required stage is planned, the release owner receives the approval task when they hold release approval and execution authority.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to plan release and stages: Version scope, targets and delivery tasks.",
@@ -13014,14 +14068,15 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "The release owner with approval and execution authority validates stage readiness and approves the release snapshot.",
+      "description": "Only the release owner, holding release approval and execution authority, approves a DRAFT release once every stage is ready and every release item is distributed in a stage. The approval snapshot protects the approved scope. With release reassignment authority, move an open release to another owner who can read releases in its unit, with a reason. The new owner is notified and the open tasks move.",
       "purpose": "Approve release readiness",
       "inputs": "Stage readiness and release snapshot",
       "outputs": "Approved release",
       "actor": "Release owner",
       "element_id": "Activity_approve",
       "sources": [
-        "governance/services/releases.py#approve_release"
+        "governance/services/releases.py#approve_release",
+        "governance/services/releases.py#reassign_release_owner"
       ],
       "trigger": "Ready to approve release readiness: Stage readiness and release snapshot.",
       "nodes": [
@@ -13040,17 +14095,42 @@
           "type": "endEvent",
           "actor": "Release owner",
           "name": "Activity completed"
+        },
+        {
+          "id": "owner",
+          "type": "exclusiveGateway",
+          "name": "Owner can approve?",
+          "actor": "Release manager"
+        },
+        {
+          "id": "reassign",
+          "task_key": "release-delivery-approve-reassign"
         }
       ],
       "flows": [
         {
-          "source": "start",
-          "target": "release-delivery-approve-1",
+          "source": "release-delivery-approve-1",
+          "target": "end",
           "label": ""
         },
         {
-          "source": "release-delivery-approve-1",
-          "target": "end",
+          "source": "start",
+          "target": "owner",
+          "label": ""
+        },
+        {
+          "source": "owner",
+          "target": "release-delivery-approve-1",
+          "label": "Yes"
+        },
+        {
+          "source": "owner",
+          "target": "reassign",
+          "label": "Reassign the owner"
+        },
+        {
+          "source": "reassign",
+          "target": "release-delivery-approve-1",
           "label": ""
         }
       ]
@@ -13063,7 +14143,7 @@
       "level_label": "Task",
       "parent": "release-delivery-approve",
       "operational_category": "OPERATION",
-      "description": "The release owner with approval and execution authority validates stage readiness and approves the release snapshot.",
+      "description": "Only the release owner, holding release approval and execution authority, approves a DRAFT release once every stage is ready and every release item is distributed in a stage. The approval snapshot protects the approved scope.",
       "purpose": "Approve release readiness",
       "inputs": "Stage readiness and release snapshot",
       "outputs": "Approved release",
@@ -13072,12 +14152,46 @@
       "sources": [
         "governance/services/releases.py#approve_release"
       ],
-      "instructions": "The release owner with approval and execution authority validates stage readiness and approves the release snapshot.",
+      "instructions": "Only the release owner, holding release approval and execution authority, approves a DRAFT release once every stage is ready and every release item is distributed in a stage. The approval snapshot protects the approved scope.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to approve release readiness: Stage readiness and release snapshot.",
       "prerequisites": "Stage readiness and release snapshot. The documented actor must have the applicable authority in the source record scope.",
       "completion_evidence": "Approved release. Verify the resulting source record and its recorded evidence.",
+      "destinations": [
+        {
+          "route": "management:release-list",
+          "label": "Releases",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-approve-reassign",
+      "code": "GOVTIC-3.3.2.3.2",
+      "name": "Reassign the release owner",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-approve",
+      "operational_category": "OPERATION",
+      "description": "With release reassignment authority, move an open release to another owner who can read releases in its unit, with a reason. The new owner is notified and the open tasks move.",
+      "purpose": "Approve release readiness",
+      "inputs": "Open release, new owner and reason",
+      "outputs": "Release with a new owner",
+      "actor": "Release manager",
+      "element_id": "Activity_release_delivery_approve_reassign",
+      "sources": [
+        "governance/services/releases.py#reassign_release_owner"
+      ],
+      "instructions": "With release reassignment authority, move an open release to another owner who can read releases in its unit, with a reason. The new owner is notified and the open tasks move.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Release owner cannot or should not act.",
+      "prerequisites": "Open release; release reassignment authority in its unit; new owner with release read access.",
+      "completion_evidence": "Reassignment with reason in the release history.",
       "destinations": [
         {
           "route": "management:release-list",
@@ -13097,17 +14211,19 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "Queue the authorized deployment operation after checking stage readiness, execution authority and immutable approved scope. Validate the authenticated callback identity, sequence and result. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items. Recheck authority, readiness, artifact integrity and executor availability, then dispatch the queued operation. A recovered worker does not assume an already sent operation failed to execute.",
+      "description": "Request the authorized deployment of a PLANNED or BLOCKED stage of an APPROVED or RUNNING release after checking stage readiness, the window, execution authority and the immutable approved scope. An automated executor's operation is queued for dispatch; a manual executor's operation awaits confirmation at once. Validate the authenticated callback identity, sequence and result, while the operation is running or awaiting confirmation. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items; a failure under an automatic rollback policy queues the rollback. Recheck authority, readiness, artifact integrity and executor availability, then send the queued operation. A refusal cancels the operation and blocks the stage; a delivery error leaves it awaiting confirmation. A recovered worker does not assume an already sent operation failed to execute. Record whether the operation succeeded or failed, with evidence. For a manual executor also record who deployed it and when: not before dispatch, not in the future and inside the authorized window. The result is applied like an executor callback.",
       "purpose": "Start stage execution",
       "inputs": "Authorized stage and operation",
-      "outputs": "Confirmed deployment result",
+      "outputs": "Confirmed deployment result or blocked stage",
       "actor": "Release operator",
       "element_id": "Activity_execute",
       "sources": [
         "governance/services/releases.py#start_execution",
+        "governance/services/service_management.py#queue_execution_evidence",
         "integrations/release_transport.py#apply_callback",
         "integrations/release_transport.py#dispatch_release",
-        "integrations/release_transport.py#release_callback"
+        "integrations/release_transport.py#release_callback",
+        "integrations/release_transport.py#resolve_execution"
       ],
       "trigger": "Ready to start stage execution: Authorized stage and operation.",
       "nodes": [
@@ -13130,10 +14246,26 @@
           "task_key": "release-delivery-execute-result"
         },
         {
+          "id": "executor",
+          "type": "exclusiveGateway",
+          "name": "Executor type?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "answer",
+          "type": "exclusiveGateway",
+          "name": "Executor result?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "confirm",
+          "task_key": "release-delivery-execute-confirm"
+        },
+        {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
-          "name": "Activity completed"
+          "name": "Activity completed",
+          "actor": "GovTIC"
         }
       ],
       "flows": [
@@ -13144,11 +14276,41 @@
         },
         {
           "source": "request",
-          "target": "dispatch",
+          "target": "executor",
           "label": ""
         },
         {
+          "source": "executor",
+          "target": "dispatch",
+          "label": "Automated executor"
+        },
+        {
+          "source": "executor",
+          "target": "confirm",
+          "label": "Manual executor"
+        },
+        {
           "source": "dispatch",
+          "target": "answer",
+          "label": ""
+        },
+        {
+          "source": "answer",
+          "target": "result",
+          "label": "Callback received"
+        },
+        {
+          "source": "answer",
+          "target": "confirm",
+          "label": "No result by the deadline or delivery error"
+        },
+        {
+          "source": "answer",
+          "target": "end",
+          "label": "Refused at dispatch: stage blocked"
+        },
+        {
+          "source": "confirm",
           "target": "result",
           "label": ""
         },
@@ -13167,44 +14329,95 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "Confirm failure or request and confirm an authorized rollback. Pending operations must be resolved before replanning or closure.",
+      "description": "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.",
       "purpose": "Handle failure or rollback",
-      "inputs": "Failure or rollback request",
-      "outputs": "Confirmed rollback or failure",
+      "inputs": "Deployed, accepted or failed stage",
+      "outputs": "Rolled-back stage or confirmed rollback failure",
       "actor": "Release operator",
       "element_id": "Activity_rollback",
       "sources": [
         "governance/jobs.py#service_management_rollback",
-        "governance/services/releases.py#replan_release",
-        "governance/services/releases.py#validate_rollback"
+        "governance/services/releases.py#start_execution",
+        "governance/services/releases.py#validate_rollback",
+        "integrations/release_transport.py#resolve_execution"
       ],
       "trigger": "Ready to handle failure or rollback: Failure or rollback request.",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Release operator",
-          "name": "Activity ready"
+          "name": "Activity ready",
+          "actor": "Release operator"
+        },
+        {
+          "id": "route",
+          "type": "exclusiveGateway",
+          "name": "Rollback started by?",
+          "actor": "Release operator"
         },
         {
           "id": "release-delivery-rollback-1",
           "task_key": "release-delivery-rollback-1"
         },
         {
+          "id": "request",
+          "task_key": "release-delivery-rollback-request"
+        },
+        {
+          "id": "answer",
+          "type": "exclusiveGateway",
+          "name": "Executor result?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "confirm",
+          "task_key": "release-delivery-rollback-confirm"
+        },
+        {
           "id": "end",
           "type": "endEvent",
-          "actor": "Release operator",
-          "name": "Activity completed"
+          "name": "Activity completed",
+          "actor": "Release operator"
         }
       ],
       "flows": [
         {
           "source": "start",
-          "target": "release-delivery-rollback-1",
+          "target": "route",
           "label": ""
         },
         {
+          "source": "route",
+          "target": "release-delivery-rollback-1",
+          "label": "Automatic rollback policy"
+        },
+        {
+          "source": "route",
+          "target": "request",
+          "label": "Operator request"
+        },
+        {
           "source": "release-delivery-rollback-1",
+          "target": "answer",
+          "label": ""
+        },
+        {
+          "source": "request",
+          "target": "answer",
+          "label": ""
+        },
+        {
+          "source": "answer",
+          "target": "end",
+          "label": "Result received or refused"
+        },
+        {
+          "source": "answer",
+          "target": "confirm",
+          "label": "Awaiting confirmation"
+        },
+        {
+          "source": "confirm",
           "target": "end",
           "label": ""
         }
@@ -13213,35 +14426,108 @@
     {
       "key": "release-delivery-rollback-1",
       "code": "GOVTIC-3.3.2.5.1",
-      "name": "Handle failure or rollback",
+      "name": "Start the automatic rollback",
       "level": "TASK",
       "level_label": "Task",
       "parent": "release-delivery-rollback",
       "operational_category": "OPERATION",
-      "description": "Confirm failure or request and confirm an authorized rollback. Pending operations must be resolved before replanning or closure.",
+      "description": "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it.",
       "purpose": "Handle failure or rollback",
-      "inputs": "Failure or rollback request",
-      "outputs": "Confirmed rollback or failure",
-      "actor": "Release operator",
+      "inputs": "Failed deployment and approved change policy",
+      "outputs": "Queued rollback operation",
+      "actor": "Worker",
       "element_id": "Activity_release_delivery_rollback_1",
       "sources": [
-        "governance/jobs.py#service_management_rollback",
-        "governance/services/releases.py#validate_rollback",
-        "governance/services/releases.py#replan_release"
+        "governance/jobs.py#service_management_rollback"
       ],
-      "instructions": "Confirm failure or request and confirm an authorized rollback. Pending operations must be resolved before replanning or closure.",
-      "task_type": "human",
-      "bpmn_type": "userTask",
-      "trigger": "Ready to handle failure or rollback: Failure or rollback request.",
-      "prerequisites": "Failure or rollback request. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Confirmed rollback or failure. Verify the resulting source record and its recorded evidence.",
+      "instructions": "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Deployment failed on a stage whose change policy authorizes automatic rollback.",
+      "prerequisites": "FAILED stage; change policy with automatic rollback; valid change authorization.",
+      "completion_evidence": "Rollback operation marked as authorized by the policy.",
       "destinations": [
         {
-          "route": "management:release-list",
-          "label": "Releases",
-          "args": []
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
         }
       ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-rollback-request",
+      "code": "GOVTIC-3.3.2.5.2",
+      "name": "Request an authorized rollback",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-rollback",
+      "operational_category": "OPERATION",
+      "description": "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment.",
+      "purpose": "Handle failure or rollback",
+      "inputs": "Stage, previous installation and justification",
+      "outputs": "Queued rollback operation",
+      "actor": "Release operator",
+      "element_id": "Activity_release_delivery_rollback_request",
+      "sources": [
+        "governance/services/releases.py#start_execution",
+        "governance/services/releases.py#validate_rollback"
+      ],
+      "instructions": "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Deployed, accepted or failed stage must be reversed.",
+      "prerequisites": "DEPLOYED, ACCEPTED or FAILED stage; release reversal authority in the stage unit; no pending operation on the target.",
+      "completion_evidence": "Rollback operation with justification in the release history.",
+      "destinations": [
+        {
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-rollback-confirm",
+      "code": "GOVTIC-3.3.2.5.3",
+      "name": "Confirm the awaited rollback result",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-rollback",
+      "operational_category": "OPERATION",
+      "description": "Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.",
+      "purpose": "Handle failure or rollback",
+      "actor": "Release operator",
+      "instructions": "Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Rollback operation awaiting confirmation.",
+      "inputs": "Rollback awaiting confirmation and evidence",
+      "outputs": "Rolled-back stage or confirmed failure",
+      "prerequisites": "Rollback operation awaiting confirmation; release reversal authority in the stage unit.",
+      "completion_evidence": "Confirmed rollback result with operator evidence.",
+      "destinations": [
+        {
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
+        }
+      ],
+      "sources": [
+        "integrations/release_transport.py#resolve_execution"
+      ],
+      "element_id": "Activity_release_delivery_rollback_confirm",
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -13254,7 +14540,7 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only.",
+      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.",
       "purpose": "Accept delivery evidence",
       "inputs": "Deployed stage and acceptance evidence",
       "outputs": "Accepted stage",
@@ -13303,7 +14589,7 @@
       "level_label": "Task",
       "parent": "release-delivery-accept",
       "operational_category": "OPERATION",
-      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only.",
+      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.",
       "purpose": "Accept delivery evidence",
       "inputs": "Deployed stage and acceptance evidence",
       "outputs": "Accepted stage",
@@ -13312,7 +14598,7 @@
       "sources": [
         "governance/services/releases.py#accept_stage"
       ],
-      "instructions": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only.",
+      "instructions": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to accept delivery evidence: Deployed stage and acceptance evidence.",
@@ -13320,9 +14606,11 @@
       "completion_evidence": "Accepted stage. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:release-list",
-          "label": "Releases",
-          "args": []
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
         }
       ],
       "rules": [
@@ -27120,9 +28408,11 @@
       "completion_evidence": "Current approved agreement. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service agreements",
+          "args": [
+            "agreements"
+          ]
         }
       ],
       "rules": [
@@ -27137,16 +28427,17 @@
       "parent": "service-levels",
       "operational_category": "OPERATION",
       "inputs": "Contract-linked draft measurements",
-      "outputs": "Submitted measurements for independent review",
+      "outputs": "Approved contract-linked measurements",
       "actor": "Measurement recorder",
       "element_id": "Activity_measurements",
       "sources": [
         "governance/services/oversight.py#approve_measurement",
-        "governance/services/service_management.py"
+        "governance/services/oversight.py#return_measurement",
+        "governance/services/oversight.py#submit_measurement"
       ],
       "name": "Obtain approved measurements",
       "purpose": "Obtain approved measurements",
-      "description": "Submit contract-linked indicator measurements for independent approval before preparing the monitoring record.",
+      "description": "The person who recorded the draft or returned measurement submits it to an indicator reviewer other than themselves before the monitoring record is prepared. The assigned reviewer, never the recorder, approves the measurement, which becomes immutable, or returns it with a reason for correction and resubmission. The decision can be reassigned to another eligible reviewer.",
       "trigger": "Ready to obtain approved measurements: Contract-linked draft measurements.",
       "nodes": [
         {
@@ -27160,10 +28451,20 @@
           "task_key": "service-levels-measurements-1"
         },
         {
+          "id": "review",
+          "task_key": "service-levels-measurements-review"
+        },
+        {
+          "id": "decision",
+          "type": "exclusiveGateway",
+          "name": "Approve or return?",
+          "actor": "Designated reviewer"
+        },
+        {
           "id": "end",
           "type": "endEvent",
-          "actor": "Measurement recorder",
-          "name": "Activity completed"
+          "name": "Activity completed",
+          "actor": "Designated reviewer"
         }
       ],
       "flows": [
@@ -27174,8 +28475,23 @@
         },
         {
           "source": "service-levels-measurements-1",
-          "target": "end",
+          "target": "review",
           "label": ""
+        },
+        {
+          "source": "review",
+          "target": "decision",
+          "label": ""
+        },
+        {
+          "source": "decision",
+          "target": "service-levels-measurements-1",
+          "label": "Return with reason"
+        },
+        {
+          "source": "decision",
+          "target": "end",
+          "label": "Approve"
         }
       ]
     },
@@ -27191,13 +28507,12 @@
       "actor": "Measurement recorder",
       "element_id": "Activity_service_levels_measurements_1",
       "sources": [
-        "governance/services/service_management.py",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#submit_measurement"
       ],
       "name": "Obtain approved measurements",
-      "description": "Submit contract-linked indicator measurements for independent approval before preparing the monitoring record.",
+      "description": "The person who recorded the draft or returned measurement submits it to an indicator reviewer other than themselves before the monitoring record is prepared.",
       "purpose": "Obtain approved measurements",
-      "instructions": "Submit contract-linked indicator measurements for independent approval before preparing the monitoring record.",
+      "instructions": "The person who recorded the draft or returned measurement submits it to an indicator reviewer other than themselves before the monitoring record is prepared.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to obtain approved measurements: Contract-linked draft measurements.",
@@ -27205,8 +28520,43 @@
       "completion_evidence": "Submitted measurements for independent review. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
+          "route": "management:indicator-list",
+          "label": "Indicators",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "service-levels-measurements-review",
+      "code": "GOVTIC-3.2.2.7.2",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "service-levels-measurements",
+      "operational_category": "OPERATION",
+      "inputs": "Submitted measurement and its observation evidence",
+      "outputs": "Approved measurement or measurement returned with reason",
+      "actor": "Designated reviewer",
+      "element_id": "Activity_service_levels_measurements_review",
+      "sources": [
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/oversight.py#return_measurement"
+      ],
+      "name": "Approve or return the measurement",
+      "description": "The assigned reviewer, never the recorder, approves the measurement, which becomes immutable, or returns it with a reason for correction and resubmission. The decision can be reassigned to another eligible reviewer.",
+      "purpose": "Obtain approved measurements",
+      "instructions": "The assigned reviewer, never the recorder, approves the measurement, which becomes immutable, or returns it with a reason for correction and resubmission. The decision can be reassigned to another eligible reviewer.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Measurement submitted for review.",
+      "prerequisites": "Measurement in review assigned to the actor; indicator review authority in its unit.",
+      "completion_evidence": "Approved or returned measurement with reviewer and time.",
+      "destinations": [
+        {
+          "route": "management:indicator-list",
+          "label": "Indicators",
           "args": []
         }
       ],
@@ -27227,11 +28577,13 @@
       "element_id": "Activity_activate",
       "sources": [
         "governance/services/release_activation.py#finish_activation",
-        "governance/services/release_activation.py#start_activation"
+        "governance/services/release_activation.py#start_activation",
+        "governance/services/release_activation.py#validate_activation",
+        "integrations/release_transport.py#resolve_execution"
       ],
       "name": "Request and confirm activation",
       "purpose": "Request and confirm activation",
-      "description": "After functional acceptance request activation for the supported external target. Installation alone does not establish availability. Apply the authenticated executor result to external activation and availability state, preserving operation evidence and failure outcomes.",
+      "description": "After functional acceptance request activation for the supported external target. Installation alone does not establish availability. Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state. With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it. When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence.",
       "trigger": "Ready to request and confirm activation: Functional acceptance and external activation target.",
       "nodes": [
         {
@@ -27241,8 +28593,28 @@
           "actor": "Release operator"
         },
         {
+          "id": "kind",
+          "type": "exclusiveGateway",
+          "name": "Activate or deactivate?",
+          "actor": "Release operator"
+        },
+        {
           "id": "request",
           "task_key": "release-delivery-activate-request"
+        },
+        {
+          "id": "deactivate",
+          "task_key": "release-delivery-activate-deactivate"
+        },
+        {
+          "id": "answer",
+          "type": "exclusiveGateway",
+          "name": "Executor result?",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "resolve",
+          "task_key": "release-delivery-activate-resolve"
         },
         {
           "id": "confirm",
@@ -27258,11 +28630,46 @@
       "flows": [
         {
           "source": "start",
-          "target": "request",
+          "target": "kind",
           "label": ""
         },
         {
+          "source": "kind",
+          "target": "request",
+          "label": "Activate"
+        },
+        {
+          "source": "kind",
+          "target": "deactivate",
+          "label": "Deactivate for users"
+        },
+        {
           "source": "request",
+          "target": "answer",
+          "label": ""
+        },
+        {
+          "source": "deactivate",
+          "target": "answer",
+          "label": ""
+        },
+        {
+          "source": "answer",
+          "target": "confirm",
+          "label": "Callback received"
+        },
+        {
+          "source": "answer",
+          "target": "resolve",
+          "label": "Awaiting confirmation"
+        },
+        {
+          "source": "answer",
+          "target": "end",
+          "label": "Refused at dispatch"
+        },
+        {
+          "source": "resolve",
           "target": "confirm",
           "label": ""
         },
@@ -33780,22 +35187,24 @@
       "level_label": "Task",
       "parent": "release-delivery-execute",
       "operational_category": "OPERATION",
-      "description": "Queue the authorized deployment operation after checking stage readiness, execution authority and immutable approved scope.",
-      "purpose": "Request stage execution",
+      "description": "Request the authorized deployment of a PLANNED or BLOCKED stage of an APPROVED or RUNNING release after checking stage readiness, the window, execution authority and the immutable approved scope. An automated executor's operation is queued for dispatch; a manual executor's operation awaits confirmation at once.",
+      "purpose": "Start stage execution",
       "actor": "Release operator",
-      "instructions": "Queue the authorized deployment operation after checking stage readiness, execution authority and immutable approved scope.",
+      "instructions": "Request the authorized deployment of a PLANNED or BLOCKED stage of an APPROVED or RUNNING release after checking stage readiness, the window, execution authority and the immutable approved scope. An automated executor's operation is queued for dispatch; a manual executor's operation awaits confirmation at once.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Approved stage and delivery readiness available.",
       "inputs": "Approved stage and delivery readiness",
-      "outputs": "Pending stage operation",
-      "prerequisites": "Approved stage and delivery readiness; applicable source-record permissions and scope.",
+      "outputs": "Queued or awaiting-confirmation stage operation",
+      "prerequisites": "Approved stage and delivery readiness; release execution authority in the stage unit; planning authorization of linked source responsibilities; no pending operation on the target.",
       "completion_evidence": "Pending stage operation. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:release-list",
-          "label": "Releases",
-          "args": []
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
         }
       ],
       "sources": [
@@ -33814,10 +35223,10 @@
       "level_label": "Task",
       "parent": "release-delivery-execute",
       "operational_category": "OPERATION",
-      "description": "Validate the authenticated callback identity, sequence and result. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items.",
-      "purpose": "Confirm the deployment result",
+      "description": "Validate the authenticated callback identity, sequence and result, while the operation is running or awaiting confirmation. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items; a failure under an automatic rollback policy queues the rollback.",
+      "purpose": "Start stage execution",
       "actor": "GovTIC",
-      "instructions": "Validate the authenticated callback identity, sequence and result. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items.",
+      "instructions": "Validate the authenticated callback identity, sequence and result, while the operation is running or awaiting confirmation. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items; a failure under an automatic rollback policy queues the rollback.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Pending deployment operation available.",
@@ -33827,14 +35236,17 @@
       "completion_evidence": "Confirmed deployment or failed result. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:release-list",
-          "label": "Releases",
-          "args": []
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
         }
       ],
       "sources": [
         "integrations/release_transport.py#apply_callback",
-        "integrations/release_transport.py#release_callback"
+        "integrations/release_transport.py#release_callback",
+        "governance/services/service_management.py#queue_execution_evidence"
       ],
       "element_id": "Activity_release_delivery_execute_result",
       "rules": [
@@ -34725,6 +36137,91 @@
       ]
     },
     {
+      "key": "service-practices-revoke",
+      "code": "GOVTIC-3.2.1.6",
+      "name": "Revoke obsolete policy",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "service-practices",
+      "operational_category": "OPERATION",
+      "description": "A holder of change review approval authority revokes the approved policy with a reason. Standard changes can no longer be authorized by it, and changes it authorized lose their authorization.",
+      "purpose": "Revoke obsolete policy",
+      "inputs": "Approved policy and revocation reason",
+      "outputs": "Revoked policy",
+      "actor": "Authorized approver",
+      "element_id": "Activity_revoke",
+      "sources": [
+        "governance/services/service_management.py#revoke_policy"
+      ],
+      "trigger": "Approved change policy is obsolete.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized approver"
+        },
+        {
+          "id": "revoke",
+          "task_key": "service-practices-revoke-revoke"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized approver"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "revoke",
+          "label": ""
+        },
+        {
+          "source": "revoke",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "service-practices-revoke-revoke",
+      "code": "GOVTIC-3.2.1.6.1",
+      "name": "Revoke obsolete policy",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "service-practices-revoke",
+      "operational_category": "OPERATION",
+      "description": "A holder of change review approval authority revokes the approved policy with a reason. Standard changes can no longer be authorized by it, and changes it authorized lose their authorization.",
+      "purpose": "Revoke obsolete policy",
+      "inputs": "Approved policy and revocation reason",
+      "outputs": "Revoked policy",
+      "actor": "Authorized approver",
+      "element_id": "Activity_service_practices_revoke_revoke",
+      "sources": [
+        "governance/services/service_management.py#revoke_policy"
+      ],
+      "instructions": "A holder of change review approval authority revokes the approved policy with a reason. Standard changes can no longer be authorized by it, and changes it authorized lose their authorization.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Approved change policy is obsolete.",
+      "prerequisites": "Approved, unrevoked policy and a revocation reason; change review approval authority in the policy unit.",
+      "completion_evidence": "Revoked policy with revocation time and reason in its history.",
+      "destinations": [
+        {
+          "route": "management:service-management-list",
+          "label": "Change policies",
+          "args": [
+            "policies"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
       "key": "planning-monitoring-alerts",
       "code": "GOVTIC-6.1.2.5",
       "name": "Monitor planning deadlines",
@@ -34900,10 +36397,10 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "Find eligible approved release stages due for execution and invoke the governed release scheduling service.",
+      "description": "Start each due PLANNED or BLOCKED stage of an approved or running release with an automated executor, as the release approver. A stage whose window has passed, or whose start is refused, is BLOCKED with the reason; manual executors are never started automatically. Move every running operation whose executor did not confirm the result by its deadline, and its stage, to awaiting confirmation, so an operator confirms the result.",
       "purpose": "Schedule eligible stage operations",
       "inputs": "Approved stages and scheduled dates",
-      "outputs": "Queued stage operations",
+      "outputs": "Queued or blocked stage operations and overdue operations awaiting confirmation",
       "actor": "Worker",
       "element_id": "Activity_schedule",
       "nodes": [
@@ -34918,10 +36415,14 @@
           "task_key": "release-delivery-schedule-schedule"
         },
         {
+          "id": "overdue",
+          "task_key": "release-delivery-schedule-overdue"
+        },
+        {
           "id": "end",
           "type": "endEvent",
-          "actor": "Worker",
-          "name": "Maintenance completed"
+          "name": "Maintenance completed",
+          "actor": "Worker"
         }
       ],
       "flows": [
@@ -34932,6 +36433,11 @@
         },
         {
           "source": "schedule",
+          "target": "overdue",
+          "label": ""
+        },
+        {
+          "source": "overdue",
           "target": "end",
           "label": ""
         }
@@ -34948,15 +36454,15 @@
       "level_label": "Task",
       "parent": "release-delivery-schedule",
       "operational_category": "OPERATION",
-      "description": "Find eligible approved release stages due for execution and invoke the governed release scheduling service.",
-      "purpose": "Queue scheduled release work",
+      "description": "Start each due PLANNED or BLOCKED stage of an approved or running release with an automated executor, as the release approver. A stage whose window has passed, or whose start is refused, is BLOCKED with the reason; manual executors are never started automatically.",
+      "purpose": "Schedule eligible stage operations",
       "actor": "Worker",
-      "instructions": "Find eligible approved release stages due for execution and invoke the governed release scheduling service.",
+      "instructions": "Start each due PLANNED or BLOCKED stage of an approved or running release with an automated executor, as the release approver. A stage whose window has passed, or whose start is refused, is BLOCKED with the reason; manual executors are never started automatically.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Approved stages and scheduled dates available.",
       "inputs": "Approved stages and scheduled dates",
-      "outputs": "Queued stage operations",
+      "outputs": "Queued or blocked stage operations",
       "prerequisites": "Approved stages and scheduled dates; applicable source-record permissions and scope.",
       "completion_evidence": "Queued stage operations. Retain the source record and supporting evidence.",
       "destinations": [
@@ -34970,6 +36476,42 @@
         "governance/services/releases.py#schedule_releases"
       ],
       "element_id": "Activity_release_delivery_schedule_schedule",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-schedule-overdue",
+      "code": "GOVTIC-3.3.2.9.2",
+      "name": "Flag operations past their deadline",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-schedule",
+      "operational_category": "OPERATION",
+      "description": "Move every running operation whose executor did not confirm the result by its deadline, and its stage, to awaiting confirmation, so an operator confirms the result.",
+      "purpose": "Schedule eligible stage operations",
+      "actor": "Worker",
+      "instructions": "Move every running operation whose executor did not confirm the result by its deadline, and its stage, to awaiting confirmation, so an operator confirms the result.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Running operation past its executor deadline.",
+      "inputs": "Running operations and deadlines",
+      "outputs": "Operations awaiting confirmation",
+      "prerequisites": "Running operation with a passed deadline.",
+      "completion_evidence": "VERIFYING event with the missed-deadline reason in the release history.",
+      "destinations": [
+        {
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
+        }
+      ],
+      "sources": [
+        "governance/services/releases.py#schedule_releases"
+      ],
+      "element_id": "Activity_release_delivery_schedule_overdue",
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -35016,28 +36558,66 @@
       "level_label": "Task",
       "parent": "release-delivery-execute",
       "operational_category": "OPERATION",
-      "description": "Recheck authority, readiness, artifact integrity and executor availability, then dispatch the queued operation. A recovered worker does not assume an already sent operation failed to execute.",
-      "purpose": "Request stage execution",
+      "description": "Recheck authority, readiness, artifact integrity and executor availability, then send the queued operation. A refusal cancels the operation and blocks the stage; a delivery error leaves it awaiting confirmation. A recovered worker does not assume an already sent operation failed to execute.",
+      "purpose": "Start stage execution",
       "actor": "Worker",
-      "instructions": "Recheck authority, readiness, artifact integrity and executor availability, then dispatch the queued operation. A recovered worker does not assume an already sent operation failed to execute.",
+      "instructions": "Recheck authority, readiness, artifact integrity and executor availability, then send the queued operation. A refusal cancels the operation and blocks the stage; a delivery error leaves it awaiting confirmation. A recovered worker does not assume an already sent operation failed to execute.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Queued release execution available.",
       "inputs": "Queued release execution",
-      "outputs": "Dispatched operation or recorded failure",
+      "outputs": "Dispatched, refused or awaiting-confirmation operation",
       "prerequisites": "Queued release execution; applicable scope and source permissions.",
       "completion_evidence": "Dispatched operation or recorded failure. Verify the resulting source record.",
       "destinations": [
         {
-          "route": "management:release-list",
-          "label": "Releases",
-          "args": []
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
         }
       ],
       "sources": [
         "integrations/release_transport.py#dispatch_release"
       ],
       "element_id": "Activity_release_delivery_execute_dispatch",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-execute-confirm",
+      "code": "GOVTIC-3.3.2.4.5",
+      "name": "Confirm the awaited execution result",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-execute",
+      "operational_category": "OPERATION",
+      "description": "Record whether the operation succeeded or failed, with evidence. For a manual executor also record who deployed it and when: not before dispatch, not in the future and inside the authorized window. The result is applied like an executor callback.",
+      "purpose": "Start stage execution",
+      "actor": "Release operator",
+      "instructions": "Record whether the operation succeeded or failed, with evidence. For a manual executor also record who deployed it and when: not before dispatch, not in the future and inside the authorized window. The result is applied like an executor callback.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Stage awaiting confirmation: manual executor, no callback by the deadline or delivery error.",
+      "inputs": "Operation awaiting confirmation and deployment evidence",
+      "outputs": "Confirmed deployment or failure",
+      "prerequisites": "Stage with an operation awaiting confirmation; release execution authority in the stage unit.",
+      "completion_evidence": "Confirmed result with operator evidence, and performer and time for a manual executor.",
+      "destinations": [
+        {
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
+        }
+      ],
+      "sources": [
+        "integrations/release_transport.py#resolve_execution"
+      ],
+      "element_id": "Activity_release_delivery_execute_confirm",
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -35077,6 +36657,40 @@
       ]
     },
     {
+      "key": "release-delivery-plan-replan",
+      "code": "GOVTIC-3.3.2.2.3",
+      "name": "Replan an open release",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-plan",
+      "operational_category": "OPERATION",
+      "description": "With release update authority and a justification, return an open release to DRAFT: the approval is cleared, unstarted stages return to PLANNED without blockers and the owner receives a new approval task. Refused while an operation awaits confirmation.",
+      "purpose": "Plan release and stages",
+      "inputs": "Open release and replanning justification",
+      "outputs": "Release back in planning",
+      "actor": "Release manager",
+      "element_id": "Activity_release_delivery_plan_replan",
+      "sources": [
+        "governance/services/releases.py#replan_release"
+      ],
+      "instructions": "With release update authority and a justification, return an open release to DRAFT: the approval is cleared, unstarted stages return to PLANNED without blockers and the owner receives a new approval task. Refused while an operation awaits confirmation.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Approved or running release needs another plan, or a stage is blocked.",
+      "prerequisites": "DRAFT, APPROVED or RUNNING release with no queued, running or unconfirmed operation; release update authority in its unit.",
+      "completion_evidence": "REPLANNED event with justification in the release history.",
+      "destinations": [
+        {
+          "route": "management:release-list",
+          "label": "Releases",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
       "key": "release-delivery-activate-request",
       "code": "GOVTIC-3.3.2.8.2",
       "level": "TASK",
@@ -35101,9 +36715,11 @@
       "completion_evidence": "Queued activation request. Verify the resulting source record.",
       "destinations": [
         {
-          "route": "management:release-list",
-          "label": "Releases",
-          "args": []
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
         }
       ],
       "rules": [
@@ -35125,14 +36741,172 @@
         "governance/services/release_activation.py#finish_activation"
       ],
       "name": "Apply confirmed activation result",
-      "description": "Apply the authenticated executor result to external activation and availability state, preserving operation evidence and failure outcomes.",
+      "description": "Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.",
       "purpose": "Request and confirm activation",
-      "instructions": "Apply the authenticated executor result to external activation and availability state, preserving operation evidence and failure outcomes.",
+      "instructions": "Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Authenticated activation result available.",
       "prerequisites": "Authenticated activation result; applicable scope and source permissions.",
       "completion_evidence": "Confirmed availability or activation failure. Verify the resulting source record.",
+      "destinations": [
+        {
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-activate-deactivate",
+      "code": "GOVTIC-3.3.2.8.4",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-activate",
+      "operational_category": "OPERATION",
+      "inputs": "Available stage requiring external activation and reason",
+      "outputs": "Queued deactivation request",
+      "actor": "Release operator",
+      "element_id": "Activity_release_delivery_activate_deactivate",
+      "sources": [
+        "governance/services/release_activation.py#start_activation",
+        "governance/services/release_activation.py#validate_activation"
+      ],
+      "name": "Request deactivation for users",
+      "description": "With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it.",
+      "purpose": "Request and confirm activation",
+      "instructions": "With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Available stage must be withdrawn from users.",
+      "prerequisites": "ACCEPTED stage with external activation; release reversal authority in the stage unit; no pending operation on the target.",
+      "completion_evidence": "Deactivation request in the release history.",
+      "destinations": [
+        {
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-activate-resolve",
+      "code": "GOVTIC-3.3.2.8.5",
+      "name": "Confirm the awaited activation result",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-activate",
+      "operational_category": "OPERATION",
+      "description": "When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence.",
+      "purpose": "Request and confirm activation",
+      "actor": "Release operator",
+      "instructions": "When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Activation or deactivation awaiting confirmation.",
+      "inputs": "Operation awaiting confirmation and evidence",
+      "outputs": "Confirmed activation result",
+      "prerequisites": "Operation awaiting confirmation; release execution authority for activation, reversal authority for deactivation.",
+      "completion_evidence": "Confirmed result with operator evidence.",
+      "destinations": [
+        {
+          "route": "management:release-workspace",
+          "label": "Release stages",
+          "args": [
+            "stages"
+          ]
+        }
+      ],
+      "sources": [
+        "integrations/release_transport.py#resolve_execution"
+      ],
+      "element_id": "Activity_release_delivery_activate_resolve",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "release-delivery-cancel",
+      "code": "GOVTIC-3.3.2.10",
+      "name": "Cancel unstarted release",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "release-delivery",
+      "operational_category": "OPERATION",
+      "description": "With release delete authority and a justification, cancel a DRAFT or APPROVED release that has no started stage and no pending operation. A release with executions keeps its results and is closed instead.",
+      "purpose": "Cancel unstarted release",
+      "inputs": "DRAFT or APPROVED release and justification",
+      "outputs": "Cancelled release",
+      "actor": "Release manager",
+      "element_id": "Activity_cancel",
+      "sources": [
+        "governance/services/releases.py#cancel_release"
+      ],
+      "trigger": "Release no longer needed before any stage starts.",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Release manager"
+        },
+        {
+          "id": "cancel",
+          "task_key": "release-delivery-cancel-cancel"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Release manager"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "cancel",
+          "label": ""
+        },
+        {
+          "source": "cancel",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "release-delivery-cancel-cancel",
+      "code": "GOVTIC-3.3.2.10.1",
+      "name": "Cancel unstarted release",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "release-delivery-cancel",
+      "operational_category": "OPERATION",
+      "description": "With release delete authority and a justification, cancel a DRAFT or APPROVED release that has no started stage and no pending operation. A release with executions keeps its results and is closed instead.",
+      "purpose": "Cancel unstarted release",
+      "inputs": "DRAFT or APPROVED release and justification",
+      "outputs": "Cancelled release",
+      "actor": "Release manager",
+      "element_id": "Activity_release_delivery_cancel_cancel",
+      "sources": [
+        "governance/services/releases.py#cancel_release"
+      ],
+      "instructions": "With release delete authority and a justification, cancel a DRAFT or APPROVED release that has no started stage and no pending operation. A release with executions keeps its results and is closed instead.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Release no longer needed before any stage starts.",
+      "prerequisites": "DRAFT or APPROVED release without started stages or pending operations; release delete authority in its unit.",
+      "completion_evidence": "CANCELLED event with justification in the release history.",
       "destinations": [
         {
           "route": "management:release-list",
@@ -35169,9 +36943,11 @@
       "completion_evidence": "Recorded service observation. Retain the source event and interval evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service measurements",
+          "args": [
+            "observations"
+          ]
         }
       ],
       "rules": [
@@ -35186,7 +36962,7 @@
       "level_label": "Task",
       "parent": "service-levels-observe",
       "operational_category": "OPERATION",
-      "description": "Import the configured operational service measurement with its external source identity under the approved agreement and authorized integration scope.",
+      "description": "Import a resolved GLPI ticket of a service with an agreement as an observation with its external identity, response and resolution minutes and no availability. Imports are recorded as INCOMPLETE and never become a measurement.",
       "purpose": "Record service observation",
       "inputs": "Configured external measurement and mapping",
       "outputs": "Imported service observation",
@@ -35195,7 +36971,7 @@
       "sources": [
         "integrations/operations.py#import_service_measurement"
       ],
-      "instructions": "Import the configured operational service measurement with its external source identity under the approved agreement and authorized integration scope.",
+      "instructions": "Import a resolved GLPI ticket of a service with an agreement as an observation with its external identity, response and resolution minutes and no availability. Imports are recorded as INCOMPLETE and never become a measurement.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Configured external measurement and mapping available.",
@@ -35203,9 +36979,11 @@
       "completion_evidence": "Imported service observation. Retain the source event and interval evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service measurements",
+          "args": [
+            "observations"
+          ]
         }
       ],
       "rules": [
@@ -35220,10 +36998,10 @@
       "level_label": "Task",
       "parent": "service-levels-observe",
       "operational_category": "OPERATION",
-      "description": "Combine comparable, disjoint complete intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements; breaches create service improvements.",
+      "description": "For a COMPLETE observation, combine comparable, disjoint intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements.",
       "purpose": "Record service observation",
       "inputs": "Recorded observations and agreement obligations",
-      "outputs": "Draft measurement or reconciliation evidence and breach improvement",
+      "outputs": "Draft measurement or reconciliation evidence",
       "actor": "GovTIC",
       "element_id": "Activity_service_levels_observe_project",
       "sources": [
@@ -35231,17 +37009,56 @@
         "governance/services/service_management.py#_project_observation",
         "governance/services/service_management.py#ingest_observation"
       ],
-      "instructions": "Combine comparable, disjoint complete intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements; breaches create service improvements.",
+      "instructions": "For a COMPLETE observation, combine comparable, disjoint intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Recorded observations and agreement obligations available.",
       "prerequisites": "Approved agreement, valid observation interval and source-record authority.",
-      "completion_evidence": "Draft measurement or reconciliation evidence and breach improvement. Retain the source event and interval evidence.",
+      "completion_evidence": "Draft measurement or reconciliation evidence. Retain the source event and interval evidence.",
       "destinations": [
         {
-          "route": "management:service-management",
-          "label": "Service management",
-          "args": []
+          "route": "management:service-management-list",
+          "label": "Service measurements",
+          "args": [
+            "observations"
+          ]
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "service-levels-observe-breach",
+      "code": "GOVTIC-3.2.2.2.5",
+      "name": "Open a breach improvement",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "service-levels-observe",
+      "operational_category": "OPERATION",
+      "description": "When the observation misses the availability target or exceeds the response or resolution time, open one improvement per observation for the agreement owner, due in seven days. This applies to complete and incomplete observations.",
+      "purpose": "Record service observation",
+      "inputs": "Recorded observation and agreement targets",
+      "outputs": "Breach improvement for the agreement owner",
+      "actor": "GovTIC",
+      "element_id": "Activity_service_levels_observe_breach",
+      "sources": [
+        "governance/services/service_management.py#ingest_observation",
+        "governance/services/service_management.py#open_improvement"
+      ],
+      "instructions": "When the observation misses the availability target or exceeds the response or resolution time, open one improvement per observation for the agreement owner, due in seven days. This applies to complete and incomplete observations.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Recorded observation compared with the agreement targets.",
+      "prerequisites": "Recorded observation under an approved agreement.",
+      "completion_evidence": "Service improvement keyed to the observation and notified to its owner.",
+      "destinations": [
+        {
+          "route": "management:service-management-list",
+          "label": "Service improvements",
+          "args": [
+            "improvements"
+          ]
         }
       ],
       "rules": [
@@ -35869,7 +37686,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 281,
-    "TASK": 334
+    "ACTIVITY": 289,
+    "TASK": 354
   }
 }

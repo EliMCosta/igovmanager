@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-handover-check" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_service-handover-check">
-    <bpmn:participant id="Pool" name="Check delivery readiness" processRef="Process_service-handover-check" />
+    <bpmn:participant id="Pool" name="Check acceptance conditions" processRef="Process_service-handover-check" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-handover-check" isExecutable="false">
-    <bpmn:documentation>Validate the handover and applicable delivery conditions against its planning context.</bpmn:documentation>
+    <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:serviceTask id="Activity_service_handover_check_1" name="Check delivery readiness">
-      <bpmn:documentation>Validate the handover and applicable delivery conditions against its planning context.</bpmn:documentation>
+    <bpmn:serviceTask id="Activity_service_handover_check_1" name="Check acceptance conditions">
+      <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

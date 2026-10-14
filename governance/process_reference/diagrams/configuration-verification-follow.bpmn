@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Reconcile through improvement work" processRef="Process_configuration-verification-follow" />
   </bpmn:collaboration>
   <bpmn:process id="Process_configuration-verification-follow" isExecutable="false">
-    <bpmn:documentation>Follow the linked improvement and obtain independent verification of its effectiveness.</bpmn:documentation>
+    <bpmn:documentation>The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Service manager">
+      <bpmn:lane id="Lane_0" name="Improvement owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_configuration_verification_follow_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_configuration_verification_follow_1" name="Reconcile through improvement work">
-      <bpmn:documentation>Follow the linked improvement and obtain independent verification of its effectiveness.</bpmn:documentation>
+    <bpmn:userTask id="Activity_configuration_verification_follow_1" name="Treat the reconciliation improvement">
+      <bpmn:documentation>The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Assess impact and authorization route" processRef="Process_change-control-assess" />
   </bpmn:collaboration>
   <bpmn:process id="Process_change-control-assess" isExecutable="false">
-    <bpmn:documentation>Capture impact and conflicts; select an eligible reviewer or applicable standard policy.</bpmn:documentation>
+    <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Change manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_change_control_assess_1" name="Assess impact and authorization route">
-      <bpmn:documentation>Capture impact and conflicts; select an eligible reviewer or applicable standard policy.</bpmn:documentation>
+      <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

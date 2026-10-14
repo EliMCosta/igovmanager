@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Execute authorized change" processRef="Process_change-control-execute" />
   </bpmn:collaboration>
   <bpmn:process id="Process_change-control-execute" isExecutable="false">
-    <bpmn:documentation>Coordinate the authorized execution through its delivery records.</bpmn:documentation>
+    <bpmn:documentation>Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Change manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_change_control_execute_1" name="Execute authorized change">
-      <bpmn:documentation>Coordinate the authorized execution through its delivery records.</bpmn:documentation>
+      <bpmn:documentation>Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -18,9 +18,11 @@
         <bpmn:flowNodeRef>Activity_operate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_obsolete</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Authorized approver">
         <bpmn:flowNodeRef>Activity_approve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_revoke</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Practice or policy needs definition">
@@ -28,171 +30,225 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Define practice or policy" calledElement="Process_service-practices-prepare">
-      <bpmn:documentation>Record process practice, operational scope and the required supporting documentation.</bpmn:documentation>
+      <bpmn:documentation>Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_policy" name="Change policy?">
       <bpmn:documentation>Change policy?</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_approve" name="Approve eligible record" calledElement="Process_service-practices-approve">
-      <bpmn:documentation>Independently approve the applicable change policy through its service-management action; practice definitions themselves have no approval state.</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:documentation>A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_operate" name="Apply governed practice" calledElement="Process_service-practices-operate">
       <bpmn:documentation>Use the documented practice and current approved policies in service operation and change authorization.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_review" name="Review or revoke policy" calledElement="Process_service-practices-review">
-      <bpmn:documentation>Review effectiveness and validity; revoke an obsolete policy with a reason.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_review" name="Review practice or policy" calledElement="Process_service-practices-review">
+      <bpmn:documentation>When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Practice or policy reviewed">
       <bpmn:documentation>Practice or policy reviewed</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:startEvent id="Event_schedule_start" name="Maintenance due">
       <bpmn:documentation>Maintenance due</bpmn:documentation>
-      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_schedule" name="Schedule practice reviews" calledElement="Process_service-practices-schedule">
       <bpmn:documentation>Schedule review notifications for due service-management records and their responsible actors.</bpmn:documentation>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_schedule_end" name="Maintenance recorded">
       <bpmn:documentation>Maintenance recorded</bpmn:documentation>
-      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_obsolete" name="Revoke the policy?">
+      <bpmn:documentation>Revoke the policy?</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_revoke" name="Revoke obsolete policy" calledElement="Process_service-practices-revoke">
+      <bpmn:documentation>A holder of change review approval authority revokes the approved policy with a reason. Standard changes can no longer be authorized by it, and changes it authorized lose their authorization.</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:callActivity>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_policy" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_approve" targetRef="Activity_operate" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_operate" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_review" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_6" name="Yes" sourceRef="Gateway_policy" targetRef="Activity_approve" />
-    <bpmn:sequenceFlow id="Flow_7" name="Practice only" sourceRef="Gateway_policy" targetRef="Activity_operate" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Event_schedule_start" targetRef="Activity_schedule" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_schedule" targetRef="Event_schedule_end" />
+    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_policy" targetRef="Activity_approve" />
+    <bpmn:sequenceFlow id="Flow_6" name="Practice only" sourceRef="Gateway_policy" targetRef="Activity_operate" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Event_schedule_start" targetRef="Activity_schedule" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_schedule" targetRef="Event_schedule_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_review" targetRef="Gateway_obsolete" />
+    <bpmn:sequenceFlow id="Flow_10" name="Obsolete policy" sourceRef="Gateway_obsolete" targetRef="Activity_revoke" />
+    <bpmn:sequenceFlow id="Flow_11" name="Practice or policy kept" sourceRef="Gateway_obsolete" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_revoke" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_service-practices">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2340" height="840" />
+        <dc:Bounds x="40" y="40" width="2760" height="1056" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2310" height="280" />
+        <dc:Bounds x="70" y="40" width="2730" height="352" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="2310" height="280" />
+        <dc:Bounds x="70" y="392" width="2730" height="352" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="2310" height="280" />
+        <dc:Bounds x="70" y="744" width="2730" height="352" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="757" y="492" width="36" height="36" />
+        <dc:Bounds x="757" y="636" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="720" y="540" width="110" height="42" />
+          <dc:Bounds x="720" y="684" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="906" y="466" width="158" height="88" />
+        <dc:Bounds x="906" y="610" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_policy_di" bpmnElement="Gateway_policy">
-        <dc:Bounds x="1170" y="485" width="50" height="50" />
+        <dc:Bounds x="1170" y="629" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="547" width="110" height="42" />
+          <dc:Bounds x="1140" y="691" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_approve_di" bpmnElement="Activity_approve" isExpanded="false">
-        <dc:Bounds x="1326" y="746" width="158" height="88" />
+        <dc:Bounds x="1326" y="962" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_operate_di" bpmnElement="Activity_operate" isExpanded="false">
-        <dc:Bounds x="1536" y="466" width="158" height="88" />
+        <dc:Bounds x="1536" y="610" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="1746" y="466" width="158" height="88" />
+        <dc:Bounds x="1746" y="610" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2017" y="492" width="36" height="36" />
+        <dc:Bounds x="2437" y="636" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1980" y="540" width="110" height="42" />
+          <dc:Bounds x="2400" y="684" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_schedule_start_di" bpmnElement="Event_schedule_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="127" y="284" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="90" y="332" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_schedule_di" bpmnElement="Activity_schedule" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="258" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_schedule_end_di" bpmnElement="Event_schedule_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="547" y="284" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="510" y="332" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_obsolete_di" bpmnElement="Gateway_obsolete">
+        <dc:Bounds x="2010" y="629" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1980" y="691" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_revoke_di" bpmnElement="Activity_revoke" isExpanded="false">
+        <dc:Bounds x="2166" y="962" width="158" height="88" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="793" y="510" />
-        <di:waypoint x="906" y="510" />
+        <di:waypoint x="793" y="654" />
+        <di:waypoint x="906" y="654" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1064" y="510" />
-        <di:waypoint x="1170" y="510" />
+        <di:waypoint x="1064" y="654" />
+        <di:waypoint x="1170" y="654" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1484" y="790" />
-        <di:waypoint x="1500" y="790" />
-        <di:waypoint x="1500" y="360" />
-        <di:waypoint x="1520" y="360" />
-        <di:waypoint x="1520" y="510" />
-        <di:waypoint x="1536" y="510" />
+        <di:waypoint x="1484" y="1006" />
+        <di:waypoint x="1500" y="1006" />
+        <di:waypoint x="1500" y="432" />
+        <di:waypoint x="1520" y="432" />
+        <di:waypoint x="1520" y="654" />
+        <di:waypoint x="1536" y="654" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1694" y="510" />
-        <di:waypoint x="1746" y="510" />
+        <di:waypoint x="1694" y="654" />
+        <di:waypoint x="1746" y="654" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1904" y="510" />
-        <di:waypoint x="2017" y="510" />
+        <di:waypoint x="1220" y="654" />
+        <di:waypoint x="1236" y="654" />
+        <di:waypoint x="1236" y="446" />
+        <di:waypoint x="1310" y="446" />
+        <di:waypoint x="1310" y="1006" />
+        <di:waypoint x="1326" y="1006" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1270" y="416" width="60" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1220" y="510" />
-        <di:waypoint x="1236" y="510" />
-        <di:waypoint x="1236" y="374" />
-        <di:waypoint x="1310" y="374" />
-        <di:waypoint x="1310" y="790" />
-        <di:waypoint x="1326" y="790" />
+        <di:waypoint x="1220" y="654" />
+        <di:waypoint x="1236" y="654" />
+        <di:waypoint x="1236" y="482" />
+        <di:waypoint x="1520" y="482" />
+        <di:waypoint x="1520" y="654" />
+        <di:waypoint x="1536" y="654" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1270" y="344" width="60" height="26" />
+          <dc:Bounds x="1359.5" y="452" width="91" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1220" y="510" />
-        <di:waypoint x="1236" y="510" />
-        <di:waypoint x="1236" y="410" />
-        <di:waypoint x="1520" y="410" />
-        <di:waypoint x="1520" y="510" />
-        <di:waypoint x="1536" y="510" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1359.5" y="380" width="91" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="163" y="302" />
+        <di:waypoint x="276" y="302" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="434" y="302" />
+        <di:waypoint x="547" y="302" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="1904" y="654" />
+        <di:waypoint x="2010" y="654" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="2060" y="654" />
+        <di:waypoint x="2076" y="654" />
+        <di:waypoint x="2076" y="518" />
+        <di:waypoint x="2150" y="518" />
+        <di:waypoint x="2150" y="1006" />
+        <di:waypoint x="2166" y="1006" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2087.5" y="488" width="105" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="2060" y="654" />
+        <di:waypoint x="2076" y="654" />
+        <di:waypoint x="2076" y="554" />
+        <di:waypoint x="2421" y="554" />
+        <di:waypoint x="2421" y="654" />
+        <di:waypoint x="2437" y="654" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2164.5" y="524" width="161" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="2324" y="1006" />
+        <di:waypoint x="2340" y="1006" />
+        <di:waypoint x="2340" y="590" />
+        <di:waypoint x="2421" y="590" />
+        <di:waypoint x="2421" y="654" />
+        <di:waypoint x="2437" y="654" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

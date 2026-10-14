@@ -59793,3 +59793,1255 @@ msgstr "Tarea manual completada o cancelada, en un proyecto abierto o sin proyec
 msgctxt "process reference"
 msgid "Reopened task with its reason in the task history."
 msgstr "Tarea reabierta con su motivo en el historial de la tarea."
+
+msgctxt "process reference"
+msgid "An approved policy revision is immutable: a change of terms is a new revision approved again. Approving and revoking a policy need change review approval authority; the approver cannot be the policy owner."
+msgstr "Una revisión de política aprobada es inmutable: cambiar los términos exige una nueva revisión, aprobada de nuevo. Aprobar y revocar una política requieren autoridad de aprobación de revisión de cambios; quien aprueba no puede ser el responsable de la política."
+
+msgctxt "process reference"
+msgid "Revoke the policy?: Obsolete policy → Revoke obsolete policy; Practice or policy kept → Practice or policy reviewed."
+msgstr "¿Revocar la política?: Política obsoleta → Revocar política obsoleta; Práctica o política mantenida → Práctica o política revisada."
+
+msgctxt "process reference"
+msgid "Review practice or policy"
+msgstr "Revisar práctica o política"
+
+msgctxt "process reference"
+msgid "Revoke the policy?"
+msgstr "¿Revocar la política?"
+
+msgctxt "process reference"
+msgid "Revoke obsolete policy"
+msgstr "Revocar política obsoleta"
+
+msgctxt "process reference"
+msgid "Obsolete policy"
+msgstr "Política obsoleta"
+
+msgctxt "process reference"
+msgid "Practice or policy kept"
+msgstr "Práctica o política mantenida"
+
+msgctxt "process reference"
+msgid "Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode)."
+msgstr "Registrar la práctica del proceso (referencia del marco, aplicabilidad, criterios de entrada y salida, intervalo de revisión) o una política de cambio en borrador (alcance, vigencia, fecha de revisión, límites, pruebas, plan de retroceso y modo)."
+
+msgctxt "process reference"
+msgid "Process practices"
+msgstr "Prácticas de proceso"
+
+msgctxt "process reference"
+msgid "Change policies"
+msgstr "Políticas de cambio"
+
+msgctxt "process reference"
+msgid "A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state."
+msgstr "Un titular de autoridad de aprobación de revisión de cambios, distinto del responsable de la política, aprueba la revisión en borrador de la política de cambio. El alcance debe pertenecer a la unidad de la política y la vigencia y la fecha de revisión deben estar al día; las definiciones de práctica no tienen estado de aprobación."
+
+msgctxt "process reference"
+msgid "When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation."
+msgstr "Cuando vence el intervalo de revisión o la fecha de revisión de la política, el responsable evalúa la capacidad de la práctica o la eficacia de la política. Una política que necesita otros términos recibe una nueva revisión; una obsoleta se envía a revocación."
+
+msgctxt "process reference"
+msgid "Reviewed practice or policy"
+msgstr "Práctica o política revisada"
+
+msgctxt "process reference"
+msgid "Reviewed practice or policy. Verify the resulting source record and its recorded evidence."
+msgstr "Práctica o política revisada. Verificar el registro de origen resultante y la evidencia registrada."
+
+msgctxt "process reference"
+msgid "Only a complete observation becomes a draft measurement. Incomplete observations, including every GLPI import, are kept as evidence without a measurement."
+msgstr "Solo una observación completa se convierte en medición en borrador. Las observaciones incompletas, incluida toda importación de GLPI, quedan como evidencia sin medición."
+
+msgctxt "process reference"
+msgid "Execution evidence collection starts on its own when a release operation is confirmed; it is not a choice of the service manager."
+msgstr "La recopilación de evidencia de ejecución empieza sola cuando se confirma una operación de lanzamiento; no es una elección del gestor de servicios."
+
+msgctxt "process reference"
+msgid "Release execution confirmed"
+msgstr "Ejecución de lanzamiento confirmada"
+
+msgctxt "process reference"
+msgid "Evidence attached to control test"
+msgstr "Evidencia adjunta a la prueba de control"
+
+msgctxt "process reference"
+msgid "Define the agreement scope, service, contract when applicable and performance obligations, then submit the revision for independent approval."
+msgstr "Definir el alcance del acuerdo, el servicio, el contrato cuando corresponda y las obligaciones de desempeño, y luego enviar la revisión a aprobación independiente."
+
+msgctxt "process reference"
+msgid "Service agreements"
+msgstr "Acuerdos de servicio"
+
+msgctxt "process reference"
+msgid "Record the dated observation interval and evidence under a current approved service agreement. Preserve source event identity and explain the observation. Import a resolved GLPI ticket of a service with an agreement as an observation with its external identity, response and resolution minutes and no availability. Imports are recorded as INCOMPLETE and never become a measurement. For a COMPLETE observation, combine comparable, disjoint intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements. When the observation misses the availability target or exceeds the response or resolution time, open one improvement per observation for the agreement owner, due in seven days. This applies to complete and incomplete observations."
+msgstr "Registrar el intervalo de observación con fecha y la evidencia bajo un acuerdo de servicio aprobado vigente. Preservar la identidad del evento de origen y explicar la observación. Importar un ticket resuelto de GLPI de un servicio con acuerdo como observación, con su identidad externa, minutos de respuesta y de resolución y sin disponibilidad. Las importaciones se registran como INCOMPLETAS y nunca se convierten en medición. Para una observación COMPLETA, combinar intervalos comparables y disjuntos del mismo período en una medición en borrador ponderada por la duración. Conservar las observaciones en conflicto sin sobrescribir mediciones manuales o revisadas. Cuando la observación no alcanza la meta de disponibilidad o supera el tiempo de respuesta o de resolución, abrir una mejora por observación para el responsable del acuerdo, con plazo de siete días. Se aplica a observaciones completas e incompletas."
+
+msgctxt "process reference"
+msgid "Observation complete?"
+msgstr "¿Observación completa?"
+
+msgctxt "process reference"
+msgid "Incomplete, including GLPI imports"
+msgstr "Incompleta, incluidas importaciones de GLPI"
+
+msgctxt "process reference"
+msgid "Open a breach improvement"
+msgstr "Abrir mejora por incumplimiento"
+
+msgctxt "process reference"
+msgid "From an approved agreement linked to a contract, prepare the periodic monitoring record for a month with its gross amount, recommendation and rationale. It includes the approved contract-linked measurements of that month; a month already covered by a monitoring record is refused."
+msgstr "A partir de un acuerdo aprobado vinculado a un contrato, preparar el registro de seguimiento periódico de un mes con su importe bruto, recomendación y justificación. Incluye las mediciones aprobadas vinculadas al contrato de ese mes; un mes ya cubierto por un registro de seguimiento se rechaza."
+
+msgctxt "process reference"
+msgid "Service manager and contract inspector"
+msgstr "Gestor de servicios y fiscal de contrato"
+
+msgctxt "process reference"
+msgid "Service management update authority on the agreement, which shows the action, and contract inspection authority in the agreement unit; approved contract-linked measurements for the month."
+msgstr "Autoridad de actualización de gestión de servicios sobre el acuerdo, que muestra la acción, y autoridad de fiscalización de contratos en la unidad del acuerdo; mediciones aprobadas vinculadas al contrato en el mes."
+
+msgctxt "process reference"
+msgid "A need whose approved action is under assurance restriction cannot move to outcome verification until the handover of that action is accepted."
+msgstr "Una necesidad cuya acción aprobada está bajo restricción de aseguramiento no pasa a la verificación de resultado hasta que se acepte la transferencia a operación de esa acción."
+
+msgctxt "process reference"
+msgid "Acceptance conditions met?: Yes → Accept operational responsibility; Not yet: complete the linked work → Check acceptance conditions."
+msgstr "¿Condiciones de aceptación cumplidas?: Sí → Aceptar la responsabilidad operativa; Todavía no: completar el trabajo vinculado → Verificar las condiciones de aceptación."
+
+msgctxt "process reference"
+msgid "Check acceptance conditions"
+msgstr "Verificar las condiciones de aceptación"
+
+msgctxt "process reference"
+msgid "Acceptance conditions met?"
+msgstr "¿Condiciones de aceptación cumplidas?"
+
+msgctxt "process reference"
+msgid "Unblock need outcome verification"
+msgstr "Habilitar la verificación de resultado de la necesidad"
+
+msgctxt "process reference"
+msgid "Not yet: complete the linked work"
+msgstr "Todavía no: completar el trabajo vinculado"
+
+msgctxt "process reference"
+msgid "A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task."
+msgstr "Un gestor o miembro del equipo del ciclo de planificación registra el responsable operativo, el servicio, la tarea vinculada, la etapa de lanzamiento y los requisitos de soporte y recuperación de una acción de una revisión de plan aprobada. El responsable recibe la tarea de aceptación."
+
+msgctxt "process reference"
+msgid "Action of an APPROVED plan revision; planning management authority as cycle owner or team member."
+msgstr "Acción de una revisión de plan APROBADA; autoridad de gestión de la planificación como responsable o miembro del equipo del ciclo."
+
+msgctxt "process reference"
+msgid "On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed."
+msgstr "En la aceptación, verificar que la tarea vinculada está COMPLETADA, la etapa de lanzamiento vinculada está ACEPTADA y toda transición de arquitectura de la acción está realizada. De lo contrario, la aceptación se rechaza hasta completar ese trabajo."
+
+msgctxt "process reference"
+msgid "Handover, linked task, release stage and architecture transitions"
+msgstr "Transferencia a operación, tarea vinculada, etapa de lanzamiento y transiciones de arquitectura"
+
+msgctxt "process reference"
+msgid "Acceptance allowed or refused"
+msgstr "Aceptación permitida o rechazada"
+
+msgctxt "process reference"
+msgid "Operational owner asks to accept the handover."
+msgstr "El responsable operativo solicita aceptar la transferencia a operación."
+
+msgctxt "process reference"
+msgid "Prepared handover."
+msgstr "Transferencia a operación preparada."
+
+msgctxt "process reference"
+msgid "Refusal message naming the missing condition, or acceptance."
+msgstr "Mensaje de rechazo que indica la condición pendiente, o aceptación."
+
+msgctxt "process reference"
+msgid "Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes."
+msgstr "Solo el responsable operativo designado acepta la transferencia a operación: con autoridad de ejecución de servicios sobre el servicio vinculado o, sin servicio, con autoridad de ejecución de la planificación en el ciclo. La definición aceptada se congela y la tarea de aceptación se cierra."
+
+msgctxt "process reference"
+msgid "Linked task DONE, release stage ACCEPTED and architecture transitions realized; actor is the operational owner."
+msgstr "Tarea vinculada COMPLETADA, etapa de lanzamiento ACEPTADA y transiciones de arquitectura realizadas; el actor es el responsable operativo."
+
+msgctxt "process reference"
+msgid "When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover."
+msgstr "Cuando una necesidad pasa a la verificación de resultado, rechazarlo mientras una acción aprobada de la necesidad bajo restricción de aseguramiento no tenga transferencia a operación aceptada."
+
+msgctxt "process reference"
+msgid "Need, approved actions and accepted handovers"
+msgstr "Necesidad, acciones aprobadas y transferencias a operación aceptadas"
+
+msgctxt "process reference"
+msgid "Outcome verification allowed"
+msgstr "Verificación de resultado permitida"
+
+msgctxt "process reference"
+msgid "Need of a handed-over action moves to outcome verification."
+msgstr "La necesidad de una acción transferida a operación pasa a la verificación de resultado."
+
+msgctxt "process reference"
+msgid "Need linked to an action of an approved plan revision."
+msgstr "Necesidad vinculada a una acción de una revisión de plan aprobada."
+
+msgctxt "process reference"
+msgid "Need in outcome verification, or refusal asking to accept the handover first."
+msgstr "Necesidad en verificación de resultado, o rechazo que pide aceptar antes la transferencia a operación."
+
+msgctxt "process reference"
+msgid "The improvement is linked to its observation by its source key, not by a record reference. Its owner never verifies it."
+msgstr "La mejora se vincula a su observación por la clave de origen, no por una referencia de registro. Su responsable nunca la verifica."
+
+msgctxt "process reference"
+msgid "Effective?: Effective → Configuration observation and drift record; Further improvement required → Reconcile through improvement work."
+msgstr "¿Eficaz?: Eficaz → Observación de configuración y registro de desviación; Se requiere más mejora → Conciliar mediante el trabajo de mejora."
+
+msgctxt "process reference"
+msgid "Verify reconciliation effectiveness"
+msgstr "Verificar la eficacia de la conciliación"
+
+msgctxt "process reference"
+msgid "Effective?"
+msgstr "¿Eficaz?"
+
+msgctxt "process reference"
+msgid "Effective"
+msgstr "Eficaz"
+
+msgctxt "process reference"
+msgid "Further improvement required"
+msgstr "Se requiere más mejora"
+
+msgctxt "process reference"
+msgid "Configuration observations"
+msgstr "Observaciones de configuración"
+
+msgctxt "process reference"
+msgid "Open one service improvement per drifting observation, keyed by the observation (source key configuration:<observation>), owned by the observation owner and due in two days. The owner is notified."
+msgstr "Abrir una mejora de servicio por observación con desviación, identificada por la observación (clave de origen configuration:<observación>), asignada al responsable de la observación y con plazo de dos días. Se notifica al responsable."
+
+msgctxt "process reference"
+msgid "The improvement owner starts the treatment and records the action taken; the independent verifiers are notified. A governance manager can also open an execution task for it."
+msgstr "El responsable de la mejora inicia el tratamiento y registra la acción realizada; se notifica a los verificadores independientes. Un gestor de gobernanza también puede abrir una tarea de ejecución para ella."
+
+msgctxt "process reference"
+msgid "Action taken awaiting verification"
+msgstr "Acción realizada en espera de verificación"
+
+msgctxt "process reference"
+msgid "Improvement owner"
+msgstr "Responsable de la mejora"
+
+msgctxt "process reference"
+msgid "Treat the reconciliation improvement"
+msgstr "Tratar la mejora de conciliación"
+
+msgctxt "process reference"
+msgid "Open configuration improvement owned by the actor."
+msgstr "Mejora de configuración abierta asignada al actor."
+
+msgctxt "process reference"
+msgid "Recorded action awaiting verification."
+msgstr "Acción registrada en espera de verificación."
+
+msgctxt "process reference"
+msgid "A holder of governance review authority other than the owner verifies the recorded action with evidence: effective closes the improvement; further improvement required returns it to its owner for another action."
+msgstr "Un titular de autoridad de revisión de gobernanza, distinto del responsable, verifica la acción registrada con evidencia: eficaz cierra la mejora; se requiere más mejora la devuelve a su responsable para otra acción."
+
+msgctxt "process reference"
+msgid "Recorded action and reconciliation evidence"
+msgstr "Acción registrada y evidencia de conciliación"
+
+msgctxt "process reference"
+msgid "Effective or returned improvement"
+msgstr "Mejora eficaz o devuelta"
+
+msgctxt "process reference"
+msgid "Improvement action recorded."
+msgstr "Acción de mejora registrada."
+
+msgctxt "process reference"
+msgid "Improvement awaiting verification; governance review authority in its unit; actor is not the owner."
+msgstr "Mejora en espera de verificación; autoridad de revisión de gobernanza en su unidad; el actor no es el responsable."
+
+msgctxt "process reference"
+msgid "Verification result, evidence, verifier and time."
+msgstr "Resultado de la verificación, evidencia, verificador y fecha."
+
+msgctxt "process reference"
+msgid "Automatic authorization requires an eligible approved automatic policy; an ineligible standard change is refused and stays editable. OBSERVE policies only record eligibility and leave the change awaiting the policy approver's decision. GLPI Change webhooks do not create local change assessments."
+msgstr "La autorización automática requiere una política automática aprobada y elegible; un cambio estándar no elegible se rechaza y sigue editable. Las políticas OBSERVE solo registran la elegibilidad y dejan el cambio a la espera de la decisión de quien aprobó la política. Los webhooks de Change de GLPI no crean evaluaciones de cambio locales."
+
+msgctxt "process reference"
+msgid "Release stages consolidate an approved change automatically. Emergency, failed or reverted changes get an independent post-change review."
+msgstr "Las etapas de lanzamiento consolidan automáticamente un cambio aprobado. Los cambios de emergencia, fallidos o revertidos reciben una revisión posterior al cambio independiente."
+
+msgctxt "process reference"
+msgid "Authorization route?: Normal or emergency change → Assess impact and authorization route; Standard change with policy → Validate and capture policy authorization; Withdraw or cancel → Cancel or withdraw change."
+msgstr "¿Vía de autorización?: Cambio normal o de emergencia → Evaluar impacto y vía de autorización; Cambio estándar con política → Validar y capturar la autorización de la política; Retirar o cancelar → Cancelar o retirar cambio."
+
+msgctxt "process reference"
+msgid "Policy outcome?: Automatic: authorized → Execute authorized change; Observe only: awaits decision → Review change independently; Not eligible: refused → Register change scope."
+msgstr "¿Resultado de la política?: Automática: autorizado → Ejecutar cambio autorizado; Solo observación: espera decisión → Revisar el cambio de forma independiente; No elegible: rechazado → Registrar alcance del cambio."
+
+msgctxt "process reference"
+msgid "Implementation outcome?: Release stages resolved → Consolidate outcome from release stages; Record the result → Record implemented or failed outcome; Replan after approval → Register change scope; Authorization outdated: resubmit → Authorization route?; Cancel → Cancel or withdraw change."
+msgstr "¿Resultado de la implementación?: Etapas de lanzamiento resueltas → Consolidar el resultado desde las etapas de lanzamiento; Registrar el resultado → Registrar resultado implementado o fallido; Replanificar tras la aprobación → Registrar alcance del cambio; Autorización desactualizada: volver a enviar → ¿Vía de autorización?; Cancelar → Cancelar o retirar cambio."
+
+msgctxt "process reference"
+msgid "Post-change review required?: Emergency, failed or reverted → Verify post-change review; No → Change outcome recorded."
+msgstr "¿Se requiere revisión posterior al cambio?: De emergencia, fallido o revertido → Verificar revisión posterior al cambio; No → Resultado del cambio registrado."
+
+msgctxt "process reference"
+msgid "Authorization route?"
+msgstr "¿Vía de autorización?"
+
+msgctxt "process reference"
+msgid "Policy outcome?"
+msgstr "¿Resultado de la política?"
+
+msgctxt "process reference"
+msgid "Implementation outcome?"
+msgstr "¿Resultado de la implementación?"
+
+msgctxt "process reference"
+msgid "Consolidate outcome from release stages"
+msgstr "Consolidar el resultado desde las etapas de lanzamiento"
+
+msgctxt "process reference"
+msgid "Cancel or withdraw change"
+msgstr "Cancelar o retirar cambio"
+
+msgctxt "process reference"
+msgid "Post-change review required?"
+msgstr "¿Se requiere revisión posterior al cambio?"
+
+msgctxt "process reference"
+msgid "Verify post-change review"
+msgstr "Verificar revisión posterior al cambio"
+
+msgctxt "process reference"
+msgid "Remind overdue post-change reviews"
+msgstr "Recordar revisiones posteriores al cambio vencidas"
+
+msgctxt "process reference"
+msgid "Reminders sent"
+msgstr "Recordatorios enviados"
+
+msgctxt "process reference"
+msgid "Normal or emergency change"
+msgstr "Cambio normal o de emergencia"
+
+msgctxt "process reference"
+msgid "Standard change with policy"
+msgstr "Cambio estándar con política"
+
+msgctxt "process reference"
+msgid "Withdraw or cancel"
+msgstr "Retirar o cancelar"
+
+msgctxt "process reference"
+msgid "Automatic: authorized"
+msgstr "Automática: autorizado"
+
+msgctxt "process reference"
+msgid "Observe only: awaits decision"
+msgstr "Solo observación: espera decisión"
+
+msgctxt "process reference"
+msgid "Not eligible: refused"
+msgstr "No elegible: rechazado"
+
+msgctxt "process reference"
+msgid "Release stages resolved"
+msgstr "Etapas de lanzamiento resueltas"
+
+msgctxt "process reference"
+msgid "Record the result"
+msgstr "Registrar el resultado"
+
+msgctxt "process reference"
+msgid "Replan after approval"
+msgstr "Replanificar tras la aprobación"
+
+msgctxt "process reference"
+msgid "Authorization outdated: resubmit"
+msgstr "Autorización desactualizada: volver a enviar"
+
+msgctxt "process reference"
+msgid "Emergency, failed or reverted"
+msgstr "De emergencia, fallido o revertido"
+
+msgctxt "process reference"
+msgid "Record the proposed change, class, affected records, owner and expected execution window. A change returned by its reviewer or replanned after approval becomes editable again."
+msgstr "Registrar el cambio propuesto, la clase, los registros afectados, el responsable y la ventana de ejecución prevista. Un cambio devuelto por su revisor o replanificado tras la aprobación vuelve a ser editable."
+
+msgctxt "process reference"
+msgid "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way."
+msgstr "Un titular de autoridad de ejecución de cambios captura el impacto, los servicios, procesos y contratos afectados y los cambios concurrentes, y designa un revisor con autoridad de revisión de cambios distinto de quien evalúa, solicita y es responsable. Un cambio aprobado con autorización desactualizada se vuelve a enviar de la misma forma."
+
+msgctxt "process reference"
+msgid "Targets in the change unit; change execution authority; DRAFT or RETURNED change, or APPROVED with an outdated authorization."
+msgstr "Objetivos en la unidad del cambio; autoridad de ejecución de cambios; cambio en BORRADOR o DEVUELTO, o APROBADO con autorización desactualizada."
+
+msgctxt "process reference"
+msgid "For a STANDARD change with a policy, submit it with the policy approver as reviewer and check the policy: approved and active, same unit, validity and review date, window, independent authority, evidence, scope, risk, duration, conflicts and usage limit. An ineligible change is refused and stays editable. An AUTOMATIC policy captures the authorization and approves; an OBSERVE policy records eligibility and leaves the change awaiting the policy approver's decision."
+msgstr "Para un cambio ESTÁNDAR con política, enviarlo con quien aprobó la política como revisor y verificar la política: aprobada y activa, misma unidad, vigencia y fecha de revisión, ventana, autoridad independiente, evidencias, alcance, riesgo, duración, conflictos y límite de uso. Un cambio no elegible se rechaza y sigue editable. Una política AUTOMÁTICA captura la autorización y aprueba; una política OBSERVE registra la elegibilidad y deja el cambio a la espera de la decisión de quien aprobó la política."
+
+msgctxt "process reference"
+msgid "Policy authorization snapshot, pending decision or refusal"
+msgstr "Instantánea de autorización por la política, decisión pendiente o rechazo"
+
+msgctxt "process reference"
+msgid "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified."
+msgstr "El revisor designado, nunca quien solicita, evalúa o es responsable, aprueba, rechaza o devuelve el cambio con la evidencia de la decisión. La aprobación captura la autorización; un cambio de emergencia necesita su motivo y una fecha de revisión posterior al cambio. Un titular de autoridad de reasignación de la revisión de cambios designa otro revisor elegible, que no sea quien solicita, evalúa o es responsable, con un motivo. Se notifica al nuevo revisor."
+
+msgctxt "process reference"
+msgid "Reviewer available?"
+msgstr "¿Revisor disponible?"
+
+msgctxt "process reference"
+msgid "Assigned reviewer decides"
+msgstr "El revisor designado decide"
+
+msgctxt "process reference"
+msgid "Reassign the decision"
+msgstr "Reasignar la decisión"
+
+msgctxt "process reference"
+msgid "Reassign the change decision"
+msgstr "Reasignar la decisión del cambio"
+
+msgctxt "process reference"
+msgid "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date."
+msgstr "El revisor designado, nunca quien solicita, evalúa o es responsable, aprueba, rechaza o devuelve el cambio con la evidencia de la decisión. La aprobación captura la autorización; un cambio de emergencia necesita su motivo y una fecha de revisión posterior al cambio."
+
+msgctxt "process reference"
+msgid "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified."
+msgstr "Un titular de autoridad de reasignación de la revisión de cambios designa otro revisor elegible, que no sea quien solicita, evalúa o es responsable, con un motivo. Se notifica al nuevo revisor."
+
+msgctxt "process reference"
+msgid "Change awaiting decision and eligible reviewer"
+msgstr "Cambio en espera de decisión y revisor elegible"
+
+msgctxt "process reference"
+msgid "Change with a new designated reviewer"
+msgstr "Cambio con un nuevo revisor designado"
+
+msgctxt "process reference"
+msgid "Change awaiting decision needs another reviewer."
+msgstr "El cambio en espera de decisión necesita otro revisor."
+
+msgctxt "process reference"
+msgid "ASSESSED change; change review reassignment authority in its unit."
+msgstr "Cambio EVALUADO; autoridad de reasignación de la revisión de cambios en su unidad."
+
+msgctxt "process reference"
+msgid "Reassignment with reason in the change history."
+msgstr "Reasignación con motivo en el historial del cambio."
+
+msgctxt "process reference"
+msgid "Coordinate the authorized execution through its release stages within the approved window. Then let the stages consolidate the outcome, record it manually, replan, resubmit an outdated authorization or cancel the change."
+msgstr "Coordinar la ejecución autorizada mediante sus etapas de lanzamiento dentro de la ventana aprobada. Luego, dejar que las etapas consoliden el resultado, registrarlo manualmente, replanificar, volver a enviar una autorización desactualizada o cancelar el cambio."
+
+msgctxt "process reference"
+msgid "A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED."
+msgstr "Un titular de autoridad de ejecución de cambios registra IMPLEMENTADO o FALLIDO, con notas, después del inicio planificado. IMPLEMENTADO requiere que toda etapa de lanzamiento obligatoria esté ACEPTADA."
+
+msgctxt "process reference"
+msgid "APPROVED change after its planned start; change execution authority in its unit."
+msgstr "Cambio APROBADO después de su inicio planificado; autoridad de ejecución de cambios en su unidad."
+
+msgctxt "process reference"
+msgid "After a stage acceptance, confirmed result or activation, an APPROVED change whose required stages are all ACCEPTED, FAILED or ROLLED_BACK becomes IMPLEMENTED when all are accepted and FAILED otherwise."
+msgstr "Tras una aceptación de etapa, un resultado confirmado o una activación, un cambio APROBADO cuyas etapas obligatorias están todas ACEPTADAS, FALLIDAS o REVERTIDAS pasa a IMPLEMENTADO cuando todas fueron aceptadas y a FALLIDO en los demás casos."
+
+msgctxt "process reference"
+msgid "Approved change and its required release stages"
+msgstr "Cambio aprobado y sus etapas de lanzamiento obligatorias"
+
+msgctxt "process reference"
+msgid "Implemented or failed change"
+msgstr "Cambio implementado o fallido"
+
+msgctxt "process reference"
+msgid "A required release stage of the change is resolved."
+msgstr "Se resuelve una etapa de lanzamiento obligatoria del cambio."
+
+msgctxt "process reference"
+msgid "APPROVED change with required release stages."
+msgstr "Cambio APROBADO con etapas de lanzamiento obligatorias."
+
+msgctxt "process reference"
+msgid "Consolidated status in the change history."
+msgstr "Estado consolidado en el historial del cambio."
+
+msgctxt "process reference"
+msgid "Cancel a DRAFT, ASSESSED, RETURNED or APPROVED change with a justification. The owner or requester withdraws their own DRAFT or RETURNED change with update authority; any other cancellation needs change execution authority."
+msgstr "Cancelar un cambio en BORRADOR, EVALUADO, DEVUELTO o APROBADO con una justificación. El responsable o solicitante retira su propio cambio en BORRADOR o DEVUELTO con autoridad de actualización; cualquier otra cancelación requiere autoridad de ejecución de cambios."
+
+msgctxt "process reference"
+msgid "Open or approved change and justification"
+msgstr "Cambio abierto o aprobado y justificación"
+
+msgctxt "process reference"
+msgid "Cancelled change"
+msgstr "Cambio cancelado"
+
+msgctxt "process reference"
+msgid "Change no longer needed."
+msgstr "El cambio ya no es necesario."
+
+msgctxt "process reference"
+msgid "DRAFT, ASSESSED, RETURNED or APPROVED change; justification."
+msgstr "Cambio en BORRADOR, EVALUADO, DEVUELTO o APROBADO; justificación."
+
+msgctxt "process reference"
+msgid "CANCELLED change with justification in its history."
+msgstr "Cambio CANCELADO con justificación en su historial."
+
+msgctxt "process reference"
+msgid "Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner. A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED."
+msgstr "Abrir una revisión posterior al cambio para un cambio de emergencia, un cambio FALLIDO o un cambio con una etapa fallida o revertida, con plazo en la fecha de revisión del cambio o en dos días, y notificar a los revisores de cambios distintos de su responsable. Un titular de autoridad de revisión de cambios, distinto del responsable del cambio, registra la evidencia de verificación cuando el cambio está IMPLEMENTADO, FALLIDO o CANCELADO."
+
+msgctxt "process reference"
+msgid "Closed change and review evidence"
+msgstr "Cambio cerrado y evidencia de la revisión"
+
+msgctxt "process reference"
+msgid "Verified post-change review"
+msgstr "Revisión posterior al cambio verificada"
+
+msgctxt "process reference"
+msgid "Emergency, failed or reverted change closed."
+msgstr "Cambio de emergencia, fallido o revertido cerrado."
+
+msgctxt "process reference"
+msgid "Open the post-change review"
+msgstr "Abrir la revisión posterior al cambio"
+
+msgctxt "process reference"
+msgid "Verify the post-change review"
+msgstr "Verificar la revisión posterior al cambio"
+
+msgctxt "process reference"
+msgid "Open one post-change review for an emergency change, a FAILED change or a change with a failed or reverted stage, due on the change review date or in two days, and notify the change reviewers other than its owner."
+msgstr "Abrir una revisión posterior al cambio para un cambio de emergencia, un cambio FALLIDO o un cambio con una etapa fallida o revertida, con plazo en la fecha de revisión del cambio o en dos días, y notificar a los revisores de cambios distintos de su responsable."
+
+msgctxt "process reference"
+msgid "Change outcome and release stages"
+msgstr "Resultado del cambio y etapas de lanzamiento"
+
+msgctxt "process reference"
+msgid "Post-change review"
+msgstr "Revisión posterior al cambio"
+
+msgctxt "process reference"
+msgid "Emergency change closed, or change or release stage failed or reverted."
+msgstr "Cambio de emergencia cerrado, o cambio o etapa de lanzamiento fallido o revertido."
+
+msgctxt "process reference"
+msgid "Change recorded, consolidated or cancelled."
+msgstr "Cambio registrado, consolidado o cancelado."
+
+msgctxt "process reference"
+msgid "Post-change review with due date and notifications."
+msgstr "Revisión posterior al cambio con plazo y notificaciones."
+
+msgctxt "process reference"
+msgid "Post-change reviews"
+msgstr "Revisiones posteriores al cambio"
+
+msgctxt "process reference"
+msgid "A holder of change review authority other than the change owner records the verification evidence once the change is IMPLEMENTED, FAILED or CANCELLED."
+msgstr "Un titular de autoridad de revisión de cambios, distinto del responsable del cambio, registra la evidencia de verificación cuando el cambio está IMPLEMENTADO, FALLIDO o CANCELADO."
+
+msgctxt "process reference"
+msgid "Change outcome and review evidence"
+msgstr "Resultado del cambio y evidencia de la revisión"
+
+msgctxt "process reference"
+msgid "Post-change review open for a closed change."
+msgstr "Revisión posterior al cambio abierta para un cambio cerrado."
+
+msgctxt "process reference"
+msgid "Unverified post-change review; change IMPLEMENTED, FAILED or CANCELLED; change review authority; actor is not the owner."
+msgstr "Revisión posterior al cambio no verificada; cambio IMPLEMENTADO, FALLIDO o CANCELADO; autoridad de revisión de cambios; el actor no es el responsable."
+
+msgctxt "process reference"
+msgid "Verification evidence, verifier and time."
+msgstr "Evidencia de verificación, verificador y fecha."
+
+msgctxt "process reference"
+msgid "Each day, notify the change owner of every unverified post-change review past its due date, once per overdue milestone."
+msgstr "Cada día, notificar al responsable del cambio de cada revisión posterior al cambio no verificada pasado su plazo, una vez por hito de atraso."
+
+msgctxt "process reference"
+msgid "Unverified post-change reviews past their due date"
+msgstr "Revisiones posteriores al cambio no verificadas pasado su plazo"
+
+msgctxt "process reference"
+msgid "Overdue reminders"
+msgstr "Recordatorios de atraso"
+
+msgctxt "process reference"
+msgid "Daily service review job enabled."
+msgstr "Tarea diaria de revisiones de servicio activa."
+
+msgctxt "process reference"
+msgid "Overdue notifications to the change owners."
+msgstr "Notificaciones de atraso a los responsables de los cambios."
+
+msgctxt "process reference"
+msgid "Approved release scope is protected; changes require the provided replanning path. Replanning is available for any open release without a pending operation; started stages keep their state."
+msgstr "El alcance aprobado del lanzamiento está protegido; los cambios requieren la vía de replanificación prevista. La replanificación está disponible para cualquier lanzamiento abierto sin operación pendiente; las etapas ya iniciadas conservan su estado."
+
+msgctxt "process reference"
+msgid "Cancellation and version retirement use explicit governed actions; diagrams do not deploy software themselves. Only a DRAFT or APPROVED release with no started stage and no pending operation can be cancelled."
+msgstr "La cancelación y el retiro de versiones usan acciones gobernadas explícitas; los diagramas no despliegan software por sí mismos. Solo un lanzamiento en BORRADOR o APROBADO, sin etapa iniciada ni operación pendiente, puede cancelarse."
+
+msgctxt "process reference"
+msgid "Stage acceptance completes the release when every required stage is ACCEPTED and no operation is pending; a confirmed activation completes it once every required stage is ACCEPTED, without checking pending operations. Explicit closure also accepts confirmed failed or rolled-back outcomes; COMPLETED does not imply every deployment succeeded."
+msgstr "La aceptación de etapa completa el lanzamiento cuando toda etapa obligatoria está ACEPTADA y no hay operación pendiente; una activación confirmada lo completa cuando toda etapa obligatoria está ACEPTADA, sin verificar operaciones pendientes. El cierre explícito también acepta resultados confirmados fallidos o revertidos; COMPLETADO no implica que todo despliegue haya tenido éxito."
+
+msgctxt "process reference"
+msgid "A manual executor has no callback, so its operation awaits confirmation from the start. An automated operation without a result by its deadline, or whose delivery to the executor failed, also awaits confirmation; an authorized operator then records the confirmed result."
+msgstr "Un ejecutor manual no tiene callback, así que su operación espera confirmación desde el inicio. Una operación automatizada sin resultado dentro del plazo, o cuyo envío al ejecutor falló, también espera confirmación; un operador autorizado registra entonces el resultado confirmado."
+
+msgctxt "process reference"
+msgid "Execution outcome?: Deployment confirmed → Accept delivery evidence; Confirmed failure → Automatic rollback authorized?; Stage blocked → Replan, retry, reverse or close?."
+msgstr "¿Resultado de la ejecución?: Despliegue confirmado → Aceptar evidencia de entrega; Falla confirmada → ¿Retroceso automático autorizado?; Etapa bloqueada → ¿Replanificar, reintentar, revertir o cerrar?."
+
+msgctxt "process reference"
+msgid "External activation required?: Yes → Request and confirm activation; No → Further stage work?."
+msgstr "¿Se requiere activación externa?: Sí → Solicitar y confirmar activación; No → ¿Más trabajo en las etapas?."
+
+msgctxt "process reference"
+msgid "Activation confirmed?: Not confirmed; resolve and retry → Request and confirm activation; Confirmed → Further stage work?."
+msgstr "¿Activación confirmada?: No confirmada; resolver y reintentar → Solicitar y confirmar activación; Confirmada → ¿Más trabajo en las etapas?."
+
+msgctxt "process reference"
+msgid "Further stage work?: Next stage → Start stage execution; Reverse a stage → Handle failure or rollback; Deactivate for users → Request and confirm activation; No → Release already completed?."
+msgstr "¿Más trabajo en las etapas?: Siguiente etapa → Iniciar ejecución de la etapa; Revertir una etapa → Tratar falla o retroceso; Desactivar para usuarios → Solicitar y confirmar activación; No → ¿El lanzamiento ya se completó?."
+
+msgctxt "process reference"
+msgid "Replan, retry, reverse or close?: Replan → Plan release and stages; Retry blocked stage → Start stage execution; Reverse a stage → Handle failure or rollback; All required outcomes terminal → Close release."
+msgstr "¿Replanificar, reintentar, revertir o cerrar?: Replanificar → Planificar lanzamiento y etapas; Reintentar la etapa bloqueada → Iniciar ejecución de la etapa; Revertir una etapa → Tratar falla o retroceso; Todos los resultados obligatorios terminales → Cerrar lanzamiento."
+
+msgctxt "process reference"
+msgid "Release proceeds?: Submit for owner approval → Approve release readiness; Cancel before any stage starts → Cancel unstarted release."
+msgstr "¿El lanzamiento continúa?: Enviar a la aprobación del responsable → Aprobar la preparación del lanzamiento; Cancelar antes de que inicie alguna etapa → Cancelar lanzamiento no iniciado."
+
+msgctxt "process reference"
+msgid "Run or cancel?: Run stage in its window → Start stage execution; Cancel before any stage starts → Cancel unstarted release."
+msgstr "¿Ejecutar o cancelar?: Ejecutar la etapa en su ventana → Iniciar ejecución de la etapa; Cancelar antes de que inicie alguna etapa → Cancelar lanzamiento no iniciado."
+
+msgctxt "process reference"
+msgid "Automatic rollback authorized?: Yes → Handle failure or rollback; No → Replan, retry, reverse or close?."
+msgstr "¿Retroceso automático autorizado?: Sí → Tratar falla o retroceso; No → ¿Replanificar, reintentar, revertir o cerrar?."
+
+msgctxt "process reference"
+msgid "Further stage work?"
+msgstr "¿Más trabajo en las etapas?"
+
+msgctxt "process reference"
+msgid "Replan, retry, reverse or close?"
+msgstr "¿Replanificar, reintentar, revertir o cerrar?"
+
+msgctxt "process reference"
+msgid "Release proceeds?"
+msgstr "¿El lanzamiento continúa?"
+
+msgctxt "process reference"
+msgid "Run or cancel?"
+msgstr "¿Ejecutar o cancelar?"
+
+msgctxt "process reference"
+msgid "Automatic rollback authorized?"
+msgstr "¿Retroceso automático autorizado?"
+
+msgctxt "process reference"
+msgid "Cancel unstarted release"
+msgstr "Cancelar lanzamiento no iniciado"
+
+msgctxt "process reference"
+msgid "Release cancelled"
+msgstr "Lanzamiento cancelado"
+
+msgctxt "process reference"
+msgid "Submit for owner approval"
+msgstr "Enviar a la aprobación del responsable"
+
+msgctxt "process reference"
+msgid "Cancel before any stage starts"
+msgstr "Cancelar antes de que inicie alguna etapa"
+
+msgctxt "process reference"
+msgid "Run stage in its window"
+msgstr "Ejecutar la etapa en su ventana"
+
+msgctxt "process reference"
+msgid "Stage blocked"
+msgstr "Etapa bloqueada"
+
+msgctxt "process reference"
+msgid "Reverse a stage"
+msgstr "Revertir una etapa"
+
+msgctxt "process reference"
+msgid "Deactivate for users"
+msgstr "Desactivar para usuarios"
+
+msgctxt "process reference"
+msgid "Retry blocked stage"
+msgstr "Reintentar la etapa bloqueada"
+
+msgctxt "process reference"
+msgid "Select version scope, targets, stages, executors and linked delivery tasks. Once a required stage is planned, the release owner receives the approval task when they hold release approval and execution authority. Accept a DONE delivery task with evidence for its linked version and project. Preserve the accepted task snapshot; release readiness checks this acceptance separately from deployment acceptance. With release update authority and a justification, return an open release to DRAFT: the approval is cleared, unstarted stages return to PLANNED without blockers and the owner receives a new approval task. Refused while an operation awaits confirmation."
+msgstr "Seleccionar el alcance de versiones, destinos, etapas, ejecutores y tareas de entrega vinculadas. Con una etapa obligatoria planificada, el responsable del lanzamiento recibe la tarea de aprobación cuando tiene autoridad de aprobación y de ejecución de lanzamientos. Aceptar una tarea de entrega DONE con evidencia para su versión y proyecto vinculados. Preservar la instantánea de la tarea aceptada; la preparación del lanzamiento verifica esta aceptación por separado de la aceptación del despliegue. Con autoridad de actualización de lanzamientos y una justificación, devolver un lanzamiento abierto a BORRADOR: se borra la aprobación, las etapas no iniciadas vuelven a PLANIFICADAS sin bloqueos y el responsable recibe una nueva tarea de aprobación. Se rechaza mientras una operación espera confirmación."
+
+msgctxt "process reference"
+msgid "Replanning an open release?"
+msgstr "¿Replanificando un lanzamiento abierto?"
+
+msgctxt "process reference"
+msgid "New release"
+msgstr "Nuevo lanzamiento"
+
+msgctxt "process reference"
+msgid "Replan approved or running release"
+msgstr "Replanificar lanzamiento aprobado o en ejecución"
+
+msgctxt "process reference"
+msgid "Replan an open release"
+msgstr "Replanificar un lanzamiento abierto"
+
+msgctxt "process reference"
+msgid "Select version scope, targets, stages, executors and linked delivery tasks. Once a required stage is planned, the release owner receives the approval task when they hold release approval and execution authority."
+msgstr "Seleccionar el alcance de versiones, destinos, etapas, ejecutores y tareas de entrega vinculadas. Con una etapa obligatoria planificada, el responsable del lanzamiento recibe la tarea de aprobación cuando tiene autoridad de aprobación y de ejecución de lanzamientos."
+
+msgctxt "process reference"
+msgid "Only the release owner, holding release approval and execution authority, approves a DRAFT release once every stage is ready and every release item is distributed in a stage. The approval snapshot protects the approved scope. With release reassignment authority, move an open release to another owner who can read releases in its unit, with a reason. The new owner is notified and the open tasks move."
+msgstr "Solo el responsable del lanzamiento, con autoridad de aprobación y de ejecución de lanzamientos, aprueba un lanzamiento en BORRADOR cuando toda etapa está lista y todo elemento del lanzamiento está distribuido en una etapa. La instantánea de la aprobación protege el alcance aprobado. Con autoridad de reasignación de lanzamientos, pasar un lanzamiento abierto a otro responsable que pueda leer lanzamientos en su unidad, con un motivo. Se notifica al nuevo responsable y las tareas abiertas se transfieren."
+
+msgctxt "process reference"
+msgid "Owner can approve?"
+msgstr "¿El responsable puede aprobar?"
+
+msgctxt "process reference"
+msgid "Reassign the owner"
+msgstr "Reasignar al responsable"
+
+msgctxt "process reference"
+msgid "Reassign the release owner"
+msgstr "Reasignar al responsable del lanzamiento"
+
+msgctxt "process reference"
+msgid "Only the release owner, holding release approval and execution authority, approves a DRAFT release once every stage is ready and every release item is distributed in a stage. The approval snapshot protects the approved scope."
+msgstr "Solo el responsable del lanzamiento, con autoridad de aprobación y de ejecución de lanzamientos, aprueba un lanzamiento en BORRADOR cuando toda etapa está lista y todo elemento del lanzamiento está distribuido en una etapa. La instantánea de la aprobación protege el alcance aprobado."
+
+msgctxt "process reference"
+msgid "With release reassignment authority, move an open release to another owner who can read releases in its unit, with a reason. The new owner is notified and the open tasks move."
+msgstr "Con autoridad de reasignación de lanzamientos, pasar un lanzamiento abierto a otro responsable que pueda leer lanzamientos en su unidad, con un motivo. Se notifica al nuevo responsable y las tareas abiertas se transfieren."
+
+msgctxt "process reference"
+msgid "Open release, new owner and reason"
+msgstr "Lanzamiento abierto, nuevo responsable y motivo"
+
+msgctxt "process reference"
+msgid "Release with a new owner"
+msgstr "Lanzamiento con un nuevo responsable"
+
+msgctxt "process reference"
+msgid "Release owner cannot or should not act."
+msgstr "El responsable del lanzamiento no puede o no debe actuar."
+
+msgctxt "process reference"
+msgid "Open release; release reassignment authority in its unit; new owner with release read access."
+msgstr "Lanzamiento abierto; autoridad de reasignación de lanzamientos en su unidad; nuevo responsable con acceso de lectura a lanzamientos."
+
+msgctxt "process reference"
+msgid "Reassignment with reason in the release history."
+msgstr "Reasignación con motivo en el historial del lanzamiento."
+
+msgctxt "process reference"
+msgid "Request the authorized deployment of a PLANNED or BLOCKED stage of an APPROVED or RUNNING release after checking stage readiness, the window, execution authority and the immutable approved scope. An automated executor's operation is queued for dispatch; a manual executor's operation awaits confirmation at once. Validate the authenticated callback identity, sequence and result, while the operation is running or awaiting confirmation. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items; a failure under an automatic rollback policy queues the rollback. Recheck authority, readiness, artifact integrity and executor availability, then send the queued operation. A refusal cancels the operation and blocks the stage; a delivery error leaves it awaiting confirmation. A recovered worker does not assume an already sent operation failed to execute. Record whether the operation succeeded or failed, with evidence. For a manual executor also record who deployed it and when: not before dispatch, not in the future and inside the authorized window. The result is applied like an executor callback."
+msgstr "Solicitar el despliegue autorizado de una etapa PLANIFICADA o BLOQUEADA de un lanzamiento APROBADO o EN EJECUCIÓN tras verificar la preparación de la etapa, la ventana, la autoridad de ejecución y el alcance aprobado inmutable. La operación de un ejecutor automatizado entra en la cola de despacho; la de un ejecutor manual pasa de inmediato a esperar confirmación. Validar la identidad, la secuencia y el resultado del callback autenticado mientras la operación está en ejecución o en espera de confirmación. Ignorar eventos duplicados u obsoletos y registrar el despliegue confirmado o el fallo en los elementos solicitados; un fallo bajo una política de retroceso automático pone el retroceso en cola. Volver a verificar la autoridad, la preparación, la integridad de los artefactos y la disponibilidad del ejecutor y luego enviar la operación en cola. Un rechazo cancela la operación y bloquea la etapa; un error de envío la deja en espera de confirmación. Un procesamiento recuperado no supone que una operación ya enviada no se haya ejecutado. Registrar si la operación tuvo éxito o falló, con evidencia. Para un ejecutor manual, registrar también quién la desplegó y cuándo: no antes del despacho, no en el futuro y dentro de la ventana autorizada. El resultado se aplica como un callback del ejecutor."
+
+msgctxt "process reference"
+msgid "Confirmed deployment result or blocked stage"
+msgstr "Resultado de despliegue confirmado o etapa bloqueada"
+
+msgctxt "process reference"
+msgid "Executor type?"
+msgstr "¿Tipo de ejecutor?"
+
+msgctxt "process reference"
+msgid "Executor result?"
+msgstr "¿Resultado del ejecutor?"
+
+msgctxt "process reference"
+msgid "Automated executor"
+msgstr "Ejecutor automatizado"
+
+msgctxt "process reference"
+msgid "Manual executor"
+msgstr "Ejecutor manual"
+
+msgctxt "process reference"
+msgid "Callback received"
+msgstr "Callback recibido"
+
+msgctxt "process reference"
+msgid "No result by the deadline or delivery error"
+msgstr "Sin resultado en el plazo o error de envío"
+
+msgctxt "process reference"
+msgid "Refused at dispatch: stage blocked"
+msgstr "Rechazada en el despacho: etapa bloqueada"
+
+msgctxt "process reference"
+msgid "Confirm the awaited execution result"
+msgstr "Confirmar el resultado de ejecución pendiente"
+
+msgctxt "process reference"
+msgid "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window."
+msgstr "Cuando un despliegue falla y la política de cambio de la etapa autoriza el retroceso automático, volver a verificar la autorización del cambio y solicitar el retroceso en nombre de quien solicitó el despliegue. El despacho verifica la política otra vez antes de enviarlo. Con autoridad de reversión de lanzamientos y una justificación, revertir una etapa DESPLEGADA, ACEPTADA o FALLIDA dentro de su ventana. El plan aprobado debe estar sin cambios, una etapa de producción necesita un cambio aprobado que cubra sus elementos y ventana, y las etapas posteriores en el mismo destino deben revertirse antes. La operación se despacha como un despliegue. Registrar si el retroceso tuvo éxito o falló, con evidencia, y, para un ejecutor manual, quién lo realizó y cuándo; un retroceso puede realizarse después de la ventana."
+
+msgctxt "process reference"
+msgid "Deployed, accepted or failed stage"
+msgstr "Etapa desplegada, aceptada o fallida"
+
+msgctxt "process reference"
+msgid "Rolled-back stage or confirmed rollback failure"
+msgstr "Etapa revertida o fallo de retroceso confirmado"
+
+msgctxt "process reference"
+msgid "Rollback started by?"
+msgstr "¿Retroceso iniciado por?"
+
+msgctxt "process reference"
+msgid "Automatic rollback policy"
+msgstr "Política de retroceso automático"
+
+msgctxt "process reference"
+msgid "Operator request"
+msgstr "Solicitud del operador"
+
+msgctxt "process reference"
+msgid "Result received or refused"
+msgstr "Resultado recibido o rechazo"
+
+msgctxt "process reference"
+msgid "Awaiting confirmation"
+msgstr "En espera de confirmación"
+
+msgctxt "process reference"
+msgid "Start the automatic rollback"
+msgstr "Iniciar el retroceso automático"
+
+msgctxt "process reference"
+msgid "Request an authorized rollback"
+msgstr "Solicitar un retroceso autorizado"
+
+msgctxt "process reference"
+msgid "Confirm the awaited rollback result"
+msgstr "Confirmar el resultado de retroceso pendiente"
+
+msgctxt "process reference"
+msgid "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it."
+msgstr "Cuando un despliegue falla y la política de cambio de la etapa autoriza el retroceso automático, volver a verificar la autorización del cambio y solicitar el retroceso en nombre de quien solicitó el despliegue. El despacho verifica la política otra vez antes de enviarlo."
+
+msgctxt "process reference"
+msgid "Failed deployment and approved change policy"
+msgstr "Despliegue fallido y política de cambio aprobada"
+
+msgctxt "process reference"
+msgid "Queued rollback operation"
+msgstr "Operación de retroceso en cola"
+
+msgctxt "process reference"
+msgid "Deployment failed on a stage whose change policy authorizes automatic rollback."
+msgstr "Un despliegue falló en una etapa cuya política de cambio autoriza el retroceso automático."
+
+msgctxt "process reference"
+msgid "FAILED stage; change policy with automatic rollback; valid change authorization."
+msgstr "Etapa FALLIDA; política de cambio con retroceso automático; autorización del cambio válida."
+
+msgctxt "process reference"
+msgid "Rollback operation marked as authorized by the policy."
+msgstr "Operación de retroceso marcada como autorizada por la política."
+
+msgctxt "process reference"
+msgid "Release stages"
+msgstr "Etapas de lanzamiento"
+
+msgctxt "process reference"
+msgid "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment."
+msgstr "Con autoridad de reversión de lanzamientos y una justificación, revertir una etapa DESPLEGADA, ACEPTADA o FALLIDA dentro de su ventana. El plan aprobado debe estar sin cambios, una etapa de producción necesita un cambio aprobado que cubra sus elementos y ventana, y las etapas posteriores en el mismo destino deben revertirse antes. La operación se despacha como un despliegue."
+
+msgctxt "process reference"
+msgid "Stage, previous installation and justification"
+msgstr "Etapa, instalación anterior y justificación"
+
+msgctxt "process reference"
+msgid "Deployed, accepted or failed stage must be reversed."
+msgstr "Una etapa desplegada, aceptada o fallida debe revertirse."
+
+msgctxt "process reference"
+msgid "DEPLOYED, ACCEPTED or FAILED stage; release reversal authority in the stage unit; no pending operation on the target."
+msgstr "Etapa DESPLEGADA, ACEPTADA o FALLIDA; autoridad de reversión de lanzamientos en la unidad de la etapa; ninguna operación pendiente en el destino."
+
+msgctxt "process reference"
+msgid "Rollback operation with justification in the release history."
+msgstr "Operación de retroceso con justificación en el historial del lanzamiento."
+
+msgctxt "process reference"
+msgid "Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window."
+msgstr "Registrar si el retroceso tuvo éxito o falló, con evidencia, y, para un ejecutor manual, quién lo realizó y cuándo; un retroceso puede realizarse después de la ventana."
+
+msgctxt "process reference"
+msgid "Rollback awaiting confirmation and evidence"
+msgstr "Retroceso en espera de confirmación y evidencia"
+
+msgctxt "process reference"
+msgid "Rolled-back stage or confirmed failure"
+msgstr "Etapa revertida o fallo confirmado"
+
+msgctxt "process reference"
+msgid "Rollback operation awaiting confirmation."
+msgstr "Operación de retroceso en espera de confirmación."
+
+msgctxt "process reference"
+msgid "Rollback operation awaiting confirmation; release reversal authority in the stage unit."
+msgstr "Operación de retroceso en espera de confirmación; autoridad de reversión de lanzamientos en la unidad de la etapa."
+
+msgctxt "process reference"
+msgid "Confirmed rollback result with operator evidence."
+msgstr "Resultado de retroceso confirmado con evidencia del operador."
+
+msgctxt "process reference"
+msgid "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending."
+msgstr "El responsable de aceptación designado, o el responsable del lanzamiento si no está definido, acepta una etapa DESPLEGADA con evidencia. Si se requiere activación externa, esto registra solo la aceptación funcional; de lo contrario, la etapa queda disponible, su cambio se consolida y el lanzamiento se completa cuando toda etapa obligatoria está aceptada y no hay operación pendiente."
+
+msgctxt "process reference"
+msgid "The person who recorded the draft or returned measurement submits it to an indicator reviewer other than themselves before the monitoring record is prepared. The assigned reviewer, never the recorder, approves the measurement, which becomes immutable, or returns it with a reason for correction and resubmission. The decision can be reassigned to another eligible reviewer."
+msgstr "Quien registró la medición en borrador o devuelta la envía a un revisor de indicadores distinto de sí mismo antes de preparar el registro de seguimiento. El revisor designado, nunca quien registró, aprueba la medición, que se vuelve inmutable, o la devuelve con un motivo para corrección y nuevo envío. La decisión puede reasignarse a otro revisor elegible."
+
+msgctxt "process reference"
+msgid "Approved contract-linked measurements"
+msgstr "Mediciones aprobadas vinculadas al contrato"
+
+msgctxt "process reference"
+msgid "Approve or return the measurement"
+msgstr "Aprobar o devolver la medición"
+
+msgctxt "process reference"
+msgid "The person who recorded the draft or returned measurement submits it to an indicator reviewer other than themselves before the monitoring record is prepared."
+msgstr "Quien registró la medición en borrador o devuelta la envía a un revisor de indicadores distinto de sí mismo antes de preparar el registro de seguimiento."
+
+msgctxt "process reference"
+msgid "The assigned reviewer, never the recorder, approves the measurement, which becomes immutable, or returns it with a reason for correction and resubmission. The decision can be reassigned to another eligible reviewer."
+msgstr "El revisor designado, nunca quien registró, aprueba la medición, que se vuelve inmutable, o la devuelve con un motivo para corrección y nuevo envío. La decisión puede reasignarse a otro revisor elegible."
+
+msgctxt "process reference"
+msgid "Submitted measurement and its observation evidence"
+msgstr "Medición enviada y evidencia de la observación"
+
+msgctxt "process reference"
+msgid "Approved measurement or measurement returned with reason"
+msgstr "Medición aprobada o devuelta con motivo"
+
+msgctxt "process reference"
+msgid "Measurement submitted for review."
+msgstr "Medición enviada a revisión."
+
+msgctxt "process reference"
+msgid "Measurement in review assigned to the actor; indicator review authority in its unit."
+msgstr "Medición en revisión asignada al actor; autoridad de revisión de indicadores en su unidad."
+
+msgctxt "process reference"
+msgid "Approved or returned measurement with reviewer and time."
+msgstr "Medición aprobada o devuelta con revisor y fecha."
+
+msgctxt "process reference"
+msgid "After functional acceptance request activation for the supported external target. Installation alone does not establish availability. Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state. With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it. When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence."
+msgstr "Tras la aceptación funcional, solicitar la activación en el destino externo compatible. La instalación, por sí sola, no establece la disponibilidad. Aplicar el resultado de la activación o desactivación a la disponibilidad: una activación confirmada deja la etapa disponible y completa el lanzamiento cuando toda etapa obligatoria está ACEPTADA; una desactivación confirmada devuelve la etapa a DESPLEGADA y reabre un lanzamiento completado; un fallo restaura el estado anterior de la etapa. Con autoridad de reversión de lanzamientos y un motivo, solicitar la desactivación de una etapa ACEPTADA con activación externa cuyas versiones instalada y disponible aún coinciden con ella. Cuando no llegó ningún resultado del ejecutor en el plazo o el envío falló, registrar si la activación o desactivación tuvo éxito o falló, con evidencia."
+
+msgctxt "process reference"
+msgid "Activate or deactivate?"
+msgstr "¿Activar o desactivar?"
+
+msgctxt "process reference"
+msgid "Refused at dispatch"
+msgstr "Rechazada en el despacho"
+
+msgctxt "process reference"
+msgid "Request deactivation for users"
+msgstr "Solicitar la desactivación para usuarios"
+
+msgctxt "process reference"
+msgid "Confirm the awaited activation result"
+msgstr "Confirmar el resultado de activación pendiente"
+
+msgctxt "process reference"
+msgid "Request the authorized deployment of a PLANNED or BLOCKED stage of an APPROVED or RUNNING release after checking stage readiness, the window, execution authority and the immutable approved scope. An automated executor's operation is queued for dispatch; a manual executor's operation awaits confirmation at once."
+msgstr "Solicitar el despliegue autorizado de una etapa PLANIFICADA o BLOQUEADA de un lanzamiento APROBADO o EN EJECUCIÓN tras verificar la preparación de la etapa, la ventana, la autoridad de ejecución y el alcance aprobado inmutable. La operación de un ejecutor automatizado entra en la cola de despacho; la de un ejecutor manual pasa de inmediato a esperar confirmación."
+
+msgctxt "process reference"
+msgid "Queued or awaiting-confirmation stage operation"
+msgstr "Operación de la etapa en cola o en espera de confirmación"
+
+msgctxt "process reference"
+msgid "Approved stage and delivery readiness; release execution authority in the stage unit; planning authorization of linked source responsibilities; no pending operation on the target."
+msgstr "Etapa aprobada y preparación de la entrega; autoridad de ejecución de lanzamientos en la unidad de la etapa; autorización de la planificación de las responsabilidades de origen vinculadas; ninguna operación pendiente en el destino."
+
+msgctxt "process reference"
+msgid "Validate the authenticated callback identity, sequence and result, while the operation is running or awaiting confirmation. Ignore duplicate or stale events and record confirmed deployment or failure against the requested items; a failure under an automatic rollback policy queues the rollback."
+msgstr "Validar la identidad, la secuencia y el resultado del callback autenticado mientras la operación está en ejecución o en espera de confirmación. Ignorar eventos duplicados u obsoletos y registrar el despliegue confirmado o el fallo en los elementos solicitados; un fallo bajo una política de retroceso automático pone el retroceso en cola."
+
+msgctxt "process reference"
+msgid "A holder of change review approval authority revokes the approved policy with a reason. Standard changes can no longer be authorized by it, and changes it authorized lose their authorization."
+msgstr "Un titular de autoridad de aprobación de revisión de cambios revoca la política aprobada con un motivo. Los cambios estándar ya no pueden autorizarse con ella y los cambios que autorizó pierden su autorización."
+
+msgctxt "process reference"
+msgid "Approved policy and revocation reason"
+msgstr "Política aprobada y motivo de la revocación"
+
+msgctxt "process reference"
+msgid "Revoked policy"
+msgstr "Política revocada"
+
+msgctxt "process reference"
+msgid "Approved change policy is obsolete."
+msgstr "La política de cambio aprobada está obsoleta."
+
+msgctxt "process reference"
+msgid "Approved, unrevoked policy and a revocation reason; change review approval authority in the policy unit."
+msgstr "Política aprobada y no revocada y un motivo de revocación; autoridad de aprobación de revisión de cambios en la unidad de la política."
+
+msgctxt "process reference"
+msgid "Revoked policy with revocation time and reason in its history."
+msgstr "Política revocada con fecha y motivo de la revocación en su historial."
+
+msgctxt "process reference"
+msgid "Start each due PLANNED or BLOCKED stage of an approved or running release with an automated executor, as the release approver. A stage whose window has passed, or whose start is refused, is BLOCKED with the reason; manual executors are never started automatically. Move every running operation whose executor did not confirm the result by its deadline, and its stage, to awaiting confirmation, so an operator confirms the result."
+msgstr "Iniciar, en nombre de quien aprobó el lanzamiento, cada etapa PLANIFICADA o BLOQUEADA vencida de un lanzamiento aprobado o en ejecución con ejecutor automatizado. Una etapa con la ventana vencida, o cuyo inicio se rechaza, queda BLOQUEADA con el motivo; los ejecutores manuales nunca se inician automáticamente. Pasar a espera de confirmación toda operación en ejecución cuyo ejecutor no confirmó el resultado en el plazo, y su etapa, para que un operador confirme el resultado."
+
+msgctxt "process reference"
+msgid "Queued or blocked stage operations and overdue operations awaiting confirmation"
+msgstr "Operaciones de etapa en cola o bloqueadas y operaciones vencidas en espera de confirmación"
+
+msgctxt "process reference"
+msgid "Flag operations past their deadline"
+msgstr "Marcar operaciones pasado su plazo"
+
+msgctxt "process reference"
+msgid "Start each due PLANNED or BLOCKED stage of an approved or running release with an automated executor, as the release approver. A stage whose window has passed, or whose start is refused, is BLOCKED with the reason; manual executors are never started automatically."
+msgstr "Iniciar, en nombre de quien aprobó el lanzamiento, cada etapa PLANIFICADA o BLOQUEADA vencida de un lanzamiento aprobado o en ejecución con ejecutor automatizado. Una etapa con la ventana vencida, o cuyo inicio se rechaza, queda BLOQUEADA con el motivo; los ejecutores manuales nunca se inician automáticamente."
+
+msgctxt "process reference"
+msgid "Queued or blocked stage operations"
+msgstr "Operaciones de etapa en cola o bloqueadas"
+
+msgctxt "process reference"
+msgid "Move every running operation whose executor did not confirm the result by its deadline, and its stage, to awaiting confirmation, so an operator confirms the result."
+msgstr "Pasar a espera de confirmación toda operación en ejecución cuyo ejecutor no confirmó el resultado en el plazo, y su etapa, para que un operador confirme el resultado."
+
+msgctxt "process reference"
+msgid "Running operations and deadlines"
+msgstr "Operaciones en ejecución y plazos"
+
+msgctxt "process reference"
+msgid "Operations awaiting confirmation"
+msgstr "Operaciones en espera de confirmación"
+
+msgctxt "process reference"
+msgid "Running operation past its executor deadline."
+msgstr "Operación en ejecución pasado el plazo del ejecutor."
+
+msgctxt "process reference"
+msgid "Running operation with a passed deadline."
+msgstr "Operación en ejecución con plazo vencido."
+
+msgctxt "process reference"
+msgid "VERIFYING event with the missed-deadline reason in the release history."
+msgstr "Evento EN ESPERA DE CONFIRMACIÓN con el motivo de plazo incumplido en el historial del lanzamiento."
+
+msgctxt "process reference"
+msgid "Recheck authority, readiness, artifact integrity and executor availability, then send the queued operation. A refusal cancels the operation and blocks the stage; a delivery error leaves it awaiting confirmation. A recovered worker does not assume an already sent operation failed to execute."
+msgstr "Volver a verificar la autoridad, la preparación, la integridad de los artefactos y la disponibilidad del ejecutor y luego enviar la operación en cola. Un rechazo cancela la operación y bloquea la etapa; un error de envío la deja en espera de confirmación. Un procesamiento recuperado no supone que una operación ya enviada no se haya ejecutado."
+
+msgctxt "process reference"
+msgid "Dispatched, refused or awaiting-confirmation operation"
+msgstr "Operación despachada, rechazada o en espera de confirmación"
+
+msgctxt "process reference"
+msgid "Record whether the operation succeeded or failed, with evidence. For a manual executor also record who deployed it and when: not before dispatch, not in the future and inside the authorized window. The result is applied like an executor callback."
+msgstr "Registrar si la operación tuvo éxito o falló, con evidencia. Para un ejecutor manual, registrar también quién la desplegó y cuándo: no antes del despacho, no en el futuro y dentro de la ventana autorizada. El resultado se aplica como un callback del ejecutor."
+
+msgctxt "process reference"
+msgid "Operation awaiting confirmation and deployment evidence"
+msgstr "Operación en espera de confirmación y evidencia del despliegue"
+
+msgctxt "process reference"
+msgid "Confirmed deployment or failure"
+msgstr "Despliegue o fallo confirmado"
+
+msgctxt "process reference"
+msgid "Stage awaiting confirmation: manual executor, no callback by the deadline or delivery error."
+msgstr "Etapa en espera de confirmación: ejecutor manual, sin callback en el plazo o error de envío."
+
+msgctxt "process reference"
+msgid "Stage with an operation awaiting confirmation; release execution authority in the stage unit."
+msgstr "Etapa con una operación en espera de confirmación; autoridad de ejecución de lanzamientos en la unidad de la etapa."
+
+msgctxt "process reference"
+msgid "Confirmed result with operator evidence, and performer and time for a manual executor."
+msgstr "Resultado confirmado con evidencia del operador y, para un ejecutor manual, ejecutante y fecha."
+
+msgctxt "process reference"
+msgid "With release update authority and a justification, return an open release to DRAFT: the approval is cleared, unstarted stages return to PLANNED without blockers and the owner receives a new approval task. Refused while an operation awaits confirmation."
+msgstr "Con autoridad de actualización de lanzamientos y una justificación, devolver un lanzamiento abierto a BORRADOR: se borra la aprobación, las etapas no iniciadas vuelven a PLANIFICADAS sin bloqueos y el responsable recibe una nueva tarea de aprobación. Se rechaza mientras una operación espera confirmación."
+
+msgctxt "process reference"
+msgid "Open release and replanning justification"
+msgstr "Lanzamiento abierto y justificación de la replanificación"
+
+msgctxt "process reference"
+msgid "Release back in planning"
+msgstr "Lanzamiento de vuelta a la planificación"
+
+msgctxt "process reference"
+msgid "Approved or running release needs another plan, or a stage is blocked."
+msgstr "Un lanzamiento aprobado o en ejecución necesita otro plan, o una etapa está bloqueada."
+
+msgctxt "process reference"
+msgid "DRAFT, APPROVED or RUNNING release with no queued, running or unconfirmed operation; release update authority in its unit."
+msgstr "Lanzamiento en BORRADOR, APROBADO o EN EJECUCIÓN sin operación en cola, en ejecución o sin confirmar; autoridad de actualización de lanzamientos en su unidad."
+
+msgctxt "process reference"
+msgid "REPLANNED event with justification in the release history."
+msgstr "Evento REPLANIFICADO con justificación en el historial del lanzamiento."
+
+msgctxt "process reference"
+msgid "Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state."
+msgstr "Aplicar el resultado de la activación o desactivación a la disponibilidad: una activación confirmada deja la etapa disponible y completa el lanzamiento cuando toda etapa obligatoria está ACEPTADA; una desactivación confirmada devuelve la etapa a DESPLEGADA y reabre un lanzamiento completado; un fallo restaura el estado anterior de la etapa."
+
+msgctxt "process reference"
+msgid "With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it."
+msgstr "Con autoridad de reversión de lanzamientos y un motivo, solicitar la desactivación de una etapa ACEPTADA con activación externa cuyas versiones instalada y disponible aún coinciden con ella."
+
+msgctxt "process reference"
+msgid "Available stage requiring external activation and reason"
+msgstr "Etapa disponible con activación externa y motivo"
+
+msgctxt "process reference"
+msgid "Queued deactivation request"
+msgstr "Solicitud de desactivación en cola"
+
+msgctxt "process reference"
+msgid "Available stage must be withdrawn from users."
+msgstr "Una etapa disponible debe retirarse de los usuarios."
+
+msgctxt "process reference"
+msgid "ACCEPTED stage with external activation; release reversal authority in the stage unit; no pending operation on the target."
+msgstr "Etapa ACEPTADA con activación externa; autoridad de reversión de lanzamientos en la unidad de la etapa; ninguna operación pendiente en el destino."
+
+msgctxt "process reference"
+msgid "Deactivation request in the release history."
+msgstr "Solicitud de desactivación en el historial del lanzamiento."
+
+msgctxt "process reference"
+msgid "When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence."
+msgstr "Cuando no llegó ningún resultado del ejecutor en el plazo o el envío falló, registrar si la activación o desactivación tuvo éxito o falló, con evidencia."
+
+msgctxt "process reference"
+msgid "Operation awaiting confirmation and evidence"
+msgstr "Operación en espera de confirmación y evidencia"
+
+msgctxt "process reference"
+msgid "Confirmed activation result"
+msgstr "Resultado de activación confirmado"
+
+msgctxt "process reference"
+msgid "Activation or deactivation awaiting confirmation."
+msgstr "Activación o desactivación en espera de confirmación."
+
+msgctxt "process reference"
+msgid "Operation awaiting confirmation; release execution authority for activation, reversal authority for deactivation."
+msgstr "Operación en espera de confirmación; autoridad de ejecución de lanzamientos para la activación y de reversión para la desactivación."
+
+msgctxt "process reference"
+msgid "Confirmed result with operator evidence."
+msgstr "Resultado confirmado con evidencia del operador."
+
+msgctxt "process reference"
+msgid "With release delete authority and a justification, cancel a DRAFT or APPROVED release that has no started stage and no pending operation. A release with executions keeps its results and is closed instead."
+msgstr "Con autoridad de eliminación de lanzamientos y una justificación, cancelar un lanzamiento en BORRADOR o APROBADO sin etapa iniciada ni operación pendiente. Un lanzamiento con ejecuciones conserva sus resultados y se cierra en su lugar."
+
+msgctxt "process reference"
+msgid "DRAFT or APPROVED release and justification"
+msgstr "Lanzamiento en BORRADOR o APROBADO y justificación"
+
+msgctxt "process reference"
+msgid "Cancelled release"
+msgstr "Lanzamiento cancelado"
+
+msgctxt "process reference"
+msgid "Release no longer needed before any stage starts."
+msgstr "El lanzamiento ya no es necesario antes de que inicie alguna etapa."
+
+msgctxt "process reference"
+msgid "DRAFT or APPROVED release without started stages or pending operations; release delete authority in its unit."
+msgstr "Lanzamiento en BORRADOR o APROBADO sin etapas iniciadas ni operaciones pendientes; autoridad de eliminación de lanzamientos en su unidad."
+
+msgctxt "process reference"
+msgid "CANCELLED event with justification in the release history."
+msgstr "Evento CANCELADO con justificación en el historial del lanzamiento."
+
+msgctxt "process reference"
+msgid "Service measurements"
+msgstr "Mediciones de servicio"
+
+msgctxt "process reference"
+msgid "Import a resolved GLPI ticket of a service with an agreement as an observation with its external identity, response and resolution minutes and no availability. Imports are recorded as INCOMPLETE and never become a measurement."
+msgstr "Importar un ticket resuelto de GLPI de un servicio con acuerdo como observación, con su identidad externa, minutos de respuesta y de resolución y sin disponibilidad. Las importaciones se registran como INCOMPLETAS y nunca se convierten en medición."
+
+msgctxt "process reference"
+msgid "For a COMPLETE observation, combine comparable, disjoint intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements."
+msgstr "Para una observación COMPLETA, combinar intervalos comparables y disjuntos del mismo período en una medición en borrador ponderada por la duración. Conservar las observaciones en conflicto sin sobrescribir mediciones manuales o revisadas."
+
+msgctxt "process reference"
+msgid "Draft measurement or reconciliation evidence"
+msgstr "Medición en borrador o evidencia de conciliación"
+
+msgctxt "process reference"
+msgid "Draft measurement or reconciliation evidence. Retain the source event and interval evidence."
+msgstr "Medición en borrador o evidencia de conciliación. Conservar el evento de origen y la evidencia del intervalo."
+
+msgctxt "process reference"
+msgid "When the observation misses the availability target or exceeds the response or resolution time, open one improvement per observation for the agreement owner, due in seven days. This applies to complete and incomplete observations."
+msgstr "Cuando la observación no alcanza la meta de disponibilidad o supera el tiempo de respuesta o de resolución, abrir una mejora por observación para el responsable del acuerdo, con plazo de siete días. Se aplica a observaciones completas e incompletas."
+
+msgctxt "process reference"
+msgid "Recorded observation and agreement targets"
+msgstr "Observación registrada y metas del acuerdo"
+
+msgctxt "process reference"
+msgid "Breach improvement for the agreement owner"
+msgstr "Mejora por incumplimiento para el responsable del acuerdo"
+
+msgctxt "process reference"
+msgid "Recorded observation compared with the agreement targets."
+msgstr "Observación registrada comparada con las metas del acuerdo."
+
+msgctxt "process reference"
+msgid "Recorded observation under an approved agreement."
+msgstr "Observación registrada bajo un acuerdo aprobado."
+
+msgctxt "process reference"
+msgid "Service improvement keyed to the observation and notified to its owner."
+msgstr "Mejora de servicio vinculada a la observación y notificada a su responsable."

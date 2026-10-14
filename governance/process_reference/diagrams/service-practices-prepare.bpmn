@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Define practice or policy" processRef="Process_service-practices-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-practices-prepare" isExecutable="false">
-    <bpmn:documentation>Record process practice, operational scope and the required supporting documentation.</bpmn:documentation>
+    <bpmn:documentation>Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Service manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_practices_prepare_1" name="Define practice or policy">
-      <bpmn:documentation>Record process practice, operational scope and the required supporting documentation.</bpmn:documentation>
+      <bpmn:documentation>Record the process practice (framework reference, applicability, entry and exit criteria, review interval) or a draft change policy (scope, validity, review date, limits, tests, rollback plan and mode).</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

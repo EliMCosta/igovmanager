@@ -6,16 +6,18 @@
   <bpmn:process id="Process_service-handover" isExecutable="false">
     <bpmn:documentation>Transfer planned delivery into operation with explicit ownership, support and recovery arrangements.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Delivery owner">
+      <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="GovTIC">
         <bpmn:flowNodeRef>Activity_check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_gate</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Authorized accepting actor">
         <bpmn:flowNodeRef>Activity_accept</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Planned action reaches handover">
@@ -23,42 +25,57 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Prepare operational handover" calledElement="Process_service-handover-prepare">
-      <bpmn:documentation>Record operational ownership, support and recovery requirements for the planning action.</bpmn:documentation>
+      <bpmn:documentation>A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_check" name="Check delivery readiness" calledElement="Process_service-handover-check">
-      <bpmn:documentation>Validate the handover and applicable delivery conditions against its planning context.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_check" name="Check acceptance conditions" calledElement="Process_service-handover-check">
+      <bpmn:documentation>On acceptance, check that the linked task is DONE, the linked release stage is ACCEPTED and every architecture transition of the action is realized. Otherwise acceptance is refused until that work is completed.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_accept" name="Accept operational responsibility" calledElement="Process_service-handover-accept">
-      <bpmn:documentation>The operational owner accepts the handover after any linked release is accepted and architecture transitions are realized; service execution authority or planning execution authority is required.</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:documentation>Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Accepted operational handover">
       <bpmn:documentation>Accepted operational handover</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_ready" name="Acceptance conditions met?">
+      <bpmn:documentation>Acceptance conditions met?</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_gate" name="Unblock need outcome verification" calledElement="Process_service-handover-gate">
+      <bpmn:documentation>When a need moves to outcome verification, refuse it while an approved action of the need under assurance restriction has no accepted operational handover.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:callActivity>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_check" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_check" targetRef="Activity_accept" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_accept" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_check" targetRef="Gateway_ready" />
+    <bpmn:sequenceFlow id="Flow_4" name="Yes" sourceRef="Gateway_ready" targetRef="Activity_accept" />
+    <bpmn:sequenceFlow id="Flow_5" name="Not yet: complete the linked work" sourceRef="Gateway_ready" targetRef="Activity_check" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_accept" targetRef="Activity_gate" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_gate" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_service-handover">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="840" />
+        <dc:Bounds x="40" y="40" width="1710" height="840" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="1680" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1260" height="280" />
+        <dc:Bounds x="70" y="320" width="1680" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1260" height="280" />
+        <dc:Bounds x="70" y="600" width="1680" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -73,13 +90,22 @@
         <dc:Bounds x="486" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_accept_di" bpmnElement="Activity_accept" isExpanded="false">
-        <dc:Bounds x="696" y="746" width="158" height="88" />
+        <dc:Bounds x="906" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="967" y="772" width="36" height="36" />
+        <dc:Bounds x="1387" y="492" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="820" width="110" height="42" />
+          <dc:Bounds x="1350" y="540" width="110" height="42" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ready_di" bpmnElement="Gateway_ready">
+        <dc:Bounds x="750" y="485" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="720" y="547" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_gate_di" bpmnElement="Activity_gate" isExpanded="false">
+        <dc:Bounds x="1116" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="163" y="230" />
@@ -95,15 +121,41 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
         <di:waypoint x="644" y="510" />
-        <di:waypoint x="660" y="510" />
-        <di:waypoint x="660" y="360" />
-        <di:waypoint x="680" y="360" />
-        <di:waypoint x="680" y="790" />
-        <di:waypoint x="696" y="790" />
+        <di:waypoint x="750" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="790" />
-        <di:waypoint x="967" y="790" />
+        <di:waypoint x="800" y="510" />
+        <di:waypoint x="816" y="510" />
+        <di:waypoint x="816" y="360" />
+        <di:waypoint x="890" y="360" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="850" y="330" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="800" y="510" />
+        <di:waypoint x="816" y="510" />
+        <di:waypoint x="816" y="396" />
+        <di:waypoint x="470" y="396" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="585" y="366" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1064" y="790" />
+        <di:waypoint x="1080" y="790" />
+        <di:waypoint x="1080" y="432" />
+        <di:waypoint x="1100" y="432" />
+        <di:waypoint x="1100" y="510" />
+        <di:waypoint x="1116" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1274" y="510" />
+        <di:waypoint x="1387" y="510" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

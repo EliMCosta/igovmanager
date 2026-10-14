@@ -4,60 +4,182 @@
     <bpmn:participant id="Pool" name="Handle failure or rollback" processRef="Process_release-delivery-rollback" />
   </bpmn:collaboration>
   <bpmn:process id="Process_release-delivery-rollback" isExecutable="false">
-    <bpmn:documentation>Confirm failure or request and confirm an authorized rollback. Pending operations must be resolved before replanning or closure.</bpmn:documentation>
+    <bpmn:documentation>When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Release operator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_release_delivery_rollback_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_route</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_release_delivery_rollback_request</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_release_delivery_rollback_confirm</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Worker">
+        <bpmn:flowNodeRef>Activity_release_delivery_rollback_1</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_answer</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_release_delivery_rollback_1" name="Handle failure or rollback">
-      <bpmn:documentation>Confirm failure or request and confirm an authorized rollback. Pending operations must be resolved before replanning or closure.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_route" name="Rollback started by?">
+      <bpmn:documentation>Rollback started by?</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Activity_release_delivery_rollback_1" name="Start the automatic rollback">
+      <bpmn:documentation>When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Activity_release_delivery_rollback_request" name="Request an authorized rollback">
+      <bpmn:documentation>With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_answer" name="Executor result?">
+      <bpmn:documentation>Executor result?</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_release_delivery_rollback_confirm" name="Confirm the awaited rollback result">
+      <bpmn:documentation>Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:endEvent id="Event_end" name="Activity completed">
       <bpmn:documentation>Activity completed</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_release_delivery_rollback_1" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_release_delivery_rollback_1" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_route" />
+    <bpmn:sequenceFlow id="Flow_2" name="Automatic rollback policy" sourceRef="Gateway_route" targetRef="Activity_release_delivery_rollback_1" />
+    <bpmn:sequenceFlow id="Flow_3" name="Operator request" sourceRef="Gateway_route" targetRef="Activity_release_delivery_rollback_request" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_release_delivery_rollback_1" targetRef="Gateway_answer" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_release_delivery_rollback_request" targetRef="Gateway_answer" />
+    <bpmn:sequenceFlow id="Flow_6" name="Result received or refused" sourceRef="Gateway_answer" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_7" name="Awaiting confirmation" sourceRef="Gateway_answer" targetRef="Activity_release_delivery_rollback_confirm" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_release_delivery_rollback_confirm" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_release-delivery-rollback">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="1710" height="1014" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="840" height="280" />
+        <dc:Bounds x="70" y="40" width="1680" height="338" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="378" width="1680" height="338" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="716" width="1680" height="338" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <dc:Bounds x="127" y="270" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="260" width="110" height="42" />
+          <dc:Bounds x="90" y="318" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_route_di" bpmnElement="Gateway_route">
+        <dc:Bounds x="330" y="263" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="300" y="325" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_release_delivery_rollback_1_di" bpmnElement="Activity_release_delivery_rollback_1">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="486" y="582" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_release_delivery_rollback_request_di" bpmnElement="Activity_release_delivery_rollback_request">
+        <dc:Bounds x="696" y="244" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_answer_di" bpmnElement="Gateway_answer">
+        <dc:Bounds x="960" y="939" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="1001" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_release_delivery_rollback_confirm_di" bpmnElement="Activity_release_delivery_rollback_confirm">
+        <dc:Bounds x="1116" y="244" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="1387" y="270" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="1350" y="318" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="163" y="288" />
+        <di:waypoint x="330" y="288" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="380" y="288" />
+        <di:waypoint x="396" y="288" />
+        <di:waypoint x="396" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="626" />
+        <di:waypoint x="486" y="626" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="375" y="50" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="380" y="288" />
+        <di:waypoint x="396" y="288" />
+        <di:waypoint x="396" y="116" />
+        <di:waypoint x="680" y="116" />
+        <di:waypoint x="680" y="288" />
+        <di:waypoint x="696" y="288" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="509" y="86" width="112" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="644" y="626" />
+        <di:waypoint x="660" y="626" />
+        <di:waypoint x="660" y="418" />
+        <di:waypoint x="944" y="418" />
+        <di:waypoint x="944" y="964" />
+        <di:waypoint x="960" y="964" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="854" y="288" />
+        <di:waypoint x="870" y="288" />
+        <di:waypoint x="870" y="152" />
+        <di:waypoint x="944" y="152" />
+        <di:waypoint x="944" y="964" />
+        <di:waypoint x="960" y="964" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1010" y="964" />
+        <di:waypoint x="1026" y="964" />
+        <di:waypoint x="1026" y="166" />
+        <di:waypoint x="1371" y="166" />
+        <di:waypoint x="1371" y="288" />
+        <di:waypoint x="1387" y="288" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1110" y="136" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1010" y="964" />
+        <di:waypoint x="1026" y="964" />
+        <di:waypoint x="1026" y="202" />
+        <di:waypoint x="1100" y="202" />
+        <di:waypoint x="1100" y="288" />
+        <di:waypoint x="1116" y="288" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1016.5" y="172" width="147" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1274" y="288" />
+        <di:waypoint x="1387" y="288" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Accept operational responsibility" processRef="Process_service-handover-accept" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-handover-accept" isExecutable="false">
-    <bpmn:documentation>The operational owner accepts the handover after any linked release is accepted and architecture transitions are realized; service execution authority or planning execution authority is required.</bpmn:documentation>
+    <bpmn:documentation>Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized accepting actor">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_handover_accept_1" name="Accept operational responsibility">
-      <bpmn:documentation>The operational owner accepts the handover after any linked release is accepted and architecture transitions are realized; service execution authority or planning execution authority is required.</bpmn:documentation>
+      <bpmn:documentation>Only the designated operational owner accepts the handover: with service execution authority over a linked service, otherwise with planning execution authority in the cycle. The accepted definition is frozen and the acceptance task closes.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

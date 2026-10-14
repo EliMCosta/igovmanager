@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-practices-review" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_service-practices-review">
-    <bpmn:participant id="Pool" name="Review or revoke policy" processRef="Process_service-practices-review" />
+    <bpmn:participant id="Pool" name="Review practice or policy" processRef="Process_service-practices-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-practices-review" isExecutable="false">
-    <bpmn:documentation>Review effectiveness and validity; revoke an obsolete policy with a reason.</bpmn:documentation>
+    <bpmn:documentation>When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Service manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_service_practices_review_1" name="Review or revoke policy">
-      <bpmn:documentation>Review effectiveness and validity; revoke an obsolete policy with a reason.</bpmn:documentation>
+    <bpmn:userTask id="Activity_service_practices_review_1" name="Review practice or policy">
+      <bpmn:documentation>When the review interval or policy review date is due, the owner assesses the practice capability or the policy effectiveness. A policy that needs other terms gets a new revision; an obsolete one is sent for revocation.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

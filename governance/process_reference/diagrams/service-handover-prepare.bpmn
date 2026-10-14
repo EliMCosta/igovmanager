@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Prepare operational handover" processRef="Process_service-handover-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-handover-prepare" isExecutable="false">
-    <bpmn:documentation>Record operational ownership, support and recovery requirements for the planning action.</bpmn:documentation>
+    <bpmn:documentation>A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Delivery owner">
+      <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_service_handover_prepare_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_handover_prepare_1" name="Prepare operational handover">
-      <bpmn:documentation>Record operational ownership, support and recovery requirements for the planning action.</bpmn:documentation>
+      <bpmn:documentation>A manager or team member of the planning cycle records the operational owner, service, linked task, release stage and support and recovery requirements of an action of an approved plan revision. The owner receives the acceptance task.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

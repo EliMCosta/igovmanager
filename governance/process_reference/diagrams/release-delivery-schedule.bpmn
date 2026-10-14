@@ -4,11 +4,12 @@
     <bpmn:participant id="Pool" name="Schedule eligible stage operations" processRef="Process_release-delivery-schedule" />
   </bpmn:collaboration>
   <bpmn:process id="Process_release-delivery-schedule" isExecutable="false">
-    <bpmn:documentation>Find eligible approved release stages due for execution and invoke the governed release scheduling service.</bpmn:documentation>
+    <bpmn:documentation>Start each due PLANNED or BLOCKED stage of an approved or running release with an automated executor, as the release approver. A stage whose window has passed, or whose start is refused, is BLOCKED with the reason; manual executors are never started automatically. Move every running operation whose executor did not confirm the result by its deadline, and its stage, to awaiting confirmation, so an operator confirms the result.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_release_delivery_schedule_schedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_release_delivery_schedule_overdue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -17,24 +18,30 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_release_delivery_schedule_schedule" name="Queue scheduled release work">
-      <bpmn:documentation>Find eligible approved release stages due for execution and invoke the governed release scheduling service.</bpmn:documentation>
+      <bpmn:documentation>Start each due PLANNED or BLOCKED stage of an approved or running release with an automated executor, as the release approver. A stage whose window has passed, or whose start is refused, is BLOCKED with the reason; manual executors are never started automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_release_delivery_schedule_overdue" name="Flag operations past their deadline">
+      <bpmn:documentation>Move every running operation whose executor did not confirm the result by its deadline, and its stage, to awaiting confirmation, so an operator confirms the result.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
     <bpmn:endEvent id="Event_end" name="Maintenance completed">
       <bpmn:documentation>Maintenance completed</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_release_delivery_schedule_schedule" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_release_delivery_schedule_schedule" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_release_delivery_schedule_schedule" targetRef="Activity_release_delivery_schedule_overdue" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_release_delivery_schedule_overdue" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_release-delivery-schedule">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="1080" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="840" height="280" />
+        <dc:Bounds x="70" y="40" width="1050" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -45,10 +52,13 @@
       <bpmndi:BPMNShape id="Activity_release_delivery_schedule_schedule_di" bpmnElement="Activity_release_delivery_schedule_schedule">
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_release_delivery_schedule_overdue_di" bpmnElement="Activity_release_delivery_schedule_overdue">
+        <dc:Bounds x="486" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <dc:Bounds x="757" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="720" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -57,7 +67,11 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="486" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="644" y="230" />
+        <di:waypoint x="757" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

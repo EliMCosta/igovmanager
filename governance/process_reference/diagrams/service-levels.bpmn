@@ -6,263 +6,252 @@
   <bpmn:process id="Process_service-levels" isExecutable="false">
     <bpmn:documentation>Maintain service agreements and use observed evidence to assess service outcomes and prepare the monitoring record.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Service manager">
+      <bpmn:lane id="Lane_0" name="Worker">
+        <bpmn:flowNodeRef>Activity_collect</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_collect_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_collect_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Service manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_kind</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_agreement</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_inspect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_contract</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Independent approver">
-        <bpmn:flowNodeRef>Activity_approve</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Recorder or integration">
-        <bpmn:flowNodeRef>Activity_observe</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Measurement recorder">
-        <bpmn:flowNodeRef>Activity_measurements</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Contract inspector">
-        <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_5" name="Worker">
-        <bpmn:flowNodeRef>Activity_collect</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_2" name="Independent approver">
+        <bpmn:flowNodeRef>Activity_approve</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Recorder or integration">
+        <bpmn:flowNodeRef>Activity_observe</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Measurement recorder">
+        <bpmn:flowNodeRef>Activity_measurements</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_5" name="Service manager and contract inspector">
+        <bpmn:flowNodeRef>Activity_refer</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Service observation or reporting period">
       <bpmn:documentation>Service observation or reporting period</bpmn:documentation>
-      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:exclusiveGateway id="Gateway_kind" name="Evidence source?">
-      <bpmn:documentation>Evidence source?</bpmn:documentation>
-      <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:outgoing>Flow_2</bpmn:outgoing>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_agreement" name="Maintain service agreement" calledElement="Process_service-levels-agreement">
-      <bpmn:documentation>Define the agreement scope, service and relevant performance obligations.</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:documentation>Define the agreement scope, service, contract when applicable and performance obligations, then submit the revision for independent approval.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_approve" name="Confirm approved agreement" calledElement="Process_service-levels-approve">
       <bpmn:documentation>Use a current approved agreement, or obtain approval from an authorized actor other than its owner and its submitter before ingesting observations.</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_observe" name="Record service observation" calledElement="Process_service-levels-observe">
-      <bpmn:documentation>Record the dated observation interval and evidence under a current approved service agreement. Preserve source event identity and explain the observation. Import the configured operational service measurement with its external source identity under the approved agreement and authorized integration scope. Combine comparable, disjoint complete intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements; breaches create service improvements.</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:documentation>Record the dated observation interval and evidence under a current approved service agreement. Preserve source event identity and explain the observation. Import a resolved GLPI ticket of a service with an agreement as an observation with its external identity, response and resolution minutes and no availability. Imports are recorded as INCOMPLETE and never become a measurement. For a COMPLETE observation, combine comparable, disjoint intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements. When the observation misses the availability target or exceeds the response or resolution time, open one improvement per observation for the agreement owner, due in seven days. This applies to complete and incomplete observations.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_collect" name="Collect execution evidence" calledElement="Process_service-levels-collect">
       <bpmn:documentation>For an enabled collection, a confirmed release execution queues evidence collection into the linked compliance test assessment; this does not create a service observation.</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_inspect" name="Review coverage and outcomes" calledElement="Process_service-levels-inspect">
       <bpmn:documentation>Inspect agreement coverage and service outcome summaries, including absent observations. Determine completeness from exact covered duration, independently of the displayed percentage.</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_contract" name="Prepare monitoring record?">
       <bpmn:documentation>Prepare monitoring record?</bpmn:documentation>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:outgoing>Flow_9</bpmn:outgoing>
-      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_measurements" name="Obtain approved measurements" calledElement="Process_service-levels-measurements">
-      <bpmn:documentation>Submit contract-linked indicator measurements for independent approval before preparing the monitoring record.</bpmn:documentation>
-      <bpmn:incoming>Flow_9</bpmn:incoming>
-      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:documentation>The person who recorded the draft or returned measurement submits it to an indicator reviewer other than themselves before the monitoring record is prepared. The assigned reviewer, never the recorder, approves the measurement, which becomes immutable, or returns it with a reason for correction and resubmission. The decision can be reassigned to another eligible reviewer.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_refer" name="Prepare monitoring record" calledElement="Process_service-levels-refer">
-      <bpmn:documentation>Use eligible agreement evidence to prepare the monitoring record.</bpmn:documentation>
-      <bpmn:incoming>Flow_10</bpmn:incoming>
-      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:documentation>From an approved agreement linked to a contract, prepare the periodic monitoring record for a month with its gross amount, recommendation and rationale. It includes the approved contract-linked measurements of that month; a month already covered by a monitoring record is refused.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Service evidence available for review">
       <bpmn:documentation>Service evidence available for review</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
-      <bpmn:incoming>Flow_11</bpmn:incoming>
-      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_kind" />
-    <bpmn:sequenceFlow id="Flow_2" name="Observation" sourceRef="Gateway_kind" targetRef="Activity_agreement" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_agreement" targetRef="Activity_approve" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_approve" targetRef="Activity_observe" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_observe" targetRef="Activity_inspect" />
-    <bpmn:sequenceFlow id="Flow_6" name="Release execution evidence" sourceRef="Gateway_kind" targetRef="Activity_collect" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_collect" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_inspect" targetRef="Gateway_contract" />
-    <bpmn:sequenceFlow id="Flow_9" name="Yes" sourceRef="Gateway_contract" targetRef="Activity_measurements" />
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_measurements" targetRef="Activity_refer" />
-    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_refer" targetRef="Event_end" />
-    <bpmn:sequenceFlow id="Flow_12" name="No" sourceRef="Gateway_contract" targetRef="Event_end" />
+    <bpmn:startEvent id="Event_collect_start" name="Release execution confirmed">
+      <bpmn:documentation>Release execution confirmed</bpmn:documentation>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="Event_collect_end" name="Evidence attached to control test">
+      <bpmn:documentation>Evidence attached to control test</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Activity_agreement" targetRef="Activity_approve" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_approve" targetRef="Activity_observe" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_observe" targetRef="Activity_inspect" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_inspect" targetRef="Gateway_contract" />
+    <bpmn:sequenceFlow id="Flow_5" name="Yes" sourceRef="Gateway_contract" targetRef="Activity_measurements" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_measurements" targetRef="Activity_refer" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_refer" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_8" name="No" sourceRef="Gateway_contract" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_start" targetRef="Activity_agreement" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Event_collect_start" targetRef="Activity_collect" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_collect" targetRef="Event_collect_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_service-levels">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2550" height="1896" />
+        <dc:Bounds x="40" y="40" width="2760" height="1764" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="2520" height="316" />
+        <dc:Bounds x="70" y="40" width="2730" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="356" width="2520" height="316" />
+        <dc:Bounds x="70" y="334" width="2730" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="672" width="2520" height="316" />
+        <dc:Bounds x="70" y="628" width="2730" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="988" width="2520" height="316" />
+        <dc:Bounds x="70" y="922" width="2730" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1304" width="2520" height="316" />
+        <dc:Bounds x="70" y="1216" width="2730" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
-        <dc:Bounds x="70" y="1620" width="2520" height="316" />
+        <dc:Bounds x="70" y="1510" width="2730" height="294" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="127" y="248" width="36" height="36" />
+        <dc:Bounds x="757" y="520" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="90" y="296" width="110" height="42" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_kind_di" bpmnElement="Gateway_kind">
-        <dc:Bounds x="330" y="241" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="300" y="303" width="110" height="42" />
+          <dc:Bounds x="720" y="568" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_agreement_di" bpmnElement="Activity_agreement" isExpanded="false">
-        <dc:Bounds x="486" y="222" width="158" height="88" />
+        <dc:Bounds x="906" y="494" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_approve_di" bpmnElement="Activity_approve" isExpanded="false">
-        <dc:Bounds x="696" y="538" width="158" height="88" />
+        <dc:Bounds x="1116" y="788" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_observe_di" bpmnElement="Activity_observe" isExpanded="false">
-        <dc:Bounds x="906" y="854" width="158" height="88" />
+        <dc:Bounds x="1326" y="1082" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_collect_di" bpmnElement="Activity_collect" isExpanded="false">
-        <dc:Bounds x="1956" y="1802" width="158" height="88" />
+        <dc:Bounds x="276" y="200" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_inspect_di" bpmnElement="Activity_inspect" isExpanded="false">
-        <dc:Bounds x="1116" y="222" width="158" height="88" />
+        <dc:Bounds x="1536" y="494" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_contract_di" bpmnElement="Gateway_contract">
-        <dc:Bounds x="1380" y="241" width="50" height="50" />
+        <dc:Bounds x="1800" y="513" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1350" y="303" width="110" height="42" />
+          <dc:Bounds x="1770" y="575" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_measurements_di" bpmnElement="Activity_measurements" isExpanded="false">
-        <dc:Bounds x="1536" y="1170" width="158" height="88" />
+        <dc:Bounds x="1956" y="1376" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_refer_di" bpmnElement="Activity_refer" isExpanded="false">
-        <dc:Bounds x="1746" y="1486" width="158" height="88" />
+        <dc:Bounds x="2166" y="1670" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="2227" y="1512" width="36" height="36" />
+        <dc:Bounds x="2437" y="520" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2190" y="1560" width="110" height="42" />
+          <dc:Bounds x="2400" y="568" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_collect_start_di" bpmnElement="Event_collect_start">
+        <dc:Bounds x="127" y="226" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="274" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_collect_end_di" bpmnElement="Event_collect_end">
+        <dc:Bounds x="547" y="226" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="274" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="266" />
-        <di:waypoint x="330" y="266" />
+        <di:waypoint x="1064" y="538" />
+        <di:waypoint x="1080" y="538" />
+        <di:waypoint x="1080" y="374" />
+        <di:waypoint x="1100" y="374" />
+        <di:waypoint x="1100" y="832" />
+        <di:waypoint x="1116" y="832" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="380" y="266" />
-        <di:waypoint x="486" y="266" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="421.5" y="192" width="77" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="1274" y="832" />
+        <di:waypoint x="1290" y="832" />
+        <di:waypoint x="1290" y="668" />
+        <di:waypoint x="1310" y="668" />
+        <di:waypoint x="1310" y="1126" />
+        <di:waypoint x="1326" y="1126" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="266" />
-        <di:waypoint x="660" y="266" />
-        <di:waypoint x="660" y="80" />
-        <di:waypoint x="680" y="80" />
-        <di:waypoint x="680" y="582" />
-        <di:waypoint x="696" y="582" />
+        <di:waypoint x="1484" y="1126" />
+        <di:waypoint x="1500" y="1126" />
+        <di:waypoint x="1500" y="388" />
+        <di:waypoint x="1520" y="388" />
+        <di:waypoint x="1520" y="538" />
+        <di:waypoint x="1536" y="538" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="582" />
-        <di:waypoint x="870" y="582" />
-        <di:waypoint x="870" y="396" />
-        <di:waypoint x="890" y="396" />
-        <di:waypoint x="890" y="898" />
-        <di:waypoint x="906" y="898" />
+        <di:waypoint x="1694" y="538" />
+        <di:waypoint x="1800" y="538" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1064" y="898" />
-        <di:waypoint x="1080" y="898" />
-        <di:waypoint x="1080" y="94" />
-        <di:waypoint x="1100" y="94" />
-        <di:waypoint x="1100" y="266" />
-        <di:waypoint x="1116" y="266" />
+        <di:waypoint x="1850" y="538" />
+        <di:waypoint x="1866" y="538" />
+        <di:waypoint x="1866" y="402" />
+        <di:waypoint x="1940" y="402" />
+        <di:waypoint x="1940" y="1420" />
+        <di:waypoint x="1956" y="1420" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1900" y="372" width="60" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="380" y="266" />
-        <di:waypoint x="396" y="266" />
-        <di:waypoint x="396" y="108" />
-        <di:waypoint x="1940" y="108" />
-        <di:waypoint x="1940" y="1846" />
-        <di:waypoint x="1956" y="1846" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1110" y="78" width="170" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="2114" y="1420" />
+        <di:waypoint x="2130" y="1420" />
+        <di:waypoint x="2130" y="1256" />
+        <di:waypoint x="2150" y="1256" />
+        <di:waypoint x="2150" y="1714" />
+        <di:waypoint x="2166" y="1714" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="2114" y="1846" />
-        <di:waypoint x="2130" y="1846" />
-        <di:waypoint x="2130" y="1344" />
-        <di:waypoint x="2211" y="1344" />
-        <di:waypoint x="2211" y="1530" />
-        <di:waypoint x="2227" y="1530" />
+        <di:waypoint x="2324" y="1714" />
+        <di:waypoint x="2340" y="1714" />
+        <di:waypoint x="2340" y="438" />
+        <di:waypoint x="2421" y="438" />
+        <di:waypoint x="2421" y="538" />
+        <di:waypoint x="2437" y="538" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1274" y="266" />
-        <di:waypoint x="1380" y="266" />
+        <di:waypoint x="1850" y="538" />
+        <di:waypoint x="1866" y="538" />
+        <di:waypoint x="1866" y="452" />
+        <di:waypoint x="2421" y="452" />
+        <di:waypoint x="2421" y="538" />
+        <di:waypoint x="2437" y="538" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2110" y="422" width="60" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="1430" y="266" />
-        <di:waypoint x="1446" y="266" />
-        <di:waypoint x="1446" y="144" />
-        <di:waypoint x="1520" y="144" />
-        <di:waypoint x="1520" y="1214" />
-        <di:waypoint x="1536" y="1214" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1480" y="114" width="60" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="793" y="538" />
+        <di:waypoint x="906" y="538" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="1694" y="1214" />
-        <di:waypoint x="1710" y="1214" />
-        <di:waypoint x="1710" y="1028" />
-        <di:waypoint x="1730" y="1028" />
-        <di:waypoint x="1730" y="1530" />
-        <di:waypoint x="1746" y="1530" />
+        <di:waypoint x="163" y="244" />
+        <di:waypoint x="276" y="244" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="1904" y="1530" />
-        <di:waypoint x="1920" y="1530" />
-        <di:waypoint x="1920" y="1358" />
-        <di:waypoint x="2211" y="1358" />
-        <di:waypoint x="2211" y="1530" />
-        <di:waypoint x="2227" y="1530" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="1430" y="266" />
-        <di:waypoint x="1446" y="266" />
-        <di:waypoint x="1446" y="180" />
-        <di:waypoint x="2211" y="180" />
-        <di:waypoint x="2211" y="1530" />
-        <di:waypoint x="2227" y="1530" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1795" y="150" width="60" height="26" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="434" y="244" />
+        <di:waypoint x="547" y="244" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

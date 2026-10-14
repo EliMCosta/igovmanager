@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Prepare monitoring record" processRef="Process_service-levels-refer" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-levels-refer" isExecutable="false">
-    <bpmn:documentation>Use eligible agreement evidence to prepare the monitoring record.</bpmn:documentation>
+    <bpmn:documentation>From an approved agreement linked to a contract, prepare the periodic monitoring record for a month with its gross amount, recommendation and rationale. It includes the approved contract-linked measurements of that month; a month already covered by a monitoring record is refused.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Contract inspector">
+      <bpmn:lane id="Lane_0" name="Service manager and contract inspector">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_service_levels_refer_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_levels_refer_1" name="Prepare monitoring record">
-      <bpmn:documentation>Use eligible agreement evidence to prepare the monitoring record.</bpmn:documentation>
+      <bpmn:documentation>From an approved agreement linked to a contract, prepare the periodic monitoring record for a month with its gross amount, recommendation and rationale. It includes the approved contract-linked measurements of that month; a month already covered by a monitoring record is refused.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Approve eligible record" processRef="Process_service-practices-approve" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-practices-approve" isExecutable="false">
-    <bpmn:documentation>Independently approve the applicable change policy through its service-management action; practice definitions themselves have no approval state.</bpmn:documentation>
+    <bpmn:documentation>A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized approver">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_practices_approve_1" name="Approve eligible record">
-      <bpmn:documentation>Independently approve the applicable change policy through its service-management action; practice definitions themselves have no approval state.</bpmn:documentation>
+      <bpmn:documentation>A holder of change review approval authority other than the policy owner approves the draft change policy revision. The scope must belong to the policy unit and the validity and review date must be current; practice definitions have no approval state.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

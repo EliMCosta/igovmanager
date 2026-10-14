@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Maintain service agreement" processRef="Process_service-levels-agreement" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-levels-agreement" isExecutable="false">
-    <bpmn:documentation>Define the agreement scope, service and relevant performance obligations.</bpmn:documentation>
+    <bpmn:documentation>Define the agreement scope, service, contract when applicable and performance obligations, then submit the revision for independent approval.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Service manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_service_levels_agreement_1" name="Maintain service agreement">
-      <bpmn:documentation>Define the agreement scope, service and relevant performance obligations.</bpmn:documentation>
+      <bpmn:documentation>Define the agreement scope, service, contract when applicable and performance obligations, then submit the revision for independent approval.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record implemented or failed outcome" processRef="Process_change-control-close" />
   </bpmn:collaboration>
   <bpmn:process id="Process_change-control-close" isExecutable="false">
-    <bpmn:documentation>Consolidate delivery evidence and close the change with the observed outcome.</bpmn:documentation>
+    <bpmn:documentation>A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Change manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_change_control_close_1" name="Record implemented or failed outcome">
-      <bpmn:documentation>Consolidate delivery evidence and close the change with the observed outcome.</bpmn:documentation>
+      <bpmn:documentation>A holder of change execution authority records IMPLEMENTED or FAILED with notes after the planned start. IMPLEMENTED requires every required release stage to be ACCEPTED.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
