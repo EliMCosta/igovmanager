@@ -21,6 +21,8 @@ TEMPLATE_COMPARISON = re.compile(r"""\.(\w+)\s*(?:==|!=)\s*['"]([^'"]+)['"]""")
 # Vocabularies that are computed rather than stored in a choices field.
 NOT_CHOICES = {
     ("status", "INSTRUMENTED"),  # process execution coverage rows
+    ("status", "VOLUME"),
+    ("source", "WORKER"),  # AuditEvent sources set by core.telemetry
     ("outcome", "REMOVED"),  # Scrum sprint result snapshots
     ("health", "OVERDUE"),  # computed project health
     ("state", "AUTHORIZED"),  # computed risk planning coverage

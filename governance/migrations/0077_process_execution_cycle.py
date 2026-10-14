@@ -7,6 +7,28 @@ from django.db import migrations, models
 from core.database_protection import ensure_identity_triggers
 
 
+def clear_projection(apps, schema_editor):
+    """Going back to one execution per subject: the projection is rebuilt by backfill_process_events.
+
+    Several processes now share subjects and audit rows, which the earlier constraints reject.
+    """
+    postgres = schema_editor.connection.vendor == "postgresql"
+    if postgres:  # ALTER TABLE refuses to run while deferred constraint checks are pending
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        schema_editor.execute(
+            "ALTER TABLE governance_processevent DISABLE TRIGGER govtic_process_event_immutable"
+        )
+    schema_editor.execute("DELETE FROM governance_activityoccurrence")
+    schema_editor.execute("DELETE FROM governance_processevent")
+    schema_editor.execute("DELETE FROM governance_processexecution")
+    if postgres:
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        schema_editor.execute(
+            "ALTER TABLE governance_processevent ENABLE TRIGGER govtic_process_event_immutable"
+        )
+        schema_editor.execute("SET CONSTRAINTS ALL DEFERRED")
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("core", "0029_access_tokens"),
@@ -50,5 +72,7 @@ class Migration(migrations.Migration):
                 name="uniq_process_execution_subject_cycle",
             ),
         ),
+        # Runs first when migrating backwards.
+        migrations.RunPython(migrations.RunPython.noop, clear_projection),
         ensure_identity_triggers(),
     ]
