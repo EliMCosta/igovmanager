@@ -103,10 +103,10 @@ def _catalog_matrix(user):
             continue
         if not catalog_reader and not documentation_allowed(user, entry):
             continue
-        if entry["key"] in monitoring.BY_PROCESS:
-            status, note = ("VOLUME" if _counted_by_volume(entry["key"]) else "INSTRUMENTED"), ""
-        elif entry["key"] in monitoring.PARTIAL:
+        if entry["key"] in monitoring.PARTIAL:  # also when its observable part is monitored
             status, note = "PARTIAL", monitoring.PARTIAL[entry["key"]]
+        elif entry["key"] in monitoring.BY_PROCESS:
+            status, note = ("VOLUME" if _counted_by_volume(entry["key"]) else "INSTRUMENTED"), ""
         else:
             status, note = "PENDING", ""
         rows.append({"entry": reference.localized(entry), "status": status, "note": note})

@@ -348,7 +348,7 @@ def test_measurement_preparation_without_execution_access_ends_on_a_message(
 
 def test_process_page_offers_monitoring_for_supporting_workflows(context, client, user_factory, unit):
     author, _, process, _ = context
-    process.workflow_keys = ["guiding-documents", "strategic-plan", "demand-solutions"]
+    process.workflow_keys = ["guiding-documents", "strategic-plan", "audit-inspection"]
     process.save()
     guiding = reverse("management:process-monitoring-detail", args=["guiding-documents"])
     strategic = reverse("management:process-monitoring-detail", args=["strategic-plan"])
@@ -357,7 +357,7 @@ def test_process_page_offers_monitoring_for_supporting_workflows(context, client
     html = response.content.decode()
     assert guiding in html and strategic in html
     rows = {r["key"]: r for r in response.context["supporting_workflows"]}
-    assert rows["guiding-documents"]["instrumented"] and not rows["demand-solutions"]["instrumented"]
+    assert rows["guiding-documents"]["instrumented"] and not rows["audit-inspection"]["instrumented"]
     role = AccessRole.objects.create(code="NO_PLANNING", name="No planning")
     role.capabilities.add(*Capability.objects.exclude(code__startswith="governance.planning"))
     reader = user_factory(role=None)

@@ -24,9 +24,9 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
-from django.db.models import Count, Max, Min, Q
-from django.db.models.functions import Coalesce, TruncMonth
+from django.db import IntegrityError, connection, transaction
+from django.db.models import CharField, Count, Max, Min, Q
+from django.db.models.functions import Cast, Coalesce, TruncMonth
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -780,8 +780,11 @@ def restricted(queryset, actor, process_key: str):
     records = visible(actor) if visible else None
     if records is None:
         return queryset
-    # ponytail: ids listed in Python, since UUID text differs between SQLite and PostgreSQL; use a Cast
-    # subquery on PostgreSQL if a restricted domain grows to many thousands of records.
+    if connection.vendor == "postgresql":  # uuid::varchar is str(uuid), so the database compares them
+        return queryset.filter(
+            subject_id__in=records.annotate(_subject=Cast("pk", CharField())).values("_subject")
+        )
+    # SQLite stores UUIDs without dashes; its lists stay small (development and tests).
     return queryset.filter(subject_id__in=[str(pk) for pk in records.values_list("pk", flat=True)])
 
 
@@ -1062,6 +1065,9 @@ def unobserved(actor, process_key: str):
         )
     elif not globally_scoped(actor, instrumentation.roles):
         queryset = queryset.none()  # records without a unit are visible to global readers only
+    visible = getattr(instrumentation, "visible", None)
+    if visible and (records := visible(actor)) is not None:
+        queryset = queryset.filter(pk__in=records.values("pk"))
     # Compared as str(pk) in Python: SQL casts of UUIDs differ between backends (SQLite drops the dashes).
     # ponytail: loads open record ids; open states keep this small, move to a stored key if it grows.
     ids = [str(pk) for pk in queryset.values_list("pk", flat=True)]
