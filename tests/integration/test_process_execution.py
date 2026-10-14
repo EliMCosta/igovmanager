@@ -957,32 +957,57 @@ def test_panel_derives_owners_flags_attention_and_filters(client, unit, user_fac
     assert [row["entry"]["key"] for group in attention for row in group["rows"]] == ["guiding-documents"]
 
 
-def test_work_past_its_target_alerts_the_responsible_then_the_owner(unit, user_factory, document_case):
+def test_late_work_alerts_each_responsible_and_sums_up_for_the_owner(unit, user_factory, document_case):
     from core.models import Notification
     from tests.support.it_processes import make_process
 
     author, reviewer, release, control, document = document_case
-    revision = _draft_revision(document, release, control, author)
-    submit_revision(revision, author, reviewer)
+    reviewed = _draft_revision(document, release, control, author)
+    submit_revision(reviewed, author, reviewer)
+    other = GuidingDocument.objects.create(
+        code="POL-LATE",
+        kind="POLICY",
+        unit=unit,
+        owner=author,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
+    )
+    drafted = _draft_revision(other, release, control, author, number=2)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     make_process(unit, owner, code="GD-OWNED", workflow_keys=["guiding-documents"])
-    monitoring.set_targets(user_factory(role=Role.GOVERNANCE_MANAGER), "guiding-documents", {"review": 2})
+    monitoring.set_targets(
+        user_factory(role=Role.GOVERNANCE_MANAGER), "guiding-documents", {"prepare": 2, "review": 2}
+    )
     now = timezone.now()
-
-    assert monitoring.alert_overdue(now=now + timedelta(days=1)) == {"sent": 0, "settled": 0}
-    assert monitoring.alert_overdue(now=now + timedelta(days=3)) == {"sent": 1, "settled": 0}
     alerts = Notification.objects.filter(dedup_key__startswith="process-overdue:")
+
+    def run(days):
+        return monitoring.alert_overdue(now=now + timedelta(days=days))
+
+    assert run(1) == {"sent": 0, "updated": 0, "settled": 0}
+    # The reviewer is told; a draft in preparation has no responsible recorded. No owner notice yet.
+    assert run(3) == {"sent": 1, "updated": 0, "settled": 0}
     notice = alerts.get(recipient=reviewer)
     assert (notice.severity, notice.category) == ("WARNING", "GOVERNANCE")
-    assert str(_execution(revision).pk) in notice.link
-    assert monitoring.alert_overdue(now=now + timedelta(days=3))["sent"] == 0  # once per milestone
-    # Seven days past the target the owner of the supporting organizational process is told too.
-    assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 2, "settled": 0}
-    assert alerts.filter(recipient=owner, read_at=None).count() == 1
+    assert str(_execution(reviewed).pk) in notice.link
+    assert run(3)["sent"] == 0  # once per milestone
+    assert not alerts.filter(recipient=owner).exists()
 
-    approve_revision(revision, reviewer)
-    assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 0, "settled": 3}
-    assert not Notification.objects.filter(read_at=None, dedup_key__startswith="process-overdue:").exists()
+    # A week late: the reviewer gets the 7-day notice, the owner one notice counting both executions.
+    assert run(10) == {"sent": 2, "updated": 0, "settled": 0}
+    summary = alerts.get(recipient=owner)
+    assert "attention=overdue" in summary.link and "2" in summary.message
+    summary.read_at = now
+    summary.save()
+    assert run(10) == {"sent": 0, "updated": 0, "settled": 0}  # same counts: stays read
+
+    approve_revision(reviewed, reviewer)
+    assert run(10) == {"sent": 0, "updated": 1, "settled": 2}  # the reviewer's two notices settle
+    summary.refresh_from_db()
+    assert summary.read_at is None and "1" in summary.message
+
+    drafted.delete()
+    assert run(10) == {"sent": 0, "updated": 0, "settled": 1}  # nothing late: the summary settles
+    assert not alerts.filter(read_at=None).exists()
 
 
 def test_a_deviation_opens_an_improvement_with_frozen_operational_evidence(

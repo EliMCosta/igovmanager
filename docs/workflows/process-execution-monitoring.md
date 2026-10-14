@@ -185,9 +185,9 @@ The execution list filters executions past a target. A prepared measurement reco
 
 The daily job `process_monitoring.alerts` (`alert_overdue`) looks at the open work of workflows that have targets:
 
-- An activity stay past its target notifies its responsible person, with a link to the execution. An execution older than the whole-execution target notifies the responsible people of its open stays.
-- From 7 days late (the 7- and 30-day milestones of `overdue_milestone`), the owner of the supporting organizational process for the execution's unit is notified too.
-- Each person gets one notice per stay and milestone; later runs don't repeat it. When the stay ends, or is no longer late after a target change, its unread notices are marked read.
+- An activity stay past its target notifies its responsible person, with a link to the execution. An execution older than the whole-execution target notifies the responsible people of its open stays. Each person gets one notice per stay and milestone (0, 7 and 30 days late); later runs don't repeat it.
+- The owner of the supporting organizational process for the execution's unit gets **one notice per workflow**, once some of their late work is 7 days or more past its target. It counts the late executions and those a week or more late, and links to the execution list filtered to work past a target. Later runs update it in place; it becomes unread again only when those counts change.
+- When work is no longer late (the stay ended, or a target changed), its unread notices are marked read, and so is the owner's notice once none of their work is late.
 
 Without a target there is no alert, so the domains' own deadline reminders are not repeated. Alerts don't depend on the reader's scope: they go to the people who hold the work.
 

@@ -842,9 +842,11 @@ ESCALATE_AT = 7  # days past the target from which the process owner is notified
 def alert_overdue(*, now: datetime | None = None) -> dict:
     """Notify who holds work past its target, and settle the notices of work that no longer is.
 
-    The responsible for the late stay is notified when the target passes; from ``ESCALATE_AT`` days late
-    (the 7- and 30-day milestones) the owner of the supporting organizational process too. Without a
-    target there is no alert, so the domains' own deadline reminders are not repeated.
+    The responsible for each late stay gets one notice per milestone (0, 7 and 30 days late). The owner of
+    the supporting organizational process gets one notice per workflow once some of their late work is
+    ``ESCALATE_AT`` days late: it counts the late executions, is updated in place and becomes unread again
+    only when those counts change. Without a target there is no alert, so the domains' own deadline
+    reminders are not repeated.
     """
     from django.contrib.auth import get_user_model
     from django.db.models import Prefetch
@@ -863,12 +865,11 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
     users = get_user_model().objects.filter(is_active=True)
     alerts = Notification.objects.filter(dedup_key__startswith=f"{ALERT_KEY}:")
     already = alerts.count()
-    late_work = set()
+    late_work, updated = set(), 0
     for key, targets_ in all_targets.items():
-        names = {
-            node["id"]: node["name"] for node in reference.localized(reference.get(key)).get("nodes", [])
-        }
-        owners_by_unit = {}
+        entry = reference.localized(reference.get(key))
+        names = {node["id"]: node["name"] for node in entry.get("nodes", [])}
+        owners_by_unit, owner_late, owner_week = {}, defaultdict(set), defaultdict(set)
         open_stays = Prefetch(
             "occurrences",
             queryset=ActivityOccurrence.objects.filter(exited_at__isnull=True),
@@ -893,15 +894,18 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                 age = days(now - (execution.started_at or execution.first_event_at))
                 if age > whole:
                     items.append(("", execution.cycle, age, whole, responsible))
+            if items and execution.unit_id not in owners_by_unit:
+                owners_by_unit[execution.unit_id] = owner_for(key, execution.unit_id)
+            owner = owners_by_unit.get(execution.unit_id)
             for activity, attempt, elapsed, target, recipients in items:
                 milestone = overdue_milestone(int(elapsed - target))
                 base = f"{ALERT_KEY}:{execution.pk}:{activity}:{attempt}:"
                 late_work.add(base)
                 recipients = {pk for pk in recipients if pk}
-                if milestone >= ESCALATE_AT:
-                    if execution.unit_id not in owners_by_unit:
-                        owners_by_unit[execution.unit_id] = owner_for(key, execution.unit_id)
-                    recipients |= {owners_by_unit[execution.unit_id]} - {None}
+                if owner:
+                    owner_late[owner].add(execution.pk)
+                    if milestone >= ESCALATE_AT:
+                        owner_week[owner].add(execution.pk)
                 where = names.get(activity, activity) if activity else gettext("the whole execution")
                 for user in users.filter(pk__in=recipients):
                     notify(  # once per recipient and milestone: the key repeats on later runs
@@ -919,6 +923,32 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                         link=reverse("management:process-execution-detail", args=[execution.pk]),
                         severity=NotificationSeverity.WARNING,
                     )
+        link = reverse("management:process-execution-list", args=[key]) + "?attention=overdue"
+        for user in users.filter(pk__in=owner_week):
+            summary = f"{ALERT_KEY}:owner:{key}:{user.pk}"  # four parts, like a stay's base below
+            late_work.add(f"{summary}:")
+            count = len(owner_late[user.pk])
+            title = gettext("Late work in %(workflow)s") % {"workflow": entry["name"]}
+            message = ngettext(
+                "%(count)s execution is past its target; %(week)s of them by a week or more.",
+                "%(count)s executions are past their target; %(week)s of them by a week or more.",
+                count,
+            ) % {"count": count, "week": len(owner_week[user.pk])}
+            current = alerts.filter(dedup_key=summary).first()
+            if current is None:
+                notify(
+                    user,
+                    key=summary,
+                    title=title,
+                    message=message,
+                    link=link,
+                    severity=NotificationSeverity.WARNING,
+                )
+            elif (current.title, current.message) != (title, message):
+                Notification.objects.filter(pk=current.pk).update(
+                    title=title, message=message, read_at=None, updated_at=now
+                )
+                updated += 1
     sent = alerts.count() - already
     stale = [
         pk
@@ -926,7 +956,7 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
         if ":".join(dedup_key.split(":")[:4]) + ":" not in late_work
     ]
     Notification.objects.filter(pk__in=stale).update(read_at=now, updated_at=now)
-    return {"sent": sent, "settled": len(stale)}
+    return {"sent": sent, "updated": updated, "settled": len(stale)}
 
 
 # Owners and panel ---------------------------------------------------------------

@@ -68537,9 +68537,6 @@ msgctxt "process reference"
 msgid "Notify who holds late work"
 msgstr "Notificar quem está com trabalho atrasado"
 
-msgctxt "process reference"
-msgid "Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted."
-msgstr "Notifique o responsável por cada permanência aberta além da meta e, a partir de sete dias de atraso, o dono do processo organizacional apoiado; encerre os avisos de trabalho que deixou de estar atrasado. Fluxos sem meta não são alertados."
 
 msgctxt "process reference"
 msgid "Activity targets and open executions"
@@ -68768,3 +68765,17 @@ msgstr "A decisão de resposta, a aprovação pela 2ª linha de uma aceitação 
 
 msgid "Carrying out the exercise is recorded only with its result, so it is not a separate activity."
 msgstr "A realização do exercício é registrada apenas com seu resultado, e por isso não é uma atividade separada."
+
+msgctxt "process reference"
+msgid "Notify the responsible for each open stay past its target and, from seven days late, give the owner of the supporting organizational process one notice per workflow that counts its late executions; settle the notices of work that is no longer late. Workflows without a target are not alerted."
+msgstr "Notifique o responsável por cada permanência aberta além da meta e, a partir de sete dias de atraso, envie ao dono do processo organizacional apoiado um aviso por fluxo que conta suas execuções atrasadas; encerre os avisos de trabalho que deixou de estar atrasado. Fluxos sem meta não são alertados."
+
+#, python-format
+msgid "Late work in %(workflow)s"
+msgstr "Trabalho atrasado em %(workflow)s"
+
+#, python-format
+msgid "%(count)s execution is past its target; %(week)s of them by a week or more."
+msgid_plural "%(count)s executions are past their target; %(week)s of them by a week or more."
+msgstr[0] "%(count)s execução está além da meta; %(week)s delas há uma semana ou mais."
+msgstr[1] "%(count)s execuções estão além da meta; %(week)s delas há uma semana ou mais."

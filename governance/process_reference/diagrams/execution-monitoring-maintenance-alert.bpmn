@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Alert work past its target" processRef="Process_execution-monitoring-maintenance-alert" />
   </bpmn:collaboration>
   <bpmn:process id="Process_execution-monitoring-maintenance-alert" isExecutable="false">
-    <bpmn:documentation>Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.</bpmn:documentation>
+    <bpmn:documentation>Notify the responsible for each open stay past its target and, from seven days late, give the owner of the supporting organizational process one notice per workflow that counts its late executions; settle the notices of work that is no longer late. Workflows without a target are not alerted.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_execution_monitoring_maintenance_alert_alert" name="Notify who holds late work">
-      <bpmn:documentation>Notify the responsible for each open stay past its target and, from seven days late, the owner of the supporting organizational process; settle the notices of work that is no longer late. Workflows without a target are not alerted.</bpmn:documentation>
+      <bpmn:documentation>Notify the responsible for each open stay past its target and, from seven days late, give the owner of the supporting organizational process one notice per workflow that counts its late executions; settle the notices of work that is no longer late. Workflows without a target are not alerted.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
