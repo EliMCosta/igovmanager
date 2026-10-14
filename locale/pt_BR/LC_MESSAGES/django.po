@@ -57739,3 +57739,8 @@ msgstr "Uma contratação desta demanda encerrou todos os lotes sem adjudicaçã
 
 msgid "Discard this draft revision? Its content and file are removed."
 msgstr "Descartar esta revisão em rascunho? O conteúdo e o arquivo serão removidos."
+
+msgid "{value0} carried-over test needs its procedure reviewed again before campaigns."
+msgid_plural "{value0} carried-over tests need their procedure reviewed again before campaigns."
+msgstr[0] "{value0} teste herdado precisa ter o procedimento revisado novamente antes das campanhas."
+msgstr[1] "{value0} testes herdados precisam ter o procedimento revisado novamente antes das campanhas."

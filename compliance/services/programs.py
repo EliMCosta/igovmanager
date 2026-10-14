@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 
 from compliance.models import (
     AssessmentCampaign,
@@ -1021,6 +1021,15 @@ def create_next_baseline(
                 for test in source_tests.get(item.control.code, [])
             )
         ControlTest.objects.bulk_create(copied_tests, batch_size=1000)
+        if copied_tests:
+            # A procedure is approved for its own test: the copies are reviewed again before assessment.
+            warnings.append(
+                ngettext(
+                    "{value0} carried-over test needs its procedure reviewed again before campaigns.",
+                    "{value0} carried-over tests need their procedure reviewed again before campaigns.",
+                    len(copied_tests),
+                ).format(value0=len(copied_tests))
+            )
     return baseline, warnings
 
 
