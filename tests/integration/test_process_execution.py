@@ -708,7 +708,7 @@ def test_owner_overview_matrix_lists_only_reachable_documentation(client, doc_ow
 
     client.force_login(doc_owner)
     overview = client.get(reverse("management:process-monitoring"))
-    keys = {row["entry"]["key"] for row in overview.context["matrix"]}
+    keys = {row["entry"]["key"] for group in overview.context["groups"] for row in group["rows"]}
     assert "guiding-documents" in keys and "strategic-plan" not in keys
     assert sum(overview.context["matrix_counts"].values()) == len(keys)
 
@@ -883,9 +883,8 @@ def test_volume_workflow_counts_operations_per_task_within_scope(client, unit, o
         == 404
     )
     overview = client.get(reverse("management:process-monitoring"))
-    assert {
-        row["entry"]["key"]: row.get("operations", {}).get("total") for row in overview.context["processes"]
-    }["budget-appropriations"] == 2
+    rows = {row["entry"]["key"]: row for group in overview.context["groups"] for row in group["rows"]}
+    assert rows["budget-appropriations"]["figures"] == {"volume": True, "operations": 2}
 
 
 def test_targets_measure_compliance_and_flag_work_past_them(client, unit, user_factory, document_case):
@@ -927,3 +926,32 @@ def test_targets_measure_compliance_and_flag_work_past_them(client, unit, user_f
     assert monitoring.targets("guiding-documents") == {"prepare": 5}
     without = monitoring.summary(ProcessExecution.objects.all(), timezone.localdate(), timezone.localdate())
     assert without["measures"]["DEADLINE_COMPLIANCE"]["value"] is None
+
+
+def test_panel_derives_owners_flags_attention_and_filters(client, unit, user_factory, document_case):
+    from django.urls import reverse
+
+    from core.models import OrganizationUnit
+    from tests.support.it_processes import make_process
+
+    author, reviewer, release, control, document = document_case
+    late = _execution(_draft_revision(document, release, control, author))
+    ActivityOccurrence.objects.filter(execution=late).update(entered_at=timezone.now() - timedelta(days=10))
+    monitoring.set_targets(user_factory(role=Role.GOVERNANCE_MANAGER), "guiding-documents", {"prepare": 5})
+    make_process(unit, reviewer, code="GD-PROC", workflow_keys=["guiding-documents"])
+    branch = OrganizationUnit.objects.create(code="SUB", name="Sub unit", parent=unit)
+    assert monitoring.owner_for("guiding-documents", branch.pk) == reviewer.pk  # nearest unit up the branch
+    assert monitoring.owner_for("strategic-plan", branch.pk) is None
+
+    client.force_login(reviewer)
+    url = reverse("management:process-monitoring")
+    rows = {row["entry"]["key"]: row for group in client.get(url).context["groups"] for row in group["rows"]}
+    documents = rows["guiding-documents"]
+    assert (documents["mine"], documents["health"], documents["figures"]["overdue"]) == (True, "attention", 1)
+    assert documents["owners"] == [reviewer.get_full_name() or reviewer.get_username()]
+    assert rows["strategic-plan"]["owners"] == [] and not rows["strategic-plan"]["mine"]
+    assert len(rows) == 54
+    mine = client.get(url + "?mine=1").context["groups"]
+    assert [row["entry"]["key"] for group in mine for row in group["rows"]] == ["guiding-documents"]
+    attention = client.get(url + "?health=attention").context["groups"]
+    assert [row["entry"]["key"] for group in attention for row in group["rows"]] == ["guiding-documents"]

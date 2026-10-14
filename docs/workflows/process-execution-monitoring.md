@@ -180,6 +180,10 @@ Rules applied everywhere:
 - A period that starts before the first observed event is flagged as partial collection.
 - Monthly series are grouped by completion month over the last 12 months. They show a target line only when an indicator links a target to the median cycle time.
 
+## Owners
+
+A workflow's owner is the owner of the organizational process (`ITProcess`) that lists it in `workflow_keys`, in the unit branch of the execution. For a given unit, the nearest process up the branch counts (`owner_for`); there is no separate registration. The panel lists the owners of the linked processes the reader can read. A workflow no readable process links to shows *No owner*, and its escalations go only to the responsible person.
+
 ## Targets
 
 A target says how many calendar days an activity, or the whole execution, should take. Targets are kept per process in `ActivityTarget`. They are observation targets: they don't change the records' own deadlines (`due_date` fields, domain alerts), and they apply to the executions of every unit. Setting them needs global `PROCESSES_MANAGE` update. Each change is audited.
@@ -208,7 +212,11 @@ A user who cannot read the executions of the source workflow gets a message inst
 
 All pages live under **Portfolio → Processes**, on the **Execution monitoring** tab:
 
-- **Overview:** instrumented processes, coverage and deviations.
+- **Workflow panel (overview):** every catalog workflow, grouped by category, with:
+  - how it is observed (executions, volume, partial or pending) and its owners;
+  - for workflows the reader can monitor: executions in progress, completed in the period (or operations counted), executions past a target, the oldest pending execution, compliance with the execution target, the share with returns, divergences and a health status.
+
+  It can be filtered by category, by health (*Needs attention*: work past a target or divergent executions; *No deviation*; *Nothing observed yet*) and to the processes the reader owns. The figures come from grouped queries, one group per distinct set of read capabilities, so the page does not run one query set per workflow.
 - **Process page** (also accessible from the workflow documentation and organizational process links): position and pending work, measures, queues and stays, the 12-month history (with a table view), institutional indicators, and the BPMN diagram with waiting counts.
 - **Execution list:** filters by record, status, waiting activity, returns or divergence, and history coverage; also receives indicator drill-downs.
 - **Execution detail:** activities, a timeline with actor, collection mode, definition version and audit evidence, and corrections.
@@ -246,6 +254,13 @@ Measured on PostgreSQL with 10,000 executions (20,000 stays) over a 50-unit tree
 | --- | --- | --- | --- | --- | --- | --- |
 | Global | 134 ms / 31 queries | 156 ms / 59 | 57 ms / 16 | 42 ms / 16 | 30 ms / 1 | 19 ms / 1 |
 | Directorate | 70 ms / 35 | 121 ms / 66 | 48 ms / 18 | 16 ms / 16 | 5 ms / 1 |  3 ms / 1 |
+
+Workflow panel, with the same 10,000 executions spread over the 7 workflows observed through executions (`BENCH_SPREAD=1`), median of 5 runs. Before is the per-workflow overview it replaced:
+
+| Actor | Before | Panel |
+| --- | --- | --- |
+| Global | 222–270 ms / 169 queries | 79 ms / 21 queries |
+| Directorate | 237–240 ms / 183 queries | 86 ms / 28 queries |
 
 The number of queries does not grow with volume. Aggregates are computed on request from indexed columns; no snapshot table is needed at this scale.
 

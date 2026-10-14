@@ -26,7 +26,7 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Min, Q
-from django.db.models.functions import TruncMonth
+from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -801,6 +801,125 @@ def volume(queryset, start: date, end: date, *, months: int = 12, today: date | 
         "observed_since": observed_since,
         "period_before_coverage": observed_since is None or observed_since > since,
     }
+
+
+# Owners and panel ---------------------------------------------------------------
+
+
+def _linking_processes(queryset=None):
+    """(unit id, owner, workflow keys) of organizational processes supported by GovTIC workflows."""
+    from governance.models import ITProcess
+
+    queryset = ITProcess.objects.all() if queryset is None else queryset
+    # Filtered in Python: JSON containment differs between SQLite and PostgreSQL; these rows are few.
+    return [
+        (str(unit_id), owner, keys)
+        for unit_id, owner, keys in queryset.exclude(workflow_keys=[]).values_list(
+            "unit_id", "owner", "workflow_keys"
+        )
+    ]
+
+
+def owner_for(process_key: str, unit_id) -> int | None:
+    """Owner of the organizational process this workflow supports, nearest to the unit up its branch."""
+    if not unit_id:
+        return None
+    owners = {unit: owner for unit, owner, keys in _linking_processes() if process_key in keys}
+    for unit in (str(unit_id), *unit_tree().ancestor_ids(unit_id)):
+        if unit in owners:
+            return owners[unit]
+    return None
+
+
+def owners(actor) -> dict[str, set[int]]:
+    """Workflow -> owners of the organizational processes it supports that the actor can read."""
+    from governance.services import bpm
+
+    found = defaultdict(set)
+    for _unit, owner, keys in _linking_processes(bpm.processes(actor)):
+        for key in keys:
+            found[key].add(owner)
+    return found
+
+
+def panel(actor, start: date, end: date) -> dict[str, dict]:
+    """Health of every workflow the actor can monitor, from grouped queries.
+
+    Workflows sharing their read capabilities share one authorized scope, so the number of queries grows with
+    the distinct capability sets, not with the workflows or their executions.
+    """
+    since, until = period_bounds(start, end)
+    now = timezone.now()
+    all_targets = defaultdict(dict)
+    for key, activity, target_days in ActivityTarget.objects.values_list(
+        "process_key", "activity", "target_days"
+    ):
+        all_targets[key][activity] = target_days
+    groups = defaultdict(list)
+    for key in readable_processes(actor):
+        groups[BY_PROCESS[key].roles].append(key)
+    rows = {}
+    for roles, keys in groups.items():
+        volumes = [key for key in keys if getattr(BY_PROCESS[key], "volume", False)]
+        cases = [key for key in keys if key not in volumes]
+        if volumes:
+            counted = scope_queryset(
+                OperationalEvent.objects.filter(process_key__in=volumes), actor, roles=roles
+            )
+            totals = dict(
+                counted.filter(occurred_at__gte=since, occurred_at__lt=until)
+                .values("process_key")
+                .annotate(total=Count("pk"))
+                .values_list("process_key", "total")
+            )
+            for key in volumes:
+                rows[key] = {"volume": True, "operations": totals.get(key, 0)}
+        if not cases:
+            continue
+        scoped = scope_queryset(ProcessExecution.objects.filter(process_key__in=cases), actor, roles=roles)
+        completed = Q(state=ExecutionState.COMPLETED, ended_at__gte=since, ended_at__lt=until)
+        complete_history = completed & Q(coverage=ExecutionCoverage.FULL)
+        figures = {
+            row["process_key"]: row
+            for row in scoped.values("process_key").annotate(
+                running=Count("pk", filter=Q(state=ExecutionState.RUNNING)),
+                completed=Count("pk", filter=completed),
+                with_history=Count("pk", filter=complete_history),
+                reworked=Count("pk", filter=complete_history & Q(rework_count__gt=0)),
+                divergent=Count("pk", filter=~Q(divergence="")),
+                oldest=Min(Coalesce("started_at", "first_event_at"), filter=Q(state=ExecutionState.RUNNING)),
+                observed_since=Min("first_event_at"),
+            )
+        }
+        timed = [key for key in cases if all_targets[key].get("")]
+        within = Counter()
+        for key, started, ended in scoped.filter(complete_history, process_key__in=timed).values_list(
+            "process_key", "started_at", "ended_at"
+        ):
+            within[key] += days(ended - started) <= all_targets[key][""]
+        for key in cases:
+            row = figures.get(key, {})
+            targets_ = all_targets[key]
+            rows[key] = {
+                "volume": False,
+                "running": row.get("running", 0),
+                "completed": row.get("completed", 0),
+                "rework_rate": 100 * row["reworked"] / row["with_history"]
+                if row.get("with_history")
+                else None,
+                "divergent": row.get("divergent", 0),
+                "oldest_days": days(now - row["oldest"]) if row.get("oldest") else None,
+                "observed_since": row.get("observed_since"),
+                "has_targets": bool(targets_),
+                # ponytail: one query per workflow with targets; group them if many workflows get targets.
+                "overdue": overdue(scoped.filter(process_key=key), targets_, now=now).count()
+                if targets_
+                else None,
+                "compliance": 100 * within[key] / row["with_history"]
+                if targets_.get("") and row.get("with_history")
+                else None,
+            }
+    return rows
 
 
 def readable_processes(actor) -> list[str]:

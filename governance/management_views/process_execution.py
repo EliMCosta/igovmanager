@@ -5,6 +5,7 @@ from functools import wraps
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
@@ -114,28 +115,72 @@ def _catalog_matrix(user):
     )
 
 
+HEALTH = {
+    "attention": _("Needs attention"),
+    "ok": _("No deviation"),
+    "quiet": _("Nothing observed yet"),
+}
+
+
+def _health(figures) -> str:
+    if figures["volume"]:
+        return "ok" if figures["operations"] else "quiet"
+    if figures["overdue"] or figures["divergent"]:
+        return "attention"
+    return "ok" if figures["observed_since"] else "quiet"
+
+
 @monitoring_read_required
 def overview(request: HttpRequest) -> HttpResponse:
+    """Every catalog workflow by category: how it is observed and, where the reader may see it, its health."""
     start, end, form = _period(request)
-    processes = []
-    for key in monitoring.readable_processes(request.user):
-        row = {"entry": reference.localized(reference.get(key))}
-        if _counted_by_volume(key):
-            row["operations"] = monitoring.volume(monitoring.operations(request.user, key), start, end)
-        else:
-            queryset = monitoring.executions(request.user, key)
-            row["summary"] = monitoring.summary(queryset, start, end)
-            row["unobserved"] = monitoring.unobserved(request.user, key).count()
-        processes.append(row)
+    figures = monitoring.panel(request.user, start, end)
+    owners = monitoring.owners(request.user)
+    names = {
+        user.pk: user.get_full_name() or user.get_username()
+        for user in get_user_model().objects.filter(pk__in={pk for found in owners.values() for pk in found})
+    }
+    entries = reference.entries()
     matrix = _catalog_matrix(request.user)
+    rows = []
+    for row in matrix:
+        key = row["entry"]["key"]
+        group = entries[entries[key]["parent"]]
+        row["category"] = reference.localized(entries[group["parent"]])
+        row["figures"] = figures.get(key)
+        row["health"] = _health(row["figures"]) if row["figures"] else ""
+        row["owners"] = sorted(names[pk] for pk in owners.get(key, ()))
+        row["mine"] = request.user.pk in owners.get(key, ())
+        rows.append(row)
+    categories = {row["category"]["key"]: row["category"]["name"] for row in rows}
+    filters = {
+        "category": request.GET.get("category", "") if request.GET.get("category") in categories else "",
+        "health": request.GET.get("health", "") if request.GET.get("health") in HEALTH else "",
+        "mine": request.GET.get("mine") == "1",
+    }
+    shown = [
+        row
+        for row in rows
+        if (not filters["category"] or row["category"]["key"] == filters["category"])
+        and (not filters["health"] or row["health"] == filters["health"])
+        and (not filters["mine"] or row["mine"])
+    ]
+    grouped = {}
+    for row in shown:
+        grouped.setdefault(row["category"]["key"], {"category": row["category"], "rows": []})["rows"].append(
+            row
+        )
     return render(
         request,
         "management/process_monitoring_overview.html",
         {
             "reference_tab": "monitoring",
             **_catalog_access(request),
-            "processes": processes,
-            "matrix": matrix,
+            "groups": list(grouped.values()),
+            "categories": categories,
+            "health_choices": HEALTH,
+            "filters": filters,
+            "attention": sum(row["health"] == "attention" for row in rows),
             "matrix_counts": {
                 status: sum(row["status"] == status for row in matrix)
                 for status in ("INSTRUMENTED", "VOLUME", "PARTIAL", "PENDING")

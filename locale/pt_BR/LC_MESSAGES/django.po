@@ -68429,3 +68429,70 @@ msgid "%(counter)s day"
 msgid_plural "%(counter)s days"
 msgstr[0] "%(counter)s dia"
 msgstr[1] "%(counter)s dias"
+
+msgid "Needs attention"
+msgstr "Requer atenção"
+
+msgid "No deviation"
+msgstr "Sem desvio"
+
+msgid "Nothing observed yet"
+msgstr "Nada observado ainda"
+
+msgid "Every GovTIC workflow, how the platform observes it and, for those you can monitor, its health in your authorized scope."
+msgstr "Todos os fluxos GovTIC, como a plataforma os observa e, para os que você pode monitorar, sua situação no seu escopo autorizado."
+
+msgid "Workflow panel"
+msgstr "Painel de fluxos"
+
+#, python-format
+msgid "Figures for %(start)s to %(end)s."
+msgstr "Números de %(start)s a %(end)s."
+
+msgid "Filter workflows"
+msgstr "Filtrar fluxos"
+
+msgid "Any"
+msgstr "Qualquer"
+
+msgid "Only processes I own"
+msgstr "Só processos sob minha responsabilidade"
+
+msgid "Observed as"
+msgstr "Observado como"
+
+msgid "In the period"
+msgstr "No período"
+
+msgid "Within the target"
+msgstr "Dentro da meta"
+
+msgid "No organizational process you can read is supported by this workflow."
+msgstr "Nenhum processo organizacional que você pode ler é apoiado por este fluxo."
+
+msgid "No target is set."
+msgstr "Nenhuma meta definida."
+
+msgid "No workflow matches these filters."
+msgstr "Nenhum fluxo corresponde a estes filtros."
+
+msgid "Clear a filter to see more workflows."
+msgstr "Limpe um filtro para ver mais fluxos."
+
+#, python-format
+msgid "%(counter)s workflow needs attention"
+msgid_plural "%(counter)s workflows need attention"
+msgstr[0] "%(counter)s fluxo requer atenção"
+msgstr[1] "%(counter)s fluxos requerem atenção"
+
+#, python-format
+msgid "%(counter)s operation"
+msgid_plural "%(counter)s operations"
+msgstr[0] "%(counter)s operação"
+msgstr[1] "%(counter)s operações"
+
+#, python-format
+msgid "%(counter)s completed"
+msgid_plural "%(counter)s completed"
+msgstr[0] "%(counter)s concluída"
+msgstr[1] "%(counter)s concluídas"

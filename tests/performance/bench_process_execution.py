@@ -30,12 +30,19 @@ pytestmark = pytest.mark.django_db
 
 EXECUTIONS = int(os.environ.get("BENCH_EXECUTIONS", "10000"))
 KEY = "guiding-documents"
+# BENCH_SPREAD=1 spreads the executions over every workflow observed through executions (the panel's load).
+SPREAD = os.environ.get("BENCH_SPREAD") == "1"
 
 
 def _seed(leaves):
     """Two years of executions in the leaves: most completed, some running, cancelled or partial."""
     generator = random.Random(7)
-    definition = monitoring.definition_for(KEY)
+    keys = (
+        [key for key, item in monitoring.BY_PROCESS.items() if not getattr(item, "volume", False)]
+        if SPREAD
+        else [KEY]
+    )
+    definitions = {key: monitoring.definition_for(key) for key in keys}
     now = timezone.now()
     executions, occurrences = [], []
     for index in range(EXECUTIONS):
@@ -52,10 +59,11 @@ def _seed(leaves):
         prepare = timedelta(days=generator.uniform(0.5, 20))
         review = timedelta(days=generator.uniform(0.5, 15))
         ended = min(started + prepare + review, now) if state != ExecutionState.RUNNING else None
+        key = keys[index % len(keys)]
         execution = ProcessExecution(
-            definition=definition,
-            process_key=KEY,
-            subject_type="governance.guidingdocumentrevision",
+            definition=definitions[key],
+            process_key=key,
+            subject_type=monitoring.BY_PROCESS[key].subject_type,
             subject_id=str(index),
             subject_label=f"BENCH-{index}",
             unit=leaves[index % len(leaves)],
