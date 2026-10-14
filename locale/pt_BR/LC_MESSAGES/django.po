@@ -68679,3 +68679,90 @@ msgstr "Evidência do fluxo de origem"
 
 msgid "Digest of the measure, value and executions at the origin"
 msgstr "Resumo da medida, do valor e das execuções na origem"
+
+msgid "Catalog versions have no return step; an invalid version is replaced by a new upload."
+msgstr "Versões de catálogo não têm etapa de devolução; uma versão inválida é substituída por um novo envio."
+
+msgid "A procurement sent back from supplier selection to preparation."
+msgstr "Uma contratação devolvida da seleção do fornecedor para a preparação."
+
+msgid "A monitoring record returned by its reviewer to preparation."
+msgstr "Um registro de acompanhamento devolvido pelo revisor para elaboração."
+
+msgid "A supplier evaluation returned by its reviewer to preparation."
+msgstr "Uma avaliação de fornecedor devolvida pelo revisor para elaboração."
+
+msgid "Baselines have no return step; none is counted."
+msgstr "Linhas de base não têm etapa de devolução; nenhuma é contada."
+
+msgid "A submitted assessment sent back to execution, returned by its reviewer or withdrawn by its executor."
+msgstr "Uma avaliação enviada que volta à execução, devolvida pelo revisor ou retirada pelo executor."
+
+msgid "Exception requests have no return step; none is counted."
+msgstr "Solicitações de exceção não têm etapa de devolução; nenhuma é contada."
+
+msgid "A report snapshot returned by its reviewer for adjustment."
+msgstr "Um instantâneo do relatório devolvido pelo revisor para ajuste."
+
+msgid "A procedure revision returned by its reviewer to drafting."
+msgstr "Uma revisão de procedimento devolvida pelo revisor para elaboração."
+
+msgid "A response rejected by the second line, sent back to preparation."
+msgstr "Uma resposta rejeitada pela 2ª linha e devolvida para elaboração."
+
+msgid "Dispositions are decided once; none is counted."
+msgstr "As destinações são decididas uma única vez; nenhuma é contada."
+
+msgid "Projects have no return step; a completed project that is reopened starts a new linked execution."
+msgstr "Projetos não têm etapa de devolução; um projeto concluído que é reaberto inicia uma nova execução vinculada."
+
+msgid "No longer an executable manual task"
+msgstr "Deixou de ser uma tarefa manual executável"
+
+msgid "A started task sent back to the to-do list, such as work returned to the pool. A reopened task starts a new linked execution."
+msgstr "Uma tarefa iniciada que volta para \"A fazer\", como o trabalho devolvido à fila. Uma tarefa reaberta inicia uma nova execução vinculada."
+
+msgid "Sprints have no return step; none is counted."
+msgstr "Sprints não têm etapa de devolução; nenhuma é contada."
+
+msgid "Change requests are immutable and have no return step; none is counted."
+msgstr "Solicitações de mudança são imutáveis e não têm etapa de devolução; nenhuma é contada."
+
+msgid "Routines have no return step; none is counted."
+msgstr "Rotinas não têm etapa de devolução; nenhuma é contada."
+
+msgid "A publication returned by its publisher to preparation."
+msgstr "Uma publicação devolvida pelo publicador para elaboração."
+
+msgid "Selecting, inspecting and verifying the audit trail only read it, and the review conclusion is not recorded on the platform, so no operation of this workflow is observable."
+msgstr "Selecionar, inspecionar e verificar a trilha de auditoria apenas a leem, e a conclusão da revisão não é registrada na plataforma; por isso, nenhuma operação deste fluxo é observável."
+
+msgid "Authorization requests have no return step; none is counted."
+msgstr "Solicitações de autorização não têm etapa de devolução; nenhuma é contada."
+
+msgid "Model returns and redesigns after implementation are not told apart from forward steps; none is counted."
+msgstr "Devoluções de modelos e reformulações após a implementação não se distinguem das etapas seguintes; nenhuma é contada."
+
+msgid "A change returned to preparation by its reviewer, or sent back for replanning after approval."
+msgstr "Uma mudança devolvida pelo revisor para elaboração ou enviada de volta para replanejamento após a aprovação."
+
+msgid "An approved or running release sent back to planning."
+msgstr "Uma implantação aprovada ou em execução enviada de volta para planejamento."
+
+msgid "A planned demand, or one awaiting verification, reopened for triage."
+msgstr "Uma demanda incluída em plano aprovado, ou aguardando verificação do resultado, reaberta para triagem."
+
+msgid "Risks have no return state; an acceptance returned by the second line keeps the risk open and is not counted."
+msgstr "Riscos não têm situação de devolução; uma aceitação devolvida pela 2ª linha mantém o risco aberto e não é contada."
+
+msgid "A continuity plan returned by its reviewer to preparation."
+msgstr "Um plano de continuidade devolvido pelo revisor para elaboração."
+
+msgid "Exercises have no return step; none is counted."
+msgstr "Exercícios não têm etapa de devolução; nenhuma é contada."
+
+msgid "The response decision, the second-line approval of an acceptance above appetite and reassessments that keep the status are recorded as assessments, not states, so they are not separate activities. Risk-policy revisions and the daily review schedule are not counted."
+msgstr "A decisão de resposta, a aprovação pela 2ª linha de uma aceitação acima do apetite e as reavaliações que mantêm a situação são registradas como avaliações, não como situações, e por isso não são atividades separadas. As revisões da política de risco e o agendamento diário de revisões não são contados."
+
+msgid "Carrying out the exercise is recorded only with its result, so it is not a separate activity."
+msgstr "A realização do exercício é registrada apenas com seu resultado, e por isso não é uma atividade separada."
