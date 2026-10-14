@@ -6,28 +6,30 @@
   <bpmn:process id="Process_finding-dispositions" isExecutable="false">
     <bpmn:documentation>Decide whether a finding requires correction, baseline replanning or justified retention of the existing control.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="GovTIC">
+      <bpmn:lane id="Lane_0" name="Finding owner with applicable authority">
+        <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_page_start</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_queue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_apply</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Finding owner with applicable authority">
-        <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
-      </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Work requested">
-      <bpmn:documentation>Work requested</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Deficient control assessment approved">
+      <bpmn:documentation>Deficient control assessment approved</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_queue" name="Assign the pending disposition" calledElement="Process_finding-dispositions-queue">
-      <bpmn:documentation>Create the pending disposition and assign its task to the current finding owner. Refresh the open responsibility when ownership changes.</bpmn:documentation>
+      <bpmn:documentation>When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_decide" name="Decide the finding disposition" calledElement="Process_finding-dispositions-decide">
-      <bpmn:documentation>Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification.</bpmn:documentation>
+      <bpmn:documentation>Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_apply" name="Apply the disposition result" calledElement="Process_finding-dispositions-apply">
@@ -39,66 +41,85 @@
       <bpmn:documentation>Work concluded</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:startEvent id="Event_page_start" name="Control adjustment analyzed from the finding page">
+      <bpmn:documentation>Control adjustment analyzed from the finding page</bpmn:documentation>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:startEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_queue" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_queue" targetRef="Activity_decide" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_decide" targetRef="Activity_apply" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_apply" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Event_page_start" targetRef="Activity_decide" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_finding-dispositions">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="560" />
+        <dc:Bounds x="40" y="40" width="1500" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="1470" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1260" height="280" />
+        <dc:Bounds x="70" y="320" width="1470" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="337" y="492" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="300" y="540" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_queue_di" bpmnElement="Activity_queue" isExpanded="false">
+        <dc:Bounds x="486" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
+        <dc:Bounds x="696" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_apply_di" bpmnElement="Activity_apply" isExpanded="false">
+        <dc:Bounds x="906" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1177" y="492" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1140" y="540" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_page_start_di" bpmnElement="Event_page_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
           <dc:Bounds x="90" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_queue_di" bpmnElement="Activity_queue" isExpanded="false">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_apply_di" bpmnElement="Activity_apply" isExpanded="false">
-        <dc:Bounds x="696" y="186" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="967" y="212" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="260" width="110" height="42" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
+        <di:waypoint x="373" y="510" />
         <di:waypoint x="486" y="510" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="644" y="510" />
         <di:waypoint x="660" y="510" />
-        <di:waypoint x="660" y="94" />
-        <di:waypoint x="680" y="94" />
+        <di:waypoint x="660" y="80" />
+        <di:waypoint x="680" y="80" />
         <di:waypoint x="680" y="230" />
         <di:waypoint x="696" y="230" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
         <di:waypoint x="854" y="230" />
-        <di:waypoint x="967" y="230" />
+        <di:waypoint x="870" y="230" />
+        <di:waypoint x="870" y="94" />
+        <di:waypoint x="890" y="94" />
+        <di:waypoint x="890" y="510" />
+        <di:waypoint x="906" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="1064" y="510" />
+        <di:waypoint x="1177" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="179" y="230" />
+        <di:waypoint x="179" y="108" />
+        <di:waypoint x="680" y="108" />
+        <di:waypoint x="680" y="230" />
+        <di:waypoint x="696" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

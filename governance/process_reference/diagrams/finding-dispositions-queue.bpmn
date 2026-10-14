@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Assign the pending disposition" processRef="Process_finding-dispositions-queue" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-dispositions-queue" isExecutable="false">
-    <bpmn:documentation>Create the pending disposition and assign its task to the current finding owner. Refresh the open responsibility when ownership changes.</bpmn:documentation>
+    <bpmn:documentation>When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_finding_dispositions_queue_queue" name="Create or refresh disposition responsibility">
-      <bpmn:documentation>Create the pending disposition and assign its task to the current finding owner. Refresh the open responsibility when ownership changes.</bpmn:documentation>
+      <bpmn:documentation>When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

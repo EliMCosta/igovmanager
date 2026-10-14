@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_compliance-reports-schedule" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_compliance-reports-schedule">
-    <bpmn:participant id="Pool" name="Schedule recurring GRC reports" processRef="Process_compliance-reports-schedule" />
+    <bpmn:participant id="Pool" name="Create due periodic report drafts" processRef="Process_compliance-reports-schedule" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-reports-schedule" isExecutable="false">
-    <bpmn:documentation>Queue report schedules that are due, retaining each schedule scope and request identity.</bpmn:documentation>
+    <bpmn:documentation>Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -12,12 +12,12 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Maintenance requested">
-      <bpmn:documentation>Maintenance requested</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Daily schedule">
+      <bpmn:documentation>Daily schedule</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:serviceTask id="Activity_compliance_reports_schedule_schedule" name="Queue due GRC reports">
-      <bpmn:documentation>Queue report schedules that are due, retaining each schedule scope and request identity.</bpmn:documentation>
+    <bpmn:serviceTask id="Activity_compliance_reports_schedule_schedule" name="Create due periodic report drafts">
+      <bpmn:documentation>Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

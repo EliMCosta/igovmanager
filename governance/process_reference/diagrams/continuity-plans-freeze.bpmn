@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record approved plan" processRef="Process_continuity-plans-freeze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-plans-freeze" isExecutable="false">
-    <bpmn:documentation>Preserve approval evidence and expose the plan for authorized exercise preparation.</bpmn:documentation>
+    <bpmn:documentation>Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_continuity_plans_freeze_1" name="Record approved plan">
-      <bpmn:documentation>Preserve approval evidence and expose the plan for authorized exercise preparation.</bpmn:documentation>
+      <bpmn:documentation>Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

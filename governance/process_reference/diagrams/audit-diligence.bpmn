@@ -6,21 +6,23 @@
   <bpmn:process id="Process_audit-diligence" isExecutable="false">
     <bpmn:documentation>Track external audit requests, independent response review, dispatch and engagement closure.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Audit liaison">
+      <bpmn:lane id="Lane_0" name="Authorized reassigner">
+        <bpmn:flowNodeRef>Event_reassign_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_reassign</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Second-line coordinator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_register</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Response owner">
-        <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Independent second-line reviewer">
-        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Second-line coordinator">
         <bpmn:flowNodeRef>Activity_send</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Response owner">
+        <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Independent second-line reviewer">
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="External audit request received">
@@ -28,18 +30,19 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_register" name="Register engagement and diligence" calledElement="Process_audit-diligence-register">
-      <bpmn:documentation>Record the audit engagement, request, due date and responsible actors; attach received artifacts.</bpmn:documentation>
+      <bpmn:documentation>Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_prepare" name="Prepare response and evidence" calledElement="Process_audit-diligence-prepare">
-      <bpmn:documentation>Assemble the response and evidence; request a deadline extension when justified.</bpmn:documentation>
+      <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_review" name="Review formal response" calledElement="Process_audit-diligence-review">
-      <bpmn:documentation>Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission.</bpmn:documentation>
+      <bpmn:documentation>Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time. Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
@@ -50,12 +53,12 @@
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_send" name="Record response dispatch" calledElement="Process_audit-diligence-send">
-      <bpmn:documentation>Send the approved response through the external channel and record dispatch evidence in GovTIC.</bpmn:documentation>
+      <bpmn:documentation>Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_close" name="Handle diligence and engagement closure" calledElement="Process_audit-diligence-close">
-      <bpmn:documentation>Close the diligence when its conditions are met; close the engagement only after outstanding requests and responses are handled.</bpmn:documentation>
+      <bpmn:documentation>Record the auditor's confirmation or the closure reason for an answered diligence. Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings.</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
@@ -63,6 +66,15 @@
       <bpmn:documentation>Diligence response dispatched and closure handled</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:startEvent id="Event_reassign_start" name="Diligence owner must change">
+      <bpmn:documentation>Diligence owner must change</bpmn:documentation>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_reassign" name="Reassign the diligence owner" calledElement="Process_audit-diligence-reassign">
+      <bpmn:documentation>Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_register" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_register" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_prepare" targetRef="Activity_review" />
@@ -71,114 +83,133 @@
     <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_send" />
     <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_send" targetRef="Activity_close" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_close" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_reassign_start" targetRef="Activity_reassign" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_reassign" targetRef="Activity_prepare" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_audit-diligence">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1920" height="1120" />
+        <dc:Bounds x="40" y="40" width="2340" height="1120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1890" height="280" />
+        <dc:Bounds x="70" y="40" width="2310" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1890" height="280" />
+        <dc:Bounds x="70" y="320" width="2310" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1890" height="280" />
+        <dc:Bounds x="70" y="600" width="2310" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="1890" height="280" />
+        <dc:Bounds x="70" y="880" width="2310" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="547" y="492" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="540" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register" isExpanded="false">
+        <dc:Bounds x="696" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
+        <dc:Bounds x="906" y="746" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
+        <dc:Bounds x="1116" y="1026" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
+        <dc:Bounds x="1380" y="1045" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="1107" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_send_di" bpmnElement="Activity_send" isExpanded="false">
+        <dc:Bounds x="1536" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
+        <dc:Bounds x="1746" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="2017" y="492" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1980" y="540" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_reassign_start_di" bpmnElement="Event_reassign_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
           <dc:Bounds x="90" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register" isExpanded="false">
+      <bpmndi:BPMNShape id="Activity_reassign_di" bpmnElement="Activity_reassign" isExpanded="false">
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
-        <dc:Bounds x="486" y="466" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
-        <dc:Bounds x="696" y="746" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
-        <dc:Bounds x="960" y="765" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="827" width="110" height="42" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_send_di" bpmnElement="Activity_send" isExpanded="false">
-        <dc:Bounds x="1116" y="1026" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
-        <dc:Bounds x="1326" y="1026" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1597" y="212" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1560" y="260" width="110" height="42" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="583" y="510" />
+        <di:waypoint x="696" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
-        <di:waypoint x="450" y="230" />
-        <di:waypoint x="450" y="80" />
-        <di:waypoint x="470" y="80" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
+        <di:waypoint x="854" y="510" />
+        <di:waypoint x="870" y="510" />
+        <di:waypoint x="870" y="360" />
+        <di:waypoint x="890" y="360" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="510" />
-        <di:waypoint x="660" y="510" />
-        <di:waypoint x="660" y="360" />
-        <di:waypoint x="680" y="360" />
-        <di:waypoint x="680" y="790" />
-        <di:waypoint x="696" y="790" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="790" />
-        <di:waypoint x="960" y="790" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1010" y="790" />
-        <di:waypoint x="1026" y="790" />
-        <di:waypoint x="1026" y="374" />
-        <di:waypoint x="470" y="374" />
-        <di:waypoint x="470" y="510" />
-        <di:waypoint x="486" y="510" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="745" y="344" width="60" height="26" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1010" y="790" />
-        <di:waypoint x="1026" y="790" />
-        <di:waypoint x="1026" y="640" />
+        <di:waypoint x="1064" y="790" />
+        <di:waypoint x="1080" y="790" />
+        <di:waypoint x="1080" y="640" />
         <di:waypoint x="1100" y="640" />
         <di:waypoint x="1100" y="1070" />
         <di:waypoint x="1116" y="1070" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="1274" y="1070" />
+        <di:waypoint x="1380" y="1070" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1430" y="1070" />
+        <di:waypoint x="1446" y="1070" />
+        <di:waypoint x="1446" y="654" />
+        <di:waypoint x="890" y="654" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1060" y="610" width="60" height="26" />
+          <dc:Bounds x="1165" y="624" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1430" y="1070" />
+        <di:waypoint x="1446" y="1070" />
+        <di:waypoint x="1446" y="374" />
+        <di:waypoint x="1520" y="374" />
+        <di:waypoint x="1520" y="510" />
+        <di:waypoint x="1536" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1480" y="344" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1274" y="1070" />
-        <di:waypoint x="1326" y="1070" />
+        <di:waypoint x="1694" y="510" />
+        <di:waypoint x="1746" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1484" y="1070" />
-        <di:waypoint x="1500" y="1070" />
-        <di:waypoint x="1500" y="94" />
-        <di:waypoint x="1581" y="94" />
-        <di:waypoint x="1581" y="230" />
-        <di:waypoint x="1597" y="230" />
+        <di:waypoint x="1904" y="510" />
+        <di:waypoint x="2017" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="890" y="80" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

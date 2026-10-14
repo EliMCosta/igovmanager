@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare response and evidence" processRef="Process_audit-diligence-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_audit-diligence-prepare" isExecutable="false">
-    <bpmn:documentation>Assemble the response and evidence; request a deadline extension when justified.</bpmn:documentation>
+    <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Response owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_audit_diligence_prepare_1" name="Prepare response and evidence">
-      <bpmn:documentation>Assemble the response and evidence; request a deadline extension when justified.</bpmn:documentation>
+      <bpmn:documentation>The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Register engagement and diligence" processRef="Process_audit-diligence-register" />
   </bpmn:collaboration>
   <bpmn:process id="Process_audit-diligence-register" isExecutable="false">
-    <bpmn:documentation>Record the audit engagement, request, due date and responsible actors; attach received artifacts.</bpmn:documentation>
+    <bpmn:documentation>Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Audit liaison">
+      <bpmn:lane id="Lane_0" name="Second-line coordinator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_audit_diligence_register_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_audit_diligence_register_1" name="Register engagement and diligence">
-      <bpmn:documentation>Record the audit engagement, request, due date and responsible actors; attach received artifacts.</bpmn:documentation>
+      <bpmn:documentation>Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_finding-response-verify" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_finding-response-verify">
-    <bpmn:participant id="Pool" name="Follow corrective action results" processRef="Process_finding-response-verify" />
+    <bpmn:participant id="Pool" name="Carry out corrective actions" processRef="Process_finding-response-verify" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-verify" isExecutable="false">
-    <bpmn:documentation>Maintain permitted corrective-action transitions and preserve evidence of correction.</bpmn:documentation>
+    <bpmn:documentation>The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Action owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_finding_response_verify_1" name="Follow corrective action results">
-      <bpmn:documentation>Maintain permitted corrective-action transitions and preserve evidence of correction.</bpmn:documentation>
+    <bpmn:userTask id="Activity_finding_response_verify_1" name="Carry out corrective actions">
+      <bpmn:documentation>The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

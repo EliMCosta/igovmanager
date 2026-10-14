@@ -1,26 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_continuity-exercises-deviation" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_continuity-exercises-deviation">
-    <bpmn:participant id="Pool" name="Record deviation and improvement" processRef="Process_continuity-exercises-deviation" />
+    <bpmn:participant id="Pool" name="Open deviation improvement" processRef="Process_continuity-exercises-deviation" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-exercises-deviation" isExecutable="false">
-    <bpmn:documentation>Record findings, corrective actions and their deadline for partial or failed outcomes; retain required PDCA deviation decisions for inconsistent historical results.</bpmn:documentation>
+    <bpmn:documentation>Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Continuity owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_continuity_exercises_deviation_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_continuity_exercises_deviation_1</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Activity ready">
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_continuity_exercises_deviation_1" name="Record deviation and improvement">
-      <bpmn:documentation>Record findings, corrective actions and their deadline for partial or failed outcomes; retain required PDCA deviation decisions for inconsistent historical results.</bpmn:documentation>
+    <bpmn:serviceTask id="Activity_continuity_exercises_deviation_1" name="Open deviation improvement">
+      <bpmn:documentation>Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:serviceTask>
     <bpmn:endEvent id="Event_end" name="Activity completed">
       <bpmn:documentation>Activity completed</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
@@ -31,10 +33,13 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_continuity-exercises-deviation">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="870" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
         <dc:Bounds x="70" y="40" width="840" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="840" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -43,7 +48,7 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_continuity_exercises_deviation_1_di" bpmnElement="Activity_continuity_exercises_deviation_1">
-        <dc:Bounds x="276" y="186" width="158" height="88" />
+        <dc:Bounds x="276" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
         <dc:Bounds x="547" y="212" width="36" height="36" />
@@ -53,10 +58,18 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
         <di:waypoint x="163" y="230" />
-        <di:waypoint x="276" y="230" />
+        <di:waypoint x="179" y="230" />
+        <di:waypoint x="179" y="80" />
+        <di:waypoint x="260" y="80" />
+        <di:waypoint x="260" y="510" />
+        <di:waypoint x="276" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="434" y="230" />
+        <di:waypoint x="434" y="510" />
+        <di:waypoint x="450" y="510" />
+        <di:waypoint x="450" y="94" />
+        <di:waypoint x="531" y="94" />
+        <di:waypoint x="531" y="230" />
         <di:waypoint x="547" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>

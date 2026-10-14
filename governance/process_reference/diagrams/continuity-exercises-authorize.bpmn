@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Check planning coverage" processRef="Process_continuity-exercises-authorize" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-exercises-authorize" isExecutable="false">
-    <bpmn:documentation>Validate the applicable execution authorization before exercising the plan.</bpmn:documentation>
+    <bpmn:documentation>When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_continuity_exercises_authorize_1" name="Check planning coverage">
-      <bpmn:documentation>Validate the applicable execution authorization before exercising the plan.</bpmn:documentation>
+      <bpmn:documentation>When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

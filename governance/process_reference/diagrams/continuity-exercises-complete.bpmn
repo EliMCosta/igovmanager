@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_continuity-exercises-complete" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_continuity-exercises-complete">
-    <bpmn:participant id="Pool" name="Complete exercise outcome" processRef="Process_continuity-exercises-complete" />
+    <bpmn:participant id="Pool" name="Record the exercise result" processRef="Process_continuity-exercises-complete" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-exercises-complete" isExecutable="false">
-    <bpmn:documentation>Complete with SUCCESS, PARTIAL or FAILED. Partial or failed exercises mark an approved plan REVIEW_REQUIRED and create improvement follow-up.</bpmn:documentation>
+    <bpmn:documentation>In one form, record the outcome (SUCCESS, PARTIAL or FAILED), date, achieved RTO and RPO, findings, corrective actions and their deadline. SUCCESS is refused when an RTO or RPO target was missed; findings and actions stay optional.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Continuity owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_continuity_exercises_complete_1" name="Complete exercise outcome">
-      <bpmn:documentation>Complete with SUCCESS, PARTIAL or FAILED. Partial or failed exercises mark an approved plan REVIEW_REQUIRED and create improvement follow-up.</bpmn:documentation>
+    <bpmn:userTask id="Activity_continuity_exercises_complete_1" name="Record the exercise result">
+      <bpmn:documentation>In one form, record the outcome (SUCCESS, PARTIAL or FAILED), date, achieved RTO and RPO, findings, corrective actions and their deadline. SUCCESS is refused when an RTO or RPO target was missed; findings and actions stay optional.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

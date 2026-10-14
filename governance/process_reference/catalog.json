@@ -19573,13 +19573,13 @@
           "id": "start",
           "type": "startEvent",
           "name": "External audit request received",
-          "actor": "Audit liaison"
+          "actor": "Second-line coordinator"
         },
         {
           "id": "register",
           "type": "userTask",
           "name": "Register engagement and diligence",
-          "actor": "Audit liaison"
+          "actor": "Second-line coordinator"
         },
         {
           "id": "prepare",
@@ -19615,7 +19615,19 @@
           "id": "end",
           "type": "endEvent",
           "name": "Diligence response dispatched and closure handled",
-          "actor": "Audit liaison"
+          "actor": "Second-line coordinator"
+        },
+        {
+          "id": "reassign_start",
+          "type": "startEvent",
+          "name": "Diligence owner must change",
+          "actor": "Authorized reassigner"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "name": "Reassign the diligence owner",
+          "actor": "Authorized reassigner"
         }
       ],
       "flows": [
@@ -19658,14 +19670,32 @@
           "source": "close",
           "target": "end",
           "label": ""
+        },
+        {
+          "source": "reassign_start",
+          "target": "reassign",
+          "label": ""
+        },
+        {
+          "source": "reassign",
+          "target": "prepare",
+          "label": ""
         }
       ],
       "sources": [
-        "compliance/services/diligences.py",
+        "compliance/services/diligences.py#close_diligence",
         "compliance/services/diligences.py#close_external_audit_engagement",
+        "compliance/services/diligences.py#create_diligence_artifact",
+        "compliance/services/diligences.py#create_external_audit_diligence",
+        "compliance/services/diligences.py#create_external_audit_engagement",
+        "compliance/services/diligences.py#decide_diligence_extension",
+        "compliance/services/diligences.py#external_audit_closure_issues",
+        "compliance/services/diligences.py#reassign_diligence",
+        "compliance/services/diligences.py#request_diligence_extension",
         "compliance/services/diligences.py#review_diligence_response",
         "compliance/services/diligences.py#send_diligence_response",
-        "compliance/services/diligences.py#submit_diligence_response"
+        "compliance/services/diligences.py#submit_diligence_response",
+        "governance/services/execution_authority.py#guard_source_save"
       ],
       "destinations": [
         {
@@ -19706,22 +19736,24 @@
       "level_label": "Activity",
       "parent": "audit-diligence",
       "operational_category": "GOVERNANCE",
-      "description": "Record the audit engagement, request, due date and responsible actors; attach received artifacts.",
+      "description": "Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.",
       "purpose": "Register engagement and diligence",
-      "inputs": "Audit request, due date and artifacts",
-      "outputs": "Engagement and diligence",
-      "actor": "Audit liaison",
+      "inputs": "Audit request, due date, owner and received documents",
+      "outputs": "Engagement and diligence awaiting response",
+      "actor": "Second-line coordinator",
       "element_id": "Activity_register",
       "sources": [
-        "compliance/services/diligences.py"
+        "compliance/services/diligences.py#create_diligence_artifact",
+        "compliance/services/diligences.py#create_external_audit_diligence",
+        "compliance/services/diligences.py#create_external_audit_engagement"
       ],
-      "trigger": "Ready to register engagement and diligence: Audit request, due date and artifacts.",
+      "trigger": "External audit request received",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Audit liaison",
-          "name": "Activity ready"
+          "name": "Activity ready",
+          "actor": "Second-line coordinator"
         },
         {
           "id": "audit-diligence-register-1",
@@ -19730,8 +19762,8 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Audit liaison",
-          "name": "Activity completed"
+          "name": "Activity completed",
+          "actor": "Second-line coordinator"
         }
       ],
       "flows": [
@@ -19755,25 +19787,27 @@
       "level_label": "Task",
       "parent": "audit-diligence-register",
       "operational_category": "GOVERNANCE",
-      "description": "Record the audit engagement, request, due date and responsible actors; attach received artifacts.",
+      "description": "Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.",
       "purpose": "Register engagement and diligence",
-      "inputs": "Audit request, due date and artifacts",
-      "outputs": "Engagement and diligence",
-      "actor": "Audit liaison",
+      "inputs": "Audit request, due date, owner and received documents",
+      "outputs": "Engagement and diligence awaiting response",
+      "actor": "Second-line coordinator",
       "element_id": "Activity_audit_diligence_register_1",
       "sources": [
-        "compliance/services/diligences.py"
+        "compliance/services/diligences.py#create_external_audit_engagement",
+        "compliance/services/diligences.py#create_external_audit_diligence",
+        "compliance/services/diligences.py#create_diligence_artifact"
       ],
-      "instructions": "Record the audit engagement, request, due date and responsible actors; attach received artifacts.",
+      "instructions": "Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to register engagement and diligence: Audit request, due date and artifacts.",
-      "prerequisites": "Audit request, due date and artifacts. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Engagement and diligence. Verify the resulting source record and its recorded evidence.",
+      "trigger": "External audit request received",
+      "prerequisites": "External audit management authority (create) in the program unit; the engagement is not closed.",
+      "completion_evidence": "Engagement in progress and diligence RECEIVED with owner, due date and received documents.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Compliance and external audit",
+          "route": "compliance:external-audit-engagement-list",
+          "label": "External audits",
           "args": []
         }
       ],
@@ -19789,16 +19823,18 @@
       "level_label": "Activity",
       "parent": "audit-diligence",
       "operational_category": "GOVERNANCE",
-      "description": "Assemble the response and evidence; request a deadline extension when justified.",
+      "description": "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
       "purpose": "Prepare response and evidence",
       "inputs": "Requested information and response evidence",
-      "outputs": "Prepared formal response",
+      "outputs": "Response evidence and any extension request",
       "actor": "Response owner",
       "element_id": "Activity_prepare",
       "sources": [
-        "compliance/services/diligences.py"
+        "compliance/services/diligences.py#create_diligence_artifact",
+        "compliance/services/diligences.py#request_diligence_extension",
+        "governance/services/execution_authority.py#guard_source_save"
       ],
-      "trigger": "Ready to prepare response and evidence: Requested information and response evidence.",
+      "trigger": "Diligence assigned to its owner",
       "nodes": [
         {
           "id": "start",
@@ -19838,25 +19874,27 @@
       "level_label": "Task",
       "parent": "audit-diligence-prepare",
       "operational_category": "GOVERNANCE",
-      "description": "Assemble the response and evidence; request a deadline extension when justified.",
+      "description": "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
       "purpose": "Prepare response and evidence",
       "inputs": "Requested information and response evidence",
-      "outputs": "Prepared formal response",
+      "outputs": "Response evidence and any extension request",
       "actor": "Response owner",
       "element_id": "Activity_audit_diligence_prepare_1",
       "sources": [
-        "compliance/services/diligences.py"
+        "compliance/services/diligences.py#create_diligence_artifact",
+        "compliance/services/diligences.py#request_diligence_extension",
+        "governance/services/execution_authority.py#guard_source_save"
       ],
-      "instructions": "Assemble the response and evidence; request a deadline extension when justified.",
+      "instructions": "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to prepare response and evidence: Requested information and response evidence.",
-      "prerequisites": "Requested information and response evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Prepared formal response. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Diligence assigned to its owner",
+      "prerequisites": "Planning gate: work on the diligence starts only when its task is linked to an authorized plan action or a valid urgent authorization. Finding coordination authority (create) in the program unit; the diligence is not closed and its response is not under review or sent.",
+      "completion_evidence": "Response evidence attached to the diligence; extension request recorded when needed.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Compliance and external audit",
+          "route": "compliance:external-audit-engagement-list",
+          "label": "External audits",
           "args": []
         }
       ],
@@ -19872,13 +19910,14 @@
       "level_label": "Activity",
       "parent": "audit-diligence",
       "operational_category": "GOVERNANCE",
-      "description": "Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission.",
+      "description": "Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time. Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer.",
       "purpose": "Review formal response",
       "inputs": "Submitted response and independent reviewer",
       "outputs": "Approved or returned response",
       "actor": "Independent second-line reviewer",
       "element_id": "Activity_review",
       "sources": [
+        "compliance/services/diligences.py#decide_diligence_extension",
         "compliance/services/diligences.py#review_diligence_response",
         "compliance/services/diligences.py#submit_diligence_response"
       ],
@@ -19947,16 +19986,17 @@
       "level_label": "Activity",
       "parent": "audit-diligence",
       "operational_category": "GOVERNANCE",
-      "description": "Send the approved response through the external channel and record dispatch evidence in GovTIC.",
+      "description": "Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery.",
       "purpose": "Record response dispatch",
       "inputs": "Approved response and external dispatch",
       "outputs": "Recorded dispatch evidence",
       "actor": "Second-line coordinator",
       "element_id": "Activity_send",
       "sources": [
+        "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#send_diligence_response"
       ],
-      "trigger": "Ready to record response dispatch: Approved response and external dispatch.",
+      "trigger": "Response approved",
       "nodes": [
         {
           "id": "start",
@@ -19996,25 +20036,26 @@
       "level_label": "Task",
       "parent": "audit-diligence-send",
       "operational_category": "GOVERNANCE",
-      "description": "Send the approved response through the external channel and record dispatch evidence in GovTIC.",
+      "description": "Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery.",
       "purpose": "Record response dispatch",
       "inputs": "Approved response and external dispatch",
       "outputs": "Recorded dispatch evidence",
       "actor": "Second-line coordinator",
       "element_id": "Activity_audit_diligence_send_1",
       "sources": [
+        "compliance/services/diligences.py#create_diligence_artifact",
         "compliance/services/diligences.py#send_diligence_response"
       ],
-      "instructions": "Send the approved response through the external channel and record dispatch evidence in GovTIC.",
+      "instructions": "Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to record response dispatch: Approved response and external dispatch.",
-      "prerequisites": "Approved response and external dispatch. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Recorded dispatch evidence. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Response approved",
+      "prerequisites": "Approved response; no pending extension request; program review authority (publish) in the program unit.",
+      "completion_evidence": "Response SENT with dispatch reference and diligence RESPONDED.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Compliance and external audit",
+          "route": "compliance:external-audit-engagement-list",
+          "label": "External audits",
           "args": []
         }
       ],
@@ -20030,32 +20071,44 @@
       "level_label": "Activity",
       "parent": "audit-diligence",
       "operational_category": "GOVERNANCE",
-      "description": "Close the diligence when its conditions are met; close the engagement only after outstanding requests and responses are handled.",
+      "description": "Record the auditor's confirmation or the closure reason for an answered diligence. Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings.",
       "purpose": "Handle diligence and engagement closure",
-      "inputs": "Resolved requests and response outcomes",
-      "outputs": "Closed diligence or engagement",
+      "inputs": "Answered diligences, report status and finding replies",
+      "outputs": "Closed diligence and, when ready, closed engagement",
       "actor": "Second-line coordinator",
       "element_id": "Activity_close",
       "sources": [
-        "compliance/services/diligences.py#close_external_audit_engagement"
+        "compliance/services/diligences.py#close_diligence",
+        "compliance/services/diligences.py#close_external_audit_engagement",
+        "compliance/services/diligences.py#external_audit_closure_issues"
       ],
-      "trigger": "Ready to handle diligence and engagement closure: Resolved requests and response outcomes.",
+      "trigger": "Response dispatched",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Second-line coordinator",
-          "name": "Activity ready"
+          "name": "Activity ready",
+          "actor": "Second-line coordinator"
         },
         {
           "id": "audit-diligence-close-1",
           "task_key": "audit-diligence-close-1"
         },
         {
+          "id": "ready",
+          "type": "exclusiveGateway",
+          "name": "Engagement ready to close?",
+          "actor": "Second-line coordinator"
+        },
+        {
+          "id": "engagement",
+          "task_key": "audit-diligence-close-engagement"
+        },
+        {
           "id": "end",
           "type": "endEvent",
-          "actor": "Second-line coordinator",
-          "name": "Activity completed"
+          "name": "Activity completed",
+          "actor": "Second-line coordinator"
         }
       ],
       "flows": [
@@ -20066,6 +20119,21 @@
         },
         {
           "source": "audit-diligence-close-1",
+          "target": "ready",
+          "label": ""
+        },
+        {
+          "source": "ready",
+          "target": "end",
+          "label": "Requests or finding replies still open"
+        },
+        {
+          "source": "ready",
+          "target": "engagement",
+          "label": "All diligences closed and replies sent"
+        },
+        {
+          "source": "engagement",
           "target": "end",
           "label": ""
         }
@@ -20074,30 +20142,148 @@
     {
       "key": "audit-diligence-close-1",
       "code": "GOVTIC-5.3.1.5.1",
-      "name": "Handle diligence and engagement closure",
+      "name": "Close the answered diligence",
       "level": "TASK",
       "level_label": "Task",
       "parent": "audit-diligence-close",
       "operational_category": "GOVERNANCE",
-      "description": "Close the diligence when its conditions are met; close the engagement only after outstanding requests and responses are handled.",
-      "purpose": "Handle diligence and engagement closure",
-      "inputs": "Resolved requests and response outcomes",
-      "outputs": "Closed diligence or engagement",
+      "description": "Record the auditor's confirmation or the closure reason for an answered diligence.",
+      "purpose": "Close the answered diligence",
+      "inputs": "Answered diligence and auditor confirmation",
+      "outputs": "Closed diligence",
       "actor": "Second-line coordinator",
       "element_id": "Activity_audit_diligence_close_1",
       "sources": [
-        "compliance/services/diligences.py#close_external_audit_engagement"
+        "compliance/services/diligences.py#close_diligence"
       ],
-      "instructions": "Close the diligence when its conditions are met; close the engagement only after outstanding requests and responses are handled.",
+      "instructions": "Record the auditor's confirmation or the closure reason for an answered diligence.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to handle diligence and engagement closure: Resolved requests and response outcomes.",
-      "prerequisites": "Resolved requests and response outcomes. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Closed diligence or engagement. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Response dispatched",
+      "prerequisites": "Diligence RESPONDED; program review authority (execute) in the program unit.",
+      "completion_evidence": "Diligence CLOSED with notes, closer and time.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Compliance and external audit",
+          "route": "compliance:external-audit-engagement-list",
+          "label": "External audits",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "audit-diligence-close-engagement",
+      "code": "GOVTIC-5.3.1.5.2",
+      "name": "Close the external audit engagement",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "audit-diligence-close",
+      "operational_category": "GOVERNANCE",
+      "description": "Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings.",
+      "purpose": "Close the external audit engagement",
+      "inputs": "Engagement, closed diligences and sent finding replies",
+      "outputs": "Closed engagement",
+      "actor": "Second-line coordinator",
+      "element_id": "Activity_audit_diligence_close_engagement",
+      "sources": [
+        "compliance/services/diligences.py#close_external_audit_engagement",
+        "compliance/services/diligences.py#external_audit_closure_issues"
+      ],
+      "instructions": "Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "All diligences closed and finding replies sent",
+      "prerequisites": "Engagement in progress or REPORT_RECEIVED; no open diligence; formal responses sent for all report findings; external audit management authority (execute) in the program unit.",
+      "completion_evidence": "Engagement CLOSED with justification when closed without a report, and CLOSE transition.",
+      "destinations": [
+        {
+          "route": "compliance:external-audit-engagement-list",
+          "label": "External audits",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "audit-diligence-reassign",
+      "code": "GOVTIC-5.3.1.6",
+      "name": "Reassign the diligence owner",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "audit-diligence",
+      "operational_category": "GOVERNANCE",
+      "description": "Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.",
+      "purpose": "Reassign the diligence owner",
+      "inputs": "Open diligence, new owner and reason",
+      "outputs": "Diligence with its new owner",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_reassign",
+      "sources": [
+        "compliance/services/diligences.py#reassign_diligence"
+      ],
+      "trigger": "Diligence owner must change",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Diligence owner must change",
+          "actor": "Authorized reassigner"
+        },
+        {
+          "id": "audit-diligence-reassign-reassign",
+          "task_key": "audit-diligence-reassign-reassign"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Diligence reassigned",
+          "actor": "Authorized reassigner"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "audit-diligence-reassign-reassign",
+          "label": ""
+        },
+        {
+          "source": "audit-diligence-reassign-reassign",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "audit-diligence-reassign-reassign",
+      "code": "GOVTIC-5.3.1.6.1",
+      "name": "Reassign the diligence owner",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "audit-diligence-reassign",
+      "operational_category": "GOVERNANCE",
+      "description": "Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.",
+      "purpose": "Reassign the diligence owner",
+      "inputs": "Open diligence, new owner and reason",
+      "outputs": "Diligence with its new owner",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_audit_diligence_reassign_reassign",
+      "sources": [
+        "compliance/services/diligences.py#reassign_diligence"
+      ],
+      "instructions": "Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Diligence owner must change",
+      "prerequisites": "Diligence RECEIVED, IN_PROGRESS or UNDER_REVIEW; external audit management authority (reassign) in the program unit.",
+      "completion_evidence": "New diligence owner, notification and REASSIGN transition with the reason.",
+      "destinations": [
+        {
+          "route": "management:task-list",
+          "label": "Tasks",
           "args": []
         }
       ],
@@ -20122,20 +20308,20 @@
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Finding identified by assessment or audit",
+          "name": "Finding raised by an assessment or an audit report",
           "actor": "Finding coordinator"
         },
         {
           "id": "record",
           "type": "userTask",
-          "name": "Record finding and risk links",
+          "name": "Register finding, owner and risk links",
           "actor": "Finding coordinator"
         },
         {
           "id": "correct",
           "type": "userTask",
-          "name": "Assign corrective actions",
-          "actor": "Finding coordinator"
+          "name": "Plan corrective actions",
+          "actor": "Finding owner with applicable authority"
         },
         {
           "id": "external",
@@ -20147,7 +20333,7 @@
           "id": "respond",
           "type": "userTask",
           "name": "Prepare formal response",
-          "actor": "Response owner"
+          "actor": "Finding coordinator"
         },
         {
           "id": "review",
@@ -20170,14 +20356,26 @@
         {
           "id": "verify",
           "type": "userTask",
-          "name": "Follow corrective action results",
+          "name": "Carry out corrective actions",
           "actor": "Action owner"
+        },
+        {
+          "id": "confirm",
+          "type": "serviceTask",
+          "name": "Verify the correction in a later assessment",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "verified",
+          "type": "exclusiveGateway",
+          "name": "Correction verified?",
+          "actor": "GovTIC"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Response and corrective evidence recorded",
-          "actor": "Action owner"
+          "actor": "GovTIC"
         }
       ],
       "flows": [
@@ -20195,6 +20393,16 @@
           "source": "correct",
           "target": "external",
           "label": ""
+        },
+        {
+          "source": "external",
+          "target": "respond",
+          "label": "Yes"
+        },
+        {
+          "source": "external",
+          "target": "verify",
+          "label": "No; assessment finding"
         },
         {
           "source": "respond",
@@ -20223,27 +20431,48 @@
         },
         {
           "source": "verify",
-          "target": "end",
+          "target": "confirm",
           "label": ""
         },
         {
-          "source": "external",
-          "target": "respond",
-          "label": "Yes"
+          "source": "confirm",
+          "target": "verified",
+          "label": ""
         },
         {
-          "source": "external",
-          "target": "verify",
-          "label": "No; assessment finding"
+          "source": "verified",
+          "target": "end",
+          "label": "Verified"
+        },
+        {
+          "source": "verified",
+          "target": "correct",
+          "label": "Not verified"
         }
       ],
       "sources": [
-        "compliance/services/findings.py",
+        "compliance/services/dispositions.py#refresh_pending",
+        "compliance/services/evidence.py#create_action_evidence",
+        "compliance/services/findings.py#cancel_finding_action",
+        "compliance/services/findings.py#create_external_audit_report",
+        "compliance/services/findings.py#create_external_finding",
+        "compliance/services/findings.py#create_finding_action",
+        "compliance/services/findings.py#decide_deadline_extension",
+        "compliance/services/findings.py#edit_finding_action",
+        "compliance/services/findings.py#finding_next_action",
+        "compliance/services/findings.py#finding_verifications",
+        "compliance/services/findings.py#link_finding_controls",
+        "compliance/services/findings.py#reassign_finding",
+        "compliance/services/findings.py#reassign_finding_action",
+        "compliance/services/findings.py#request_deadline_extension",
         "compliance/services/findings.py#review_finding_response",
         "compliance/services/findings.py#send_finding_response",
         "compliance/services/findings.py#set_finding_risks",
         "compliance/services/findings.py#submit_finding_response",
-        "compliance/services/findings.py#transition_finding_action"
+        "compliance/services/findings.py#sync_owner_task",
+        "compliance/services/findings.py#transition_finding_action",
+        "compliance/services/workflow.py#approve_assessment",
+        "governance/services/execution_authority.py#guard_source_save"
       ],
       "destinations": [
         {
@@ -20270,8 +20499,9 @@
         }
       ],
       "decisions": [
-        "External audit finding?: Yes → Prepare formal response; No; assessment finding → Follow corrective action results.",
-        "Response approved?: Return → Prepare formal response; Approve → Record formal dispatch."
+        "External audit finding?: Yes → Prepare formal response; No; assessment finding → Carry out corrective actions.",
+        "Response approved?: Return → Prepare formal response; Approve → Record formal dispatch.",
+        "Correction verified?: Verified → Response and corrective evidence recorded; Not verified → Plan corrective actions."
       ],
       "related": [
         {
@@ -20291,27 +20521,57 @@
     {
       "key": "finding-response-record",
       "code": "GOVTIC-5.3.2.1",
-      "name": "Record finding and risk links",
+      "name": "Register finding, owner and risk links",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Record the finding and transactionally create or link at least one central risk.",
-      "purpose": "Record finding and risk links",
-      "inputs": "Finding evidence and central risks",
-      "outputs": "Finding with risk lineage",
+      "description": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.",
+      "purpose": "Register finding, owner and risk links",
+      "inputs": "Approved deficient assessment or external audit report, owner and central risks",
+      "outputs": "Owned finding with risk lineage",
       "actor": "Finding coordinator",
       "element_id": "Activity_record",
       "sources": [
-        "compliance/services/findings.py#set_finding_risks"
+        "compliance/services/dispositions.py#refresh_pending",
+        "compliance/services/findings.py#create_external_audit_report",
+        "compliance/services/findings.py#create_external_finding",
+        "compliance/services/findings.py#reassign_finding",
+        "compliance/services/findings.py#set_finding_risks",
+        "compliance/services/findings.py#sync_owner_task",
+        "compliance/services/workflow.py#approve_assessment"
       ],
-      "trigger": "Ready to record finding and risk links: Finding evidence and central risks.",
+      "trigger": "Finding raised by an assessment or an audit report",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Finding coordinator",
-          "name": "Activity ready"
+          "name": "Activity ready",
+          "actor": "Finding coordinator"
+        },
+        {
+          "id": "origin",
+          "type": "exclusiveGateway",
+          "name": "Finding source?",
+          "actor": "Finding coordinator"
+        },
+        {
+          "id": "raise",
+          "task_key": "finding-response-record-raise"
+        },
+        {
+          "id": "external",
+          "task_key": "finding-response-record-external"
+        },
+        {
+          "id": "owned",
+          "type": "exclusiveGateway",
+          "name": "Owner set?",
+          "actor": "Finding coordinator"
+        },
+        {
+          "id": "assign",
+          "task_key": "finding-response-record-assign"
         },
         {
           "id": "finding-response-record-1",
@@ -20320,13 +20580,48 @@
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "Finding coordinator",
-          "name": "Activity completed"
+          "name": "Activity completed",
+          "actor": "Finding coordinator"
         }
       ],
       "flows": [
         {
           "source": "start",
+          "target": "origin",
+          "label": ""
+        },
+        {
+          "source": "origin",
+          "target": "raise",
+          "label": "Approved assessment with deficiency"
+        },
+        {
+          "source": "origin",
+          "target": "external",
+          "label": "External audit report"
+        },
+        {
+          "source": "raise",
+          "target": "owned",
+          "label": ""
+        },
+        {
+          "source": "external",
+          "target": "owned",
+          "label": ""
+        },
+        {
+          "source": "owned",
+          "target": "assign",
+          "label": "No"
+        },
+        {
+          "source": "owned",
+          "target": "finding-response-record-1",
+          "label": "Yes"
+        },
+        {
+          "source": "assign",
           "target": "finding-response-record-1",
           "label": ""
         },
@@ -20340,13 +20635,13 @@
     {
       "key": "finding-response-record-1",
       "code": "GOVTIC-5.3.2.1.1",
-      "name": "Record finding and risk links",
+      "name": "Link the finding to central risks",
       "level": "TASK",
       "level_label": "Task",
       "parent": "finding-response-record",
       "operational_category": "GOVERNANCE",
-      "description": "Record the finding and transactionally create or link at least one central risk.",
-      "purpose": "Record finding and risk links",
+      "description": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction.",
+      "purpose": "Link the finding to central risks",
       "inputs": "Finding evidence and central risks",
       "outputs": "Finding with risk lineage",
       "actor": "Finding coordinator",
@@ -20354,16 +20649,121 @@
       "sources": [
         "compliance/services/findings.py#set_finding_risks"
       ],
-      "instructions": "Record the finding and transactionally create or link at least one central risk.",
+      "instructions": "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to record finding and risk links: Finding evidence and central risks.",
-      "prerequisites": "Finding evidence and central risks. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Finding with risk lineage. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Finding with an owner",
+      "prerequisites": "Finding coordination authority (update) in the program unit; correction not verified.",
+      "completion_evidence": "Finding risk links and their audit transition.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and responses",
+          "route": "compliance:finding-list",
+          "label": "Findings",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "finding-response-record-raise",
+      "code": "GOVTIC-5.3.2.1.2",
+      "name": "Raise the finding from the approved assessment",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "finding-response-record",
+      "operational_category": "GOVERNANCE",
+      "description": "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one.",
+      "purpose": "Raise the finding from the approved assessment",
+      "inputs": "Approved assessment with a deficient result or failed test",
+      "outputs": "Finding, pending disposition and optional first action",
+      "actor": "GovTIC",
+      "element_id": "Activity_finding_response_record_raise",
+      "sources": [
+        "compliance/services/findings.py#sync_owner_task",
+        "compliance/services/workflow.py#approve_assessment"
+      ],
+      "instructions": "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Deficient control assessment approved",
+      "prerequisites": "Approved control assessment with a deficient result or a failed test.",
+      "completion_evidence": "Finding linked to the assessment, pending disposition and owner or assignment task.",
+      "destinations": [
+        {
+          "route": "compliance:finding-list",
+          "label": "Findings",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "finding-response-record-external",
+      "code": "GOVTIC-5.3.2.1.3",
+      "name": "Register the external audit report and its findings",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "finding-response-record",
+      "operational_category": "GOVERNANCE",
+      "description": "Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified.",
+      "purpose": "Register the external audit report and its findings",
+      "inputs": "Original report, findings, owners and deadlines",
+      "outputs": "External report and findings",
+      "actor": "Second-line coordinator",
+      "element_id": "Activity_finding_response_record_external",
+      "sources": [
+        "compliance/services/findings.py#create_external_audit_report",
+        "compliance/services/findings.py#create_external_finding"
+      ],
+      "instructions": "Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "External audit report received",
+      "prerequisites": "External audit management authority (create) in the program unit; engagement not closed; controls from the program's current baseline.",
+      "completion_evidence": "External report with file hash and findings linked to it.",
+      "destinations": [
+        {
+          "route": "compliance:external-report-list",
+          "label": "External audit reports",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "finding-response-record-assign",
+      "code": "GOVTIC-5.3.2.1.4",
+      "name": "Assign the finding owner",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "finding-response-record",
+      "operational_category": "GOVERNANCE",
+      "description": "Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.",
+      "purpose": "Assign the finding owner",
+      "inputs": "Finding and eligible owner",
+      "outputs": "Owned finding",
+      "actor": "Finding coordinator",
+      "element_id": "Activity_finding_response_record_assign",
+      "sources": [
+        "compliance/services/dispositions.py#refresh_pending",
+        "compliance/services/findings.py#reassign_finding"
+      ],
+      "instructions": "Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Finding without an owner",
+      "prerequisites": "Finding coordination authority (reassign) in the program unit.",
+      "completion_evidence": "Finding owner, notification and recorded reassignment reason.",
+      "destinations": [
+        {
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -20374,37 +20774,57 @@
     {
       "key": "finding-response-correct",
       "code": "GOVTIC-5.3.2.2",
-      "name": "Assign corrective actions",
+      "name": "Plan corrective actions",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Assign an owner to unowned findings and create correction actions with accountable owners and due dates.",
-      "purpose": "Assign corrective actions",
+      "description": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.",
+      "purpose": "Plan corrective actions",
       "inputs": "Finding and correction requirements",
       "outputs": "Actions with owners and deadlines",
-      "actor": "Finding coordinator",
+      "actor": "Finding owner with applicable authority",
       "element_id": "Activity_correct",
       "sources": [
-        "compliance/services/findings.py"
+        "compliance/services/findings.py#cancel_finding_action",
+        "compliance/services/findings.py#create_finding_action",
+        "compliance/services/findings.py#decide_deadline_extension",
+        "compliance/services/findings.py#edit_finding_action",
+        "compliance/services/findings.py#link_finding_controls",
+        "compliance/services/findings.py#reassign_finding_action",
+        "compliance/services/findings.py#request_deadline_extension"
       ],
-      "trigger": "Ready to assign corrective actions: Finding and correction requirements.",
+      "trigger": "Owned finding with risk links",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "Finding coordinator",
-          "name": "Activity ready"
+          "name": "Activity ready",
+          "actor": "Finding owner with applicable authority"
         },
         {
           "id": "finding-response-correct-1",
           "task_key": "finding-response-correct-1"
         },
         {
+          "id": "extend",
+          "type": "exclusiveGateway",
+          "name": "Deadline extension needed?",
+          "actor": "Finding owner with applicable authority"
+        },
+        {
+          "id": "request",
+          "task_key": "finding-response-correct-request"
+        },
+        {
+          "id": "decide",
+          "task_key": "finding-response-correct-decide"
+        },
+        {
           "id": "end",
           "type": "endEvent",
-          "actor": "Finding coordinator",
-          "name": "Activity completed"
+          "name": "Activity completed",
+          "actor": "Finding owner with applicable authority"
         }
       ],
       "flows": [
@@ -20415,6 +20835,26 @@
         },
         {
           "source": "finding-response-correct-1",
+          "target": "extend",
+          "label": ""
+        },
+        {
+          "source": "extend",
+          "target": "end",
+          "label": "No"
+        },
+        {
+          "source": "extend",
+          "target": "request",
+          "label": "Yes"
+        },
+        {
+          "source": "request",
+          "target": "decide",
+          "label": ""
+        },
+        {
+          "source": "decide",
           "target": "end",
           "label": ""
         }
@@ -20423,30 +20863,102 @@
     {
       "key": "finding-response-correct-1",
       "code": "GOVTIC-5.3.2.2.1",
-      "name": "Assign corrective actions",
+      "name": "Create corrective actions",
       "level": "TASK",
       "level_label": "Task",
       "parent": "finding-response-correct",
       "operational_category": "GOVERNANCE",
-      "description": "Assign an owner to unowned findings and create correction actions with accountable owners and due dates.",
-      "purpose": "Assign corrective actions",
+      "description": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.",
+      "purpose": "Create corrective actions",
       "inputs": "Finding and correction requirements",
       "outputs": "Actions with owners and deadlines",
-      "actor": "Finding coordinator",
+      "actor": "Finding owner with applicable authority",
       "element_id": "Activity_finding_response_correct_1",
       "sources": [
-        "compliance/services/findings.py"
+        "compliance/services/findings.py#cancel_finding_action",
+        "compliance/services/findings.py#create_finding_action",
+        "compliance/services/findings.py#edit_finding_action",
+        "compliance/services/findings.py#link_finding_controls",
+        "compliance/services/findings.py#reassign_finding_action"
       ],
-      "instructions": "Assign an owner to unowned findings and create correction actions with accountable owners and due dates.",
+      "instructions": "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to assign corrective actions: Finding and correction requirements.",
-      "prerequisites": "Finding and correction requirements. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Actions with owners and deadlines. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Owned finding with risk links",
+      "prerequisites": "Finding owner with finding coordination authority (create), or program review authority (approve), in the program unit.",
+      "completion_evidence": "Open corrective actions with owners and due dates, and linked controls.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and responses",
+          "route": "compliance:finding-list",
+          "label": "Findings",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "finding-response-correct-request",
+      "code": "GOVTIC-5.3.2.2.2",
+      "name": "Request a deadline extension",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "finding-response-correct",
+      "operational_category": "GOVERNANCE",
+      "description": "Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent.",
+      "purpose": "Request a deadline extension",
+      "inputs": "Current deadline, requested date and justification",
+      "outputs": "Requested deadline extension",
+      "actor": "Finding coordinator",
+      "element_id": "Activity_finding_response_correct_request",
+      "sources": [
+        "compliance/services/findings.py#request_deadline_extension"
+      ],
+      "instructions": "Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Remediation or response deadline at risk",
+      "prerequisites": "Finding coordination authority (create) in the program unit; current deadline set.",
+      "completion_evidence": "Extension request with previous and requested dates and justification.",
+      "destinations": [
+        {
+          "route": "compliance:finding-list",
+          "label": "Findings",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "finding-response-correct-decide",
+      "code": "GOVTIC-5.3.2.2.3",
+      "name": "Decide the deadline extension",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "finding-response-correct",
+      "operational_category": "GOVERNANCE",
+      "description": "Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.",
+      "purpose": "Decide the deadline extension",
+      "inputs": "Extension request and finding status",
+      "outputs": "Approved or rejected extension",
+      "actor": "Independent second-line reviewer",
+      "element_id": "Activity_finding_response_correct_decide",
+      "sources": [
+        "compliance/services/findings.py#decide_deadline_extension"
+      ],
+      "instructions": "Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Deadline extension requested",
+      "prerequisites": "Program review authority (approve or review) in the program unit; the reviewer did not request the extension.",
+      "completion_evidence": "Decided extension with decider, notes and the resulting deadline.",
+      "destinations": [
+        {
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -20462,16 +20974,16 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Submit a formal response and request any justified deadline extension through the response workflow.",
+      "description": "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
       "purpose": "Prepare formal response",
       "inputs": "Finding and formal response evidence",
       "outputs": "Submitted response or extension request",
-      "actor": "Response owner",
+      "actor": "Finding coordinator",
       "element_id": "Activity_respond",
       "sources": [
         "compliance/services/findings.py#submit_finding_response"
       ],
-      "trigger": "Ready to prepare formal response: Finding and formal response evidence.",
+      "trigger": "External audit finding awaiting its reply",
       "nodes": [
         {
           "id": "start",
@@ -20511,25 +21023,25 @@
       "level_label": "Task",
       "parent": "finding-response-respond",
       "operational_category": "GOVERNANCE",
-      "description": "Submit a formal response and request any justified deadline extension through the response workflow.",
+      "description": "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
       "purpose": "Prepare formal response",
       "inputs": "Finding and formal response evidence",
       "outputs": "Submitted response or extension request",
-      "actor": "Response owner",
+      "actor": "Finding coordinator",
       "element_id": "Activity_finding_response_respond_1",
       "sources": [
         "compliance/services/findings.py#submit_finding_response"
       ],
-      "instructions": "Submit a formal response and request any justified deadline extension through the response workflow.",
+      "instructions": "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to prepare formal response: Finding and formal response evidence.",
-      "prerequisites": "Finding and formal response evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Submitted response or extension request. Verify the resulting source record and its recorded evidence.",
+      "trigger": "External audit finding awaiting its reply",
+      "prerequisites": "External audit finding without a sent response; finding coordination authority (update) in the program unit.",
+      "completion_evidence": "Submitted response revision and review task.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and responses",
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -20552,6 +21064,7 @@
       "actor": "Independent second-line reviewer",
       "element_id": "Activity_review",
       "sources": [
+        "compliance/services/findings.py#decide_deadline_extension",
         "compliance/services/findings.py#review_finding_response"
       ],
       "trigger": "Ready to review response: Submitted response and independent reviewer.",
@@ -20601,18 +21114,19 @@
       "actor": "Independent second-line reviewer",
       "element_id": "Activity_finding_response_review_1",
       "sources": [
+        "compliance/services/findings.py#decide_deadline_extension",
         "compliance/services/findings.py#review_finding_response"
       ],
       "instructions": "An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review response: Submitted response and independent reviewer.",
-      "prerequisites": "Submitted response and independent reviewer. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Submitted response or extension request; program review authority (approve or review) in the program unit; the reviewer did not prepare or request it.",
       "completion_evidence": "Approved or returned response. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and responses",
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -20690,12 +21204,12 @@
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record formal dispatch: Approved response and dispatch evidence.",
-      "prerequisites": "Approved response and dispatch evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Recorded formal dispatch. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Approved response; no pending response deadline extension; program review authority (publish) in the program unit.",
+      "completion_evidence": "Response SENT with dispatch reference, sender and time.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and responses",
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -20706,21 +21220,23 @@
     {
       "key": "finding-response-verify",
       "code": "GOVTIC-5.3.2.6",
-      "name": "Follow corrective action results",
+      "name": "Carry out corrective actions",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Maintain permitted corrective-action transitions and preserve evidence of correction.",
-      "purpose": "Follow corrective action results",
-      "inputs": "Corrective action evidence",
-      "outputs": "Permitted action progress and outcome",
+      "description": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.",
+      "purpose": "Carry out corrective actions",
+      "inputs": "Open corrective actions and evidence",
+      "outputs": "Completed actions with evidence",
       "actor": "Action owner",
       "element_id": "Activity_verify",
       "sources": [
-        "compliance/services/findings.py#transition_finding_action"
+        "compliance/services/evidence.py#create_action_evidence",
+        "compliance/services/findings.py#transition_finding_action",
+        "governance/services/execution_authority.py#guard_source_save"
       ],
-      "trigger": "Ready to follow corrective action results: Corrective action evidence.",
+      "trigger": "Corrective actions planned",
       "nodes": [
         {
           "id": "start",
@@ -20755,30 +21271,117 @@
     {
       "key": "finding-response-verify-1",
       "code": "GOVTIC-5.3.2.6.1",
-      "name": "Follow corrective action results",
+      "name": "Carry out corrective actions",
       "level": "TASK",
       "level_label": "Task",
       "parent": "finding-response-verify",
       "operational_category": "GOVERNANCE",
-      "description": "Maintain permitted corrective-action transitions and preserve evidence of correction.",
-      "purpose": "Follow corrective action results",
-      "inputs": "Corrective action evidence",
-      "outputs": "Permitted action progress and outcome",
+      "description": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.",
+      "purpose": "Carry out corrective actions",
+      "inputs": "Open corrective actions and evidence",
+      "outputs": "Completed actions with evidence",
       "actor": "Action owner",
       "element_id": "Activity_finding_response_verify_1",
       "sources": [
-        "compliance/services/findings.py#transition_finding_action"
+        "compliance/services/evidence.py#create_action_evidence",
+        "compliance/services/findings.py#transition_finding_action",
+        "governance/services/execution_authority.py#guard_source_save"
       ],
-      "instructions": "Maintain permitted corrective-action transitions and preserve evidence of correction.",
+      "instructions": "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to follow corrective action results: Corrective action evidence.",
-      "prerequisites": "Corrective action evidence. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Permitted action progress and outcome. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Corrective actions planned",
+      "prerequisites": "Planning gate: starting or completing a corrective action requires its task to be linked to an authorized plan action or a valid urgent authorization. Action or finding owner with finding coordination authority (execute) in the program unit.",
+      "completion_evidence": "COMPLETED action with notes, evidence, completer and time.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and responses",
+          "route": "compliance:finding-list",
+          "label": "Findings",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "finding-response-confirm",
+      "code": "GOVTIC-5.3.2.7",
+      "name": "Verify the correction in a later assessment",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "finding-response",
+      "operational_category": "GOVERNANCE",
+      "description": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.",
+      "purpose": "Verify the correction in a later assessment",
+      "inputs": "Controls linked to the finding and later approved assessments",
+      "outputs": "Verified or not verified correction",
+      "actor": "GovTIC",
+      "element_id": "Activity_confirm",
+      "sources": [
+        "compliance/services/findings.py#finding_next_action",
+        "compliance/services/findings.py#finding_verifications"
+      ],
+      "trigger": "Control assessment approved after the finding",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "finding-response-confirm-confirm",
+          "task_key": "finding-response-confirm-confirm"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "GovTIC"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "finding-response-confirm-confirm",
+          "label": ""
+        },
+        {
+          "source": "finding-response-confirm-confirm",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "finding-response-confirm-confirm",
+      "code": "GOVTIC-5.3.2.7.1",
+      "name": "Verify the correction in a later assessment",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "finding-response-confirm",
+      "operational_category": "GOVERNANCE",
+      "description": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.",
+      "purpose": "Verify the correction in a later assessment",
+      "inputs": "Controls linked to the finding and later approved assessments",
+      "outputs": "Verified or not verified correction",
+      "actor": "GovTIC",
+      "element_id": "Activity_finding_response_confirm_confirm",
+      "sources": [
+        "compliance/services/findings.py#finding_next_action",
+        "compliance/services/findings.py#finding_verifications"
+      ],
+      "instructions": "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Control assessment approved after the finding",
+      "prerequisites": "Controls linked to the finding; assessments approved after the finding was raised.",
+      "completion_evidence": "Verification state and the assessments that decided it on the finding page.",
+      "destinations": [
+        {
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -21359,20 +21962,56 @@
         {
           "id": "schedule_start",
           "type": "startEvent",
-          "actor": "Worker",
-          "name": "Maintenance due"
+          "name": "Daily schedule",
+          "actor": "Worker"
         },
         {
           "id": "schedule",
           "type": "serviceTask",
-          "actor": "Worker",
-          "name": "Schedule recurring GRC reports"
+          "name": "Create due periodic report drafts",
+          "actor": "Worker"
         },
         {
-          "id": "schedule_end",
+          "id": "reassign_start",
+          "type": "startEvent",
+          "name": "Designated reviewer unavailable",
+          "actor": "Authorized reassigner"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "name": "Reassign the report reviewer",
+          "actor": "Authorized reassigner"
+        },
+        {
+          "id": "revise_start",
+          "type": "startEvent",
+          "name": "Validated report needs a new version",
+          "actor": "Authorized manager"
+        },
+        {
+          "id": "revise",
+          "type": "userTask",
+          "name": "Create a new report version",
+          "actor": "Authorized manager"
+        },
+        {
+          "id": "correspond_start",
+          "type": "startEvent",
+          "name": "Validated report sent to or received from an authority",
+          "actor": "Authorized manager"
+        },
+        {
+          "id": "correspond",
+          "type": "userTask",
+          "name": "Record correspondence with the authority",
+          "actor": "Authorized manager"
+        },
+        {
+          "id": "correspond_end",
           "type": "endEvent",
-          "actor": "Worker",
-          "name": "Maintenance recorded"
+          "name": "Correspondence recorded",
+          "actor": "Authorized manager"
         }
       ],
       "flows": [
@@ -21390,6 +22029,11 @@
           "source": "kind",
           "target": "submit",
           "label": "Yes"
+        },
+        {
+          "source": "kind",
+          "target": "queue",
+          "label": "Compliance export or approved RTA"
         },
         {
           "source": "submit",
@@ -21412,11 +22056,6 @@
           "label": "Validate"
         },
         {
-          "source": "kind",
-          "target": "queue",
-          "label": "Compliance export or approved RTA"
-        },
-        {
           "source": "queue",
           "target": "generate",
           "label": ""
@@ -21428,18 +22067,23 @@
         },
         {
           "source": "result",
+          "target": "download",
+          "label": "Yes"
+        },
+        {
+          "source": "result",
+          "target": "generate",
+          "label": "Failed; attempts remain"
+        },
+        {
+          "source": "result",
           "target": "retry",
-          "label": "No"
+          "label": "Failed; attempts exhausted"
         },
         {
           "source": "retry",
           "target": "generate",
           "label": "Retry"
-        },
-        {
-          "source": "result",
-          "target": "download",
-          "label": "Yes"
         },
         {
           "source": "download",
@@ -21453,18 +22097,64 @@
         },
         {
           "source": "schedule",
-          "target": "schedule_end",
+          "target": "submit",
+          "label": ""
+        },
+        {
+          "source": "reassign_start",
+          "target": "reassign",
+          "label": ""
+        },
+        {
+          "source": "reassign",
+          "target": "review",
+          "label": ""
+        },
+        {
+          "source": "revise_start",
+          "target": "revise",
+          "label": ""
+        },
+        {
+          "source": "revise",
+          "target": "submit",
+          "label": ""
+        },
+        {
+          "source": "correspond_start",
+          "target": "correspond",
+          "label": ""
+        },
+        {
+          "source": "correspond",
+          "target": "correspond_end",
           "label": ""
         }
       ],
       "sources": [
         "compliance/jobs.py#report_generate",
+        "compliance/review_views.py#request_rta",
         "compliance/services/reports.py",
+        "compliance/services/reports.py#create_rta",
+        "compliance/services/reports.py#generate_report",
+        "compliance/views.py#report_download",
+        "compliance/views.py#report_request",
+        "core/models.py#BackgroundJob",
+        "governance/grc_views.py#report_download",
+        "governance/grc_views.py#report_edit",
         "governance/jobs.py#grc_report_generate",
         "governance/jobs.py#grc_report_schedule",
-        "governance/services/grc_reports.py",
+        "governance/management_views/operations.py#job_retry",
+        "governance/services/grc_reports.py#can_read_report",
+        "governance/services/grc_reports.py#can_reassign_report",
+        "governance/services/grc_reports.py#can_report",
+        "governance/services/grc_reports.py#generate_report",
+        "governance/services/grc_reports.py#reassign_report",
+        "governance/services/grc_reports.py#record_correspondence",
         "governance/services/grc_reports.py#review_report",
-        "governance/services/grc_reports.py#schedule_reports"
+        "governance/services/grc_reports.py#revise_report",
+        "governance/services/grc_reports.py#schedule_reports",
+        "governance/services/grc_reports.py#submit_report"
       ],
       "destinations": [
         {
@@ -21491,7 +22181,7 @@
       "decisions": [
         "Periodic GRC report?: Yes → Submit report snapshot; Compliance export or approved RTA → Queue report generation.",
         "Report validated?: Return → Request report; Validate → Queue report generation.",
-        "Generation succeeded?: No → Handle failed generation; Yes → Access completed report."
+        "Generation succeeded?: Yes → Access completed report; Failed; attempts remain → Generate scoped artifact; Failed; attempts exhausted → Handle failed generation."
       ],
       "related": [
         {
@@ -21516,14 +22206,17 @@
       "level_label": "Activity",
       "parent": "compliance-reports",
       "operational_category": "GOVERNANCE",
-      "description": "Choose report scope and parameters using the reporting interface.",
+      "description": "Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.",
       "purpose": "Request report",
       "inputs": "Authorized scope and report parameters",
       "outputs": "Report request",
       "actor": "Authorized manager",
       "element_id": "Activity_request",
       "sources": [
-        "compliance/services/reports.py"
+        "compliance/review_views.py#request_rta",
+        "compliance/views.py#report_request",
+        "governance/grc_views.py#report_edit",
+        "governance/services/grc_reports.py#can_report"
       ],
       "trigger": "Ready to request report: Authorized scope and report parameters.",
       "nodes": [
@@ -21565,22 +22258,35 @@
       "level_label": "Task",
       "parent": "compliance-reports-request",
       "operational_category": "GOVERNANCE",
-      "description": "Choose report scope and parameters using the reporting interface.",
+      "description": "Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.",
       "purpose": "Request report",
       "inputs": "Authorized scope and report parameters",
       "outputs": "Report request",
       "actor": "Authorized manager",
       "element_id": "Activity_compliance_reports_request_1",
       "sources": [
-        "compliance/services/reports.py"
+        "compliance/review_views.py#request_rta",
+        "compliance/views.py#report_request",
+        "governance/grc_views.py#report_edit",
+        "governance/services/grc_reports.py#can_report"
       ],
-      "instructions": "Choose report scope and parameters using the reporting interface.",
+      "instructions": "Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to request report: Authorized scope and report parameters.",
-      "prerequisites": "Authorized scope and report parameters. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Report request. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Exports and RTAs: program read and compliance or assurance export authority. GRC reports: governance export authority; a risk report needs a central risk manager, a compliance and performance report compliance read access in its unit.",
+      "completion_evidence": "Queued export request or GRC report draft.",
       "destinations": [
+        {
+          "route": "compliance:report-list",
+          "label": "Compliance reports",
+          "args": []
+        },
+        {
+          "route": "compliance:assessment-list",
+          "label": "Control assessments",
+          "args": []
+        },
         {
           "route": "management:grc-report-list",
           "label": "Risk and assurance reports",
@@ -21599,14 +22305,16 @@
       "level_label": "Activity",
       "parent": "compliance-reports",
       "operational_category": "GOVERNANCE",
-      "description": "Persist the request and enqueue background generation.",
+      "description": "Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.",
       "purpose": "Queue report generation",
       "inputs": "Persisted report request",
       "outputs": "Generation job",
       "actor": "GovTIC",
       "element_id": "Activity_queue",
       "sources": [
-        "compliance/services/reports.py"
+        "compliance/services/reports.py#create_rta",
+        "compliance/views.py#report_request",
+        "governance/services/grc_reports.py#review_report"
       ],
       "trigger": "Ready to queue report generation: Persisted report request.",
       "nodes": [
@@ -21648,22 +22356,29 @@
       "level_label": "Task",
       "parent": "compliance-reports-queue",
       "operational_category": "GOVERNANCE",
-      "description": "Persist the request and enqueue background generation.",
+      "description": "Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.",
       "purpose": "Queue report generation",
       "inputs": "Persisted report request",
       "outputs": "Generation job",
       "actor": "GovTIC",
       "element_id": "Activity_compliance_reports_queue_1",
       "sources": [
-        "compliance/services/reports.py"
+        "compliance/services/reports.py#create_rta",
+        "compliance/views.py#report_request",
+        "governance/services/grc_reports.py#review_report"
       ],
-      "instructions": "Persist the request and enqueue background generation.",
+      "instructions": "Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to queue report generation: Persisted report request.",
-      "prerequisites": "Persisted report request. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Generation job. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Persisted export request, or GRC report validated with an intact snapshot.",
+      "completion_evidence": "Generation job queued for the report.",
       "destinations": [
+        {
+          "route": "compliance:report-list",
+          "label": "Compliance reports",
+          "args": []
+        },
         {
           "route": "management:grc-report-list",
           "label": "Risk and assurance reports",
@@ -21682,7 +22397,7 @@
       "level_label": "Activity",
       "parent": "compliance-reports",
       "operational_category": "GOVERNANCE",
-      "description": "Collect authorized report content and render the selected format.",
+      "description": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.",
       "purpose": "Generate scoped artifact",
       "inputs": "Authorized source records and format",
       "outputs": "Generated report artifact",
@@ -21690,8 +22405,10 @@
       "element_id": "Activity_generate",
       "sources": [
         "compliance/jobs.py#report_generate",
-        "compliance/services/reports.py",
-        "governance/jobs.py#grc_report_generate"
+        "compliance/services/reports.py#generate_report",
+        "core/models.py#BackgroundJob",
+        "governance/jobs.py#grc_report_generate",
+        "governance/services/grc_reports.py#generate_report"
       ],
       "trigger": "Ready to generate scoped artifact: Authorized source records and format.",
       "nodes": [
@@ -21733,7 +22450,7 @@
       "level_label": "Task",
       "parent": "compliance-reports-generate",
       "operational_category": "GOVERNANCE",
-      "description": "Collect authorized report content and render the selected format.",
+      "description": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.",
       "purpose": "Generate scoped artifact",
       "inputs": "Authorized source records and format",
       "outputs": "Generated report artifact",
@@ -21741,16 +22458,23 @@
       "element_id": "Activity_compliance_reports_generate_1",
       "sources": [
         "compliance/jobs.py#report_generate",
-        "compliance/services/reports.py",
-        "governance/jobs.py#grc_report_generate"
+        "compliance/services/reports.py#generate_report",
+        "core/models.py#BackgroundJob",
+        "governance/jobs.py#grc_report_generate",
+        "governance/services/grc_reports.py#generate_report"
       ],
-      "instructions": "Collect authorized report content and render the selected format.",
+      "instructions": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to generate scoped artifact: Authorized source records and format.",
-      "prerequisites": "Authorized source records and format. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Generated report artifact. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Queued generation job; GRC reports VALIDATED with an intact snapshot.",
+      "completion_evidence": "READY report file with hash, or FAILED state with the error.",
       "destinations": [
+        {
+          "route": "compliance:report-list",
+          "label": "Compliance reports",
+          "args": []
+        },
         {
           "route": "management:grc-report-list",
           "label": "Risk and assurance reports",
@@ -21769,16 +22493,16 @@
       "level_label": "Activity",
       "parent": "compliance-reports",
       "operational_category": "GOVERNANCE",
-      "description": "Inspect the failed job and use permitted retry actions after resolving the cause.",
+      "description": "Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts.",
       "purpose": "Handle failed generation",
-      "inputs": "Failed generation and corrected cause",
+      "inputs": "Failed job and corrected cause",
       "outputs": "Retried background job",
       "actor": "Authorized operator",
       "element_id": "Activity_retry",
       "sources": [
-        "compliance/services/reports.py"
+        "governance/management_views/operations.py#job_retry"
       ],
-      "trigger": "Ready to handle failed generation: Failed generation and corrected cause.",
+      "trigger": "Generation job failed after its last attempt",
       "nodes": [
         {
           "id": "start",
@@ -21818,25 +22542,25 @@
       "level_label": "Task",
       "parent": "compliance-reports-retry",
       "operational_category": "GOVERNANCE",
-      "description": "Inspect the failed job and use permitted retry actions after resolving the cause.",
+      "description": "Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts.",
       "purpose": "Handle failed generation",
-      "inputs": "Failed generation and corrected cause",
+      "inputs": "Failed job and corrected cause",
       "outputs": "Retried background job",
       "actor": "Authorized operator",
       "element_id": "Activity_compliance_reports_retry_1",
       "sources": [
-        "compliance/services/reports.py"
+        "governance/management_views/operations.py#job_retry"
       ],
-      "instructions": "Inspect the failed job and use permitted retry actions after resolving the cause.",
+      "instructions": "Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to handle failed generation: Failed generation and corrected cause.",
-      "prerequisites": "Failed generation and corrected cause. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Retried background job. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Generation job failed after its last attempt",
+      "prerequisites": "Job in failed state after its last attempt; job retry authority (execute, global); the planning gate of the job's source, when it has one.",
+      "completion_evidence": "Job queued again with the retry justification.",
       "destinations": [
         {
-          "route": "management:grc-report-list",
-          "label": "Risk and assurance reports",
+          "route": "management:job-list",
+          "label": "Job queue",
           "args": []
         }
       ],
@@ -21852,14 +22576,16 @@
       "level_label": "Activity",
       "parent": "compliance-reports",
       "operational_category": "GOVERNANCE",
-      "description": "Download the ready report within its access and retention rules.",
+      "description": "Download the ready file: compliance exports from the compliance report list, GRC reports as CSV or PDF from the report page, within report read scope.",
       "purpose": "Access completed report",
       "inputs": "Ready report and current read authority",
       "outputs": "Authorized report download",
       "actor": "Authorized reader",
       "element_id": "Activity_download",
       "sources": [
-        "compliance/services/reports.py"
+        "compliance/views.py#report_download",
+        "governance/grc_views.py#report_download",
+        "governance/services/grc_reports.py#can_read_report"
       ],
       "trigger": "Ready to access completed report: Ready report and current read authority.",
       "nodes": [
@@ -21901,22 +22627,29 @@
       "level_label": "Task",
       "parent": "compliance-reports-download",
       "operational_category": "GOVERNANCE",
-      "description": "Download the ready report within its access and retention rules.",
+      "description": "Download the ready file: compliance exports from the compliance report list, GRC reports as CSV or PDF from the report page, within report read scope.",
       "purpose": "Access completed report",
       "inputs": "Ready report and current read authority",
       "outputs": "Authorized report download",
       "actor": "Authorized reader",
       "element_id": "Activity_compliance_reports_download_1",
       "sources": [
-        "compliance/services/reports.py"
+        "compliance/views.py#report_download",
+        "governance/grc_views.py#report_download",
+        "governance/services/grc_reports.py#can_read_report"
       ],
-      "instructions": "Download the ready report within its access and retention rules.",
+      "instructions": "Download the ready file: compliance exports from the compliance report list, GRC reports as CSV or PDF from the report page, within report read scope.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to access completed report: Ready report and current read authority.",
-      "prerequisites": "Ready report and current read authority. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Authorized report download. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "READY report; read access to the report scope.",
+      "completion_evidence": "Downloaded file matching its recorded hash.",
       "destinations": [
+        {
+          "route": "compliance:report-list",
+          "label": "Compliance reports",
+          "args": []
+        },
         {
           "route": "management:grc-report-list",
           "label": "Risk and assurance reports",
@@ -22000,6 +22733,30 @@
           "type": "endEvent",
           "name": "Retired continuity plan",
           "actor": "Continuity manager"
+        },
+        {
+          "id": "revise_start",
+          "type": "startEvent",
+          "name": "Approved plan edited or exercise fell short",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "flag",
+          "type": "serviceTask",
+          "name": "Require renewed plan review",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "reassign_start",
+          "type": "startEvent",
+          "name": "Designated reviewer unavailable",
+          "actor": "Authorized reassigner"
+        },
+        {
+          "id": "reassign",
+          "type": "userTask",
+          "name": "Reassign the plan reviewer",
+          "actor": "Authorized reassigner"
         }
       ],
       "flows": [
@@ -22047,12 +22804,38 @@
           "source": "retire",
           "target": "retire_end",
           "label": ""
+        },
+        {
+          "source": "revise_start",
+          "target": "flag",
+          "label": ""
+        },
+        {
+          "source": "flag",
+          "target": "prepare",
+          "label": ""
+        },
+        {
+          "source": "reassign_start",
+          "target": "reassign",
+          "label": ""
+        },
+        {
+          "source": "reassign",
+          "target": "review",
+          "label": ""
         }
       ],
       "sources": [
+        "governance/management_views/continuity.py#continuity_edit",
+        "governance/models/oversight.py#ContinuityPlan",
         "governance/services/oversight.py",
         "governance/services/oversight.py#approve_continuity_plan",
+        "governance/services/oversight.py#complete_continuity_exercise",
+        "governance/services/oversight.py#continuity_review_reason",
+        "governance/services/oversight.py#reassign_continuity_plan",
         "governance/services/oversight.py#retire_continuity_plan",
+        "governance/services/oversight.py#return_continuity_plan",
         "governance/services/oversight.py#submit_continuity_plan"
       ],
       "destinations": [
@@ -22239,7 +23022,7 @@
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to submit plan for review: Complete plan and independent reviewer.",
-      "prerequisites": "Complete plan and independent reviewer. The documented actor must have the applicable authority in the source record scope.",
+      "prerequisites": "Plan DRAFT, RETURNED or REVIEW_REQUIRED; continuity management authority (update) in the plan unit; reviewer with continuity review authority, other than the submitter and the owner.",
       "completion_evidence": "Submitted continuity plan. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
@@ -22260,14 +23043,15 @@
       "level_label": "Activity",
       "parent": "continuity-plans",
       "operational_category": "GOVERNANCE",
-      "description": "Approve the plan or return it with correction requirements.",
+      "description": "The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.",
       "purpose": "Review continuity plan",
       "inputs": "Submitted recovery arrangements",
       "outputs": "Approved or returned plan",
       "actor": "Designated reviewer",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/oversight.py#approve_continuity_plan"
+        "governance/services/oversight.py#approve_continuity_plan",
+        "governance/services/oversight.py#return_continuity_plan"
       ],
       "trigger": "Ready to review continuity plan: Submitted recovery arrangements.",
       "nodes": [
@@ -22309,21 +23093,22 @@
       "level_label": "Task",
       "parent": "continuity-plans-review",
       "operational_category": "GOVERNANCE",
-      "description": "Approve the plan or return it with correction requirements.",
+      "description": "The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.",
       "purpose": "Review continuity plan",
       "inputs": "Submitted recovery arrangements",
       "outputs": "Approved or returned plan",
       "actor": "Designated reviewer",
       "element_id": "Activity_continuity_plans_review_1",
       "sources": [
-        "governance/services/oversight.py#approve_continuity_plan"
+        "governance/services/oversight.py#approve_continuity_plan",
+        "governance/services/oversight.py#return_continuity_plan"
       ],
-      "instructions": "Approve the plan or return it with correction requirements.",
+      "instructions": "The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review continuity plan: Submitted recovery arrangements.",
-      "prerequisites": "Submitted recovery arrangements. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Approved or returned plan. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Plan in REVIEW assigned to the actor; continuity review authority (approve or review) in the plan unit.",
+      "completion_evidence": "APPROVED plan with approver and date, or RETURNED plan with the reason.",
       "destinations": [
         {
           "route": "management:continuity-list",
@@ -22343,7 +23128,7 @@
       "level_label": "Activity",
       "parent": "continuity-plans",
       "operational_category": "GOVERNANCE",
-      "description": "Preserve approval evidence and expose the plan for authorized exercise preparation.",
+      "description": "Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.",
       "purpose": "Record approved plan",
       "inputs": "Approved continuity decision",
       "outputs": "Plan available for exercise preparation",
@@ -22392,7 +23177,7 @@
       "level_label": "Task",
       "parent": "continuity-plans-freeze",
       "operational_category": "GOVERNANCE",
-      "description": "Preserve approval evidence and expose the plan for authorized exercise preparation.",
+      "description": "Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.",
       "purpose": "Record approved plan",
       "inputs": "Approved continuity decision",
       "outputs": "Plan available for exercise preparation",
@@ -22401,7 +23186,7 @@
       "sources": [
         "governance/services/oversight.py#approve_continuity_plan"
       ],
-      "instructions": "Preserve approval evidence and expose the plan for authorized exercise preparation.",
+      "instructions": "Preserve approval evidence and the last review date; exercises can then be planned on the approved plan.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to record approved plan: Approved continuity decision.",
@@ -22436,13 +23221,43 @@
           "id": "start",
           "type": "startEvent",
           "name": "Recovery exercise scheduled",
-          "actor": "Continuity owner"
+          "actor": "Continuity manager"
         },
         {
           "id": "prepare",
           "type": "userTask",
-          "name": "Prepare exercise",
-          "actor": "Continuity owner"
+          "name": "Plan the exercise",
+          "actor": "Continuity manager"
+        },
+        {
+          "id": "held",
+          "type": "exclusiveGateway",
+          "name": "Exercise held?",
+          "actor": "Continuity manager"
+        },
+        {
+          "id": "cancel",
+          "type": "userTask",
+          "name": "Cancel the exercise",
+          "actor": "Continuity manager"
+        },
+        {
+          "id": "cancel_end",
+          "type": "endEvent",
+          "name": "Exercise cancelled",
+          "actor": "Continuity manager"
+        },
+        {
+          "id": "execute",
+          "type": "userTask",
+          "name": "Carry out the exercise",
+          "actor": "Exercise executor"
+        },
+        {
+          "id": "complete",
+          "type": "userTask",
+          "name": "Record the exercise result",
+          "actor": "Continuity manager"
         },
         {
           "id": "authorize",
@@ -22451,34 +23266,28 @@
           "actor": "GovTIC"
         },
         {
-          "id": "execute",
-          "type": "userTask",
-          "name": "Record exercise evidence",
-          "actor": "Exercise executor"
+          "id": "covered",
+          "type": "exclusiveGateway",
+          "name": "Planning coverage valid?",
+          "actor": "GovTIC"
         },
         {
           "id": "targets",
           "type": "exclusiveGateway",
-          "name": "Recovery targets met?",
-          "actor": "Exercise executor"
+          "name": "Exercise outcome?",
+          "actor": "GovTIC"
         },
         {
           "id": "deviation",
-          "type": "userTask",
-          "name": "Record deviation and improvement",
-          "actor": "Continuity owner"
-        },
-        {
-          "id": "complete",
-          "type": "userTask",
-          "name": "Complete exercise outcome",
-          "actor": "Continuity owner"
+          "type": "serviceTask",
+          "name": "Open deviation improvement",
+          "actor": "GovTIC"
         },
         {
           "id": "end",
           "type": "endEvent",
           "name": "Exercise outcome and improvement evidence",
-          "actor": "Continuity owner"
+          "actor": "GovTIC"
         }
       ],
       "flows": [
@@ -22489,45 +23298,78 @@
         },
         {
           "source": "prepare",
+          "target": "held",
+          "label": ""
+        },
+        {
+          "source": "held",
+          "target": "execute",
+          "label": "Held"
+        },
+        {
+          "source": "held",
+          "target": "cancel",
+          "label": "Cancelled"
+        },
+        {
+          "source": "cancel",
+          "target": "cancel_end",
+          "label": ""
+        },
+        {
+          "source": "execute",
+          "target": "complete",
+          "label": ""
+        },
+        {
+          "source": "complete",
           "target": "authorize",
           "label": ""
         },
         {
           "source": "authorize",
-          "target": "execute",
+          "target": "covered",
           "label": ""
         },
         {
-          "source": "execute",
+          "source": "covered",
           "target": "targets",
-          "label": ""
+          "label": "Yes"
+        },
+        {
+          "source": "covered",
+          "target": "complete",
+          "label": "No; result refused"
+        },
+        {
+          "source": "targets",
+          "target": "end",
+          "label": "Success"
         },
         {
           "source": "targets",
           "target": "deviation",
-          "label": "No"
+          "label": "Partial or failed"
         },
         {
           "source": "deviation",
-          "target": "complete",
-          "label": ""
-        },
-        {
-          "source": "targets",
-          "target": "complete",
-          "label": "Yes"
-        },
-        {
-          "source": "complete",
           "target": "end",
           "label": ""
         }
       ],
       "sources": [
-        "governance/services/oversight.py",
+        "governance/management_views/continuity.py#continuity_exercise_complete",
+        "governance/management_views/continuity.py#continuity_exercise_edit",
+        "governance/models/oversight.py#ContinuityExercise",
         "governance/services/oversight.py#cancel_continuity_exercise",
         "governance/services/oversight.py#complete_continuity_exercise",
-        "governance/services/service_management.py#continuity_improvement"
+        "governance/services/oversight.py#require_exercisable_plan",
+        "governance/services/pdca.py#require_continuity",
+        "governance/services/responsibilities.py#_workflow_task_candidates",
+        "governance/services/service_management.py#continuity_improvement",
+        "governance/services/service_management.py#create_improvement_task",
+        "governance/signals.py#enforce_planned_execution",
+        "work/project_configuration.py#planning_gate"
       ],
       "destinations": [
         {
@@ -22537,7 +23379,8 @@
         }
       ],
       "rules": [
-        "RTO/RPO violations prevent a SUCCESS outcome. Inconsistent historical results require a PDCA deviation decision.",
+        "RTO/RPO violations prevent a SUCCESS outcome.",
+        "Exercises are planned, edited and completed only on an APPROVED plan or one REVIEW_REQUIRED after a partial or failed exercise.",
         "Exercise completion and plan approval are distinct records.",
         "Cancellation is a separate action for a PLANNED exercise, with a reason; it does not require execution evidence."
       ],
@@ -22552,7 +23395,9 @@
         }
       ],
       "decisions": [
-        "Recovery targets met?: No → Record deviation and improvement; Yes → Complete exercise outcome."
+        "Exercise held?: Held → Carry out the exercise; Cancelled → Cancel the exercise.",
+        "Planning coverage valid?: Yes → Exercise outcome?; No; result refused → Record the exercise result.",
+        "Exercise outcome?: Success → Exercise outcome and improvement evidence; Partial or failed → Open deviation improvement."
       ],
       "related": [
         {
@@ -22568,22 +23413,22 @@
     {
       "key": "continuity-exercises-prepare",
       "code": "GOVTIC-5.4.2.1",
-      "name": "Prepare exercise",
+      "name": "Plan the exercise",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "continuity-exercises",
       "operational_category": "GOVERNANCE",
-      "description": "Define the exercise scope and schedule against the continuity plan.",
-      "purpose": "Prepare exercise",
-      "inputs": "Continuity plan and exercise schedule",
-      "outputs": "Prepared exercise",
-      "actor": "Continuity owner",
+      "description": "Plan the exercise type, date and lead on an approved plan, or on one awaiting review after a partial or failed exercise; the lead holds a task until the exercise ends. Only planned exercises can be edited.",
+      "purpose": "Plan the exercise",
+      "inputs": "Exercisable continuity plan, type, date and lead",
+      "outputs": "Planned exercise with its lead",
+      "actor": "Continuity manager",
       "element_id": "Activity_prepare",
       "sources": [
-        "governance/services/oversight.py",
-        "governance/services/oversight.py#cancel_continuity_exercise"
+        "governance/management_views/continuity.py#continuity_exercise_edit",
+        "governance/services/oversight.py#require_exercisable_plan"
       ],
-      "trigger": "Ready to prepare exercise: Continuity plan and exercise schedule.",
+      "trigger": "Recovery exercise scheduled",
       "nodes": [
         {
           "id": "start",
@@ -22618,27 +23463,27 @@
     {
       "key": "continuity-exercises-prepare-1",
       "code": "GOVTIC-5.4.2.1.1",
-      "name": "Prepare exercise",
+      "name": "Plan the exercise",
       "level": "TASK",
       "level_label": "Task",
       "parent": "continuity-exercises-prepare",
       "operational_category": "GOVERNANCE",
-      "description": "Define the exercise scope and schedule against the continuity plan.",
-      "purpose": "Prepare exercise",
-      "inputs": "Continuity plan and exercise schedule",
-      "outputs": "Prepared exercise",
+      "description": "Plan the exercise type, date and lead on an approved plan, or on one awaiting review after a partial or failed exercise; the lead holds a task until the exercise ends. Only planned exercises can be edited.",
+      "purpose": "Plan the exercise",
+      "inputs": "Exercisable continuity plan, type, date and lead",
+      "outputs": "Planned exercise with its lead",
       "actor": "Continuity owner",
       "element_id": "Activity_continuity_exercises_prepare_1",
       "sources": [
-        "governance/services/oversight.py",
-        "governance/services/oversight.py#cancel_continuity_exercise"
+        "governance/management_views/continuity.py#continuity_exercise_edit",
+        "governance/services/oversight.py#require_exercisable_plan"
       ],
-      "instructions": "Define the exercise scope and schedule against the continuity plan.",
+      "instructions": "Plan the exercise type, date and lead on an approved plan, or on one awaiting review after a partial or failed exercise; the lead holds a task until the exercise ends. Only planned exercises can be edited.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to prepare exercise: Continuity plan and exercise schedule.",
-      "prerequisites": "Continuity plan and exercise schedule. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Prepared exercise. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Recovery exercise scheduled",
+      "prerequisites": "Plan APPROVED or REVIEW_REQUIRED; continuity management authority (create or update) in the plan unit; a lead with continuity management authority.",
+      "completion_evidence": "PLANNED exercise with type, date and lead.",
       "destinations": [
         {
           "route": "management:continuity-list",
@@ -22658,16 +23503,18 @@
       "level_label": "Activity",
       "parent": "continuity-exercises",
       "operational_category": "GOVERNANCE",
-      "description": "Validate the applicable execution authorization before exercising the plan.",
+      "description": "When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand.",
       "purpose": "Check planning coverage",
-      "inputs": "Exercise context and planning coverage",
-      "outputs": "Execution authority result",
+      "inputs": "Continuity plan and its IT plan commitments",
+      "outputs": "Accepted or refused result",
       "actor": "GovTIC",
       "element_id": "Activity_authorize",
       "sources": [
-        "governance/services/oversight.py"
+        "governance/services/pdca.py#require_continuity",
+        "governance/signals.py#enforce_planned_execution",
+        "work/project_configuration.py#planning_gate"
       ],
-      "trigger": "Ready to check planning coverage: Exercise context and planning coverage.",
+      "trigger": "Exercise result submitted",
       "nodes": [
         {
           "id": "start",
@@ -22707,21 +23554,23 @@
       "level_label": "Task",
       "parent": "continuity-exercises-authorize",
       "operational_category": "GOVERNANCE",
-      "description": "Validate the applicable execution authorization before exercising the plan.",
+      "description": "When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand.",
       "purpose": "Check planning coverage",
-      "inputs": "Exercise context and planning coverage",
-      "outputs": "Execution authority result",
+      "inputs": "Continuity plan and its IT plan commitments",
+      "outputs": "Accepted or refused result",
       "actor": "GovTIC",
       "element_id": "Activity_continuity_exercises_authorize_1",
       "sources": [
-        "governance/services/oversight.py"
+        "governance/services/pdca.py#require_continuity",
+        "governance/signals.py#enforce_planned_execution",
+        "work/project_configuration.py#planning_gate"
       ],
-      "instructions": "Validate the applicable execution authorization before exercising the plan.",
+      "instructions": "When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Ready to check planning coverage: Exercise context and planning coverage.",
-      "prerequisites": "Exercise context and planning coverage. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Execution authority result. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Exercise result submitted",
+      "prerequisites": "Planning enforcement enabled; continuity commitment in an approved IT plan revision.",
+      "completion_evidence": "Saved result, or refusal naming the missing coverage.",
       "destinations": [
         {
           "route": "management:continuity-list",
@@ -22736,21 +23585,21 @@
     {
       "key": "continuity-exercises-execute",
       "code": "GOVTIC-5.4.2.3",
-      "name": "Record exercise evidence",
+      "name": "Carry out the exercise",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "continuity-exercises",
       "operational_category": "GOVERNANCE",
-      "description": "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.",
-      "purpose": "Record exercise evidence",
-      "inputs": "Authorized exercise and recovery observations",
-      "outputs": "Recovery and data-loss evidence",
+      "description": "The exercise lead runs the recovery exercise as planned and gathers its date, achieved RTO and RPO, findings and corrective actions for the result record; the lead's task stays open until the exercise ends.",
+      "purpose": "Carry out the exercise",
+      "inputs": "Planned exercise and recovery targets",
+      "outputs": "Exercise observations for the result",
       "actor": "Exercise executor",
       "element_id": "Activity_execute",
       "sources": [
-        "governance/services/oversight.py"
+        "governance/services/responsibilities.py#_workflow_task_candidates"
       ],
-      "trigger": "Ready to record exercise evidence: Authorized exercise and recovery observations.",
+      "trigger": "Planned exercise date reached",
       "nodes": [
         {
           "id": "start",
@@ -22785,26 +23634,26 @@
     {
       "key": "continuity-exercises-execute-1",
       "code": "GOVTIC-5.4.2.3.1",
-      "name": "Record exercise evidence",
+      "name": "Carry out the exercise",
       "level": "TASK",
       "level_label": "Task",
       "parent": "continuity-exercises-execute",
       "operational_category": "GOVERNANCE",
-      "description": "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.",
-      "purpose": "Record exercise evidence",
-      "inputs": "Authorized exercise and recovery observations",
-      "outputs": "Recovery and data-loss evidence",
+      "description": "The exercise lead runs the recovery exercise as planned and gathers its date, achieved RTO and RPO, findings and corrective actions for the result record; the lead's task stays open until the exercise ends.",
+      "purpose": "Carry out the exercise",
+      "inputs": "Planned exercise and recovery targets",
+      "outputs": "Exercise observations for the result",
       "actor": "Exercise executor",
       "element_id": "Activity_continuity_exercises_execute_1",
       "sources": [
-        "governance/services/oversight.py"
+        "governance/services/responsibilities.py#_workflow_task_candidates"
       ],
-      "instructions": "The exercise lead, who holds a task until the exercise ends, records actual recovery and data-loss results and the supporting execution evidence.",
+      "instructions": "The exercise lead runs the recovery exercise as planned and gathers its date, achieved RTO and RPO, findings and corrective actions for the result record; the lead's task stays open until the exercise ends.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to record exercise evidence: Authorized exercise and recovery observations.",
-      "prerequisites": "Authorized exercise and recovery observations. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Recovery and data-loss evidence. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Planned exercise date reached",
+      "prerequisites": "PLANNED exercise on an APPROVED or REVIEW_REQUIRED plan; assigned exercise lead.",
+      "completion_evidence": "Exercise observations ready for the result form.",
       "destinations": [
         {
           "route": "management:continuity-list",
@@ -22819,22 +23668,23 @@
     {
       "key": "continuity-exercises-deviation",
       "code": "GOVTIC-5.4.2.4",
-      "name": "Record deviation and improvement",
+      "name": "Open deviation improvement",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "continuity-exercises",
       "operational_category": "GOVERNANCE",
-      "description": "Record findings, corrective actions and their deadline for partial or failed outcomes; retain required PDCA deviation decisions for inconsistent historical results.",
-      "purpose": "Record deviation and improvement",
-      "inputs": "Partial or failed exercise and findings",
-      "outputs": "Correction actions and deviation decision",
-      "actor": "Continuity owner",
+      "description": "Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks.",
+      "purpose": "Open deviation improvement",
+      "inputs": "Completed exercise and corrective actions",
+      "outputs": "Service improvement and plan requiring review",
+      "actor": "GovTIC",
       "element_id": "Activity_deviation",
       "sources": [
         "governance/services/oversight.py#complete_continuity_exercise",
-        "governance/services/service_management.py#continuity_improvement"
+        "governance/services/service_management.py#continuity_improvement",
+        "governance/services/service_management.py#create_improvement_task"
       ],
-      "trigger": "Ready to record deviation and improvement: Partial or failed exercise and findings.",
+      "trigger": "Partial or failed exercise result recorded",
       "nodes": [
         {
           "id": "start",
@@ -22869,27 +23719,28 @@
     {
       "key": "continuity-exercises-deviation-1",
       "code": "GOVTIC-5.4.2.4.1",
-      "name": "Record deviation and improvement",
+      "name": "Open deviation improvement",
       "level": "TASK",
       "level_label": "Task",
       "parent": "continuity-exercises-deviation",
       "operational_category": "GOVERNANCE",
-      "description": "Record findings, corrective actions and their deadline for partial or failed outcomes; retain required PDCA deviation decisions for inconsistent historical results.",
-      "purpose": "Record deviation and improvement",
-      "inputs": "Partial or failed exercise and findings",
-      "outputs": "Correction actions and deviation decision",
-      "actor": "Continuity owner",
+      "description": "Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks.",
+      "purpose": "Open deviation improvement",
+      "inputs": "Completed exercise and corrective actions",
+      "outputs": "Service improvement and plan requiring review",
+      "actor": "GovTIC",
       "element_id": "Activity_continuity_exercises_deviation_1",
       "sources": [
         "governance/services/oversight.py#complete_continuity_exercise",
-        "governance/services/service_management.py#continuity_improvement"
+        "governance/services/service_management.py#continuity_improvement",
+        "governance/services/service_management.py#create_improvement_task"
       ],
-      "instructions": "Record findings, corrective actions and their deadline for partial or failed outcomes; retain required PDCA deviation decisions for inconsistent historical results.",
-      "task_type": "human",
-      "bpmn_type": "userTask",
-      "trigger": "Ready to record deviation and improvement: Partial or failed exercise and findings.",
-      "prerequisites": "Partial or failed exercise and findings. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Correction actions and deviation decision. Verify the resulting source record and its recorded evidence.",
+      "instructions": "Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Partial or failed exercise result recorded",
+      "prerequisites": "Exercise completed as PARTIAL or FAILED.",
+      "completion_evidence": "Improvement linked to the exercise, plan transition and improvement task when created.",
       "destinations": [
         {
           "route": "management:continuity-list",
@@ -22904,21 +23755,23 @@
     {
       "key": "continuity-exercises-complete",
       "code": "GOVTIC-5.4.2.5",
-      "name": "Complete exercise outcome",
+      "name": "Record the exercise result",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "continuity-exercises",
       "operational_category": "GOVERNANCE",
-      "description": "Complete with SUCCESS, PARTIAL or FAILED. Partial or failed exercises mark an approved plan REVIEW_REQUIRED and create improvement follow-up.",
-      "purpose": "Complete exercise outcome",
-      "inputs": "Recorded exercise results",
-      "outputs": "Completed outcome and improvement follow-up",
-      "actor": "Continuity owner",
+      "description": "In one form, record the outcome (SUCCESS, PARTIAL or FAILED), date, achieved RTO and RPO, findings, corrective actions and their deadline. SUCCESS is refused when an RTO or RPO target was missed; findings and actions stay optional.",
+      "purpose": "Record the exercise result",
+      "inputs": "Exercise observations",
+      "outputs": "Completed exercise result",
+      "actor": "Continuity manager",
       "element_id": "Activity_complete",
       "sources": [
+        "governance/management_views/continuity.py#continuity_exercise_complete",
+        "governance/models/oversight.py#ContinuityExercise",
         "governance/services/oversight.py#complete_continuity_exercise"
       ],
-      "trigger": "Ready to complete exercise outcome: Recorded exercise results.",
+      "trigger": "Exercise carried out",
       "nodes": [
         {
           "id": "start",
@@ -22953,26 +23806,111 @@
     {
       "key": "continuity-exercises-complete-1",
       "code": "GOVTIC-5.4.2.5.1",
-      "name": "Complete exercise outcome",
+      "name": "Record the exercise result",
       "level": "TASK",
       "level_label": "Task",
       "parent": "continuity-exercises-complete",
       "operational_category": "GOVERNANCE",
-      "description": "Complete with SUCCESS, PARTIAL or FAILED. Partial or failed exercises mark an approved plan REVIEW_REQUIRED and create improvement follow-up.",
-      "purpose": "Complete exercise outcome",
-      "inputs": "Recorded exercise results",
-      "outputs": "Completed outcome and improvement follow-up",
+      "description": "In one form, record the outcome (SUCCESS, PARTIAL or FAILED), date, achieved RTO and RPO, findings, corrective actions and their deadline. SUCCESS is refused when an RTO or RPO target was missed; findings and actions stay optional.",
+      "purpose": "Record the exercise result",
+      "inputs": "Exercise observations",
+      "outputs": "Completed exercise result",
       "actor": "Continuity owner",
       "element_id": "Activity_continuity_exercises_complete_1",
       "sources": [
+        "governance/management_views/continuity.py#continuity_exercise_complete",
+        "governance/models/oversight.py#ContinuityExercise",
         "governance/services/oversight.py#complete_continuity_exercise"
       ],
-      "instructions": "Complete with SUCCESS, PARTIAL or FAILED. Partial or failed exercises mark an approved plan REVIEW_REQUIRED and create improvement follow-up.",
+      "instructions": "In one form, record the outcome (SUCCESS, PARTIAL or FAILED), date, achieved RTO and RPO, findings, corrective actions and their deadline. SUCCESS is refused when an RTO or RPO target was missed; findings and actions stay optional.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Ready to complete exercise outcome: Recorded exercise results.",
-      "prerequisites": "Recorded exercise results. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Completed outcome and improvement follow-up. Verify the resulting source record and its recorded evidence.",
+      "trigger": "Exercise carried out",
+      "prerequisites": "PLANNED exercise on an APPROVED or REVIEW_REQUIRED plan; continuity management authority (execute and update) in the plan unit, which an exercise lead may lack; date neither before the planned date nor in the future.",
+      "completion_evidence": "Completed exercise with outcome, date, results and COMPLETE transition.",
+      "destinations": [
+        {
+          "route": "management:continuity-list",
+          "label": "Continuity exercises",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "continuity-exercises-cancel",
+      "code": "GOVTIC-5.4.2.6",
+      "name": "Cancel the exercise",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "continuity-exercises",
+      "operational_category": "GOVERNANCE",
+      "description": "Cancel a planned exercise with a reason; its history is kept and no execution evidence is needed, whatever the plan status.",
+      "purpose": "Cancel the exercise",
+      "inputs": "Planned exercise and cancellation reason",
+      "outputs": "Cancelled exercise",
+      "actor": "Continuity manager",
+      "element_id": "Activity_cancel",
+      "sources": [
+        "governance/services/oversight.py#cancel_continuity_exercise"
+      ],
+      "trigger": "Planned exercise will not be held",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Continuity manager"
+        },
+        {
+          "id": "continuity-exercises-cancel-cancel",
+          "task_key": "continuity-exercises-cancel-cancel"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Continuity manager"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "continuity-exercises-cancel-cancel",
+          "label": ""
+        },
+        {
+          "source": "continuity-exercises-cancel-cancel",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "continuity-exercises-cancel-cancel",
+      "code": "GOVTIC-5.4.2.6.1",
+      "name": "Cancel the exercise",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "continuity-exercises-cancel",
+      "operational_category": "GOVERNANCE",
+      "description": "Cancel a planned exercise with a reason; its history is kept and no execution evidence is needed, whatever the plan status.",
+      "purpose": "Cancel the exercise",
+      "inputs": "Planned exercise and cancellation reason",
+      "outputs": "Cancelled exercise",
+      "actor": "Continuity manager",
+      "element_id": "Activity_continuity_exercises_cancel_cancel",
+      "sources": [
+        "governance/services/oversight.py#cancel_continuity_exercise"
+      ],
+      "instructions": "Cancel a planned exercise with a reason; its history is kept and no execution evidence is needed, whatever the plan status.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Planned exercise will not be held",
+      "prerequisites": "Exercise PLANNED; continuity management authority (update) in the plan unit.",
+      "completion_evidence": "CANCELLED exercise with reason, user, time and CANCEL transition.",
       "destinations": [
         {
           "route": "management:continuity-list",
@@ -28692,8 +29630,7 @@
       "actor": "Report drafter",
       "element_id": "Activity_submit",
       "sources": [
-        "compliance/services/reports.py",
-        "governance/services/grc_reports.py"
+        "governance/services/grc_reports.py#submit_report"
       ],
       "name": "Submit report snapshot",
       "purpose": "Submit report snapshot",
@@ -28742,8 +29679,7 @@
       "actor": "Report drafter",
       "element_id": "Activity_compliance_reports_submit_1",
       "sources": [
-        "compliance/services/reports.py",
-        "governance/services/grc_reports.py"
+        "governance/services/grc_reports.py#submit_report"
       ],
       "name": "Submit report snapshot",
       "description": "The drafter submits a draft or returned GRC report to another active authorized reviewer, freezing its snapshot and hash.",
@@ -28752,8 +29688,8 @@
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to submit report snapshot: Draft or returned GRC report and reviewer.",
-      "prerequisites": "Draft or returned GRC report and reviewer. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Frozen submitted snapshot and hash. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "DRAFT or RETURNED GRC report prepared by the actor, with report authority; an active reviewer other than the drafter with report authority.",
+      "completion_evidence": "Report in REVIEW with frozen snapshot, hash and the reviewer's task.",
       "destinations": [
         {
           "route": "management:grc-report-list",
@@ -28782,7 +29718,7 @@
       ],
       "name": "Review report snapshot",
       "purpose": "Review report snapshot",
-      "description": "The designated independent reviewer validates the intact snapshot or returns it with a reason.",
+      "description": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.",
       "trigger": "Ready to review report snapshot: Submitted intact snapshot.",
       "nodes": [
         {
@@ -28831,14 +29767,14 @@
         "governance/services/grc_reports.py#review_report"
       ],
       "name": "Review report snapshot",
-      "description": "The designated independent reviewer validates the intact snapshot or returns it with a reason.",
+      "description": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.",
       "purpose": "Review report snapshot",
-      "instructions": "The designated independent reviewer validates the intact snapshot or returns it with a reason.",
+      "instructions": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review report snapshot: Submitted intact snapshot.",
-      "prerequisites": "Submitted intact snapshot. The documented actor must have the applicable authority in the source record scope.",
-      "completion_evidence": "Approved or returned report. Verify the resulting source record and its recorded evidence.",
+      "prerequisites": "Report in REVIEW assigned to the actor; intact snapshot hash.",
+      "completion_evidence": "VALIDATED report with validation time, or RETURNED report with the reason.",
       "destinations": [
         {
           "route": "management:grc-report-list",
@@ -29378,21 +30314,21 @@
       "level_label": "Task",
       "parent": "audit-diligence-review",
       "operational_category": "GOVERNANCE",
-      "description": "Submit the prepared response with evidence to the second-line review workflow.",
+      "description": "Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time.",
       "purpose": "Submit the formal response",
       "actor": "Response owner",
-      "instructions": "Submit the prepared response with evidence to the second-line review workflow.",
+      "instructions": "Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Prepared diligence response available.",
       "inputs": "Prepared diligence response",
       "outputs": "Submitted formal response",
-      "prerequisites": "Prepared diligence response; applicable source-record permissions and scope.",
-      "completion_evidence": "Submitted formal response. Retain the source record and supporting evidence.",
+      "prerequisites": "Prepared response; the diligence owner with finding coordination authority, or external audit management authority, in the program unit; the diligence is not answered or closed.",
+      "completion_evidence": "Submitted response revision and diligence UNDER_REVIEW.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Compliance and external audit",
+          "route": "compliance:external-audit-engagement-list",
+          "label": "External audits",
           "args": []
         }
       ],
@@ -29412,25 +30348,26 @@
       "level_label": "Task",
       "parent": "audit-diligence-review",
       "operational_category": "GOVERNANCE",
-      "description": "Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission.",
+      "description": "Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer.",
       "purpose": "Review the response independently",
       "actor": "Independent second-line reviewer",
-      "instructions": "Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission.",
+      "instructions": "Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Submitted response and review authority available.",
       "inputs": "Submitted response and review authority",
       "outputs": "Approved or returned response",
-      "prerequisites": "Submitted response and review authority; applicable source-record permissions and scope.",
-      "completion_evidence": "Approved or returned response. Retain the source record and supporting evidence.",
+      "prerequisites": "Submitted response or extension request; program review authority (approve or review) in the program unit; the reviewer did not prepare the response.",
+      "completion_evidence": "Approved or returned response, or decided extension, with reviewer, notes and time.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Compliance and external audit",
+          "route": "compliance:external-audit-engagement-list",
+          "label": "External audits",
           "args": []
         }
       ],
       "sources": [
+        "compliance/services/diligences.py#decide_diligence_extension",
         "compliance/services/diligences.py#review_diligence_response"
       ],
       "element_id": "Activity_audit_diligence_review_decide",
@@ -34234,10 +35171,11 @@
       "purpose": "Decide whether a finding requires correction, baseline replanning or justified retention of the existing control.",
       "inputs": "Finding with an owner",
       "outputs": "Action or baseline lineage and closed responsibility",
-      "trigger": "Finding with an owner available.",
+      "trigger": "Deficient control assessment approved",
       "sources": [
         "compliance/services/dispositions.py#create_pending",
-        "compliance/services/dispositions.py#decide_disposition"
+        "compliance/services/dispositions.py#decide_disposition",
+        "compliance/services/dispositions.py#refresh_pending"
       ],
       "destinations": [
         {
@@ -34256,32 +35194,38 @@
         {
           "id": "start",
           "type": "startEvent",
-          "actor": "GovTIC",
-          "name": "Work requested"
+          "name": "Deficient control assessment approved",
+          "actor": "GovTIC"
         },
         {
           "id": "queue",
           "type": "serviceTask",
-          "actor": "GovTIC",
-          "name": "Assign the pending disposition"
+          "name": "Assign the pending disposition",
+          "actor": "GovTIC"
         },
         {
           "id": "decide",
           "type": "userTask",
-          "actor": "Finding owner with applicable authority",
-          "name": "Decide the finding disposition"
+          "name": "Decide the finding disposition",
+          "actor": "Finding owner with applicable authority"
         },
         {
           "id": "apply",
           "type": "serviceTask",
-          "actor": "GovTIC",
-          "name": "Apply the disposition result"
+          "name": "Apply the disposition result",
+          "actor": "GovTIC"
         },
         {
           "id": "end",
           "type": "endEvent",
-          "actor": "GovTIC",
-          "name": "Work concluded"
+          "name": "Work concluded",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "page_start",
+          "type": "startEvent",
+          "name": "Control adjustment analyzed from the finding page",
+          "actor": "Finding owner with applicable authority"
         }
       ],
       "flows": [
@@ -34304,6 +35248,11 @@
           "source": "apply",
           "target": "end",
           "label": ""
+        },
+        {
+          "source": "page_start",
+          "target": "decide",
+          "label": ""
         }
       ]
     },
@@ -34315,9 +35264,9 @@
       "level_label": "Activity",
       "parent": "finding-dispositions",
       "operational_category": "GOVERNANCE",
-      "description": "Create the pending disposition and assign its task to the current finding owner. Refresh the open responsibility when ownership changes.",
+      "description": "When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.",
       "purpose": "Assign the pending disposition",
-      "inputs": "Finding with an owner",
+      "inputs": "Finding raised by an approved assessment",
       "outputs": "Pending disposition and assigned task",
       "actor": "GovTIC",
       "element_id": "Activity_queue",
@@ -34352,8 +35301,10 @@
         }
       ],
       "sources": [
-        "compliance/services/dispositions.py#create_pending"
-      ]
+        "compliance/services/dispositions.py#create_pending",
+        "compliance/services/dispositions.py#refresh_pending"
+      ],
+      "trigger": "Deficient control assessment approved"
     },
     {
       "key": "finding-dispositions-queue-queue",
@@ -34363,26 +35314,27 @@
       "level_label": "Task",
       "parent": "finding-dispositions-queue",
       "operational_category": "GOVERNANCE",
-      "description": "Create the pending disposition and assign its task to the current finding owner. Refresh the open responsibility when ownership changes.",
+      "description": "When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.",
       "purpose": "Create or refresh disposition responsibility",
       "actor": "GovTIC",
-      "instructions": "Create the pending disposition and assign its task to the current finding owner. Refresh the open responsibility when ownership changes.",
+      "instructions": "When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Finding with an owner available.",
-      "inputs": "Finding with an owner",
+      "trigger": "Deficient control assessment approved",
+      "inputs": "Finding raised by an approved assessment",
       "outputs": "Pending disposition and assigned task",
-      "prerequisites": "Finding with an owner; applicable source-record permissions and scope.",
-      "completion_evidence": "Pending disposition and assigned task. Retain the source record and supporting evidence.",
+      "prerequisites": "Finding raised by an approved assessment; finding owner for the task.",
+      "completion_evidence": "Pending disposition and the owner's task.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and dispositions",
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
       "sources": [
-        "compliance/services/dispositions.py#create_pending"
+        "compliance/services/dispositions.py#create_pending",
+        "compliance/services/dispositions.py#refresh_pending"
       ],
       "element_id": "Activity_finding_dispositions_queue_queue",
       "rules": [
@@ -34397,7 +35349,7 @@
       "level_label": "Activity",
       "parent": "finding-dispositions",
       "operational_category": "GOVERNANCE",
-      "description": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification.",
+      "description": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.",
       "purpose": "Decide the finding disposition",
       "inputs": "Pending disposition and finding evidence",
       "outputs": "Disposition decision and rationale",
@@ -34435,7 +35387,8 @@
       ],
       "sources": [
         "compliance/services/dispositions.py#decide_disposition"
-      ]
+      ],
+      "trigger": "Pending disposition or finding page analysis"
     },
     {
       "key": "finding-dispositions-decide-decide",
@@ -34445,21 +35398,21 @@
       "level_label": "Task",
       "parent": "finding-dispositions-decide",
       "operational_category": "GOVERNANCE",
-      "description": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification.",
+      "description": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.",
       "purpose": "Choose CORRECT, REPLAN or KEEP",
       "actor": "Finding owner with applicable authority",
-      "instructions": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification.",
+      "instructions": "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item.",
       "task_type": "human",
       "bpmn_type": "userTask",
-      "trigger": "Pending disposition and finding evidence available.",
+      "trigger": "Pending disposition or finding page analysis",
       "inputs": "Pending disposition and finding evidence",
       "outputs": "Disposition decision and rationale",
-      "prerequisites": "Pending disposition and finding evidence; applicable source-record permissions and scope.",
-      "completion_evidence": "Disposition decision and rationale. Retain the source record and supporting evidence.",
+      "prerequisites": "Finding owner with finding coordination authority (create) in the program unit; linked controls; no recorded decision; REPLAN also needs program management authority and the compliance programs module.",
+      "completion_evidence": "Decision, rationale, decider and linked action or baseline.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and dispositions",
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -34540,8 +35493,8 @@
       "completion_evidence": "Action or baseline lineage and closed responsibility. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "compliance:program-list",
-          "label": "Findings and dispositions",
+          "route": "compliance:finding-list",
+          "label": "Findings",
           "args": []
         }
       ],
@@ -36308,15 +37261,15 @@
     {
       "key": "compliance-reports-schedule",
       "code": "GOVTIC-5.2.4.8",
-      "name": "Schedule recurring GRC reports",
+      "name": "Create due periodic report drafts",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "compliance-reports",
       "operational_category": "GOVERNANCE",
-      "description": "Queue report schedules that are due, retaining each schedule scope and request identity.",
-      "purpose": "Schedule recurring GRC reports",
-      "inputs": "Due GRC report schedules",
-      "outputs": "Queued report requests",
+      "description": "Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.",
+      "purpose": "Create due periodic report drafts",
+      "inputs": "Active recurring report profiles",
+      "outputs": "Draft reports assigned to profile owners",
       "actor": "Worker",
       "element_id": "Activity_schedule",
       "nodes": [
@@ -36324,7 +37277,7 @@
           "id": "start",
           "type": "startEvent",
           "actor": "Worker",
-          "name": "Maintenance requested"
+          "name": "Daily schedule"
         },
         {
           "id": "schedule",
@@ -36352,27 +37305,28 @@
       "sources": [
         "governance/jobs.py#grc_report_schedule",
         "governance/services/grc_reports.py#schedule_reports"
-      ]
+      ],
+      "trigger": "Daily schedule"
     },
     {
       "key": "compliance-reports-schedule-schedule",
       "code": "GOVTIC-5.2.4.8.1",
-      "name": "Queue due GRC reports",
+      "name": "Create due periodic report drafts",
       "level": "TASK",
       "level_label": "Task",
       "parent": "compliance-reports-schedule",
       "operational_category": "GOVERNANCE",
-      "description": "Queue report schedules that are due, retaining each schedule scope and request identity.",
-      "purpose": "Queue due GRC reports",
+      "description": "Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.",
+      "purpose": "Create due periodic report drafts",
       "actor": "Worker",
-      "instructions": "Queue report schedules that are due, retaining each schedule scope and request identity.",
+      "instructions": "Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
-      "trigger": "Due GRC report schedules available.",
-      "inputs": "Due GRC report schedules",
-      "outputs": "Queued report requests",
-      "prerequisites": "Due GRC report schedules; applicable source-record permissions and scope.",
-      "completion_evidence": "Queued report requests. Retain the source record and supporting evidence.",
+      "trigger": "Daily schedule",
+      "inputs": "Active recurring report profiles",
+      "outputs": "Draft reports assigned to profile owners",
+      "prerequisites": "Active recurring profile with an active owner holding report authority.",
+      "completion_evidence": "Draft report for the period and the owner's preparation task.",
       "destinations": [
         {
           "route": "management:grc-report-list",
@@ -36385,6 +37339,257 @@
         "governance/services/grc_reports.py#schedule_reports"
       ],
       "element_id": "Activity_compliance_reports_schedule_schedule",
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "compliance-reports-reassign",
+      "code": "GOVTIC-5.2.4.9",
+      "name": "Reassign the report reviewer",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "compliance-reports",
+      "operational_category": "GOVERNANCE",
+      "description": "Hand a report under review to another active reviewer with report authority, with a reason; the new reviewer receives the review task.",
+      "purpose": "Reassign the report reviewer",
+      "inputs": "Report under review, new reviewer and reason",
+      "outputs": "Report with its new reviewer",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_reassign",
+      "sources": [
+        "governance/services/grc_reports.py#can_reassign_report",
+        "governance/services/grc_reports.py#reassign_report"
+      ],
+      "trigger": "Designated reviewer unavailable",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized reassigner"
+        },
+        {
+          "id": "compliance-reports-reassign-reassign",
+          "task_key": "compliance-reports-reassign-reassign"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized reassigner"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "compliance-reports-reassign-reassign",
+          "label": ""
+        },
+        {
+          "source": "compliance-reports-reassign-reassign",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "compliance-reports-reassign-reassign",
+      "code": "GOVTIC-5.2.4.9.1",
+      "name": "Reassign the report reviewer",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "compliance-reports-reassign",
+      "operational_category": "GOVERNANCE",
+      "description": "Hand a report under review to another active reviewer with report authority, with a reason; the new reviewer receives the review task.",
+      "purpose": "Reassign the report reviewer",
+      "inputs": "Report under review, new reviewer and reason",
+      "outputs": "Report with its new reviewer",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_compliance_reports_reassign_reassign",
+      "sources": [
+        "governance/services/grc_reports.py#can_reassign_report",
+        "governance/services/grc_reports.py#reassign_report"
+      ],
+      "instructions": "Hand a report under review to another active reviewer with report authority, with a reason; the new reviewer receives the review task.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Designated reviewer unavailable",
+      "prerequisites": "Report in REVIEW; the drafter, or governance management authority (reassign) in the report unit; the new reviewer differs from the drafter and the current reviewer.",
+      "completion_evidence": "New reviewer, review task and REASSIGN transition with the reason.",
+      "destinations": [
+        {
+          "route": "management:grc-report-list",
+          "label": "Risk and assurance reports",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "compliance-reports-revise",
+      "code": "GOVTIC-5.2.4.10",
+      "name": "Create a new report version",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "compliance-reports",
+      "operational_category": "GOVERNANCE",
+      "description": "Create the next version of a validated report; it copies scope, period, columns, filters and recipients into a new draft that its creator prepares and submits. A report has at most one next version.",
+      "purpose": "Create a new report version",
+      "inputs": "Validated report",
+      "outputs": "Draft of the next report version",
+      "actor": "Authorized manager",
+      "element_id": "Activity_revise",
+      "sources": [
+        "governance/services/grc_reports.py#revise_report"
+      ],
+      "trigger": "Validated report needs a new version",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized manager"
+        },
+        {
+          "id": "compliance-reports-revise-revise",
+          "task_key": "compliance-reports-revise-revise"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized manager"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "compliance-reports-revise-revise",
+          "label": ""
+        },
+        {
+          "source": "compliance-reports-revise-revise",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "compliance-reports-revise-revise",
+      "code": "GOVTIC-5.2.4.10.1",
+      "name": "Create a new report version",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "compliance-reports-revise",
+      "operational_category": "GOVERNANCE",
+      "description": "Create the next version of a validated report; it copies scope, period, columns, filters and recipients into a new draft that its creator prepares and submits. A report has at most one next version.",
+      "purpose": "Create a new report version",
+      "inputs": "Validated report",
+      "outputs": "Draft of the next report version",
+      "actor": "Authorized manager",
+      "element_id": "Activity_compliance_reports_revise_revise",
+      "sources": [
+        "governance/services/grc_reports.py#revise_report"
+      ],
+      "instructions": "Create the next version of a validated report; it copies scope, period, columns, filters and recipients into a new draft that its creator prepares and submits. A report has at most one next version.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Validated report needs a new version",
+      "prerequisites": "VALIDATED report without a next version; report authority for its kind and unit.",
+      "completion_evidence": "Draft report with the next version number linked to its predecessor.",
+      "destinations": [
+        {
+          "route": "management:grc-report-list",
+          "label": "Risk and assurance reports",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "compliance-reports-correspond",
+      "code": "GOVTIC-5.2.4.11",
+      "name": "Record correspondence with the authority",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "compliance-reports",
+      "operational_category": "GOVERNANCE",
+      "description": "Record each dispatch of a validated report to an authority, or each reply received, with authority, reference, date, notes, an optional PDF and an optional related task in scope.",
+      "purpose": "Record correspondence with the authority",
+      "inputs": "Validated report and correspondence details",
+      "outputs": "Correspondence record",
+      "actor": "Authorized manager",
+      "element_id": "Activity_correspond",
+      "sources": [
+        "governance/services/grc_reports.py#record_correspondence"
+      ],
+      "trigger": "Validated report sent to or received from an authority",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized manager"
+        },
+        {
+          "id": "compliance-reports-correspond-correspond",
+          "task_key": "compliance-reports-correspond-correspond"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized manager"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "compliance-reports-correspond-correspond",
+          "label": ""
+        },
+        {
+          "source": "compliance-reports-correspond-correspond",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "compliance-reports-correspond-correspond",
+      "code": "GOVTIC-5.2.4.11.1",
+      "name": "Record correspondence with the authority",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "compliance-reports-correspond",
+      "operational_category": "GOVERNANCE",
+      "description": "Record each dispatch of a validated report to an authority, or each reply received, with authority, reference, date, notes, an optional PDF and an optional related task in scope.",
+      "purpose": "Record correspondence with the authority",
+      "inputs": "Validated report and correspondence details",
+      "outputs": "Correspondence record",
+      "actor": "Authorized manager",
+      "element_id": "Activity_compliance_reports_correspond_correspond",
+      "sources": [
+        "governance/services/grc_reports.py#record_correspondence"
+      ],
+      "instructions": "Record each dispatch of a validated report to an authority, or each reply received, with authority, reference, date, notes, an optional PDF and an optional related task in scope.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Validated report sent to or received from an authority",
+      "prerequisites": "VALIDATED report; report authority for its kind and unit; date not in the future.",
+      "completion_evidence": "SENT or RECEIVED correspondence record with document hash when attached.",
+      "destinations": [
+        {
+          "route": "management:grc-report-list",
+          "label": "Risk and assurance reports",
+          "args": []
+        }
+      ],
       "rules": [
         "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
       ]
@@ -37232,6 +38437,178 @@
       ]
     },
     {
+      "key": "continuity-plans-flag",
+      "code": "GOVTIC-5.4.1.6",
+      "name": "Require renewed plan review",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "continuity-plans",
+      "operational_category": "GOVERNANCE",
+      "description": "An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.",
+      "purpose": "Require renewed plan review",
+      "inputs": "Approved plan and the edit or exercise result",
+      "outputs": "Plan requiring review",
+      "actor": "GovTIC",
+      "element_id": "Activity_flag",
+      "sources": [
+        "governance/management_views/continuity.py#continuity_edit",
+        "governance/models/oversight.py#ContinuityPlan",
+        "governance/services/oversight.py#complete_continuity_exercise",
+        "governance/services/oversight.py#continuity_review_reason"
+      ],
+      "trigger": "Approved plan edited or exercise fell short",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "GovTIC"
+        },
+        {
+          "id": "continuity-plans-flag-flag",
+          "task_key": "continuity-plans-flag-flag"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "GovTIC"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "continuity-plans-flag-flag",
+          "label": ""
+        },
+        {
+          "source": "continuity-plans-flag-flag",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "continuity-plans-flag-flag",
+      "code": "GOVTIC-5.4.1.6.1",
+      "name": "Require renewed plan review",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "continuity-plans-flag",
+      "operational_category": "GOVERNANCE",
+      "description": "An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.",
+      "purpose": "Require renewed plan review",
+      "inputs": "Approved plan and the edit or exercise result",
+      "outputs": "Plan requiring review",
+      "actor": "GovTIC",
+      "element_id": "Activity_continuity_plans_flag_flag",
+      "sources": [
+        "governance/management_views/continuity.py#continuity_edit",
+        "governance/models/oversight.py#ContinuityPlan",
+        "governance/services/oversight.py#complete_continuity_exercise",
+        "governance/services/oversight.py#continuity_review_reason"
+      ],
+      "instructions": "An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item.",
+      "task_type": "automated",
+      "bpmn_type": "serviceTask",
+      "trigger": "Approved plan edited or exercise fell short",
+      "prerequisites": "APPROVED plan.",
+      "completion_evidence": "REVIEW_REQUIRED status and the transition naming the edited fields or the exercise.",
+      "destinations": [
+        {
+          "route": "management:continuity-list",
+          "label": "Continuity plans",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
+      "key": "continuity-plans-reassign",
+      "code": "GOVTIC-5.4.1.7",
+      "name": "Reassign the plan reviewer",
+      "level": "ACTIVITY",
+      "level_label": "Activity",
+      "parent": "continuity-plans",
+      "operational_category": "GOVERNANCE",
+      "description": "Hand a plan under review to another eligible reviewer with a reason; the new reviewer is notified.",
+      "purpose": "Reassign the plan reviewer",
+      "inputs": "Plan under review, new reviewer and reason",
+      "outputs": "Plan with its new reviewer",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_reassign",
+      "sources": [
+        "governance/services/oversight.py#reassign_continuity_plan"
+      ],
+      "trigger": "Designated reviewer unavailable",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "startEvent",
+          "name": "Activity ready",
+          "actor": "Authorized reassigner"
+        },
+        {
+          "id": "continuity-plans-reassign-reassign",
+          "task_key": "continuity-plans-reassign-reassign"
+        },
+        {
+          "id": "end",
+          "type": "endEvent",
+          "name": "Activity completed",
+          "actor": "Authorized reassigner"
+        }
+      ],
+      "flows": [
+        {
+          "source": "start",
+          "target": "continuity-plans-reassign-reassign",
+          "label": ""
+        },
+        {
+          "source": "continuity-plans-reassign-reassign",
+          "target": "end",
+          "label": ""
+        }
+      ]
+    },
+    {
+      "key": "continuity-plans-reassign-reassign",
+      "code": "GOVTIC-5.4.1.7.1",
+      "name": "Reassign the plan reviewer",
+      "level": "TASK",
+      "level_label": "Task",
+      "parent": "continuity-plans-reassign",
+      "operational_category": "GOVERNANCE",
+      "description": "Hand a plan under review to another eligible reviewer with a reason; the new reviewer is notified.",
+      "purpose": "Reassign the plan reviewer",
+      "inputs": "Plan under review, new reviewer and reason",
+      "outputs": "Plan with its new reviewer",
+      "actor": "Authorized reassigner",
+      "element_id": "Activity_continuity_plans_reassign_reassign",
+      "sources": [
+        "governance/services/oversight.py#reassign_continuity_plan"
+      ],
+      "instructions": "Hand a plan under review to another eligible reviewer with a reason; the new reviewer is notified.",
+      "task_type": "human",
+      "bpmn_type": "userTask",
+      "trigger": "Designated reviewer unavailable",
+      "prerequisites": "Plan in REVIEW; continuity review authority (reassign) in the plan unit; the new reviewer differs from the current one, the owner and the submitter.",
+      "completion_evidence": "New reviewer, notification and REASSIGN transition with the reason.",
+      "destinations": [
+        {
+          "route": "management:continuity-list",
+          "label": "Continuity plans",
+          "args": []
+        }
+      ],
+      "rules": [
+        "Use the source application permissions and validation rules; the documented performer is separate from the institutional process owner."
+      ]
+    },
+    {
       "key": "publication-withdraw",
       "code": "GOVTIC-7.1.1.5",
       "name": "Withdraw published information",
@@ -37686,7 +39063,7 @@
     "CATEGORY": 7,
     "PROCESS_GROUP": 19,
     "PROCESS": 54,
-    "ACTIVITY": 289,
-    "TASK": 354
+    "ACTIVITY": 297,
+    "TASK": 368
   }
 }

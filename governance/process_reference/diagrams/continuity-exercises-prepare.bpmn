@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_continuity-exercises-prepare" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_continuity-exercises-prepare">
-    <bpmn:participant id="Pool" name="Prepare exercise" processRef="Process_continuity-exercises-prepare" />
+    <bpmn:participant id="Pool" name="Plan the exercise" processRef="Process_continuity-exercises-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-exercises-prepare" isExecutable="false">
-    <bpmn:documentation>Define the exercise scope and schedule against the continuity plan.</bpmn:documentation>
+    <bpmn:documentation>Plan the exercise type, date and lead on an approved plan, or on one awaiting review after a partial or failed exercise; the lead holds a task until the exercise ends. Only planned exercises can be edited.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Continuity owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -16,8 +16,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_continuity_exercises_prepare_1" name="Prepare exercise">
-      <bpmn:documentation>Define the exercise scope and schedule against the continuity plan.</bpmn:documentation>
+    <bpmn:userTask id="Activity_continuity_exercises_prepare_1" name="Plan the exercise">
+      <bpmn:documentation>Plan the exercise type, date and lead on an approved plan, or on one awaiting review after a partial or failed exercise; the lead holds a task until the exercise ends. Only planned exercises can be edited.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

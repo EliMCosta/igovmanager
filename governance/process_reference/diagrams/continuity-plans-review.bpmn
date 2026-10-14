@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Review continuity plan" processRef="Process_continuity-plans-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_continuity-plans-review" isExecutable="false">
-    <bpmn:documentation>Approve the plan or return it with correction requirements.</bpmn:documentation>
+    <bpmn:documentation>The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Designated reviewer">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_continuity_plans_review_1" name="Review continuity plan">
-      <bpmn:documentation>Approve the plan or return it with correction requirements.</bpmn:documentation>
+      <bpmn:documentation>The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

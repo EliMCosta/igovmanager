@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Handle failed generation" processRef="Process_compliance-reports-retry" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-reports-retry" isExecutable="false">
-    <bpmn:documentation>Inspect the failed job and use permitted retry actions after resolving the cause.</bpmn:documentation>
+    <bpmn:documentation>Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized operator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_compliance_reports_retry_1" name="Handle failed generation">
-      <bpmn:documentation>Inspect the failed job and use permitted retry actions after resolving the cause.</bpmn:documentation>
+      <bpmn:documentation>Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

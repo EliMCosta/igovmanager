@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Request report" processRef="Process_compliance-reports-request" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-reports-request" isExecutable="false">
-    <bpmn:documentation>Choose report scope and parameters using the reporting interface.</bpmn:documentation>
+    <bpmn:documentation>Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_compliance_reports_request_1" name="Request report">
-      <bpmn:documentation>Choose report scope and parameters using the reporting interface.</bpmn:documentation>
+      <bpmn:documentation>Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

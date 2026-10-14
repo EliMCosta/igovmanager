@@ -61045,3 +61045,1087 @@ msgstr "Observación registrada bajo un acuerdo aprobado."
 msgctxt "process reference"
 msgid "Service improvement keyed to the observation and notified to its owner."
 msgstr "Mejora de servicio vinculada a la observación y notificada a su responsable."
+
+msgctxt "process reference"
+msgid "Diligence owner must change"
+msgstr "El responsable de la diligencia debe cambiar"
+
+msgctxt "process reference"
+msgid "Reassign the diligence owner"
+msgstr "Reasignar el responsable de la diligencia"
+
+msgctxt "process reference"
+msgid "Register the external audit engagement once, then each audit request as a diligence with reference, request text, received date, response due date and owner; the owner is notified and receives the diligence task. Attach the documents received from the auditor."
+msgstr "Registre una vez el trabajo de auditoría externa y luego cada solicitud de auditoría como diligencia, con referencia, texto de la solicitud, fecha de recepción, plazo de respuesta y responsable; el responsable es notificado y recibe la tarea de la diligencia. Adjunte los documentos recibidos del auditor."
+
+msgctxt "process reference"
+msgid "Audit request, due date, owner and received documents"
+msgstr "Solicitud de auditoría, plazo, responsable y documentos recibidos"
+
+msgctxt "process reference"
+msgid "Engagement and diligence awaiting response"
+msgstr "Trabajo de auditoría y diligencia en espera de respuesta"
+
+msgctxt "process reference"
+msgid "External audit management authority (create) in the program unit; the engagement is not closed."
+msgstr "Autoridad de gestión de auditoría externa (crear) en la unidad del programa; el trabajo de auditoría no está cerrado."
+
+msgctxt "process reference"
+msgid "Engagement in progress and diligence RECEIVED with owner, due date and received documents."
+msgstr "Trabajo de auditoría en curso y diligencia RECEIVED con responsable, plazo y documentos recibidos."
+
+msgctxt "process reference"
+msgid "External audits"
+msgstr "Auditorías externas"
+
+msgctxt "process reference"
+msgid "The diligence owner, or another finding coordinator, attaches the response evidence; the first response document starts the work (RECEIVED to IN_PROGRESS). While the diligence is unanswered, request a deadline extension with justification; a pending extension must be decided before the response is sent."
+msgstr "El responsable de la diligencia, u otro coordinador de hallazgos, adjunta la evidencia de la respuesta; el primer documento de respuesta inicia el trabajo (de RECEIVED a IN_PROGRESS). Mientras la diligencia no esté respondida, solicite una prórroga de plazo con justificación; una prórroga pendiente debe decidirse antes de enviar la respuesta."
+
+msgctxt "process reference"
+msgid "Response evidence and any extension request"
+msgstr "Evidencia de la respuesta y eventual solicitud de prórroga"
+
+msgctxt "process reference"
+msgid "Diligence assigned to its owner"
+msgstr "Diligencia asignada a su responsable"
+
+msgctxt "process reference"
+msgid "Planning gate: work on the diligence starts only when its task is linked to an authorized plan action or a valid urgent authorization. Finding coordination authority (create) in the program unit; the diligence is not closed and its response is not under review or sent."
+msgstr "Condición de planificación: el trabajo en la diligencia solo comienza cuando su tarea está vinculada a una acción del plan autorizada o a una autorización urgente válida. Autoridad de coordinación de hallazgos (crear) en la unidad del programa; la diligencia no está cerrada y su respuesta no está en revisión ni enviada."
+
+msgctxt "process reference"
+msgid "Response evidence attached to the diligence; extension request recorded when needed."
+msgstr "Evidencia de la respuesta adjunta a la diligencia; solicitud de prórroga registrada cuando sea necesaria."
+
+msgctxt "process reference"
+msgid "Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time. Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer."
+msgstr "Envíe el texto de la respuesta a la revisión de la segunda línea; la diligencia pasa a UNDER_REVIEW, los revisores reciben una tarea de revisión y la evidencia de la respuesta ya no puede cambiar. Solo una respuesta puede estar en revisión o aprobada a la vez. Apruebe o devuelva la respuesta enviada; la devolución exige un motivo y reabre la diligencia para una nueva revisión. Decida las solicitudes de prórroga de plazo: quien solicita no decide, el rechazo exige un motivo y la prórroga solo se concede mientras la diligencia no esté respondida y su plazo no haya cambiado. El revisor debe ser distinto de quien preparó la respuesta."
+
+msgctxt "process reference"
+msgid "Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery."
+msgstr "Envíe la respuesta aprobada por el canal externo y registre el protocolo, el mensaje o la referencia de envío; la diligencia pasa a RESPONDED y se notifica a su responsable. Luego adjunte el comprobante de entrega."
+
+msgctxt "process reference"
+msgid "Response approved"
+msgstr "Respuesta aprobada"
+
+msgctxt "process reference"
+msgid "Approved response; no pending extension request; program review authority (publish) in the program unit."
+msgstr "Respuesta aprobada; ninguna solicitud de prórroga pendiente; autoridad de revisión del programa (publicar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "Response SENT with dispatch reference and diligence RESPONDED."
+msgstr "Respuesta SENT con referencia de envío y diligencia RESPONDED."
+
+msgctxt "process reference"
+msgid "Record the auditor's confirmation or the closure reason for an answered diligence. Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings."
+msgstr "Registre la confirmación del auditor o el motivo del cierre de una diligencia respondida. Cierre el trabajo de auditoría cuando todas las diligencias estén cerradas y todos los hallazgos de sus informes externos tengan respuesta formal enviada. Cerrar antes de recibir el informe de auditoría exige una justificación. Cerrar el trabajo de auditoría no cierra los hallazgos."
+
+msgctxt "process reference"
+msgid "Answered diligences, report status and finding replies"
+msgstr "Diligencias respondidas, estado del informe y respuestas a los hallazgos"
+
+msgctxt "process reference"
+msgid "Closed diligence and, when ready, closed engagement"
+msgstr "Diligencia cerrada y, cuando sea posible, trabajo de auditoría cerrado"
+
+msgctxt "process reference"
+msgid "Response dispatched"
+msgstr "Respuesta enviada"
+
+msgctxt "process reference"
+msgid "Engagement ready to close?"
+msgstr "¿Trabajo de auditoría listo para cerrar?"
+
+msgctxt "process reference"
+msgid "Requests or finding replies still open"
+msgstr "Solicitudes o respuestas a hallazgos aún abiertas"
+
+msgctxt "process reference"
+msgid "All diligences closed and replies sent"
+msgstr "Todas las diligencias cerradas y respuestas enviadas"
+
+msgctxt "process reference"
+msgid "Close the answered diligence"
+msgstr "Cerrar la diligencia respondida"
+
+msgctxt "process reference"
+msgid "Close the external audit engagement"
+msgstr "Cerrar el trabajo de auditoría externa"
+
+msgctxt "process reference"
+msgid "Record the auditor's confirmation or the closure reason for an answered diligence."
+msgstr "Registre la confirmación del auditor o el motivo del cierre de una diligencia respondida."
+
+msgctxt "process reference"
+msgid "Answered diligence and auditor confirmation"
+msgstr "Diligencia respondida y confirmación del auditor"
+
+msgctxt "process reference"
+msgid "Closed diligence"
+msgstr "Diligencia cerrada"
+
+msgctxt "process reference"
+msgid "Diligence RESPONDED; program review authority (execute) in the program unit."
+msgstr "Diligencia RESPONDED; autoridad de revisión del programa (ejecutar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "Diligence CLOSED with notes, closer and time."
+msgstr "Diligencia CLOSED con notas, quién la cerró y cuándo."
+
+msgctxt "process reference"
+msgid "Close the engagement once every diligence is closed and every finding of its external reports has a sent formal response. Closing before the audit report is received requires a justification. Closing the engagement does not close findings."
+msgstr "Cierre el trabajo de auditoría cuando todas las diligencias estén cerradas y todos los hallazgos de sus informes externos tengan respuesta formal enviada. Cerrar antes de recibir el informe de auditoría exige una justificación. Cerrar el trabajo de auditoría no cierra los hallazgos."
+
+msgctxt "process reference"
+msgid "Engagement, closed diligences and sent finding replies"
+msgstr "Trabajo de auditoría, diligencias cerradas y respuestas a hallazgos enviadas"
+
+msgctxt "process reference"
+msgid "Closed engagement"
+msgstr "Trabajo de auditoría cerrado"
+
+msgctxt "process reference"
+msgid "All diligences closed and finding replies sent"
+msgstr "Todas las diligencias cerradas y respuestas a hallazgos enviadas"
+
+msgctxt "process reference"
+msgid "Engagement in progress or REPORT_RECEIVED; no open diligence; formal responses sent for all report findings; external audit management authority (execute) in the program unit."
+msgstr "Trabajo de auditoría en curso o REPORT_RECEIVED; ninguna diligencia abierta; respuestas formales enviadas para todos los hallazgos de los informes; autoridad de gestión de auditoría externa (ejecutar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "Engagement CLOSED with justification when closed without a report, and CLOSE transition."
+msgstr "Trabajo de auditoría CLOSED, con justificación cuando se cierra sin informe, y transición CLOSE."
+
+msgctxt "process reference"
+msgid "Reassign the diligence from its work task to another owner with a reason; the new owner is notified and the reassignment is recorded."
+msgstr "Reasigne la diligencia, desde su tarea, a otro responsable con un motivo; se notifica al nuevo responsable y se registra la reasignación."
+
+msgctxt "process reference"
+msgid "Open diligence, new owner and reason"
+msgstr "Diligencia abierta, nuevo responsable y motivo"
+
+msgctxt "process reference"
+msgid "Diligence with its new owner"
+msgstr "Diligencia con su nuevo responsable"
+
+msgctxt "process reference"
+msgid "Authorized reassigner"
+msgstr "Responsable autorizado de la reasignación"
+
+msgctxt "process reference"
+msgid "Diligence reassigned"
+msgstr "Diligencia reasignada"
+
+msgctxt "process reference"
+msgid "Diligence RECEIVED, IN_PROGRESS or UNDER_REVIEW; external audit management authority (reassign) in the program unit."
+msgstr "Diligencia RECEIVED, IN_PROGRESS o UNDER_REVIEW; autoridad de gestión de auditoría externa (reasignar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "New diligence owner, notification and REASSIGN transition with the reason."
+msgstr "Nuevo responsable de la diligencia, notificación y transición REASSIGN con el motivo."
+
+msgctxt "process reference"
+msgid "External audit finding?: Yes → Prepare formal response; No; assessment finding → Carry out corrective actions."
+msgstr "¿Hallazgo de auditoría externa?: Sí → Preparar la respuesta formal; No; hallazgo de evaluación → Ejecutar acciones correctivas."
+
+msgctxt "process reference"
+msgid "Correction verified?: Verified → Response and corrective evidence recorded; Not verified → Plan corrective actions."
+msgstr "¿Corrección verificada?: Verificada → Respuesta y evidencia correctiva registradas; No verificada → Planificar acciones correctivas."
+
+msgctxt "process reference"
+msgid "Finding raised by an assessment or an audit report"
+msgstr "Hallazgo originado en una evaluación o en un informe de auditoría"
+
+msgctxt "process reference"
+msgid "Register finding, owner and risk links"
+msgstr "Registrar hallazgo, responsable y vínculos de riesgo"
+
+msgctxt "process reference"
+msgid "Plan corrective actions"
+msgstr "Planificar acciones correctivas"
+
+msgctxt "process reference"
+msgid "Carry out corrective actions"
+msgstr "Ejecutar acciones correctivas"
+
+msgctxt "process reference"
+msgid "Verify the correction in a later assessment"
+msgstr "Verificar la corrección en una evaluación posterior"
+
+msgctxt "process reference"
+msgid "Correction verified?"
+msgstr "¿Corrección verificada?"
+
+msgctxt "process reference"
+msgid "Verified"
+msgstr "Verificada"
+
+msgctxt "process reference"
+msgid "Not verified"
+msgstr "No verificada"
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Vincule al menos un riesgo central accesible en el alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. Los vínculos de riesgo ya no cambian una vez que una evaluación posterior verifica la corrección. Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra la derivación pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para los coordinadores de hallazgos una tarea para asignarlo. Registre el informe del auditor con su archivo original y el plazo de respuesta; el trabajo de auditoría pasa a REPORT_RECEIVED. Registre cada hallazgo con severidad, responsable, plazos de respuesta y de remediación y los controles de la línea base a los que se refiere; se notifica al responsable. Asigne un responsable a un hallazgo que no lo tenga, o reasígnelo después con un motivo; el nuevo responsable es notificado y recibe la tarea de derivación abierta."
+
+msgctxt "process reference"
+msgid "Approved deficient assessment or external audit report, owner and central risks"
+msgstr "Evaluación deficiente aprobada o informe de auditoría externa, responsable y riesgos centrales"
+
+msgctxt "process reference"
+msgid "Owned finding with risk lineage"
+msgstr "Hallazgo con responsable y trazabilidad de riesgos"
+
+msgctxt "process reference"
+msgid "Finding source?"
+msgstr "¿Origen del hallazgo?"
+
+msgctxt "process reference"
+msgid "Owner set?"
+msgstr "¿Responsable definido?"
+
+msgctxt "process reference"
+msgid "Approved assessment with deficiency"
+msgstr "Evaluación aprobada con deficiencia"
+
+msgctxt "process reference"
+msgid "External audit report"
+msgstr "Informe de auditoría externa"
+
+msgctxt "process reference"
+msgid "Raise the finding from the approved assessment"
+msgstr "Generar el hallazgo a partir de la evaluación aprobada"
+
+msgctxt "process reference"
+msgid "Register the external audit report and its findings"
+msgstr "Registrar el informe de auditoría externa y sus hallazgos"
+
+msgctxt "process reference"
+msgid "Assign the finding owner"
+msgstr "Asignar el responsable del hallazgo"
+
+msgctxt "process reference"
+msgid "Link the finding to central risks"
+msgstr "Vincular el hallazgo a riesgos centrales"
+
+msgctxt "process reference"
+msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction."
+msgstr "Vincule al menos un riesgo central accesible en el alcance del programa, creándolo en el registro central de riesgos cuando sea necesario; los riesgos de la evaluación de origen ya están vinculados. Los vínculos de riesgo ya no cambian una vez que una evaluación posterior verifica la corrección."
+
+msgctxt "process reference"
+msgid "Finding coordination authority (update) in the program unit; correction not verified."
+msgstr "Autoridad de coordinación de hallazgos (actualizar) en la unidad del programa; corrección no verificada."
+
+msgctxt "process reference"
+msgid "Finding risk links and their audit transition."
+msgstr "Vínculos de riesgo del hallazgo y su transición de auditoría."
+
+msgctxt "process reference"
+msgid "Findings"
+msgstr "Hallazgos"
+
+msgctxt "process reference"
+msgid "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives the finding coordinators a task to assign one."
+msgstr "Cuando la segunda línea aprueba una evaluación de control deficiente, cree su hallazgo con el responsable del control como responsable, vincule los riesgos de la evaluación, abra la derivación pendiente y, cuando se indique, la primera acción correctiva. Un hallazgo sin responsable genera para los coordinadores de hallazgos una tarea para asignarlo."
+
+msgctxt "process reference"
+msgid "Approved assessment with a deficient result or failed test"
+msgstr "Evaluación aprobada con resultado deficiente o prueba fallida"
+
+msgctxt "process reference"
+msgid "Finding, pending disposition and optional first action"
+msgstr "Hallazgo, derivación pendiente y primera acción opcional"
+
+msgctxt "process reference"
+msgid "Deficient control assessment approved"
+msgstr "Evaluación de control deficiente aprobada"
+
+msgctxt "process reference"
+msgid "Approved control assessment with a deficient result or a failed test."
+msgstr "Evaluación de control aprobada con resultado deficiente o con una prueba fallida."
+
+msgctxt "process reference"
+msgid "Finding linked to the assessment, pending disposition and owner or assignment task."
+msgstr "Hallazgo vinculado a la evaluación, derivación pendiente y responsable o tarea de asignación."
+
+msgctxt "process reference"
+msgid "Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified."
+msgstr "Registre el informe del auditor con su archivo original y el plazo de respuesta; el trabajo de auditoría pasa a REPORT_RECEIVED. Registre cada hallazgo con severidad, responsable, plazos de respuesta y de remediación y los controles de la línea base a los que se refiere; se notifica al responsable."
+
+msgctxt "process reference"
+msgid "Original report, findings, owners and deadlines"
+msgstr "Informe original, hallazgos, responsables y plazos"
+
+msgctxt "process reference"
+msgid "External report and findings"
+msgstr "Informe externo y hallazgos"
+
+msgctxt "process reference"
+msgid "External audit report received"
+msgstr "Informe de auditoría externa recibido"
+
+msgctxt "process reference"
+msgid "External audit management authority (create) in the program unit; engagement not closed; controls from the program's current baseline."
+msgstr "Autoridad de gestión de auditoría externa (crear) en la unidad del programa; trabajo de auditoría no cerrado; controles de la línea base vigente del programa."
+
+msgctxt "process reference"
+msgid "External report with file hash and findings linked to it."
+msgstr "Informe externo con hash del archivo y hallazgos vinculados a él."
+
+msgctxt "process reference"
+msgid "External audit reports"
+msgstr "Informes de auditoría externa"
+
+msgctxt "process reference"
+msgid "Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
+msgstr "Asigne un responsable a un hallazgo que no lo tenga, o reasígnelo después con un motivo; el nuevo responsable es notificado y recibe la tarea de derivación abierta."
+
+msgctxt "process reference"
+msgid "Finding and eligible owner"
+msgstr "Hallazgo y responsable elegible"
+
+msgctxt "process reference"
+msgid "Owned finding"
+msgstr "Hallazgo con responsable"
+
+msgctxt "process reference"
+msgid "Finding without an owner"
+msgstr "Hallazgo sin responsable"
+
+msgctxt "process reference"
+msgid "Finding coordination authority (reassign) in the program unit."
+msgstr "Autoridad de coordinación de hallazgos (reasignar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "Finding owner, notification and recorded reassignment reason."
+msgstr "Responsable del hallazgo, notificación y motivo de la reasignación registrado."
+
+msgctxt "process reference"
+msgid "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline."
+msgstr "Cree acciones correctivas con título, descripción, responsable y plazo; se notifica al responsable de la acción. Vincule los controles a los que se refiere el hallazgo para que una evaluación posterior pueda verificar la corrección. Los coordinadores pueden reasignar una acción con un motivo; las acciones abiertas pueden editarse o cancelarse con un motivo. Solicite un nuevo plazo de remediación o, para un hallazgo externo, un nuevo plazo de respuesta, con justificación; la segunda línea recibe una tarea de decisión. Los plazos de remediación ya no cambian una vez verificada la corrección, ni los plazos de respuesta una vez enviada la respuesta. Apruebe o rechace la solicitud; el rechazo exige un motivo. La aprobación solo se aplica si el plazo no cambió desde la solicitud; una prórroga de remediación aprobada también mueve las acciones abiertas con plazo igual o posterior al plazo anterior."
+
+msgctxt "process reference"
+msgid "Owned finding with risk links"
+msgstr "Hallazgo con responsable y vínculos de riesgo"
+
+msgctxt "process reference"
+msgid "Deadline extension needed?"
+msgstr "¿Prórroga de plazo necesaria?"
+
+msgctxt "process reference"
+msgid "Create corrective actions"
+msgstr "Crear acciones correctivas"
+
+msgctxt "process reference"
+msgid "Request a deadline extension"
+msgstr "Solicitar prórroga de plazo"
+
+msgctxt "process reference"
+msgid "Decide the deadline extension"
+msgstr "Decidir la prórroga de plazo"
+
+msgctxt "process reference"
+msgid "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason."
+msgstr "Cree acciones correctivas con título, descripción, responsable y plazo; se notifica al responsable de la acción. Vincule los controles a los que se refiere el hallazgo para que una evaluación posterior pueda verificar la corrección. Los coordinadores pueden reasignar una acción con un motivo; las acciones abiertas pueden editarse o cancelarse con un motivo."
+
+msgctxt "process reference"
+msgid "Finding owner with finding coordination authority (create), or program review authority (approve), in the program unit."
+msgstr "Responsable del hallazgo con autoridad de coordinación de hallazgos (crear), o autoridad de revisión del programa (aprobar), en la unidad del programa."
+
+msgctxt "process reference"
+msgid "Open corrective actions with owners and due dates, and linked controls."
+msgstr "Acciones correctivas abiertas con responsables y plazos, y controles vinculados."
+
+msgctxt "process reference"
+msgid "Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent."
+msgstr "Solicite un nuevo plazo de remediación o, para un hallazgo externo, un nuevo plazo de respuesta, con justificación; la segunda línea recibe una tarea de decisión. Los plazos de remediación ya no cambian una vez verificada la corrección, ni los plazos de respuesta una vez enviada la respuesta."
+
+msgctxt "process reference"
+msgid "Current deadline, requested date and justification"
+msgstr "Plazo actual, fecha solicitada y justificación"
+
+msgctxt "process reference"
+msgid "Requested deadline extension"
+msgstr "Prórroga de plazo solicitada"
+
+msgctxt "process reference"
+msgid "Remediation or response deadline at risk"
+msgstr "Plazo de remediación o de respuesta en riesgo"
+
+msgctxt "process reference"
+msgid "Finding coordination authority (create) in the program unit; current deadline set."
+msgstr "Autoridad de coordinación de hallazgos (crear) en la unidad del programa; plazo actual definido."
+
+msgctxt "process reference"
+msgid "Extension request with previous and requested dates and justification."
+msgstr "Solicitud de prórroga con las fechas anterior y solicitada y la justificación."
+
+msgctxt "process reference"
+msgid "Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline."
+msgstr "Apruebe o rechace la solicitud; el rechazo exige un motivo. La aprobación solo se aplica si el plazo no cambió desde la solicitud; una prórroga de remediación aprobada también mueve las acciones abiertas con plazo igual o posterior al plazo anterior."
+
+msgctxt "process reference"
+msgid "Extension request and finding status"
+msgstr "Solicitud de prórroga y estado del hallazgo"
+
+msgctxt "process reference"
+msgid "Approved or rejected extension"
+msgstr "Prórroga aprobada o rechazada"
+
+msgctxt "process reference"
+msgid "Deadline extension requested"
+msgstr "Prórroga de plazo solicitada"
+
+msgctxt "process reference"
+msgid "Program review authority (approve or review) in the program unit; the reviewer did not request the extension."
+msgstr "Autoridad de revisión del programa (aprobar o revisar) en la unidad del programa; el revisor no solicitó la prórroga."
+
+msgctxt "process reference"
+msgid "Decided extension with decider, notes and the resulting deadline."
+msgstr "Prórroga decidida con quién decidió, notas y el plazo resultante."
+
+msgctxt "process reference"
+msgid "Submit the formal response to an external finding; the second line receives a review task. Any finding coordinator in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent."
+msgstr "Envíe la respuesta formal a un hallazgo externo; la segunda línea recibe una tarea de revisión. Cualquier coordinador de hallazgos de la unidad del programa puede enviarla; no se verifica quién es el responsable. Solo una respuesta puede estar en revisión o aprobada, y ninguna después de enviada una."
+
+msgctxt "process reference"
+msgid "External audit finding awaiting its reply"
+msgstr "Hallazgo de auditoría externa en espera de respuesta"
+
+msgctxt "process reference"
+msgid "External audit finding without a sent response; finding coordination authority (update) in the program unit."
+msgstr "Hallazgo de auditoría externa sin respuesta enviada; autoridad de coordinación de hallazgos (actualizar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "Submitted response revision and review task."
+msgstr "Revisión de la respuesta enviada y tarea de revisión."
+
+msgctxt "process reference"
+msgid "Submitted response or extension request; program review authority (approve or review) in the program unit; the reviewer did not prepare or request it."
+msgstr "Respuesta enviada o solicitud de prórroga; autoridad de revisión del programa (aprobar o revisar) en la unidad del programa; el revisor no la preparó ni la solicitó."
+
+msgctxt "process reference"
+msgid "Approved response; no pending response deadline extension; program review authority (publish) in the program unit."
+msgstr "Respuesta aprobada; ninguna prórroga del plazo de respuesta pendiente; autoridad de revisión del programa (publicar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "Response SENT with dispatch reference, sender and time."
+msgstr "Respuesta SENT con referencia de envío, remitente y hora."
+
+msgctxt "process reference"
+msgid "The action owner or the finding owner starts and completes each action; completion needs conclusion notes and at least one evidence file. Completed actions are immutable."
+msgstr "El responsable de la acción o del hallazgo inicia y completa cada acción; la finalización exige notas de conclusión y al menos un archivo de evidencia. Las acciones completadas son inmutables."
+
+msgctxt "process reference"
+msgid "Open corrective actions and evidence"
+msgstr "Acciones correctivas abiertas y evidencias"
+
+msgctxt "process reference"
+msgid "Completed actions with evidence"
+msgstr "Acciones completadas con evidencia"
+
+msgctxt "process reference"
+msgid "Corrective actions planned"
+msgstr "Acciones correctivas planificadas"
+
+msgctxt "process reference"
+msgid "Planning gate: starting or completing a corrective action requires its task to be linked to an authorized plan action or a valid urgent authorization. Action or finding owner with finding coordination authority (execute) in the program unit."
+msgstr "Condición de planificación: iniciar o completar una acción correctiva exige que su tarea esté vinculada a una acción del plan autorizada o a una autorización urgente válida. Responsable de la acción o del hallazgo con autoridad de coordinación de hallazgos (ejecutar) en la unidad del programa."
+
+msgctxt "process reference"
+msgid "COMPLETED action with notes, evidence, completer and time."
+msgstr "Acción COMPLETED con notas, evidencia, quién la completó y cuándo."
+
+msgctxt "process reference"
+msgid "For each control linked to the finding, take the newest assessment of the program approved after the finding: all conforming verifies the correction; any partial or nonconforming result leaves it not verified for further correction. With all actions done and no later assessment, the finding awaits verification; without linked controls it cannot be verified."
+msgstr "Para cada control vinculado al hallazgo, tome la evaluación más reciente del programa aprobada después del hallazgo: si todas son conformes, la corrección queda verificada; cualquier resultado parcial o no conforme la deja no verificada, para una nueva corrección. Con todas las acciones completadas y sin evaluación posterior, el hallazgo espera verificación; sin controles vinculados no puede verificarse."
+
+msgctxt "process reference"
+msgid "Controls linked to the finding and later approved assessments"
+msgstr "Controles vinculados al hallazgo y evaluaciones aprobadas posteriormente"
+
+msgctxt "process reference"
+msgid "Verified or not verified correction"
+msgstr "Corrección verificada o no verificada"
+
+msgctxt "process reference"
+msgid "Control assessment approved after the finding"
+msgstr "Evaluación de control aprobada después del hallazgo"
+
+msgctxt "process reference"
+msgid "Controls linked to the finding; assessments approved after the finding was raised."
+msgstr "Controles vinculados al hallazgo; evaluaciones aprobadas después de que se generó el hallazgo."
+
+msgctxt "process reference"
+msgid "Verification state and the assessments that decided it on the finding page."
+msgstr "Estado de la verificación y las evaluaciones que lo decidieron, en la página del hallazgo."
+
+msgctxt "process reference"
+msgid "Generation succeeded?: Yes → Access completed report; Failed; attempts remain → Generate scoped artifact; Failed; attempts exhausted → Handle failed generation."
+msgstr "¿Generación exitosa?: Sí → Acceder al informe completado; Falló; quedan intentos → Generar el artefacto con alcance; Falló; intentos agotados → Atender la generación fallida."
+
+msgctxt "process reference"
+msgid "Create due periodic report drafts"
+msgstr "Crear los borradores de los informes periódicos debidos"
+
+msgctxt "process reference"
+msgid "Designated reviewer unavailable"
+msgstr "Revisor designado no disponible"
+
+msgctxt "process reference"
+msgid "Reassign the report reviewer"
+msgstr "Reasignar el revisor del informe"
+
+msgctxt "process reference"
+msgid "Validated report needs a new version"
+msgstr "El informe validado necesita una nueva versión"
+
+msgctxt "process reference"
+msgid "Create a new report version"
+msgstr "Crear una nueva versión del informe"
+
+msgctxt "process reference"
+msgid "Validated report sent to or received from an authority"
+msgstr "Informe validado enviado a una autoridad o recibido de ella"
+
+msgctxt "process reference"
+msgid "Record correspondence with the authority"
+msgstr "Registrar la correspondencia con la autoridad"
+
+msgctxt "process reference"
+msgid "Correspondence recorded"
+msgstr "Correspondencia registrada"
+
+msgctxt "process reference"
+msgid "Failed; attempts remain"
+msgstr "Falló; quedan intentos"
+
+msgctxt "process reference"
+msgid "Failed; attempts exhausted"
+msgstr "Falló; intentos agotados"
+
+msgctxt "process reference"
+msgid "Request a compliance export of a program, or an RTA from an approved control assessment. For a periodic GRC report, prepare its draft with period, columns, filters and recipients, optionally saved as a recurring profile; the drafter also adjusts a returned report here."
+msgstr "Solicite una exportación de cumplimiento de un programa, o un RTA a partir de una evaluación de control aprobada. Para un informe GRC periódico, prepare su borrador con período, columnas, filtros y destinatarios, opcionalmente guardado como perfil recurrente; el redactor también ajusta aquí un informe devuelto."
+
+msgctxt "process reference"
+msgid "Exports and RTAs: program read and compliance or assurance export authority. GRC reports: governance export authority; a risk report needs a central risk manager, a compliance and performance report compliance read access in its unit."
+msgstr "Exportaciones y RTA: lectura del programa y autoridad de exportación de cumplimiento o de aseguramiento. Informes GRC: autoridad de exportación de gobernanza; un informe de riesgos exige un gestor central de riesgos, un informe de cumplimiento y desempeño acceso de lectura de cumplimiento en su unidad."
+
+msgctxt "process reference"
+msgid "Queued export request or GRC report draft."
+msgstr "Solicitud de exportación en cola o borrador de informe GRC."
+
+msgctxt "process reference"
+msgid "Compliance reports"
+msgstr "Informes de cumplimiento"
+
+msgctxt "process reference"
+msgid "Control assessments"
+msgstr "Evaluaciones de controles"
+
+msgctxt "process reference"
+msgid "Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job."
+msgstr "Registre la solicitud de exportación o de RTA y ponga en cola su trabajo de generación; validar un informe GRC pone en cola su único trabajo de generación."
+
+msgctxt "process reference"
+msgid "Persisted export request, or GRC report validated with an intact snapshot."
+msgstr "Solicitud de exportación registrada, o informe GRC validado con instantánea íntegra."
+
+msgctxt "process reference"
+msgid "Generation job queued for the report."
+msgstr "Trabajo de generación en cola para el informe."
+
+msgctxt "process reference"
+msgid "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out."
+msgstr "Construya la exportación a partir de los registros autorizados del programa, o genere la instantánea GRC validada en CSV y PDF tras comprobar su hash; registre los hashes de los archivos y marque el informe como READY. Un fallo lo marca como FAILED y el trabajo se reintenta automáticamente, con intervalos crecientes, hasta agotar los intentos."
+
+msgctxt "process reference"
+msgid "Queued generation job; GRC reports VALIDATED with an intact snapshot."
+msgstr "Trabajo de generación en cola; informes GRC VALIDATED con instantánea íntegra."
+
+msgctxt "process reference"
+msgid "READY report file with hash, or FAILED state with the error."
+msgstr "Archivo del informe READY con hash, o estado FAILED con el error."
+
+msgctxt "process reference"
+msgid "Inspect the failed job's error in the job queue, resolve the cause and retry it with a justification; the retry resets its attempts."
+msgstr "Examine el error del trabajo fallido en la cola de trabajos, resuelva la causa y reinténtelo con una justificación; el reintento reinicia sus intentos."
+
+msgctxt "process reference"
+msgid "Failed job and corrected cause"
+msgstr "Trabajo fallido y causa corregida"
+
+msgctxt "process reference"
+msgid "Generation job failed after its last attempt"
+msgstr "El trabajo de generación falló tras su último intento"
+
+msgctxt "process reference"
+msgid "Job in failed state after its last attempt; job retry authority (execute, global); the planning gate of the job's source, when it has one."
+msgstr "Trabajo en estado fallido tras su último intento; autoridad de reintento de trabajos (ejecutar, global); la condición de planificación del origen del trabajo, cuando exista."
+
+msgctxt "process reference"
+msgid "Job queued again with the retry justification."
+msgstr "Trabajo en cola de nuevo con la justificación del reintento."
+
+msgctxt "process reference"
+msgid "Job queue"
+msgstr "Cola de trabajos"
+
+msgctxt "process reference"
+msgid "Download the ready file: compliance exports from the compliance report list, GRC reports as CSV or PDF from the report page, within report read scope."
+msgstr "Descargue el archivo listo: las exportaciones de cumplimiento desde la lista de informes de cumplimiento, los informes GRC en CSV o PDF desde la página del informe, dentro del alcance de lectura del informe."
+
+msgctxt "process reference"
+msgid "READY report; read access to the report scope."
+msgstr "Informe READY; acceso de lectura al alcance del informe."
+
+msgctxt "process reference"
+msgid "Downloaded file matching its recorded hash."
+msgstr "Archivo descargado que coincide con su hash registrado."
+
+msgctxt "process reference"
+msgid "Approved plan edited or exercise fell short"
+msgstr "Plan aprobado editado o ejercicio insuficiente"
+
+msgctxt "process reference"
+msgid "Require renewed plan review"
+msgstr "Exigir una nueva revisión del plan"
+
+msgctxt "process reference"
+msgid "Reassign the plan reviewer"
+msgstr "Reasignar el revisor del plan"
+
+msgctxt "process reference"
+msgid "Plan DRAFT, RETURNED or REVIEW_REQUIRED; continuity management authority (update) in the plan unit; reviewer with continuity review authority, other than the submitter and the owner."
+msgstr "Plan DRAFT, RETURNED o REVIEW_REQUIRED; autoridad de gestión de continuidad (actualizar) en la unidad del plan; revisor con autoridad de revisión de continuidad, distinto de quien envía y del responsable."
+
+msgctxt "process reference"
+msgid "The designated reviewer, other than the owner and the submitter, approves the plan or returns it with a reason."
+msgstr "El revisor designado, distinto del responsable y de quien envió, aprueba el plan o lo devuelve con un motivo."
+
+msgctxt "process reference"
+msgid "Plan in REVIEW assigned to the actor; continuity review authority (approve or review) in the plan unit."
+msgstr "Plan en REVIEW asignado al actor; autoridad de revisión de continuidad (aprobar o revisar) en la unidad del plan."
+
+msgctxt "process reference"
+msgid "APPROVED plan with approver and date, or RETURNED plan with the reason."
+msgstr "Plan APPROVED con aprobador y fecha, o plan RETURNED con el motivo."
+
+msgctxt "process reference"
+msgid "Preserve approval evidence and the last review date; exercises can then be planned on the approved plan."
+msgstr "Conserve la evidencia de la aprobación y la fecha de la última revisión; los ejercicios pueden entonces planificarse sobre el plan aprobado."
+
+msgctxt "process reference"
+msgid "RTO/RPO violations prevent a SUCCESS outcome."
+msgstr "Las violaciones de RTO/RPO impiden el resultado SUCCESS."
+
+msgctxt "process reference"
+msgid "Exercises are planned, edited and completed only on an APPROVED plan or one REVIEW_REQUIRED after a partial or failed exercise."
+msgstr "Los ejercicios se planifican, editan y completan solo en un plan APPROVED o en un plan REVIEW_REQUIRED tras un ejercicio parcial o fallido."
+
+msgctxt "process reference"
+msgid "Exercise held?: Held → Carry out the exercise; Cancelled → Cancel the exercise."
+msgstr "¿Ejercicio realizado?: Realizado → Realizar el ejercicio; Cancelado → Cancelar el ejercicio."
+
+msgctxt "process reference"
+msgid "Planning coverage valid?: Yes → Exercise outcome?; No; result refused → Record the exercise result."
+msgstr "¿Cobertura de planificación válida?: Sí → ¿Resultado del ejercicio?; No; resultado rechazado → Registrar el resultado del ejercicio."
+
+msgctxt "process reference"
+msgid "Exercise outcome?: Success → Exercise outcome and improvement evidence; Partial or failed → Open deviation improvement."
+msgstr "¿Resultado del ejercicio?: Éxito → Resultado del ejercicio y evidencia de mejora; Parcial o fallido → Abrir mejora por la desviación."
+
+msgctxt "process reference"
+msgid "Plan the exercise"
+msgstr "Planificar el ejercicio"
+
+msgctxt "process reference"
+msgid "Exercise held?"
+msgstr "¿Ejercicio realizado?"
+
+msgctxt "process reference"
+msgid "Cancel the exercise"
+msgstr "Cancelar el ejercicio"
+
+msgctxt "process reference"
+msgid "Exercise cancelled"
+msgstr "Ejercicio cancelado"
+
+msgctxt "process reference"
+msgid "Carry out the exercise"
+msgstr "Realizar el ejercicio"
+
+msgctxt "process reference"
+msgid "Record the exercise result"
+msgstr "Registrar el resultado del ejercicio"
+
+msgctxt "process reference"
+msgid "Planning coverage valid?"
+msgstr "¿Cobertura de planificación válida?"
+
+msgctxt "process reference"
+msgid "Exercise outcome?"
+msgstr "¿Resultado del ejercicio?"
+
+msgctxt "process reference"
+msgid "Open deviation improvement"
+msgstr "Abrir mejora por la desviación"
+
+msgctxt "process reference"
+msgid "Held"
+msgstr "Realizado"
+
+msgctxt "process reference"
+msgid "No; result refused"
+msgstr "No; resultado rechazado"
+
+msgctxt "process reference"
+msgid "Success"
+msgstr "Éxito"
+
+msgctxt "process reference"
+msgid "Partial or failed"
+msgstr "Parcial o fallido"
+
+msgctxt "process reference"
+msgid "Plan the exercise type, date and lead on an approved plan, or on one awaiting review after a partial or failed exercise; the lead holds a task until the exercise ends. Only planned exercises can be edited."
+msgstr "Planifique el tipo, la fecha y el responsable del ejercicio en un plan aprobado, o en uno en espera de revisión tras un ejercicio parcial o fallido; el responsable tiene una tarea hasta que el ejercicio termina. Solo los ejercicios planificados pueden editarse."
+
+msgctxt "process reference"
+msgid "Exercisable continuity plan, type, date and lead"
+msgstr "Plan de continuidad apto para ejercicio, tipo, fecha y responsable"
+
+msgctxt "process reference"
+msgid "Planned exercise with its lead"
+msgstr "Ejercicio planificado con su responsable"
+
+msgctxt "process reference"
+msgid "Plan APPROVED or REVIEW_REQUIRED; continuity management authority (create or update) in the plan unit; a lead with continuity management authority."
+msgstr "Plan APPROVED o REVIEW_REQUIRED; autoridad de gestión de continuidad (crear o actualizar) en la unidad del plan; un responsable del ejercicio con autoridad de gestión de continuidad."
+
+msgctxt "process reference"
+msgid "PLANNED exercise with type, date and lead."
+msgstr "Ejercicio PLANNED con tipo, fecha y responsable."
+
+msgctxt "process reference"
+msgid "When the result is saved, require an authorized plan action whose approved IT plan commitment covers the continuity plan as frozen, or a valid urgent authorization; otherwise refuse the result and keep the exercise planned. The completion form shows the gap beforehand."
+msgstr "Al guardar el resultado, exija una acción del plan autorizada cuyo compromiso en el plan de TI aprobado cubra el plan de continuidad tal como quedó congelado, o una autorización urgente válida; de lo contrario, rechace el resultado y mantenga el ejercicio planificado. El formulario de finalización muestra la brecha de antemano."
+
+msgctxt "process reference"
+msgid "Continuity plan and its IT plan commitments"
+msgstr "Plan de continuidad y sus compromisos en el plan de TI"
+
+msgctxt "process reference"
+msgid "Accepted or refused result"
+msgstr "Resultado aceptado o rechazado"
+
+msgctxt "process reference"
+msgid "Exercise result submitted"
+msgstr "Resultado del ejercicio enviado"
+
+msgctxt "process reference"
+msgid "Planning enforcement enabled; continuity commitment in an approved IT plan revision."
+msgstr "Exigencia de planificación activada; compromiso de continuidad en una revisión aprobada del plan de TI."
+
+msgctxt "process reference"
+msgid "Saved result, or refusal naming the missing coverage."
+msgstr "Resultado guardado, o rechazo que indica la cobertura faltante."
+
+msgctxt "process reference"
+msgid "The exercise lead runs the recovery exercise as planned and gathers its date, achieved RTO and RPO, findings and corrective actions for the result record; the lead's task stays open until the exercise ends."
+msgstr "El responsable del ejercicio conduce el ejercicio de recuperación según lo planificado y reúne la fecha, el RTO y el RPO alcanzados, las constataciones y las acciones correctivas para el registro del resultado; la tarea del responsable sigue abierta hasta que el ejercicio termina."
+
+msgctxt "process reference"
+msgid "Planned exercise and recovery targets"
+msgstr "Ejercicio planificado y metas de recuperación"
+
+msgctxt "process reference"
+msgid "Exercise observations for the result"
+msgstr "Observaciones del ejercicio para el resultado"
+
+msgctxt "process reference"
+msgid "Planned exercise date reached"
+msgstr "Fecha planificada del ejercicio alcanzada"
+
+msgctxt "process reference"
+msgid "PLANNED exercise on an APPROVED or REVIEW_REQUIRED plan; assigned exercise lead."
+msgstr "Ejercicio PLANNED en un plan APPROVED o REVIEW_REQUIRED; responsable del ejercicio asignado."
+
+msgctxt "process reference"
+msgid "Exercise observations ready for the result form."
+msgstr "Observaciones del ejercicio listas para el formulario de resultado."
+
+msgctxt "process reference"
+msgid "Open a service improvement owned by the exercise lead, with the corrective actions as expected result and their deadline (seven days by default). An APPROVED plan becomes REVIEW_REQUIRED and its owner is notified; the improvement task is created when the recorder may manage tasks."
+msgstr "Abra una mejora de servicio a cargo del responsable del ejercicio, con las acciones correctivas como resultado esperado y su plazo (siete días por defecto). Un plan APPROVED pasa a REVIEW_REQUIRED y se notifica a su responsable; la tarea de la mejora se crea cuando quien registra puede gestionar tareas."
+
+msgctxt "process reference"
+msgid "Completed exercise and corrective actions"
+msgstr "Ejercicio completado y acciones correctivas"
+
+msgctxt "process reference"
+msgid "Service improvement and plan requiring review"
+msgstr "Mejora de servicio y plan que requiere revisión"
+
+msgctxt "process reference"
+msgid "Partial or failed exercise result recorded"
+msgstr "Resultado parcial o fallido registrado"
+
+msgctxt "process reference"
+msgid "Exercise completed as PARTIAL or FAILED."
+msgstr "Ejercicio completado como PARTIAL o FAILED."
+
+msgctxt "process reference"
+msgid "Improvement linked to the exercise, plan transition and improvement task when created."
+msgstr "Mejora vinculada al ejercicio, transición del plan y tarea de mejora, cuando se crea."
+
+msgctxt "process reference"
+msgid "In one form, record the outcome (SUCCESS, PARTIAL or FAILED), date, achieved RTO and RPO, findings, corrective actions and their deadline. SUCCESS is refused when an RTO or RPO target was missed; findings and actions stay optional."
+msgstr "En un único formulario, registre el resultado (SUCCESS, PARTIAL o FAILED), la fecha, el RTO y el RPO alcanzados, las constataciones, las acciones correctivas y su plazo. SUCCESS se rechaza cuando no se cumplió una meta de RTO o RPO; las constataciones y las acciones siguen siendo opcionales."
+
+msgctxt "process reference"
+msgid "Exercise observations"
+msgstr "Observaciones del ejercicio"
+
+msgctxt "process reference"
+msgid "Completed exercise result"
+msgstr "Resultado del ejercicio completado"
+
+msgctxt "process reference"
+msgid "Exercise carried out"
+msgstr "Ejercicio realizado"
+
+msgctxt "process reference"
+msgid "PLANNED exercise on an APPROVED or REVIEW_REQUIRED plan; continuity management authority (execute and update) in the plan unit, which an exercise lead may lack; date neither before the planned date nor in the future."
+msgstr "Ejercicio PLANNED en un plan APPROVED o REVIEW_REQUIRED; autoridad de gestión de continuidad (ejecutar y actualizar) en la unidad del plan, que el responsable del ejercicio puede no tener; fecha ni anterior a la planificada ni futura."
+
+msgctxt "process reference"
+msgid "Completed exercise with outcome, date, results and COMPLETE transition."
+msgstr "Ejercicio completado con resultado, fecha, mediciones y transición COMPLETE."
+
+msgctxt "process reference"
+msgid "Cancel a planned exercise with a reason; its history is kept and no execution evidence is needed, whatever the plan status."
+msgstr "Cancele un ejercicio planificado con un motivo; se conserva su historial y no se necesita evidencia de ejecución, cualquiera que sea el estado del plan."
+
+msgctxt "process reference"
+msgid "Planned exercise and cancellation reason"
+msgstr "Ejercicio planificado y motivo de la cancelación"
+
+msgctxt "process reference"
+msgid "Cancelled exercise"
+msgstr "Ejercicio cancelado"
+
+msgctxt "process reference"
+msgid "Planned exercise will not be held"
+msgstr "El ejercicio planificado no se realizará"
+
+msgctxt "process reference"
+msgid "Exercise PLANNED; continuity management authority (update) in the plan unit."
+msgstr "Ejercicio PLANNED; autoridad de gestión de continuidad (actualizar) en la unidad del plan."
+
+msgctxt "process reference"
+msgid "CANCELLED exercise with reason, user, time and CANCEL transition."
+msgstr "Ejercicio CANCELLED con motivo, usuario, hora y transición CANCEL."
+
+msgctxt "process reference"
+msgid "DRAFT or RETURNED GRC report prepared by the actor, with report authority; an active reviewer other than the drafter with report authority."
+msgstr "Informe GRC DRAFT o RETURNED preparado por el actor, con autoridad de informe; un revisor activo, distinto del redactor, con autoridad de informe."
+
+msgctxt "process reference"
+msgid "Report in REVIEW with frozen snapshot, hash and the reviewer's task."
+msgstr "Informe en REVIEW con instantánea congelada, hash y la tarea del revisor."
+
+msgctxt "process reference"
+msgid "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task."
+msgstr "El revisor designado, distinto del redactor, valida la instantánea íntegra o la devuelve con un motivo; la validación pone en cola la generación de los archivos y la devolución da al redactor una tarea de ajuste."
+
+msgctxt "process reference"
+msgid "Report in REVIEW assigned to the actor; intact snapshot hash."
+msgstr "Informe en REVIEW asignado al actor; hash de la instantánea íntegro."
+
+msgctxt "process reference"
+msgid "VALIDATED report with validation time, or RETURNED report with the reason."
+msgstr "Informe VALIDATED con hora de validación, o informe RETURNED con el motivo."
+
+msgctxt "process reference"
+msgid "Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time."
+msgstr "Envíe el texto de la respuesta a la revisión de la segunda línea; la diligencia pasa a UNDER_REVIEW, los revisores reciben una tarea de revisión y la evidencia de la respuesta ya no puede cambiar. Solo una respuesta puede estar en revisión o aprobada a la vez."
+
+msgctxt "process reference"
+msgid "Prepared response; the diligence owner with finding coordination authority, or external audit management authority, in the program unit; the diligence is not answered or closed."
+msgstr "Respuesta preparada; el responsable de la diligencia con autoridad de coordinación de hallazgos, o autoridad de gestión de auditoría externa, en la unidad del programa; la diligencia no está respondida ni cerrada."
+
+msgctxt "process reference"
+msgid "Submitted response revision and diligence UNDER_REVIEW."
+msgstr "Revisión de la respuesta enviada y diligencia UNDER_REVIEW."
+
+msgctxt "process reference"
+msgid "Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer."
+msgstr "Apruebe o devuelva la respuesta enviada; la devolución exige un motivo y reabre la diligencia para una nueva revisión. Decida las solicitudes de prórroga de plazo: quien solicita no decide, el rechazo exige un motivo y la prórroga solo se concede mientras la diligencia no esté respondida y su plazo no haya cambiado. El revisor debe ser distinto de quien preparó la respuesta."
+
+msgctxt "process reference"
+msgid "Submitted response or extension request; program review authority (approve or review) in the program unit; the reviewer did not prepare the response."
+msgstr "Respuesta enviada o solicitud de prórroga; autoridad de revisión del programa (aprobar o revisar) en la unidad del programa; el revisor no preparó la respuesta."
+
+msgctxt "process reference"
+msgid "Approved or returned response, or decided extension, with reviewer, notes and time."
+msgstr "Respuesta aprobada o devuelta, o prórroga decidida, con revisor, notas y hora."
+
+msgctxt "process reference"
+msgid "Control adjustment analyzed from the finding page"
+msgstr "Ajuste de control analizado desde la página del hallazgo"
+
+msgctxt "process reference"
+msgid "When a deficient control assessment is approved, create the pending disposition and, when the finding has an owner, assign its task to that owner and notify them. When the finding owner changes, the open task moves to the new owner. External audit findings get no pending disposition."
+msgstr "Cuando se aprueba una evaluación de control deficiente, cree la derivación pendiente y, si el hallazgo tiene responsable, asigne su tarea a ese responsable y notifíquele. Cuando cambia el responsable del hallazgo, la tarea abierta pasa al nuevo responsable. Los hallazgos de auditoría externa no reciben derivación pendiente."
+
+msgctxt "process reference"
+msgid "Finding raised by an approved assessment"
+msgstr "Hallazgo generado por una evaluación aprobada"
+
+msgctxt "process reference"
+msgid "Finding raised by an approved assessment; finding owner for the task."
+msgstr "Hallazgo generado por una evaluación aprobada; responsable del hallazgo para la tarea."
+
+msgctxt "process reference"
+msgid "Pending disposition and the owner's task."
+msgstr "Derivación pendiente y la tarea del responsable."
+
+msgctxt "process reference"
+msgid "Record a rationale. CORRECT or REPLAN requires an existing action of this finding or a new action with title, owner and deadline. REPLAN additionally requires program-management authority; KEEP retains the control with justification. The finding page offers the analysis while the finding has linked controls and no decision, so an external finding is decided there without a pending item."
+msgstr "Registre una justificación. CORRECT o REPLAN exige una acción existente de este hallazgo o una nueva acción con título, responsable y plazo. REPLAN exige además autoridad de gestión del programa; KEEP mantiene el control con justificación. La página del hallazgo ofrece el análisis mientras el hallazgo tenga controles vinculados y ninguna decisión, de modo que un hallazgo externo se decide allí sin elemento pendiente."
+
+msgctxt "process reference"
+msgid "Pending disposition or finding page analysis"
+msgstr "Derivación pendiente o análisis en la página del hallazgo"
+
+msgctxt "process reference"
+msgid "Finding owner with finding coordination authority (create) in the program unit; linked controls; no recorded decision; REPLAN also needs program management authority and the compliance programs module."
+msgstr "Responsable del hallazgo con autoridad de coordinación de hallazgos (crear) en la unidad del programa; controles vinculados; ninguna decisión registrada; REPLAN exige además autoridad de gestión del programa y el módulo de programas de cumplimiento."
+
+msgctxt "process reference"
+msgid "Decision, rationale, decider and linked action or baseline."
+msgstr "Decisión, justificación, quién decidió y acción o línea base vinculada."
+
+msgctxt "process reference"
+msgid "Daily, for each active profile whose owner is active and still has report authority, create the previous period's report draft once, assign the owner a task to prepare it and notify them. Generation is not queued: the owner submits the draft for review."
+msgstr "Diariamente, para cada perfil activo cuyo responsable esté activo y aún tenga autoridad de informe, cree una única vez el borrador del informe del período anterior, asigne al responsable una tarea para prepararlo y notifíquele. La generación no se pone en cola: el responsable envía el borrador a revisión."
+
+msgctxt "process reference"
+msgid "Active recurring report profiles"
+msgstr "Perfiles de informe recurrente activos"
+
+msgctxt "process reference"
+msgid "Draft reports assigned to profile owners"
+msgstr "Borradores de informe asignados a los responsables de los perfiles"
+
+msgctxt "process reference"
+msgid "Active recurring profile with an active owner holding report authority."
+msgstr "Perfil recurrente activo con un responsable activo que tiene autoridad de informe."
+
+msgctxt "process reference"
+msgid "Draft report for the period and the owner's preparation task."
+msgstr "Borrador del informe del período y la tarea de preparación del responsable."
+
+msgctxt "process reference"
+msgid "Hand a report under review to another active reviewer with report authority, with a reason; the new reviewer receives the review task."
+msgstr "Pase un informe en revisión a otro revisor activo con autoridad de informe, con un motivo; el nuevo revisor recibe la tarea de revisión."
+
+msgctxt "process reference"
+msgid "Report under review, new reviewer and reason"
+msgstr "Informe en revisión, nuevo revisor y motivo"
+
+msgctxt "process reference"
+msgid "Report with its new reviewer"
+msgstr "Informe con su nuevo revisor"
+
+msgctxt "process reference"
+msgid "Report in REVIEW; the drafter, or governance management authority (reassign) in the report unit; the new reviewer differs from the drafter and the current reviewer."
+msgstr "Informe en REVIEW; el redactor, o autoridad de gestión de gobernanza (reasignar) en la unidad del informe; el nuevo revisor es distinto del redactor y del revisor actual."
+
+msgctxt "process reference"
+msgid "New reviewer, review task and REASSIGN transition with the reason."
+msgstr "Nuevo revisor, tarea de revisión y transición REASSIGN con el motivo."
+
+msgctxt "process reference"
+msgid "Create the next version of a validated report; it copies scope, period, columns, filters and recipients into a new draft that its creator prepares and submits. A report has at most one next version."
+msgstr "Cree la siguiente versión de un informe validado; copia alcance, período, columnas, filtros y destinatarios en un nuevo borrador que su creador prepara y envía. Un informe tiene como máximo una siguiente versión."
+
+msgctxt "process reference"
+msgid "Validated report"
+msgstr "Informe validado"
+
+msgctxt "process reference"
+msgid "Draft of the next report version"
+msgstr "Borrador de la siguiente versión del informe"
+
+msgctxt "process reference"
+msgid "VALIDATED report without a next version; report authority for its kind and unit."
+msgstr "Informe VALIDATED sin siguiente versión; autoridad de informe para su tipo y unidad."
+
+msgctxt "process reference"
+msgid "Draft report with the next version number linked to its predecessor."
+msgstr "Borrador de informe con el siguiente número de versión, vinculado al anterior."
+
+msgctxt "process reference"
+msgid "Record each dispatch of a validated report to an authority, or each reply received, with authority, reference, date, notes, an optional PDF and an optional related task in scope."
+msgstr "Registre cada envío de un informe validado a una autoridad, o cada respuesta recibida, con autoridad, referencia, fecha, notas, un PDF opcional y una tarea relacionada opcional dentro del alcance."
+
+msgctxt "process reference"
+msgid "Validated report and correspondence details"
+msgstr "Informe validado y datos de la correspondencia"
+
+msgctxt "process reference"
+msgid "Correspondence record"
+msgstr "Registro de correspondencia"
+
+msgctxt "process reference"
+msgid "VALIDATED report; report authority for its kind and unit; date not in the future."
+msgstr "Informe VALIDATED; autoridad de informe para su tipo y unidad; fecha no futura."
+
+msgctxt "process reference"
+msgid "SENT or RECEIVED correspondence record with document hash when attached."
+msgstr "Registro de correspondencia SENT o RECEIVED con hash del documento, cuando se adjunta."
+
+msgctxt "process reference"
+msgid "An edit to an approved plan's recovery content or next review date, or a partial or failed exercise, changes it to REVIEW_REQUIRED, keeps the last approval for comparison, records the reason and notifies the owner. A plan past its next review date stays APPROVED and shows its owner a review-overdue item."
+msgstr "Una edición del contenido de recuperación o de la próxima fecha de revisión de un plan aprobado, o un ejercicio parcial o fallido, cambia el plan a REVIEW_REQUIRED, conserva la última aprobación para comparar, registra el motivo y notifica al responsable. Un plan con la próxima revisión vencida sigue APPROVED y muestra a su responsable un elemento de revisión vencida."
+
+msgctxt "process reference"
+msgid "Approved plan and the edit or exercise result"
+msgstr "Plan aprobado y la edición o el resultado del ejercicio"
+
+msgctxt "process reference"
+msgid "Plan requiring review"
+msgstr "Plan que requiere revisión"
+
+msgctxt "process reference"
+msgid "APPROVED plan."
+msgstr "Plan APPROVED."
+
+msgctxt "process reference"
+msgid "REVIEW_REQUIRED status and the transition naming the edited fields or the exercise."
+msgstr "Estado REVIEW_REQUIRED y la transición que indica los campos editados o el ejercicio."
+
+msgctxt "process reference"
+msgid "Hand a plan under review to another eligible reviewer with a reason; the new reviewer is notified."
+msgstr "Pase un plan en revisión a otro revisor elegible, con un motivo; se notifica al nuevo revisor."
+
+msgctxt "process reference"
+msgid "Plan under review, new reviewer and reason"
+msgstr "Plan en revisión, nuevo revisor y motivo"
+
+msgctxt "process reference"
+msgid "Plan with its new reviewer"
+msgstr "Plan con su nuevo revisor"
+
+msgctxt "process reference"
+msgid "Plan in REVIEW; continuity review authority (reassign) in the plan unit; the new reviewer differs from the current one, the owner and the submitter."
+msgstr "Plan en REVIEW; autoridad de revisión de continuidad (reasignar) en la unidad del plan; el nuevo revisor es distinto del actual, del responsable y de quien envió."
+
+msgctxt "process reference"
+msgid "New reviewer, notification and REASSIGN transition with the reason."
+msgstr "Nuevo revisor, notificación y transición REASSIGN con el motivo."

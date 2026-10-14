@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Generate scoped artifact" processRef="Process_compliance-reports-generate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-reports-generate" isExecutable="false">
-    <bpmn:documentation>Collect authorized report content and render the selected format.</bpmn:documentation>
+    <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Worker">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_compliance_reports_generate_1" name="Generate scoped artifact">
-      <bpmn:documentation>Collect authorized report content and render the selected format.</bpmn:documentation>
+      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

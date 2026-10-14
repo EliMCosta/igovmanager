@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Queue report generation" processRef="Process_compliance-reports-queue" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-reports-queue" isExecutable="false">
-    <bpmn:documentation>Persist the request and enqueue background generation.</bpmn:documentation>
+    <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="Activity_compliance_reports_queue_1" name="Queue report generation">
-      <bpmn:documentation>Persist the request and enqueue background generation.</bpmn:documentation>
+      <bpmn:documentation>Persist the export or RTA request and enqueue its generation job; validating a GRC report enqueues its single generation job.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
