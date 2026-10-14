@@ -373,7 +373,7 @@ def continuity_exercise_edit(
     exercise = get_object_or_404(ContinuityExercise, pk=exercise_pk, plan=plan) if exercise_pk else None
     if exercise and exercise.outcome != ExerciseOutcome.PLANNED:
         raise PermissionDenied(gettext("Only planned exercises can be altered."))
-    form = ContinuityExerciseForm(request.POST or None, instance=exercise)
+    form = ContinuityExerciseForm(request.POST or None, instance=exercise, plan=plan)
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.plan = plan

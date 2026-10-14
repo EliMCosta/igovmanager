@@ -3270,9 +3270,17 @@ class ContinuityPlanForm(StyledModelForm):
 
 
 class ContinuityExerciseForm(StyledModelForm):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, plan, **kwargs):
+        from work.permissions import eligible_users
+
         super().__init__(*args, **kwargs)
-        _limit_people(self, CapabilityCode.CONTINUITY_MANAGE, led_by="update")
+        # The lead records the result, which takes execution in the plan's unit.
+        self.fields["led_by"].queryset = eligible_users(
+            {plan.unit_id},
+            capability=CapabilityCode.CONTINUITY_MANAGE,
+            action="execute",
+            include=[self.instance.led_by_id],
+        )
 
     class Meta:
         model = ContinuityExercise

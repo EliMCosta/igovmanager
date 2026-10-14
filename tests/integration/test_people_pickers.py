@@ -1,6 +1,6 @@
 import pytest
 
-from core.models import Role, UserIdentity
+from core.models import AccessRole, Capability, Role, RoleAssignment, UserIdentity
 from governance import models as m
 from governance.forms import (
     ChangeAssessmentForm,
@@ -27,7 +27,7 @@ PICKERS = {
     "project": (lambda: ProjectForm(), "manager", Role.PROJECT_MANAGER),
     "indicator": (lambda: PerformanceIndicatorForm(), "owner", Role.GOVERNANCE_MANAGER),
     "continuity": (lambda: ContinuityPlanForm(), "owner", Role.GOVERNANCE_MANAGER),
-    "exercise": (lambda: ContinuityExerciseForm(), "led_by", Role.GOVERNANCE_MANAGER),
+    "exercise": (lambda: ContinuityExerciseForm(plan=m.ContinuityPlan()), "led_by", Role.GOVERNANCE_MANAGER),
     "change": (lambda: ChangeAssessmentForm(), "owner", Role.GOVERNANCE_MANAGER),
     "requester": (lambda: ChangeAssessmentForm(), "requester", Role.GOVERNANCE_MANAGER),
 }
@@ -55,3 +55,17 @@ def test_an_edited_record_keeps_its_current_reader_owner_selectable(user_factory
         m.PlanningImprovement(owner=reader, review=m.PlanningManagementReview(action=m.PlanningAction()))
     )
     assert reader in form.fields["owner"].queryset
+
+
+def test_exercise_lead_can_record_the_result_in_the_plan_unit(user_factory, unit, other_unit):
+    lead = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    elsewhere = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    updater = user_factory(unit=unit)
+    role = AccessRole.objects.create(code="CONTINUITY-UPDATE", name="Continuity editor")
+    role.capabilities.set(
+        Capability.objects.filter(code__in=["governance.continuity.read", "governance.continuity.update"])
+    )
+    RoleAssignment.objects.create(user=updater, role=role, unit=unit)
+    offered = set(ContinuityExerciseForm(plan=m.ContinuityPlan(unit=unit)).fields["led_by"].queryset)
+    assert lead in offered
+    assert not {elsewhere, updater} & offered

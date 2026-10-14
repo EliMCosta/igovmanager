@@ -253,6 +253,7 @@ from governance.services.oversight import (
     reassign_measurement,
     reassign_supplier_evaluation,
     require_exercisable_plan,
+    require_exercise_lead,
     retire_continuity_plan,
     return_change,
     return_continuity_plan,
@@ -3108,7 +3109,7 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
 
 
 class ContinuityExerciseViewSet(viewsets.ModelViewSet):
-    action_permission_names = {"complete": "update", "cancel": "update"}
+    action_permission_names = {"cancel": "update"}
     queryset = ContinuityExercise.objects.select_related(
         "plan", "plan__service", "plan__process", "exercise_type", "led_by"
     )
@@ -3136,6 +3137,11 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
         ):
             raise PermissionDenied(gettext("The plan is beyond your scope."))
         require_exercisable_plan(plan)
+        if "led_by" in serializer.validated_data:
+            try:
+                require_exercise_lead(plan, serializer.validated_data["led_by"])
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(exc.message_dict) from exc
         if (
             serializer.instance is not None
             and "plan" in serializer.validated_data

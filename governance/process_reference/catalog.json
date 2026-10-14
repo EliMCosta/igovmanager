@@ -27219,12 +27219,14 @@
         }
       ],
       "sources": [
+        "governance/forms.py#ContinuityExerciseForm",
         "governance/management_views/continuity.py#continuity_exercise_complete",
         "governance/management_views/continuity.py#continuity_exercise_edit",
         "governance/models/oversight.py#ContinuityExercise",
         "governance/services/oversight.py#cancel_continuity_exercise",
         "governance/services/oversight.py#complete_continuity_exercise",
         "governance/services/oversight.py#require_exercisable_plan",
+        "governance/services/oversight.py#require_exercise_lead",
         "governance/services/pdca.py#require_continuity",
         "governance/services/responsibilities.py#_workflow_task_candidates",
         "governance/services/service_management.py#continuity_improvement",
@@ -27286,8 +27288,10 @@
       "actor": "Continuity manager",
       "element_id": "Activity_prepare",
       "sources": [
+        "governance/forms.py#ContinuityExerciseForm",
         "governance/management_views/continuity.py#continuity_exercise_edit",
-        "governance/services/oversight.py#require_exercisable_plan"
+        "governance/services/oversight.py#require_exercisable_plan",
+        "governance/services/oversight.py#require_exercise_lead"
       ],
       "trigger": "Recovery exercise scheduled",
       "nodes": [
@@ -27337,13 +27341,15 @@
       "element_id": "Activity_continuity_exercises_prepare_1",
       "sources": [
         "governance/management_views/continuity.py#continuity_exercise_edit",
-        "governance/services/oversight.py#require_exercisable_plan"
+        "governance/services/oversight.py#require_exercisable_plan",
+        "governance/forms.py#ContinuityExerciseForm",
+        "governance/services/oversight.py#require_exercise_lead"
       ],
       "instructions": "Plan the exercise type, date and lead on an approved plan, or on one awaiting review after a partial or failed exercise; the lead holds a task until the exercise ends. Only planned exercises can be edited.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Recovery exercise scheduled",
-      "prerequisites": "Plan APPROVED or REVIEW_REQUIRED; continuity management authority (create or update) in the plan unit; a lead with continuity management authority.",
+      "prerequisites": "Plan APPROVED or REVIEW_REQUIRED; continuity management authority (create or update) in the plan unit; a lead who can record the result (continuity execution authority) in the plan unit.",
       "completion_evidence": "PLANNED exercise with type, date and lead.",
       "destinations": [
         {
@@ -27687,7 +27693,7 @@
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Exercise carried out",
-      "prerequisites": "PLANNED exercise on an APPROVED or REVIEW_REQUIRED plan; continuity management authority (execute and update) in the plan unit, which an exercise lead may lack; date neither before the planned date nor in the future.",
+      "prerequisites": "PLANNED exercise on an APPROVED or REVIEW_REQUIRED plan; continuity execution authority in the plan unit, which every eligible lead holds; date neither before the planned date nor in the future.",
       "completion_evidence": "Completed exercise with outcome, date, results and COMPLETE transition.",
       "destinations": [
         {

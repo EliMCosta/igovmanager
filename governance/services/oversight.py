@@ -63,6 +63,14 @@ def require_exercisable_plan(plan) -> None:
         raise PermissionDenied(gettext("Plan and carry out exercises only on an approved continuity plan."))
 
 
+def require_exercise_lead(plan, lead) -> None:
+    """The lead records the exercise result, which takes execution in the plan's unit."""
+    if lead is not None and not _can_action(lead, CONTINUITY_WRITE_ROLES, "execute", plan.unit_id):
+        raise ValidationError(
+            {"led_by": gettext("Select a lead who can record the exercise result in the plan's unit.")}
+        )
+
+
 SUPPLIER_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
@@ -1720,7 +1728,7 @@ def complete_continuity_exercise(
         raise ValidationError(gettext("Only a planned exercise can be completed."))
     if exercise.plan.status not in EXERCISABLE_PLAN_STATUSES:
         raise ValidationError(gettext("Plan and carry out exercises only on an approved continuity plan."))
-    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", exercise.plan.unit_id):
+    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "execute", exercise.plan.unit_id):
         raise ValidationError(gettext("The user cannot complete exercises in this scope."))
     if outcome not in {
         ExerciseOutcome.SUCCESS,

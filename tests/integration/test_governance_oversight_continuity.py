@@ -421,7 +421,9 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_manager_can_repair
 
 
 @pytest.mark.django_db
-def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(client, unit, user_factory):
+def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(
+    client, unit, other_unit, user_factory
+):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     service = Service.objects.create(
@@ -464,6 +466,15 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(c
     client.force_login(owner)
     delete_response = client.delete(f"/api/v1/management/continuity/exercises/{completed_exercise.pk}/")
     assert delete_response.status_code == 403
+    # The lead records the result: someone without execution in the plan's unit cannot lead.
+    outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    moved_lead = client.patch(
+        f"/api/v1/management/continuity/exercises/{cancelled_exercise.pk}/",
+        {"led_by": outsider.pk},
+        content_type="application/json",
+    )
+    assert moved_lead.status_code == 400
+    assert "led_by" in moved_lead.json()["error"]["detail"]
     assert ContinuityExercise.objects.filter(pk=completed_exercise.pk).exists()
 
     with pytest.raises(ValidationError, match="future date"):

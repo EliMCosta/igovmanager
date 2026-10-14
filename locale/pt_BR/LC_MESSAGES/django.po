@@ -67439,3 +67439,14 @@ msgstr "Implementar a decisão até {value0}; um gestor de governança registra 
 
 msgid "Implement the decision; a governance manager records the evidence"
 msgstr "Implementar a decisão; um gestor de governança registra a evidência"
+
+msgctxt "process reference"
+msgid "Plan APPROVED or REVIEW_REQUIRED; continuity management authority (create or update) in the plan unit; a lead who can record the result (continuity execution authority) in the plan unit."
+msgstr "Plano aprovado ou com revisão exigida; autoridade de gestão de continuidade (criar ou atualizar) na unidade do plano; um responsável pelo exercício que possa registrar o resultado (autoridade de execução de continuidade) na unidade do plano."
+
+msgctxt "process reference"
+msgid "PLANNED exercise on an APPROVED or REVIEW_REQUIRED plan; continuity execution authority in the plan unit, which every eligible lead holds; date neither before the planned date nor in the future."
+msgstr "Exercício planejado em um plano aprovado ou com revisão exigida; autoridade de execução de continuidade na unidade do plano, que todo responsável elegível pelo exercício possui; data nem anterior à data planejada nem no futuro."
+
+msgid "Select a lead who can record the exercise result in the plan's unit."
+msgstr "Selecione um responsável que possa registrar o resultado do exercício na unidade do plano."
