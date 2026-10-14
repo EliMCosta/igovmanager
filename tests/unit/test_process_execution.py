@@ -101,6 +101,14 @@ def test_percentile_uses_linear_interpolation_and_none_without_data():
 def test_mapped_activities_exist_in_the_catalog_diagrams():
     """Overlay and definitions rely on this correspondence between events and BPMN elements."""
     for key, instrumentation in monitoring.BY_PROCESS.items():
+        if getattr(instrumentation, "volume", False):
+            tasks = {
+                task["key"]
+                for activity in reference.children(key)
+                for task in reference.children(activity["key"])
+            }
+            assert {tally.task for tally in instrumentation.tallies} <= tasks, key
+            continue
         nodes = {node["id"]: node for node in reference.get(key)["nodes"]}
         xml = reference.diagram(key)
         for step in instrumentation.steps.values():

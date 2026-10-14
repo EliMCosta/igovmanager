@@ -65,6 +65,7 @@ from governance.execution_models import (  # noqa: F401
     ExecutionState,
     IndicatorOperationalSource,
     MeasurementComputation,
+    OperationalEvent,
     OperationalMeasure,
     ProcessDefinition,
     ProcessEvent,

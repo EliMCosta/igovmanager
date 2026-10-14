@@ -13,6 +13,7 @@ from governance.models import (
     ExecutionState,
     GuidingDocument,
     GuidingDocumentVisibility,
+    OperationalEvent,
     ProcessEvent,
     ProcessExecution,
 )
@@ -624,7 +625,7 @@ def test_concurrent_recoveries_record_each_operation_once(document_case, monkeyp
 
 
 @pytest.mark.postgres
-def test_database_rejects_rewriting_process_events(document_case):
+def test_database_rejects_rewriting_process_and_operational_events(document_case):
     from django.db import DatabaseError
 
     author, reviewer, release, control, document = document_case
@@ -634,6 +635,19 @@ def test_database_rejects_rewriting_process_events(document_case):
         events.update(code="APPROVED")
     with pytest.raises(DatabaseError), transaction.atomic():
         events._raw_delete(events.db)
+    from decimal import Decimal
+
+    from governance.models import BudgetAppropriation
+
+    BudgetAppropriation.objects.create(
+        fiscal_year=2026, unit=document.unit, code="IT-01", name="IT", initial_amount=Decimal("1")
+    )
+    counted = OperationalEvent.objects.all()
+    assert counted.exists()
+    with pytest.raises(DatabaseError), transaction.atomic():
+        counted.update(task_key="other")
+    with pytest.raises(DatabaseError), transaction.atomic():
+        counted._raw_delete(counted.db)
 
 
 def test_workflow_owners_reach_their_monitoring_without_catalog_access(client, unit, user_factory):
@@ -809,3 +823,66 @@ def test_one_operation_ends_the_work_plan_and_opens_the_inventory(context):
         "needs-inventory",
     }
     assert [o.activity for o in inventory.occurrences.all()] == ["prepare", "review", "prepare", "review"]
+
+
+def test_volume_workflow_counts_operations_per_task_within_scope(client, unit, other_unit, user_factory):
+    from decimal import Decimal
+
+    from django.urls import reverse
+
+    from governance import models as m
+
+    year = timezone.localdate().year
+    appropriation = m.BudgetAppropriation.objects.create(
+        fiscal_year=year, unit=unit, code="IT-01", name="IT services", initial_amount=Decimal("1000")
+    )
+    m.BudgetAppropriation.objects.create(
+        fiscal_year=year, unit=other_unit, code="ADM-01", name="Administration", initial_amount=Decimal("500")
+    )
+    m.BudgetMovement.objects.create(
+        appropriation=appropriation,
+        kind="SUPPLEMENT",
+        amount=Decimal("10"),
+        occurred_on=timezone.localdate(),
+        reference="M-1",
+        reason="Budget act",
+    )
+    manager = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    client.force_login(manager)
+    assert (
+        client.get(reverse("management:finance-export-appropriations") + f"?year={year}").status_code == 200
+    )
+    counted = OperationalEvent.objects.filter(process_key="budget-appropriations")
+    assert sorted(counted.values_list("task_key", "unit_id"), key=str) == sorted(
+        [
+            ("budget-appropriations-define-define", unit.pk),
+            ("budget-appropriations-define-define", other_unit.pk),
+            ("budget-appropriations-move-move", unit.pk),
+            ("budget-appropriations-export-export", None),
+        ],
+        key=str,
+    )
+    assert monitoring.recover() == 0  # every operation was counted live, once
+
+    page = client.get(reverse("management:process-monitoring-detail", args=["budget-appropriations"]))
+    # Only the reader's unit; the export has no unit and needs global scope.
+    assert page.context["volume"]["by_task"] == {
+        "budget-appropriations-define-define": 1,
+        "budget-appropriations-move-move": 1,
+    }
+    # define, move, inspect (read-only: never counted), export
+    assert [(row["count"], row["counted"]) for row in page.context["tasks"]] == [
+        (1, True),
+        (1, True),
+        (0, False),
+        (0, True),
+    ]
+    assert page.context["editor_config"]["overlays"] == {"Activity_define": 1, "Activity_move": 1}
+    assert (
+        client.get(reverse("management:process-execution-list", args=["budget-appropriations"])).status_code
+        == 404
+    )
+    overview = client.get(reverse("management:process-monitoring"))
+    assert {
+        row["entry"]["key"]: row.get("operations", {}).get("total") for row in overview.context["processes"]
+    }["budget-appropriations"] == 2

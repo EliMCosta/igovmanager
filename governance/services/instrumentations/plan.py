@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import CapabilityCode
 from governance.models import PlanningFoundationRevision
-from governance.services.instrumentations.base import StateFlow
+from governance.services.instrumentations.base import StateFlow, Tally, VolumeFlow
 
 PLANNING_ROLES = (
     CapabilityCode.PLANNING_MANAGE,
@@ -54,4 +54,29 @@ NEEDS_INVENTORY = StateFlow(
     rework_definition=_("An inventory returned by the deliberation to preparation."),
 )
 
-INSTRUMENTATIONS = (PLANNING_FOUNDATION, NEEDS_INVENTORY)
+BUDGET_APPROPRIATIONS = VolumeFlow(
+    process_key="budget-appropriations",
+    tallies=(
+        Tally(
+            task="budget-appropriations-define-define",
+            object_type="governance.budgetappropriation",
+            actions=("CREATE", "UPDATE"),
+        ),
+        Tally(
+            task="budget-appropriations-move-move",
+            object_type="governance.budgetmovement",
+            actions=("CREATE",),
+            unit_field="appropriation__unit_id",
+        ),
+        Tally(
+            task="budget-appropriations-export-export",
+            object_type="governance.budgetappropriation",
+            actions=("EXPORT",),
+            when=lambda event: (event.metadata or {}).get("spreadsheet", "").startswith("appropriations-"),
+            unit_field="",  # the export covers the reader's whole scope
+        ),
+    ),
+    roles=(CapabilityCode.BUDGET_MANAGE,),
+)
+
+INSTRUMENTATIONS = (PLANNING_FOUNDATION, NEEDS_INVENTORY, BUDGET_APPROPRIATIONS)

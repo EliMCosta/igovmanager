@@ -18,7 +18,16 @@ It is separate from institutional monitoring. Operational figures are calculated
 | `tactical-plan` | Instrumented | IT plan revision | prepare → appraise → review |
 | GOVTIC-6.1.1 `measurement-approval` | Instrumented | Individual indicator measurement | prepare → review |
 | GOVTIC-6.1.2 `planning-monitoring` | Instrumented | Planning monitoring period | prepare → review |
+| GOVTIC-2.4.1 `budget-appropriations` | Counted by volume | Appropriations, movements and exports | — |
 | All other catalog processes | Pending | See [Mapping (proposed)](#mapping-proposed) | — |
+
+**Counted by volume.** A workflow that has no case starting and ending is not projected into executions. Each audited operation it maps is counted once, as an append-only `OperationalEvent`, under the catalog task it performs. The record carries the audit row as evidence and the unit of the audited record (or of its parent, after a deletion). Its process page shows:
+
+- operations per task in the period, with tasks that only read or validate shown as "—";
+- a 12-month history;
+- the diagram with the count in each activity.
+
+There are no cycle times, queues, executions or measurements. Operations without a unit, such as an export of the reader's whole scope, are visible only to readers with global scope. Collection, recovery and backfill are the same as for executions.
 
 **Portfolio → Processes → Execution monitoring** shows this matrix. It is not complete monitoring of the platform.
 
@@ -207,7 +216,7 @@ BPMN overlays appear only on elements whose IDs a test validates against the cat
 
 ## Activation
 
-1. Apply migrations `governance.0035_process_execution` and `0077_process_execution_cycle` (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only trigger.
+1. Apply migrations `governance.0035_process_execution`, `0077_process_execution_cycle` and `0078_operational_event` (`manage.py migrate`). They create the tables and, on PostgreSQL, the append-only trigger.
 2. Run the job worker. The scheduler enqueues `process_monitoring.maintain` hourly. Live collection starts right away; the job only recovers and reconciles.
 3. Optional: reconstruct history for records created before activation:
    ```
@@ -246,5 +255,7 @@ Then:
 2. Remove the process from `PARTIAL`.
 3. `tests/unit/test_process_execution.py` checks that every stored state is mapped and that every activity exists in the diagram.
 4. Run `backfill_process_events --dry-run` to see the history it would reconstruct.
+
+A workflow with no cases is a `VolumeFlow`: a list of `Tally` rules. Each rule takes an audited record type and its actions, optional conditions on the snapshot (`where`), a field that must change (`changed`) or a function of the audit event (`when`), the catalog task it counts under, and the unit path. The first matching rule counts the operation.
 
 Workflows that don't fit a single state field keep a custom instrumentation with the same interface (`observed`, `classify`, `subject`, `steps`, `expected`, `current_states`, `open_records`). See `GUIDING_DOCUMENTS` / `PLANS` in `process_execution.py`.

@@ -103,7 +103,7 @@ def _catalog_matrix(user):
         if not catalog_reader and not documentation_allowed(user, entry):
             continue
         if entry["key"] in monitoring.BY_PROCESS:
-            status, note = "INSTRUMENTED", ""
+            status, note = ("VOLUME" if _counted_by_volume(entry["key"]) else "INSTRUMENTED"), ""
         elif entry["key"] in monitoring.PARTIAL:
             status, note = "PARTIAL", monitoring.PARTIAL[entry["key"]]
         else:
@@ -119,14 +119,14 @@ def overview(request: HttpRequest) -> HttpResponse:
     start, end, form = _period(request)
     processes = []
     for key in monitoring.readable_processes(request.user):
-        queryset = monitoring.executions(request.user, key)
-        processes.append(
-            {
-                "entry": reference.localized(reference.get(key)),
-                "summary": monitoring.summary(queryset, start, end),
-                "unobserved": monitoring.unobserved(request.user, key).count(),
-            }
-        )
+        row = {"entry": reference.localized(reference.get(key))}
+        if _counted_by_volume(key):
+            row["operations"] = monitoring.volume(monitoring.operations(request.user, key), start, end)
+        else:
+            queryset = monitoring.executions(request.user, key)
+            row["summary"] = monitoring.summary(queryset, start, end)
+            row["unobserved"] = monitoring.unobserved(request.user, key).count()
+        processes.append(row)
     matrix = _catalog_matrix(request.user)
     return render(
         request,
@@ -138,7 +138,7 @@ def overview(request: HttpRequest) -> HttpResponse:
             "matrix": matrix,
             "matrix_counts": {
                 status: sum(row["status"] == status for row in matrix)
-                for status in ("INSTRUMENTED", "PARTIAL", "PENDING")
+                for status in ("INSTRUMENTED", "VOLUME", "PARTIAL", "PENDING")
             },
             "period_form": form,
             "start": start,
@@ -230,9 +230,57 @@ def _institutional(request, key):
     return rows
 
 
+def _counted_by_volume(key) -> bool:
+    return getattr(monitoring.BY_PROCESS[key], "volume", False)
+
+
+def _volume_page(request, key, entry):
+    start, end, form = _period(request)
+    volume = monitoring.volume(monitoring.operations(request.user, key), start, end)
+    counted = {tally.task for tally in monitoring.BY_PROCESS[key].tallies}
+    tasks, per_activity = [], {}
+    for activity in reference.children(key):
+        for task in reference.children(activity["key"]):
+            count = volume["by_task"].get(task["key"], 0)
+            tasks.append(
+                {"name": reference.localized(task)["name"], "count": count, "counted": task["key"] in counted}
+            )
+            node = activity["key"].removeprefix(f"{key}-")
+            per_activity[node] = per_activity.get(node, 0) + count
+    nodes = {node["id"]: node for node in reference.get(key).get("nodes", [])}
+    overlays = {
+        monitoring.element_id(nodes[node]): count
+        for node, count in per_activity.items()
+        if count and node in nodes
+    }
+    snapshot = reference.localized(reference.snapshot(key))
+    return render(
+        request,
+        "management/process_monitoring_volume.html",
+        {
+            "reference_tab": "monitoring",
+            **_catalog_access(request),
+            "monitoring_tab": "overview",
+            "counted_by_volume": True,
+            "entry": entry,
+            "key": key,
+            "volume": volume,
+            "tasks": tasks,
+            "chart": _chart(volume["series"], "count"),
+            "editor_config": {"xml": snapshot.get("xml", ""), "editable": False, "overlays": overlays},
+            "period_form": form,
+            "start": start,
+            "end": end,
+            **monitoring.freshness(),
+        },
+    )
+
+
 @monitoring_read_required
 def process(request: HttpRequest, key: str) -> HttpResponse:
     entry = _require_process(request, key)
+    if _counted_by_volume(key):
+        return _volume_page(request, key, entry)
     start, end, form = _period(request)
     queryset = monitoring.executions(request.user, key)
     summary = monitoring.summary(queryset, start, end)
@@ -297,6 +345,8 @@ FILTER_STATES = {state.value for state in ExecutionState}
 @monitoring_read_required
 def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     entry = _require_process(request, key)
+    if _counted_by_volume(key):
+        raise Http404  # no cases to list
     queryset = monitoring.executions(request.user, key).select_related("unit")
     names = _activity_names(key)
     # Only activities some event enters can hold a queue; gateways and events never do.

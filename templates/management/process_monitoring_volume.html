@@ -1,0 +1,94 @@
+{% extends "management/base.html" %}
+{% load i18n static govtic %}
+{% block title %}{{ entry.name }} · {% translate "Execution monitoring" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ entry.code }}</span>
+    <h1 id="process-monitoring-heading">{{ entry.name }}</h1>
+    <p class="page-header-description">{% translate "This workflow has no cases that start and end. Its confirmed operations are counted per task, in your authorized scope." %}</p>
+  </div>
+</header>
+{% include "management/_process_catalog_tabs.html" %}
+{% include "management/_process_monitoring_tabs.html" %}
+{% include "management/_process_monitoring_status.html" %}
+{% include "management/_process_monitoring_period.html" %}
+{% if volume.period_before_coverage %}
+<p class="panel mb-4" role="status">
+  <span class="ui-badge ui-tone-warning">{% translate "Partial collection" %}</span> {% if volume.observed_since %}{% blocktranslate with since=volume.observed_since|date:"SHORT_DATE_FORMAT" %}The period starts before the first observed event ({{ since }}); earlier activity is not counted.{% endblocktranslate %}{% else %}{% translate "No operation has been observed in your scope yet." %}{% endif %}
+</p>
+{% endif %}
+
+<section class="panel mb-4" aria-labelledby="tasks-heading">
+  <div class="panel-heading">
+    <h2 id="tasks-heading">{% translate "Operations per task" %}</h2>
+    <p class="text-muted">{% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Confirmed operations from {{ start }} to {{ end }}. Tasks that only read or validate leave no record and are not counted.{% endblocktranslate %}</p>
+  </div>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table" aria-labelledby="tasks-heading">
+      <thead>
+        <tr>
+          <th>{% translate "Task" %}</th>
+          <th class="ui-cell-numeric">{% translate "Operations in the period" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in tasks %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td class="ui-cell-numeric">{% if row.counted %}{{ row.count }}{% else %}<span title="{% translate 'This task leaves no confirmed operation to count.' %}">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>{% translate "Total" %}</th>
+          <th class="ui-cell-numeric">{{ volume.total }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+
+<section class="panel mb-4" aria-labelledby="series-heading">
+  <div class="panel-heading"><h2 id="series-heading">{% translate "History (last 12 months)" %}</h2></div>
+  {% translate "Operations" as operations_title %}{% include "management/_process_monitoring_chart.html" with chart=chart title=operations_title digits="0" %}
+  <details class="mt-2"><summary>{% translate "Show as table" %}</summary>
+    <table class="ui-table ui-table-compact mt-2">
+      <thead>
+        <tr>
+          <th>{% translate "Month" %}</th>
+          <th class="ui-cell-numeric">{% translate "Operations" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in volume.series %}
+        <tr>
+          <td>{{ row.month|date:"F Y" }}</td>
+          <td class="ui-cell-numeric">{{ row.count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+</section>
+
+{% if editor_config.xml %}
+<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
+{{ editor_config|json_script:"bpm-config" }}
+<section class="panel bpm-editor mb-4" aria-labelledby="diagram-heading" data-bpm-editor data-ready="{% translate 'Diagram ready. Badges show the operations counted in each activity in the period.' %}" data-load-error="{% translate 'Could not open the diagram. The task table above has the same figures.' %}">
+  <h2 id="diagram-heading">{% translate "Operations in each activity" %}</h2>
+  <div class="flex flex-wrap gap-2 my-4">
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% translate "Zoom in" %}</button><button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% translate "Zoom out" %}</button>
+  </div>
+  <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
+  <noscript><p>{% translate "The task table above has the same figures without JavaScript." %}</p></noscript>
+  <div class="bpm-canvas" data-bpm-canvas role="region" aria-label="{% translate 'BPMN diagram with operations per activity' %}" tabindex="0">
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}{% if editor_config.xml %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endif %}{% endblock %}
+
+{% block local_navigation %}{% endblock %}

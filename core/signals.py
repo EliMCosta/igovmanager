@@ -155,6 +155,7 @@ def should_audit(instance) -> bool:
         "governance.processexecution",
         "governance.activityoccurrence",
         "governance.processevent",
+        "governance.operationalevent",
     }:
         return False
     if instance._meta.model_name in {"topologyreachability", "importrow"}:

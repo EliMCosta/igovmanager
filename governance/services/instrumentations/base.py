@@ -6,9 +6,11 @@ code whose ``Step`` describes the effect. It never writes; ``process_execution.i
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 
+from django.apps import apps
 from django.utils.translation import gettext_lazy as _
 
 from governance.models import ExecutionState
@@ -86,6 +88,10 @@ class StateFlow:
     @property
     def subject_type(self) -> str:
         return self.model._meta.label_lower
+
+    @property
+    def subject_types(self) -> set[str]:
+        return {self.subject_type}
 
     @property
     def process_keys(self) -> tuple[str, ...]:
@@ -201,3 +207,74 @@ class StateFlow:
             for name, value in self.where.items()
         }
         return self.model.objects.filter(**{f"{self.state_field}__in": list(self.activities)}, **lookups)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Tally:
+    """One kind of audited operation, counted under a catalog task."""
+
+    task: str  # catalog TASK key
+    object_type: str
+    actions: tuple[str, ...]
+    where: dict = field(default_factory=dict)  # on the after snapshot (before, for deletions)
+    changed: str = ""  # count updates only when this field changes
+    when: Callable | None = None  # further conditions on the audit event (metadata, origin)
+    unit_field: str = "unit_id"  # ORM path from the audited record; "" when it has no unit
+
+    def matches(self, event) -> bool:
+        snapshot = (event.before if event.action == "DELETE" else event.after) or {}
+        if not matches(snapshot, self.where):
+            return False
+        if self.changed and (event.before or {}).get(self.changed) == (event.after or {}).get(self.changed):
+            return False
+        return self.when is None or self.when(event)
+
+    def unit_id(self, event):
+        """The unit of the audited record, also after its deletion when the snapshot names its parent."""
+        if not self.unit_field:
+            return None
+        model = apps.get_model(self.object_type)
+        found = model._base_manager.filter(pk=event.object_id).values_list(self.unit_field, flat=True)
+        if found.exists():
+            return found.first()
+        snapshot = event.before or event.after or {}
+        head, _, rest = self.unit_field.partition("__")
+        if not rest:
+            return snapshot.get(head.removesuffix("_id"))
+        parent = model._meta.get_field(head).related_model
+        return parent._base_manager.filter(pk=snapshot.get(head)).values_list(rest, flat=True).first()
+
+
+@dataclass(frozen=True, kw_only=True)
+class VolumeFlow:
+    """A workflow without cases: its audited operations are counted per catalog task and period."""
+
+    process_key: str
+    tallies: tuple[Tally, ...]
+    roles: tuple[str, ...]
+    mapping_version: int = 1
+    volume = True
+
+    @property
+    def process_keys(self) -> tuple[str, ...]:
+        return (self.process_key,)
+
+    @property
+    def subject_types(self) -> set[str]:
+        return {tally.object_type for tally in self.tallies}
+
+    @property
+    def observed(self) -> set[tuple[str, str]]:
+        return {(tally.object_type, action) for tally in self.tallies for action in tally.actions}
+
+    def tally(self, event) -> Tally | None:
+        return next(
+            (
+                tally
+                for tally in self.tallies
+                if tally.object_type == event.object_type
+                and event.action in tally.actions
+                and tally.matches(event)
+            ),
+            None,
+        )

@@ -68310,3 +68310,62 @@ msgstr "Uma medição devolvida pelo revisor para elaboração."
 
 msgid "A monitoring report returned by the deliberation to preparation."
 msgstr "Um relatório de monitoramento devolvido pela deliberação para elaboração."
+
+msgid "Operational event"
+msgstr "Evento operacional"
+
+msgid "Operational events are immutable."
+msgstr "Eventos operacionais são imutáveis."
+
+msgid "Operational events cannot be deleted."
+msgstr "Eventos operacionais não podem ser excluídos."
+
+msgid "This workflow has no cases that start and end. Its confirmed operations are counted per task, in your authorized scope."
+msgstr "Este fluxo não tem casos que começam e terminam. Suas operações confirmadas são contadas por tarefa, no seu escopo autorizado."
+
+msgid "No operation has been observed in your scope yet."
+msgstr "Nenhuma operação foi observada no seu escopo ainda."
+
+msgid "Operations per task"
+msgstr "Operações por tarefa"
+
+#, python-format
+msgid "Confirmed operations from %(start)s to %(end)s. Tasks that only read or validate leave no record and are not counted."
+msgstr "Operações confirmadas de %(start)s a %(end)s. Tarefas que apenas consultam ou validam não deixam registro e não são contadas."
+
+msgid "Operations in the period"
+msgstr "Operações no período"
+
+msgid "This task leaves no confirmed operation to count."
+msgstr "Esta tarefa não deixa operação confirmada para contar."
+
+msgid "History (last 12 months)"
+msgstr "Histórico (últimos 12 meses)"
+
+msgid "Diagram ready. Badges show the operations counted in each activity in the period."
+msgstr "Diagrama pronto. Os selos mostram as operações contadas em cada atividade no período."
+
+msgid "Could not open the diagram. The task table above has the same figures."
+msgstr "Não foi possível abrir o diagrama. A tabela de tarefas acima tem os mesmos números."
+
+msgid "Operations in each activity"
+msgstr "Operações em cada atividade"
+
+msgid "The task table above has the same figures without JavaScript."
+msgstr "A tabela de tarefas acima tem os mesmos números sem JavaScript."
+
+msgid "BPMN diagram with operations per activity"
+msgstr "Diagrama BPMN com operações por atividade"
+
+msgid "Counted by volume"
+msgstr "Contado por volume"
+
+#, python-format
+msgid "%(instrumented)s instrumented with executions, %(volume)s counted by volume, %(partial)s partially covered, %(pending)s pending."
+msgstr "%(instrumented)s instrumentados com execuções, %(volume)s contados por volume, %(partial)s parcialmente cobertos, %(pending)s pendentes."
+
+#, python-format
+msgid "%(counter)s operation in the period"
+msgid_plural "%(counter)s operations in the period"
+msgstr[0] "%(counter)s operação no período"
+msgstr[1] "%(counter)s operações no período"

@@ -246,6 +246,53 @@ class ProcessEvent(ImmutableIdentityModel):
         return date.fromisoformat(value) if value else None
 
 
+class OperationalEvent(ImmutableIdentityModel):
+    """Append-only count of one audited operation of a workflow observed by volume (it has no cases)."""
+
+    id = models.BigAutoField(primary_key=True)
+    process_key = models.CharField(_("Process key"), max_length=80)
+    task_key = models.CharField(_("Task"), max_length=120)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit", on_delete=models.PROTECT, null=True, blank=True, verbose_name=_("Unit")
+    )
+    occurred_at = models.DateTimeField(_("Occurred at"))
+    recorded_at = models.DateTimeField(_("Recorded at"), default=timezone.now)
+    ingestion = models.CharField(_("Collection"), max_length=12, choices=EventIngestion.choices)
+    audit_event = models.ForeignKey(
+        "core.AuditEvent",
+        on_delete=models.PROTECT,
+        related_name="operational_events",
+        verbose_name=_("Audit evidence"),
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("Actor"),
+    )
+
+    class Meta:
+        verbose_name = _("Operational event")
+        verbose_name_plural = _("Operational events")
+        ordering = ["occurred_at", "id"]
+        indexes = [models.Index(fields=["process_key", "occurred_at"], name="operational_event_key_time")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["audit_event", "process_key"], name="uniq_operational_event_evidence"
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(gettext("Operational events are immutable."))
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(gettext("Operational events cannot be deleted."))
+
+
 class MeasurementComputation(ImmutableIdentityModel):
     """Frozen calculation behind a measurement prepared from observed executions."""
 

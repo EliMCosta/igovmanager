@@ -25,7 +25,8 @@ from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Max, Min, Q
+from django.db.models import Count, Max, Min, Q
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -51,6 +52,7 @@ from governance.models import (
     ICTPlanRevision,
     IndicatorMeasurement,
     MeasurementComputation,
+    OperationalEvent,
     OperationalMeasure,
     PerformanceIndicator,
     PlanningDecision,
@@ -82,6 +84,10 @@ class Instrumentation:
     rework_definition: str
     unit_field: str
     open_states: frozenset[str]
+
+    @property
+    def subject_types(self) -> set[str]:
+        return {self.subject_type}
 
     @property
     def observed(self) -> set[tuple[str, str]]:
@@ -302,8 +308,8 @@ REGISTRY = (
 )
 # Audited record type -> the instrumentations reading it; one operation may move several processes.
 INSTRUMENTATIONS = {
-    kind: tuple(item for item in REGISTRY if item.subject_type == kind)
-    for kind in {i.subject_type for i in REGISTRY}
+    kind: tuple(item for item in REGISTRY if kind in item.subject_types)
+    for kind in {kind for item in REGISTRY for kind in item.subject_types}
 }
 BY_PROCESS = {key: item for item in REGISTRY for key in item.process_keys}
 OBSERVED = frozenset(pair for item in REGISTRY for pair in item.observed)
@@ -357,9 +363,32 @@ def ingest(event: AuditEvent, *, ingestion: str) -> ProcessEvent | None:
     """Record the operation in every process it moves; returns the first event recorded."""
     recorded = None
     for instrumentation in INSTRUMENTATIONS.get(event.object_type, ()):
-        if (event.object_type, event.action) in instrumentation.observed:
+        if (event.object_type, event.action) not in instrumentation.observed:
+            continue
+        if getattr(instrumentation, "volume", False):
+            recorded = _count(event, instrumentation, ingestion) or recorded
+        else:
             recorded = _ingest(event, instrumentation, ingestion) or recorded
     return recorded
+
+
+def _count(event: AuditEvent, flow, ingestion: str) -> OperationalEvent | None:
+    tally = flow.tally(event)
+    if tally is None:
+        return None
+    try:
+        with transaction.atomic():
+            return OperationalEvent.objects.create(
+                process_key=flow.process_key,
+                task_key=tally.task,
+                unit_id=tally.unit_id(event),
+                occurred_at=event.occurred_at,
+                ingestion=ingestion,
+                audit_event=event,
+                actor_id=event.actor_id,
+            )
+    except IntegrityError:
+        return None  # already counted
 
 
 def _ingest(event: AuditEvent, instrumentation, ingestion: str) -> ProcessEvent | None:
@@ -594,7 +623,9 @@ def recover(
         observed |= Q(object_type=object_type, action__in=sorted(names))
     # ponytail: an operation already recorded for one process is not retried for another; live collection
     # records every process in one savepoint, so only a mapping added later misses history (use backfill).
-    queryset = AuditEvent.objects.filter(observed, process_events__isnull=True)
+    queryset = AuditEvent.objects.filter(
+        observed, process_events__isnull=True, operational_events__isnull=True
+    )
     if since is not None:
         queryset = queryset.filter(occurred_at__gte=since)
     ingested, last_id = 0, 0
@@ -620,7 +651,7 @@ def rebuild_pending() -> int:
 def reconcile(*, batch: int = 500) -> dict:
     """Compare every projection with its source record; divergences are flagged, never auto-corrected."""
     flagged = cleared = 0
-    for instrumentation in REGISTRY:
+    for instrumentation in (item for item in REGISTRY if not getattr(item, "volume", False)):
         last = None
         executions = ProcessExecution.objects.filter(
             subject_type=instrumentation.subject_type, process_key__in=instrumentation.process_keys
@@ -729,6 +760,48 @@ def executions(actor, process_key: str, *, analysis: bool = True):
     return scope(ProcessExecution.objects.filter(process_key=process_key), actor, roles=instrumentation.roles)
 
 
+def operations(actor, process_key: str, *, analysis: bool = True):
+    """Counted operations of a volume workflow the actor may read; records without a unit need global scope."""
+    scope = scope_queryset if analysis else authorized_queryset
+    return scope(
+        OperationalEvent.objects.filter(process_key=process_key), actor, roles=BY_PROCESS[process_key].roles
+    )
+
+
+def volume(queryset, start: date, end: date, *, months: int = 12, today: date | None = None) -> dict:
+    """Operations per catalog task in [start, end], and per month over the last ``months`` months."""
+    since, until = period_bounds(start, end)
+    in_period = queryset.filter(occurred_at__gte=since, occurred_at__lt=until)
+    by_task = dict(in_period.values("task_key").annotate(count=Count("pk")).values_list("task_key", "count"))
+    today = today or timezone.localdate()
+    first = date(today.year, today.month, 1)
+    for _index in range(months - 1):
+        first = (first - timedelta(days=1)).replace(day=1)
+    zone = timezone.get_current_timezone()
+    per_month = Counter(
+        {
+            timezone.localtime(month, zone).date() if isinstance(month, datetime) else month: count
+            for month, count in queryset.filter(occurred_at__gte=period_bounds(first, today)[0])
+            .annotate(month=TruncMonth("occurred_at", tzinfo=zone))
+            .values("month")
+            .annotate(count=Count("pk"))
+            .values_list("month", "count")
+        }
+    )
+    series, cursor = [], first
+    while cursor <= today:
+        series.append({"month": cursor, "count": per_month[cursor]})
+        cursor = (cursor + timedelta(days=32)).replace(day=1)
+    observed_since = queryset.aggregate(first=Min("occurred_at"))["first"]
+    return {
+        "by_task": by_task,
+        "total": sum(by_task.values()),
+        "series": series,
+        "observed_since": observed_since,
+        "period_before_coverage": observed_since is None or observed_since > since,
+    }
+
+
 def readable_processes(actor) -> list[str]:
     return [
         key
@@ -740,6 +813,8 @@ def readable_processes(actor) -> list[str]:
 def unobserved(actor, process_key: str):
     """Open source records in the actor's scope that have no observed execution."""
     instrumentation = BY_PROCESS[process_key]
+    if getattr(instrumentation, "volume", False):
+        return ProcessExecution.objects.none()  # no cases: nothing can be left unobserved
     queryset = instrumentation.open_records(process_key)
     if instrumentation.unit_field:
         queryset = scope_queryset(
