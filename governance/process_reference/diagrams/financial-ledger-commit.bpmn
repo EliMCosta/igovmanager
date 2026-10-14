@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record commitment or adjustment" processRef="Process_financial-ledger-commit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-commit" isExecutable="false">
-    <bpmn:documentation>Select the contract or direct expense, appropriation and planning budget lineage where required. Record the dated commitment and reference within available authorization. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links.</bpmn:documentation>
+    <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -19,7 +19,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_financial_ledger_commit_commit" name="Commit expenditure">
-      <bpmn:documentation>Select the contract or direct expense, appropriation and planning budget lineage where required. Record the dated commitment and reference within available authorization.</bpmn:documentation>
+      <bpmn:documentation>Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -29,7 +29,7 @@
       <bpmn:incoming>Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:userTask id="Activity_financial_ledger_commit_adjust" name="Adjust the contract balance">
-      <bpmn:documentation>Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links.</bpmn:documentation>
+      <bpmn:documentation>Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>

@@ -4,11 +4,13 @@
     <bpmn:participant id="Pool" name="Define portfolio or program" processRef="Process_portfolio-programs-scope" />
   </bpmn:collaboration>
   <bpmn:process id="Process_portfolio-programs-scope" isExecutable="false">
-    <bpmn:documentation>Record the group purpose, responsible unit and delivery context.</bpmn:documentation>
+    <bpmn:documentation>Create the program or portfolio with its code, title, objective, unit, manager and planned dates. It starts PLANNED; the creator is its manager until another active person with read access in the unit is named. The unit and code cannot change afterwards. From the IT tactical plan, associate an existing portfolio of the plan's unit (or of the cycle unit; an organizational portfolio for cycles with several units), or create the plan's portfolio. A plan and a portfolio have at most one association.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Portfolio manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_portfolio_programs_scope_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_plan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_portfolio_programs_scope_2</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -17,24 +19,39 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_portfolio_programs_scope_1" name="Define portfolio or program">
-      <bpmn:documentation>Record the group purpose, responsible unit and delivery context.</bpmn:documentation>
+      <bpmn:documentation>Create the program or portfolio with its code, title, objective, unit, manager and planned dates. It starts PLANNED; the creator is its manager until another active person with read access in the unit is named. The unit and code cannot change afterwards.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_plan" name="Portfolio of an IT tactical plan?">
+      <bpmn:documentation>Portfolio of an IT tactical plan?</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_portfolio_programs_scope_2" name="Associate the portfolio with the IT tactical plan">
+      <bpmn:documentation>From the IT tactical plan, associate an existing portfolio of the plan's unit (or of the cycle unit; an organizational portfolio for cycles with several units), or create the plan's portfolio. A plan and a portfolio have at most one association.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
     <bpmn:endEvent id="Event_end" name="Activity completed">
       <bpmn:documentation>Activity completed</bpmn:documentation>
-      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_portfolio_programs_scope_1" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_portfolio_programs_scope_1" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_portfolio_programs_scope_1" targetRef="Gateway_plan" />
+    <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_plan" targetRef="Activity_portfolio_programs_scope_2" />
+    <bpmn:sequenceFlow id="Flow_4" name="No" sourceRef="Gateway_plan" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_portfolio_programs_scope_2" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_portfolio-programs-scope">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="870" height="280" />
+        <dc:Bounds x="40" y="40" width="1290" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="840" height="280" />
+        <dc:Bounds x="70" y="40" width="1260" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -45,10 +62,19 @@
       <bpmndi:BPMNShape id="Activity_portfolio_programs_scope_1_di" bpmnElement="Activity_portfolio_programs_scope_1">
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="547" y="212" width="36" height="36" />
+      <bpmndi:BPMNShape id="Gateway_plan_di" bpmnElement="Gateway_plan">
+        <dc:Bounds x="540" y="205" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="510" y="260" width="110" height="42" />
+          <dc:Bounds x="510" y="267" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_portfolio_programs_scope_2_di" bpmnElement="Activity_portfolio_programs_scope_2">
+        <dc:Bounds x="696" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="967" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -57,7 +83,29 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="547" y="230" />
+        <di:waypoint x="540" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="590" y="230" />
+        <di:waypoint x="696" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="640" y="156" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="590" y="230" />
+        <di:waypoint x="606" y="230" />
+        <di:waypoint x="606" y="80" />
+        <di:waypoint x="951" y="80" />
+        <di:waypoint x="951" y="230" />
+        <di:waypoint x="967" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="745" y="50" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="854" y="230" />
+        <di:waypoint x="967" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

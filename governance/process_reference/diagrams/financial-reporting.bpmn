@@ -25,12 +25,12 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_forecast" name="Maintain monthly forecasts" calledElement="Process_financial-reporting-forecast">
-      <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month.</bpmn:documentation>
+      <bpmn:documentation>Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies; the projection returns to the amount generated for that month.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_project" name="Calculate scoped projections" calledElement="Process_financial-reporting-project">
-      <bpmn:documentation>Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Respect contract and appropriation read scopes throughout aggregates.</bpmn:documentation>
+      <bpmn:documentation>Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>

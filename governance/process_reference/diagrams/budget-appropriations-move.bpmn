@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record budget movements" processRef="Process_budget-appropriations-move" />
   </bpmn:collaboration>
   <bpmn:process id="Process_budget-appropriations-move" isExecutable="false">
-    <bpmn:documentation>Record the movement type, amount and supporting reference. Transfers require compatible source and target appropriations; reductions cannot consume already committed funds. Movements are immutable; corrections use an opposite movement.</bpmn:documentation>
+    <bpmn:documentation>Record the movement type, amount, date, reference and reason. A transfer goes to another appropriation of the same fiscal year; a reduction or transfer cannot take the authorized amount below what is committed. Movements are immutable; corrections use an opposite movement.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_budget_appropriations_move_move" name="Record supplement, reduction or transfer">
-      <bpmn:documentation>Record the movement type, amount and supporting reference. Transfers require compatible source and target appropriations; reductions cannot consume already committed funds. Movements are immutable; corrections use an opposite movement.</bpmn:documentation>
+      <bpmn:documentation>Record the movement type, amount, date, reference and reason. A transfer goes to another appropriation of the same fiscal year; a reduction or transfer cannot take the authorized amount below what is committed. Movements are immutable; corrections use an opposite movement.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

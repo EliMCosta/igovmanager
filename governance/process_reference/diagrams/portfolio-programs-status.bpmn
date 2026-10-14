@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_portfolio-programs-status" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_portfolio-programs-status">
+    <bpmn:participant id="Pool" name="Change the group status" processRef="Process_portfolio-programs-status" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_portfolio-programs-status" isExecutable="false">
+    <bpmn:documentation>Activate a planned group, pause an active one with a justification, or resume a paused one. Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused. Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members. Reopen a completed group with a justification; it returns to ACTIVE.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Portfolio manager">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_transition</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_portfolio_programs_status_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_portfolio_programs_status_2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_portfolio_programs_status_3</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_portfolio_programs_status_4</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Activity ready">
+      <bpmn:documentation>Activity ready</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_transition" name="Transition?">
+      <bpmn:documentation>Transition?</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_portfolio_programs_status_1" name="Activate, pause or resume the group">
+      <bpmn:documentation>Activate a planned group, pause an active one with a justification, or resume a paused one.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_portfolio_programs_status_2" name="Complete the group">
+      <bpmn:documentation>Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_portfolio_programs_status_3" name="Cancel the group">
+      <bpmn:documentation>Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_portfolio_programs_status_4" name="Reopen a completed group">
+      <bpmn:documentation>Reopen a completed group with a justification; it returns to ACTIVE.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Event_end" name="Activity completed">
+      <bpmn:documentation>Activity completed</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_transition" />
+    <bpmn:sequenceFlow id="Flow_2" name="Activate, pause or resume" sourceRef="Gateway_transition" targetRef="Activity_portfolio_programs_status_1" />
+    <bpmn:sequenceFlow id="Flow_3" name="Complete" sourceRef="Gateway_transition" targetRef="Activity_portfolio_programs_status_2" />
+    <bpmn:sequenceFlow id="Flow_4" name="Cancel" sourceRef="Gateway_transition" targetRef="Activity_portfolio_programs_status_3" />
+    <bpmn:sequenceFlow id="Flow_5" name="Reopen" sourceRef="Gateway_transition" targetRef="Activity_portfolio_programs_status_4" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_portfolio_programs_status_1" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_portfolio_programs_status_2" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_portfolio_programs_status_3" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_portfolio_programs_status_4" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_portfolio-programs-status">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1710" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1680" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="127" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="310" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_transition_di" bpmnElement="Gateway_transition">
+        <dc:Bounds x="330" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="300" y="317" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_portfolio_programs_status_1_di" bpmnElement="Activity_portfolio_programs_status_1">
+        <dc:Bounds x="486" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_portfolio_programs_status_2_di" bpmnElement="Activity_portfolio_programs_status_2">
+        <dc:Bounds x="696" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_portfolio_programs_status_3_di" bpmnElement="Activity_portfolio_programs_status_3">
+        <dc:Bounds x="906" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_portfolio_programs_status_4_di" bpmnElement="Activity_portfolio_programs_status_4">
+        <dc:Bounds x="1116" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1387" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="310" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="163" y="280" />
+        <di:waypoint x="330" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="380" y="280" />
+        <di:waypoint x="486" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="375" y="206" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="380" y="280" />
+        <di:waypoint x="396" y="280" />
+        <di:waypoint x="396" y="80" />
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="680" y="280" />
+        <di:waypoint x="696" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="535" y="50" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="380" y="280" />
+        <di:waypoint x="396" y="280" />
+        <di:waypoint x="396" y="116" />
+        <di:waypoint x="890" y="116" />
+        <di:waypoint x="890" y="280" />
+        <di:waypoint x="906" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="640" y="86" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="380" y="280" />
+        <di:waypoint x="396" y="280" />
+        <di:waypoint x="396" y="152" />
+        <di:waypoint x="1100" y="152" />
+        <di:waypoint x="1100" y="280" />
+        <di:waypoint x="1116" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="745" y="122" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="644" y="280" />
+        <di:waypoint x="660" y="280" />
+        <di:waypoint x="660" y="188" />
+        <di:waypoint x="1371" y="188" />
+        <di:waypoint x="1371" y="280" />
+        <di:waypoint x="1387" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="854" y="280" />
+        <di:waypoint x="870" y="280" />
+        <di:waypoint x="870" y="202" />
+        <di:waypoint x="1371" y="202" />
+        <di:waypoint x="1371" y="280" />
+        <di:waypoint x="1387" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1064" y="280" />
+        <di:waypoint x="1080" y="280" />
+        <di:waypoint x="1080" y="216" />
+        <di:waypoint x="1371" y="216" />
+        <di:waypoint x="1371" y="280" />
+        <di:waypoint x="1387" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1274" y="280" />
+        <di:waypoint x="1387" y="280" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -6,17 +6,22 @@
   <bpmn:process id="Process_planning-assurance" isExecutable="false">
     <bpmn:documentation>Evaluate solution readiness and preserve the evidence supporting tactical investment decisions.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Assurance team">
+      <bpmn:lane id="Lane_0" name="Planning team">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_complete</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Planning manager">
-        <bpmn:flowNodeRef>Activity_allocate</bpmn:flowNodeRef>
+      <bpmn:lane id="Lane_1" name="Cycle coordinator">
+        <bpmn:flowNodeRef>Activity_complete</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="GovTIC">
         <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_authorize</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_authorized</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Planning manager">
+        <bpmn:flowNodeRef>Activity_allocate</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Solution proposal requires assurance">
@@ -24,48 +29,75 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_assess" name="Prepare assurance assessment" calledElement="Process_planning-assurance-assess">
-      <bpmn:documentation>Record the selected solution, current definitions, risks, architecture and delivery evidence.</bpmn:documentation>
+      <bpmn:documentation>On the plan's assurance page, record or update the assessment of the solution: selected option, conclusion, applicable dimensions, architecture scenario, risks and delivery evidence. Saving returns the assessment to draft until it is consolidated again.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_complete" name="Complete assessment" calledElement="Process_planning-assurance-complete">
-      <bpmn:documentation>Resolve assessment issues and preserve the completed evidence against its current source definitions.</bpmn:documentation>
+      <bpmn:documentation>Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_allocate" name="Record resource allocation" calledElement="Process_planning-assurance-allocate">
-      <bpmn:documentation>Allocate resources within the plan envelope and record procurement arrangements and lineage.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_validate" name="Validate plan readiness" calledElement="Process_planning-assurance-validate">
+      <bpmn:documentation>When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_validate" name="Validate plan readiness" calledElement="Process_planning-assurance-validate">
-      <bpmn:documentation>Check assurance currency, resource commitments and procurement conditions at the applicable plan gate.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_ready" name="Plan issues resolved?">
+      <bpmn:documentation>Plan issues resolved?</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_allocate" name="Record resource allocation" calledElement="Process_planning-assurance-allocate">
+      <bpmn:documentation>On the procurement page, allocate its scope: choose the consolidated assessment and, for each fiscal year and category, the approved plan budget item and projected amount. Leave the scope blank to use the scope approved in the assessment. Remove an allocation recorded by mistake while the procurement is still planned or in preparation. After supplier selection, allocations are preserved.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_authorize" name="Authorize the procurement" calledElement="Process_planning-assurance-authorize">
+      <bpmn:documentation>GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_authorized" name="Procurement authorized?">
+      <bpmn:documentation>Procurement authorized?</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
     <bpmn:endEvent id="Event_end" name="Assessed proposal and compatible allocations">
       <bpmn:documentation>Assessed proposal and compatible allocations</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_assess" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_assess" targetRef="Activity_complete" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_complete" targetRef="Activity_allocate" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_allocate" targetRef="Activity_validate" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_validate" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_complete" targetRef="Activity_validate" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_validate" targetRef="Gateway_ready" />
+    <bpmn:sequenceFlow id="Flow_5" name="Issues pending" sourceRef="Gateway_ready" targetRef="Activity_assess" />
+    <bpmn:sequenceFlow id="Flow_6" name="Plan approved" sourceRef="Gateway_ready" targetRef="Activity_allocate" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_allocate" targetRef="Activity_authorize" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_authorize" targetRef="Gateway_authorized" />
+    <bpmn:sequenceFlow id="Flow_9" name="Authorization issues" sourceRef="Gateway_authorized" targetRef="Activity_allocate" />
+    <bpmn:sequenceFlow id="Flow_10" name="Authorized" sourceRef="Gateway_authorized" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_planning-assurance">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1500" height="840" />
+        <dc:Bounds x="40" y="40" width="2130" height="1120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1470" height="280" />
+        <dc:Bounds x="70" y="40" width="2100" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1470" height="280" />
+        <dc:Bounds x="70" y="320" width="2100" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1470" height="280" />
+        <dc:Bounds x="70" y="600" width="2100" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="70" y="880" width="2100" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -77,18 +109,33 @@
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_complete_di" bpmnElement="Activity_complete" isExpanded="false">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_allocate_di" bpmnElement="Activity_allocate" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="486" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_validate_di" bpmnElement="Activity_validate" isExpanded="false">
-        <dc:Bounds x="906" y="746" width="158" height="88" />
+        <dc:Bounds x="696" y="746" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ready_di" bpmnElement="Gateway_ready">
+        <dc:Bounds x="960" y="765" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="827" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_allocate_di" bpmnElement="Activity_allocate" isExpanded="false">
+        <dc:Bounds x="1116" y="1026" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_authorize_di" bpmnElement="Activity_authorize" isExpanded="false">
+        <dc:Bounds x="1326" y="746" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_authorized_di" bpmnElement="Gateway_authorized">
+        <dc:Bounds x="1590" y="765" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1560" y="827" width="110" height="42" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1177" y="772" width="36" height="36" />
+        <dc:Bounds x="1807" y="772" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="820" width="110" height="42" />
+          <dc:Bounds x="1770" y="820" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -97,27 +144,75 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="230" />
-        <di:waypoint x="660" y="230" />
-        <di:waypoint x="660" y="80" />
-        <di:waypoint x="680" y="80" />
-        <di:waypoint x="680" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="644" y="510" />
+        <di:waypoint x="660" y="510" />
+        <di:waypoint x="660" y="360" />
+        <di:waypoint x="680" y="360" />
+        <di:waypoint x="680" y="790" />
+        <di:waypoint x="696" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="870" y="510" />
-        <di:waypoint x="870" y="360" />
-        <di:waypoint x="890" y="360" />
-        <di:waypoint x="890" y="790" />
-        <di:waypoint x="906" y="790" />
+        <di:waypoint x="854" y="790" />
+        <di:waypoint x="960" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1064" y="790" />
-        <di:waypoint x="1177" y="790" />
+        <di:waypoint x="1010" y="790" />
+        <di:waypoint x="1026" y="790" />
+        <di:waypoint x="1026" y="94" />
+        <di:waypoint x="260" y="94" />
+        <di:waypoint x="260" y="230" />
+        <di:waypoint x="276" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="621" y="64" width="98" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1010" y="790" />
+        <di:waypoint x="1026" y="790" />
+        <di:waypoint x="1026" y="640" />
+        <di:waypoint x="1100" y="640" />
+        <di:waypoint x="1100" y="1070" />
+        <di:waypoint x="1116" y="1070" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1044.5" y="610" width="91" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1274" y="1070" />
+        <di:waypoint x="1290" y="1070" />
+        <di:waypoint x="1290" y="676" />
+        <di:waypoint x="1310" y="676" />
+        <di:waypoint x="1310" y="790" />
+        <di:waypoint x="1326" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1484" y="790" />
+        <di:waypoint x="1590" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1640" y="790" />
+        <di:waypoint x="1656" y="790" />
+        <di:waypoint x="1656" y="690" />
+        <di:waypoint x="1100" y="690" />
+        <di:waypoint x="1100" y="1070" />
+        <di:waypoint x="1116" y="1070" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1335" y="660" width="140" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1640" y="790" />
+        <di:waypoint x="1807" y="790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1685" y="716" width="70" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

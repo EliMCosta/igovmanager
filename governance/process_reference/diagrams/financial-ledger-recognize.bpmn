@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Recognize the obligation" processRef="Process_financial-ledger-recognize" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-recognize" isExecutable="false">
-    <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and evidence. Recognition cannot exceed the applicable net commitment at its date and in the same financial scope.</bpmn:documentation>
+    <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_financial_ledger_recognize_recognize" name="Record obligation recognition">
-      <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and evidence. Recognition cannot exceed the applicable net commitment at its date and in the same financial scope.</bpmn:documentation>
+      <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

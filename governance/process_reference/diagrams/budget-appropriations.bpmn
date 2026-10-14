@@ -9,11 +9,16 @@
       <bpmn:lane id="Lane_0" name="Budget manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_define</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_credit</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_move</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Budget reader">
         <bpmn:flowNodeRef>Activity_inspect</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_share</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Authorized financial exporter">
+        <bpmn:flowNodeRef>Activity_export</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Work requested">
@@ -25,35 +30,62 @@
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:callActivity id="Activity_move" name="Record budget movements" calledElement="Process_budget-appropriations-move">
-      <bpmn:documentation>Record the movement type, amount and supporting reference. Transfers require compatible source and target appropriations; reductions cannot consume already committed funds. Movements are immutable; corrections use an opposite movement.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_credit" name="Credit change?">
+      <bpmn:documentation>Credit change?</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_move" name="Record budget movements" calledElement="Process_budget-appropriations-move">
+      <bpmn:documentation>Record the movement type, amount, date, reference and reason. A transfer goes to another appropriation of the same fiscal year; a reduction or transfer cannot take the authorized amount below what is committed. Movements are immutable; corrections use an opposite movement.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_inspect" name="Inspect available budget" calledElement="Process_budget-appropriations-inspect">
       <bpmn:documentation>Review authorized amount, commitments, allocations and remaining availability within current read scope before committing new expenditure.</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_share" name="Export the position?">
+      <bpmn:documentation>Export the position?</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Activity_export" name="Export the appropriation position" calledElement="Process_budget-appropriations-export">
+      <bpmn:documentation>Export the fiscal year's appropriations with initial, movements, authorized, planned, committed, recognized, paid and available amounts as XLSX, within the appropriations you may export.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Work concluded">
       <bpmn:documentation>Work concluded</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_define" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_define" targetRef="Activity_move" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_move" targetRef="Activity_inspect" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_inspect" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_define" targetRef="Gateway_credit" />
+    <bpmn:sequenceFlow id="Flow_3" name="Supplement, reduce or transfer" sourceRef="Gateway_credit" targetRef="Activity_move" />
+    <bpmn:sequenceFlow id="Flow_4" name="No change" sourceRef="Gateway_credit" targetRef="Activity_inspect" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_move" targetRef="Activity_inspect" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_inspect" targetRef="Gateway_share" />
+    <bpmn:sequenceFlow id="Flow_7" name="Export" sourceRef="Gateway_share" targetRef="Activity_export" />
+    <bpmn:sequenceFlow id="Flow_8" name="No export" sourceRef="Gateway_share" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_export" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_budget-appropriations">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="560" />
+        <dc:Bounds x="40" y="40" width="1920" height="840" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="1890" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1260" height="280" />
+        <dc:Bounds x="70" y="320" width="1890" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="1890" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -64,16 +96,31 @@
       <bpmndi:BPMNShape id="Activity_define_di" bpmnElement="Activity_define" isExpanded="false">
         <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_credit_di" bpmnElement="Gateway_credit">
+        <dc:Bounds x="540" y="205" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="267" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_move_di" bpmnElement="Activity_move" isExpanded="false">
-        <dc:Bounds x="486" y="186" width="158" height="88" />
+        <dc:Bounds x="696" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_inspect_di" bpmnElement="Activity_inspect" isExpanded="false">
-        <dc:Bounds x="696" y="466" width="158" height="88" />
+        <dc:Bounds x="906" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_share_di" bpmnElement="Gateway_share">
+        <dc:Bounds x="1170" y="485" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1140" y="547" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_export_di" bpmnElement="Activity_export" isExpanded="false">
+        <dc:Bounds x="1326" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="967" y="492" width="36" height="36" />
+        <dc:Bounds x="1597" y="492" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="930" y="540" width="110" height="42" />
+          <dc:Bounds x="1560" y="540" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -82,19 +129,67 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="434" y="230" />
-        <di:waypoint x="486" y="230" />
+        <di:waypoint x="540" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="644" y="230" />
-        <di:waypoint x="660" y="230" />
-        <di:waypoint x="660" y="80" />
-        <di:waypoint x="680" y="80" />
-        <di:waypoint x="680" y="510" />
-        <di:waypoint x="696" y="510" />
+        <di:waypoint x="590" y="230" />
+        <di:waypoint x="696" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="585" y="156" width="170" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="854" y="510" />
-        <di:waypoint x="967" y="510" />
+        <di:waypoint x="590" y="230" />
+        <di:waypoint x="606" y="230" />
+        <di:waypoint x="606" y="80" />
+        <di:waypoint x="890" y="80" />
+        <di:waypoint x="890" y="510" />
+        <di:waypoint x="906" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="743.5" y="50" width="63" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="854" y="230" />
+        <di:waypoint x="870" y="230" />
+        <di:waypoint x="870" y="116" />
+        <di:waypoint x="890" y="116" />
+        <di:waypoint x="890" y="510" />
+        <di:waypoint x="906" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1064" y="510" />
+        <di:waypoint x="1170" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1220" y="510" />
+        <di:waypoint x="1236" y="510" />
+        <di:waypoint x="1236" y="360" />
+        <di:waypoint x="1310" y="360" />
+        <di:waypoint x="1310" y="790" />
+        <di:waypoint x="1326" y="790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1270" y="330" width="60" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1220" y="510" />
+        <di:waypoint x="1236" y="510" />
+        <di:waypoint x="1236" y="396" />
+        <di:waypoint x="1581" y="396" />
+        <di:waypoint x="1581" y="510" />
+        <di:waypoint x="1597" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1373.5" y="366" width="63" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1484" y="790" />
+        <di:waypoint x="1500" y="790" />
+        <di:waypoint x="1500" y="432" />
+        <di:waypoint x="1581" y="432" />
+        <di:waypoint x="1581" y="510" />
+        <di:waypoint x="1597" y="510" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

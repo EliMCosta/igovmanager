@@ -57744,3 +57744,859 @@ msgid "{value0} carried-over test needs its procedure reviewed again before camp
 msgid_plural "{value0} carried-over tests need their procedure reviewed again before campaigns."
 msgstr[0] "{value0} teste herdado precisa ter o procedimento revisado novamente antes das campanhas."
 msgstr[1] "{value0} testes herdados precisam ter o procedimento revisado novamente antes das campanhas."
+
+msgctxt "process reference"
+msgid "The formal cycle team prepares assessments on a draft or returned plan revision; only cycle coordination consolidates them."
+msgstr "A equipe formal do ciclo prepara as avaliações em uma revisão do plano em rascunho ou devolvida; só a coordenação do ciclo as consolida."
+
+msgctxt "process reference"
+msgid "Plan issues are checked when the plan is submitted and again when it is approved; procurement allocations are checked when the procurement reaches supplier selection, is contracted or awards a lot."
+msgstr "As pendências do plano são verificadas na submissão e de novo na aprovação; as alocações da contratação são verificadas quando ela chega à seleção do fornecedor, é contratada ou adjudica um lote."
+
+msgctxt "process reference"
+msgid "Plan issues resolved?: Issues pending → Prepare assurance assessment; Plan approved → Record resource allocation."
+msgstr "Pendências do plano resolvidas?: Pendências em aberto → Preparar a avaliação de garantia; Plano aprovado → Registrar a alocação de recursos."
+
+msgctxt "process reference"
+msgid "Procurement authorized?: Authorization issues → Record resource allocation; Authorized → Assessed proposal and compatible allocations."
+msgstr "Contratação autorizada?: Pendências de autorização → Registrar a alocação de recursos; Autorizada → Proposta avaliada e alocações compatíveis."
+
+msgctxt "process reference"
+msgid "Plan issues resolved?"
+msgstr "Pendências do plano resolvidas?"
+
+msgctxt "process reference"
+msgid "Authorize the procurement"
+msgstr "Autorizar a contratação"
+
+msgctxt "process reference"
+msgid "Procurement authorized?"
+msgstr "Contratação autorizada?"
+
+msgctxt "process reference"
+msgid "Issues pending"
+msgstr "Pendências em aberto"
+
+msgctxt "process reference"
+msgid "Plan approved"
+msgstr "Plano aprovado"
+
+msgctxt "process reference"
+msgid "Authorization issues"
+msgstr "Pendências de autorização"
+
+msgctxt "process reference"
+msgid "Authorized"
+msgstr "Autorizada"
+
+msgctxt "process reference"
+msgid "On the plan's assurance page, record or update the assessment of the solution: selected option, conclusion, applicable dimensions, architecture scenario, risks and delivery evidence. Saving returns the assessment to draft until it is consolidated again."
+msgstr "Na página de garantia do plano, registre ou atualize a avaliação da solução: opção selecionada, conclusão, dimensões aplicáveis, cenário de arquitetura, riscos e evidências de entrega. Salvar devolve a avaliação ao rascunho até que seja consolidada de novo."
+
+msgctxt "process reference"
+msgid "Solution with accepted needs, selected option, architecture scenario, risks and delivery scope"
+msgstr "Solução com necessidades aceitas, opção selecionada, cenário de arquitetura, riscos e escopo de entrega"
+
+msgctxt "process reference"
+msgid "Draft assurance assessment"
+msgstr "Avaliação de garantia em rascunho"
+
+msgctxt "process reference"
+msgid "A planning solution of the plan revision needs its technical assessment."
+msgstr "Uma solução de planejamento da revisão do plano precisa da sua avaliação técnica."
+
+msgctxt "process reference"
+msgid "You are an active member of the cycle team with planning management or contribution in the cycle scope. The plan revision is DRAFT or RETURNED. The solution links accepted needs."
+msgstr "Você é membro ativo da equipe do ciclo, com gestão ou contribuição de planejamento no escopo do ciclo. A revisão do plano está em DRAFT ou RETURNED. A solução vincula necessidades aceitas."
+
+msgctxt "process reference"
+msgid "Saved draft assessment with its dimensions and linked evidence."
+msgstr "Avaliação em rascunho salva, com suas dimensões e evidências vinculadas."
+
+msgctxt "process reference"
+msgid "Consolidate the assessment once its issues are resolved. GovTIC refuses it while issues remain, then snapshots its definitions and marks it COMPLETE. A later change to those definitions makes it stale until it is consolidated again."
+msgstr "Consolide a avaliação quando suas pendências estiverem resolvidas. O GovTIC recusa enquanto houver pendências; depois registra um retrato das definições e a marca como COMPLETE. Uma mudança posterior nessas definições a deixa desatualizada até ser consolidada de novo."
+
+msgctxt "process reference"
+msgid "A draft assessment shows no pending issues."
+msgstr "Uma avaliação em rascunho não mostra pendências."
+
+msgctxt "process reference"
+msgid "Cycle coordinator"
+msgstr "Coordenador do ciclo"
+
+msgctxt "process reference"
+msgid "You are an active cycle coordinator with planning management \"execute\" for the cycle. The plan revision is DRAFT or RETURNED."
+msgstr "Você é coordenador ativo do ciclo, com gestão de planejamento \"execute\" no ciclo. A revisão do plano está em DRAFT ou RETURNED."
+
+msgctxt "process reference"
+msgid "COMPLETE assessment with its definition snapshot and digest."
+msgstr "Avaliação COMPLETE com o retrato das definições e o seu resumo criptográfico."
+
+msgctxt "process reference"
+msgid "On the procurement page, allocate its scope: choose the consolidated assessment and, for each fiscal year and category, the approved plan budget item and projected amount. Leave the scope blank to use the scope approved in the assessment. Remove an allocation recorded by mistake while the procurement is still planned or in preparation. After supplier selection, allocations are preserved."
+msgstr "Na página da contratação, aloque o seu escopo: escolha a avaliação consolidada e, para cada exercício e categoria, o item orçamentário aprovado do plano e o valor projetado. Deixe o escopo em branco para usar o escopo aprovado na avaliação. Remova uma alocação registrada por engano enquanto a contratação ainda estiver planejada ou em preparação. Após a seleção do fornecedor, as alocações são preservadas."
+
+msgctxt "process reference"
+msgid "Procurement, consolidated assessment and approved plan budget items"
+msgstr "Contratação, avaliação consolidada e itens orçamentários aprovados do plano"
+
+msgctxt "process reference"
+msgid "A procurement of an approved plan action needs its authorized scope and budget."
+msgstr "Uma contratação de ação de plano aprovado precisa do seu escopo e orçamento autorizados."
+
+msgctxt "process reference"
+msgid "Allocation change?"
+msgstr "Mudança de alocação?"
+
+msgctxt "process reference"
+msgid "Record or edit"
+msgstr "Registrar ou editar"
+
+msgctxt "process reference"
+msgid "Remove a wrong allocation"
+msgstr "Remover uma alocação errada"
+
+msgctxt "process reference"
+msgid "On the procurement page, allocate its scope: choose the consolidated assessment and, for each fiscal year and category, the approved plan budget item and projected amount. Leave the scope blank to use the scope approved in the assessment."
+msgstr "Na página da contratação, aloque o seu escopo: escolha a avaliação consolidada e, para cada exercício e categoria, o item orçamentário aprovado do plano e o valor projetado. Deixe o escopo em branco para usar o escopo aprovado na avaliação."
+
+msgctxt "process reference"
+msgid "Planning management \"update\" in the unit of the procurement's lead demand. The procurement is PLANNED or in PREPARATION."
+msgstr "Gestão de planejamento \"update\" na unidade da demanda principal da contratação. A contratação está em PLANNED ou PREPARATION."
+
+msgctxt "process reference"
+msgid "Saved procurement allocation linked to the assessment and plan budget item."
+msgstr "Alocação da contratação salva, vinculada à avaliação e ao item orçamentário do plano."
+
+msgctxt "process reference"
+msgid "Remove an allocation recorded by mistake while the procurement is still planned or in preparation. After supplier selection, allocations are preserved."
+msgstr "Remova uma alocação registrada por engano enquanto a contratação ainda estiver planejada ou em preparação. Após a seleção do fornecedor, as alocações são preservadas."
+
+msgctxt "process reference"
+msgid "Procurement allocation"
+msgstr "Alocação da contratação"
+
+msgctxt "process reference"
+msgid "Allocation removed"
+msgstr "Alocação removida"
+
+msgctxt "process reference"
+msgid "An allocation was recorded by mistake."
+msgstr "Uma alocação foi registrada por engano."
+
+msgctxt "process reference"
+msgid "The allocation no longer appears on the procurement page."
+msgstr "A alocação não aparece mais na página da contratação."
+
+msgctxt "process reference"
+msgid "When the plan revision is submitted, and again when a deliberation approves it, GovTIC checks the plan issues: a current consolidated assessment for each solution, non-negative allocations, budgets not below what contracts committed or procurements projected, appropriations, the appraisal committee and approval authority, and complete actions. Any issue refuses the step and links to the page that fixes it."
+msgstr "Na submissão da revisão do plano, e de novo quando uma deliberação a aprova, o GovTIC verifica as pendências do plano: avaliação consolidada atual para cada solução, alocações não negativas, orçamentos não inferiores ao empenhado por contratos ou projetado por contratações, dotações, comitê de apreciação e autoridade aprovadora, e ações completas. Qualquer pendência recusa a etapa e aponta para a página que a corrige."
+
+msgctxt "process reference"
+msgid "Plan revision, its consolidated assessments, budget items and authorities"
+msgstr "Revisão do plano, suas avaliações consolidadas, itens orçamentários e autoridades"
+
+msgctxt "process reference"
+msgid "The plan revision is submitted, or a deliberation approves it."
+msgstr "A revisão do plano é submetida, ou uma deliberação a aprova."
+
+msgctxt "process reference"
+msgid "Plan revision in DRAFT or RETURNED for submission, or in deliberation for approval."
+msgstr "Revisão do plano em DRAFT ou RETURNED para submissão, ou em deliberação para aprovação."
+
+msgctxt "process reference"
+msgid "Submission or approval accepted without plan issues, or the listed issues."
+msgstr "Submissão ou aprovação aceita sem pendências do plano, ou as pendências listadas."
+
+msgctxt "process reference"
+msgid "GovTIC checks every allocation: a current approved tactical or consolidated plan in force authorizes the action, with proven committee appraisal and final approval; the assessment is current and matches the selected option and approved scope; the action covers the need; and the budget item is not exceeded by procurements and commitments. Any issue refuses the step until the allocation or plan is corrected."
+msgstr "O GovTIC verifica cada alocação: um plano tático ou consolidado aprovado e vigente autoriza a ação, com apreciação do comitê e aprovação final comprovadas; a avaliação está atual e corresponde à opção selecionada e ao escopo aprovado; a ação cobre a necessidade; e o item orçamentário não é excedido por contratações e empenhos. Qualquer pendência recusa a etapa até que a alocação ou o plano seja corrigido."
+
+msgctxt "process reference"
+msgid "Procurement allocations, assessments and plan revision in force"
+msgstr "Alocações da contratação, avaliações e revisão vigente do plano"
+
+msgctxt "process reference"
+msgid "Procurement authorization result"
+msgstr "Resultado da autorização da contratação"
+
+msgctxt "process reference"
+msgid "The procurement moves to supplier selection or contracted, or a lot is awarded."
+msgstr "A contratação passa para a seleção do fornecedor ou para contratada, ou um lote é adjudicado."
+
+msgctxt "process reference"
+msgid "Check procurement authorization"
+msgstr "Verificar a autorização da contratação"
+
+msgctxt "process reference"
+msgid "At least one allocation for every participating need."
+msgstr "Ao menos uma alocação para cada necessidade participante."
+
+msgctxt "process reference"
+msgid "Procurement state change or award accepted, or the listed authorization issues."
+msgstr "Mudança de estado ou adjudicação da contratação aceita, ou as pendências de autorização listadas."
+
+msgctxt "process reference"
+msgid "Only the group's named manager or its creator, holding the program or portfolio management capability in its unit, manages the group."
+msgstr "Só o gestor designado do agrupamento ou quem o criou, com a capacidade de gestão de programas ou portfólios na sua unidade, gere o agrupamento."
+
+msgctxt "process reference"
+msgid "Group status?: Still open → Associate delivery records; Completed → Group completed; Cancelled → Group cancelled."
+msgstr "Situação do agrupamento?: Ainda aberto → Associar registros de entrega; Concluído → Agrupamento concluído; Cancelado → Agrupamento cancelado."
+
+msgctxt "process reference"
+msgid "Change the group status"
+msgstr "Mudar a situação do agrupamento"
+
+msgctxt "process reference"
+msgid "Group status?"
+msgstr "Situação do agrupamento?"
+
+msgctxt "process reference"
+msgid "Group completed"
+msgstr "Agrupamento concluído"
+
+msgctxt "process reference"
+msgid "Group cancelled"
+msgstr "Agrupamento cancelado"
+
+msgctxt "process reference"
+msgid "Still open"
+msgstr "Ainda aberto"
+
+msgctxt "process reference"
+msgid "Completed"
+msgstr "Concluído"
+
+msgctxt "process reference"
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgctxt "process reference"
+msgid "Create the program or portfolio with its code, title, objective, unit, manager and planned dates. It starts PLANNED; the creator is its manager until another active person with read access in the unit is named. The unit and code cannot change afterwards. From the IT tactical plan, associate an existing portfolio of the plan's unit (or of the cycle unit; an organizational portfolio for cycles with several units), or create the plan's portfolio. A plan and a portfolio have at most one association."
+msgstr "Crie o programa ou portfólio com código, título, objetivo, unidade, gestor e datas planejadas. Ele começa em PLANNED; quem o cria é o gestor até que outra pessoa ativa com leitura na unidade seja designada. A unidade e o código não mudam depois. A partir do plano tático de TI, associe um portfólio existente da unidade do plano (ou da unidade do ciclo; um portfólio organizacional para ciclos com várias unidades), ou crie o portfólio do plano. Um plano e um portfólio têm no máximo uma associação."
+
+msgctxt "process reference"
+msgid "Group purpose, responsible unit and manager"
+msgstr "Propósito do agrupamento, unidade responsável e gestor"
+
+msgctxt "process reference"
+msgid "An investment grouping is needed."
+msgstr "É necessário um agrupamento de investimentos."
+
+msgctxt "process reference"
+msgid "Portfolio of an IT tactical plan?"
+msgstr "Portfólio de um plano tático de TI?"
+
+msgctxt "process reference"
+msgid "Associate the portfolio with the IT tactical plan"
+msgstr "Associar o portfólio ao plano tático de TI"
+
+msgctxt "process reference"
+msgid "Create the program or portfolio with its code, title, objective, unit, manager and planned dates. It starts PLANNED; the creator is its manager until another active person with read access in the unit is named. The unit and code cannot change afterwards."
+msgstr "Crie o programa ou portfólio com código, título, objetivo, unidade, gestor e datas planejadas. Ele começa em PLANNED; quem o cria é o gestor até que outra pessoa ativa com leitura na unidade seja designada. A unidade e o código não mudam depois."
+
+msgctxt "process reference"
+msgid "Program or portfolio management \"create\" in the unit."
+msgstr "Gestão de programas ou portfólios \"create\" na unidade."
+
+msgctxt "process reference"
+msgid "Saved program or portfolio in PLANNED status."
+msgstr "Programa ou portfólio salvo na situação PLANNED."
+
+msgctxt "process reference"
+msgid "From the IT tactical plan, associate an existing portfolio of the plan's unit (or of the cycle unit; an organizational portfolio for cycles with several units), or create the plan's portfolio. A plan and a portfolio have at most one association."
+msgstr "A partir do plano tático de TI, associe um portfólio existente da unidade do plano (ou da unidade do ciclo; um portfólio organizacional para ciclos com várias unidades), ou crie o portfólio do plano. Um plano e um portfólio têm no máximo uma associação."
+
+msgctxt "process reference"
+msgid "IT tactical plan and a portfolio of its unit"
+msgstr "Plano tático de TI e um portfólio da sua unidade"
+
+msgctxt "process reference"
+msgid "Portfolio linked to the IT tactical plan"
+msgstr "Portfólio vinculado ao plano tático de TI"
+
+msgctxt "process reference"
+msgid "An IT tactical plan needs its portfolio."
+msgstr "Um plano tático de TI precisa do seu portfólio."
+
+msgctxt "process reference"
+msgid "You are the group's named manager or its creator and hold program or portfolio management \"update\" in its unit. You can read the IT tactical plan."
+msgstr "Você é o gestor designado do agrupamento ou quem o criou e tem gestão de programas ou portfólios \"update\" na sua unidade. Você pode ler o plano tático de TI."
+
+msgctxt "process reference"
+msgid "Portfolio linked to the plan and the link recorded on the plan."
+msgstr "Portfólio vinculado ao plano e o vínculo registrado no plano."
+
+msgctxt "process reference"
+msgid "Associate programs or projects with a portfolio, or projects with a program, and record justified related or dependency relations between projects and programs. A completed or cancelled group takes no new members; a dependency cannot form a cycle or link a program with its own project. Dissociate a program or project from the group, or remove a relation it takes part in. The removal is audited."
+msgstr "Associe programas ou projetos a um portfólio, ou projetos a um programa, e registre relações justificadas de vínculo ou dependência entre projetos e programas. Um agrupamento concluído ou cancelado não aceita novos membros; uma dependência não pode formar ciclo nem ligar um programa ao seu próprio projeto. Desassocie um programa ou projeto do agrupamento, ou remova uma relação de que ele participa. A remoção é auditada."
+
+msgctxt "process reference"
+msgid "Members or relations of the group change."
+msgstr "Os membros ou as relações do agrupamento mudam."
+
+msgctxt "process reference"
+msgid "Membership change?"
+msgstr "Mudança de membros?"
+
+msgctxt "process reference"
+msgid "Add members or relations"
+msgstr "Adicionar membros ou relações"
+
+msgctxt "process reference"
+msgid "Remove members or relations"
+msgstr "Remover membros ou relações"
+
+msgctxt "process reference"
+msgid "Associate programs or projects with a portfolio, or projects with a program, and record justified related or dependency relations between projects and programs. A completed or cancelled group takes no new members; a dependency cannot form a cycle or link a program with its own project."
+msgstr "Associe programas ou projetos a um portfólio, ou projetos a um programa, e registre relações justificadas de vínculo ou dependência entre projetos e programas. Um agrupamento concluído ou cancelado não aceita novos membros; uma dependência não pode formar ciclo nem ligar um programa ao seu próprio projeto."
+
+msgctxt "process reference"
+msgid "You are the group's named manager or its creator and hold program or portfolio management \"update\" in its unit. You can read the record being linked."
+msgstr "Você é o gestor designado do agrupamento ou quem o criou e tem gestão de programas ou portfólios \"update\" na sua unidade. Você pode ler o registro vinculado."
+
+msgctxt "process reference"
+msgid "Saved membership or relation with its justification."
+msgstr "Associação ou relação salva com a sua justificativa."
+
+msgctxt "process reference"
+msgid "Dissociate a program or project from the group, or remove a relation it takes part in. The removal is audited."
+msgstr "Desassocie um programa ou projeto do agrupamento, ou remova uma relação de que ele participa. A remoção é auditada."
+
+msgctxt "process reference"
+msgid "Membership or relation of the group"
+msgstr "Associação ou relação do agrupamento"
+
+msgctxt "process reference"
+msgid "Membership or relation removed"
+msgstr "Associação ou relação removida"
+
+msgctxt "process reference"
+msgid "A member or relation no longer applies."
+msgstr "Um membro ou relação não se aplica mais."
+
+msgctxt "process reference"
+msgid "You are the group's named manager or its creator and hold program or portfolio management \"update\" in its unit. You can read the linked records."
+msgstr "Você é o gestor designado do agrupamento ou quem o criou e tem gestão de programas ou portfólios \"update\" na sua unidade. Você pode ler os registros vinculados."
+
+msgctxt "process reference"
+msgid "Audited removal of the membership or relation."
+msgstr "Remoção auditada da associação ou relação."
+
+msgctxt "process reference"
+msgid "Review progress, dates, deliveries, overdue work and costs in the portfolio or program workspace."
+msgstr "Revise o progresso, as datas, as entregas, o trabalho em atraso e os custos no espaço de trabalho do portfólio ou programa."
+
+msgctxt "process reference"
+msgid "Read access to the group and its members in your scope."
+msgstr "Acesso de leitura ao agrupamento e aos seus membros no seu escopo."
+
+msgctxt "process reference"
+msgid "No record is created; the figures reviewed are captured with the next published report."
+msgstr "Nenhum registro é criado; os números revisados são capturados no próximo relatório publicado."
+
+msgctxt "process reference"
+msgid "Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared."
+msgstr "Publique o comentário, a saúde e os próximos passos no portfólio, programa ou projeto. O GovTIC registra um retrato do progresso, das entregas, do trabalho em atraso, do desvio de término e dos custos, para que relatórios posteriores possam ser comparados."
+
+msgctxt "process reference"
+msgid "You are the group's named manager or its creator and hold program or portfolio management \"update\" in its unit. For a project, the project's management authority applies."
+msgstr "Você é o gestor designado do agrupamento ou quem o criou e tem gestão de programas ou portfólios \"update\" na sua unidade. Para um projeto, vale a autoridade de gestão do projeto."
+
+msgctxt "process reference"
+msgid "Published report with its metrics snapshot."
+msgstr "Relatório publicado com o retrato das métricas."
+
+msgctxt "process reference"
+msgid "Activate a planned group, pause an active one with a justification, or resume a paused one. Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused. Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members. Reopen a completed group with a justification; it returns to ACTIVE."
+msgstr "Ative um agrupamento planejado, pause um ativo com justificativa ou retome um pausado. Conclua um agrupamento ativo quando todos os programas e projetos agrupados estiverem concluídos ou cancelados; caso contrário, a conclusão é recusada. Cancele um agrupamento planejado, ativo ou pausado com justificativa. Um agrupamento cancelado não pode ser reaberto e não aceita novos membros. Reabra um agrupamento concluído com justificativa; ele volta para ACTIVE."
+
+msgctxt "process reference"
+msgid "Group status, member status and justification"
+msgstr "Situação do agrupamento, situação dos membros e justificativa"
+
+msgctxt "process reference"
+msgid "Audited status transition"
+msgstr "Transição de situação auditada"
+
+msgctxt "process reference"
+msgid "The group starts, pauses, resumes, ends or is reopened."
+msgstr "O agrupamento começa, é pausado, é retomado, termina ou é reaberto."
+
+msgctxt "process reference"
+msgid "Transition?"
+msgstr "Transição?"
+
+msgctxt "process reference"
+msgid "Activate, pause or resume"
+msgstr "Ativar, pausar ou retomar"
+
+msgctxt "process reference"
+msgid "Complete"
+msgstr "Concluir"
+
+msgctxt "process reference"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "process reference"
+msgid "Reopen"
+msgstr "Reabrir"
+
+msgctxt "process reference"
+msgid "Activate, pause or resume the group"
+msgstr "Ativar, pausar ou retomar o agrupamento"
+
+msgctxt "process reference"
+msgid "Complete the group"
+msgstr "Concluir o agrupamento"
+
+msgctxt "process reference"
+msgid "Cancel the group"
+msgstr "Cancelar o agrupamento"
+
+msgctxt "process reference"
+msgid "Reopen a completed group"
+msgstr "Reabrir um agrupamento concluído"
+
+msgctxt "process reference"
+msgid "Activate a planned group, pause an active one with a justification, or resume a paused one."
+msgstr "Ative um agrupamento planejado, pause um ativo com justificativa ou retome um pausado."
+
+msgctxt "process reference"
+msgid "ACTIVE or PAUSED group"
+msgstr "Agrupamento em ACTIVE ou PAUSED"
+
+msgctxt "process reference"
+msgid "Group work starts, is suspended or continues."
+msgstr "O trabalho do agrupamento começa, é suspenso ou continua."
+
+msgctxt "process reference"
+msgid "You are the group's named manager or its creator and hold program or portfolio management \"update\" in its unit."
+msgstr "Você é o gestor designado do agrupamento ou quem o criou e tem gestão de programas ou portfólios \"update\" na sua unidade."
+
+msgctxt "process reference"
+msgid "Audited transition with the previous status and justification."
+msgstr "Transição auditada com a situação anterior e a justificativa."
+
+msgctxt "process reference"
+msgid "Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused."
+msgstr "Conclua um agrupamento ativo quando todos os programas e projetos agrupados estiverem concluídos ou cancelados; caso contrário, a conclusão é recusada."
+
+msgctxt "process reference"
+msgid "COMPLETED group"
+msgstr "Agrupamento em COMPLETED"
+
+msgctxt "process reference"
+msgid "Every grouped program and project is closed."
+msgstr "Todos os programas e projetos agrupados estão encerrados."
+
+msgctxt "process reference"
+msgid "Audited COMPLETED transition."
+msgstr "Transição para COMPLETED auditada."
+
+msgctxt "process reference"
+msgid "Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members."
+msgstr "Cancele um agrupamento planejado, ativo ou pausado com justificativa. Um agrupamento cancelado não pode ser reaberto e não aceita novos membros."
+
+msgctxt "process reference"
+msgid "CANCELLED group"
+msgstr "Agrupamento em CANCELLED"
+
+msgctxt "process reference"
+msgid "The group is no longer pursued."
+msgstr "O agrupamento não será mais levado adiante."
+
+msgctxt "process reference"
+msgid "Audited CANCELLED transition with its justification."
+msgstr "Transição para CANCELLED auditada com a sua justificativa."
+
+msgctxt "process reference"
+msgid "Reopen a completed group with a justification; it returns to ACTIVE."
+msgstr "Reabra um agrupamento concluído com justificativa; ele volta para ACTIVE."
+
+msgctxt "process reference"
+msgid "ACTIVE group"
+msgstr "Agrupamento em ACTIVE"
+
+msgctxt "process reference"
+msgid "A completed group needs further coordination."
+msgstr "Um agrupamento concluído precisa de mais coordenação."
+
+msgctxt "process reference"
+msgid "Audited reopening with its justification."
+msgstr "Reabertura auditada com a sua justificativa."
+
+msgctxt "process reference"
+msgid "Credit change?: Supplement, reduce or transfer → Record budget movements; No change → Inspect available budget."
+msgstr "Mudança de crédito?: Suplementar, reduzir ou remanejar → Registrar movimentações orçamentárias; Sem mudança → Verificar o orçamento disponível."
+
+msgctxt "process reference"
+msgid "Export the position?: Export → Export the appropriation position; No export → Work concluded."
+msgstr "Exportar a posição?: Exportar → Exportar a posição das dotações; Sem exportação → Trabalho concluído."
+
+msgctxt "process reference"
+msgid "Credit change?"
+msgstr "Mudança de crédito?"
+
+msgctxt "process reference"
+msgid "Export the position?"
+msgstr "Exportar a posição?"
+
+msgctxt "process reference"
+msgid "Export the appropriation position"
+msgstr "Exportar a posição das dotações"
+
+msgctxt "process reference"
+msgid "Supplement, reduce or transfer"
+msgstr "Suplementar, reduzir ou remanejar"
+
+msgctxt "process reference"
+msgid "No change"
+msgstr "Sem mudança"
+
+msgctxt "process reference"
+msgid "Export"
+msgstr "Exportar"
+
+msgctxt "process reference"
+msgid "No export"
+msgstr "Sem exportação"
+
+msgctxt "process reference"
+msgid "Budget authority and fiscal year; budget management \"create\" in the unit."
+msgstr "Autorização orçamentária e exercício; gestão orçamentária \"create\" na unidade."
+
+msgctxt "process reference"
+msgid "Record the movement type, amount, date, reference and reason. A transfer goes to another appropriation of the same fiscal year; a reduction or transfer cannot take the authorized amount below what is committed. Movements are immutable; corrections use an opposite movement."
+msgstr "Registrar o tipo de movimentação, o valor, a data, a referência e o motivo. Um remanejamento vai para outra dotação do mesmo exercício; uma redução ou remanejamento não pode deixar o valor autorizado abaixo do empenhado. As movimentações são imutáveis; as correções usam uma movimentação oposta."
+
+msgctxt "process reference"
+msgid "Appropriation, available balance and movement reference; budget management \"update\" in the unit of the appropriation and, for a transfer, of the receiving one."
+msgstr "Dotação, saldo disponível e referência da movimentação; gestão orçamentária \"update\" na unidade da dotação e, em um remanejamento, na da dotação que recebe."
+
+msgctxt "process reference"
+msgid "Export the fiscal year's appropriations with initial, movements, authorized, planned, committed, recognized, paid and available amounts as XLSX, within the appropriations you may export."
+msgstr "Exporte as dotações do exercício com os valores inicial, movimentações, autorizado, planejado, empenhado, liquidado, pago e disponível em XLSX, dentro das dotações que você pode exportar."
+
+msgctxt "process reference"
+msgid "Appropriations of the fiscal year"
+msgstr "Dotações do exercício"
+
+msgctxt "process reference"
+msgid "Appropriation position workbook"
+msgstr "Planilha da posição das dotações"
+
+msgctxt "process reference"
+msgid "The appropriation position must be shared."
+msgstr "A posição das dotações precisa ser compartilhada."
+
+msgctxt "process reference"
+msgid "Budget management \"export\"."
+msgstr "Gestão orçamentária \"export\"."
+
+msgctxt "process reference"
+msgid "Downloaded XLSX workbook of the selected fiscal year."
+msgstr "Planilha XLSX baixada do exercício selecionado."
+
+msgctxt "process reference"
+msgid "Dated ledger entries, linked reversals and exports"
+msgstr "Lançamentos datados, estornos vinculados e exportações"
+
+msgctxt "process reference"
+msgid "A recorded entry keeps its amount, type, charges and dates and is never deleted; it is corrected by a linked reversal."
+msgstr "Um lançamento registrado mantém valor, tipo, vinculações orçamentárias e datas e nunca é excluído; ele é corrigido por um estorno vinculado."
+
+msgctxt "process reference"
+msgid "Recognition requires sufficient net commitment, except a contract entry without a plan budget item; payment requires sufficient net recognition of the same payee and budget item. A recorded entry is corrected only by a linked reversal, which preserves it and cannot leave downstream balances short. An import is kept only when every row is accepted."
+msgstr "A liquidação exige empenho líquido suficiente, exceto em lançamento de contrato sem item orçamentário do plano; o pagamento exige liquidação líquida suficiente do mesmo favorecido e item orçamentário. Um lançamento registrado só é corrigido por estorno vinculado, que o preserva e não pode deixar saldos posteriores descobertos. Uma importação só é mantida quando todas as linhas são aceitas."
+
+msgctxt "process reference"
+msgid "Edit an entry's references and notes"
+msgstr "Editar as referências e observações de um lançamento"
+
+msgctxt "process reference"
+msgid "Export financial entries"
+msgstr "Exportar lançamentos financeiros"
+
+msgctxt "process reference"
+msgid "Ledger operation?"
+msgstr "Operação no razão?"
+
+msgctxt "process reference"
+msgid "Edit references or notes"
+msgstr "Editar referências ou observações"
+
+msgctxt "process reference"
+msgid "Export entries"
+msgstr "Exportar lançamentos"
+
+msgctxt "process reference"
+msgid "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment."
+msgstr "Registre o COMMITMENT na página do contrato, ou como nova despesa sem contrato com fornecedor, descrição e dotação. Selecione a dotação e, quando o contrato atende a ações do plano, o item orçamentário do plano vigente no exercício. O empenho não pode exceder o crédito disponível da dotação, o limite anual do item nem o que a contratação do contrato projetou no item; um contrato encerrado ou um fornecedor impedido de contratar não recebe novo empenho. Registre um ADJUSTMENT contra o saldo de um contrato aberto com referência de apoio. Esta operação não onera orçamento do plano nem dotação; omita esses vínculos. Um ajuste não é estornado; corrija-o com um ajuste oposto."
+
+msgctxt "process reference"
+msgid "Record the COMMITMENT on the contract page, or as a new expense without a contract with its supplier, description and appropriation. Select the appropriation and, where the contract serves plan actions, the plan budget item in force for the fiscal year. The commitment cannot exceed the appropriation's available credit, the item's annual limit or what the contract's procurement projected on the item; a closed contract or a supplier blocked from contracting takes no new commitment."
+msgstr "Registre o COMMITMENT na página do contrato, ou como nova despesa sem contrato com fornecedor, descrição e dotação. Selecione a dotação e, quando o contrato atende a ações do plano, o item orçamentário do plano vigente no exercício. O empenho não pode exceder o crédito disponível da dotação, o limite anual do item nem o que a contratação do contrato projetou no item; um contrato encerrado ou um fornecedor impedido de contratar não recebe novo empenho."
+
+msgctxt "process reference"
+msgid "Authorized appropriation and expenditure scope. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
+msgstr "Dotação autorizada e escopo da despesa. Lançamentos de contrato: fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato. Despesas sem contrato: gestão orçamentária \"create\" na unidade da dotação."
+
+msgctxt "process reference"
+msgid "New expense without a contract"
+msgstr "Nova despesa sem contrato"
+
+msgctxt "process reference"
+msgid "Record SETTLEMENT for delivered goods or services with the accrual month and, optionally, the approved contract execution monitoring it recognizes, which caps the amount at what the monitoring accepted. When it charges a plan budget item, or is an expense without a contract, recognition cannot exceed the net commitment of the same payee and item; a contract entry without a plan budget item may be recognized before it is committed. The check uses current balances, not the entry date."
+msgstr "Registre SETTLEMENT para bens ou serviços entregues com o mês de competência e, opcionalmente, o acompanhamento aprovado da execução contratual que ele liquida, que limita o valor ao aceito no acompanhamento. Quando onera um item orçamentário do plano, ou é despesa sem contrato, a liquidação não pode exceder o empenho líquido do mesmo favorecido e item; um lançamento de contrato sem item orçamentário do plano pode ser liquidado antes do empenho. A verificação usa os saldos atuais, não a data do lançamento."
+
+msgctxt "process reference"
+msgid "Net commitment and delivery evidence. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
+msgstr "Empenho líquido e evidência de entrega. Lançamentos de contrato: fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato. Despesas sem contrato: gestão orçamentária \"create\" na unidade da dotação."
+
+msgctxt "process reference"
+msgid "Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item."
+msgstr "Registre PAYMENT com a data de pagamento e a referência de apoio. O pagamento não pode exceder a liquidação líquida do mesmo favorecido (o contrato, ou o fornecedor e a dotação de uma despesa sem contrato) e, quando onera um item orçamentário do plano, desse item."
+
+msgctxt "process reference"
+msgid "Net recognized obligation and payment evidence. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
+msgstr "Liquidação líquida e evidência de pagamento. Lançamentos de contrato: fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato. Despesas sem contrato: gestão orçamentária \"create\" na unidade da dotação."
+
+msgctxt "process reference"
+msgid "Use Reverse on the ledger row (on the contract page for contract entries) to record a REVERSAL linked to the original commitment, recognized obligation or payment, with its date and reason. It takes the original's charges, payee, fiscal year and accrual month, cannot exceed what is not yet reversed, and cannot leave less committed than recognized or less recognized than paid; reverse downstream entries first. This is the only correction of an amount, type, charge or date; the original is never edited or removed."
+msgstr "Use Estornar na linha do lançamento (na página do contrato para lançamentos de contrato) para registrar um REVERSAL vinculado ao empenho, à liquidação ou ao pagamento original, com data e motivo. Ele herda as vinculações orçamentárias, o favorecido, o exercício e o mês de competência do original, não pode exceder o que ainda não foi estornado e não pode deixar menos empenhado que liquidado nem menos liquidado que pago; estorne primeiro os lançamentos posteriores. É a única correção de valor, tipo, vinculação ou data; o original nunca é editado nem removido."
+
+msgctxt "process reference"
+msgid "Original entry and correction evidence. Contract entries: contract inspection or budget management \"create\" in the contract unit. Expenses without a contract: budget management \"create\" in the appropriation unit."
+msgstr "Lançamento original e evidência da correção. Lançamentos de contrato: fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato. Despesas sem contrato: gestão orçamentária \"create\" na unidade da dotação."
+
+msgctxt "process reference"
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again. Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown."
+msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O GovTIC aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo. Confirme o arquivo revisado. Cada linha é gravada de novo pelas regras do razão e o arquivo só é mantido quando todas passam; caso contrário, nada é importado e os erros das linhas são exibidos."
+
+msgctxt "process reference"
+msgid "The accounting system exported ledger entries."
+msgstr "O sistema contábil exportou lançamentos."
+
+msgctxt "process reference"
+msgid "Every row accepted?"
+msgstr "Todas as linhas aceitas?"
+
+msgctxt "process reference"
+msgid "All rows accepted"
+msgstr "Todas as linhas aceitas"
+
+msgctxt "process reference"
+msgid "Rows rejected"
+msgstr "Linhas rejeitadas"
+
+msgctxt "process reference"
+msgid "Upload the UTF-8 CSV of commitments, recognized obligations, payments and reversals; adjustments are recorded on screen only. GovTIC runs every row through the ledger rules, shows each row's result and keeps nothing. When a row is rejected, correct the file and preview it again."
+msgstr "Carregue o CSV em UTF-8 de empenhos, liquidações, pagamentos e estornos; ajustes só são registrados em tela. O GovTIC aplica as regras do razão a cada linha, mostra o resultado de cada uma e não grava nada. Se uma linha for rejeitada, corrija o arquivo e gere a prévia de novo."
+
+msgctxt "process reference"
+msgid "Financial import file. Budget management \"import\". Contract rows also need contract inspection or budget management \"create\" in the contract unit; other rows budget management \"create\" in the appropriation unit."
+msgstr "Arquivo de importação financeira. Gestão orçamentária \"import\". Linhas de contrato também exigem fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato; as demais, gestão orçamentária \"create\" na unidade da dotação."
+
+msgctxt "process reference"
+msgid "Import financial entries"
+msgstr "Importar lançamentos financeiros"
+
+msgctxt "process reference"
+msgid "Confirm the reviewed file. Every row is saved through the ledger rules again and the file is kept only when all rows pass; otherwise nothing is imported and the row errors are shown."
+msgstr "Confirme o arquivo revisado. Cada linha é gravada de novo pelas regras do razão e o arquivo só é mantido quando todas passam; caso contrário, nada é importado e os erros das linhas são exibidos."
+
+msgctxt "process reference"
+msgid "Reviewed import file with every row accepted. Budget management \"import\". Contract rows also need contract inspection or budget management \"create\" in the contract unit; other rows budget management \"create\" in the appropriation unit."
+msgstr "Arquivo de importação revisado com todas as linhas aceitas. Gestão orçamentária \"import\". Linhas de contrato também exigem fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato; as demais, gestão orçamentária \"create\" na unidade da dotação."
+
+msgctxt "process reference"
+msgid "Edit only the document number, process reference, description or notes of a recorded entry. Its amount, type, contract or supplier, charges, dates and accrual month stay locked; correct those through a linked reversal."
+msgstr "Edite apenas o número do documento, a referência do processo, a descrição ou as observações de um lançamento registrado. Valor, tipo, contrato ou fornecedor, vinculações orçamentárias, datas e mês de competência ficam travados; corrija-os por estorno vinculado."
+
+msgctxt "process reference"
+msgid "Recorded entry and corrected references"
+msgstr "Lançamento registrado e referências corrigidas"
+
+msgctxt "process reference"
+msgid "Entry with updated references and notes"
+msgstr "Lançamento com referências e observações atualizadas"
+
+msgctxt "process reference"
+msgid "A recorded entry's references or notes are wrong or incomplete."
+msgstr "As referências ou observações de um lançamento registrado estão erradas ou incompletas."
+
+msgctxt "process reference"
+msgid "Contract entries: contract inspection or budget management \"update\" in the contract unit. Expenses without a contract: budget management \"update\" in the appropriation unit."
+msgstr "Lançamentos de contrato: fiscalização de contratos ou gestão orçamentária \"update\" na unidade do contrato. Despesas sem contrato: gestão orçamentária \"update\" na unidade da dotação."
+
+msgctxt "process reference"
+msgid "Saved entry with unchanged ledger fields."
+msgstr "Lançamento salvo com os campos do razão inalterados."
+
+msgctxt "process reference"
+msgid "Export the filtered ledger from the financial entries list: date, type, reference, contract, supplier, description, appropriation, plan budget item, fiscal year, accrual month and amount, within the entries you may export."
+msgstr "Exporte o razão filtrado a partir da lista de lançamentos financeiros: data, tipo, referência, contrato, fornecedor, descrição, dotação, item orçamentário do plano, exercício, mês de competência e valor, dentro dos lançamentos que você pode exportar."
+
+msgctxt "process reference"
+msgid "Filtered financial entries"
+msgstr "Lançamentos financeiros filtrados"
+
+msgctxt "process reference"
+msgid "Financial entries export"
+msgstr "Exportação de lançamentos financeiros"
+
+msgctxt "process reference"
+msgid "The ledger must be shared or reconciled."
+msgstr "O razão precisa ser compartilhado ou conciliado."
+
+msgctxt "process reference"
+msgid "Downloaded export of the filtered entries."
+msgstr "Exportação baixada dos lançamentos filtrados."
+
+msgctxt "process reference"
+msgid "Record contract month overrides or direct expenses with appropriation, supplier and description. Forecasts are expectations, and actual amounts replace them month by month. Remove a forecast that no longer applies; the projection returns to the amount generated for that month."
+msgstr "Registrar substituições mensais do contrato ou despesas diretas com dotação, fornecedor e descrição. As previsões são expectativas, e os valores reais as substituem mês a mês. Remova uma previsão que não se aplica mais; a projeção volta ao valor gerado para aquele mês."
+
+msgctxt "process reference"
+msgid "Forecast change?"
+msgstr "Mudança de previsão?"
+
+msgctxt "process reference"
+msgid "Record or adjust"
+msgstr "Registrar ou ajustar"
+
+msgctxt "process reference"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "process reference"
+msgid "Remove a forecast"
+msgstr "Remover uma previsão"
+
+msgctxt "process reference"
+msgid "Expected expense, month and financial scope; budget management \"create\" or \"update\" in the unit of the contract or appropriation."
+msgstr "Despesa prevista, mês e escopo financeiro; gestão orçamentária \"create\" ou \"update\" na unidade do contrato ou da dotação."
+
+msgctxt "process reference"
+msgid "Remove a forecast that no longer applies; the projection returns to the amount generated for that month."
+msgstr "Remova uma previsão que não se aplica mais; a projeção volta ao valor gerado para aquele mês."
+
+msgctxt "process reference"
+msgid "Recorded forecast"
+msgstr "Previsão registrada"
+
+msgctxt "process reference"
+msgid "Forecast removed and generated amount restored"
+msgstr "Previsão removida e valor gerado restabelecido"
+
+msgctxt "process reference"
+msgid "A forecast no longer applies."
+msgstr "Uma previsão não se aplica mais."
+
+msgctxt "process reference"
+msgid "Budget management \"delete\" in the unit of the contract or appropriation."
+msgstr "Gestão orçamentária \"delete\" na unidade do contrato ou da dotação."
+
+msgctxt "process reference"
+msgid "The projection shows the generated amount for the month again."
+msgstr "A projeção volta a mostrar o valor gerado para o mês."
+
+msgctxt "process reference"
+msgid "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates. On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term."
+msgstr "Usar os meses de competência da liquidação para a competência, as datas de pagamento para o caixa e os prazos previstos para as previsões. As contratações em andamento, ainda não contratadas nem adjudicadas, distribuem as alocações do ano a partir do início previsto. Respeitar os escopos de leitura de contratos e dotações em todos os agregados. Na visão geral financeira, o GovTIC sinaliza dotações planejadas acima do valor autorizado, contratos cuja competência prevista no ano excede o empenho e valores liquidados com pagamento em atraso após o prazo de pagamento."
+
+msgctxt "process reference"
+msgid "Monthly projection and finance alerts"
+msgstr "Projeção mensal e alertas financeiros"
+
+msgctxt "process reference"
+msgid "Raise finance alerts"
+msgstr "Emitir alertas financeiros"
+
+msgctxt "process reference"
+msgid "Use recognition accrual months for accrual, payment dates for cash and expected terms for forecasts. Procurements in progress, not yet contracted or awarded, spread their allocations for the year from their expected start. Respect contract and appropriation read scopes throughout aggregates."
+msgstr "Usar os meses de competência da liquidação para a competência, as datas de pagamento para o caixa e os prazos previstos para as previsões. As contratações em andamento, ainda não contratadas nem adjudicadas, distribuem as alocações do ano a partir do início previsto. Respeitar os escopos de leitura de contratos e dotações em todos os agregados."
+
+msgctxt "process reference"
+msgid "Monthly projection"
+msgstr "Projeção mensal"
+
+msgctxt "process reference"
+msgid "Monthly projection by contract, expense without a contract and procurement."
+msgstr "Projeção mensal por contrato, despesa sem contrato e contratação."
+
+msgctxt "process reference"
+msgid "On the finance overview, GovTIC flags appropriations planned beyond their authorized amount, contracts whose expected accrual for the year exceeds their commitment, and recognized amounts overdue for payment after the payment term."
+msgstr "Na visão geral financeira, o GovTIC sinaliza dotações planejadas acima do valor autorizado, contratos cuja competência prevista no ano excede o empenho e valores liquidados com pagamento em atraso após o prazo de pagamento."
+
+msgctxt "process reference"
+msgid "Appropriations, contract commitments and projected accrual"
+msgstr "Dotações, empenhos de contratos e competência projetada"
+
+msgctxt "process reference"
+msgid "Finance alerts"
+msgstr "Alertas financeiros"
+
+msgctxt "process reference"
+msgid "The finance overview is opened for a fiscal year."
+msgstr "A visão geral financeira é aberta para um exercício."
+
+msgctxt "process reference"
+msgid "Read access to finance in the user's scope."
+msgstr "Acesso de leitura às finanças no escopo do usuário."
+
+msgctxt "process reference"
+msgid "Alerts listed on the finance overview."
+msgstr "Alertas listados na visão geral financeira."
+
+msgctxt "process reference"
+msgid "Finance overview"
+msgstr "Visão geral financeira"
+
+msgctxt "process reference"
+msgid "Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links. An adjustment is not reversed; correct it with an opposite adjustment."
+msgstr "Registre um ADJUSTMENT contra o saldo de um contrato aberto com referência de apoio. Esta operação não onera orçamento do plano nem dotação; omita esses vínculos. Um ajuste não é estornado; corrija-o com um ajuste oposto."
+
+msgctxt "process reference"
+msgid "Open contract; contract inspection or budget management \"create\" in the contract unit."
+msgstr "Contrato aberto; fiscalização de contratos ou gestão orçamentária \"create\" na unidade do contrato."
+
+msgctxt "process reference"
+msgid "Activate or close?: Activate draft → Activate scheduled work; Close draft → Close the routine; Active routine updated → Generate task occurrences."
+msgstr "Ativar ou encerrar?: Ativar rascunho → Ativar trabalho agendado; Encerrar rascunho → Encerrar a rotina; Rotina ativa atualizada → Gerar ocorrências de tarefas."
+
+msgctxt "process reference"
+msgid "Next lifecycle operation?: Next eligible date → Generate task occurrences; Future schedule change → Define and preview the routine; Pause → Pause generation; Close → Close the routine."
+msgstr "Próxima operação do ciclo de vida?: Próxima data elegível → Gerar ocorrências de tarefas; Alteração futura do agendamento → Definir e visualizar a rotina; Pausar → Pausar geração; Encerrar → Encerrar a rotina."
+
+msgctxt "process reference"
+msgid "Resume or close?: Resume → Resume generation; Close while paused → Close the routine."
+msgstr "Retomar ou encerrar?: Retomar → Retomar geração; Encerrar enquanto pausada → Encerrar a rotina."
+
+msgctxt "process reference"
+msgid "Use a configured flow?: Start configured flow → Start the configured flow; Business outcome without flow → Conclude procurement lots."
+msgstr "Usar um fluxo configurado?: Iniciar fluxo configurado → Iniciar o fluxo configurado; Resultado de negócio sem fluxo → Concluir lotes da contratação."
+
+msgctxt "process reference"
+msgid "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Conclude procurement lots."
+msgstr "Resultado do fluxo?: Mais etapas → Executar as tarefas configuradas; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Concluir lotes da contratação."
+
+msgctxt "process reference"
+msgid "Use a configured flow?: Start configured flow → Start the configured flow; Business outcome without flow → Monitor renewal deadlines."
+msgstr "Usar um fluxo configurado?: Iniciar fluxo configurado → Iniciar o fluxo configurado; Resultado de negócio sem fluxo → Acompanhar prazos de renovação."
+
+msgctxt "process reference"
+msgid "Flow outcome?: More steps → Perform the configured tasks; Cancel flow → Cancel an open flow; Flow complete → Monitor renewal deadlines."
+msgstr "Resultado do fluxo?: Mais etapas → Executar as tarefas configuradas; Cancelar fluxo → Cancelar um fluxo aberto; Fluxo concluído → Acompanhar prazos de renovação."
+
+msgctxt "process reference"
+msgid "Procedure decision?: Returned → Prepare test procedures; Approved → Freeze the assessed procedure."
+msgstr "Decisão sobre o procedimento?: Devolvido → Preparar procedimentos de teste; Aprovado → Congelar o procedimento avaliado."
+
+msgctxt "process reference"
+msgid "Monitoring action?: Correction justified → Correct observed event time; Prepare measurement → Prepare monitoring evidence; Maintenance complete → Work concluded."
+msgstr "Ação de acompanhamento?: Correção justificada → Corrigir o horário do evento observado; Preparar medição → Preparar evidências de acompanhamento; Manutenção concluída → Trabalho concluído."

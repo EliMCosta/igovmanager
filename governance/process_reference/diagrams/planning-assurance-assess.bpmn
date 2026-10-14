@@ -4,9 +4,9 @@
     <bpmn:participant id="Pool" name="Prepare assurance assessment" processRef="Process_planning-assurance-assess" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-assurance-assess" isExecutable="false">
-    <bpmn:documentation>Record the selected solution, current definitions, risks, architecture and delivery evidence.</bpmn:documentation>
+    <bpmn:documentation>On the plan's assurance page, record or update the assessment of the solution: selected option, conclusion, applicable dimensions, architecture scenario, risks and delivery evidence. Saving returns the assessment to draft until it is consolidated again.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Assurance team">
+      <bpmn:lane id="Lane_0" name="Planning team">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_planning_assurance_assess_1</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_planning_assurance_assess_1" name="Prepare assurance assessment">
-      <bpmn:documentation>Record the selected solution, current definitions, risks, architecture and delivery evidence.</bpmn:documentation>
+      <bpmn:documentation>On the plan's assurance page, record or update the assessment of the solution: selected option, conclusion, applicable dimensions, architecture scenario, risks and delivery evidence. Saving returns the assessment to draft until it is consolidated again.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

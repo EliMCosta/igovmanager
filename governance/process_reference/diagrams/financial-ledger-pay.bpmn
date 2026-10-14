@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record payment" processRef="Process_financial-ledger-pay" />
   </bpmn:collaboration>
   <bpmn:process id="Process_financial-ledger-pay" isExecutable="false">
-    <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the applicable net recognized obligation; preserve the same payee and appropriation scope.</bpmn:documentation>
+    <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Authorized financial recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_financial_ledger_pay_pay" name="Record the payment">
-      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the applicable net recognized obligation; preserve the same payee and appropriation scope.</bpmn:documentation>
+      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the net recognized obligation of the same payee (the contract, or the supplier and appropriation of an expense without a contract) and, when it charges a plan budget item, of that item.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -12,7 +12,10 @@
         <bpmn:flowNodeRef>Activity_associate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_inspect</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_report</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_status</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_state</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_cancelled</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Investment grouping or reporting need">
@@ -20,42 +23,63 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_scope" name="Define portfolio or program" calledElement="Process_portfolio-programs-scope">
-      <bpmn:documentation>Record the group purpose, responsible unit and delivery context.</bpmn:documentation>
+      <bpmn:documentation>Create the program or portfolio with its code, title, objective, unit, manager and planned dates. It starts PLANNED; the creator is its manager until another active person with read access in the unit is named. The unit and code cannot change afterwards. From the IT tactical plan, associate an existing portfolio of the plan's unit (or of the cycle unit; an organizational portfolio for cycles with several units), or create the plan's portfolio. A plan and a portfolio have at most one association.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_associate" name="Associate delivery records" calledElement="Process_portfolio-programs-associate">
-      <bpmn:documentation>Link eligible programs or projects and justify additional relationships.</bpmn:documentation>
+      <bpmn:documentation>Associate programs or projects with a portfolio, or projects with a program, and record justified related or dependency relations between projects and programs. A completed or cancelled group takes no new members; a dependency cannot form a cycle or link a program with its own project. Dissociate a program or project from the group, or remove a relation it takes part in. The removal is audited.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_inspect" name="Inspect aggregate delivery" calledElement="Process_portfolio-programs-inspect">
-      <bpmn:documentation>Review progress, dates and health in the portfolio or program workspace.</bpmn:documentation>
+      <bpmn:documentation>Review progress, dates, deliveries, overdue work and costs in the portfolio or program workspace.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_report" name="Publish management report" calledElement="Process_portfolio-programs-report">
-      <bpmn:documentation>Record the reporting comment, health and next steps against the selected portfolio or program.</bpmn:documentation>
+      <bpmn:documentation>Publish the comment, health and next steps on the portfolio, program or project. GovTIC snapshots its progress, deliveries, overdue work, finish variance and costs so later reports can be compared.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:endEvent id="Event_end" name="Coordinated membership and progress report">
-      <bpmn:documentation>Coordinated membership and progress report</bpmn:documentation>
+    <bpmn:callActivity id="Activity_status" name="Change the group status" calledElement="Process_portfolio-programs-status">
+      <bpmn:documentation>Activate a planned group, pause an active one with a justification, or resume a paused one. Complete an active group once every grouped program and project is completed or cancelled; otherwise the completion is refused. Cancel a planned, active or paused group with a justification. A cancelled group cannot be reopened and takes no new members. Reopen a completed group with a justification; it returns to ACTIVE.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_state" name="Group status?">
+      <bpmn:documentation>Group status?</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Group completed">
+      <bpmn:documentation>Group completed</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Event_cancelled" name="Group cancelled">
+      <bpmn:documentation>Group cancelled</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_scope" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_scope" targetRef="Activity_associate" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_associate" targetRef="Activity_inspect" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_inspect" targetRef="Activity_report" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_report" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_report" targetRef="Activity_status" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_status" targetRef="Gateway_state" />
+    <bpmn:sequenceFlow id="Flow_7" name="Still open" sourceRef="Gateway_state" targetRef="Activity_associate" />
+    <bpmn:sequenceFlow id="Flow_8" name="Completed" sourceRef="Gateway_state" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" name="Cancelled" sourceRef="Gateway_state" targetRef="Event_cancelled" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_portfolio-programs">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1500" height="280" />
+        <dc:Bounds x="40" y="40" width="2130" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1470" height="280" />
+        <dc:Bounds x="70" y="40" width="2100" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="127" y="212" width="36" height="36" />
@@ -75,10 +99,25 @@
       <bpmndi:BPMNShape id="Activity_report_di" bpmnElement="Activity_report" isExpanded="false">
         <dc:Bounds x="906" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1177" y="212" width="36" height="36" />
+      <bpmndi:BPMNShape id="Activity_status_di" bpmnElement="Activity_status" isExpanded="false">
+        <dc:Bounds x="1116" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_state_di" bpmnElement="Gateway_state">
+        <dc:Bounds x="1380" y="205" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1140" y="260" width="110" height="42" />
+          <dc:Bounds x="1350" y="267" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1597" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1560" y="260" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_cancelled_di" bpmnElement="Event_cancelled">
+        <dc:Bounds x="1807" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1770" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -99,7 +138,40 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
         <di:waypoint x="1064" y="230" />
-        <di:waypoint x="1177" y="230" />
+        <di:waypoint x="1116" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1274" y="230" />
+        <di:waypoint x="1380" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1430" y="230" />
+        <di:waypoint x="1446" y="230" />
+        <di:waypoint x="1446" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="230" />
+        <di:waypoint x="486" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="950" y="50" width="70" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1430" y="230" />
+        <di:waypoint x="1597" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1478.5" y="156" width="63" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1430" y="230" />
+        <di:waypoint x="1446" y="230" />
+        <di:waypoint x="1446" y="116" />
+        <di:waypoint x="1791" y="116" />
+        <di:waypoint x="1791" y="230" />
+        <di:waypoint x="1807" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1583.5" y="86" width="63" height="26" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
