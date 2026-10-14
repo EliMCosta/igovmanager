@@ -58038,3 +58038,6 @@ msgstr "Planifique y realice ejercicios solo sobre un plan de continuidad aproba
 
 msgid "A recorded entry keeps its amount, type, charges and dates and is never removed. Correct it with a linked reversal."
 msgstr "Un asiento registrado conserva su importe, tipo, imputaciones y fechas y nunca se elimina. Corríjalo con una reversión vinculada."
+
+msgid "A procurement of this demand ended every lot without an award. Cancel it or register a new procurement for the remaining scope."
+msgstr "Una contratación de esta demanda cerró todos los lotes sin adjudicación. Cancélela o registre una nueva contratación para el alcance restante."

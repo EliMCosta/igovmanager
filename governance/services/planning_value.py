@@ -554,6 +554,34 @@ def demand_next_action(demand, plan_entries, restricted_blocked=None, *, actor=N
 
     ``restricted_blocked`` passes an already computed ``restricted_triage_blocked``; ``actor``, the
     reader, is told how to reach a collection when that is theirs to do."""
+    step = _demand_step(demand, plan_entries, restricted_blocked, actor=actor)
+    if demand.state in {"OPEN", "PLANNED"} and _unawarded_procurements(demand).exists():
+        # Supplier selection ended with no lot awarded: it waits on a decision, not on bidders.
+        step = {
+            **step,
+            "pending": [
+                *step.get("pending", []),
+                _(
+                    "A procurement of this demand ended every lot without an award. Cancel it or register "
+                    "a new procurement for the remaining scope."
+                ),
+            ],
+        }
+    return step
+
+
+def _unawarded_procurements(demand):
+    return (
+        m.PlanningProcurement.objects.filter(
+            Q(demand=demand) | Q(participating_demands=demand), state="SELECTION"
+        )
+        .filter(lots__isnull=False)
+        .exclude(lots__state__in=["OPEN", "AWARDED"])
+        .distinct()
+    )
+
+
+def _demand_step(demand, plan_entries, restricted_blocked=None, *, actor=None) -> dict:
     from core.forms import person_label
 
     managers = _("Planning managers of %(unit)s") % {"unit": demand.unit}

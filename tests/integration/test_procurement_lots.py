@@ -337,6 +337,9 @@ def test_lots_without_award_keep_supplier_selection(allocated, client):
     assert record.state == "SELECTION"
     page = client.get(reverse("management:planning-value-detail", args=["procurements", record.pk]))
     assert page.context["lots_unawarded"]
+    # The demand says so too: its procurement waits on a decision, not on bidders.
+    page = client.get(reverse("management:planning-value-detail", args=["needs", record.demand_id]))
+    assert any("without an award" in str(item) for item in page.context["next_action"]["pending"])
     with pytest.raises(ValidationError, match="history"):
         value.close_lot(manager, first, "CANCELLED", "Again")
 

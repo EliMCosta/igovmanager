@@ -57733,3 +57733,6 @@ msgstr "Planeje e realize exercícios somente sobre um plano de continuidade apr
 
 msgid "A recorded entry keeps its amount, type, charges and dates and is never removed. Correct it with a linked reversal."
 msgstr "Um lançamento registrado mantém valor, tipo, imputações e datas e nunca é removido. Corrija-o com um estorno vinculado."
+
+msgid "A procurement of this demand ended every lot without an award. Cancel it or register a new procurement for the remaining scope."
+msgstr "Uma contratação desta demanda encerrou todos os lotes sem adjudicação. Cancele-a ou registre uma nova contratação para o escopo restante."
