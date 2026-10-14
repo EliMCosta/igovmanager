@@ -165,9 +165,6 @@ def finish_activation(operation, data, actor=None):
     if stage.change_id:
         consolidate_change(stage.change)
     release = stage.release
-    if not release.stages.filter(required=True).exclude(state="ACCEPTED").exists():
-        release.state, release.completed_at = Release.State.COMPLETED, timezone.now()
-        release.save()
-    elif release.state == Release.State.COMPLETED:
+    if not releases.complete_if_done(release, actor) and release.state == Release.State.COMPLETED:
         releases.reopen_release(release)
     return {"accepted": True}

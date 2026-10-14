@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Request and confirm activation" processRef="Process_release-delivery-activate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_release-delivery-activate" isExecutable="false">
-    <bpmn:documentation>After functional acceptance request activation for the supported external target. Installation alone does not establish availability. Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state. With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it. When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence.</bpmn:documentation>
+    <bpmn:documentation>After functional acceptance request activation for the supported external target. Installation alone does not establish availability. Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED and no operation is pending, recording the completion event; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state. With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it. When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Release operator">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -53,7 +53,7 @@
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_release_delivery_activate_confirm" name="Apply confirmed activation result">
-      <bpmn:documentation>Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.</bpmn:documentation>
+      <bpmn:documentation>Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED and no operation is pending, recording the completion event; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:incoming>Flow_9</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>

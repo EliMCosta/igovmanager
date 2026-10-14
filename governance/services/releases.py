@@ -1029,15 +1029,21 @@ def accept_stage(*, actor, stage, notes):
         from governance.services.service_management import consolidate_change
 
         consolidate_change(stage.change)
-    release = stage.release
-    if (
+    complete_if_done(stage.release, actor)
+    return stage
+
+
+def complete_if_done(release, actor) -> bool:
+    """Complete the release once every required stage is accepted and no operation is still pending."""
+    done = (
         not release.stages.filter(required=True).exclude(state="ACCEPTED").exists()
         and not release.stages.filter(executions__state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists()
-    ):
+    )
+    if done and release.state != Release.State.COMPLETED:
         release.state, release.completed_at = Release.State.COMPLETED, timezone.now()
         release.save()
         event(release, actor, "COMPLETED")
-    return stage
+    return done
 
 
 def project_catalog(versions):

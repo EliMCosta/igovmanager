@@ -756,6 +756,10 @@ def test_operator_resolves_stuck_activation_and_failure_restores_previous_state(
     assert ReleaseEvent.objects.filter(
         release=s["release"], stage=s["stage"], action="ACCEPTED", actor=s["actor"]
     ).exists()
+    # The activation completes the release the same way an accepted stage does: event included.
+    s["release"].refresh_from_db()
+    assert s["release"].state == "COMPLETED"
+    assert ReleaseEvent.objects.filter(release=s["release"], action="COMPLETED").count() == 1
 
     deactivation = stall_dispatch(
         start_execution(actor=s["actor"], stage=s["stage"], action="DEACTIVATE", notes="Take down")

@@ -16298,6 +16298,7 @@
         "governance/services/releases.py#approve_version",
         "governance/services/releases.py#cancel_release",
         "governance/services/releases.py#close_release",
+        "governance/services/releases.py#complete_if_done",
         "governance/services/releases.py#create_version",
         "governance/services/releases.py#hand_off_release_approval",
         "governance/services/releases.py#reassign_release_owner",
@@ -17068,7 +17069,8 @@
       "actor": "Acceptance owner",
       "element_id": "Activity_accept",
       "sources": [
-        "governance/services/releases.py#accept_stage"
+        "governance/services/releases.py#accept_stage",
+        "governance/services/releases.py#complete_if_done"
       ],
       "trigger": "Ready to accept delivery evidence: Deployed stage and acceptance evidence.",
       "nodes": [
@@ -17117,7 +17119,8 @@
       "actor": "Acceptance owner",
       "element_id": "Activity_release_delivery_accept_1",
       "sources": [
-        "governance/services/releases.py#accept_stage"
+        "governance/services/releases.py#accept_stage",
+        "governance/services/releases.py#complete_if_done"
       ],
       "instructions": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.",
       "task_type": "human",
@@ -35754,11 +35757,12 @@
         "governance/services/release_activation.py#finish_activation",
         "governance/services/release_activation.py#start_activation",
         "governance/services/release_activation.py#validate_activation",
+        "governance/services/releases.py#complete_if_done",
         "integrations/release_transport.py#resolve_execution"
       ],
       "name": "Request and confirm activation",
       "purpose": "Request and confirm activation",
-      "description": "After functional acceptance request activation for the supported external target. Installation alone does not establish availability. Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state. With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it. When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence.",
+      "description": "After functional acceptance request activation for the supported external target. Installation alone does not establish availability. Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED and no operation is pending, recording the completion event; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state. With release reversal authority and a reason, request deactivation of an ACCEPTED stage with external activation whose installed and available versions still match it. When no executor result arrived by the deadline or delivery failed, record whether the activation or deactivation succeeded or failed, with evidence.",
       "trigger": "Ready to request and confirm activation: Functional acceptance and external activation target.",
       "nodes": [
         {
@@ -46731,12 +46735,13 @@
       "actor": "GovTIC",
       "element_id": "Activity_release_delivery_activate_confirm",
       "sources": [
-        "governance/services/release_activation.py#finish_activation"
+        "governance/services/release_activation.py#finish_activation",
+        "governance/services/releases.py#complete_if_done"
       ],
       "name": "Apply confirmed activation result",
-      "description": "Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.",
+      "description": "Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED and no operation is pending, recording the completion event; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.",
       "purpose": "Request and confirm activation",
-      "instructions": "Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.",
+      "instructions": "Apply the activation or deactivation result to availability: a confirmed activation makes the stage available and completes the release once every required stage is ACCEPTED and no operation is pending, recording the completion event; a confirmed deactivation returns the stage to DEPLOYED and reopens a completed release; a failure restores the previous stage state.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Authenticated activation result available.",
