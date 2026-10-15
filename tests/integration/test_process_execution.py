@@ -878,10 +878,15 @@ def test_volume_workflow_counts_operations_per_task_within_scope(client, unit, o
         (0, True),
     ]
     assert page.context["editor_config"]["overlays"] == {"Activity_define": 1, "Activity_move": 1}
+    executions = reverse("management:process-execution-list", args=["budget-appropriations"])
+    assert client.get(executions).status_code == 404
+    # Nor does its documentation tab link that list.
+    documentation = client.get(reverse("management:process-reference-detail", args=["budget-appropriations"]))
+    assert documentation.status_code == 200
     assert (
-        client.get(reverse("management:process-execution-list", args=["budget-appropriations"])).status_code
-        == 404
+        reverse("management:process-monitoring-detail", args=["budget-appropriations"]) in documentation.text
     )
+    assert executions not in documentation.text
     overview = client.get(reverse("management:process-monitoring"))
     rows = {row["entry"]["key"]: row for group in overview.context["groups"] for row in group["rows"]}
     assert rows["budget-appropriations"]["figures"] == {"volume": True, "operations": 2}

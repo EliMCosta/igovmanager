@@ -1,11 +1,12 @@
 const { test, expect } = require("@playwright/test");
-const { login, resetSession, apiList, csrfToken, endsWith, reveal } = require("./helpers");
+const { login, releaseControl, resetSession, apiList, csrfToken, endsWith, reveal } = require("./helpers");
 
 const TIC = "TIC — Information and Communication Technology";
 
 test("risk acceptance requires rationale and validity and records the assessment", async ({ page }) => {
   const suffix = Date.now().toString(36);
-  await login(page, "operator.local");
+  // Only the risk's owner registers its acceptance, and owners are people (not operator.local).
+  await login(page, "bruno.governanca");
   await page.goto("/manage/management/risks/create/");
   await page.locator('[name="code"]').fill(`R-${suffix}`);
   await page.locator('[name="title"]').fill(`Risk ${suffix}`);
@@ -13,7 +14,7 @@ test("risk acceptance requires rationale and validity and records the assessment
   const field = name => reveal(page.locator(`#id_${name}`));
   await page.locator('[name="category"]').selectOption({ label: "ICT service continuity" });
   await (await field("unit")).selectOption({ label: TIC });
-  await (await field("owner")).selectOption({ label: "Acceptance Operator (operator.local)" });
+  await (await field("owner")).selectOption({ label: "Bruno Governanca (bruno.governanca)" });
   for (const name of ["probability", "impact", "residual_probability", "residual_impact"]) {
     await (await field(name)).fill("2");
   }
@@ -101,6 +102,7 @@ test("three personas correct, return, and approve compliance assessments", async
   expect(seed).toBeTruthy();
   const campaigns = await apiList(page, "/api/v1/management/compliance/campaigns/");
   const source = campaigns.find(item => item.id === seed.campaign);
+  await releaseControl(page, seed.program_control, source.id);
   const today = new Date().toISOString().slice(0, 10);
   const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const created = await page.request.post("/api/v1/management/compliance/campaigns/", {

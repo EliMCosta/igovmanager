@@ -69,7 +69,7 @@
           <td>
             {% for assignment in item.role_assignments.all %}<span class="ui-badge ui-tone-light">{{ assignment.role.display_name }} · {{ assignment.unit.code|default:_("Global") }}</span> {% empty %}—{% endfor %}
           </td>
-          <td>{{ item.is_active|yesno:_("Active, inactive") }}</td>
+          <td>{{ item.is_active|yesno:_("Active,Inactive") }}</td>
         </tr>
         {% empty %}
         <tr>

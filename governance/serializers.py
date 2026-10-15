@@ -27,6 +27,7 @@ from core.permissions import (
     authorized_queryset,
     has_action_capability,
     missing_read_capabilities,
+    missing_read_message,
     scope_queryset,
 )
 from core.semver_api import SemVerSerializerMixin
@@ -1515,13 +1516,7 @@ class AccessRoleSerializer(ValidatedModelSerializer):
             capabilities = attrs.get("capabilities", [])
         missing = missing_read_capabilities(capability.code for capability in capabilities)
         if missing:
-            raise serializers.ValidationError(
-                {
-                    "capabilities": gettext("Writing permissions require explicit reading:")
-                    + ", ".join(sorted(missing))
-                    + "."
-                }
-            )
+            raise serializers.ValidationError({"capabilities": missing_read_message(missing)})
         if attrs.get("capabilities") is not None or self.instance is None:
             if (self.instance and self.instance.code == "ADMIN") or attrs.get("code") == "ADMIN":
                 if any(

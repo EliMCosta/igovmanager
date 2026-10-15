@@ -120,6 +120,22 @@ English source strings were machine-translated and are full of false friends (fo
 | Releases (module) | Versões e implantações | Lanzamientos | Menu item, eyebrow, list heading and breadcrumb of the release module; never "Lançamentos", which belongs to finance ("Lançamentos financeiros"). |
 | Release (record) | Implantação | Lanzamiento | One governed release record (`msgctxt "release record"` where the bare word is ambiguous): "Nova implantação", "Itens da implantação", "Etapa da implantação". A version's lifecycle phase is "fase da versão"; release notes are "Notas da versão"; an SCF catalog release is a "Versão do catálogo SCF". |
 | Action plan (supplier evaluation) | Plano de ação | Plan de acción | The supplier's improvement measures and their "Prazo do plano de ação"; never "Plano de melhoria". |
+| Role | Papel | Rol | Access role. Spanish never uses "papel", "función" or "documento". |
+| Manager | Gestor | Gestor | A person or role ("gestor de gobernanza", "gestor de proyecto"); Spanish never "gerente". Built-in role names keep their label ("Administrador de contratos"). |
+| Owner | Responsável | Responsable | Never "propietario" or "dueño". |
+| Governance | Governança | Gobernanza | Spanish "gobierno" only in "órgano de gobierno" (governing body). |
+| Review | Revisão | Revisión | Spanish never "examen". "Post-change review" is "Revisión posterior al cambio". |
+| Draft | Rascunho | Borrador | Spanish never "proyecto". |
+| Baseline | Linha de base | Línea base | Never "base de referencia". |
+| Mapping | Mapeamento | Mapeo | SCF, external-system and directory group mappings; Spanish never "cartografía". |
+| Monitoring | Acompanhamento | Seguimiento | Plan, contract and execution monitoring; "monitoreo" only for technical service monitoring. |
+| Portfolio | Portfólio | Portafolio | Spanish never "cartera". |
+| Settings | Configurações | Configuración | Menu item, eyebrows and page titles. |
+| Guiding document | Documento direcionador | Documento rector | |
+| Audit trail | Trilha de auditoria | Pista de auditoría | Menu item and the help paths that name it. |
+| History | Histórico | Historial | A record's history; Spanish never "historia". |
+| Item | Item | Elemento | Backlog, release and configuration items; Spanish "artículo" only for acquisition catalog items ("Artículo de adquisición"). |
+| Story points | Story points | Puntos de historia | Scrum names (Sprint, Product Backlog, Scrum Master) stay in English. |
 
 To find rename candidates, search msgids by word or regex alongside their current pt_BR translation:
 

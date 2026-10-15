@@ -41,7 +41,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
   for (const path of [
     "/manage/tasks/",
     "/manage/governance/guiding-documents/",
-    "/manage/management/compliance/programs/",
+    "/manage/management/compliance/",
     "/manage/portfolio/projects/",
     "/manage/operation/publications/",
     "/manage/settings/",
@@ -53,7 +53,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
       await group.locator("summary").click();
     }
     await link.click();
-    const partitioned = /guiding-documents|compliance\/programs|publications/.test(path);
+    const partitioned = /guiding-documents|\/compliance\/$|publications/.test(path);
     await expectPage(page, path, ...(partitioned ? [PARTITIONED_SCOPE] : []));
     await expect(link).toHaveAttribute("aria-current", "page");
     if (path !== "/manage/governance/overview/") {

@@ -9,12 +9,15 @@ location ~ "^/static/(?<hashed_asset>.+\.[0-9a-f]{12}\.[^/]+)$" {
     alias /app/staticfiles/$hashed_asset;
     access_log off;
     add_header Cache-Control "public, max-age=31536000, immutable";
+    # A location's add_header drops the inherited ones, and Django's headers never reach static files.
+    add_header X-Content-Type-Options "nosniff" always;
 }
 
 location /static/ {
     alias /app/staticfiles/;
     access_log off;
     add_header Cache-Control "public, no-cache";
+    add_header X-Content-Type-Options "nosniff" always;
 }
 
 location ~ ^/indicators(?:/|$) {

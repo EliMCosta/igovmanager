@@ -24,7 +24,10 @@ git diff --exit-code -- static/
 .venv/bin/python -m tests.audit.run dependencies
 .venv/bin/python -m tests.audit.run images
 .venv/bin/python -m deploy.operations preflight
-# Optional: Playwright acceptance against a running acceptance stack (see docs/development/acceptance.md).
+# Optional: the acceptance layers (see docs/development/acceptance.md): Playwright against a running
+# acceptance stack (ACCEPTANCE_BASE_URL), browser journeys, and seeded suites on disposable PostgreSQL.
 if [ "${RUN_ACCEPTANCE:-0}" = 1 ]; then
   npm run test:acceptance
+  .venv/bin/python -m pytest tests/acceptance --run-browser -m browser -n4
+  .venv/bin/python -m tests.acceptance.fixtures --browser chromium
 fi

@@ -2222,7 +2222,7 @@ def planning_action_project_create(request, pk):
         "management/form.html",
         {
             "form": form,
-            "title": gettext("Create project for") + action.code,
+            "title": gettext("Create project for {value0}").format(value0=action.code),
             "description": gettext(
                 "Data filled out from the action of the plan. Review those responsible, the period and the products. When saving, the project will be created and linked to the action."
             ),

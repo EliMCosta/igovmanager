@@ -204,7 +204,10 @@ def test_capacity_overcommitment_links_to_the_resource_table(planning_case, clie
     )
 
 
-def test_closing_the_period_lists_the_missing_pdca_analyses(planning_case, catalog_factory, client):
+def test_closing_the_period_lists_the_missing_pdca_analyses(
+    planning_case, catalog_factory, client, user_factory
+):
+    from core.models import Role
     from tests.support.pdca import commitment_case
 
     manager, approver, revision, action, *_ = commitment_case(planning_case, catalog_factory)
@@ -219,6 +222,12 @@ def test_closing_the_period_lists_the_missing_pdca_analyses(planning_case, catal
 
     assert "PDCA analyses still missing to close the period:" in html and link in html
     assert client.get(link).context["form"]["action"].value() == str(action.pk)
+
+    # A reader outside the monitoring team sees what is missing, without links its review refuses.
+    client.force_login(user_factory(role=Role.VIEWER))
+    html = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).content.decode()
+    assert "PDCA analyses still missing to close the period:" in html and action.title in html
+    assert link not in html and client.get(link).status_code == 403
 
 
 def test_owner_help_says_who_may_own_an_action(planning_case, client):

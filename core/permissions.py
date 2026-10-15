@@ -525,6 +525,18 @@ def missing_read_capabilities(capabilities: Iterable[str]) -> set[str]:
     return missing
 
 
+def missing_read_message(missing: Iterable[str]) -> str:
+    """Refuse write grants without their read, naming each permission as the role form lists it."""
+    from django.utils.translation import gettext
+
+    from core.access_control import granular_capability_definitions
+
+    names = granular_capability_definitions()
+    return gettext("Writing permissions require explicit reading: {value0}.").format(
+        value0=", ".join(sorted(names.get(code, ("", code))[1] for code in missing))
+    )
+
+
 # Only retired action names can retain legacy grants. Codes such as .review
 # also exist in the granular catalog and must authorize only their own action.
 CAPABILITY_CODE_FALLBACKS = frozenset(

@@ -6,6 +6,7 @@ const {
   endsWith,
   login,
   paginatedResults,
+  releaseControl,
   resetSession,
   reveal,
 } = require("./helpers");
@@ -461,6 +462,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
   );
   expect(seedAssessment).toBeTruthy();
   expect(seedCampaign).toBeTruthy();
+  await releaseControl(page, seedAssessment.program_control, seedCampaign.id);
   const campaign = await apiMutation(
     page,
     "post",

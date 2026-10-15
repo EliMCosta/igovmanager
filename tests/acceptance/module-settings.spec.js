@@ -46,7 +46,9 @@ for (const width of [1440, 390]) {
       expect((await page.goto("/manage/portfolio/services/")).status()).toBe(403);
       expect((await page.goto("/manage/management/compliance/assessments/")).status()).toBe(200);
       await expect(page.locator(`.sidebar a${hrefTo("/manage/portfolio/services/")}`)).toHaveCount(0);
-      await expect(page.locator(`.sidebar a${hrefTo("/manage/management/compliance/assessments/")}`)).toHaveCount(1);
+      // The Compliance entry opens its dashboard; the remaining tabs stay in the module navigation.
+      await expect(page.locator(`.sidebar a${hrefTo("/manage/management/compliance/")}`)).toHaveCount(1);
+      await expect(page.locator(`.module-navigation a${hrefTo("/manage/management/compliance/assessments/")}`).first()).toBeAttached();
       await expect(page.locator(`.module-navigation a${hrefTo("/manage/management/compliance/campaigns/")}`)).toHaveCount(0);
       await expect(page.locator(width < 600 ? ".module-navigation-mobile" : ".module-navigation-desktop")).toBeVisible();
     } finally {

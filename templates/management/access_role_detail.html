@@ -4,12 +4,12 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Settings · roles and permissions" %}</span>
+    <span class="page-header-eyebrow">{% translate "Settings · Roles and permissions" %}</span>
     <h1>{{ access_role.display_name }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-badge ui-tone-{% if access_role.active %}success{% else %}secondary{% endif %}">{{ access_role.active|yesno:_("Active, inactive") }}</span>
+      <span class="ui-badge ui-tone-{% if access_role.active %}success{% else %}secondary{% endif %}">{{ access_role.active|yesno:_("Active,Inactive") }}</span>
       <span class="ui-chip"><code>{{ access_role.code }}</code></span>
-      <span class="ui-chip">{{ access_role.protected|yesno:_("Standard model, custom role") }}</span>
+      <span class="ui-chip">{{ access_role.protected|yesno:_("Standard model,Custom role") }}</span>
     </div>
   </div>
   <div class="page-header-actions">

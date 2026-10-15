@@ -36,7 +36,7 @@
           <td>{{ item.code }}</td>
           <td>{{ item.name }}</td>
           <td>{{ item.seat_total }}</td>
-          <td>{{ item.active|yesno:_("Active, inactive") }}</td>
+          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">
             <a href="{% scope_link %}{% url 'management:job-position-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>
           </td>

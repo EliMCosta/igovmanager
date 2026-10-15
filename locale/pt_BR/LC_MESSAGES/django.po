@@ -4481,6 +4481,9 @@ msgstr "Papéis padrão protegidos não podem ser desprotegidos."
 msgid "Protected standard roles cannot be deleted."
 msgstr "Papéis padrão protegidos não podem ser excluídos."
 
+msgid "Protected standard roles cannot be disabled."
+msgstr "Papéis padrão protegidos não podem ser desativados."
+
 msgid "Disable the role to preserve the history."
 msgstr "Desative o papel para preservar o histórico."
 
@@ -5011,9 +5014,6 @@ msgstr "Achados e providências"
 
 msgid "Modules and menus"
 msgstr "Módulos e menus"
-
-msgid "roles and permissions"
-msgstr "Papéis e permissões"
 
 msgid "Auxiliary lists"
 msgstr "Listas auxiliares"
@@ -5729,8 +5729,9 @@ msgstr ""
 msgid "Business version"
 msgstr "Versão de negócio"
 
-msgid "Writing permissions require explicit reading:"
-msgstr "As permissões de escrita exigem leitura explícita: "
+#, python-brace-format
+msgid "Writing permissions require explicit reading: {value0}."
+msgstr "As permissões de escrita exigem leitura explícita: {value0}."
 
 msgid "Suggest a version"
 msgstr "Sugerir versão"
@@ -11186,7 +11187,7 @@ msgstr ""
 msgid "Segregation rule removed."
 msgstr "Regra de segregação removida."
 
-msgid "role saved."
+msgid "Role saved."
 msgstr "Papel salvo."
 
 msgid "Combine access permissions and apply the role by scope."
@@ -11199,13 +11200,13 @@ msgstr "Cópia de {value0}"
 msgid "Cloned role."
 msgstr "Papel clonado."
 
-msgid "role disabled; attributions and history were preserved."
+msgid "Role disabled; assignments and history were preserved."
 msgstr "Papel desativado; atribuições e histórico foram preservados."
 
-msgid "roles synchronized by LDAP should be changed in the directory."
+msgid "Roles synchronized by LDAP should be changed in the directory."
 msgstr "Papéis sincronizados pelo LDAP devem ser alterados no diretório."
 
-msgid "role assigned."
+msgid "Role assigned."
 msgstr "Papel atribuído."
 
 msgid "role assignment"
@@ -22686,9 +22687,6 @@ msgstr ""
 msgid "All approved results"
 msgstr "Todos os resultados aprovados"
 
-msgid "compliance:report-download"
-msgstr "conformidade:report-download"
-
 msgid "No export requested."
 msgstr "Nenhuma exportação solicitada."
 
@@ -25421,7 +25419,7 @@ msgstr "Motivo da reatribuição"
 msgid "Confirm reallocation"
 msgstr "Confirmar reatribuição"
 
-msgid "Settings · roles and permissions"
+msgid "Settings · Roles and permissions"
 msgstr "Configurações · Papéis e permissões"
 
 msgid "Duplicate"
@@ -35994,8 +35992,8 @@ msgstr "Vínculos de execução atualizados."
 msgid "You do not have permission to create projects."
 msgstr "Você não possui permissão para criar projetos."
 
-msgid "Create project for"
-msgstr "Criar projeto para "
+msgid "Create project for {value0}"
+msgstr "Criar projeto para {value0}"
 
 msgid ""
 "Data filled out from the action of the plan. Review those responsible, the "
@@ -53569,11 +53567,8 @@ msgstr "Mover entrega"
 msgid "Confirm return"
 msgstr "Confirmar devolução"
 
-msgid "Standard model, custom role"
-msgstr "Modelo padrão, Papel personalizado"
-
-msgid "Active, inactive"
-msgstr "Ativa,Inativa"
+msgid "Standard model,Custom role"
+msgstr "Modelo padrão,Papel personalizado"
 
 msgid "Close menu"
 msgstr "Fechar menu"
@@ -68875,3 +68870,6 @@ msgstr "Preencha os campos obrigatórios antes de concluir: %(fields)s."
 
 msgid "Custom fields saved."
 msgstr "Campos personalizados salvos."
+
+msgid "The owner must be able to update contract inspection in the contract unit."
+msgstr "O responsável deve poder atualizar a fiscalização de contratos na unidade do contrato."

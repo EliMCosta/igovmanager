@@ -325,6 +325,13 @@ INSTRUMENTATIONS = {
     for kind in {kind for item in REGISTRY for kind in item.subject_types}
 }
 BY_PROCESS = {key: item for item in REGISTRY for key in item.process_keys}
+
+
+def counted_by_volume(key) -> bool:
+    """Workflows counted by volume have no executions to list, only operation tallies."""
+    return getattr(BY_PROCESS.get(key), "volume", False)
+
+
 OBSERVED = frozenset(pair for item in REGISTRY for pair in item.observed)
 
 # Catalog processes whose platform records are observed only partly, with the reason.

@@ -62,7 +62,7 @@ def validate_role_capabilities(sender, instance, action, reverse, pk_set, **kwar
         # relation is public and is frequently changed directly by imports or
         # administration scripts.  Enforce the read prerequisite at that
         # boundary too, including when a read capability is removed.
-        from .permissions import missing_read_capabilities
+        from .permissions import missing_read_capabilities, missing_read_message
 
         current = set(instance.capabilities.values_list("code", flat=True))
         values = {str(value) for value in pk_set}
@@ -72,9 +72,7 @@ def validate_role_capabilities(sender, instance, action, reverse, pk_set, **kwar
             current.difference_update(values)
         missing = missing_read_capabilities(current)
         if missing:
-            raise ValidationError(
-                gettext("Writing permissions require explicit reading:") + ", ".join(sorted(missing)) + "."
-            )
+            raise ValidationError(missing_read_message(missing))
 
 
 def _request_metadata(request) -> dict[str, str]:

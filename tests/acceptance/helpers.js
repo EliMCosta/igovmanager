@@ -125,6 +125,23 @@ function paginatedResults(payload) {
   return Array.isArray(payload) ? payload : payload.results || [];
 }
 
+// A control is open in one active campaign at a time (compliance/services/workflow.py): cancel
+// the campaigns an interrupted earlier run left open on it, keeping the synthetic seed's.
+async function releaseControl(page, programControl, keep) {
+  const api = "/api/v1/management/compliance/";
+  const holding = new Set((await apiList(page, `${api}assessments/`))
+    .filter(item => item.program_control === programControl && !["APPROVED", "REMOVED"].includes(item.state))
+    .map(item => item.campaign));
+  for (const campaign of await apiList(page, `${api}campaigns/`)) {
+    if (!holding.has(campaign.id) || campaign.id === keep || campaign.status !== "ACTIVE") continue;
+    const response = await page.request.post(`${api}campaigns/${campaign.id}/cancel/`, {
+      data: { reason: "Left open by an interrupted acceptance run" },
+      headers: { "X-CSRFToken": await csrfToken(page) },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+}
+
 module.exports = {
   apiList,
   loadTranslations,
@@ -138,6 +155,7 @@ module.exports = {
   hrefTo,
   login,
   paginatedResults,
+  releaseControl,
   resetSession,
   reveal,
   setLanguage,

@@ -42,7 +42,7 @@
           <td>
             <a href="{% scope_link %}{% url 'management:unit-positions' item.pk %}{% endscope_link %}">{% blocktranslate with filled=item.position_filled total=item.position_total %}{{ filled }} of {{ total }} filled{% endblocktranslate %}</a>
           </td>
-          <td>{{ item.active|yesno:_("Active, inactive") }}</td>
+          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">
             <a href="{% scope_link %}{% url 'management:unit-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>
           </td>

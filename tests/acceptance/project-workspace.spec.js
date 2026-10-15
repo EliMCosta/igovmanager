@@ -69,8 +69,8 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   const start = new Date(`${fixture.start}T12:00:00Z`);
   start.setUTCDate(start.getUTCDate() + 2);
   const end = new Date(start); end.setUTCDate(end.getUTCDate() + 1);
-  await page.getByLabel(/^New Start/).fill(start.toISOString().slice(0, 10));
-  await page.getByLabel(/^New End/).fill(end.toISOString().slice(0, 10));
+  await page.getByLabel(/^New start(?! of project)/).fill(start.toISOString().slice(0, 10));
+  await page.getByLabel(/^New end/).fill(end.toISOString().slice(0, 10));
   await page.getByRole("button", { name: "Simulate", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Proposed impact" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Validate integration", exact: true })).toBeVisible();

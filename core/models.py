@@ -690,6 +690,9 @@ class AccessRole(ImmutableIdentityModel):
                 raise ValidationError(
                     {"protected": gettext("Protected standard roles cannot be unprotected.")}
                 )
+        # Disabling a standard role would lock out everyone the directory maps to it, ADMIN included.
+        if self.protected and not self.active and getattr(self, "_original_active", False):
+            raise ValidationError(gettext("Protected standard roles cannot be disabled."))
         from .sod import lock_access_changes
 
         with transaction.atomic():
@@ -697,6 +700,7 @@ class AccessRole(ImmutableIdentityModel):
             self.full_clean()
             super().save(*args, **kwargs)
             self._original_code = self.code
+            self._original_active = self.active
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.protected:
@@ -727,6 +731,7 @@ class AccessRole(ImmutableIdentityModel):
         instance = super().from_db(db, field_names, values)
         instance._original_code = instance.code
         instance._original_protected = instance.protected
+        instance._original_active = instance.active
         return instance
 
 

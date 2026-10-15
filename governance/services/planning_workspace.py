@@ -1671,10 +1671,15 @@ def monitoring_workspace(period, user, *, mine=False):
                 ),
             }
         )
-    can_monitor = False
+    can_monitor = can_review = False
     try:
         domain.ensure_cycle_monitor(user, cycle, action="publish")
         can_monitor = True
+    except PermissionDenied:
+        pass
+    try:
+        domain.ensure_cycle_monitor(user, cycle)
+        can_review = True
     except PermissionDenied:
         pass
 
@@ -1720,11 +1725,14 @@ def monitoring_workspace(period, user, *, mine=False):
         "monitoring_context": context,
         "monitoring_query": urlencode(context),
         "monitoring_pending": pending,
+        # Linked only for whom the review form admits (pdca_views.review_edit).
         "missing_analyses": [
             (
                 action,
                 reverse("management:planning-review-create", args=[revision.pk, period.pk])
-                + f"?action={action.pk}",
+                + f"?action={action.pk}"
+                if can_review
+                else "",
             )
             for action in visible(pdca.missing_analyses(period), user, cycle)
         ]

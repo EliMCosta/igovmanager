@@ -151,7 +151,7 @@
 {% if missing_analyses %}
 <div class="ui-alert ui-alert-warning" role="status" data-missing-analyses>
   <strong>{% translate "PDCA analyses still missing to close the period:" %}</strong>
-  <ul>{% for action, url in missing_analyses %}<li>{% module_link url %}<a href="{% scope_link %}{{ url }}{% endscope_link %}">{{ action }}</a>{% endmodule_link %}</li>{% endfor %}</ul>
+  <ul>{% for action, url in missing_analyses %}<li>{% if url %}{% module_link url %}<a href="{% scope_link %}{{ url }}{% endscope_link %}">{{ action }}</a>{% endmodule_link %}{% else %}{{ action }}{% endif %}</li>{% endfor %}</ul>
 </div>
 {% endif %}
 <p>{% translate "The authorized monitoring team submits the period after checking all required updates and evidence." %} {% translate "Cycle coordinator:" %} {{ period.plan_revision.plan.cycle.owner|person_label }}.</p>

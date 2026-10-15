@@ -1,0 +1,113 @@
+const { expect, test } = require("@playwright/test");
+
+const { hrefTo, login, resetSession, reveal } = require("./helpers");
+
+test("contract manager records, follows up and closes a contract; the unit's inspector reads it without editing", async ({ page }) => {
+  test.setTimeout(90000);
+  const suffix = Date.now().toString(36);
+  const year = new Date().getFullYear();
+  const object = `Network maintenance ${suffix}`;
+  const obligation = `Monthly availability report ${suffix}`;
+  const field = id => reveal(page.locator(`#id_${id}`));
+  const save = () => page.getByRole("button", { name: "Save", exact: true }).click();
+  const metric = label => page.locator(".metric-card").filter({ has: page.getByText(label, { exact: true }) });
+  const nextAction = page.locator(".workflow-next-action");
+
+  await login(page, "elena.contratos");
+  await page.goto("/manage/portfolio/contracts/");
+  await page.getByRole("link", { name: "New contract", exact: true }).click();
+  await (await field("number")).fill(`PW-${suffix}`);
+  await (await field("year")).fill(String(year));
+  await (await field("unit")).selectOption({ label: "ADM — Administration and Contracts" });
+  await (await field("supplier")).selectOption({ label: "[ACE] Digital Support Ltd." });
+  await (await field("object")).fill(object);
+  await (await field("procurement_process")).fill(`PROC-${suffix}`);
+  await save();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(object);
+  const detail = new URL(page.url()).pathname;
+  const edit = `${detail}edit/`;
+  // The value and term come from the original instrument; the manager from the people responsible.
+  await expect(nextAction).toContainText("Complete the contract record");
+  await expect(nextAction).toContainText("Add the original instrument: duration, amount");
+  await expect(nextAction).toContainText("Designate the people responsible: manager");
+
+  await page.getByRole("link", { name: "Add instrument", exact: true }).click();
+  await expect(page.locator("#id_instrument_type")).toHaveValue("ORIGINAL");
+  await (await field("identifier")).fill(`CT-${suffix}`);
+  await (await field("start_date")).fill(`${year}-01-01`);
+  await (await field("end_date")).fill(`${year + 1}-12-31`);
+  await (await field("value")).fill("480000");
+  await (await field("signed_at")).fill(`${year}-01-01`);
+  await save();
+
+  await page.getByRole("link", { name: "Add person responsible", exact: true }).click();
+  await (await field("role")).selectOption({ label: "Manager" });
+  await (await field("user")).selectOption({ label: "Elena Contratos (elena.contratos)" });
+  await save();
+
+  await page.getByRole("link", { name: "Add financial entry", exact: true }).click();
+  await (await field("entry_type")).selectOption({ label: "Commitment" });
+  await (await field("reference")).fill(`NE-${suffix}`);
+  await (await field("amount")).fill("120000");
+  await (await field("occurred_on")).fill(new Date().toISOString().slice(0, 10));
+  await save();
+
+  await page.getByRole("link", { name: "Add obligation", exact: true }).click();
+  await (await field("title")).fill(obligation);
+  await (await field("description")).fill("Deliver the availability report by the fifth business day.");
+  // The owner updates the obligation, so readers and auditors are not offered.
+  const owner = await field("owner");
+  for (const onlyReads of ["Iris Leitora (iris.leitora)", "Hugo Auditor (hugo.auditor)"]) {
+    await expect(owner.locator("option", { hasText: onlyReads }), `owner picker offers ${onlyReads}`).toHaveCount(0);
+  }
+  await owner.selectOption({ label: "Fabio Fiscal (fabio.fiscal)" });
+  await (await field("due_date")).fill(`${year + 1}-01-05`);
+  await save();
+
+  await page.locator(`[aria-label="Edit"]${hrefTo(edit)}`).click();
+  await (await field("payment_process")).fill(`PAY-${suffix}`);
+  await save();
+
+  await expect(page).toHaveURL(url => url.pathname === detail);
+  await expect(nextAction).not.toContainText("Complete the contract record");
+  await expect(metric("Current value")).toContainText("480,000.00");
+  await expect(metric("Uncommitted balance")).toContainText("360,000.00");
+  await expect(metric("Committed")).toContainText("120,000.00");
+  await expect(metric("End of validity")).toContainText(`12/31/${year + 1}`);
+  const original = page.getByRole("row").filter({ hasText: "Original contract" });
+  await expect(original).toContainText(`01/01/${year} to 12/31/${year + 1}`);
+  await expect(original).toContainText("480,000.00");
+  await expect(page.getByRole("row").filter({ hasText: `NE-${suffix}` })).toContainText("Commitment");
+  await expect(page.getByRole("row").filter({ hasText: obligation })).toContainText("Pending");
+  await expect(page.locator(".person-row").filter({ hasText: "Elena Contratos" })).toContainText("Manager");
+  await expect(page.locator("main")).toContainText(`PAY-${suffix}`);
+
+  // The unit's inspector opens it and updates the obligation he owns; the contract record stays with managers.
+  await resetSession(page);
+  await login(page, "fabio.fiscal");
+  expect((await page.goto(detail)).status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(object);
+  await expect(metric("Current value")).toContainText("480,000.00");
+  await expect(page.getByRole("row").filter({ hasText: obligation })
+    .getByRole("link", { name: "Update compliance", exact: true })).toBeVisible();
+  await expect(page.locator(hrefTo(edit))).toHaveCount(0);
+  for (const url of ["/manage/portfolio/contracts/create/", edit]) {
+    expect((await page.goto(url)).status(), url).toBe(403);
+  }
+
+  await resetSession(page);
+  await login(page, "elena.contratos");
+  await page.goto(detail);
+  await page.getByRole("button", { name: "Close contract", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Close contract" });
+  await expect(dialog).toContainText("There is 1 pending obligation.");
+  await expect(dialog).toContainText("There is a committed amount not yet recognized of");
+  await dialog.getByLabel("Reason").fill("Scope delivered; the service moves to a new contract.");
+  await dialog.getByLabel("Achievement of objectives").fill("Availability targets met all year.");
+  await dialog.getByLabel("Lessons learned").fill("Plan the transition three months ahead.");
+  await dialog.getByRole("button", { name: "Confirm change", exact: true }).click();
+  await expect(nextAction).toContainText("Contract closed");
+  await expect(page.locator(".page-header .ui-badge").first()).toHaveText("Closed");
+  await expect(page.locator("main")).toContainText("Availability targets met all year.");
+  await expect(page.locator(hrefTo(edit))).toHaveCount(0);
+});

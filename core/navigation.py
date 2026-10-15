@@ -406,7 +406,7 @@ ITEMS = {
         "settings-api-access", gettext_lazy("API and MCP access"), "management:api-access", "settings"
     ),
     "settings-roles": NavigationItem(
-        "settings-roles", gettext_lazy("roles and permissions"), "management:access-role-list", "settings"
+        "settings-roles", gettext_lazy("Roles and permissions"), "management:access-role-list", "settings"
     ),
     "settings-units": NavigationItem(
         "settings-units", gettext_lazy("Organizational units"), "management:unit-list", "settings"

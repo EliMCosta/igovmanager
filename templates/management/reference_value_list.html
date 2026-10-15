@@ -34,7 +34,7 @@
           <td>{{ item.get_kind_display }}</td>
           <td>{{ item.code }}</td>
           <td>{{ item.label }}</td>
-          <td>{{ item.active|yesno:_("Active, inactive") }}</td>
+          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">
             <a href="{% scope_link %}{% url 'management:reference-value-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>
           </td>

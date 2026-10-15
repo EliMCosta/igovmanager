@@ -223,6 +223,36 @@ def test_access_role_code_is_immutable_on_the_instance_that_created_it():
 
 
 @pytest.mark.django_db
+def test_standard_roles_cannot_be_disabled_and_one_disabled_earlier_can_be_reactivated(client, user_factory):
+    from governance.forms import AccessRoleForm
+
+    admin = user_factory(role=Role.ADMIN, unit=None)
+    client.force_login(admin)
+    detail = reverse("management:access-role-detail", args=[Role.ADMIN])
+
+    # Disabling ADMIN, or any role the directory maps, would lock its whole group out of login.
+    assert "Disable role" not in client.get(detail).content.decode()
+    assert AccessRoleForm(instance=AccessRole.objects.get(pk=Role.ADMIN)).fields["active"].disabled
+    refused = client.post(
+        reverse("management:access-role-deactivate", args=[Role.ADMIN]), HTTP_REFERER=detail, follow=True
+    )
+    assert "Protected standard roles cannot be disabled." in refused.content.decode()
+    api = client.patch(
+        f"/api/v1/settings/roles/{Role.ADMIN}/", {"active": False}, content_type="application/json"
+    )
+    assert api.status_code == 400
+    assert AccessRole.objects.get(pk=Role.ADMIN).active
+    assert not AuditEvent.objects.filter(action="settings.role.deactivated").exists()
+
+    AccessRole.objects.filter(pk=Role.VIEWER).update(active=False)
+    viewer = AccessRole.objects.get(pk=Role.VIEWER)
+    assert not AccessRoleForm(instance=viewer).fields["active"].disabled
+    viewer.active = True
+    viewer.save()
+    assert AccessRole.objects.get(pk=Role.VIEWER).active
+
+
+@pytest.mark.django_db
 def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(unit, user_factory):
     role = AccessRole.objects.create(
         code="BODY_MEMBER",
@@ -593,6 +623,23 @@ def test_access_role_web_rolls_back_when_semantic_audit_fails(client, user_facto
             )
 
     assert not AccessRole.objects.filter(pk="ROLLBACK_ROLE").exists()
+
+
+@pytest.mark.django_db
+def test_write_permission_without_its_read_names_the_missing_permission(client, user_factory):
+    client.force_login(user_factory(role=Role.ADMIN, unit=None))
+    response = client.post(
+        reverse("management:access-role-create"),
+        {
+            "code": "WRITE_ONLY",
+            "name": "Write only",
+            "active": True,
+            "capabilities": ["contracts.records.update"],
+        },
+    )
+
+    assert "Writing permissions require explicit reading: Contracts — Read." in response.content.decode()
+    assert not AccessRole.objects.filter(pk="WRITE_ONLY").exists()
 
 
 @pytest.mark.django_db

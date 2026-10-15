@@ -403,11 +403,32 @@ class ContractObligation(TimeStampedUUIDModel):
             ReferenceValueKind.OBLIGATION_FREQUENCY,
             "frequency",
         )
-        previous_status = (
-            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
-            if self.pk
-            else None
+        previous = (
+            type(self).objects.filter(pk=self.pk).values("status", "owner_id").first() if self.pk else None
         )
+        previous_status = previous["status"] if previous else None
+        # The owner updates the compliance, so a new owner needs inspection update in the contract unit.
+        if (
+            self.owner_id
+            and self.contract_id
+            and self.owner_id != (previous["owner_id"] if previous else None)
+            and not (
+                self.owner.is_active
+                and has_action_capability(
+                    self.owner,
+                    CapabilityCode.CONTRACTS_INSPECT,
+                    "update",
+                    unit_id=str(self.contract.unit_id or ""),
+                )
+            )
+        ):
+            raise ValidationError(
+                {
+                    "owner": gettext(
+                        "The owner must be able to update contract inspection in the contract unit."
+                    )
+                }
+            )
         # Only a status change is checked, so records closed before this rule stay editable.
         if self.status != previous_status:
             if self.status == ObligationStatus.COMPLIANT and not self.evidence_url:

@@ -42,7 +42,7 @@ from core.models import (
     UserIdentity,
 )
 from core.people import people
-from core.permissions import missing_read_capabilities
+from core.permissions import missing_read_capabilities, missing_read_message
 from core.semver_forms import configure_version_form
 from core.widgets import PrivateFileInput
 from governance.models import (
@@ -731,16 +731,16 @@ FIELD_DESCRIPTIONS = {
 }
 
 
-def _limit_people(form, capability, **actions):
+def _limit_people(form, capability, units=None, **actions):
     """Offer only people who can act on the record (not readers or auditors), plus its current ones.
 
-    ponytail: any unit, since the unit is picked in the same form; the services still check the unit.
+    ponytail: ``units`` None means any unit, for a unit picked in the same form; the services still check it.
     """
     from work.permissions import eligible_users
 
     for name, action in actions.items():
         form.fields[name].queryset = eligible_users(
-            None, capability=capability, action=action, include=[getattr(form.instance, f"{name}_id", None)]
+            units, capability=capability, action=action, include=[getattr(form.instance, f"{name}_id", None)]
         )
 
 
@@ -1327,6 +1327,9 @@ class AccessRoleForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.fields["code"].disabled = True
+        # Standard roles stay active; a legacy inactive one can still be reactivated.
+        if self.instance.protected and self.instance.active:
+            self.fields["active"].disabled = True
 
     def clean_code(self):
         code = self.cleaned_data["code"].strip().upper()
@@ -1353,12 +1356,7 @@ class AccessRoleForm(StyledModelForm):
         if capabilities is not None:
             missing = missing_read_capabilities(capability.code for capability in capabilities)
             if missing:
-                self.add_error(
-                    "capabilities",
-                    gettext("Writing permissions require explicit reading:")
-                    + ", ".join(sorted(missing))
-                    + ".",
-                )
+                self.add_error("capabilities", missing_read_message(missing))
         return cleaned_data
 
 
@@ -1664,16 +1662,11 @@ class ContractAssignmentForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from work.permissions import eligible_users
-
         self.fields["name"].required = False
         # Designated people record the inspection, which needs inspection create in the contract unit.
         if self.instance.contract_id:
-            self.fields["user"].queryset = eligible_users(
-                {self.instance.contract.unit_id},
-                capability=CapabilityCode.CONTRACTS_INSPECT,
-                action="create",
-                include=[self.instance.user_id],
+            _limit_people(
+                self, CapabilityCode.CONTRACTS_INSPECT, {self.instance.contract.unit_id}, user="create"
             )
 
     def clean(self):
@@ -1938,6 +1931,14 @@ class ContractObligationForm(StyledModelForm):
             "penalty_terms": forms.Textarea(attrs={"rows": 3}),
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The owner updates the obligation's compliance, which needs inspection update in the contract unit.
+        if self.instance.contract_id:
+            _limit_people(
+                self, CapabilityCode.CONTRACTS_INSPECT, {self.instance.contract.unit_id}, owner="update"
+            )
 
 
 class ContractPerformanceReviewForm(StyledModelForm):
@@ -3273,15 +3274,10 @@ class ContinuityPlanForm(StyledModelForm):
 
 class ContinuityExerciseForm(StyledModelForm):
     def __init__(self, *args, plan=None, **kwargs):
-        from work.permissions import eligible_users
-
         super().__init__(*args, **kwargs)
         # The lead records the result, which takes execution in the plan's unit.
-        self.fields["led_by"].queryset = eligible_users(
-            {plan.unit_id} if plan else None,
-            capability=CapabilityCode.CONTINUITY_MANAGE,
-            action="execute",
-            include=[self.instance.led_by_id],
+        _limit_people(
+            self, CapabilityCode.CONTINUITY_MANAGE, {plan.unit_id} if plan else None, led_by="execute"
         )
 
     class Meta:
@@ -3672,14 +3668,13 @@ class PlanningCycleForm(StyledModelForm):
             "Submitting the plan sends the draft to this committee for appraisal."
         )
         from governance.services.planning_access import cycle_unit_ids
-        from work.permissions import eligible_users
 
         # initialize_cycle() requires the owner to update planning throughout the scope.
-        self.fields["owner"].queryset = eligible_users(
+        _limit_people(
+            self,
+            CapabilityCode.PLANNING_MANAGE,
             None if self.instance._state.adding else cycle_unit_ids(self.instance),
-            capability=CapabilityCode.PLANNING_MANAGE,
-            action="update",
-            include=[self.instance.owner_id],
+            owner="update",
         )
         if self.instance._state.adding:
             self.initial.setdefault("external_decisions", False)

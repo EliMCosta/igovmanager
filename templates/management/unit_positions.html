@@ -76,7 +76,7 @@
           <td>
             {% for role in item.default_roles.all %}<span class="ui-badge ui-tone-light">{{ role.display_name }}</span> {% empty %}—{% endfor %}
           </td>
-          <td>{{ item.active|yesno:_("Active, inactive") }}</td>
+          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">
             {% if can_update %}<a class="me-2" href="{% scope_link %}{% url 'management:position-edit' unit.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% if item.occupant %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:position-vacate' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet p-0" data-confirm="{% translate "Vacate this position? The occupant loses the roles granted by it." %}">{% translate "Vacate" %}</button></form>{% endif %}{% endif %}{% if can_delete and not item.occupant %} <form class="inline" method="post" action="{% scope_link %}{% url 'management:position-delete' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this vacant position?" %}">{% translate "Remove" %}</button></form>{% endif %}
           </td>

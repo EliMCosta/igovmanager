@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { csrfToken, endsWith, expectManagementHome, expectPage, login, resetSession } = require("./helpers");
+const { csrfToken, endsWith, expectManagementHome, expectPage, login, releaseControl, resetSession } = require("./helpers");
 
 test.use({ actionTimeout: 10000 });
 
@@ -54,6 +54,7 @@ async function seed(page) {
 }
 async function newCampaign(page) {
   const { program, assessment } = await seed(page);
+  await releaseControl(page, assessment.program_control, assessment.campaign);
   const campaign = await mutate(page, "post", "campaigns/", {
     program: program.id, name: `Compliance acceptance ${unique()}`, starts_on: day(), due_date: day(20),
     controls: [assessment.program_control], reviewer: assessment.reviewer,
@@ -95,7 +96,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Program ${suffix}`);
   const programId = page.url().split("/").at(-2);
-  const release = (await list(page, "catalogs"))[0];
+  const release = (await list(page, "catalog"))[0];
   await page.goto(WEB + `programs/${programId}/revisions/create/`);
   await page.locator('[name="release"]').selectOption(release.id);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -138,8 +139,9 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   await session(page, "diego.arquiteto");
   const url = WEB + `assessments/${assessment.id}/`;
   await page.goto(url);
-  await page.getByRole("button", { name: "Submit evaluation", exact: true }).click();
-  await expect(page.locator(".ui-alert-danger")).toContainText("overall result");
+  // Submission waits until the items under Next action are resolved, starting with the overall result.
+  await expect(page.getByRole("button", { name: "Submit evaluation", exact: true })).toBeDisabled();
+  await expect(page.locator(".workflow-next-action")).toContainText("overall result");
   await page.getByRole("link", { name: "Perform assessment", exact: true }).click();
   await page.locator('#id_result').selectOption("CONFORME");
   await page.locator('[name="actual_maturity"][value="3"]').check();
@@ -220,7 +222,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await expect(page.getByRole("heading", { level: 1 })).toContainText(reference);
   const url = page.url();
   const id = url.split("/").at(-2);
-  await mutate(page, "post", `audit-diligences/${id}/close/`, { notes: "Before sending" }, 400);
+  await mutate(page, "post", `diligences/${id}/close/`, { notes: "Before sending" }, 400);
   await session(page, "diego.arquiteto");
   await page.goto(url);
   await page.getByRole("link", { name: "Request extension", exact: true }).click();
@@ -231,8 +233,8 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await page.locator('[name="requested_due_date"]').fill(day(20));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(url);
-  const extension = (await list(page, "audit-diligence-extensions")).find(item => item.diligence === id);
-  await mutate(page, "post", `audit-diligence-extensions/${extension.id}/approve/`, {}, 400);
+  const extension = (await list(page, "diligence-extensions")).find(item => item.diligence === id);
+  await mutate(page, "post", `diligence-extensions/${extension.id}/approve/`, {}, 400);
   await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "First version of the response" }, "Submit for second-line review");
   await expect(page.locator(".content-heading")).toContainText("In review");
   await session(page, "carla.conformidade");
@@ -252,7 +254,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await expect(page.locator(".content-heading")).toContainText("Answered");
   await submitForm(page, `form${endsWith("action", "/close/")}`, { notes: "Receipt confirmed by the auditors" }, "Close audit request");
   await expect(page.locator(".content-heading")).toContainText("Closed");
-  await mutate(page, "post", "audit-diligence-documents/", { diligence: id, direction: "RESPONSE", title: "Late document", url: "https://example.org/late" }, 400, true);
+  await mutate(page, "post", "diligence-documents/", { diligence: id, direction: "RESPONSE", title: "Late document", url: "https://example.org/late" }, 400, true);
 });
 
 test("external findings preserve records and independent response review", async ({ page }) => {

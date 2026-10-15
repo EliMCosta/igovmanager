@@ -72,7 +72,7 @@ for (const [language, createLabel, childLabel] of [
       await page.locator(`#improvement a${endsWith("href", "/start/")}`).click();
       await expect(page.locator('[name=title]')).toHaveValue(`Child process ${suffix}`);
       await page.locator('.form-actions-sticky button[type=submit]').click();
-      await expect(page.locator('nav[aria-label]').filter({ has: page.locator('[aria-current="step"]') })).toBeVisible();
+      await expect(page.locator('ol.workflow-stepper[aria-label] [aria-current="step"]')).toBeVisible();
     } finally {
       if (originalLanguage !== undefined && await page.locator('#language-select').count()) {
         await page.evaluate(() => { document.documentElement.style.fontSize = ''; });

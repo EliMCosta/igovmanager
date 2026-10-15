@@ -19,7 +19,7 @@ from core.unit_scope import scope_url
 from governance import process_reference as reference
 from governance.process_links import documentation_allowed, linked_process_ids
 from governance.services import architecture, bpm
-from governance.services.process_execution import readable_processes
+from governance.services.process_execution import counted_by_volume, readable_processes
 
 
 def destination_allowed(actor, route):
@@ -321,6 +321,7 @@ def detail(request, key):
             if key in readable_processes(request.user)
             and current_availability().route_enabled("management:process-monitoring-detail")
             else "",
+            "counted_by_volume": counted_by_volume(key),
         },
     )
 

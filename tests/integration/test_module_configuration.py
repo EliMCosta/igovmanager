@@ -443,7 +443,7 @@ def test_module_labels_follow_the_active_language():
     from core.module_access import MODULES
 
     with translation.override("es"):
-        assert str(MODULES["ppm"].label) == "Programas y carteras"
+        assert str(MODULES["ppm"].label) == "Programas y portafolios"
     with translation.override("pt-br"):
         assert str(MODULES["ppm"].label) == "Programas e portfólios"
 

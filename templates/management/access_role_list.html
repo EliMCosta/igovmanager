@@ -1,11 +1,11 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% block title %}{% translate "roles and permissions" %}{% endblock %}
+{% block title %}{% translate "Roles and permissions" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Settings" %}</span>
-    <h1 id="management-access-role-list-heading">{% translate "roles and permissions" %}</h1>
+    <h1 id="management-access-role-list-heading">{% translate "Roles and permissions" %}</h1>
     <p class="page-header-description">{% translate "Protected standard models and custom roles composed of permissions." %}</p>
   </div>
   <div class="page-header-actions">
@@ -36,7 +36,7 @@
           <td>{{ item.protected|yesno:_("Protected Pattern,Customized") }}</td>
           <td class="ui-cell-numeric">{{ item.capabilities.count }}</td>
           <td class="ui-cell-numeric">{{ item.assignment_count }}</td>
-          <td>{{ item.active|yesno:_("Active, inactive") }}</td>
+          <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
         </tr>
         {% empty %}
         <tr>

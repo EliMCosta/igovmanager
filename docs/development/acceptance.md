@@ -63,6 +63,8 @@ podman compose -f compose.acceptance.yml --profile test run --rm --no-deps \
 
 The second command includes installed Firefox and WebKit. UI workflows run in English, the source language; canonical-route and language-selector coverage also checks Portuguese and Spanish.
 
+`page-sweep.spec.js` is the stack-wide smoke check. It follows every `/manage/` link reachable by `operator.local`, visiting each route shape once. Workflow catalog pages are sampled, 15 keys per collection. A page fails on an error status, a script error, a console error (CSP violations included) or a failed asset or partial. The crawl is GET-only and takes about five minutes. The same spec opens every sidebar link of each persona and expects 200, so a menu never offers a page its role cannot open. A failure there is an application defect, not a test to adjust.
+
 Test the official GLPI 10 image:
 
 ```bash

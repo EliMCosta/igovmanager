@@ -106,7 +106,7 @@ def _catalog_matrix(user):
         if entry["key"] in monitoring.PARTIAL:  # also when its observable part is monitored
             status, note = "PARTIAL", monitoring.PARTIAL[entry["key"]]
         elif entry["key"] in monitoring.BY_PROCESS:
-            status, note = ("VOLUME" if _counted_by_volume(entry["key"]) else "INSTRUMENTED"), ""
+            status, note = ("VOLUME" if monitoring.counted_by_volume(entry["key"]) else "INSTRUMENTED"), ""
         else:
             status, note = "PENDING", ""
         rows.append({"entry": reference.localized(entry), "status": status, "note": note})
@@ -306,10 +306,6 @@ def _improvement(user, key, summary, started) -> dict | None:
     }
 
 
-def _counted_by_volume(key) -> bool:
-    return getattr(monitoring.BY_PROCESS[key], "volume", False)
-
-
 def _volume_page(request, key, entry):
     start, end, form = _period(request)
     volume = monitoring.volume(monitoring.operations(request.user, key), start, end)
@@ -355,7 +351,7 @@ def _volume_page(request, key, entry):
 @monitoring_read_required
 def process(request: HttpRequest, key: str) -> HttpResponse:
     entry = _require_process(request, key)
-    if _counted_by_volume(key):
+    if monitoring.counted_by_volume(key):
         return _volume_page(request, key, entry)
     start, end, form = _period(request)
     queryset = monitoring.executions(request.user, key)
@@ -433,7 +429,7 @@ FILTER_STATES = {state.value for state in ExecutionState}
 @monitoring_read_required
 def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     entry = _require_process(request, key)
-    if _counted_by_volume(key):
+    if monitoring.counted_by_volume(key):
         raise Http404  # no cases to list
     queryset = monitoring.executions(request.user, key).select_related("unit")
     names = _activity_names(key)
@@ -657,7 +653,7 @@ def _indicator_for_action(request, key, action):
 @require_POST
 def targets_save(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
-    if _counted_by_volume(key):
+    if monitoring.counted_by_volume(key):
         raise Http404
     values = {}
     for name, value in request.POST.items():

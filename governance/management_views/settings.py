@@ -845,7 +845,8 @@ def access_role_detail(request: HttpRequest, code: str) -> HttpResponse:
             "can_clone_role": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "create", unit_id=""
             ),
-            "can_deactivate_role": has_action_capability(
+            "can_deactivate_role": not role.protected
+            and has_action_capability(
                 request.user, CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "update", unit_id=""
             ),
         },
@@ -1033,7 +1034,7 @@ def access_role_edit(request: HttpRequest, code: str | None = None) -> HttpRespo
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
-            messages.success(request, gettext("role saved."))
+            messages.success(request, gettext("Role saved."))
             return redirect("management:access-role-detail", code=saved.code)
     return render(
         request,
@@ -1106,7 +1107,7 @@ def access_role_deactivate(request: HttpRequest, code: str) -> HttpResponse:
             object_id=role.code,
             actor=request.user,
         )
-    messages.success(request, gettext("role disabled; attributions and history were preserved."))
+    messages.success(request, gettext("Role disabled; assignments and history were preserved."))
     return redirect("management:access-role-detail", code=role.code)
 
 
@@ -1119,7 +1120,7 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
     assignment = get_object_or_404(RoleAssignment, pk=pk) if pk else None
     if assignment and assignment.source == AssignmentSource.LDAP:
-        raise PermissionDenied(gettext("roles synchronized by LDAP should be changed in the directory."))
+        raise PermissionDenied(gettext("Roles synchronized by LDAP should be changed in the directory."))
     if assignment and assignment.source == AssignmentSource.POSITION:
         raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
     # "Add assignment" on a user's page arrives with ?user=<pk>: start from that person.
@@ -1152,7 +1153,7 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
-            messages.success(request, gettext("role assigned."))
+            messages.success(request, gettext("Role assigned."))
             return redirect("management:user-detail", pk=item.user_id)
     return render(
         request,
@@ -1178,7 +1179,7 @@ def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
     _require_config_action(request, CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE, "delete")
     assignment = get_object_or_404(RoleAssignment, pk=pk)
     if assignment.source == AssignmentSource.LDAP:
-        raise PermissionDenied(gettext("roles synchronized by LDAP should be changed in the directory."))
+        raise PermissionDenied(gettext("Roles synchronized by LDAP should be changed in the directory."))
     if assignment.source == AssignmentSource.POSITION:
         raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
     user_id = assignment.user_id

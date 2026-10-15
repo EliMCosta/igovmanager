@@ -75,11 +75,14 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   expect(actionsResponse.status()).toBe(200);
   const action = paginatedResults(await actionsResponse.json()).find(item => item.code === "ACE-ACAO-01");
   expect(action).toBeTruthy();
+  // People run projects: technical accounts such as operator.local are not offered as manager or assignee.
+  await resetSession(page);
+  await loginInEnglish(page, "marta.projetos");
   await page.goto("/manage/portfolio/projects/create/");
   await page.getByLabel(/Code/).fill(`REV-${suffix}`);
   await page.getByLabel(/Title/).fill(projectTitle);
   await page.getByLabel(/Description/).fill("Delivery with verified acceptance.");
-  await (await reveal(page.locator("#id_manager"))).selectOption({ label: "Acceptance Operator (operator.local)" });
+  await (await reveal(page.locator("#id_manager"))).selectOption({ label: "Marta Projetos (marta.projetos)" });
   await (await reveal(page.locator("#id_unit"))).selectOption({ label: "TIC — Information and Communication Technology" });
   const service = page.locator('[data-catalog-kind="services"]').filter({ hasText: "Citizen Service Portal" });
   await (await reveal(service)).locator('[data-item-only]').check();
@@ -91,10 +94,10 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   const projectId = projectUrl.split("/").filter(Boolean).at(-1);
   await page.goto(`${projectUrl}edit/`);
   const planningIssues = page.locator("#project-activation-issues");
+  // The project manager cannot link plan actions: the issue names whom to ask instead of a Fix link.
   await expect(planningIssues).toContainText("A planning manager can link this project");
-  await expect(planningIssues.getByRole("link", { name: "Fix", exact: true })).toHaveAttribute(
-    "href", /^\/manage\/management\/strategy\/(?:\?|$)/,
-  );
+  await expect(planningIssues).toContainText("Ask: Bruno Governanca");
+  await expect(planningIssues.getByRole("link", { name: "Fix", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start project", exact: true })).toBeDisabled();
   await resetSession(page);
   await loginInEnglish(page, "bruno.governanca");
@@ -104,7 +107,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.getByRole("button", { name: "Link project", exact: true }).click();
   await expect(page.getByRole("link", { name: new RegExp(projectTitle) })).toBeVisible();
   await resetSession(page);
-  await loginInEnglish(page, "operator.local");
+  await loginInEnglish(page, "marta.projetos");
   await page.goto(`${projectUrl}edit/`);
   await page.locator('[data-task-workflow] [name="require_checklist"]').check();
   await page.locator('[data-task-workflow] button[type="submit"]').click();
@@ -112,7 +115,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.goto(`${projectUrl}views/work/`);
   await page.goto(await page.locator("[data-task-create]").getAttribute("href"));
   await page.getByLabel(/Title/).fill(taskTitle);
-  await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "Acceptance Operator (operator.local)" });
+  await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "Marta Projetos (marta.projetos)" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(taskTitle);
   const taskUrl = page.url();
