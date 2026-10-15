@@ -718,7 +718,8 @@ class ITProcess(TimeStampedUUIDModel):
                 candidate = f"{base[: 210 - len(str(suffix))]}-{suffix}"
             self.slug = candidate
         if not self._state.adding and kwargs.get("update_fields") is None and not kwargs.get("force_insert"):
-            # A stale copy of the process must not wind the element code sequence back.
+            # A stale copy of the process must not wind the element code sequence back. Trade-off: a
+            # full save becomes an UPDATE of the named fields (no insert fallback if the row is gone).
             kwargs["update_fields"] = [
                 f.name
                 for f in self._meta.concrete_fields

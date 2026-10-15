@@ -10,7 +10,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -612,7 +612,8 @@ def _code_elements(process_id, xml, known):
     """Codes the model elements under the process row lock (after the cycle's): (xml, {old id: new id})."""
     process = m.ITProcess.objects.select_for_update().get(pk=process_id)
     xml, counter, id_map = bpmn_ids.assign(xml, counter=process.next_element_seq, known=known)
-    m.ITProcess.objects.filter(pk=process_id).update(next_element_seq=counter)
+    if counter != process.next_element_seq:  # an audited write only when a number was taken
+        m.ITProcess.objects.filter(pk=process_id).update(next_element_seq=counter)
     return xml, id_map
 
 
@@ -634,8 +635,10 @@ def save_revision(actor, revision, *, xml, version, title=None):
         raise ValidationError(_("Remove the activity's context links before deleting it from the diagram."))
     known = bpmn_ids.ids(revision.xml) | (bpmn_ids.ids(revision.parent.xml) if revision.parent_id else set())
     xml, id_map = _code_elements(cycle.process_id, xml, known)
-    for old, new in id_map.items():  # only a legacy or hand-typed id is recoded; its links follow it
-        revision.element_references.filter(element_id=old).update(element_id=new)
+    if id_map:  # only a legacy or hand-typed id is recoded; its links follow it
+        revision.element_references.filter(element_id__in=id_map).update(
+            element_id=Case(*(When(element_id=old, then=Value(new)) for old, new in id_map.items()))
+        )
     revision.xml, revision.digest = xml, hashlib.sha256(xml.encode()).hexdigest()
     revision.version += 1
     revision.edited_by = actor

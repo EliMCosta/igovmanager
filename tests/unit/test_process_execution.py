@@ -189,3 +189,15 @@ def test_state_flow_end_path_depends_on_the_state_left_and_reopening_starts_over
     decision = GOVERNANCE_DECISIONS
     reopened = decision.classify(audited("UPDATE", {"status": "IMPLEMENTED"}, {"status": "OPEN", "owner": 4}))
     assert reopened == Fact("REOPEN_OPEN", 4) and decision.steps["REOPEN_OPEN"].starts
+
+
+def test_element_id_follows_the_diagram_builder():
+    assert monitoring.element_id({"id": "a", "type": "userTask"}) == "Activity_a"
+    assert monitoring.element_id({"id": "g", "type": "exclusiveGateway"}) == "Gateway_g"
+    assert monitoring.element_id({"id": "p", "type": "parallelGateway"}) == "Gateway_p"
+    assert monitoring.element_id({"id": "b", "type": "eventBasedGateway"}) == "Gateway_b"
+    assert monitoring.element_id({"id": "s", "type": "startEvent"}) == "Event_s"
+    assert (
+        monitoring.element_id({"id": "t", "type": "userTask", "element_id": "Activity_custom"})
+        == "Activity_custom"
+    )

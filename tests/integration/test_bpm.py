@@ -1776,3 +1776,14 @@ def test_legacy_random_ids_are_coded_with_their_element_links(actors, process):
     source.refresh_from_db()
     source = bpm.save_revision(author, source, xml=source.xml, version=source.version)
     assert list(source.element_references.values_list("element_id", flat=True)) == ["T-0015"]
+
+
+def test_a_save_that_takes_no_number_leaves_the_process_unaudited(actors, process):
+    author = actors[0]
+    revision = start(author, process).revisions.get()
+    trail = AuditEvent.objects.filter(object_type="governance.itprocess", object_id=str(process.pk))
+    before = trail.count()
+    revision = bpm.save_revision(author, revision, xml=revision.xml, version=revision.version)
+    assert trail.count() == before
+    bpm.save_revision(author, revision, xml=_add_task(revision.xml, "Activity_0x7"), version=revision.version)
+    assert trail.count() == before + 1

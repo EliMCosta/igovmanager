@@ -45,7 +45,7 @@ if (root) {
     do { element.id = `${prefix}-${String(nextCode++).padStart(4, '0')}`; } while (this._model.ids.assigned(element.id));
     this._model.ids.claim(element.id, element);
   };
-  function ReadOnlyCodes(propertiesPanel) { propertiesPanel.registerProvider(500, this); }
+  function ReadOnlyCodes(propertiesPanel) { propertiesPanel.registerProvider(400, this); }
   ReadOnlyCodes.$inject = ['propertiesPanel'];
   ReadOnlyCodes.prototype.getGroups = () => groups => {
     const general = groups.find(group => group.id === 'general');
