@@ -34,7 +34,7 @@ from governance.bpm_models import (
     ProcessModelRevision,
 )
 from governance.performance import MET, evaluate
-from governance.services import architecture, planning_value, service_management
+from governance.services import architecture, bpmn_ids, planning_value, service_management
 from work.models import TaskStatus
 
 CAP = CapabilityCode.PROCESSES_MANAGE
@@ -582,6 +582,8 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
     if parent and (parent.cycle_id != cycle.pk and parent.pk != cycle.baseline_id):
         raise ValidationError(_("Select a source revision from this cycle or its baseline."))
     xml = parent.xml if parent else (cycle.process.reference_snapshot.get("xml") or starter(cycle.process))
+    # The copy keeps its parent's element codes; anything else is coded from the process sequence.
+    xml, id_map = _code_elements(cycle.process_id, xml, bpmn_ids.ids(parent.xml) if parent else set())
     revision = ProcessModelRevision.objects.create(
         semver=semver or "",
         cycle=cycle,
@@ -596,10 +598,22 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
     if parent and parent.cycle_id == cycle.pk:
         for reference in parent.element_references.all():
             m.ProcessElementReference.objects.create(
-                revision=revision, element_id=reference.element_id, delivery=reference.delivery
+                revision=revision,
+                element_id=id_map.get(reference.element_id, reference.element_id),
+                delivery=reference.delivery,
             )
-    changed(cycle, actor, "BPM_MODEL_CREATED", revision=str(revision.pk))
+    changed(
+        cycle, actor, "BPM_MODEL_CREATED", revision=str(revision.pk), **({"id_map": id_map} if id_map else {})
+    )
     return revision
+
+
+def _code_elements(process_id, xml, known):
+    """Codes the model elements under the process row lock (after the cycle's): (xml, {old id: new id})."""
+    process = m.ITProcess.objects.select_for_update().get(pk=process_id)
+    xml, counter, id_map = bpmn_ids.assign(xml, counter=process.next_element_seq, known=known)
+    m.ITProcess.objects.filter(pk=process_id).update(next_element_seq=counter)
+    return xml, id_map
 
 
 @transaction.atomic
@@ -618,13 +632,22 @@ def save_revision(actor, revision, *, xml, version, title=None):
     elements = {e["id"] for e in parse_xml(xml)}
     if revision.element_references.exclude(element_id__in=elements).exists():
         raise ValidationError(_("Remove the activity's context links before deleting it from the diagram."))
+    known = bpmn_ids.ids(revision.xml) | (bpmn_ids.ids(revision.parent.xml) if revision.parent_id else set())
+    xml, id_map = _code_elements(cycle.process_id, xml, known)
+    for old, new in id_map.items():  # only a legacy or hand-typed id is recoded; its links follow it
+        revision.element_references.filter(element_id=old).update(element_id=new)
     revision.xml, revision.digest = xml, hashlib.sha256(xml.encode()).hexdigest()
     revision.version += 1
     revision.edited_by = actor
     if title:
         revision.title = title
     revision.save()
-    record_transition(revision, actor, "BPM_MODEL_SAVED", metadata={"digest": revision.digest})
+    record_transition(
+        revision,
+        actor,
+        "BPM_MODEL_SAVED",
+        metadata={"digest": revision.digest, **({"id_map": id_map} if id_map else {})},
+    )
     return revision
 
 

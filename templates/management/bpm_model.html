@@ -73,11 +73,11 @@
 <section class="panel mt-4">
   <h2>{% translate "Element context" %}</h2>
   {% for link in element_links %}
-  <p>{{ link.element }} · {% if link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.name }}</a>{% else %}{{ link.name }}{% endif %}
+  <p>{{ link.element|record_code }} · {% if link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.name }}</a>{% else %}{{ link.name }}{% endif %}
   </p>
   {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="reference" value="{{ link.id }}"><input type="hidden" name="version" value="{{ revision.version }}" data-bpm-version><button class="ui-button ui-button-secondary" name="operation" value="unlink">{% translate "Remove context link" %}</button></form>{% endif %}{% empty %}
   <p>{% translate "Reuse the cycle's practices, controls and delivery records for individual activities." %}</p>
-  {% endfor %}{% if editable %}<a class="ui-button ui-button-secondary" data-bpm-context href="{% scope_link %}{% url 'management:bpm-element-link' revision.pk %}{% endscope_link %}">{% translate "Link element to context" %}</a>{% endif %}
+  {% endfor %}{% if editable %}<p data-bpm-element-code hidden>{% translate "Selected element:" %} <span class="record-code" translate="no"></span></p><a class="ui-button ui-button-secondary" data-bpm-context href="{% scope_link %}{% url 'management:bpm-element-link' revision.pk %}{% endscope_link %}">{% translate "Link element to context" %}</a>{% endif %}
 </section>
 {% if editable or can_approve or can_return or can_derive %}
 <section class="panel mt-4">

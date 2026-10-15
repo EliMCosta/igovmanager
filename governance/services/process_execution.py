@@ -339,11 +339,12 @@ PARTIAL: dict[str, str] = {key: why for module in CATEGORIES for key, why in mod
 
 
 def element_id(node: dict) -> str:
-    if node["type"].endswith("Task"):
-        return f"Activity_{node['id']}"
-    if node["type"] == "exclusiveGateway":
-        return f"Gateway_{node['id']}"
-    return f"Event_{node['id']}"
+    """The catalog diagram id of a node, as frontend/process-diagram-builder.js names it."""
+    if node.get("element_id"):
+        return node["element_id"]
+    kind = node["type"]
+    prefix = "Activity" if kind.endswith("Task") else "Gateway" if kind.endswith("Gateway") else "Event"
+    return f"{prefix}_{node['id']}"
 
 
 def definition_for(process_key: str) -> ProcessDefinition:

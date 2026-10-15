@@ -11,6 +11,7 @@ import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css';
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import 'bpmn-js-bpmnlint/dist/assets/css/bpmn-js-bpmnlint.css';
 import './bpm-editor.css';
+import BpmnFactory from 'bpmn-js/lib/features/modeling/BpmnFactory';
 import { graphToBpmn } from './process-diagram-builder';
 
 const root = document.querySelector('[data-bpm-editor]');
@@ -27,10 +28,35 @@ if (root) {
   const texts = JSON.parse(document.getElementById('bpm-translations')?.textContent || '{}');
   const translate = (template, replacements = {}) =>
     (texts[template] || template).replace(/{([^}]+)}/g, (match, key) => replacements[key] ?? match);
+  // New elements get the readable code of their type (UT-0003) from the process sequence; the server
+  // confirms or recodes it on save. Codes are not editable, so the panel hides the id fields.
+  let nextCode = config.next_seq || 1;
+  const codePrefix = type => {
+    const name = type.startsWith('bpmn:') ? type.slice(5) : '';
+    return name && (config.prefixes[name[0].toLowerCase() + name.slice(1)]
+      || (/(Task|Activity|SubProcess|Transaction)$/.test(name) ? 'A' : /Event$/.test(name) ? 'EV' : /Gateway$/.test(name) ? 'G' : ''));
+  };
+  function CodedBpmnFactory(moddle) { BpmnFactory.call(this, moddle); }
+  CodedBpmnFactory.prototype = Object.create(BpmnFactory.prototype);
+  CodedBpmnFactory.$inject = ['moddle'];
+  CodedBpmnFactory.prototype._ensureId = function (element) {
+    const prefix = !element.id && codePrefix(element.$type);
+    if (!prefix) { BpmnFactory.prototype._ensureId.call(this, element); return; }
+    do { element.id = `${prefix}-${String(nextCode++).padStart(4, '0')}`; } while (this._model.ids.assigned(element.id));
+    this._model.ids.claim(element.id, element);
+  };
+  function ReadOnlyCodes(propertiesPanel) { propertiesPanel.registerProvider(500, this); }
+  ReadOnlyCodes.$inject = ['propertiesPanel'];
+  ReadOnlyCodes.prototype.getGroups = () => groups => {
+    const general = groups.find(group => group.id === 'general');
+    if (general) general.entries = general.entries.filter(entry => !['id', 'processId'].includes(entry.id));
+    return groups;
+  };
   const modeler = config.editable ? new Modeler({ container: root.querySelector('[data-bpm-canvas]'),
     propertiesPanel: { parent: root.querySelector('[data-bpm-properties]') },
     additionalModules: [BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, lintModule,
-      { translate: ['value', translate] }], linting })
+      { translate: ['value', translate], bpmnFactory: ['type', CodedBpmnFactory],
+        __init__: ['readOnlyCodes'], readOnlyCodes: ['type', ReadOnlyCodes] }], linting })
     : new Viewer({ container: root.querySelector('[data-bpm-canvas]') });
   let dirty = false;
   let sequence = 0;
@@ -79,20 +105,37 @@ if (root) {
       config.version = data.version;
       document.querySelectorAll('[data-bpm-decision] [name=version], [data-bpm-version]').forEach(input => { input.value = data.version; });
       dirty = sequence !== atSave;
-      if (source && !dirty) source.value = xml;
+      if (data.xml && !dirty) {
+        // The server coded some elements: show its version, keeping the view.
+        const viewbox = modeler.get('canvas').viewbox();
+        loaded = false;
+        try { await modeler.importXML(data.xml); } finally { loaded = true; }
+        modeler.get('canvas').viewbox(viewbox);
+        if (source) source.value = data.xml;
+      } else if (source && !dirty) source.value = xml;
       announce(dirty ? root.dataset.unsaved : root.dataset.saved);
       return !dirty;
     } catch (error) { announce(`${root.dataset.failed} ${error.message}`, true); return false; }
     finally { busy = false; saveButton.disabled = !dirty; }
   };
+  // Numbering continues after the highest code in the diagram (a reload, an imported file).
+  modeler.on('import.parse.complete', ({ elementsById = {} }) => {
+    for (const id of Object.keys(elementsById)) nextCode = Math.max(nextCode, (Number(/^[A-Z]{1,3}-(\d{4,})$/.exec(id)?.[1]) || 0) + 1);
+  });
   modeler.on('commandStack.changed', () => { if (loaded) markDirty(); });
   const contextLink = document.querySelector('[data-bpm-context]');
+  const elementCode = document.querySelector('[data-bpm-element-code]');
   if (contextLink) {
     const contextUrl = contextLink.href;
     modeler.on('selection.changed', event => {
       const url = new URL(contextUrl);
-      if (event.newSelection.length === 1) url.searchParams.set('element', event.newSelection[0].id);
+      const id = event.newSelection.length === 1 && event.newSelection[0].businessObject.id;
+      if (id) url.searchParams.set('element', id);
       contextLink.href = url.href;
+      if (elementCode) {
+        elementCode.hidden = !id;
+        elementCode.querySelector('.record-code').textContent = id ? `${config.process_code}.${id}` : '';
+      }
     });
   }
   Promise.resolve().then(() => load(config.graph ? graphToBpmn(config.graph) : config.xml)).then(() => {

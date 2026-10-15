@@ -17,7 +17,7 @@ from django.utils.translation import pgettext
 from core.models import AuditEvent, ModuleConfiguration, Role
 from governance import process_reference as reference
 from governance.models import ITProcess
-from governance.services import bpm
+from governance.services import bpm, bpmn_ids
 from governance.services.process_reference import adopt
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import approve as approve
@@ -314,7 +314,8 @@ def test_improvement_starts_from_frozen_reference_and_approved_baseline(actors, 
     cycle = start(actors[0], process)
     revision = cycle.revisions.get()
     assert revision.state == "DRAFT" and revision.purpose == "AS_IS"
-    assert revision.xml == process.reference_snapshot["xml"]
+    # The reference keeps its ids; its copy in the model is coded from the process sequence.
+    assert revision.xml == bpmn_ids.assign(process.reference_snapshot["xml"], counter=1, known=set())[0]
     # Institutional edits and an independent approval supersede the reference for later design.
     edited = revision.xml.replace(
         "Record and approve indicator measurements", "Institutional measurement flow"

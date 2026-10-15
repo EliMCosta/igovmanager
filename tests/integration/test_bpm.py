@@ -1,3 +1,4 @@
+import hashlib
 import json
 from datetime import timedelta
 from decimal import Decimal
@@ -13,7 +14,7 @@ from django.utils.translation import gettext
 
 from compliance.models import ComplianceProgram, ProgramControl
 from core.access_control import granular_codes_for_capability
-from core.models import AccessRole, Capability, OrganizationUnit, Role, RoleAssignment
+from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit, Role, RoleAssignment
 from governance import models as m
 from governance.bpm_views import cycle_decision_form
 from governance.services import bpm
@@ -366,6 +367,7 @@ def test_workspace_forms_and_editor_json(actors, process, client):
         content_type="application/json",
     )
     assert result.status_code == 200, result.content
+    assert "xml" not in result.json()  # nothing to recode
     assert (
         client.post(
             endpoint, json.dumps({"version": 1, "xml": revision.xml}), content_type="application/json"
@@ -420,7 +422,7 @@ def test_incomplete_draft_can_be_saved_but_not_submitted(actors, process, client
     )
     assert response.status_code == 200
     revision.refresh_from_db()
-    assert revision.xml == xml
+    assert revision.xml == xml.replace('"P"', '"P-0007"').replace('"T"', '"T-0008"')
     with pytest.raises(ValidationError):
         bpm.model_decision(actors[0], revision, "submit", "", revision.version)
     revision.refresh_from_db()
@@ -570,11 +572,11 @@ def test_element_context_survives_derivation_and_blocks_orphans(actors, process)
     cycle = start(author, process)
     row = bpm.refer(author, cycle, kind="task", reason="Implementation", create=True)
     revision = cycle.revisions.get()
-    bpm.link_element(author, revision, "Task_1", row)
+    bpm.link_element(author, revision, "T-0003", row)
     revision.refresh_from_db()
     with pytest.raises(ValidationError):
         bpm.save_revision(
-            author, revision, xml=revision.xml.replace("Task_1", "Task_2"), version=revision.version
+            author, revision, xml=revision.xml.replace("T-0003", "Task_2"), version=revision.version
         )
     approve(author, reviewer, revision)
     assert cycle.revisions.get(purpose="TO_BE").element_references.count() == 1
@@ -1701,3 +1703,76 @@ def test_owner_waives_a_declined_change_and_adopts_without_returning_to_design(
     client.force_login(reviewer)
     referral = client.get(reverse("management:bpm-referral-detail", args=[change.pk])).text
     assert f"Waived by {person_label(author)}: {reason}" in referral and "Not carried out" not in referral
+
+
+def _add_task(xml, ident):
+    return xml.replace("</process>", f'<userTask id="{ident}" name="Check" /></process>')
+
+
+def test_save_codes_new_elements_and_returns_the_coded_model(actors, process, client):
+    author = actors[0]
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    process.refresh_from_db()
+    # The starter diagram is coded when the model is created: P-0001, SE-0002, T-0003, EE-0004, SF-0005/6.
+    assert 'id="T-0003"' in revision.xml and process.next_element_seq == 7
+    stale = m.ITProcess.objects.get(pk=process.pk)
+    client.force_login(author)
+    endpoint = reverse("management:bpm-model-data", args=[revision.pk])
+    result = client.post(
+        endpoint,
+        json.dumps({"version": revision.version, "xml": _add_task(revision.xml, "Activity_0x7")}),
+        content_type="application/json",
+    ).json()
+    revision.refresh_from_db()
+    assert (
+        result["xml"] == revision.xml
+        and 'id="UT-0007"' in revision.xml
+        and "Activity_0x7" not in revision.xml
+    )
+    assert result["digest"] == hashlib.sha256(revision.xml.encode()).hexdigest()
+    stale.name = "Case handling and triage"
+    stale.save()  # an edit made from a copy loaded before the model save
+    process.refresh_from_db()
+    assert (process.name, process.next_element_seq) == ("Case handling and triage", 8)
+    page = client.get(reverse("management:bpm-model", args=[revision.pk])).context["editor_config"]
+    assert (page["next_seq"], page["process_code"], page["prefixes"]["userTask"]) == (8, "BPM", "UT")
+
+
+def test_derived_revisions_keep_codes_and_siblings_never_share_a_number(actors, process):
+    author = actors[0]
+    cycle = start(author, process)
+    source = cycle.revisions.get()
+    first, second = (bpm.create_revision(author, cycle, source.purpose, parent=source) for _ in range(2))
+    assert first.xml == second.xml == source.xml
+    created = AuditEvent.objects.filter(action="WORKFLOW_BPM_MODEL_CREATED", metadata__revision=str(first.pk))
+    assert "id_map" not in created.get().metadata
+    # Both editors opened with next_seq 7 and drew a user task UT-0007: the second save is recoded.
+    first = bpm.save_revision(author, first, xml=_add_task(first.xml, "UT-0007"), version=first.version)
+    second = bpm.save_revision(author, second, xml=_add_task(second.xml, "UT-0007"), version=second.version)
+    assert 'id="UT-0007"' in first.xml and 'id="UT-0008"' in second.xml and 'id="UT-0007"' not in second.xml
+    # Saving again keeps the codes this revision already has.
+    again = bpm.save_revision(author, second, xml=second.xml, version=second.version)
+    assert again.xml == second.xml
+    process.refresh_from_db()
+    assert process.next_element_seq == 9
+
+
+def test_legacy_random_ids_are_coded_with_their_element_links(actors, process):
+    author = actors[0]
+    cycle = start(author, process)
+    source = cycle.revisions.get()
+    # A model saved before element codes existed, with an activity linked to the cycle context.
+    m.ProcessModelRevision.objects.filter(pk=source.pk).update(xml=bpm.starter(process))
+    source.refresh_from_db()
+    row = bpm.refer(author, cycle, kind="task", reason="Implementation", create=True)
+    bpm.link_element(author, source, "Task_1", row)
+    derived = bpm.create_revision(author, cycle, source.purpose, parent=source)
+    assert 'id="T-0009"' in derived.xml and "Task_1" not in derived.xml
+    assert list(derived.element_references.values_list("element_id", flat=True)) == ["T-0009"]
+    created = AuditEvent.objects.get(action="WORKFLOW_BPM_MODEL_CREATED", metadata__revision=str(derived.pk))
+    assert created.metadata["id_map"]["Task_1"] == "T-0009"
+    # The legacy draft itself is coded on its next save, and its link follows.
+    source.refresh_from_db()
+    source = bpm.save_revision(author, source, xml=source.xml, version=source.version)
+    assert list(source.element_references.values_list("element_id", flat=True)) == ["T-0015"]

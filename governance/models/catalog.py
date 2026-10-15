@@ -462,6 +462,8 @@ class ITProcess(TimeStampedUUIDModel):
     reference_key = models.CharField(max_length=100, blank=True, default="", editable=False)
     reference_version = models.CharField(max_length=40, blank=True, default="", editable=False)
     reference_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+    # Next number of the process model element codes (UT-0003…); numbers are never reused.
+    next_element_seq = models.PositiveIntegerField(default=1, editable=False)
 
     class ClassificationLevel(models.TextChoices):
         CATEGORY = "CATEGORY", gettext_lazy("Category")
@@ -715,6 +717,13 @@ class ITProcess(TimeStampedUUIDModel):
                 suffix += 1
                 candidate = f"{base[: 210 - len(str(suffix))]}-{suffix}"
             self.slug = candidate
+        if not self._state.adding and kwargs.get("update_fields") is None and not kwargs.get("force_insert"):
+            # A stale copy of the process must not wind the element code sequence back.
+            kwargs["update_fields"] = [
+                f.name
+                for f in self._meta.concrete_fields
+                if not f.primary_key and f.name != "next_element_seq"
+            ]
         super().save(*args, **kwargs)
 
     @property

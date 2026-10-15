@@ -688,7 +688,7 @@ def test_derived_model_revision_keeps_element_context(actors, process):
     cycle = start(author, process)
     source = cycle.revisions.get()
     row = bpm.refer(author, cycle, kind="task", reason="Implementation", create=True)
-    bpm.link_element(author, source, "Task_1", row)
+    bpm.link_element(author, source, "T-0003", row)
     with pytest.raises(ValidationError):
         bpm.create_revision(author, cycle, "TO_BE")
     assert cycle.revisions.count() == 1
@@ -696,7 +696,7 @@ def test_derived_model_revision_keeps_element_context(actors, process):
     source.refresh_from_db()
     derived = bpm.create_revision(author, cycle, "AS_IS", parent=source)
     assert (derived.parent, derived.xml, derived.digest) == (source, source.xml, source.digest)
-    assert list(derived.element_references.values_list("element_id", "delivery")) == [("Task_1", row.pk)]
+    assert list(derived.element_references.values_list("element_id", "delivery")) == [("T-0003", row.pk)]
     assert AuditEvent.objects.filter(
         action="WORKFLOW_BPM_MODEL_CREATED", object_id=str(cycle.pk), metadata__revision=str(derived.pk)
     ).exists()
@@ -711,7 +711,7 @@ def test_unlink_element_requires_current_version_and_frees_the_element(actors, p
     cycle = start(author, process)
     revision = cycle.revisions.get()
     row = bpm.refer(author, cycle, kind="task", reason="Implementation", create=True)
-    reference = bpm.link_element(author, revision, "Task_1", row)
+    reference = bpm.link_element(author, revision, "T-0003", row)
     revision.refresh_from_db()
     with pytest.raises(ValidationError):
         bpm.unlink_element(author, revision, reference.pk, revision.version - 1)
@@ -727,5 +727,5 @@ def test_unlink_element_requires_current_version_and_frees_the_element(actors, p
     ).exists()
     # Without the context link the activity can leave the diagram.
     bpm.save_revision(
-        author, revision, xml=revision.xml.replace("Task_1", "Task_2"), version=revision.version
+        author, revision, xml=revision.xml.replace("T-0003", "Task_2"), version=revision.version
     )

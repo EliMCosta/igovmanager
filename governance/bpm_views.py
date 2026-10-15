@@ -25,7 +25,7 @@ from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
-from governance.services import bpm, process_execution
+from governance.services import bpm, bpmn_ids, process_execution
 from governance.templatetags.semantic_versions import semver_order
 
 
@@ -1220,7 +1220,7 @@ def model(request, pk):
         element_links.append(
             {
                 "id": link.pk,
-                "element": link.element_id,
+                "element": bpmn_ids.display_code(cycle.process, link.element_id),
                 "name": str(target) if allowed else _("Restricted or pending context"),
                 "url": bpm.target_url(link.delivery) if allowed else "",
             }
@@ -1251,6 +1251,9 @@ def model(request, pk):
                 "editable": editable,
                 "url": reverse("management:bpm-model-data", args=[pk]),
                 "baseline": comparison.xml if comparison else None,
+                "next_seq": cycle.process.next_element_seq,
+                "process_code": cycle.process.code,
+                "prefixes": bpmn_ids.PREFIXES,
             },
         },
     )
@@ -1321,4 +1324,7 @@ def model_data(request, pk):
         return JsonResponse({"error": _("Invalid model request.")}, status=400)
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=409)
-    return JsonResponse({"version": revision.version, "semver": revision.semver, "digest": revision.digest})
+    result = {"version": revision.version, "semver": revision.semver, "digest": revision.digest}
+    if revision.xml != data["xml"]:
+        result["xml"] = revision.xml  # the server coded new or retyped elements: the editor reloads it
+    return JsonResponse(result)

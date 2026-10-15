@@ -381,11 +381,12 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
     )
     definition = monitoring.definition_for(key)
     snapshot = reference.localized(reference.snapshot(key))
+    # Ids come from the catalog nodes: the activities stored with an older definition may predate them.
+    nodes = {node["id"]: node for node in reference.get(key).get("nodes", [])}
     overlays = {
-        activity["element_id"]: row["queue"]
+        monitoring.element_id(nodes[row["activity"]]): row["queue"]
         for row in stays
-        for activity in definition.activities
-        if activity["id"] == row["activity"] and row["queue"]
+        if row["queue"] and row["activity"] in nodes
     }
     today = timezone.localdate()
     last_month = today.replace(day=1) - timedelta(days=1)

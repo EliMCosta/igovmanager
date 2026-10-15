@@ -22,15 +22,22 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   try {
     await go(data.model);
     await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
-    await page.locator('[data-bpm-canvas] [data-element-id="Task_1"]').click();
-    await expect(page.locator('[data-bpm-context]')).toHaveAttribute('href', /element=Task_1/);
+    // Elements carry readable codes; the panel shows no editable id, the context area the full code.
+    await page.locator('[data-bpm-canvas] [data-element-id="T-0003"]').click();
+    await expect(page.locator('[data-bpm-context]')).toHaveAttribute('href', /element=T-0003/);
+    await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPM.T-0003');
+    await expect(page.locator('[data-bpm-properties] [data-entry-id="name"]')).toHaveCount(1);
+    await expect(page.locator('[data-bpm-properties] [data-entry-id="id"]')).toHaveCount(0);
     await page.getByText('Edit BPMN source without dragging', { exact: true }).click();
     const xml = await page.locator('[data-bpm-source]').inputValue();
-    await page.locator('[data-bpm-source]').fill(xml.replaceAll('Case handling', 'Handle cases with accessible keyboard controls'));
+    // A hand-typed id is recoded by the server, and the editor shows the coded model it returns.
+    await page.locator('[data-bpm-source]').fill(xml.replaceAll('Case handling', 'Handle cases with accessible keyboard controls')
+      .replace('</process>', '<task id="Activity_typed" name="Typed" /></process>'));
     await page.getByRole('button', { name: 'Apply XML to diagram', exact: true }).click();
     await expect(page.locator('[data-bpm-save]')).toBeEnabled();
     await page.locator('[data-bpm-save]').click();
     await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
+    await expect(page.locator('[data-bpm-source]')).toHaveValue(/<task id="T-0007" name="Typed"/);
     await page.getByText('Edit BPMN source without dragging', { exact: true }).click();
     await check();
     await page.screenshot({ path: `${data.artifacts}/model-desktop.png`, fullPage: true });

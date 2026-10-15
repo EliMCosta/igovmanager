@@ -68677,3 +68677,6 @@ msgstr "Adopción por el responsable"
 
 msgid "release stages of its versions still in progress"
 msgstr "etapas de lanzamiento de sus versiones aún en curso"
+
+msgid "Selected element:"
+msgstr "Elemento seleccionado:"
