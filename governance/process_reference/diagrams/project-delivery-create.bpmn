@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Define project and membership" processRef="Process_project-delivery-create" />
   </bpmn:collaboration>
   <bpmn:process id="Process_project-delivery-create" isExecutable="false">
-    <bpmn:documentation>Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members. From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager.</bpmn:documentation>
+    <bpmn:documentation>Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members. On the project form, an active project template starts the project with its settings, plan, charter, stakeholders, risks and costs. From the plan action's projects page, a manager of the planning cycle links an eligible project or creates a linked one while the plan revision is in preparation, returned or approved. The link keeps the action's execution scope and notifies the project manager.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Project manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -20,7 +20,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_project_delivery_create_1" name="Define project and membership">
-      <bpmn:documentation>Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members.</bpmn:documentation>
+      <bpmn:documentation>Create the project from the project form, a plan action's projects page, a process improvement cycle or a release version; assign a responsible manager with project access in the unit and add eligible members. On the project form, an active project template starts the project with its settings, plan, charter, stakeholders, risks and costs.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

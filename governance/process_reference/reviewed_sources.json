@@ -138,7 +138,7 @@
     "governance/services/service_management.py#verify_record": "18d843a717a65bb03d817e855a9489b3eb1e531753e7085ae3efc40be4e29b21"
   },
   "continuity-exercises": {
-    "governance/forms.py#ContinuityExerciseForm": "28cdcb570aef8eace9ead8db1f43bdadbd475176eb730c52bcee165a95a47238",
+    "governance/forms.py#ContinuityExerciseForm": "083ccfdd9577efa78a4c8a31922739da44dc8049a9570c30a9f3ad4d40d29dcb",
     "governance/management_views/continuity.py#continuity_exercise_complete": "f130c76ac906add372a98dd046c00d093a795484482483fee0052540f16e1c9f",
     "governance/management_views/continuity.py#continuity_exercise_edit": "cda21f2d8dcc00195e480a7d8281cbb3f7c2e15c2406e93211d4bf2eb7dbd29a",
     "governance/models/oversight.py#ContinuityExercise": "80ee8e30efe6ca8246146ac13335a91b23a6cc2257b35b619613971e1538c699",
@@ -405,7 +405,7 @@
     "core/management/commands/bootstrap_admin.py": "6b9c2ff7d1f19996eff5e0356dc24c2fede289764d94ffdd7de573dd61357e5b",
     "core/mfa.py#requires_totp": "7b77caf58b7dfb0ae6da63123e92f7cbb3413699ce286a9297f23f17d7e5f2dd",
     "core/models.py#RoleAssignment": "5c6b36ddf26fa157d2074fe22d321145aed9251cbba5e9e83c213b1eecfde0ae",
-    "core/permissions.py": "c2b2851dd3d0443b8f8ccdfbf9092c2518958e2e18dbcd6c9ef23070a928a21e",
+    "core/permissions.py": "443b784a2a71725bcf5e1a5cb8baa26558d6a676c02c8f89bd6dcf7f02c9e377",
     "core/positions.py#save_position": "7b8c4b49b53f4fc789a343a929525169c272d62b4ac952d8a7bb35e9a3ce5f2b",
     "core/positions.py#sync_position_roles": "9948a329f84d04a814db2dcebb5f6054eeda35d64401431bf7ba9bc67577b392",
     "core/sod.py#assignment_conflicts": "0b85debd166722af08df62603e08bec0b5559d9a19650bf285c3e2a1d12ec3d7",
@@ -545,9 +545,10 @@
     "work/planning.py#link_project": "6f8ceae91dc91f7ff19f60560ccf3c5041c2a4b5e5fc1f8c7921e44a4b092a90",
     "work/project_configuration.py#require_portfolio_ready": "d119b06dc2831f4f76b5991883406f4550147091ca84850295cc89ef3b02d6f4",
     "work/project_services.py#save_resource": "97f9fd80adf44721d17d04bc3b03654f2a9287fa0842f2dd24bbe21188fbd176",
+    "work/project_templates.py#apply_template": "16ec81db1c7c4cfe92f1914c25afa7126804089fba52374b26d07d12c1305b51",
     "work/services.py#_activation_baseline": "b33d3ef18acafb6879dcaea9885d9de1c8298637e72c8388f0d9adf420bac099",
     "work/services.py#_cancel_open_project_tasks": "9f88ecca983653fd46d457d50eab0dcd8f8d1c3b5cd6a2cc185f083d658621bd",
-    "work/services.py#create_project": "6dad1626c358a1b3b98e698851732cc354fbeb6eaf6bd4d39d59c21017758557",
+    "work/services.py#create_project": "53d3f1b74bc558df332320541cd716f10d7f2c25d0bff93787125470c52c7fd7",
     "work/services.py#project_close_issues": "b7b261348062c3e974bcda0cb74f0071fa75c5ef92e1ecbfdf939211dee126b2",
     "work/services.py#transition_project": "0207288d03e559e201a42f23badfa7419c90119a29aba41fb6930513d50133e8",
     "work/views.py#project_transition": "67e306c245c91b696516b5cdd0a272f16f160ee94fc45fd07bbde6aaab7c174b"
