@@ -9,7 +9,6 @@
     <input type="hidden" name="root" value="{{ root.pk }}"><input type="hidden" name="depth" value="{{ depth }}"><input type="hidden" name="q" value="{{ query }}">
     <label class="ui-label" for="intervention-state">{% translate "Interventions" %}</label>
     <select class="ui-select" name="intervention_state" id="intervention-state"><option value="ongoing"{% if intervention_state == 'ongoing' %} selected{% endif %}>{% translate "In progress" %}</option><option value="closed"{% if intervention_state == 'closed' %} selected{% endif %}>{% translate "Closed interventions" %}</option></select>
-    <button class="ui-button ui-button-secondary">{% translate "Apply filters" %}</button>
   </form>
   <h3>{% translate "Changes" %}</h3>
   <ul class="impact-list">{% for item in change_page %}<li><a href="{% scope_link %}{% url 'management:change-detail' item.pk %}?topology_node={{ root.pk }}{% endscope_link %}">{{ item }}</a> · {{ item.get_status_display }} · {{ item.planned_start|date:'SHORT_DATETIME_FORMAT' }} – {{ item.planned_end|date:'SHORT_DATETIME_FORMAT' }}</li>{% empty %}<li>{% translate "No changes match this item and filter." %}</li>{% endfor %}</ul>

@@ -334,7 +334,7 @@ def notification_read_all(request: HttpRequest) -> HttpResponse:
     Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(
         read_at=now, updated_at=now
     )
-    return redirect("management:notification-list")
+    return _notification_read_response(request)
 
 
 @login_required
@@ -359,10 +359,20 @@ def notification_read(request: HttpRequest, pk) -> HttpResponse:
     if not notification.read_at:
         notification.read_at = timezone.now()
         notification.save(update_fields=["read_at", "updated_at"])
+    return _notification_read_response(request)
+
+
+def _notification_read_response(request: HttpRequest) -> HttpResponse:
+    """The drawer refreshed in place, or back to the list page the person was on (its filters and page)."""
     if request.headers.get("HX-Request"):
         response = render(
             request, "management/_notification_drawer.html", _notification_drawer_context(request.user)
         )
         patch_vary_headers(response, ["HX-Request"])
         return response
+    target = request.POST.get("next", "")
+    if target.startswith(reverse("management:notification-list")) and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(target)
     return redirect("management:notification-list")

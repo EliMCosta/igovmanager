@@ -1,5 +1,4 @@
 {% load i18n %}<form method="get" class="flex items-end gap-2">
 <div>
-  <label class="ui-field-label" for="finance-year">{% translate "Fiscal year" %}</label><select class="ui-select" id="finance-year" name="year">{% for value, label in year_choices %}<option value="{{ value }}"{% if value == year %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-</div>
-<button class="ui-button ui-button-secondary" type="submit">{% translate "Apply" %}</button></form>
+  <label class="ui-field-label" for="finance-year">{% translate "Fiscal year" %}</label><select class="ui-select" id="finance-year" name="year" data-auto-submit>{% for value, label in year_choices %}<option value="{{ value }}"{% if value == year %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+</div></form>

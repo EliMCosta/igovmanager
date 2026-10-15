@@ -105,7 +105,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" type="submit">{% translate "Apply filters" %}</button>{% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% module_link "management:task-list" %}<a href="{% scope_link %}{{ task_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
+  {% if query or advanced_query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% module_link "management:task-list" %}<a href="{% scope_link %}{{ task_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
 <nav class="ui-tabs ui-tabs-pills task-view-switch" aria-label="{% translate "Task view" %}">
 <a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='list' %}{% endscope_link %}">{% translate "List" %}</a>
 <a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='kanban' %}{% endscope_link %}">{% translate "Kanban" %}</a>
@@ -190,7 +190,7 @@
             </td>
             <td data-label="{% translate "Priority" %}">{{ task.get_priority_display }}</td>
             <td data-label="{% translate "Due date" %}" class="ui-cell-numeric">
-              {% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}"{% if task.is_overdue %} class="text-danger font-semibold"{% endif %}>{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}{% if task.deadline %}<small class="block text-muted">{% translate "Deadline" %}: {{ task.deadline|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}
+              {% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% if not task.is_terminal %}{{ task.due_date|due_hint }}{% endif %}{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}{% if task.deadline %}<small class="block text-muted">{% translate "Deadline" %}: {{ task.deadline|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}
             </td>
           </tr>
         {% empty %}

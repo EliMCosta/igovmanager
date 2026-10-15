@@ -39,12 +39,12 @@
         <td data-label="{% translate "Category" %}">{{ item.category.display_label }}</td>
         <td data-label="{% translate "Unit" %}">{{ item.unit.code }}</td>
         <td data-label="{% translate "Owner" %}">{{ item.owner.get_full_name|default:item.owner.username }}</td>
-        <td data-label="{% translate "Inherent" %}">{% with level=item.inherent_level_code %}<span class="ui-badge ui-tone-{{ level|status_class }}">{{ level.label }} ({{ item.inherent_score }})</span>{% endwith %}</td>
-        <td data-label="{% translate "Residual" %}">
+        <td data-label="{% translate "Inherent" %}" class="ui-cell-labelled">{% with level=item.inherent_level_code %}<span class="ui-badge ui-tone-{{ level|status_class }}">{{ level.label }} ({{ item.inherent_score }})</span>{% endwith %}</td>
+        <td data-label="{% translate "Residual" %}" class="ui-cell-labelled">
           {% with level=item.residual_level_code %}<span class="ui-badge ui-tone-{{ level|status_class }}">{{ level.label }} ({{ item.residual_score }})</span>{% endwith %}
         </td>
         <td data-label="{% translate "Review" context "noun" %}" class="ui-cell-numeric">
-          {% if item.review_overdue %}<span class="text-danger">{{ item.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}
+          {{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% if item.review_overdue %}{{ item.next_review|due_hint }}{% endif %}
         </td>
         <td data-label="{% translate "Status" %}">
           <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>{% if item.treatment_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if item.response == 'ACCEPT' and risk_policy and item.residual_score > risk_policy.appetite_limit %} <span class="ui-badge ui-tone-warning">{% translate "Above appetite" %}</span>{% endif %}

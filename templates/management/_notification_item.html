@@ -1,0 +1,15 @@
+{% load i18n static govtic %}{# One notification, in the drawer or on the list page (pass older: "date" or "time"); unread ones carry a dot and a check that marks them read. #}
+<article class="notification-entry{% if not item.read_at %} is-unread{% endif %}">
+  <div class="notification-entry-copy">
+    <p class="notification-entry-meta"><span class="ui-badge ui-tone-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span><time datetime="{{ item.created_at|date:'c' }}" title="{{ item.created_at|date:'SHORT_DATETIME_FORMAT' }}">{{ item.created_at|ago:older }}</time></p>
+    <h3 class="notification-entry-title">{% if not item.read_at %}<span class="notification-dot" aria-hidden="true"></span><span class="sr-only">{% translate "Unread" %}: </span>{% endif %}{% if item.link %}<a href="{% scope_link %}{% url 'management:notification-open' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% else %}{{ item.display_title }}{% endif %}</h3>
+    <p>{{ item.display_message }}</p>
+    {% if not item.link and not drawer %}<p class="ui-hint">{% translate "No linked record." %}</p>{% endif %}
+  </div>
+  {% if not item.read_at %}
+    <form method="post" action="{% scope_link %}{% url 'management:notification-read' item.pk %}{% endscope_link %}"{% if drawer %} hx-post="{% scope_link %}{% url 'management:notification-read' item.pk %}{% endscope_link %}" hx-target="#notification-drawer-list" hx-swap="outerHTML"{% endif %}>
+      {% csrf_token %}{% if not drawer %}<input type="hidden" name="next" value="{{ request.get_full_path }}">{% endif %}
+      <button class="ui-button ui-button-icon ui-button-quiet notification-read" type="submit" title="{% translate "Mark as read" %}" aria-label="{% blocktranslate with value0=item.display_title %}Mark as read: {{ value0 }}{% endblocktranslate %}"><svg class="icon" aria-hidden="true"><use href="{% static 'img/icons.svg' %}#check"></use></svg></button>
+    </form>
+  {% endif %}
+</article>

@@ -45,6 +45,13 @@ def test_notification_links_and_recipient_isolated_bulk_read(client, user_factor
     assert own.read_at == stamp
     response = client.post(reverse("management:notification-read", args=[own.pk]))
     assert without_analysis(response.url) == reverse("management:notification-list")
+    # Back to the list page the person was on; any other target falls back to the list.
+    page = reverse("management:notification-list") + "?read=unread&page=2"
+    assert without_analysis(client.post(endpoint, {"next": page}).url) == page
+    for unsafe in ("https://evil.example/", reverse("management:task-list")):
+        assert without_analysis(client.post(endpoint, {"next": unsafe}).url) == reverse("management:notification-list")
+    drawer = client.post(endpoint, HTTP_HX_REQUEST="true")
+    assert drawer.status_code == 200 and 'id="notification-drawer-list"' in drawer.content.decode()
 
 
 @pytest.mark.django_db
@@ -452,7 +459,7 @@ def test_updated_copy_and_plurals_are_translated(language):
     with translation.override(language):
         for text in [
             "Contracts needing renewal attention",
-            "Mark all my notifications as read",
+            "Mark all as read",
             "Search permissions",
             "Triage not recorded",
             "Overdue planning regularizations",

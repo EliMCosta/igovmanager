@@ -4,7 +4,9 @@
   // Quick navigation palette: opens with Ctrl/Cmd+K, "/" outside editable
   // fields, or the topbar search button ([data-dialog-open="command-palette"]).
   // Destinations are rendered by the server in the command-palette-entries
-  // JSON island and already respect the user's capabilities.
+  // JSON island and already respect the user's capabilities; actions come in
+  // command-palette-actions, and those with an action instead of a url (the
+  // scope, the theme) run here.
 
   const dialog = document.getElementById("command-palette");
   const input = document.getElementById("command-palette-input");
@@ -13,13 +15,38 @@
   const dataIsland = document.getElementById("command-palette-entries");
   if (!dialog || !input || !results || !status || !dataIsland) return;
 
-  let entries = [];
-  try {
-    const parsed = JSON.parse(dataIsland.textContent);
-    if (Array.isArray(parsed)) entries = parsed.filter((entry) => entry && entry.url && entry.label);
-  } catch (error) {
-    entries = [];
-  }
+  const scopeSelector = document.querySelector("[data-analysis-selector]");
+  const themeChoice = (action) => document.querySelector(`[data-theme-choice="${action.slice("theme:".length)}"]`);
+  const runnable = (entry) => !entry.action
+    || (entry.action === "scope" && Boolean(scopeSelector))
+    || (entry.action.startsWith("theme:") && Boolean(themeChoice(entry.action)));
+  const island = (element) => {
+    try {
+      const parsed = JSON.parse(element?.textContent || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      return [];
+    }
+  };
+  // Actions (command-palette-actions) come first, then the destinations. Actions never join the recents.
+  const actions = island(document.getElementById("command-palette-actions")).map((entry) => ({ ...entry, command: true }));
+  const entries = [...actions, ...island(dataIsland)]
+    .filter((entry) => entry && (entry.url || entry.action) && entry.label && runnable(entry));
+  const pathOf = (url) => {
+    try { return new URL(url, window.location.origin).pathname; } catch (error) { return url; }
+  };
+  const run = (entry) => {
+    window.govticDialog.close("command-palette");
+    if (entry.action === "scope") {
+      scopeSelector.open = true;
+      scopeSelector.querySelector("select, input:not([type=hidden])")?.focus();
+    } else {
+      themeChoice(entry.action).click();
+    }
+  };
+  // Mac keyboards show the Command key.
+  const shortcut = document.querySelector("[data-palette-shortcut]");
+  if (shortcut && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) shortcut.textContent = "⌘ K";
 
   // Recents are kept per user and dropped at sign-out: record titles must not
   // show up for the next person using the same browser.
@@ -51,19 +78,23 @@
     }
   };
   const recordVisit = (entry) => {
-    if (!entry || !entry.url) return;
-    const recents = readRecents().filter((item) => item.url !== entry.url);
-    recents.unshift({ label: entry.label, url: entry.url, section: entry.section || "", record: Boolean(entry.record), at: Date.now() });
+    if (!entry || !entry.url || entry.command) return;
+    const recents = readRecents().filter((item) => pathOf(item.url) !== pathOf(entry.url));
+    recents.unshift({ label: entry.label, url: entry.url, section: entry.section || "", icon: entry.icon || "", record: Boolean(entry.record), at: Date.now() });
     try {
       window.localStorage.setItem(RECENTS_KEY, JSON.stringify(recents.slice(0, 8)));
     } catch (error) { /* storage unavailable: recents are kept only in memory */ }
   };
-  recordVisit(entries.find((entry) => entry.url === window.location.pathname));
-  // Detail pages (a UUID or number in the path) join the recent list under their heading.
+  recordVisit(entries.find((entry) => entry.url && pathOf(entry.url) === window.location.pathname));
+  // Detail pages (a UUID or number in the path) join the recent list under their heading, with
+  // the icon of the page that lists them.
   if (/\/([0-9a-f-]{36}|\d+)\/$/.test(window.location.pathname)) {
     const heading = document.querySelector("main h1");
     const title = heading ? heading.textContent.trim().replace(/\s+/g, " ") : "";
-    if (title) recordVisit({ label: title.slice(0, 120), url: window.location.pathname, section: gettext("Records"), record: true });
+    const owner = entries
+      .filter((entry) => entry.url && !entry.command && window.location.pathname.startsWith(pathOf(entry.url)))
+      .sort((a, b) => pathOf(b.url).length - pathOf(a.url).length)[0];
+    if (title) recordVisit({ label: title.slice(0, 120), url: window.location.pathname, section: gettext("Records"), icon: owner?.icon || "history", record: true });
   }
 
   const filterEntries = (query) => {
@@ -128,31 +159,53 @@
     }
   };
 
+  const sprite = dialog.dataset.icons;
+  const makeIcon = (name) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icon");
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", `${sprite}#${name}`);
+    svg.append(use);
+    return svg;
+  };
+
   const render = () => {
     const query = input.value.trim();
-    const matches = filterEntries(query);
+    // The theme already in use is not offered again.
+    const currentTheme = `theme:${document.documentElement.dataset.themeChoice || "system"}`;
+    const matches = filterEntries(query).filter((entry) => entry.action !== currentTheme);
     const found = recordsQuery === query ? records : [];
     results.replaceChildren();
     let firstOption = null;
 
-    const makeOption = (entry) => {
+    // Under its own section's heading an option does not repeat the section.
+    const makeOption = (entry, heading = "") => {
       const option = document.createElement("a");
       option.className = "command-palette-option";
-      option.href = entry.url;
+      option.href = entry.url || "#";
       option.id = `command-palette-option-${++sequence}`;
       option.setAttribute("role", "option");
       option.setAttribute("aria-selected", "false");
+      if (entry.icon && sprite) option.append(makeIcon(entry.icon));
       const label = document.createElement("span");
       label.className = "command-palette-option-label";
       label.textContent = entry.label;
       option.append(label);
-      if (entry.section) {
+      if (entry.section && entry.section !== heading) {
         const section = document.createElement("span");
         section.className = "command-palette-option-section";
         section.textContent = entry.section;
         option.append(section);
       }
-      option.addEventListener("click", () => recordVisit(entry));
+      option.addEventListener("click", (event) => {
+        if (!entry.action) {
+          recordVisit(entry);
+          return;
+        }
+        event.preventDefault();
+        run(entry);
+      });
       firstOption = firstOption || option;
       return option;
     };
@@ -175,13 +228,13 @@
     let listed = matches;
     if (!query) {
       const recents = readRecents()
-        .map((recent) => entries.find((entry) => entry.url === recent.url) || (recent.record ? recent : null))
+        .map((recent) => entries.find((entry) => entry.url && pathOf(entry.url) === pathOf(recent.url)) || (recent.record ? recent : null))
         .filter(Boolean);
       if (recents.length) {
         const group = makeGroup(gettext("Recent"));
         recents.forEach((entry) => group.append(makeOption(entry)));
         results.append(group);
-        listed = matches.filter((entry) => !recents.some((recent) => recent.url === entry.url));
+        listed = matches.filter((entry) => !recents.includes(entry));
       }
     }
     const groups = new Map();
@@ -192,7 +245,7 @@
     });
     for (const [section, items] of groups) {
       const group = makeGroup(section || gettext("General"));
-      items.forEach((entry) => group.append(makeOption(entry)));
+      items.forEach((entry) => group.append(makeOption(entry, section)));
       results.append(group);
     }
     if (!matches.length && !found.length) {

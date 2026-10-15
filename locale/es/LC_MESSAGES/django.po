@@ -68472,3 +68472,43 @@ msgstr "Sin pendientes:"
 
 msgid "Open risks by level"
 msgstr "Riesgos abiertos por nivel"
+
+msgid "Yesterday"
+msgstr "Ayer"
+
+msgid "Just now"
+msgstr "Justo ahora"
+
+msgid "{time} ago"
+msgstr "hace {time}"
+
+msgid "Mark all as read"
+msgstr "Marcar todas como leídas"
+
+msgid "%(count)s day overdue"
+msgid_plural "%(count)s days overdue"
+msgstr[0] "%(count)s día de retraso"
+msgstr[1] "%(count)s días de retraso"
+
+msgid "Due today"
+msgstr "Vence hoy"
+
+msgid "Due tomorrow"
+msgstr "Vence mañana"
+
+msgid "Due in %(count)s day"
+msgid_plural "Due in %(count)s days"
+msgstr[0] "Vence en %(count)s día"
+msgstr[1] "Vence en %(count)s días"
+
+msgid "Change analysis scope"
+msgstr "Cambiar el ámbito de análisis"
+
+msgid "Switch to light theme"
+msgstr "Cambiar al tema claro"
+
+msgid "Switch to dark theme"
+msgstr "Cambiar al tema oscuro"
+
+msgid "Use the system theme"
+msgstr "Usar el tema del sistema"

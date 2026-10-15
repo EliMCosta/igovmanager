@@ -101,7 +101,7 @@ test('catalog and notification guidance remains readable on desktop and mobile',
     await expect(page.getByText('Choose whether the catalog classifies goods, services, or both.', { exact: true })).toBeVisible();
     await page.screenshot({ path: `artifacts/tests/acceptance/ux-catalog-${width}.png`, fullPage: true });
     await page.goto('/manage/notifications/');
-    await expect(page.getByRole('button', { name: 'Mark all my notifications as read', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark all as read', exact: true })).toBeVisible();
     const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(size[0]).toBeLessThanOrEqual(size[1] + 1);
     await page.screenshot({ path: `artifacts/tests/acceptance/ux-notifications-${width}.png`, fullPage: true });

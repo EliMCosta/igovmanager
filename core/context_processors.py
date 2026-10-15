@@ -10,6 +10,7 @@ from compliance.permissions import can_access_compliance
 from .access_control import LEGACY_ACTIONS
 from .models import CONFIGURATION_CAPABILITIES, CapabilityCode, Notification, Role, RoleAssignment
 from .navigation import (
+    command_palette_actions,
     command_palette_destinations,
     management_navigation_state,
     pinned_navigation,
@@ -34,6 +35,7 @@ def navigation_context(request):
             "management_navigation": management_navigation_state(request),
             "show_compliance_navigation": False,
             "command_palette_entries": [],
+            "command_palette_actions": [],
             "unread_notifications": 0,
         }
     availability = availability_for_request(request)
@@ -171,6 +173,9 @@ def navigation_context(request):
         "show_compliance_navigation": compliance_access and availability.enabled("compliance"),
         "management_sidebar": sidebar_sections,
         "management_pinned": sidebar_pinned,
+        "command_palette_actions": _scope_palette(
+            request, command_palette_actions(allows=allows, availability=availability)
+        ),
         "command_palette_entries": _scope_palette(
             request,
             command_palette_destinations(

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n govtic %}
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
 <section data-work-board="scrum" aria-label="{% translate "Backlog board and sprints" %}">
@@ -9,7 +9,7 @@
 {% for column in columns %}
 <section class="project-column {% if column.sprint.state == 'ACTIVE' %}project-status-in_progress{% else %}project-status-todo{% endif %}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
 <header class="project-column-heading">
-  <h2 class="text-sm">
+  <h2 class="text-sm"><span class="project-status-dot" aria-hidden="true"></span>
     {% if column.sprint %}<a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' column.sprint.pk %}{% endscope_link %}">{{ column.label }}</a>{% else %}{{ column.label }}{% endif %}
   </h2>
   <span class="project-column-tools"><span class="project-column-count">{{ column.cards|length }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with value0=column.label %}Collapse {{ value0 }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span>
@@ -23,9 +23,9 @@
 <h3 class="text-sm">
   <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}{% endscope_link %}">{{ item.title }}</a>
 </h3>
-<p>{% translate "Accept:" %} {{ item.get_state_display }}<br>{% translate "Implementation:" %} {{ item.delivery.get_status_display }}</p>
+<p class="project-card-meta"><span>{% translate "Accept:" %} {{ item.get_state_display }}</span><span>{% translate "Implementation:" %} {{ item.delivery.get_status_display }}</span></p>
 {% if scrum_editable %}
-<details class="project-card-actions"><summary>{% translate "Delivery actions" %}</summary>
+<details class="project-card-actions"><summary title="{% translate "Delivery actions" %}">{% action_icon "more" %}<span class="sr-only">{% translate "Delivery actions" %}</span></summary>
 <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" data-work-form>
 {% csrf_token %}<input type="hidden" name="operation" value="move"><input type="hidden" name="item" value="{{ item.pk }}"><input type="hidden" name="source" value="{{ column.id }}"><input type="hidden" name="version" value="{% if item.allocation %}{{ item.allocation.updated_at|date:'c' }}{% else %}{{ item.updated_at|date:'c' }}{% endif %}">
 <label for="destination-{{ item.pk }}">{% translate "Destination" %}</label><select class="ui-select" name="destination" id="destination-{{ item.pk }}">{% for destination in columns %}{% if item.state == 'PENDING' or destination.id == column.id or not destination.id %}<option value="{{ destination.id }}"{% if destination.id == column.id %} selected{% endif %}>{{ destination.label }}</option>{% endif %}{% endfor %}</select>

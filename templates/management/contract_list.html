@@ -55,7 +55,7 @@
   </td>
   <td data-label="{% translate "Supplier" %}">{{ contract.supplier.legal_name }}</td>
   <td data-label="{% translate "Unit" %}">{{ contract.unit.code }}</td>
-  <td data-label="{% translate "End of validity" %}">{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
+  <td data-label="{% translate "End of validity" %}" class="ui-cell-labelled">{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
   <td data-label="{% translate "Term and renewal" %}">
     <span class="ui-badge ui-tone-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span>
   </td>

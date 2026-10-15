@@ -389,6 +389,59 @@ def localized_date(value) -> str:
 
 
 @register.filter
+def day_heading(value) -> str:
+    """The day a moment belongs to, as a list heading: Today, Yesterday or its date."""
+    if not isinstance(value, datetime):
+        return ""
+    day = timezone.localtime(value).date()
+    today = timezone.localdate()
+    if day == today:
+        return gettext("Today")
+    if (today - day).days == 1:
+        return gettext("Yesterday")
+    return date_format(day, "DATE_FORMAT")
+
+
+@register.filter
+def ago(value, older: str = "date") -> str:
+    """Within a day, how long ago ("5 minutes ago"); before that its date, or its time under a day heading."""
+    from django.utils.timesince import timesince
+
+    if not isinstance(value, datetime):
+        return ""
+    moment = timezone.localtime(value)
+    elapsed = timezone.now() - value
+    if elapsed.total_seconds() < 60:
+        return gettext("Just now")
+    if elapsed.days < 1:
+        return gettext("{time} ago").format(time=timesince(value, depth=1))
+    return date_format(moment, "TIME_FORMAT" if older == "time" else "SHORT_DATE_FORMAT")
+
+
+@register.filter
+def due_hint(value) -> str:
+    """How far an open deadline is from today, beside its date: overdue, due within a week, or nothing."""
+    from django.utils.translation import ngettext
+
+    if isinstance(value, datetime):
+        value = timezone.localtime(value).date()
+    if not isinstance(value, date):
+        return ""
+    days = (value - timezone.localdate()).days
+    if days < 0:
+        text, tone = ngettext("%(count)s day overdue", "%(count)s days overdue", -days) % {"count": -days}, "overdue"
+    elif days == 0:
+        text, tone = gettext("Due today"), "soon"
+    elif days == 1:
+        text, tone = gettext("Due tomorrow"), "soon"
+    elif days <= 7:
+        text, tone = ngettext("Due in %(count)s day", "Due in %(count)s days", days) % {"count": days}, "upcoming"
+    else:
+        return ""
+    return format_html('<span class="due-hint is-{}">{}</span>', tone, text)
+
+
+@register.filter
 def pretty_json(value) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2, default=str)
 

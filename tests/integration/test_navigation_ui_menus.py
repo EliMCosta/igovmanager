@@ -11,7 +11,7 @@ from django.template.loader import render_to_string
 from django.test import Client
 from django.urls import URLResolver, get_resolver, reverse
 
-from core.models import AccessRole, Capability, Role, RoleAssignment
+from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from core.navigation import (
     ITEMS,
     NAVIGABLE_LIST_DESTINATIONS,
@@ -370,6 +370,27 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     assert [entry["label"] for entry in destinations[:2]] == ["Tasks", "Overview"]
     assert destinations[0]["section"] == ""
     assert destinations[0]["url"] == reverse("management:task-list")
+    assert destinations[0]["icon"] == "inbox"
+
+
+@pytest.mark.locale("en")
+def test_palette_offers_creation_only_with_the_create_capability():
+    from core.navigation import command_palette_actions
+
+    def tasks_only(capability, action, global_only):
+        return capability == CapabilityCode.TASKS_MANAGE and action == "create"
+
+    actions = command_palette_actions(allows=tasks_only)
+    created = [entry["label"] for entry in actions if "url" in entry]
+    assert created == ["New task"]
+    assert actions[0]["url"] == reverse("management:task-create")
+    assert [entry["action"] for entry in actions if "action" in entry] == [
+        "scope",
+        "theme:light",
+        "theme:dark",
+        "theme:system",
+    ]
+    assert not [entry for entry in command_palette_actions(allows=lambda *args: False) if "url" in entry]
 
 
 def test_pagination_distinguishes_current_page_from_disabled_controls():

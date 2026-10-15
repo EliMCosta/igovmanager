@@ -90,8 +90,9 @@
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
-          <button class="topbar-search" type="button" data-dialog-open="command-palette" aria-label="{% translate "Search pages" %}" title="{% translate "Search pages (Ctrl+K)" %}">
+          <button class="topbar-search" type="button" data-dialog-open="command-palette" aria-label="{% translate "Search pages" %}" aria-keyshortcuts="Control+K Meta+K" title="{% translate "Search pages (Ctrl+K)" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
+            <span class="topbar-search-label" aria-hidden="true">{% translate "Search" %}…</span><kbd class="topbar-search-key" aria-hidden="true" data-palette-shortcut>Ctrl K</kbd>
           </button>
           {% include "_preferences.html" with opened_from_menu=True %}
           <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% scope_link %}{% url 'management:help' %}{{ management_navigation.help_anchor }}{% endscope_link %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
@@ -139,7 +140,7 @@
         {% endwith %}
       </header>
 
-      <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title" data-search-url="{% url 'management:global-search' %}" data-user-key="{{ request.user.pk }}">
+      <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title" data-search-url="{% url 'management:global-search' %}" data-user-key="{{ request.user.pk }}" data-icons="{{ icon_sprite }}">
         <div class="ui-dialog-header">
           <h2 id="command-palette-title">{% translate "Quick navigation" %}</h2>
           <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}">
@@ -174,6 +175,7 @@
         </div>
       </dialog>
 
+      {{ command_palette_actions|json_script:"command-palette-actions" }}
       {{ command_palette_entries|json_script:"command-palette-entries" }}
 
       <main id="content" class="management-content" tabindex="-1"{% if management_navigation.record_page %} data-record-page{% endif %}>

@@ -409,6 +409,74 @@
     });
   });
 
+  // List filters apply by themselves: a choice at once, typed text after a pause or on Enter. The
+  // page reloads with the filters in its URL and gets back the open filter panel, the focused
+  // control and any text typed while it loaded.
+  const liveFilterKey = "govtic-live-filters";
+  const liveFilters = Array.from(document.querySelectorAll(
+    ".management-content :is(form.filter-toolbar, form.ppm-filters)[method='get']:not([data-filter-manual])",
+  ));
+  const typedFilter = (control) => control?.matches?.("input[type='search'], input[name='q'], input[type='date'], input[type='number']");
+  let applyingFilters = null;
+  // Without storage the filters still apply; only the panel, focus and text are not restored.
+  const readFilterState = () => {
+    try { return JSON.parse(sessionStorage.getItem(liveFilterKey) || "null"); } catch { return null; }
+  };
+  // ``submitted`` is the text sent; ``value`` is updated as the page unloads, so only text typed
+  // meanwhile is applied again (never a value the server normalised, which would loop).
+  const rememberFilters = (form, typedMeanwhile = false) => {
+    const active = form.contains(document.activeElement) ? document.activeElement : null;
+    const value = typedFilter(active) ? active.value : null;
+    const saved = typedMeanwhile ? readFilterState() : null;
+    try {
+      sessionStorage.setItem(liveFilterKey, JSON.stringify(saved ? { ...saved, value } : {
+        path: window.location.pathname,
+        form: liveFilters.indexOf(form),
+        focus: active?.id || "",
+        submitted: value,
+        value,
+        open: Boolean(form.querySelector("details[open]")),
+      }));
+    } catch { /* storage unavailable */ }
+  };
+  liveFilters.forEach((form) => {
+    let pause;
+    const apply = () => {
+      clearTimeout(pause);
+      applyingFilters = form;
+      rememberFilters(form);
+      form.requestSubmit();
+    };
+    form.addEventListener("change", (event) => { if (!typedFilter(event.target)) apply(); });
+    form.addEventListener("input", (event) => {
+      if (!typedFilter(event.target)) return;
+      clearTimeout(pause);
+      pause = setTimeout(apply, 500);
+    });
+    form.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.target.matches("input")) {
+        event.preventDefault();
+        apply();
+      }
+    });
+  });
+  window.addEventListener("pagehide", () => { if (applyingFilters) rememberFilters(applyingFilters, true); });
+  const savedFilters = readFilterState();
+  try { sessionStorage.removeItem(liveFilterKey); } catch { /* storage unavailable */ }
+  const restoredFilters = savedFilters?.path === window.location.pathname ? liveFilters[savedFilters.form] : null;
+  if (restoredFilters) {
+    if (savedFilters.open) restoredFilters.querySelector("details")?.setAttribute("open", "");
+    const control = savedFilters.focus ? document.getElementById(savedFilters.focus) : null;
+    if (control && restoredFilters.contains(control)) {
+      control.focus({ preventScroll: true });
+      if (typedFilter(control) && savedFilters.value !== null && savedFilters.value !== savedFilters.submitted) {
+        control.value = savedFilters.value;
+        control.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (control.type === "search" || control.type === "text") control.setSelectionRange(control.value.length, control.value.length);
+    }
+  }
+
   const initializedFilters = new WeakSet();
   const initializeFilters = () => document.querySelectorAll(".filter-options").forEach((details) => {
     if (initializedFilters.has(details)) return;

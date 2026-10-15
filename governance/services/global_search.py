@@ -305,7 +305,7 @@ PROVIDERS = (
 
 def search_records(request, query: str) -> list[dict]:
     from core.module_access import availability_for_request, html_requirements
-    from core.navigation import can_read_navigation
+    from core.navigation import ITEMS, SECTION_ICONS, can_read_navigation
 
     query = query.strip()
     if len(query) < SEARCH_MIN_LENGTH or len(query) > SEARCH_MAX_LENGTH:
@@ -317,9 +317,12 @@ def search_records(request, query: str) -> list[dict]:
             continue
         if not availability.allows(html_requirements(*provider.list_route)):
             continue
+        # Each record shows the icon of the menu entry that lists it.
+        item = ITEMS.get(provider.read_key)
+        icon = (item.icon or SECTION_ICONS.get(item.section, "")) if item else ""
         for label, url, *mirror in provider.search(request.user, query):
             # Mirror tasks rank after the records they track, so the source comes first.
             (mirrors if any(mirror) else results).append(
-                {"label": label, "url": url, "section": str(provider.section)}
+                {"label": label, "url": url, "section": str(provider.section), "icon": icon}
             )
     return results + mirrors

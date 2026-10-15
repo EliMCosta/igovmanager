@@ -50,15 +50,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         if (width === 390) await page.screenshot({ path: `${data.artifacts}/managed-processes-mobile-viewport.png` });
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
+      // Filters apply by themselves and the filter panel stays open across the reload.
       await page.locator('details.filter-options summary').click();
-      await page.getByLabel('Origin', { exact: true }).selectOption('organization');
-      await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
+      await Promise.all([page.waitForURL(/origin=organization/), page.getByLabel('Origin', { exact: true }).selectOption('organization')]);
       await expect(page.locator('[data-platform-process]')).toHaveCount(0);
       await expect(page.getByText('No processes found.', { exact: true })).toBeVisible();
-      await page.locator('details.filter-options summary').click();
-      await page.getByLabel('Origin', { exact: true }).selectOption('platform');
+      await Promise.all([page.waitForURL(/origin=platform/), page.getByLabel('Origin', { exact: true }).selectOption('platform')]);
       await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('GOVTIC-1.1.1');
-      await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
+      await page.waitForURL(/q=GOVTIC-1\.1\.1/);
       await expect(page.locator('[data-platform-process]')).toHaveCount(1);
       await expect(page.locator('[data-platform-process]')).toBeVisible();
       await check('managed-processes-filtered');
@@ -70,7 +69,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page).toHaveURL(/origin=platform/);
       await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible();
       await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('indicator measurements');
-      await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
+      await page.waitForURL(/q=indicator\+measurements/);
       await page.getByRole('link', { name: /Record and approve indicator measurements/ }).click();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
       for (const width of [1440, 768, 390]) {

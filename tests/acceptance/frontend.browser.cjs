@@ -229,39 +229,46 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           }
         }
       }
+      // Filters apply by themselves. The fixture answers 204 to each application, so the page stays and every URL is seen.
+      const applications = async fixture => {
+        const urls = [];
+        await page.route(new RegExp(`^http://frontend\\.test/${fixture}\\.html\\?`), route => { urls.push(route.request().url()); return route.fulfill({ status: 204 }); });
+        return urls;
+      };
       await page.goto('http://frontend.test/tasks.html');
+      const applied = await applications('tasks');
       await page.locator('#task-q').fill('Update');
+      await expect.poll(() => applied.length).toBe(1);
       await page.locator('.filter-toggle').click();
       await page.getByLabel('Status', { exact: true }).selectOption('TODO');
       await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
       await expect(page.locator('[data-filter-count]')).toHaveText('2');
-      await page.locator('.filter-toolbar').getByRole('button', { name: 'Apply filters', exact: true }).click();
-      await page.waitForURL(/tab=following/);
-      const taskQuery = new URL(page.url()).searchParams;
+      await expect.poll(() => applied.length).toBe(3);
+      expect(applied.at(-1)).toMatch(/tab=following/);
+      const taskQuery = new URL(applied.at(-1)).searchParams;
       expect(taskQuery.get('q')).toBe('Update');
       expect(taskQuery.get('status')).toBe('TODO');
       expect(taskQuery.get('priority')).toBe('HIGH');
       await page.goto('http://frontend.test/project-workspace.html');
       await expect(page.getByRole('link', { name: 'New project item', exact: true })).toBeVisible();
+      const projectApplied = await applications('project-workspace');
       await page.locator('.filter-toggle').click();
       await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
       await page.getByLabel('Deadline up to').fill('2026-10-01');
       await page.getByLabel('Show cancelled').check();
       await expect(page.locator('[data-filter-count]')).toHaveText('3');
-      await page.locator('.filter-toggle').click();
-      await page.getByRole('button', { name: 'Filter', exact: true }).click();
-      await page.waitForURL(/cancelled=1/);
-      const projectQuery = new URL(page.url()).searchParams;
+      await expect.poll(() => projectApplied.at(-1) || '').toMatch(/due=2026-10-01.*cancelled=1|cancelled=1.*due=2026-10-01/);
+      const projectQuery = new URL(projectApplied.at(-1)).searchParams;
       expect(projectQuery.get('priority')).toBe('HIGH');
       expect(projectQuery.get('due')).toBe('2026-10-01');
       expect(projectQuery.get('cancelled')).toBe('1');
       await page.goto('http://frontend.test/contract-reviews.html');
       await expect(page.locator('[data-filter-count]')).toHaveText('1');
+      const reviewApplied = await applications('contract-reviews');
       await page.locator('.filter-toggle').click();
       await page.getByLabel('My acting').uncheck();
-      await page.locator('.filter-toolbar').getByRole('button', { name: 'Filter', exact: true }).click();
-      await page.waitForURL(/mine=0/);
-      expect(new URL(page.url()).searchParams.getAll('mine')).toEqual(['0']);
+      await expect.poll(() => reviewApplied.length).toBe(1);
+      expect(new URL(reviewApplied[0]).searchParams.getAll('mine')).toEqual(['0']);
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('http://frontend.test/pagination.html');

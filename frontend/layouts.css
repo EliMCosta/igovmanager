@@ -20,7 +20,7 @@
   --g-header-background: var(--gov-bg);
   --g-row-color: var(--gov-surface);
   --g-row-border-color: var(--gov-border);
-  --g-today-highlight: var(--gov-danger-solid);
+  --g-today-highlight: var(--gov-primary-solid);
   --g-popup-actions: var(--gov-bg-strong);
   --g-weekend-highlight-color: var(--gov-bg);
 }
@@ -732,15 +732,15 @@ textarea {
 
 /* Plain disclosures show a chevron instead of the browser triangle. Components with their own
    indicator (sidebar, filters, preferences, workflow actions) style their summary themselves. */
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary {
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary {
   list-style: none;
 }
 
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::-webkit-details-marker {
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::-webkit-details-marker {
   display: none;
 }
 
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::before {
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::before {
   display: inline-block;
   width: .4rem;
   height: .4rem;
@@ -753,7 +753,7 @@ textarea {
   content: "";
 }
 
-:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action))[open] > summary::before {
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action))[open] > summary::before {
   vertical-align: .25em;
   transform: rotate(45deg);
 }
@@ -1504,6 +1504,48 @@ dd {
   background: var(--gov-bg-strong);
 }
 
+/* The search button reads as a field, with its shortcut, where the topbar has room. */
+.topbar-search-label,
+.topbar-search-key {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .topbar-search {
+    width: 15rem;
+    height: 2.25rem;
+    display: inline-flex;
+    gap: .5rem;
+    padding: 0 .375rem 0 .75rem;
+    border-color: var(--gov-border);
+    background: var(--gov-bg);
+    color: var(--gov-muted);
+    font-size: var(--gov-text-sm);
+  }
+
+  .topbar-search:hover {
+    border-color: var(--gov-border-strong);
+    background: var(--gov-surface);
+    color: var(--gov-ink-soft);
+  }
+
+  .topbar-search-label {
+    display: inline;
+  }
+
+  .topbar-search-key {
+    display: inline-block;
+    margin-inline-start: auto;
+    padding: .05rem .4rem;
+    border: 1px solid var(--gov-border);
+    border-radius: var(--gov-radius-sm);
+    background: var(--gov-surface);
+    color: var(--gov-muted);
+    font-family: inherit;
+    font-size: var(--gov-text-xs);
+  }
+}
+
 .notification-link.active,
 .help-link.active {
   color: var(--gov-primary);
@@ -1912,7 +1954,7 @@ dd {
 .command-palette-option {
   display: flex;
   gap: .75rem;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   padding: .55rem .75rem;
   border-radius: var(--gov-radius-sm);
@@ -1932,7 +1974,18 @@ dd {
   background: var(--gov-selected);
 }
 
+.command-palette-option > .icon {
+  flex: 0 0 auto;
+  color: var(--gov-muted);
+}
+
+.command-palette-option[aria-selected="true"] > .icon {
+  color: var(--gov-primary);
+}
+
 .command-palette-option-label {
+  flex: 1 1 auto;
+  min-width: 0;
   font-weight: var(--gov-font-medium);
 }
 
@@ -1970,50 +2023,71 @@ dd {
   flex-direction: column;
 }
 
+/* A notification: severity and when on top, the title with an unread dot, then its message. Its check marks
+   it read; with a pointer it shows on hover or focus, on touch screens always. */
 .notification-entry {
   display: flex;
   gap: .75rem;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 1rem 1.25rem;
+  padding: .875rem 1.25rem;
   border-bottom: 1px solid var(--gov-border);
-}
-
-.notification-entry.is-unread {
-  background: var(--gov-primary-soft);
-  box-shadow: inset 3px 0 var(--gov-primary);
 }
 
 .notification-entry-copy {
   min-width: 0;
 }
 
-.notification-entry-copy h3 {
-  margin: .4rem 0 .25rem;
+.notification-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  align-items: center;
+  margin: 0 0 .35rem;
+  color: var(--gov-muted);
+  font-size: var(--gov-text-xs);
+}
+
+.notification-entry-title {
+  margin: 0 0 .2rem;
   font-size: var(--gov-text-sm);
+  font-weight: var(--gov-font-medium);
+}
+
+.notification-entry.is-unread .notification-entry-title {
   font-weight: var(--gov-font-semibold);
 }
 
-.notification-entry-copy h3 a {
+.notification-dot {
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-inline-end: .45rem;
+  vertical-align: .08em;
+  border-radius: 50%;
+  background: var(--gov-primary);
+}
+
+.notification-entry-title a {
   color: inherit;
   text-decoration: none;
 }
 
-.notification-entry-copy h3 a:hover,
-.notification-entry-copy h3 a:focus-visible {
+.notification-entry-title a:hover,
+.notification-entry-title a:focus-visible {
+  color: var(--gov-primary);
   text-decoration: underline;
   text-underline-offset: .18em;
 }
 
-.notification-entry-copy p {
-  margin: 0 0 .35rem;
+.notification-entry-copy p:not(.notification-entry-meta) {
+  margin: 0;
   color: var(--gov-ink-soft);
   font-size: var(--gov-text-sm);
 }
 
-.notification-entry-copy small {
-  color: var(--gov-muted);
-  font-size: var(--gov-text-xs);
+.notification-entry-copy .ui-hint {
+  margin-top: .25rem;
 }
 
 .notification-entry form {
@@ -2021,8 +2095,68 @@ dd {
   margin: 0;
 }
 
+@media (hover: hover) {
+  .notification-read {
+    opacity: 0;
+  }
+
+  .notification-entry:is(:hover, :focus-within) .notification-read {
+    opacity: 1;
+  }
+}
+
+.notification-drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+  padding: .5rem 1rem;
+  border-bottom: 1px solid var(--gov-border);
+}
+
+/* The page groups them by day under a quiet heading. */
+.notification-list {
+  padding: 0;
+  overflow: hidden;
+}
+
+.notification-day-heading {
+  margin: 0;
+  padding: .75rem 1.25rem .5rem;
+  border-bottom: 1px solid var(--gov-border);
+  background: var(--gov-bg);
+  color: var(--gov-ink-soft);
+  font-size: var(--gov-text-sm);
+  font-weight: var(--gov-font-semibold);
+}
+
+.notification-day:last-child .notification-entry:last-child {
+  border-bottom: 0;
+}
+
 .notification-drawer-empty .empty-state-icon {
   color: var(--gov-muted);
+}
+
+/* How far an open deadline is: beside the date on cards, under it in table cells. */
+.due-hint {
+  margin-inline-start: .375rem;
+  color: var(--gov-muted);
+  font-size: var(--gov-text-xs);
+  font-weight: var(--gov-font-medium);
+  white-space: nowrap;
+}
+
+.due-hint.is-overdue {
+  color: var(--gov-danger);
+}
+
+.due-hint.is-soon {
+  color: var(--gov-warning);
+}
+
+td > .due-hint {
+  display: block;
+  margin-inline-start: 0;
 }
 
 .notification-drawer-footer {
@@ -3926,10 +4060,15 @@ a.panel:focus-visible {
     border: 0;
   }
 
+  /* A row reads as a card: the record title on its own line, then the other values on one wrapping meta
+     line, dot-separated. Numeric cells (.ui-cell-numeric, .text-end) and cells marked .ui-cell-labelled keep their column label. */
   .operational-table--wide tbody tr {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .375rem;
     margin: .65rem 0;
-    padding: .4rem .75rem;
+    padding: .75rem;
     border: 1px solid var(--gov-border);
     border-radius: var(--gov-radius);
     background: var(--gov-surface);
@@ -3940,56 +4079,70 @@ a.panel:focus-visible {
     margin-inline: .75rem;
   }
 
-  .operational-table--wide tbody td {
-    display: grid;
-    overflow-wrap: anywhere;
-    grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr);
-    gap: .75rem;
-    align-items: baseline;
-    width: 100%;
-    padding: .55rem 0;
+  .operational-table--wide tbody td,
+  .operational-table--wide tbody td.ui-cell-numeric,
+  .management-content .operational-table--wide tbody td {
+    min-width: 0;
+    padding: 0;
     border: 0;
-    border-bottom: 1px solid var(--gov-border);
+    color: var(--gov-ink-soft);
+    font-size: var(--gov-text-sm);
+    overflow-wrap: anywhere;
+    text-align: start;
     white-space: normal;
   }
 
-  .operational-table--wide tbody td,
-  .operational-table--wide tbody td.ui-cell-numeric {
-    text-align: start;
-  }
-
-  .operational-table--wide tbody td:last-child {
-    border-bottom: 0;
-  }
-
-  .operational-table--wide tbody td::before {
-    grid-column: 1;
-    grid-row: 1;
+  .operational-table--wide tbody td:is(.ui-cell-numeric, .text-end, .ui-cell-labelled)[data-label]::before {
+    margin-inline-end: .3rem;
     color: var(--gov-muted);
     content: attr(data-label);
-    font-size: var(--gov-text-sm);
-    font-weight: var(--gov-font-bold);
+    font-size: var(--gov-text-xs);
   }
 
-  .operational-table--wide tbody td > * {
-    min-width: 0;
-    grid-column: 2;
-    justify-self: start;
+  .operational-table--wide tbody td:not(.ui-cell-actions, [colspan])::after {
+    margin-inline-start: .375rem;
+    color: var(--gov-muted);
+    content: "·";
+    content: "·" / "";
   }
 
-  .operational-table--wide tbody td:has(.record-link),
-  .operational-table--wide tbody td[colspan] {
-    display: block;
+  /* No dot after the title, the last value, the value before the actions or the title, or a checkbox. */
+  .operational-table--wide tbody td:is(:last-child, :has(.record-link), :has(+ .ui-cell-actions), :has(+ td .record-link), :has(> input[type="checkbox"]))::after {
+    content: none;
   }
 
-  .operational-table--wide tbody td:has(.record-link)::before,
-  .operational-table--wide tbody td[colspan]::before {
-    display: none;
+  .operational-table--wide tbody td > .due-hint {
+    display: inline;
+    margin-inline-start: .3rem;
   }
 
+  .operational-table--wide tbody td:is(:has(.record-link), [colspan]),
+  .operational-table--wide tbody tr:not(:has(.record-link)) > td:first-child:not(:has(> input[type="checkbox"])) {
+    flex: 1 0 100%;
+    color: var(--gov-ink);
+  }
+
+  /* Without a .record-link, the first cell is the title. */
+  .operational-table--wide tbody tr:not(:has(.record-link)) > td:first-child::after {
+    content: none;
+  }
+
+  /* In a card, the actions take the last line and a long label wraps instead of widening the page. */
   .operational-table--wide tbody td.ui-cell-actions {
-    white-space: normal;
-    text-align: start;
+    flex: 1 0 100%;
+    margin-top: .35rem;
+  }
+
+  /* A selection checkbox sits beside the title instead of above it. */
+  .operational-table--wide tbody tr:has(> td:first-child > input[type="checkbox"]) {
+    position: relative;
+    padding-inline-start: 2.75rem;
+  }
+
+  .operational-table--wide tbody td:first-child:has(> input[type="checkbox"]) {
+    position: absolute;
+    top: .75rem;
+    inset-inline-start: .75rem;
   }
 }
 
@@ -4194,10 +4347,15 @@ a.panel:focus-visible {
     border: 0;
   }
 
+  /* A row reads as a card: the record title on its own line, then the other values on one wrapping meta
+     line, dot-separated. Numeric cells (.ui-cell-numeric, .text-end) and cells marked .ui-cell-labelled keep their column label. */
   .operational-table tbody tr {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .375rem;
     margin: .65rem 0;
-    padding: .4rem .75rem;
+    padding: .75rem;
     border: 1px solid var(--gov-border);
     border-radius: var(--gov-radius);
     background: var(--gov-surface);
@@ -4208,88 +4366,70 @@ a.panel:focus-visible {
     margin-inline: .75rem;
   }
 
-  .operational-table tbody td {
-    display: grid;
-    overflow-wrap: anywhere;
-    grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr);
-    gap: .75rem;
-    align-items: baseline;
-    width: 100%;
-    padding: .55rem 0;
+  .operational-table tbody td,
+  .operational-table tbody td.ui-cell-numeric,
+  .management-content .operational-table tbody td {
+    min-width: 0;
+    padding: 0;
     border: 0;
-    border-bottom: 1px solid var(--gov-border);
+    color: var(--gov-ink-soft);
+    font-size: var(--gov-text-sm);
+    overflow-wrap: anywhere;
+    text-align: start;
     white-space: normal;
   }
 
-  .operational-table tbody td:last-child {
-    border-bottom: 0;
-  }
-
-  .operational-table tbody td::before {
-    grid-column: 1;
-    grid-row: 1;
+  .operational-table tbody td:is(.ui-cell-numeric, .text-end, .ui-cell-labelled)[data-label]::before {
+    margin-inline-end: .3rem;
     color: var(--gov-muted);
     content: attr(data-label);
-    font-size: var(--gov-text-sm);
-    font-weight: var(--gov-font-bold);
+    font-size: var(--gov-text-xs);
   }
 
-  .operational-table tbody td > * {
-    min-width: 0;
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .operational-table tbody td,
-  .operational-table tbody td.ui-cell-numeric {
-    text-align: start;
-  }
-
-  .operational-table tbody td:has(.record-link) {
-    display: block;
-  }
-
-  .operational-table tbody td:has(.record-link)::before {
-    display: none;
-  }
-
-  .operational-table tbody td[colspan] {
-    display: block;
-  }
-
-  .operational-table tbody td[colspan]::before {
-    display: none;
-  }
-
-  /* In a card, a long action label wraps inside its column instead of widening the page. */
-  .operational-table tbody td.ui-cell-actions {
-    white-space: normal;
-    text-align: start;
-  }
-
-  /* The desktop minimum keeps the priority title readable in a table; a card already is. */
-  .operational-table .dashboard-priority-table td:first-child {
-    min-width: 0;
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  /* A priority card reads as its title, its state and one meta line: unit · deadline. */
-  .operational-table .dashboard-priority-table td:is(:nth-child(2), :nth-child(3)) {
-    display: inline-block;
-    width: auto;
-    padding: .35rem 0 .45rem;
-    border: 0;
-  }
-
-  .operational-table .dashboard-priority-table td:nth-child(2)::before {
-    display: none;
-  }
-
-  .operational-table .dashboard-priority-table td:nth-child(3)::before {
-    margin-inline: .2rem .35rem;
+  .operational-table tbody td:not(.ui-cell-actions, [colspan])::after {
+    margin-inline-start: .375rem;
+    color: var(--gov-muted);
     content: "·";
     content: "·" / "";
+  }
+
+  /* No dot after the title, the last value, the value before the actions or the title, or a checkbox. */
+  .operational-table tbody td:is(:last-child, :has(.record-link), :has(+ .ui-cell-actions), :has(+ td .record-link), :has(> input[type="checkbox"]))::after {
+    content: none;
+  }
+
+  .operational-table tbody td > .due-hint {
+    display: inline;
+    margin-inline-start: .3rem;
+  }
+
+  .operational-table tbody td:is(:has(.record-link), [colspan]),
+  .operational-table tbody tr:not(:has(.record-link)) > td:first-child:not(:has(> input[type="checkbox"])) {
+    flex: 1 0 100%;
+    color: var(--gov-ink);
+  }
+
+  /* Without a .record-link, the first cell is the title. */
+  .operational-table tbody tr:not(:has(.record-link)) > td:first-child::after {
+    content: none;
+  }
+
+  /* In a card, the actions take the last line and a long label wraps instead of widening the page. */
+  .operational-table tbody td.ui-cell-actions {
+    flex: 1 0 100%;
+    margin-top: .35rem;
+  }
+
+  /* A selection checkbox sits beside the title instead of above it. */
+  .operational-table tbody tr:has(> td:first-child > input[type="checkbox"]) {
+    position: relative;
+    padding-inline-start: 2.75rem;
+  }
+
+  .operational-table tbody td:first-child:has(> input[type="checkbox"]) {
+    position: absolute;
+    top: .75rem;
+    inset-inline-start: .75rem;
   }
 }
 

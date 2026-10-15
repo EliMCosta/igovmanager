@@ -70,9 +70,7 @@ const reports = [];
       await visit(data.indicators+'?scope_unit='+data.units.tic);
       await expect(page.locator('#list-filter-scope-content option:checked')).toHaveText(/^Units and organizational \(\d+\)$/);
       await page.locator('.filter-options summary').click();
-      await page.locator('#list-filter-scope-content').selectOption('institutional');
-      await page.getByRole('button',{name:'Apply filters'}).click();
-      await page.waitForURL(/scope_content=institutional/);
+      await Promise.all([page.waitForURL(/scope_content=institutional/), page.locator('#list-filter-scope-content').selectOption('institutional')]);
       await page.screenshot({path:`/screenshots/${name}-${width}-institutional.png`,fullPage:true});
       for (const [language,label] of [['pt-br','Escopo de análise'],['es','Ámbito de análisis'],['en','Analysis scope']]) {
         await context.addCookies([{name:'django_language',value:language,url:data.base}]);

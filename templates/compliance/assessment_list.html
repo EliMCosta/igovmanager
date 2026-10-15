@@ -40,7 +40,7 @@
           </td>
           <td data-label="{% translate "Campaign" %}">{{ item.campaign.name }}</td>
           <td data-label="{% translate "Assessor" %}">{{ item.executor|person_label }}</td>
-          <td data-label="{% translate "Deadline" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
+          <td data-label="{% translate "Deadline" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}{% if item.overdue %}{{ item.due_date|due_hint }}{% endif %}</td>
           <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>
           <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
           <td data-label="{% translate "Actions" %}" class="ui-cell-actions">

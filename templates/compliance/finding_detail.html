@@ -11,7 +11,7 @@
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ finding.severity|status_class }}">{{ finding.get_severity_display }}</span>
       <span class="ui-chip">{% if finding.owner %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ finding.owner.get_full_name|default:finding.owner.username|initials }}</span>{{ finding.owner.get_full_name|default:finding.owner.username }}{% else %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#user"></use></svg>{% translate "Not allocated" %}{% endif %}</span>
-      <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% if finding.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</span>
+      <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% if finding.overdue %}{{ finding.remediation_due_date|due_hint }}{% endif %}</span>
     </div>
     <p class="page-header-description detail-prose">{{ finding.description }}</p>
   </div>
@@ -48,13 +48,13 @@
         {% if finding.external_report %}
         <div>
           <dt>{% translate "Reply deadline" %}</dt>
-          <dd>{{ finding.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if finding.response_overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
+          <dd>{{ finding.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if finding.response_overdue %}{{ finding.response_due_date|due_hint }}{% endif %}
           </dd>
         </div>
         {% endif %}
         <div>
           <dt>{% translate "Finding deadline" %}</dt>
-          <dd>{{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% if finding.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
+          <dd>{{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% if finding.overdue %}{{ finding.remediation_due_date|due_hint }}{% endif %}
           </dd>
         </div>
         {% if finding.recommendation %}

@@ -37,12 +37,12 @@
   </td>
   <td data-label="{% translate "Name" %}">{{ row.appropriation.name }}</td>
   <td data-label="{% translate "Unit" %}">{{ row.appropriation.unit.code }}</td>
-  <td class="text-end">{{ row.authorized|money }}</td>
-  <td class="text-end{% if row.planned > row.authorized %} text-danger{% endif %}">{{ row.planned|money }}</td>
-  <td class="text-end">{{ row.committed|money }}</td>
-  <td class="text-end">{{ row.settled|money }}</td>
-  <td class="text-end">{{ row.paid|money }}</td>
-  <td class="text-end">{{ row.available|money }}</td>
+  <td class="text-end" data-label="{% translate "Authorized" %}">{{ row.authorized|money }}</td>
+  <td class="text-end{% if row.planned > row.authorized %} text-danger{% endif %}" data-label="{% translate "Planned" %}">{{ row.planned|money }}</td>
+  <td class="text-end" data-label="{% translate "Committed" %}">{{ row.committed|money }}</td>
+  <td class="text-end" data-label="{% translate "Recognized" %}">{{ row.settled|money }}</td>
+  <td class="text-end" data-label="{% translate "Paid" %}">{{ row.paid|money }}</td>
+  <td class="text-end" data-label="{% translate "Available" %}">{{ row.available|money }}</td>
 </tr>
 {% empty %}
 <tr>

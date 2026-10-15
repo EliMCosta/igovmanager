@@ -16,7 +16,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}" data-filter-manual>{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="topology-query">{% translate "Search node" %}</label>
     <input class="ui-input" id="topology-query" name="q" value="{{ query }}" placeholder="{% translate "External name, origin or identifier" %}">

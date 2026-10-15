@@ -65,7 +65,7 @@
     if (tasks.length) {
       const firstDate = tasks.reduce((first, task) => task.start < first ? task.start : first, tasks[0].start);
       const lastDate = tasks.reduce((last, task) => task.end > last ? task.end : last, tasks[0].end);
-      const quarter = {name:"Quarter", step:'3m', padding:[`${new Date(firstDate+'T12:00:00').getMonth()%3}m`, `${3-new Date(lastDate+'T12:00:00').getMonth()%3}m`], date_format:'YYYY-MM', column_width:180, lower_text: date => interpolate(gettext("Q%(value0)s"), {value0: Math.floor(date.getMonth()/3)+1}, true), upper_text: date => String(date.getFullYear())};
+      const quarter = {name:"Quarter", step:'3m', padding:[`${new Date(firstDate+'T12:00:00').getMonth()%3}m`, `${3-new Date(lastDate+'T12:00:00').getMonth()%3}m`], date_format:'YYYY-MM', column_width:180, lower_text: date => interpolate(gettext("Q%(value0)s"), {value0: Math.floor(date.getMonth()/3)+1}, true), upper_text: (date, previous) => !previous || date.getFullYear() !== previous.getFullYear() ? String(date.getFullYear()) : ''};
       const chart = new Gantt(host, tasks, {language:window.govticLocale.language.split('-')[0], readonly:true, popup:false, view_modes:document.getElementById('ppm-scale').value === "Quarter" ? [quarter, "Month"] : ["Month", quarter], infinite_padding:false, scroll_to:tasks.reduce((first, task) => task.start < first ? task.start : first, tasks[0].start), today_button:false, bar_height:24, padding:14, on_click: task => {window.location.href = byKey.get(task.id).url;}});
       const scrollRegion = host.querySelector('.gantt-container');
       scrollRegion.tabIndex = 0;
