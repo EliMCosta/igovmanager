@@ -1,5 +1,5 @@
 {% load i18n govtic %}
-<section class="panel mb-4" aria-labelledby="evaluation-evidence-title">
+<section class="panel" aria-labelledby="evaluation-evidence-title">
   <h2 id="evaluation-evidence-title">{% translate "Measured evidence for the period" %}</h2>
   {% if not evidence.contracts_visible and not evidence.aggregates_only %}
   <p class="text-sm text-muted">{% translate "You have no access to this supplier's contracts, so their measured evidence isn't shown." %}</p>

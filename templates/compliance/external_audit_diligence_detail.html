@@ -24,15 +24,9 @@
 <div data-error-message class="ui-alert ui-alert-danger">
   <strong>{% translate "Deadline passed." %}</strong> {% translate "The answer should have been sent to" %} {{ diligence.response_due_date|date:"SHORT_DATE_FORMAT" }}.</div>
 {% endif %}
-<div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 lg:col-span-7">
-    <section class="panel h-full">
-      <h2 class="text-base">{% translate "1. Original request" %}</h2>
-      <p>{{ diligence.request_text|linebreaksbr }}</p>
-    </section>
-  </div>
-  <div class="col-span-12 lg:col-span-5">
-    <section class="panel h-full">
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <section class="panel">
       <dl class="detail-grid">
         <div>
           <dt>{% translate "Current deadline" %}</dt>
@@ -52,14 +46,18 @@
         {% endif %}
       </dl>
     </section>
-  </div>
-</div>
-<div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 xl:col-span-7">
-    <section class="panel h-full">
-      <h2 class="text-base">{% translate "2. Documents and evidence" %}</h2>
-    {% for item in diligence.artifacts.all %}
-    <article class="border rounded p-4 mb-2">
+  </aside>
+  <div class="detail-layout-main">
+    <section class="panel">
+      <h2 class="text-base">{% translate "1. Original request" %}</h2>
+      <p>{{ diligence.request_text|linebreaksbr }}</p>
+    </section>
+    {% with artifacts=diligence.artifacts.all %}
+    <details class="panel"{% if artifacts|length <= 5 %} open{% endif %}>
+      <summary>{% translate "2. Documents and evidence" %} ({{ artifacts|length }})</summary>
+      <div class="detail-section mt-3">
+    {% for item in artifacts %}
+    <article class="detail-section">
       <strong>{{ item.title }}</strong> · {{ item.get_direction_display }}<p class="mb-1 detail-prose">{{ item.description|default:_("No description.") }}</p>
       {% if item.file %}{% if can_download %}{% module_link "compliance:external-audit-diligence-artifact-download" %}<a href="{% scope_link %}{% url 'compliance:external-audit-diligence-artifact-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %} · {{ item.size|filesizeformat }}<br><small class="break-words">{% translate "SHA-256:" %} {{ item.sha256 }}</small>{% else %}{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}" rel="noopener noreferrer" target="_blank">{% translate "Open registered link" %}</a>{% endmodule_link %}<br><small class="break-words">{% translate "SHA-256 of address:" %} {{ item.sha256 }}</small>{% endif %}<br><small>{% blocktranslate with person=item.uploaded_by|person_label date=item.created_at|date:"SHORT_DATETIME_FORMAT" %}Registered by {{ person }} on {{ date }}{% endblocktranslate %}</small>
     </article>
@@ -69,12 +67,15 @@
     {% if can_handle and diligence.status != 'CLOSED' %}
     <hr>
       {% if artifact_form.fields.direction.choices %}{% module_link "compliance:external-audit-diligence-artifact-upload" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'compliance:external-audit-diligence-artifact-upload' diligence.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=artifact_form %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Register document" %}</button></form>{% endmodule_link %}{% else %}<p class="ui-hint">{% translate "The evidence of the answer cannot change after its submission to the review." %}</p>{% endif %}{% endif %}
-  </section></div>
-  <div class="col-span-12 xl:col-span-5">
-    <section class="panel h-full">
-      <h2 class="text-base" id="diligence-extensions">{% translate "Extensions" %}</h2>
-    {% for extension in diligence.deadline_extensions.all %}
-    <article class="border rounded p-4 mb-2">
+      </div>
+    </details>
+    {% endwith %}
+    {% with extensions=diligence.deadline_extensions.all %}
+    <details class="panel" id="diligence-extensions"{% if extensions|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Extensions" %} ({{ extensions|length }})</summary>
+      <div class="detail-section mt-3">
+    {% for extension in extensions %}
+    <article class="detail-section">
       <strong>{{ extension.get_status_display }}</strong>
       <p class="mb-1">{{ extension.previous_due_date|date:"SHORT_DATE_FORMAT" }} → {{ extension.requested_due_date|date:"SHORT_DATE_FORMAT" }}</p>
       <p class="mb-1">{{ extension.justification }}</p>
@@ -91,12 +92,15 @@
     {% empty %}
     <p>{% translate "No extension requested." %}</p>
     {% endfor %}
-  </section></div>
-</div>
-<section class="panel">
-  <h2 class="text-base" id="diligence-response">{% translate "3. Response, review and sending" %}</h2>
-  {% for response in diligence.responses.all|semver_order %}
-  <article class="border rounded p-4 mb-4">
+      </div>
+    </details>
+    {% endwith %}
+    {# The step the next action points to stays open, with the review and sending forms of its latest version. #}
+    {% with responses=diligence.responses.all|semver_order %}
+    <section class="panel">
+      <h2 class="text-base" id="diligence-response">{% translate "3. Response, review and sending" %} ({{ responses|length }})</h2>
+  {% for response in responses %}
+  <article class="detail-section">
     <strong>{% translate "Version" %} {{ response.revision }} · {{ response.get_status_display }}</strong>
     <p class="detail-prose">{{ response.response_text|linebreaksbr }}</p>
     <small>{% blocktranslate with person=response.prepared_by|person_label date=response.created_at|date:"SHORT_DATETIME_FORMAT" %}Prepared by {{ person }} on {{ date }}{% endblocktranslate %}</small>{% if response.reviewed_by %}
@@ -120,7 +124,10 @@
   {% if can_review and diligence.status == 'RESPONDED' %}
   <hr>
     {% module_link "compliance:external-audit-diligence-close" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-close' diligence.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="closure-notes">{% translate "Confirmation or reason for closure" %}</label><textarea class="ui-input mb-2" id="closure-notes" name="notes" required></textarea><button class="ui-button ui-button-secondary" data-confirm="{% translate "Close this audit request?" %}">{% translate "Close audit request" %}</button></form>{% endmodule_link %}{% endif %}
-</section>
+    </section>
+    {% endwith %}
+  </div>
+</div>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

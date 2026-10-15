@@ -480,6 +480,8 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             "next_action": next_action,
             "workflow_steps": REVIEW_STEPS,
             "measurements": measurements,
+            # One note after the table explains the rows recorded before integrated planning.
+            "measurements_legacy": any(item.legacy_unplanned for item in measurements),
             "improvements": improvements,
             "improvement_url": improvement_url,
             "commitments": visible_indicator_commitments(

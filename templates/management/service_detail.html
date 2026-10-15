@@ -22,119 +22,175 @@
 {% include "management/_catalog_version_tabs.html" %}
 {% include "management/_catalog_availability.html" %}
 
-<div class="panel">
-  <section class="detail-section" aria-labelledby="service-description-title">
-    <h2 id="service-description-title">{% translate "Service description" %}</h2>
-    <p class="detail-prose">{{ service.description }}</p>
-  </section>
-  <section class="detail-section" aria-labelledby="service-classification-title">
-    <h2 id="service-classification-title">{% translate "Ownership and classification" %}</h2>
-    <dl class="detail-grid">
-      <div>
-        <dt>{% translate "Owner" %}</dt>
-        <dd>
-          {% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}
-        </dd>
-      </div>
-      <div><dt>{% translate "Category" %}</dt><dd>{{ service.category.display_label|default:"—" }}</dd></div>
-      <div>
-        <dt>{% translate "Business capability" %}</dt>
-        <dd>{{ service.business_capability.label|default:"—" }}</dd>
-      </div>
-      <div><dt>{% translate "Criticality" %}</dt><dd>{{ service.get_criticality_display }}</dd></div>
-      <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ service.get_lifecycle_display }}</dd></div>
-    </dl>
-  </section>
-  <section class="detail-section" aria-labelledby="service-support-title">
-    <h2 id="service-support-title">{% translate "Service and availability" %}</h2>
-    <dl class="detail-grid">
-      <div><dt>{% translate "Public" %}</dt><dd>{{ service.audience|default:"—" }}</dd></div>
-      <div><dt>{% translate "Schedule" %}</dt><dd>{{ service.service_hours|default:"—" }}</dd></div>
-      <div><dt>{% translate "Internal support" %}</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
-      <div><dt>{% translate "Availability" %}</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div>
-      <div>
-        <dt>{% translate "RTO / RPO" %}</dt>
-        <dd>{{ service.rto_hours|default:"—" }} {% translate "h/" %} {{ service.rpo_hours|default:"—" }} h</dd>
-      </div>
-    </dl>
-  </section>
-</div>
-<div class="grid grid-cols-12 gap-4 mt-1">
-  <div class="col-span-12 xl:col-span-6">
-    <section class="panel h-full">
-      <div class="panel-heading">
-        <h2>{% translate "Indicators" %}</h2>
-        {% module_link "management:indicator-list" %}<a href="{% scope_link %}{% url 'management:indicator-list' %}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}
-      </div>
-      {% for item in indicators %}
-      <div class="person-row">
-        {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}</span>
-      </div>
-      {% empty %}
-      <p>{% translate "No indicator." %}</p>
-      {% endfor %}
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <div class="panel">
+      <section class="detail-section" aria-labelledby="service-classification-title">
+        <h2 id="service-classification-title">{% translate "Ownership and classification" %}</h2>
+        <dl class="detail-grid">
+          <div>
+            <dt>{% translate "Owner" %}</dt>
+            <dd>
+              {% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}
+            </dd>
+          </div>
+          <div><dt>{% translate "Category" %}</dt><dd>{{ service.category.display_label|default:"—" }}</dd></div>
+          <div>
+            <dt>{% translate "Business capability" %}</dt>
+            <dd>{{ service.business_capability.label|default:"—" }}</dd>
+          </div>
+          <div><dt>{% translate "Criticality" %}</dt><dd>{{ service.get_criticality_display }}</dd></div>
+          <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ service.get_lifecycle_display }}</dd></div>
+        </dl>
+      </section>
+      <section class="detail-section" aria-labelledby="service-support-title">
+        <h2 id="service-support-title">{% translate "Service and availability" %}</h2>
+        <dl class="detail-grid">
+          <div><dt>{% translate "Public" %}</dt><dd>{{ service.audience|default:"—" }}</dd></div>
+          <div><dt>{% translate "Schedule" %}</dt><dd>{{ service.service_hours|default:"—" }}</dd></div>
+          <div><dt>{% translate "Internal support" %}</dt><dd>{{ service.support_contact|default:"—" }}</dd></div>
+          <div><dt>{% translate "Availability" %}</dt><dd>{{ service.availability_target|default:"—" }}%</dd></div>
+          <div>
+            <dt>{% translate "RTO / RPO" %}</dt>
+            <dd>{{ service.rto_hours|default:"—" }} {% translate "h/" %} {{ service.rpo_hours|default:"—" }} h</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  </aside>
+  <div class="detail-layout-main">
+    <section class="panel" aria-labelledby="service-description-title">
+      <h2 id="service-description-title">{% translate "Service description" %}</h2>
+      <p class="detail-prose">{{ service.description }}</p>
     </section>
-  </div>
-  <div class="col-span-12 xl:col-span-6">
-    <section class="panel h-full">
-      <div class="panel-heading">
-        <h2>{% translate "Continuity" %}</h2>
-        {% module_link "management:continuity-list" %}<a href="{% scope_link %}{% url 'management:continuity-list' %}{% endscope_link %}">{% translate "View plans" %}</a>{% endmodule_link %}
+    <details class="panel"{% if indicators|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Indicators" %} ({{ indicators|length }})</summary>
+      {% if indicators %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Indicator" %}</th>
+              <th class="ui-cell-numeric">{% translate "Target" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in indicators %}
+            <tr>
+              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
-      {% for item in plans %}
-      <div class="person-row">
-        {% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span>
+      {% else %}<p class="mt-3">{% translate "No indicator." %}</p>{% endif %}
+      <div class="mt-3">{% module_link "management:indicator-list" %}<a href="{% scope_link %}{% url 'management:indicator-list' %}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}</div>
+    </details>
+    <details class="panel"{% if plans|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Continuity" %} ({{ plans|length }})</summary>
+      {% if plans %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Plan" %}</th>
+              <th>{% translate "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in plans %}
+            <tr>
+              <td data-label="{% translate "Plan" %}">{% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
-      {% empty %}
-      <p>{% translate "No plans." %}</p>
+      {% else %}<p class="mt-3">{% translate "No plans." %}</p>{% endif %}
+      <div class="mt-3">{% module_link "management:continuity-list" %}<a href="{% scope_link %}{% url 'management:continuity-list' %}{% endscope_link %}">{% translate "View plans" %}</a>{% endmodule_link %}</div>
+    </details>
+    <details class="panel"{% if processes|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Supported cases" %} ({{ processes|length }})</summary>
+      {% if processes %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Process" %}</th>
+              <th>{% translate "Criticality" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in processes %}
+            <tr>
+              <td data-label="{% translate "Process" %}">{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.process.pk %}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Criticality" %}">{{ item.process.get_criticality_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No related processes." %}</p>{% endif %}
+      <div class="mt-3">{% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ service.topology_node.pk }}{% endscope_link %}">{% translate "View impact" %}</a>{% endmodule_link %}</div>
+    </details>
+    <details class="panel"{% if managing_processes|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Managing processes" %} ({{ managing_processes|length }})</summary>
+      {% if managing_processes %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Process" %}</th>
+              <th>{% translate "Criticality" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in managing_processes %}
+            <tr>
+              <td data-label="{% translate "Process" %}">{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Criticality" %}">{{ item.get_criticality_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No managing processes." %}</p>{% endif %}
+    </details>
+    {% with risks=service.risks.all %}
+    <details class="panel"{% if risks|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Risks" %} ({{ risks|length }})</summary>
+      {% if risks %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Risk" %}</th>
+              <th>{% translate "Residual risk" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in risks %}
+            <tr>
+              <td data-label="{% translate "Risk" %}">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Residual risk" %}">{{ item.residual_level }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No tied risk." %}</p>{% endif %}
+    </details>
+    {% endwith %}
+    {% if supporting_products %}
+    <details class="panel"{% if supporting_products|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Products supporting the service" %} ({{ supporting_products|length }})</summary>
+      {% for product in supporting_products %}
+      <p class="mt-3">
+        {% module_link "management:product-detail" %}<a href="{% scope_link %}{% url 'management:product-detail' product.pk %}{% endscope_link %}">{{ product.name }}</a>{% endmodule_link %}
+      </p>
       {% endfor %}
-    </section>
+    </details>
+    {% endif %}
   </div>
 </div>
-<section class="panel mt-4">
-  <div class="panel-heading">
-    <h2>{% translate "Supported cases" %}</h2>
-    {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ service.topology_node.pk }}{% endscope_link %}">{% translate "View impact" %}</a>{% endmodule_link %}
-  </div>
-  {% for item in processes %}
-  <div class="person-row">
-    {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.process.pk %}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}<span>{{ item.process.get_criticality_display }}</span>
-  </div>
-  {% empty %}
-  <p>{% translate "No related processes." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mt-4">
-  <h2>{% translate "Managing processes" %}</h2>
-  {% for item in managing_processes %}
-  <div class="person-row">
-    {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span>
-  </div>
-  {% empty %}
-  <p>{% translate "No managing processes." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mt-4">
-  <h2>{% translate "Risks" %}</h2>
-  {% for item in service.risks.all %}
-  <div class="person-row">
-    {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span>
-  </div>
-  {% empty %}
-  <p>{% translate "No tied risk." %}</p>
-  {% endfor %}
-</section>
 {% include "management/_planning_relations.html" with planning_object=service %}
-{% if supporting_products %}
-<section class="panel mt-4">
-  <h2>{% translate "Products supporting the service" %}</h2>
-  {% for product in supporting_products %}
-  <p>
-    {% module_link "management:product-detail" %}<a href="{% scope_link %}{% url 'management:product-detail' product.pk %}{% endscope_link %}">{{ product.name }}</a>{% endmodule_link %}
-  </p>
-  {% endfor %}
-</section>
-{% endif %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

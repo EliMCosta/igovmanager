@@ -69,12 +69,17 @@ def test_indicator_page_shows_the_gate_before_the_measurement_is_submitted(clien
     client.force_login(measurer)
     detail = reverse("management:indicator-detail", args=[indicator.pk])
 
-    html = client.get(detail).content.decode()
+    response = client.get(detail)
+    html = response.content.decode()
     assert GATE in html and "No IT plan coverage for this indicator" in html
     assert "Link this indicator to an authorized planning action" in html
     assert BLOCKED in html  # "Send for review" stays visible, disabled with the banner as its reason
     next_action = html.split('id="workflow-next-action"', 1)[1].split("</section>", 1)[0]
     assert "Link this indicator to an authorized planning action" in next_action
+    # The banner keeps its title and links but does not repeat what the next action already lists.
+    assert any("Link this indicator" in issue for issue in response.context["planning_gate"]["issues"])
+    banner = html.split('role="status" id="planning-gate"', 1)[1].split("</div>", 1)[0]
+    assert "Link this indicator to an authorized planning action" not in banner
     assert GATE in client.get(reverse("management:measurement-create", args=[indicator.pk])).content.decode()
 
     plan_execution(indicator=indicator)

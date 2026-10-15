@@ -502,7 +502,7 @@ def detail(request, kind, pk):
         services.require(request.user, record)
     except PermissionDenied:
         editable = False
-    fields = []
+    fields, narrative = [], []
     for field in model._meta.fields:
         if field.name in {
             "id",
@@ -532,7 +532,8 @@ def detail(request, kind, pk):
         ):
             value = _("Triage not recorded")
         if value is not None and value != "":
-            fields.append(
+            # Long texts lead the main column; the short facts go to the summary rail.
+            (narrative if isinstance(field, models.TextField) else fields).append(
                 (FIELD_LABELS.get(field.name, field.verbose_name), value, isinstance(field, models.URLField))
             )
     context = {
@@ -540,6 +541,7 @@ def detail(request, kind, pk):
         "title": title,
         "record": record,
         "fields": fields,
+        "narrative": narrative,
         "can_edit": editable,
         "back_url": url("needs", record.demand_id)
         if kind == "procurements"

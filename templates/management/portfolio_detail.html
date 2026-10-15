@@ -18,119 +18,210 @@
 {% include "management/_catalog_version_tabs.html" %}
 {% include "management/_catalog_availability.html" %}
 
-<section class="panel">
-  <h2>{% translate "Description" %}</h2>
-  <p class="detail-prose">{{ record.description|linebreaksbr }}</p>
-  <dl class="detail-grid">
-    <div>
-      <dt>{% translate "Owner" %}</dt>
-      <dd>{{ record.owner|person_label|default:"—" }}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Criticality" %}</dt>
-      <dd>{{ record.get_criticality_display }}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Lifecycle" %}</dt>
-      <dd>{{ record.get_lifecycle_display }}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Public" %}</dt>
-      <dd>{{ record.audience|default:"—" }}</dd>
-    </div>
-  </dl>
-{% if is_product %}
-<h2>{% translate "Purpose" %}</h2>
-<p>{{ record.purpose|linebreaksbr }}</p>
-<h2>{% translate "Expected results" %}</h2>
-<p>{{ record.expected_results|linebreaksbr }}</p>
-{% else %}
-<h2>{% translate "Operation and support" %}</h2>
-<dl class="detail-grid">
-  <div>
-    <dt>{% translate "Schedule" %}</dt>
-    <dd>{{ record.service_hours|default:"—" }}</dd>
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <section class="panel">
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Owner" %}</dt>
+          <dd>{{ record.owner|person_label|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Criticality" %}</dt>
+          <dd>{{ record.get_criticality_display }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Lifecycle" %}</dt>
+          <dd>{{ record.get_lifecycle_display }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Public" %}</dt>
+          <dd>{{ record.audience|default:"—" }}</dd>
+        </div>
+      </dl>
+      {% if not is_product %}
+      <h2>{% translate "Operation and support" %}</h2>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Schedule" %}</dt>
+          <dd>{{ record.service_hours|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Support" %}</dt>
+          <dd>{{ record.support_contact|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Target availability" %}</dt>
+          <dd>{{ record.availability_target|default_if_none:"—" }}%</dd>
+        </div>
+        <div>
+          <dt>{% translate "RTO / RPO" %}</dt>
+          <dd>{{ record.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ record.rpo_hours|default_if_none:"—" }} h</dd>
+        </div>
+      </dl>
+      {% endif %}
+    </section>
+  </aside>
+  <div class="detail-layout-main">
+    <section class="panel">
+      <h2>{% translate "Description" %}</h2>
+      <p class="detail-prose">{{ record.description|linebreaksbr }}</p>
+      {% if is_product %}
+      <h2>{% translate "Purpose" %}</h2>
+      <p>{{ record.purpose|linebreaksbr }}</p>
+      <h2>{% translate "Expected results" %}</h2>
+      <p>{{ record.expected_results|linebreaksbr }}</p>
+      {% endif %}
+    </section>
+    {% if is_product %}
+    <details class="panel"{% if services|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Services served" %} ({{ services|length }})</summary>
+      {% for node in services %}
+      <p class="mt-3">
+        {% if node.service_id in readable_service_ids %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' node.service_id %}{% endscope_link %}">{{ node.label }}</a>{% endmodule_link %}{% else %}{{ node.label }}{% endif %}
+      </p>
+      {% empty %}
+      <p class="mt-3">{% translate "No related visible service." %}</p>
+      {% endfor %}
+    </details>
+    <details class="panel"{% if components|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Technical composition" %} ({{ components|length }})</summary>
+      {% if components %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Component" %}</th>
+              <th>{% translate "Type" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for node in components %}
+            <tr>
+              <td data-label="{% translate "Component" %}">{{ node.label }}</td>
+              <td data-label="{% translate "Type" %}">{{ node.get_kind_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No related visible components." %}</p>{% endif %}
+    </details>
+    <details class="panel"{% if projects|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Associated projects" %} ({{ projects|length }})</summary>
+      {% if projects %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Project" %}</th>
+              <th>{% translate "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for project in projects %}
+            <tr>
+              <td data-label="{% translate "Project" %}">{% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code }} · {{ project.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Status" %}">{{ project.get_status_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No associated visible project. The link is defined in the project registration." %}</p>{% endif %}
+    </details>
+    {% endif %}
+    <details class="panel"{% if edges|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Relationships" %} ({{ edges|length }})</summary>
+      {% if edges %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Origin" %}</th>
+              <th>{% translate "Relationship" %}</th>
+              <th>{% translate "Destination" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for edge in edges %}
+            <tr>
+              <td data-label="{% translate "Origin" %}">{{ edge.source.label }}</td>
+              <td data-label="{% translate "Relationship" %}">{{ edge.get_relation_display }}</td>
+              <td data-label="{% translate "Destination" %}">{{ edge.target.label }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No visible relationship." %}</p>{% endif %}
+      <div class="mt-3">{% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ record.topology_node.pk }}{% endscope_link %}">{% translate "View topology and manage relationships" %}</a>{% endmodule_link %}</div>
+    </details>
+    <details class="panel"{% if indicators|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Indicators" %} ({{ indicators|length }})</summary>
+      {% if indicators %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Indicator" %}</th>
+              <th class="ui-cell-numeric">{% translate "Target" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in indicators %}
+            <tr>
+              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ item.target_value|localized_number }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No visible indicators." %}</p>{% endif %}
+    </details>
+    <details class="panel"{% if plans|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Continuity" %} ({{ plans|length }})</summary>
+      {% if plans %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Plan" %}</th>
+              <th>{% translate "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in plans %}
+            <tr>
+              <td data-label="{% translate "Plan" %}">{% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No visible plan." %}</p>{% endif %}
+    </details>
+    <details class="panel"{% if risks|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Risks" %} ({{ risks|length }})</summary>
+      {% if risks %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Risk" %}</th>
+              <th>{% translate "Residual risk" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in risks %}
+            <tr>
+              <td data-label="{% translate "Risk" %}">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Residual risk" %}">{{ item.residual_level }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No tied risk." %}</p>{% endif %}
+    </details>
   </div>
-  <div>
-    <dt>{% translate "Support" %}</dt>
-    <dd>{{ record.support_contact|default:"—" }}</dd>
-  </div>
-  <div>
-    <dt>{% translate "Target availability" %}</dt>
-    <dd>{{ record.availability_target|default_if_none:"—" }}%</dd>
-  </div>
-  <div>
-    <dt>{% translate "RTO / RPO" %}</dt>
-    <dd>{{ record.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ record.rpo_hours|default_if_none:"—" }} h</dd>
-  </div>
-</dl>
-{% endif %}
-</section>
-{% if is_product %}
-<section class="panel mt-4">
-  <h2>{% translate "Services served" %}</h2>
-  {% for node in services %}
-  <p>
-    {% if node.service_id in readable_service_ids %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' node.service_id %}{% endscope_link %}">{{ node.label }}</a>{% endmodule_link %}{% else %}{{ node.label }}{% endif %}
-  </p>
-  {% empty %}
-  <p>{% translate "No related visible service." %}</p>
-  {% endfor %}
-  <h2>{% translate "Technical composition" %}</h2>
-  {% for node in components %}
-  <p>{{ node.label }} · {{ node.get_kind_display }}</p>
-  {% empty %}
-  <p>{% translate "No related visible components." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mt-4">
-  <h2>{% translate "Associated projects" %}</h2>
-  {% for project in projects %}
-  <p>
-    {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code }} · {{ project.title }}</a>{% endmodule_link %} · {{ project.get_status_display }}</p>
-  {% empty %}
-  <p>{% translate "No associated visible project. The link is defined in the project registration." %}</p>
-  {% endfor %}
-</section>
-{% endif %}
-<section class="panel mt-4">
-  <div class="panel-heading">
-    <h2>{% translate "Relationships" %}</h2>
-    {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ record.topology_node.pk }}{% endscope_link %}">{% translate "View topology and manage relationships" %}</a>{% endmodule_link %}
-  </div>
-  {% for edge in edges %}
-  <p>{{ edge.source.label }} · {{ edge.get_relation_display }} · {{ edge.target.label }}</p>
-  {% empty %}
-  <p>{% translate "No visible relationship." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mt-4">
-  <h2>{% translate "Indicators" %}</h2>
-  {% for item in indicators %}
-  <p>
-    {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %} · {% translate "Target" %} {{ item.target_value|localized_number }}</p>
-  {% empty %}
-  <p>{% translate "No visible indicators." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mt-4">
-  <h2>{% translate "Continuity" %}</h2>
-  {% for item in plans %}
-  <p>
-    {% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %} · {{ item.get_status_display }}</p>
-  {% empty %}
-  <p>{% translate "No visible plan." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mt-4">
-  <h2>{% translate "Risks" %}</h2>
-  {% for item in risks %}
-  <p>
-    {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %} · {{ item.residual_level }}</p>
-  {% empty %}
-  <p>{% translate "No tied risk." %}</p>
-  {% endfor %}
-</section>
+</div>
 {% include "management/_planning_relations.html" with planning_object=record %}
 {% endblock %}
 

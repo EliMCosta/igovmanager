@@ -36,17 +36,9 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 
-<div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 xl:col-span-8">
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
     <section class="panel">
-      <h2>{% translate "Deliberation" %}</h2>
-      <p class="lead preline detail-prose">{{ decision.decision }}</p>
-      <h2 class="text-base mt-4">{% translate "Reason" %}</h2>
-      <p class="preline detail-prose">{{ decision.rationale }}</p>
-    </section>
-  </div>
-  <div class="col-span-12 xl:col-span-4">
-    <section class="panel h-full">
       <dl class="detail-grid">
         <div>
           <dt>{% translate "Decision-making body" %}</dt>
@@ -72,36 +64,44 @@
         </div>
       </dl>
     </section>
+  </aside>
+  <div class="detail-layout-main">
+    <section class="panel">
+      <h2>{% translate "Deliberation" %}</h2>
+      <p class="lead preline detail-prose">{{ decision.decision }}</p>
+      <h2 class="text-base mt-4">{% translate "Reason" %}</h2>
+      <p class="preline detail-prose">{{ decision.rationale }}</p>
+    </section>
+    {% if decision.objective or decision.evidence_url or decision.status_note %}
+    <section class="panel">
+      <h2>{% translate "Traceability" %}</h2>
+      <dl class="detail-grid">
+        {% if decision.objective %}
+        <div>
+          <dt>{% translate "Related objective" %}</dt>
+          <dd>
+            {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' decision.objective.pk %}{% endscope_link %}">{{ decision.objective }}</a>{% endmodule_link %}
+          </dd>
+        </div>
+        {% endif %}{% if decision.evidence_url %}
+        <div>
+          <dt>{% translate "Evidence" %}</dt>
+          <dd>
+            {% module_link decision.evidence_url %}<a href="{% scope_link %}{{ decision.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Consult external record" %}</a>{% endmodule_link %}
+          </dd>
+        </div>
+        {% endif %}{% if decision.status_note %}
+        <div>
+          <dt>{% translate "Status note" %}</dt>
+          <dd>{{ decision.status_note }}</dd>
+        </div>
+        {% endif %}
+      </dl>
+    </section>
+    {% endif %}
+    {% record_discussion "decision" decision %}
   </div>
 </div>
-{% if decision.objective or decision.evidence_url or decision.status_note %}
-<section class="panel mt-4">
-  <h2>{% translate "Traceability" %}</h2>
-  <dl class="detail-grid">
-    {% if decision.objective %}
-    <div>
-      <dt>{% translate "Related objective" %}</dt>
-      <dd>
-        {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' decision.objective.pk %}{% endscope_link %}">{{ decision.objective }}</a>{% endmodule_link %}
-      </dd>
-    </div>
-    {% endif %}{% if decision.evidence_url %}
-    <div>
-      <dt>{% translate "Evidence" %}</dt>
-      <dd>
-        {% module_link decision.evidence_url %}<a href="{% scope_link %}{{ decision.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Consult external record" %}</a>{% endmodule_link %}
-      </dd>
-    </div>
-    {% endif %}{% if decision.status_note %}
-    <div>
-      <dt>{% translate "Status note" %}</dt>
-      <dd>{{ decision.status_note }}</dd>
-    </div>
-    {% endif %}
-  </dl>
-</section>
-{% endif %}
-{% record_discussion "decision" decision %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

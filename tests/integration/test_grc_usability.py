@@ -127,6 +127,9 @@ def test_risk_summary_preserves_the_direct_control_metric_and_findings(grc_case,
     finding = response.context["source_findings"][0]
     assert finding.pk == assessment.findings.get().pk
     assert finding.visible_assessments == []  # The origin is not a later verification.
+    # One note under the findings table explains the dash, instead of one notice per finding.
+    assert response.context["findings_lack_assessment"] is True
+    assert response.text.count("A dash means no later approved assessment is available in your access.") == 1
     assert_references_resolve(response.text)
     later = failed_assessment(grc_case)
     response = client.get(reverse("management:risk-detail", args=[risk.pk]))

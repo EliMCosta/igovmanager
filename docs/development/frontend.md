@@ -22,6 +22,18 @@ Keep the chrome quiet so the data leads:
 - A metric tone marks the card with a dot before the label and the value in the tone's colour, never a tinted card.
 - In the management shell, the account menu's Preferences item opens the panel. The topbar has no second button.
 
+Record pages share one anatomy, with `risk_detail.html` as the reference:
+- **Header:** the eyebrow carries the record's code; the H1 follows. The metadata line shows status badges, then the facts as plain text separated by dots. A link keeps its underline.
+- **Next action:** a thin strip. Its label shares the first line with the compact stepper; the step, who is in charge and what still blocks it follow below. A planning gate on the same page lists only what the strip does not.
+- **Layout:** the record's content sits in `.detail-layout`.
+  - The summary rail (`.detail-layout-rail`, first in the DOM) holds the metric cards (`.record-metrics`) and the short facts.
+  - The main column leads with the narrative (description, plan, notes), then the collections, history and comments.
+  - From 1200px wide, the rail sits beside the main column and stays in view. A rail taller than the viewport sticks by its bottom edge.
+  - Wide tables (five or more columns, monthly schedules, financial entries) stay full width after the layout.
+- **Generic field lists:** a view that renders a record's fields in a loop passes its long texts apart, as `narrative`. They lead the main column; the short facts go to the rail.
+- **Collections:** each shows its count and is a `<details class="panel">`, collapsed when it has more than five items. A list that is the page's own subject, such as a campaign's assessments, stays open. Rows with a few attributes are a compact table.
+- **Repeated notices:** a notice that would repeat on every row becomes a short marker on the row and one note after the list.
+
 
 ## English source language and translations
 

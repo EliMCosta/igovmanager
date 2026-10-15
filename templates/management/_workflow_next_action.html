@@ -16,6 +16,7 @@
     </ul>{% endif %}
   </div>
   <ol class="workflow-stepper" aria-label="{% if steps_label %}{{ steps_label }}{% else %}{% translate "Workflow stages" %}{% endif %}">
-    {% for label in steps %}<li{% if forloop.counter == next_action.step %} class="is-current" aria-current="step"{% elif forloop.counter < next_action.step %} class="is-complete"{% endif %}><span>{{ forloop.counter }}</span>{{ label }}</li>{% endfor %}
+    {# The list already says each stage's position, so the drawn number is hidden from screen readers. #}
+    {% for label in steps %}<li{% if forloop.counter == next_action.step %} class="is-current" aria-current="step"{% elif forloop.counter < next_action.step %} class="is-complete"{% endif %}><span class="workflow-step-number" aria-hidden="true">{{ forloop.counter }}</span><span class="workflow-step-label">{{ label }}</span></li>{% endfor %}
   </ol>
 </section>

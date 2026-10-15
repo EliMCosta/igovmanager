@@ -26395,9 +26395,8 @@ msgstr "RPO alcançado"
 msgid "Planned:"
 msgstr "Planejado:"
 
-msgid "Registration prior to integrated planning; plan the next exercises."
-msgstr ""
-"Registro anterior ao planejamento integrado; planeje os próximos exercícios."
+msgid "Rows marked “Before integrated planning” were recorded without a plan link; plan the next exercises."
+msgstr "As linhas marcadas como “Anterior ao planejamento integrado” foram registradas sem vínculo com o plano; planeje os próximos exercícios."
 
 msgid "Finish"
 msgstr "Concluir"
@@ -26552,9 +26551,6 @@ msgstr "Nenhuma obrigação cadastrada."
 #, python-format
 msgid "Active indicator weights add up to %(value0)s%%, not 100%%."
 msgstr "Os pesos dos indicadores ativos somam %(value0)s%%, não 100%%."
-
-msgid "· weight"
-msgstr "· peso"
 
 msgid "No contractual indicator."
 msgstr "Nenhum indicador contratual."
@@ -28758,9 +28754,11 @@ msgstr "Período de acompanhamento"
 msgid "Individual flow"
 msgstr "Fluxo individual"
 
-msgid "Record prior to integrated planning; plan the next measurements."
-msgstr ""
-"Registro anterior ao planejamento integrado; planeje as próximas medições."
+msgid "Before integrated planning"
+msgstr "Anterior ao planejamento integrado"
+
+msgid "Rows marked “Before integrated planning” were recorded without a plan link; plan the next measurements."
+msgstr "As linhas marcadas como “Anterior ao planejamento integrado” foram registradas sem vínculo com o plano; planeje as próximas medições."
 
 msgid "No recorded measurements."
 msgstr "Nenhuma medição registrada."
@@ -51597,11 +51595,14 @@ msgstr "Ver achados vinculados e remediação abaixo."
 msgid "Correction actions completed:"
 msgstr "Ações de correção concluídas:"
 
+msgid "Corrections"
+msgstr "Correções"
+
 msgid "Remediation verification:"
 msgstr "Verificação da remediação:"
 
-msgid "No later approved assessment available in your access."
-msgstr "Nenhuma avaliação posterior aprovada disponível no seu acesso."
+msgid "A dash means no later approved assessment is available in your access."
+msgstr "Um traço indica que não há avaliação posterior aprovada disponível no seu acesso."
 
 msgid "Directly linked controls"
 msgstr "Controles com vínculo direto"

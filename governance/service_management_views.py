@@ -528,7 +528,7 @@ def detail(request, kind, pk):
         "governance.changeassessment": "change-detail",
         "governance.contract": "contract-detail",
     }
-    fields = []
+    fields, narrative = [], []
     if kind == "observations" and obj.measurement_pending:
         fields.append(
             (
@@ -558,7 +558,8 @@ def detail(request, kind, pk):
                 url = reverse("management:service-management-detail", args=[resource, value.pk])
             elif value._meta.label_lower in relation_routes:
                 url = reverse("management:" + relation_routes[value._meta.label_lower], args=[value.pk])
-        fields.append(
+        # Long texts lead the main column; the short facts go to the summary rail.
+        (narrative if isinstance(field, models.TextField) else fields).append(
             (
                 _(str(field.verbose_name).capitalize()),
                 display_value(field, value),
@@ -630,6 +631,7 @@ def detail(request, kind, pk):
             ),
             "kind": kind,
             "fields": fields,
+            "narrative": narrative,
             "demand": demand,
             "can_refer": refer,
             "next_action": next_action,

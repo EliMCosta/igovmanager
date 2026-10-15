@@ -678,6 +678,9 @@ def test_completed_continuity_exercise_exposes_full_result(client, unit, user_fa
     assert exercise.findings in html
     assert exercise.corrective_actions in html
     assert "01/02/2026" in html and "01/15/2026" in html
+    # The legacy row carries a short marker; one note after the table says what to do about it.
+    assert '<small class="block">Before integrated planning</small>' in html
+    assert html.count("plan the next exercises") == 1
 
 
 @pytest.mark.parametrize("outcome", ["APPROVED", "RETURNED"])

@@ -1,7 +1,9 @@
 {% load i18n govtic %}{% if planning_gate %}
 <div class="ui-alert ui-alert-warning mb-4" role="status" id="planning-gate">
   <strong>{{ planning_gate.title }}</strong>
-  <ul class="mb-0">{% for issue in planning_gate.issues %}<li>{{ issue }}{% if planning_gate.contacts is None and issue.url %} {% module_link issue.url hide %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}{% endif %}</li>{% endfor %}</ul>
+  {# A gate the next action already lists is not repeated here; an emptied list is hidden by the stylesheet.
+     Pages without a next action (forms) list every issue: Django's "in" is false against a missing value. #}
+  <ul class="mb-0">{% for issue in planning_gate.issues %}{% if not next_action.pending or issue not in next_action.pending %}<li>{{ issue }}{% if planning_gate.contacts is None and issue.url %} {% module_link issue.url hide %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}{% endif %}</li>{% endif %}{% endfor %}</ul>
   {% if planning_gate.link_actions is not None %}{% include "management/_plan_action_links.html" with actions=planning_gate.link_actions %}{% endif %}
   {% if planning_gate.contacts %}<p class="mb-0">{% blocktranslate with names=planning_gate.contacts|join:", " %}Ask: {{ names }}.{% endblocktranslate %}</p>{% elif planning_gate.contacts is not None %}<p class="mb-0">{% translate "No IT planning manager covers this unit; ask an administrator." %}</p>{% endif %}
 </div>

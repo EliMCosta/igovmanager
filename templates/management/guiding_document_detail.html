@@ -69,7 +69,7 @@
 <section class="panel">
   <div class="panel-heading">
     <h2>
-      {% if selected_revision %}{% translate "Content of the selected revision" %}{% else %}{% translate "Document reviews" %}{% endif %}
+      {% if selected_revision %}{% translate "Content of the selected revision" %}{% else %}{% translate "Document reviews" %} ({{ revisions|length }}){% endif %}
     </h2>
     {% if selected_revision %}{% module_link "management:guiding-document-detail" %}<a href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{% translate "View current revision and full history" %}</a>{% endmodule_link %}{% endif %}
   </div>
@@ -119,10 +119,9 @@
           {% endif %}
         </dl>
         {% endif %}
-        <div class="mt-4">
-          <div class="flex justify-between items-center">
-            <strong>{% translate "Strategic themes or axes" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-theme-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-create' revision.pk %}{% endscope_link %}">{% translate "Add theme" %}</a>{% endmodule_link %}{% endif %}
-          </div>
+        <details class="mt-4"{% if revision.ui_institutional_themes|length <= 5 %} open{% endif %}>
+          <summary><strong>{% translate "Strategic themes or axes" %}</strong> ({{ revision.ui_institutional_themes|length }})</summary>
+          {% if revision.workflow.can_create %}<div class="flex mt-2">{% module_link "management:institutional-theme-create" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-auto" href="{% scope_link %}{% url 'management:institutional-theme-create' revision.pk %}{% endscope_link %}">{% translate "Add theme" %}</a>{% endmodule_link %}</div>{% endif %}
         {% for theme in revision.ui_institutional_themes %}
         <div class="version-row">
           <strong>{{ theme.code }} — {{ theme.title }}</strong>
@@ -134,13 +133,12 @@
           {% endif %}
         </div>
         {% empty %}
-        <p class="text-muted mb-0">{% translate "No registered themes; organizational objectives appear without grouping." %}</p>
+        <p class="text-muted mt-2 mb-0">{% translate "No registered themes; organizational objectives appear without grouping." %}</p>
         {% endfor %}
-        </div>
-        <div class="mt-4">
-          <div class="flex justify-between items-center">
-            <strong>{% translate "Organizational objectives and indicator targets" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-objective-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-objective-create' revision.pk %}{% endscope_link %}">{% translate "Add organizational goal" %}</a>{% endmodule_link %}{% endif %}
-          </div>
+        </details>
+        <details class="mt-4"{% if revision.ui_institutional_objectives|length <= 5 %} open{% endif %}>
+          <summary><strong>{% translate "Organizational objectives and indicator targets" %}</strong> ({{ revision.ui_institutional_objectives|length }})</summary>
+          {% if revision.workflow.can_create %}<div class="flex mt-2">{% module_link "management:institutional-objective-create" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-auto" href="{% scope_link %}{% url 'management:institutional-objective-create' revision.pk %}{% endscope_link %}">{% translate "Add organizational goal" %}</a>{% endmodule_link %}</div>{% endif %}
         {% for theme, objectives in revision.ui_theme_groups %}
           <h3 class="text-sm mt-4 mb-2">
             {% if theme %}{{ theme.code }} — {{ theme.title }}{% else %}{% translate "No theme" %}{% endif %}
@@ -151,18 +149,18 @@
             <p class="mb-1 detail-prose">{{ objective.description }}</p>
             <small>{% translate "Expected result:" %} {{ objective.expected_outcome }} · {{ objective.get_visibility_display }}</small>
             {% if objective.ui_targets %}
-            <div data-scroll-region class="ui-table-scroll mt-2">
+            <div data-scroll-region class="ui-table-scroll operational-table mt-2">
               <table class="ui-table ui-table-compact align-middle mb-0">
                 <thead>
                   <tr>
                     <th>{% translate "Indicator" %}</th>
                     <th>{% translate "Fiscal year" %}</th>
-                    <th>{% translate "Reference value" %}</th>
-                    <th>{% translate "Target" %}</th>
-                    <th>{% translate "Last approved measurement" %}</th>
+                    <th class="ui-cell-numeric">{% translate "Reference value" %}</th>
+                    <th class="ui-cell-numeric">{% translate "Target" %}</th>
+                    <th class="ui-cell-numeric">{% translate "Last approved measurement" %}</th>
                     <th>{% translate "Progress" %}</th>
                     {% if revision.workflow.can_change_content %}
-                    <th>
+                    <th class="ui-cell-actions">
                       <span class="sr-only">{% translate "Actions" %}</span>
                     </th>
                     {% endif %}
@@ -171,19 +169,19 @@
                 <tbody>
                   {% for row in objective.ui_targets %}
                   <tr>
-                    <td>
-                      {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' row.target.indicator.pk %}{% endscope_link %}">{{ row.target.indicator.code }}</a>{% endmodule_link %} — {{ row.target.indicator.name }}</td>
-                    <td>{{ row.target.fiscal_year }}</td>
-                    <td>{{ row.target.baseline_value|default_if_none:"—" }}</td>
-                    <td>{{ row.target.target_value|localized_number }} {{ row.target.indicator.unit_of_measure.display_label }}</td>
-                    <td>
+                    <td data-label="{% translate "Indicator" %}">
+                      {% module_link "management:indicator-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:indicator-detail' row.target.indicator.pk %}{% endscope_link %}">{{ row.target.indicator.code }}</a>{% endmodule_link %} — {{ row.target.indicator.name }}</td>
+                    <td data-label="{% translate "Fiscal year" %}">{{ row.target.fiscal_year }}</td>
+                    <td data-label="{% translate "Reference value" %}" class="ui-cell-numeric">{{ row.target.baseline_value|default_if_none:"—" }}</td>
+                    <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ row.target.target_value|localized_number }}&nbsp;{{ row.target.indicator.unit_of_measure.display_label }}</td>
+                    <td data-label="{% translate "Last approved measurement" %}" class="ui-cell-numeric">
                       {% if row.measurement %}{{ row.measurement.actual_value|localized_number }} ({{ row.measurement.period_end|date:"m/Y" }}){% else %}—{% endif %}
                     </td>
-                    <td>
-                      {% include "management/_key_result.html" with kr=row.summary %}
+                    <td data-label="{% translate "Progress" %}">
+                      <span>{% include "management/_key_result.html" with kr=row.summary %}</span>
                     </td>
                     {% if revision.workflow.can_change_content %}
-                    <td class="text-end">
+                    <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
                       {% if revision.workflow.can_edit %}{% module_link "management:institutional-target-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-target-edit' objective.pk row.target.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %} {% if revision.workflow.can_delete %}{% module_link "management:institutional-target-delete" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:institutional-target-delete' row.target.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this annual target?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
                     </td>
                     {% endif %}
@@ -207,9 +205,9 @@
             {% endif %}
           </div>{% endfor %}
         {% empty %}
-        <p class="text-muted mb-0">{% translate "No organizational objective registered in this review." %}</p>
+        <p class="text-muted mt-2 mb-0">{% translate "No organizational objective registered in this review." %}</p>
         {% endfor %}
-        </div>
+        </details>
       {% else %}<small>{{ revision.controls.count }} {% blocktranslate count count=revision.controls.count %}mapped SCF control{% plural %}mapped SCF controls{% endblocktranslate %}</small>{% endif %}
       {% if revision.submitted_by %}<small class="block">{% blocktranslate with person=revision.submitted_by|person_label date=revision.submitted_at|date:"SHORT_DATETIME_FORMAT" %}Submitted by {{ person }} on {{ date }}{% endblocktranslate %}{% if revision.approved_by %} {% blocktranslate with person=revision.approved_by|person_label date=revision.approved_at|date:"SHORT_DATETIME_FORMAT" %}· approved by {{ person }} on {{ date }}{% endblocktranslate %}{% endif %}</small>{% endif %}
       {% if revision.source_sha256 %}

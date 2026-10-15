@@ -10,68 +10,74 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 lg:col-span-7">
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <div class="panel">
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Original cadence" %}</dt>
+          <dd>{{ control.source_cadence|default:_("Undefined") }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Weight SCF" %}</dt>
+          <dd>{{ control.weight }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "PPTDF" %}</dt>
+          <dd>{{ control.pptdf|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "NIST function" %}</dt>
+          <dd>{{ control.nist_function|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "ERL" %}</dt>
+          <dd>
+            {% for item in control.evidence_requests.all %}{{ item.code }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "SCF risks" %}</dt>
+          <dd>{{ control.risk_references.count }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "SCF threats" %}</dt>
+          <dd>{{ control.threat_references.count }}</dd>
+        </div>
+      </dl>
+    </div>
+  </aside>
+  <div class="detail-layout-main">
     <div class="panel">
       <h2 class="text-base">{% translate "Basic criterion" %}</h2>
       <p class="detail-prose">{{ control.question|default:_("Not informed.") }}</p>
+      {# The criteria keep the catalog's line breaks, so each bullet starts its own line. #}
       <h2 class="text-base">{% translate "SCR-CMM 0–5 criteria" %}</h2>
       {% for level,text in control.maturity_criteria.items %}
-      <p>
-        <strong>{% translate "Level" %} {{ level }}:</strong> {{ text|default:"—" }}</p>
+      <p class="detail-prose"><strong>{% translate "Level" %} {{ level }}:</strong> {{ text|default:"—" }}</p>
       {% endfor %}
       <h2 class="text-base">{% translate "Possible solutions" %}</h2>
       {% for size,text in control.solutions.items %}
-      <p>
-        <strong>{{ size }}:</strong> {{ text|default:"—" }}</p>
+      <p class="detail-prose"><strong>{{ size }}:</strong> {{ text|default:"—" }}</p>
       {% endfor %}
     </div>
+    {% with mappings=control.reference_mappings.all %}
+    <details class="panel"{% if mappings|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Citations and mappings" %} ({{ mappings|length }})</summary>
+      {# One line per source, in catalog column order (a table squeezes long source names); references may contain commas, so dots separate them. #}
+      {% regroup mappings|dictsort:"reference.source.source_order" by reference.source as sources %}
+      {% if sources %}<dl class="detail-grid">
+        {% for source in sources %}
+        <div class="detail-field-wide">
+          <dt>{{ source.grouper.name }}</dt>
+          <dd>{% for mapping in source.list %}{{ mapping.reference.reference }}{% if not forloop.last %} · {% endif %}{% endfor %}</dd>
+        </div>
+        {% endfor %}
+      </dl>
+      {% else %}<p class="mt-3">{% translate "None." %}</p>{% endif %}
+    </details>
+    {% endwith %}
   </div>
-<div class="col-span-12 lg:col-span-5">
-  <div class="panel">
-    <dl class="detail-grid">
-      <div>
-        <dt>{% translate "Original cadence" %}</dt>
-        <dd>{{ control.source_cadence|default:_("Undefined") }}</dd>
-      </div>
-      <div>
-        <dt>{% translate "Weight SCF" %}</dt>
-        <dd>{{ control.weight }}</dd>
-      </div>
-      <div>
-        <dt>{% translate "PPTDF" %}</dt>
-        <dd>{{ control.pptdf|default:"—" }}</dd>
-      </div>
-      <div>
-        <dt>{% translate "NIST function" %}</dt>
-        <dd>{{ control.nist_function|default:"—" }}</dd>
-      </div>
-      <div>
-        <dt>{% translate "ERL" %}</dt>
-        <dd>
-          {% for item in control.evidence_requests.all %}{{ item.code }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
-        </dd>
-      </div>
-      <div>
-        <dt>{% translate "SCF risks" %}</dt>
-        <dd>{{ control.risk_references.count }}</dd>
-      </div>
-      <div>
-        <dt>{% translate "SCF threats" %}</dt>
-        <dd>{{ control.threat_references.count }}</dd>
-      </div>
-    </dl>
-  </div>
-  <div class="panel mt-4">
-    <h2 class="text-base">{% translate "Citations and mappings" %}</h2>
-    {% for mapping in control.reference_mappings.all %}
-    <p class="text-sm mb-2">
-      <strong>{{ mapping.reference.source.name }}</strong><br>{{ mapping.reference.reference }}</p>
-    {% empty %}
-    <p>{% translate "None." %}</p>
-    {% endfor %}
-  </div>
-</div>
 </div>
 {% include "compliance/_attribution.html" %}{% endblock %}
 

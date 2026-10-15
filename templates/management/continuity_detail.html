@@ -57,62 +57,72 @@
 </div>
 {% endif %}
 
-<div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 md:col-span-4">
-    <article class="metric-card compact">
-      <span>RTO</span><strong>{% if plan.target.rto_hours is None %}—{% else %}{{ plan.target.rto_hours|localized_number }} h{% endif %}</strong>
-    </article>
-  </div>
-  <div class="col-span-12 md:col-span-4">
-    <article class="metric-card compact">
-      <span>RPO</span><strong>{% if plan.target.rpo_hours is None %}—{% else %}{{ plan.target.rpo_hours|localized_number }} h{% endif %}</strong>
-    </article>
-  </div>
-  <div class="col-span-12 md:col-span-4">
-    <article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}">
-      <span>{% translate "Next revision" %}</span><strong class="metric-date">{{ plan.next_review|date:"SHORT_DATE_FORMAT" }}</strong>
-    </article>
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <div class="record-metrics">
+      <div>
+        <article class="metric-card compact">
+          <span>RTO</span><strong>{% if plan.target.rto_hours is None %}—{% else %}{{ plan.target.rto_hours|localized_number }} h{% endif %}</strong>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact">
+          <span>RPO</span><strong>{% if plan.target.rpo_hours is None %}—{% else %}{{ plan.target.rpo_hours|localized_number }} h{% endif %}</strong>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact {% if plan.review_overdue %}metric-attention{% endif %}">
+          <span>{% translate "Next revision" %}</span><strong class="metric-date">{{ plan.next_review|date:"SHORT_DATE_FORMAT" }}</strong>
+        </article>
+      </div>
+    </div>
+    <section class="panel">
+      <dl class="detail-grid">
+        <div><dt>{% translate "Owner" %}</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
+        <div>
+          <dt>{% translate "Reviewer" %}</dt>
+          <dd>
+            {% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "Last approval" %}</dt>
+          <dd>
+            {% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% if plan.approved_at %} · {{ plan.approved_at|date:"SHORT_DATE_FORMAT" }}{% endif %}{% else %}—{% endif %}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </aside>
+  <div class="detail-layout-main">
+    <section class="panel">
+      <dl class="detail-grid">
+        <div class="detail-field-wide">
+          <dt>{% translate "Activation criteria" %}</dt>
+          <dd class="preline">{{ plan.activation_criteria }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Critical dependencies" %}</dt>
+          <dd class="preline">{{ plan.dependencies|default:"—" }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Recovery procedure" %}</dt>
+          <dd class="preline">{{ plan.recovery_procedure }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Communication plan" %}</dt>
+          <dd class="preline">{{ plan.communication_plan }}</dd>
+        </div>
+      </dl>
+      {% if plan.document_url %}{% module_link plan.document_url %}<a href="{% scope_link %}{{ plan.document_url }}{% endscope_link %}" rel="noopener">{% translate "Open plan document" %}</a>{% endmodule_link %}{% endif %}
+    </section>
   </div>
 </div>
 
-<section class="panel mb-4">
-  <dl class="detail-grid">
-    <div><dt>{% translate "Owner" %}</dt><dd>{{ plan.owner.get_full_name|default:plan.owner.username }}</dd></div>
-    <div>
-      <dt>{% translate "Reviewer" %}</dt>
-      <dd>
-        {% if plan.reviewer %}{{ plan.reviewer.get_full_name|default:plan.reviewer.username }}{% else %}—{% endif %}
-      </dd>
-    </div>
-    <div>
-      <dt>{% translate "Last approval" %}</dt>
-      <dd>
-        {% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% if plan.approved_at %} · {{ plan.approved_at|date:"SHORT_DATE_FORMAT" }}{% endif %}{% else %}—{% endif %}
-      </dd>
-    </div>
-    <div class="detail-field-wide">
-      <dt>{% translate "Activation criteria" %}</dt>
-      <dd class="preline">{{ plan.activation_criteria }}</dd>
-    </div>
-    <div class="detail-field-wide">
-      <dt>{% translate "Critical dependencies" %}</dt>
-      <dd class="preline">{{ plan.dependencies|default:"—" }}</dd>
-    </div>
-    <div class="detail-field-wide">
-      <dt>{% translate "Recovery procedure" %}</dt>
-      <dd class="preline">{{ plan.recovery_procedure }}</dd>
-    </div>
-    <div class="detail-field-wide">
-      <dt>{% translate "Communication plan" %}</dt>
-      <dd class="preline">{{ plan.communication_plan }}</dd>
-    </div>
-  </dl>
-  {% if plan.document_url %}{% module_link plan.document_url %}<a href="{% scope_link %}{{ plan.document_url }}{% endscope_link %}" rel="noopener">{% translate "Open plan document" %}</a>{% endmodule_link %}{% endif %}
-</section>
-
-<section class="panel">
-  <h2>{% translate "Exercises" %}</h2>
-  <div data-scroll-region class="ui-table-scroll operational-table">
+{% with exercises=plan.exercises.all %}
+<details class="panel"{% if exercises|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Exercises" %} ({{ exercises|length }})</summary>
+  <div data-scroll-region class="ui-table-scroll operational-table mt-3">
     <table class="ui-table">
       <thead>
         <tr>
@@ -127,12 +137,12 @@
         </tr>
       </thead>
       <tbody>
-        {% for item in plan.exercises.all %}
+        {% for item in exercises %}
           <tr>
             <td data-label="{% translate "Date" %}">{{ item.occurred_on|default:item.scheduled_for|date:"SHORT_DATE_FORMAT" }}<small class="block">{% translate "Planned:" %} {{ item.scheduled_for|date:"SHORT_DATE_FORMAT" }}</small>
             </td>
             <td data-label="{% translate "Type" %}">{{ item.exercise_type.display_label }}</td>
-            <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="block">{% translate "Registration prior to integrated planning; plan the next exercises." %}</small>{% endif %}
+            <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="block">{% translate "Before integrated planning" %}</small>{% endif %}
               {% for improvement in item.improvement_links %}{% module_link improvement.url hide %}<small class="block">{% translate "Improvement:" %} <a href="{% scope_link %}{{ improvement.url }}{% endscope_link %}">{{ improvement.title }}</a></small>{% endmodule_link %}{% endfor %}
             </td>
             {% if not plan.product %}
@@ -186,7 +196,9 @@
       </tbody>
     </table>
   </div>
-</section>
+  {% if exercises_legacy %}<p class="ui-hint mb-0">{% translate "Rows marked “Before integrated planning” were recorded without a plan link; plan the next exercises." %}</p>{% endif %}
+</details>
+{% endwith %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

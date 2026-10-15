@@ -33,89 +33,105 @@
   </ul>
 </div>
 {% endif %}
-<div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
-    <article class="metric-card compact">
-      <span>{% translate "Current value" %}</span><strong class="metric-currency">{{ contract.current_value|money }}</strong>
-    </article>
-  </div>
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
-    <article class="metric-card compact">
-      <span title="{% translate "Contract value not yet committed" %}">{% translate "Uncommitted balance" %}</span><strong class="metric-currency">{{ contract.available_balance|money }}</strong>
-    </article>
-  </div>
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
-    <article class="metric-card compact">
-      <span>{% translate "End of validity" %}</span><strong class="metric-date">{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</strong>
-    </article>
-  </div>
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
-    <article class="metric-card compact{% if contract.renewal_needs_attention %} metric-attention{% endif %}">
-      <span>{% translate "Term and renewal" %}</span><strong class="metric-state">{% if renewal_undecided %}{% translate "Renewal decision pending" %}{% else %}{{ contract.renewal_state.label }}{% endif %}</strong>
-    </article>
-  </div>
-</div>
-{% if contract.final_objectives %}
-<section class="panel mb-4">
-  <h2>
-    {% if contract.status == "CLOSED" %}{% translate "Final report" %}{% else %}{% translate "Final report of the previous closure" %}{% endif %}
-  </h2>
-  <dl class="detail-grid">
-    <div>
-      <dt>{% translate "Achievement of objectives" %}</dt>
-      <dd class="detail-prose">{{ contract.final_objectives|linebreaksbr }}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Lessons learned" %}</dt>
-      <dd class="detail-prose">{{ contract.final_lessons_learned|linebreaksbr }}</dd>
-    </div>
-    {% if contract.final_report_url %}
-    <div>
-      <dt>{% translate "Final report document" %}</dt>
-      <dd>
-        {% module_link contract.final_report_url %}<a href="{% scope_link %}{{ contract.final_report_url }}{% endscope_link %}" rel="noopener">{% translate "Open document" %}</a>{% endmodule_link %}
-      </dd>
-    </div>
-    {% endif %}
-  </dl>
-</section>
-{% endif %}
-<section class="panel mb-4">
-  <h2>{% translate "Subject matter and proceedings" %}</h2>
-  {# The heading shows the first 16 words; the full subject only adds something when it is longer. #}
-  {% if contract.object|wordcount > 16 %}<p class="lead detail-prose">{{ contract.object }}</p>{% endif %}
-  <dl class="detail-grid">
-    <div>
-      <dt>{% translate "Renewal decision" %}</dt>
-      <dd>{{ contract.get_renewal_decision_display }}{% with evaluation=contract.renewal_evaluation %}{% if evaluation %}
-        <div class="text-sm text-muted">{% translate "Based on the performance evaluation" %} {% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' evaluation.pk %}{% endscope_link %}">{{ evaluation.period_start|date:"SHORT_DATE_FORMAT" }}–{{ evaluation.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}
-        </div>
-        {% endif %}{% endwith %}
-      </dd>
-    </div>
-    <div>
-      <dt>{% translate "Procurement process" %}</dt>
-      <dd>{{ contract.procurement_process|default:"—" }}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Payment procedure" %}</dt>
-      <dd>{{ contract.payment_process|default:"—" }}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Renewal initiated" %}</dt>
-      <dd>{{ contract.renewal_started_at|date:"SHORT_DATE_FORMAT"|default:_("No") }}</dd>
-    </div>
-  </dl>
-</section>
-<div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 xl:col-span-7">
-    <section class="panel h-full">
-      <div class="panel-heading">
-        <h2>{% translate "Instruments" %}</h2>
-        {% if can_create_records %}{% module_link "management:instrument-create" %}<a href="{% scope_link %}{% url 'management:instrument-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add instrument" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <div class="record-metrics">
+      <div>
+        <article class="metric-card compact">
+          <span>{% translate "Current value" %}</span><strong class="metric-currency">{{ contract.current_value|money }}</strong>
+        </article>
       </div>
-      <div data-scroll-region class="ui-table-scroll operational-table">
-        <table class="ui-table">
+      <div>
+        <article class="metric-card compact">
+          <span title="{% translate "Contract value not yet committed" %}">{% translate "Uncommitted balance" %}</span><strong class="metric-currency">{{ contract.available_balance|money }}</strong>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact">
+          <span>{% translate "End of validity" %}</span><strong class="metric-date">{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</strong>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact{% if contract.renewal_needs_attention %} metric-attention{% endif %}">
+          <span>{% translate "Term and renewal" %}</span><strong class="metric-state">{% if renewal_undecided %}{% translate "Renewal decision pending" %}{% else %}{{ contract.renewal_state.label }}{% endif %}</strong>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact">
+          <span>{% translate "Committed" %}</span><strong class="metric-currency">{{ contract.committed_amount|money }}</strong>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact">
+          <span>{% translate "Accrued" %}</span><strong class="metric-currency">{{ contract.settled_amount|money }}</strong>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact">
+          <span>{% translate "Paid" %}</span><strong class="metric-currency">{{ contract.paid_amount|money }}</strong>
+        </article>
+      </div>
+    </div>
+    <section class="panel">
+      <h2>{% translate "Subject matter and proceedings" %}</h2>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Renewal decision" %}</dt>
+          <dd>{{ contract.get_renewal_decision_display }}{% with evaluation=contract.renewal_evaluation %}{% if evaluation %}
+            <div class="text-sm text-muted">{% translate "Based on the performance evaluation" %} {% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' evaluation.pk %}{% endscope_link %}">{{ evaluation.period_start|date:"SHORT_DATE_FORMAT" }}–{{ evaluation.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}
+            </div>
+            {% endif %}{% endwith %}
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "Procurement process" %}</dt>
+          <dd>{{ contract.procurement_process|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Payment procedure" %}</dt>
+          <dd>{{ contract.payment_process|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Renewal initiated" %}</dt>
+          <dd>{{ contract.renewal_started_at|date:"SHORT_DATE_FORMAT"|default:_("No") }}</dd>
+        </div>
+      </dl>
+    </section>
+  </aside>
+  <div class="detail-layout-main">
+    {# The heading shows the first 16 words; the full subject only adds something when it is longer. #}
+    {% if contract.object|wordcount > 16 %}<section class="panel"><p class="lead detail-prose">{{ contract.object }}</p></section>{% endif %}
+    {% if contract.final_objectives %}
+    <section class="panel">
+      <h2>
+        {% if contract.status == "CLOSED" %}{% translate "Final report" %}{% else %}{% translate "Final report of the previous closure" %}{% endif %}
+      </h2>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Achievement of objectives" %}</dt>
+          <dd class="detail-prose">{{ contract.final_objectives|linebreaksbr }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Lessons learned" %}</dt>
+          <dd class="detail-prose">{{ contract.final_lessons_learned|linebreaksbr }}</dd>
+        </div>
+        {% if contract.final_report_url %}
+        <div>
+          <dt>{% translate "Final report document" %}</dt>
+          <dd>
+            {% module_link contract.final_report_url %}<a href="{% scope_link %}{{ contract.final_report_url }}{% endscope_link %}" rel="noopener">{% translate "Open document" %}</a>{% endmodule_link %}
+          </dd>
+        </div>
+        {% endif %}
+      </dl>
+    </section>
+    {% endif %}
+    {% with instruments=contract.instruments.all %}
+    <details class="panel"{% if instruments|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Instruments" %} ({{ instruments|length }})</summary>
+      {% if can_create_records %}<div class="panel-heading mt-3">{% module_link "management:instrument-create" %}<a class="ms-auto" href="{% scope_link %}{% url 'management:instrument-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add instrument" %}">{% translate "Add" %}</a>{% endmodule_link %}</div>{% endif %}
+      <div data-scroll-region class="ui-table-scroll operational-table mt-3">
+        <table class="ui-table ui-table-compact">
           <thead>
             <tr>
               <th>{% translate "Type" %}</th>
@@ -124,7 +140,7 @@
             </tr>
           </thead>
           <tbody>
-            {% for item in contract.instruments.all %}
+            {% for item in instruments %}
             <tr>
               <td data-label="{% translate "Type" %}">{{ item.get_instrument_type_display }}{% if item.sequence %} {{ item.sequence }}{% endif %}{% if can_update_records %} {% module_link "management:instrument-edit" %}<a href="{% scope_link %}{% url 'management:instrument-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
               </td>
@@ -139,30 +155,136 @@
           </tbody>
         </table>
       </div>
-    </section>
-  </div>
-  <div class="col-span-12 xl:col-span-5">
-    <section class="panel h-full">
-      <div class="panel-heading">
-        <h2>{% translate "Responsible" %}</h2>
-        {% if can_create_records %}{% module_link "management:assignment-create" %}<a href="{% scope_link %}{% url 'management:assignment-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add person responsible" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
-      </div>
-      {% for item in contract.assignments.all %}
+    </details>
+    {% endwith %}
+    {% with assignments=contract.assignments.all %}
+    <details class="panel"{% if assignments|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Responsible" %} ({{ assignments|length }})</summary>
+      {% if can_create_records %}<div class="panel-heading mt-3">{% module_link "management:assignment-create" %}<a class="ms-auto" href="{% scope_link %}{% url 'management:assignment-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add person responsible" %}">{% translate "Add" %}</a>{% endmodule_link %}</div>{% endif %}
+      {% for item in assignments %}
       <div class="person-row">
         <strong>{{ item.name }}</strong><span>{{ item.get_role_display }} · {{ item.registration|default:_("No enrollment") }} · {% if item.is_current %}{% translate "Active" %}{% elif item.is_scheduled %}{% translate "Scheduled" %}{% else %}{% translate "Inactive" %}{% endif %}{% if item.act_reference %} · {{ item.act_reference }}{% endif %}{% if item.starts_on or item.ends_on %} · {% blocktranslate with start=item.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" end=item.ends_on|date:"SHORT_DATE_FORMAT"|default:"—" %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}</span>{% if not item.user %}<span class="ui-badge ui-tone-warning">{% translate "Will not receive alerts" %}</span>{% endif %}{% if can_update_records %}{% module_link "management:assignment-edit" %}<a href="{% scope_link %}{% url 'management:assignment-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
       </div>
       {% empty %}
-      <p>{% translate "No one responsible." %}</p>
+      <p class="mt-3">{% translate "No one responsible." %}</p>
       {% endfor %}
+    </details>
+    {% endwith %}
+    {% with indicators=contract.indicators.all %}
+    <details class="panel"{% if indicators|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Indicators and SLAs" %} ({{ indicators|length }})</summary>
+      {% with weight_total=contract.active_indicator_weight_total %}{% if weight_total is not None and weight_total != 100 %}
+      <div class="ui-alert ui-alert-warning mt-3">{% blocktranslate with value0=weight_total %}Active indicator weights add up to {{ value0 }}%, not 100%.{% endblocktranslate %}</div>
+      {% endif %}{% endwith %}
+      {% if indicators %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Indicator" %}</th>
+              <th class="ui-cell-numeric">{% translate "Target" %}</th>
+              <th class="ui-cell-numeric">{% translate "Weight" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in indicators %}
+            <tr>
+              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ item.target_value|localized_number }}&nbsp;{{ item.unit_of_measure.display_label }}</td>
+              <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.weight|localized_number }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>{% else %}<p class="mt-3">{% translate "No contractual indicator." %}</p>{% endif %}
+    </details>
+    {% endwith %}
+    {% if supplier_evaluations %}
+    {# The view lists the latest ten; a plus sign says there are more behind "See all". #}
+    <details class="panel" id="contract-supplier-evaluations"{% if supplier_evaluations|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Supplier evaluations on this contract" %} ({{ supplier_evaluations|length }}{% if more_supplier_evaluations %}+{% endif %})</summary>
+      <div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Period" %}</th>
+              <th class="ui-cell-numeric">{% translate "Score" %}</th>
+              <th>{% translate "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in supplier_evaluations %}
+            <tr>
+              <td data-label="{% translate "Period" %}">{% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{{ item.period_start|date:"SHORT_DATE_FORMAT" }} – {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Score" %}" class="ui-cell-numeric">{{ item.overall_score }}</td>
+              <td data-label="{% translate "Status" %}">{{ item.get_state_display }}{% if item.action_overdue %} · <span class="ui-badge ui-tone-danger">{% translate "Deadline passed" %}</span>{% elif item.action_pending %} · {% translate "Action plan pending" %}{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if more_supplier_evaluations %}<p class="mt-3 mb-0">{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?contract={{ contract.pk }}{% endscope_link %}">{% translate "See all" %}</a>{% endmodule_link %}</p>{% endif %}
+    </details>
+    {% endif %}
+    {% if procurement_lots %}
+    <details class="panel"{% if procurement_lots|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Procurement lots" %} ({{ procurement_lots|length }})</summary>
+      <p class="mt-3">{% translate "This contract comprises the lots awarded to it." %}</p>
+      <div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Lot" %}</th>
+              <th>{% translate "Award date" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lot in procurement_lots %}
+            <tr>
+              <td data-label="{% translate "Lot" %}">{% if lot.pk in readable_lot_ids %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a>{% else %}{{ lot.procurement }} · {{ lot }}{% endif %}</td>
+              <td data-label="{% translate "Award date" %}">{{ lot.awarded_on|date:"SHORT_DATE_FORMAT" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+    {% if 'management.acquisition-catalogs.read' in capabilities %}{% module_link 'management:acquisition-items' hide %}
+    <section class="panel">
+      <h2>{% translate "Acquisition items" %}</h2>
+      <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?contract={{ contract.pk }}{% endscope_link %}">{% translate "View classified goods and services" %}</a>
     </section>
+    {% endmodule_link %}{% endif %}
+    {% with risks=contract.risks.all %}
+    <details class="panel"{% if risks|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Risks" %} ({{ risks|length }})</summary>
+      {% if risks %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Risk" %}</th>
+              <th>{% translate "Residual level" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in risks %}
+            <tr>
+              <td data-label="{% translate "Risk" %}">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Residual level" %}">{{ item.residual_level }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>{% else %}<p class="mt-3">{% translate "No tied risk." %}</p>{% endif %}
+    </details>
+    {% endwith %}
   </div>
 </div>
-<section class="panel mt-4" id="contract-financial">
-  <div class="panel-heading">
-    <h2>{% translate "Financial entries" %}</h2>
-    {% if can_record_financial %}{% module_link "management:financial-create" %}{% if contract.is_closed %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}">{% translate "Record settlement" %}</a>{% else %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add financial entry" %}">{% translate "Add" %}</a>{% endif %}{% endmodule_link %}{% endif %}
-  </div>
-  <div data-scroll-region class="ui-table-scroll operational-table">
+{% with entries=contract.financial_entries.all %}
+<details class="panel mt-4" id="contract-financial"{% if entries|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Financial entries" %} ({{ entries|length }})</summary>
+  {% if can_record_financial %}<div class="panel-heading mt-3">{% module_link "management:financial-create" %}{% if contract.is_closed %}<a class="ms-auto" href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}">{% translate "Record settlement" %}</a>{% else %}<a class="ms-auto" href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add financial entry" %}">{% translate "Add" %}</a>{% endif %}{% endmodule_link %}</div>{% endif %}
+  <div data-scroll-region class="ui-table-scroll operational-table mt-3">
     <table class="ui-table">
       <thead>
         <tr>
@@ -176,7 +298,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for item in contract.financial_entries.all %}
+        {% for item in entries %}
         <tr>
           <td data-label="{% translate "Date" %}">{{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
           <td data-label="{% translate "Type" %}">{{ item.get_entry_type_display }}</td>
@@ -197,7 +319,8 @@
       </tbody>
     </table>
   </div>
-</section>
+</details>
+{% endwith %}
 {% if schedule %}
 <section class="panel mt-4">
   <div class="panel-heading">
@@ -235,14 +358,10 @@
   </p>
 </section>
 {% endif %}{% if budget_rows %}
-<section class="panel mt-4">
-  <div class="panel-heading">
-    <div>
-      <h2>{% translate "Plan budget charged" %}</h2>
-      <p class="mb-0 text-muted">{% translate "Annual budget of the plan actions served by this contract. Commitments cannot exceed the limit, which all contracts of the action share." %}</p>
-    </div>
-  </div>
-  <div data-scroll-region class="ui-table-scroll operational-table">
+<details class="panel mt-4"{% if budget_rows|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Plan budget charged" %} ({{ budget_rows|length }})</summary>
+  <p class="mt-3 mb-0 text-muted">{% translate "Annual budget of the plan actions served by this contract. Commitments cannot exceed the limit, which all contracts of the action share." %}</p>
+  <div data-scroll-region class="ui-table-scroll operational-table mt-3">
     <table class="ui-table">
       <thead>
         <tr>
@@ -274,31 +393,13 @@
       </tbody>
     </table>
   </div>
-</section>
+</details>
 {% endif %}
-<div class="grid grid-cols-12 gap-4 mt-2">
-  <div class="col-span-12 md:col-span-4">
-    <article class="metric-card compact">
-      <span>{% translate "Committed" %}</span><strong class="metric-currency">{{ contract.committed_amount|money }}</strong>
-    </article>
-  </div>
-  <div class="col-span-12 md:col-span-4">
-    <article class="metric-card compact">
-      <span>{% translate "Accrued" %}</span><strong class="metric-currency">{{ contract.settled_amount|money }}</strong>
-    </article>
-  </div>
-  <div class="col-span-12 md:col-span-4">
-    <article class="metric-card compact">
-      <span>{% translate "Paid" %}</span><strong class="metric-currency">{{ contract.paid_amount|money }}</strong>
-    </article>
-  </div>
-</div>
-<section class="panel mt-4" id="contract-obligations">
-  <div class="panel-heading">
-    <h2>{% translate "Obligations and penalties" %}</h2>
-    {% if can_create_records %}{% module_link "management:obligation-create" %}<a href="{% scope_link %}{% url 'management:obligation-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add obligation" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
-  </div>
-  <div data-scroll-region class="ui-table-scroll">
+{% with obligations=contract.obligations.all %}
+<details class="panel mt-4" id="contract-obligations"{% if obligations|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Obligations and penalties" %} ({{ obligations|length }})</summary>
+  {% if can_create_records %}<div class="panel-heading mt-3">{% module_link "management:obligation-create" %}<a class="ms-auto" href="{% scope_link %}{% url 'management:obligation-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add obligation" %}">{% translate "Add" %}</a>{% endmodule_link %}</div>{% endif %}
+  <div data-scroll-region class="ui-table-scroll operational-table mt-3">
     <table class="ui-table">
       <thead>
         <tr>
@@ -310,19 +411,19 @@
         </tr>
       </thead>
       <tbody>
-        {% for item in contract.obligations.all %}
+        {% for item in obligations %}
         <tr>
-          <td>
+          <td data-label="{% translate "Obligation" %}">
             <strong>{{ item.title }}</strong>
             <div class="text-sm text-muted">{{ item.description|truncatewords:18 }}</div>
           </td>
-          <td>{{ item.frequency.display_label|default:"—" }}</td>
-          <td>
+          <td data-label="{% translate "Frequency" %}">{{ item.frequency.display_label|default:"—" }}</td>
+          <td data-label="{% translate "Deadline" %}">
             {% if item.is_overdue %}<span class="text-danger">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}
           </td>
-          <td>{{ item.get_status_display }}{% if can_update_records %} {% module_link "management:obligation-edit" %}<a href="{% scope_link %}{% url 'management:obligation-edit' contract.pk item.pk %}#id_owner_section{% endscope_link %}">{% translate "Update compliance" %}</a>{% endmodule_link %}{% endif %}{% if item.evidence_url %} {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Evidence" %}</a>{% endmodule_link %}{% endif %}
+          <td data-label="{% translate "Status" %}">{{ item.get_status_display }}{% if can_update_records %} {% module_link "management:obligation-edit" %}<a href="{% scope_link %}{% url 'management:obligation-edit' contract.pk item.pk %}#id_owner_section{% endscope_link %}">{% translate "Update compliance" %}</a>{% endmodule_link %}{% endif %}{% if item.evidence_url %} {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Evidence" %}</a>{% endmodule_link %}{% endif %}
           </td>
-          <td>{{ item.penalty_terms|truncatewords:12|default:"—" }}</td>
+          <td data-label="{% translate "Penalty" %}">{{ item.penalty_terms|truncatewords:12|default:"—" }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -332,25 +433,12 @@
       </tbody>
     </table>
   </div>
-</section>
-<section class="panel mt-4">
-  <div class="panel-heading">
-    <h2>{% translate "Indicators and SLAs" %}</h2>
-  </div>
-  {% with weight_total=contract.active_indicator_weight_total %}{% if weight_total is not None and weight_total != 100 %}
-  <div class="ui-alert ui-alert-warning">{% blocktranslate with value0=weight_total %}Active indicator weights add up to {{ value0 }}%, not 100%.{% endblocktranslate %}</div>
-  {% endif %}{% endwith %}{% for item in contract.indicators.all %}
-  <div class="person-row">
-    {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }} {% translate "· weight" %} {{ item.weight|localized_number }}%</span>
-  </div>
-  {% empty %}
-  <p>{% translate "No contractual indicator." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mt-4" id="contract-monitoring">
-  <div class="panel-heading">
+</details>
+{% endwith %}
+<details class="panel mt-4" id="contract-monitoring"{% if performance_reviews|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Contract execution monitoring" %} ({{ performance_reviews|length }})</summary>
+  <div class="panel-heading mt-3">
     <div>
-      <h2>{% translate "Contract execution monitoring" %}</h2>
       <p class="mb-0 text-muted">{% translate "Consolidation of measurements, deductions and recommendation of acceptance." %} {% module_link "management:contract-review-list" %}<a href="{% scope_link %}{% url 'management:contract-review-list' %}?contract={{ contract.pk }}&amp;mine=0{% endscope_link %}">{% translate "See in the consolidated list" %}</a>{% endmodule_link %}
       </p>
     </div>
@@ -362,11 +450,11 @@
         <tr>
           <th>{% translate "Period" %}</th>
           <th>{% translate "Ready by" %}</th>
-          <th>{% translate "Gross value" %}</th>
-          <th>{% translate "Deduction" %}</th>
-          <th>{% translate "Accepted value" %}</th>
+          <th class="ui-cell-numeric">{% translate "Gross value" %}</th>
+          <th class="ui-cell-numeric">{% translate "Deduction" %}</th>
+          <th class="ui-cell-numeric">{% translate "Accepted value" %}</th>
           <th>{% translate "Recommendation" %}</th>
-          <th>{% translate "SLA attainment" %}</th>
+          <th class="ui-cell-numeric">{% translate "SLA attainment" %}</th>
           <th>{% translate "Status" %}</th>
           <th>{% translate "Actions" %}</th>
         </tr>
@@ -376,11 +464,11 @@
           <tr>
             <td data-label="{% translate "Period" %}">{{ item.get_kind_display }} · {{ item.period_label }}</td>
             <td data-label="{% translate "Ready by" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}</td>
-            <td data-label="{% translate "Gross value" %}">{{ item.gross_amount|money }}</td>
-            <td data-label="{% translate "Deduction" %}">{{ item.calculated_deduction_amount|money }}</td>
-            <td data-label="{% translate "Accepted value" %}">{{ item.accepted_amount|money }}</td>
+            <td data-label="{% translate "Gross value" %}" class="ui-cell-numeric">{{ item.gross_amount|money }}</td>
+            <td data-label="{% translate "Deduction" %}" class="ui-cell-numeric">{{ item.calculated_deduction_amount|money }}</td>
+            <td data-label="{% translate "Accepted value" %}" class="ui-cell-numeric">{{ item.accepted_amount|money }}</td>
             <td data-label="{% translate "Recommendation" %}">{{ item.get_recommendation_display }}</td>
-            <td data-label="{% translate "SLA attainment" %}">
+            <td data-label="{% translate "SLA attainment" %}" class="ui-cell-numeric">
               {% if item.weighted_attainment is not None %}{{ item.weighted_attainment }}%{% else %}—{% endif %}
             </td>
             <td data-label="{% translate "Status" %}">
@@ -408,43 +496,9 @@
       </tbody>
     </table>
   </div>
-</section>
-{% if supplier_evaluations %}
-<section class="panel mt-4" id="contract-supplier-evaluations">
-  <h2>{% translate "Supplier evaluations on this contract" %}</h2>
-  <ul>
-    {% for item in supplier_evaluations %}<li>{% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{{ item.period_start|date:"SHORT_DATE_FORMAT" }} – {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %} · {% translate "Score" %} {{ item.overall_score }} · {{ item.get_state_display }}{% if item.action_overdue %} · <span class="ui-badge ui-tone-danger">{% translate "Deadline passed" %}</span>{% elif item.action_pending %} · {% translate "Action plan pending" %}{% endif %}</li>{% endfor %}
-  </ul>
-  {% if more_supplier_evaluations %}{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?contract={{ contract.pk }}{% endscope_link %}">{% translate "See all" %}</a>{% endmodule_link %}{% endif %}
-</section>
-{% endif %}
-{% if procurement_lots %}
-<section class="panel mt-4">
-  <h2>{% translate "Procurement lots" %}</h2>
-  <p>{% translate "This contract comprises the lots awarded to it." %}</p>
-  {% for lot in procurement_lots %}
-  <p>
-    {% if lot.pk in readable_lot_ids %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a>{% else %}{{ lot.procurement }} · {{ lot }}{% endif %} · {{ lot.awarded_on|date:"SHORT_DATE_FORMAT" }}</p>
-  {% endfor %}
-</section>
-{% endif %}
-{% if 'management.acquisition-catalogs.read' in capabilities %}{% module_link 'management:acquisition-items' hide %}
-<section class="panel mt-4">
-  <h2>{% translate "Acquisition items" %}</h2>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?contract={{ contract.pk }}{% endscope_link %}">{% translate "View classified goods and services" %}</a>
-</section>
-{% endmodule_link %}{% endif %}
-<section class="panel mt-4">
-  <h2>{% translate "Risks" %}</h2>
-  {% for item in contract.risks.all %}
-  <div class="person-row">
-    {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span>
-  </div>
-  {% empty %}
-  <p>{% translate "No tied risk." %}</p>
-  {% endfor %}
-</section>
-{% record_discussion "contract" contract %}
+</details>
+{# Comments close the record, after its full-width financial sections, as they did before the layout. #}
+<div class="mt-4">{% record_discussion "contract" contract %}</div>
 {% if not renewal_flow_first and not renewal_declined %}{% flow_panel "contract-renewal" contract %}{% endif %}
 {% include "management/_planning_relations.html" with planning_object=contract %}
 {% endblock %}

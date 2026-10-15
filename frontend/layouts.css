@@ -467,8 +467,9 @@ textarea {
   padding: .75rem 1rem;
 }
 
-/* Let risk metrics reflow when text grows, without squeezing labels into fixed columns. */
-.risk-metrics {
+/* A record's metrics reflow when text grows, without squeezing labels into fixed columns; in the summary rail
+   they pair up two by two. */
+.record-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 1rem;
@@ -883,18 +884,26 @@ textarea {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 
+  /* A record with no summary rail gives the main column the full width. */
+  .detail-layout:not(:has(> .detail-layout-rail)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .detail-layout > .detail-layout-main {
     grid-column: 1;
     grid-row: 1;
   }
 
   .detail-layout > .detail-layout-rail {
+    position: sticky;
+    /* app.js lowers the offset for a rail taller than the viewport, so it sticks by its bottom edge. */
+    top: var(--rail-top, calc(var(--gov-topbar-height, 4rem) + 1rem));
     grid-column: 2;
     grid-row: 1;
   }
 }
 
-/* Object header metadata: status badge + key chips. */
+/* Object header metadata: status badges + key facts. */
 .detail-header-meta {
   display: flex;
   flex-wrap: wrap;
@@ -923,6 +932,48 @@ textarea {
 .detail-header-meta a.ui-chip:focus-visible {
   border-color: var(--gov-primary);
   color: var(--gov-primary-deep);
+}
+
+/* In a record's header the facts are plain text with a dot between them: bordered chips read as filters or
+   buttons. A link keeps an underline, and its dot stays outside it. */
+.page-header .detail-header-meta .ui-chip,
+.project-schedule-summary > .ui-chip {
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The dot ends the fact before it, so a wrapped line never starts with one. A link's dot is taken out of
+   the flow, where the link's underline does not reach it. */
+.page-header .detail-header-meta .ui-chip:has(+ .ui-chip)::after,
+.project-schedule-summary > span.ui-chip:has(+ .ui-chip)::after {
+  color: var(--gov-muted);
+  content: "·";
+  content: "·" / "";
+}
+
+.page-header .detail-header-meta a.ui-chip:has(+ .ui-chip) {
+  position: relative;
+  margin-inline-end: .625rem;
+}
+
+.page-header .detail-header-meta a.ui-chip:has(+ .ui-chip)::after {
+  position: absolute;
+  inset-inline-end: -.625rem;
+}
+
+.page-header .detail-header-meta a.ui-chip {
+  color: var(--gov-primary);
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: .2em;
+}
+
+.page-header .detail-header-meta a.ui-chip:is(:hover, :focus-visible) {
+  color: var(--gov-primary-deep);
+  text-decoration-color: currentColor;
 }
 
 /* Comments and timeline share one stream style. */
@@ -1509,7 +1560,8 @@ dd {
 .management-breadcrumbs ol {
   display: flex;
   flex-wrap: wrap;
-  gap: .35rem;
+  /* Wrapped rows sit far enough apart that each link keeps a 24px target (WCAG 2.5.8). */
+  gap: .5rem .35rem;
   align-items: center;
   margin: 0;
   padding: 0;
@@ -3061,43 +3113,102 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   display: none;
 }
 
+/* The planning gate drops the issues the next action already lists (_planning_gate.html). */
+#planning-gate > ul:empty {
+  display: none;
+}
+
+/* Next action: one quiet strip. Its label shares the first line with the compact stepper; the step, whoever is
+   in charge and what still blocks it follow below. */
 .workflow-next-action {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  gap: 1.5rem;
-  align-items: center;
-  border-left: .3rem solid var(--gov-primary);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem 2rem;
+  align-items: start;
+  padding: .75rem 1rem;
+}
+
+.workflow-next-action > div > .eyebrow {
+  margin-bottom: .125rem;
+}
+
+.workflow-next-action > div > h2 {
+  margin-bottom: .125rem;
+}
+
+.workflow-next-action > div > p {
+  color: var(--gov-ink-soft);
+  font-size: var(--gov-text-sm);
+}
+
+/* What still blocks the step reads as a checklist of open items. */
+.workflow-next-action > div > ul {
+  display: grid;
+  gap: .2rem;
+  margin: .4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--gov-text-sm);
+}
+
+.workflow-next-action > div > ul > li {
+  position: relative;
+  padding-inline-start: 1.1rem;
+}
+
+.workflow-next-action > div > ul > li::before {
+  position: absolute;
+  inset-inline-start: .1rem;
+  top: .5em;
+  width: .5rem;
+  height: .5rem;
+  border: 1.5px solid var(--gov-muted);
+  border-radius: 50%;
+  content: "";
 }
 
 .workflow-stepper {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: .4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .375rem;
+  align-items: center;
   margin: 0;
   padding: 0;
   list-style: none;
+  color: var(--gov-muted);
   font-size: var(--gov-text-xs);
-  text-align: center;
 }
 
 .workflow-stepper li {
-  color: var(--gov-muted);
+  display: flex;
+  gap: .375rem;
+  align-items: center;
 }
 
-.workflow-stepper span {
+/* A short rule joins each stage to the one before it, green once that one is done. */
+.workflow-stepper li + li::before {
+  width: 1rem;
+  height: 1px;
+  background: var(--gov-border-strong);
+  content: "";
+}
+
+.workflow-stepper .is-complete + li::before {
+  background: var(--gov-success);
+}
+
+.workflow-stepper .workflow-step-number {
   display: grid;
-  width: 1.65rem;
-  height: 1.65rem;
-  margin: 0 auto .35rem;
+  width: 1.25rem;
+  height: 1.25rem;
   place-items: center;
-  border: 1px solid var(--gov-border);
+  border: 1px solid var(--gov-border-strong);
   border-radius: 50%;
   background: var(--gov-surface);
-  font-weight: var(--gov-font-bold);
+  font-weight: var(--gov-font-semibold);
 }
 
-.workflow-stepper .is-complete span {
+.workflow-stepper .is-complete .workflow-step-number {
   border-color: var(--gov-success);
   background: var(--gov-success);
   /* Surface-coloured digits: dark on the light dark-theme green, white on the light-theme green. */
@@ -3106,10 +3217,10 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 
 .workflow-stepper .is-current {
   color: var(--gov-ink);
-  font-weight: var(--gov-font-bold);
+  font-weight: var(--gov-font-semibold);
 }
 
-.workflow-stepper .is-current span {
+.workflow-stepper .is-current .workflow-step-number {
   border-color: var(--gov-primary);
   background: var(--gov-primary-solid);
   color: var(--gov-on-solid);
@@ -3339,6 +3450,11 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 .person-row:first-of-type,
 .version-row:first-of-type {
   border-top: 0;
+}
+
+/* Tables inside a revision row keep whole words in their cells. */
+.version-row table {
+  overflow-wrap: normal;
 }
 
 .person-row span,
@@ -3616,6 +3732,11 @@ a.panel:focus-visible {
 
 .management-content .ui-table > :not(caption) > * > * {
   padding-block: .5rem;
+}
+
+/* A compact table is denser than the area's default; the compact density preference still wins. */
+.management-content .ui-table-compact > :not(caption) > * > * {
+  padding-block: .375rem;
 }
 
 [data-density=compact] .management-content .ui-table > :not(caption) > * > * {
@@ -3957,24 +4078,22 @@ a.panel:focus-visible {
     grid-template-columns: 1fr;
   }
 
+  /* On a phone the stepper leads the strip and names only the current stage; the others stay readable aloud. */
   .workflow-next-action {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .workflow-stepper {
-    grid-auto-flow: row;
-    text-align: left;
+  .workflow-next-action > .workflow-stepper {
+    grid-row: 1;
   }
 
-  .workflow-stepper li {
-    display: flex;
-    gap: .6rem;
-    align-items: center;
-  }
-
-  .workflow-stepper span {
-    flex: 0 0 1.65rem;
-    margin: 0;
+  .workflow-stepper li:not(.is-current) > .workflow-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .section-space {
@@ -4393,7 +4512,9 @@ a.panel:focus-visible {
 @media (max-width: 767.98px) {  .management-content .form-panel { --panel-padding: 1rem; } }
 /* Kept after .filter-toolbar .ui-button so icon buttons there keep 2.5rem instead of 2.25rem; the base padding must stay before that rule's padding. */
 .ui-button.ui-button-icon { height: auto; min-height: 2.5rem; }
-.ui-button-icon [data-action-label] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.ui-button-icon [data-action-label],
+/* A metric's help keeps its icon only: the word "Help" beside every label wraps narrow cards. */
+.metric-card [data-ui-tooltip="help"] [data-action-label] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .ui-table { line-height: var(--gov-leading-normal); }
 .ui-table :is(th, td), .management-content .ui-table :is(th, td) { font-size: var(--gov-text-sm); }
 /* The row's first linked cell is its title, in ink. Links after it (references, counts, actions) keep the

@@ -26233,8 +26233,8 @@ msgstr "RPO alcanzado"
 msgid "Planned:"
 msgstr "Previsto:"
 
-msgid "Registration prior to integrated planning; plan the next exercises."
-msgstr "Registro anterior a la planificación integrada; planifique los próximos ejercicios."
+msgid "Rows marked “Before integrated planning” were recorded without a plan link; plan the next exercises."
+msgstr "Las filas marcadas como “Anterior a la planificación integrada” se registraron sin vínculo con el plan; planifique los próximos ejercicios."
 
 msgid "Finish"
 msgstr "Finalizar"
@@ -26388,9 +26388,6 @@ msgstr "No hay obligaciones registradas."
 #, python-format
 msgid "Active indicator weights add up to %(value0)s%%, not 100%%."
 msgstr "Los pesos de los indicadores activos suman %(value0)s%%, no 100%%."
-
-msgid "· weight"
-msgstr "· peso"
 
 msgid "No contractual indicator."
 msgstr "No hay indicador contractual."
@@ -28385,8 +28382,11 @@ msgstr "Período de seguimiento"
 msgid "Individual flow"
 msgstr "Flujo individual"
 
-msgid "Record prior to integrated planning; plan the next measurements."
-msgstr "Registro anterior a la planificación integrada; planifique las próximas mediciones."
+msgid "Before integrated planning"
+msgstr "Anterior a la planificación integrada"
+
+msgid "Rows marked “Before integrated planning” were recorded without a plan link; plan the next measurements."
+msgstr "Las filas marcadas como “Anterior a la planificación integrada” se registraron sin vínculo con el plan; planifique las próximas mediciones."
 
 msgid "No recorded measurements."
 msgstr "No hay mediciones registradas."
@@ -51030,11 +51030,14 @@ msgstr "Ver hallazgos vinculados y remediación abajo."
 msgid "Correction actions completed:"
 msgstr "Acciones de corrección completadas:"
 
+msgid "Corrections"
+msgstr "Correcciones"
+
 msgid "Remediation verification:"
 msgstr "Verificación de la remediación:"
 
-msgid "No later approved assessment available in your access."
-msgstr "Ninguna evaluación posterior aprobada disponible en su acceso."
+msgid "A dash means no later approved assessment is available in your access."
+msgstr "Un guion indica que no hay ninguna evaluación posterior aprobada disponible en su acceso."
 
 msgid "Directly linked controls"
 msgstr "Controles con vínculo directo"

@@ -12,20 +12,6 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<section class="panel mb-4">
-  <dl class="detail-grid">
-    {% for label,value,is_url in fields %}
-    <div>
-      <dt>{{ label|capfirst }}</dt>
-      <dd class="detail-prose break-words">{% if is_url %}<a href="{% scope_link %}{{ value }}{% endscope_link %}">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>
-    </div>
-    {% endfor %}
-  </dl>
-</section>
-{% if sources %}
-<p>{% translate "Origin" %}: {% for source in sources %}<a href="{% scope_link %}{{ source.url }}{% endscope_link %}">{{ source.label }}</a>{% endfor %}
-</p>
-{% endif %}
 {% if kind == 'needs' %}
 {% if restricted_triage %}
 <section class="ui-alert ui-alert-warning mb-4" role="status">
@@ -49,125 +35,26 @@
   {% if can_appraise %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'adopt' %}{% endscope_link %}">{% translate "Propose to a needs collection" %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'transition' %}{% endscope_link %}">{% translate "Update demand status" %}</a>{% if can_review %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-command' record.pk 'review' %}{% endscope_link %}">{% translate "Verify the outcome" %}</a>{% endif %}
 </div>
 {% endif %}
+{% endif %}
+{% if kind == 'lots' or kind == 'options' %}
+{# Lots and options have little beside their fields: a rail would leave the main column empty. #}
 <section class="panel mb-4">
-  <h2>{% translate "Solutions in planning revisions" %}</h2>
-  {% for row in solutions %}{% with solution=row.solution %}
-  <p>
-    <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' solution.pk %}{% endscope_link %}">{{ solution }}</a> · {{ solution.plan_revision }} · {{ solution.get_state_display }}</p>
-  {% if row.draft %}<p>{% translate "Draft in progress" %}: <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' row.draft.pk %}{% endscope_link %}">{{ row.draft.plan_revision }}</a> · {{ row.draft.get_state_display }}</p>{% endif %}
-  {% if row.history %}<details><summary>{% blocktranslate count count=row.history|length %}{{ count }} earlier revision{% plural %}{{ count }} earlier revisions{% endblocktranslate %}</summary><ul>{% for item in row.history %}<li>{{ item.plan_revision }} · {{ item.plan_revision.get_state_display }}</li>{% endfor %}</ul></details>{% endif %}
-  {% endwith %}{% empty %}
-  <p>{% if plan_entries %}{% translate "The planning cycle has not defined a solution for the linked needs yet." %}{% else %}{% translate "Propose the demand to a planning cycle to assess its response." %}{% endif %}</p>
-  {% endfor %}
+  <dl class="detail-grid">
+    {% for label,value,is_url in fields %}
+    <div>
+      <dt>{{ label|capfirst }}</dt>
+      <dd class="detail-prose break-words">{% if is_url %}<a href="{% scope_link %}{{ value }}{% endscope_link %}">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>
+    </div>
+    {% endfor %}
+    {% for label,value,is_url in narrative %}
+    <div class="detail-field-wide">
+      <dt>{{ label|capfirst }}</dt>
+      <dd class="break-words">{{ value|linebreaksbr }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
 </section>
-<section class="panel mb-4">
-  <h2>{% translate "Plan needs from this demand" %}</h2>
-  {% for entry in plan_entries %}
-  <p>
-    {% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' entry.campaign.foundation.cycle_id %}?tab=needs&amp;foundation={{ entry.campaign.foundation_id }}#need-{{ entry.pk }}{% endscope_link %}">{{ entry.campaign.foundation.cycle.code }} · {{ entry.code }} — {{ entry.title }}</a>{% endmodule_link %} · {{ entry.get_state_display }}</p>
-  {% empty %}
-  <p>{% translate "Not yet proposed to a planning cycle." %}</p>
-  {% endfor %}
-</section>
-<section class="panel mb-4">
-  <h2>{% translate "Direction, commitments and delivery" %}</h2>
-  <p>{% translate "Delivery progress and verified outcomes are shown separately. Approved plan history remains unchanged." %}</p>
-{% for row in trace %}
-<article class="version-row">
-  <h3>{{ row.objective|default:"—" }}</h3>
-  <p>{{ row.goal|default:"—" }} → <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.action }}</a>
-  </p>
-  <p>{{ row.action.plan_revision.plan }} · {% translate "Revision" %} {{ row.action.plan_revision.revision }} · {{ row.action.plan_revision.get_state_display }} · {% translate "Executing unit" %}: {{ row.action.execution_unit|default:'—' }}</p>
-  {% if row.draft %}<p>{% translate "Draft in progress" %}: {% translate "Revision" %} {{ row.draft.plan_revision.revision }} · {{ row.draft.plan_revision.get_state_display }}</p>{% endif %}
-  {% if row.history %}<details><summary>{% blocktranslate count count=row.history|length %}{{ count }} earlier revision{% plural %}{{ count }} earlier revisions{% endblocktranslate %}</summary><ul>{% for item in row.history %}<li>{% translate "Revision" %} {{ item.plan_revision.revision }} · {{ item.plan_revision.get_state_display }}</li>{% endfor %}</ul></details>{% endif %}
-  <p>{% translate "Official action progress" %}: {% if row.official %}{{ row.official.progress_percent }}% · {{ row.official.get_status_display }}{% else %}{% translate "Awaiting approved monitoring" %}{% endif %}
-  </p>
-  {% for project in row.projects %}
-  <p>
-    <a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project }}</a> · {{ project.get_status_display }} · {{ project.progress_percent }}%</p>
-  {% empty %}
-  <p>{% translate "No visible linked project." %}</p>
-  {% endfor %}
-</article>
-{% empty %}
-<p>{% if plan_entries %}{% translate "No approved commitment yet for the linked needs." %}{% else %}{% translate "No visible planning commitments yet. Propose this demand to an open campaign." %}{% endif %}</p>
-{% endfor %}
-{% for benefit in benefits %}
-<p>
-  <a href="{% scope_link %}{% url 'management:service-management-detail' 'benefits' benefit.pk %}{% endscope_link %}">{{ benefit }}</a> · {{ benefit.service }}</p>
-{% endfor %}
-</section>
-<section class="panel mb-4">
-  <div class="panel-heading">
-    <h2>{% translate "Procurement references" %}</h2>
-    {% if can_link_procurement %}<a href="{% scope_link %}{% url 'management:planning-value-create' 'procurements' %}?need={{ record.pk }}{% endscope_link %}">{% translate "Link procurement" %}</a>{% endif %}
-  </div>
-  {% for procurement in procurements %}
-  <p>
-    <a href="{% scope_link %}{% url 'management:planning-value-detail' 'procurements' procurement.pk %}{% endscope_link %}">{{ procurement }}</a> · {{ procurement.fiscal_year }} · {{ procurement.pca_reference }} · {{ procurement.get_state_display }}</p>
-  {% empty %}
-  <p>{% translate "No procurement references. A demand may be met without a procurement." %}</p>
-  {% endfor %}
-</section>
-{% include 'management/_planning_result_reviews.html' %}
-{% elif kind == 'procurements' %}
-<section class="panel">
-  <h2>{% translate "Approved scope and projected disbursement" %}</h2>
-  {% if authorization_issues %}
-  <ul class="ui-alert ui-alert-warning">
-    {% for issue in authorization_issues %}<li>{{ issue }}</li>{% endfor %}
-  </ul>
-  {% else %}
-  <p>{% translate "Authorization conditions met. They will be checked again before advancement." %}</p>
-  {% endif %}{% for allocation in allocations %}
-  <p>{{ allocation.action }} · {{ allocation.fiscal_year }} · {% if allocation.budget_item %}{{ allocation.budget_item.category }}{% else %}{% translate "pending distribution among budget items" %}{% endif %} · {{ allocation.amount|money }} · {{ allocation.scope }}{% if can_organize_lots %} · <a href="{% scope_link %}{% url 'management:planning-allocation-edit' record.pk allocation.pk %}{% endscope_link %}">{% translate "Edit" %}</a> · <form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-allocation-delete' record.pk allocation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this allocation?" %}">{% translate "Remove" %}</button></form>{% endif %}
-  </p>
-  {% empty %}{% if not hidden_allocations %}
-  <p>{% translate "No approved allocation linked." %}</p>
-  {% endif %}{% endfor %}{% if hidden_allocations %}
-  <p>{% blocktranslate count counter=hidden_allocations %}{{ counter }} approved allocation belongs to a technical assessment outside your access.{% plural %}{{ counter }} approved allocations belong to technical assessments outside your access.{% endblocktranslate %}</p>
-  {% endif %}{% if can_organize_lots %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-allocation-create' record.pk %}{% endscope_link %}">{% translate "Allocate approved procurement scope" %}</a>{% endif %}
-</section>
-<section class="panel mt-4">
-  <div class="panel-heading">
-    <h2>{% translate "Lots" %}</h2>
-    {% if can_organize_lots %}<a href="{% scope_link %}{% url 'management:planning-value-create' 'lots' %}?procurement={{ record.pk }}{% endscope_link %}">{% translate "Add lot" %}</a>{% endif %}
-  </div>
-  {% if lots_unawarded %}
-  <p class="ui-alert ui-alert-warning">{% translate "Every lot ended without an award. Cancel the procurement or register a new procurement for the remaining scope." %}</p>
-  {% endif %}
-  <p>{% translate "Group similar or related items into lots. Each awarded lot belongs to one contract, and a contract may comprise several lots." %}</p>
-  <div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Lots' %}">
-    <table class="ui-table">
-      <thead>
-        <tr>
-          <th>{% translate "Lot" %}</th>
-          <th>{% translate "Status" %}</th>
-          <th>{% translate "Contract" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for lot in lots %}
-        <tr>
-          <td>
-            <a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot }}</a>
-          </td>
-          <td>{{ lot.get_state_display }}</td>
-          <td>
-            {% if lot.visible_contract %}<a href="{% scope_link %}{% url 'management:contract-detail' lot.visible_contract.pk %}{% endscope_link %}">{{ lot.visible_contract }}</a>{% elif lot.contract_id %}{% translate "Restricted" %}{% else %}—{% endif %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="3">{% translate "No lots. Register at least one lot before supplier selection." %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% flow_panel "procurement" record %}
-{% elif kind == 'lots' %}
+{% if kind == 'lots' %}
 {% if can_award or can_close %}
 <div class="flex flex-wrap gap-2 mb-4">
   {% if can_award %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-lot-command' record.pk 'award' %}{% endscope_link %}">{% translate "Award the lot" %}</a>{% endif %}{% if can_close %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-lot-command' record.pk 'close' %}{% endscope_link %}">{% translate "Conclude the lot without an award" %}</a>{% endif %}
@@ -178,36 +65,217 @@
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?lot={{ record.pk }}{% endscope_link %}">{% translate 'Lot items' %}</a>
 </p>
 {% endmodule_link %}
-{% elif kind == 'streams' %}
-<section class="panel mb-4">
-  <h2>{% translate "Processes and services" %}</h2>
-  {% for process in stream_processes %}
-  <p>
-    <a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process }}</a>
-  </p>
-  {% endfor %}{% for service in stream_services %}
-  <p>
-    <a href="{% scope_link %}{% url 'management:service-detail' service.pk %}{% endscope_link %}">{{ service }}</a>
-  </p>
-  {% endfor %}
-</section>
-<section class="panel mb-4">
-  <h2>{% translate "Enabling capabilities" %}</h2>
-  {% for capability in stream_capabilities %}
-  <p>{{ capability }}</p>
-  {% empty %}
-  <p>{% translate "No enabling capabilities linked." %}</p>
-  {% endfor %}
-</section>
-<section class="panel">
-  <h2>{% translate "Demands and outcomes" %}</h2>
-  {% for demand in demands %}
-  <p>
-    <a href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' demand.pk %}{% endscope_link %}">{{ demand }}</a> · {{ demand.get_state_display }}</p>
-  {% empty %}
-  <p>{% translate "No visible demands linked to this value stream." %}</p>
-  {% endfor %}
-</section>
+{% endif %}
+{% else %}
+<div class="detail-layout">
+  <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <section class="panel">
+      <dl class="detail-grid">
+        {% for label,value,is_url in fields %}
+        <div>
+          <dt>{{ label|capfirst }}</dt>
+          <dd class="detail-prose break-words">{% if is_url %}<a href="{% scope_link %}{{ value }}{% endscope_link %}">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>
+        </div>
+        {% endfor %}
+      </dl>
+      {% if sources %}
+      <p>{% translate "Origin" %}: {% for source in sources %}<a href="{% scope_link %}{{ source.url }}{% endscope_link %}">{{ source.label }}</a>{% endfor %}
+      </p>
+      {% endif %}
+    </section>
+  </aside>
+  <div class="detail-layout-main">
+    {% if narrative %}<section class="panel">
+      {% for label,value,is_url in narrative %}
+      <section class="detail-section">
+        <h2>{{ label|capfirst }}</h2>
+        <p class="detail-prose break-words">{{ value|linebreaksbr }}</p>
+      </section>
+      {% endfor %}
+    </section>{% endif %}
+    {% if kind == 'needs' %}
+    <details class="panel"{% if solutions|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Solutions in planning revisions" %} ({{ solutions|length }})</summary>
+      <div class="detail-section mt-3">
+        {% for row in solutions %}{% with solution=row.solution %}
+        <p>
+          <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' solution.pk %}{% endscope_link %}">{{ solution }}</a> · {{ solution.plan_revision }} · {{ solution.get_state_display }}</p>
+        {% if row.draft %}<p>{% translate "Draft in progress" %}: <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' row.draft.pk %}{% endscope_link %}">{{ row.draft.plan_revision }}</a> · {{ row.draft.get_state_display }}</p>{% endif %}
+        {% if row.history %}<details><summary>{% blocktranslate count count=row.history|length %}{{ count }} earlier revision{% plural %}{{ count }} earlier revisions{% endblocktranslate %}</summary><ul>{% for item in row.history %}<li>{{ item.plan_revision }} · {{ item.plan_revision.get_state_display }}</li>{% endfor %}</ul></details>{% endif %}
+        {% endwith %}{% empty %}
+        <p>{% if plan_entries %}{% translate "The planning cycle has not defined a solution for the linked needs yet." %}{% else %}{% translate "Propose the demand to a planning cycle to assess its response." %}{% endif %}</p>
+        {% endfor %}
+      </div>
+    </details>
+    <details class="panel"{% if plan_entries|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Plan needs from this demand" %} ({{ plan_entries|length }})</summary>
+      <div class="detail-section mt-3">
+        {% for entry in plan_entries %}
+        <p>
+          {% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' entry.campaign.foundation.cycle_id %}?tab=needs&amp;foundation={{ entry.campaign.foundation_id }}#need-{{ entry.pk }}{% endscope_link %}">{{ entry.campaign.foundation.cycle.code }} · {{ entry.code }} — {{ entry.title }}</a>{% endmodule_link %} · {{ entry.get_state_display }}</p>
+        {% empty %}
+        <p>{% translate "Not yet proposed to a planning cycle." %}</p>
+        {% endfor %}
+      </div>
+    </details>
+    <details class="panel"{% if trace|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Direction, commitments and delivery" %} ({{ trace|length }})</summary>
+      <p class="mt-3">{% translate "Delivery progress and verified outcomes are shown separately. Approved plan history remains unchanged." %}</p>
+      {% for row in trace %}
+      <article class="version-row">
+        <h3>{{ row.objective|default:"—" }}</h3>
+        <p>{{ row.goal|default:"—" }} → <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.action }}</a>
+        </p>
+        <p>{{ row.action.plan_revision.plan }} · {% translate "Revision" %} {{ row.action.plan_revision.revision }} · {{ row.action.plan_revision.get_state_display }} · {% translate "Executing unit" %}: {{ row.action.execution_unit|default:'—' }}</p>
+        {% if row.draft %}<p>{% translate "Draft in progress" %}: {% translate "Revision" %} {{ row.draft.plan_revision.revision }} · {{ row.draft.plan_revision.get_state_display }}</p>{% endif %}
+        {% if row.history %}<details><summary>{% blocktranslate count count=row.history|length %}{{ count }} earlier revision{% plural %}{{ count }} earlier revisions{% endblocktranslate %}</summary><ul>{% for item in row.history %}<li>{% translate "Revision" %} {{ item.plan_revision.revision }} · {{ item.plan_revision.get_state_display }}</li>{% endfor %}</ul></details>{% endif %}
+        <p>{% translate "Official action progress" %}: {% if row.official %}{{ row.official.progress_percent }}% · {{ row.official.get_status_display }}{% else %}{% translate "Awaiting approved monitoring" %}{% endif %}
+        </p>
+        {% for project in row.projects %}
+        <p>
+          <a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project }}</a> · {{ project.get_status_display }} · {{ project.progress_percent }}%</p>
+        {% empty %}
+        <p>{% translate "No visible linked project." %}</p>
+        {% endfor %}
+      </article>
+      {% empty %}
+      <p>{% if plan_entries %}{% translate "No approved commitment yet for the linked needs." %}{% else %}{% translate "No visible planning commitments yet. Propose this demand to an open campaign." %}{% endif %}</p>
+      {% endfor %}
+      {% for benefit in benefits %}
+      <p>
+        <a href="{% scope_link %}{% url 'management:service-management-detail' 'benefits' benefit.pk %}{% endscope_link %}">{{ benefit }}</a> · {{ benefit.service }}</p>
+      {% endfor %}
+    </details>
+    <details class="panel"{% if procurements|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Procurement references" %} ({{ procurements|length }})</summary>
+      <div class="detail-section mt-3">
+        {% if can_link_procurement %}<p><a href="{% scope_link %}{% url 'management:planning-value-create' 'procurements' %}?need={{ record.pk }}{% endscope_link %}">{% translate "Link procurement" %}</a></p>{% endif %}
+        {% if procurements %}<div data-scroll-region class="ui-table-scroll operational-table">
+          <table class="ui-table ui-table-compact">
+            <thead>
+              <tr>
+                <th>{% translate "Procurement" %}</th>
+                <th>{% translate "Fiscal year" %}</th>
+                <th>{% translate "Procurement plan item" %}</th>
+                <th>{% translate "Status" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for procurement in procurements %}
+              <tr>
+                <td data-label="{% translate "Procurement" %}"><a class="record-link" href="{% scope_link %}{% url 'management:planning-value-detail' 'procurements' procurement.pk %}{% endscope_link %}">{{ procurement }}</a></td>
+                <td data-label="{% translate "Fiscal year" %}">{{ procurement.fiscal_year }}</td>
+                <td data-label="{% translate "Procurement plan item" %}">{{ procurement.pca_reference }}</td>
+                <td data-label="{% translate "Status" %}">{{ procurement.get_state_display }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p>{% translate "No procurement references. A demand may be met without a procurement." %}</p>
+        {% endif %}
+      </div>
+    </details>
+    {% include 'management/_planning_result_reviews.html' %}
+    {% elif kind == 'procurements' %}
+    <section class="panel">
+      <h2>{% translate "Approved scope and projected disbursement" %}</h2>
+      {% if authorization_issues %}
+      <ul class="ui-alert ui-alert-warning">
+        {% for issue in authorization_issues %}<li>{{ issue }}</li>{% endfor %}
+      </ul>
+      {% else %}
+      <p>{% translate "Authorization conditions met. They will be checked again before advancement." %}</p>
+      {% endif %}{% for allocation in allocations %}
+      <p>{{ allocation.action }} · {{ allocation.fiscal_year }} · {% if allocation.budget_item %}{{ allocation.budget_item.category }}{% else %}{% translate "pending distribution among budget items" %}{% endif %} · {{ allocation.amount|money }} · {{ allocation.scope }}{% if can_organize_lots %} · <a href="{% scope_link %}{% url 'management:planning-allocation-edit' record.pk allocation.pk %}{% endscope_link %}">{% translate "Edit" %}</a> · <form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-allocation-delete' record.pk allocation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this allocation?" %}">{% translate "Remove" %}</button></form>{% endif %}
+      </p>
+      {% empty %}{% if not hidden_allocations %}
+      <p>{% translate "No approved allocation linked." %}</p>
+      {% endif %}{% endfor %}{% if hidden_allocations %}
+      <p>{% blocktranslate count counter=hidden_allocations %}{{ counter }} approved allocation belongs to a technical assessment outside your access.{% plural %}{{ counter }} approved allocations belong to technical assessments outside your access.{% endblocktranslate %}</p>
+      {% endif %}{% if can_organize_lots %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-allocation-create' record.pk %}{% endscope_link %}">{% translate "Allocate approved procurement scope" %}</a>{% endif %}
+    </section>
+    <details class="panel"{% if lots|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Lots" %} ({{ lots|length }})</summary>
+      <div class="detail-section mt-3">
+        {% if can_organize_lots %}<p><a href="{% scope_link %}{% url 'management:planning-value-create' 'lots' %}?procurement={{ record.pk }}{% endscope_link %}">{% translate "Add lot" %}</a></p>{% endif %}
+        {% if lots_unawarded %}
+        <p class="ui-alert ui-alert-warning">{% translate "Every lot ended without an award. Cancel the procurement or register a new procurement for the remaining scope." %}</p>
+        {% endif %}
+        <p>{% translate "Group similar or related items into lots. Each awarded lot belongs to one contract, and a contract may comprise several lots." %}</p>
+        <div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Lots' %}">
+          <table class="ui-table ui-table-compact">
+            <thead>
+              <tr>
+                <th>{% translate "Lot" %}</th>
+                <th>{% translate "Status" %}</th>
+                <th>{% translate "Contract" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lot in lots %}
+              <tr>
+                <td data-label="{% translate "Lot" %}">
+                  <a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot }}</a>
+                </td>
+                <td data-label="{% translate "Status" %}">{{ lot.get_state_display }}</td>
+                <td data-label="{% translate "Contract" %}">
+                  {% if lot.visible_contract %}<a href="{% scope_link %}{% url 'management:contract-detail' lot.visible_contract.pk %}{% endscope_link %}">{{ lot.visible_contract }}</a>{% elif lot.contract_id %}{% translate "Restricted" %}{% else %}—{% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="3">{% translate "No lots. Register at least one lot before supplier selection." %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% elif kind == 'streams' %}
+    {% with process_count=stream_processes|length service_count=stream_services|length %}{% with total=process_count|add:service_count %}
+    <details class="panel"{% if total <= 5 %} open{% endif %}>
+      <summary>{% translate "Processes and services" %} ({{ total }})</summary>
+      <div class="detail-section mt-3">
+        {% for process in stream_processes %}
+        <p>
+          <a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process }}</a>
+        </p>
+        {% endfor %}{% for service in stream_services %}
+        <p>
+          <a href="{% scope_link %}{% url 'management:service-detail' service.pk %}{% endscope_link %}">{{ service }}</a>
+        </p>
+        {% endfor %}
+      </div>
+    </details>
+    {% endwith %}{% endwith %}
+    <details class="panel"{% if stream_capabilities|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Enabling capabilities" %} ({{ stream_capabilities|length }})</summary>
+      <div class="detail-section mt-3">
+        {% for capability in stream_capabilities %}
+        <p>{{ capability }}</p>
+        {% empty %}
+        <p>{% translate "No enabling capabilities linked." %}</p>
+        {% endfor %}
+      </div>
+    </details>
+    <details class="panel"{% if demands|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Demands and outcomes" %} ({{ demands|length }})</summary>
+      <div class="detail-section mt-3">
+        {% for demand in demands %}
+        <p>
+          <a href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' demand.pk %}{% endscope_link %}">{{ demand }}</a> · {{ demand.get_state_display }}</p>
+        {% empty %}
+        <p>{% translate "No visible demands linked to this value stream." %}</p>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</div>
+{% if kind == 'procurements' %}{% flow_panel "procurement" record %}{% endif %}
 {% endif %}
 {% process_cycles record %}
 {% endblock %}

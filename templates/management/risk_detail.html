@@ -64,48 +64,32 @@
 {% if risk_posture.retired_count %}
 <div class="ui-alert ui-alert-warning">{% blocktranslate count count=risk_posture.retired_count %}{{ count }} related control is no longer in the current baseline.{% plural %}{{ count }} related controls are no longer in the current baseline.{% endblocktranslate %}</div>
 {% endif %}
-<div class="risk-metrics mb-4">
-  <div>
-    <article class="metric-card compact">
-      <span>{% translate "Inherent risk" %} {% include "management/_context_help.html" with label=_("Inherent risk") text=_("Risk level before considering the effect of controls, calculated by probability × impact.") only %}</span><strong>{{ risk.inherent_score }}</strong><small>{{ risk.inherent_level }}</small>
-    </article>
-  </div>
-  <div>
-    <article class="metric-card compact{% if risk.residual_level_code == "HIGH" or risk.residual_level_code == "CRITICAL" %} metric-attention{% endif %}">
-      <span>{% translate "Residual risk" %} {% include "management/_context_help.html" with label=_("residual risk") text=_("Level of risk that remains after considering the controls, calculated by probability × residual impact.") only %}</span><strong>{{ risk.residual_score }}</strong><small>{{ risk.residual_level }}</small>
-    </article>
-  </div>
-  <div>
-    <article class="metric-card compact">
-      <span>{% translate "Directly linked controls assessed" %}</span><strong>{{ risk_posture.evaluated_count }}/{{ risk_posture.control_count }}</strong><small>{% if not risk_posture.control_count %}{% translate "No directly linked controls." %}{% else %}{% blocktranslate count count=risk_posture.untested_count %}{{ count }} untested control{% plural %}{{ count }} untested controls{% endblocktranslate %}{% endif %} {% if source_findings %}<a href="#risk-findings">{% translate "See linked findings and remediation below." %}</a>{% endif %}</small>
-    </article>
-  </div>
-  <div>
-    {% if risk.status == 'CLOSED' %}{% if risk_closure %}<article class="metric-card compact">
-      <span>{% blocktranslate with date=risk_closure.created_at|date:"SHORT_DATE_FORMAT" person=risk_closure.assessed_by|person_label %}Closed on {{ date }} by {{ person }}{% endblocktranslate %}</span><small>{{ risk_closure.rationale|default:"—" }}</small>
-    </article>{% endif %}{% else %}<article class="metric-card compact">
-      <span>{% translate "Next revision" %}</span><strong class="metric-date">{{ risk.next_review|date:"SHORT_DATE_FORMAT" }}</strong>{% if risk.review_overdue %}<small class="text-danger">{% translate "Review overdue" %}</small>{% endif %}
-    </article>{% endif %}
-  </div>
-</div>
-{% if source_findings %}
-<section class="panel mb-4" id="risk-findings" aria-labelledby="risk-findings-title">
-  <h2 id="risk-findings-title">{% translate "Conformity findings linked" %}</h2>
-  <p class="text-sm text-muted">{% translate "Counted apart from the directly linked controls. Closing the risk does not fulfill compliance obligations." %}</p>
-  {% for finding in source_findings %}
-  <article class="version-row">
-    <h3 class="text-base">{% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}</h3>
-    <p class="text-sm">{% translate "Responsible:" %} {{ finding.owner|person_label|default:_("Not allocated") }} · {% translate "Correction actions completed:" %} {{ finding.actions_done }}/{{ finding.actions_total }}</p>
-    {% if finding.verification_state %}<p>{% translate "Remediation verification:" %} {% include "compliance/_finding_verification.html" with state=finding.verification_state %}</p>{% endif %}
-    {% for assessment in finding.visible_assessments %}
-    <p class="text-sm">{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{{ assessment.program_control.control.code }}</a>{% endmodule_link %} · {{ assessment.get_state_display }} · <strong>{{ assessment.get_result_display }}</strong> · {{ assessment.approved_at|date:"SHORT_DATE_FORMAT" }}</p>
-    {% empty %}<p class="text-sm text-muted">{% translate "No later approved assessment available in your access." %}</p>{% endfor %}
-  </article>
-  {% endfor %}
-</section>
-{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+    <div class="record-metrics">
+      <div>
+        <article class="metric-card compact">
+          <span>{% translate "Inherent risk" %} {% include "management/_context_help.html" with label=_("Inherent risk") text=_("Risk level before considering the effect of controls, calculated by probability × impact.") only %}</span><strong>{{ risk.inherent_score }}</strong><small>{{ risk.inherent_level }}</small>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact{% if risk.residual_level_code == "HIGH" or risk.residual_level_code == "CRITICAL" %} metric-attention{% endif %}">
+          <span>{% translate "Residual risk" %} {% include "management/_context_help.html" with label=_("residual risk") text=_("Level of risk that remains after considering the controls, calculated by probability × residual impact.") only %}</span><strong>{{ risk.residual_score }}</strong><small>{{ risk.residual_level }}</small>
+        </article>
+      </div>
+      <div>
+        <article class="metric-card compact">
+          <span>{% translate "Directly linked controls assessed" %}</span><strong>{{ risk_posture.evaluated_count }}/{{ risk_posture.control_count }}</strong><small>{% if not risk_posture.control_count %}{% translate "No directly linked controls." %}{% else %}{% blocktranslate count count=risk_posture.untested_count %}{{ count }} untested control{% plural %}{{ count }} untested controls{% endblocktranslate %}{% endif %} {% if source_findings %}<a href="#risk-findings">{% translate "See linked findings and remediation below." %}</a>{% endif %}</small>
+        </article>
+      </div>
+      <div>
+        {% if risk.status == 'CLOSED' %}{% if risk_closure %}<article class="metric-card compact">
+          <span>{% blocktranslate with date=risk_closure.created_at|date:"SHORT_DATE_FORMAT" person=risk_closure.assessed_by|person_label %}Closed on {{ date }} by {{ person }}{% endblocktranslate %}</span><small>{{ risk_closure.rationale|default:"—" }}</small>
+        </article>{% endif %}{% else %}<article class="metric-card compact">
+          <span>{% translate "Next revision" %}</span><strong class="metric-date">{{ risk.next_review|date:"SHORT_DATE_FORMAT" }}</strong>{% if risk.review_overdue %}<small class="text-danger">{% translate "Review overdue" %}</small>{% endif %}
+        </article>{% endif %}
+      </div>
+    </div>
     <section class="panel">
       <div class="panel-heading"><h2>{% translate "Responsibility and treatment" %}</h2></div>
       <dl class="detail-grid">
@@ -210,13 +194,69 @@
         {% empty %}<p>{% translate "No registered action." %}</p>{% endfor %}
       </section>
     </section>
-    <details class="panel">
-      <summary>{% translate "Related processes, services and contracts" %}</summary>
-    <div class="grid grid-cols-12 gap-4 mt-4">
-      <div class="col-span-12 xl:col-span-4">
-        <section class="panel h-full">
-          <h2>{% translate "Related processes" %}</h2>
-          {% for item in risk.processes.all %}
+    {% with controls=risk.program_controls.all %}
+    <details class="panel" id="risk-controls"{% if controls|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Related controls" %} ({{ controls|length }}) · {% blocktranslate count count=risk_posture.finding_count %}{{ count }} recorded finding{% plural %}{{ count }} recorded findings{% endblocktranslate %}</summary>
+      {% if controls %}<div data-scroll-region class="ui-table-scroll mt-3">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Control" %}</th>
+              <th>{% translate "Program" %}</th>
+              <th class="ui-cell-numeric">{% translate "Weight" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in controls %}
+            <tr>
+              <td data-label="{% translate "Control" %}"><strong>{{ item.control.code }}</strong> · {{ item.control.title }}</td>
+              <td data-label="{% translate "Program" %}">{{ item.baseline.program.name }}</td>
+              <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.control.weight }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mt-3">{% translate "No directly linked controls." %}{% if source_findings %} <a href="#risk-findings">{% translate "Conformity findings linked" %}</a>{% endif %}</p>{% endif %}
+    </details>
+    {% endwith %}
+    {% if source_findings %}
+    <details class="panel" id="risk-findings"{% if source_findings|length <= 5 %} open{% endif %}>
+      <summary>{% translate "Conformity findings linked" %} ({{ source_findings|length }})</summary>
+      <p class="text-sm text-muted mt-3">{% translate "Counted apart from the directly linked controls. Closing the risk does not fulfill compliance obligations." %}</p>
+      <div data-scroll-region class="ui-table-scroll operational-table">
+        <table class="ui-table ui-table-compact">
+          <thead>
+            <tr>
+              <th>{% translate "Finding" %}</th>
+              <th class="ui-cell-numeric">{% translate "Corrections" %}</th>
+              <th>{% translate "Verification" %}</th>
+              <th>{% translate "Approved assessments" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for finding in source_findings %}
+            <tr>
+              <td data-label="{% translate "Finding" %}">{% module_link "compliance:finding-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}<small class="block text-muted">{% translate "Responsible:" %} {{ finding.owner|person_label|default:_("Not allocated") }}</small></td>
+              <td data-label="{% translate "Corrections" %}" class="ui-cell-numeric">{{ finding.actions_done }}/{{ finding.actions_total }}</td>
+              <td data-label="{% translate "Verification" %}">{% if finding.verification_state %}{% include "compliance/_finding_verification.html" with state=finding.verification_state %}{% else %}—{% endif %}</td>
+              <td data-label="{% translate "Approved assessments" %}">{% for assessment in finding.visible_assessments %}<span class="block">{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{{ assessment.program_control.control.code }}</a>{% endmodule_link %} · <strong>{{ assessment.get_result_display }}</strong> · {{ assessment.approved_at|date:"SHORT_DATE_FORMAT" }}</span>{% empty %}—{% endfor %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {# One note for every row whose later assessments the reader cannot see, instead of one per finding. #}
+      {% if findings_lack_assessment %}<p class="ui-hint mb-0">{% translate "A dash means no later approved assessment is available in your access." %}</p>{% endif %}
+    </details>
+    {% endif %}
+    {% with processes=risk.processes.all services=risk.services.all contracts=risk.contracts.all %}{% with process_count=processes|length service_count=services|length %}{% with total=contracts|length|add:process_count|add:service_count %}
+    <details class="panel"{% if total <= 5 %} open{% endif %}>
+      <summary>{% translate "Related processes, services and contracts" %} ({{ total }})</summary>
+      <div class="grid grid-cols-12 gap-4 mt-3">
+        <section class="col-span-12 xl:col-span-4" aria-labelledby="risk-processes-title">
+          <h2 class="text-base" id="risk-processes-title">{% translate "Related processes" %}</h2>
+          {% for item in processes %}
           <div class="person-row">
             {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span>
           </div>
@@ -224,11 +264,9 @@
           <p>{% translate "No processes." %}</p>
           {% endfor %}
         </section>
-      </div>
-      <div class="col-span-12 xl:col-span-4">
-        <section class="panel h-full">
-          <h2>{% translate "Related services" %}</h2>
-          {% for item in risk.services.all %}
+        <section class="col-span-12 xl:col-span-4" aria-labelledby="risk-services-title">
+          <h2 class="text-base" id="risk-services-title">{% translate "Related services" %}</h2>
+          {% for item in services %}
           <div class="person-row">
             {% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span>
           </div>
@@ -236,11 +274,9 @@
           <p>{% translate "No service." %}</p>
           {% endfor %}
         </section>
-      </div>
-      <div class="col-span-12 xl:col-span-4">
-        <section class="panel h-full">
-          <h2>{% translate "Related contracts" %}</h2>
-          {% for item in risk.contracts.all %}
+        <section class="col-span-12 xl:col-span-4" aria-labelledby="risk-contracts-title">
+          <h2 class="text-base" id="risk-contracts-title">{% translate "Related contracts" %}</h2>
+          {% for item in contracts %}
           <div class="person-row">
             {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' item.pk %}{% endscope_link %}">{{ item.display_number }}</a>{% endmodule_link %}<span>{{ item.supplier.legal_name }}</span>
           </div>
@@ -249,21 +285,8 @@
           {% endfor %}
         </section>
       </div>
-    </div>
     </details>
-    <section class="panel">
-      <div class="panel-heading">
-        <h2>{% translate "Related controls" %}</h2>
-        <span class="text-muted">{% blocktranslate count count=risk_posture.finding_count %}{{ count }} recorded finding{% plural %}{{ count }} recorded findings{% endblocktranslate %}</span>
-      </div>
-      {% for item in risk.program_controls.all %}
-      <div class="person-row">
-        <span><strong>{{ item.control.code }}</strong> · {{ item.control.title }}<small class="block text-muted">{{ item.baseline.program.name }}</small></span><span>{{ item.control.weight }}</span>
-      </div>
-      {% empty %}
-      <p>{% translate "No directly linked controls." %}{% if source_findings %} <a href="#risk-findings">{% translate "Conformity findings linked" %}</a>{% endif %}</p>
-      {% endfor %}
-    </section>
+    {% endwith %}{% endwith %}{% endwith %}
     <details class="panel">
       <summary class="text-base mb-0">{% blocktranslate with total=risk_history|length %}History of evaluations ({{ total }}){% endblocktranslate %}</summary>
       <div data-scroll-region class="ui-table-scroll operational-table mt-4">

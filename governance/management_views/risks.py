@@ -615,6 +615,8 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             else None,
             "risk_posture": risk_control_posture(risk, request.user),
             "source_findings": findings,
+            # One note explains the dash of every finding whose later approved assessments the reader cannot see.
+            "findings_lack_assessment": any(not finding.visible_assessments for finding in findings),
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
             "planning_demand": visible_demands(request.user).filter(source_risk=risk).first(),
             # Managers read the protocol; only the owner moves the treatment on (ensure_risk_treatment_owner).

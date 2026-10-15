@@ -307,6 +307,8 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/continuity_detail.html",
         {
             "plan": plan,
+            # One note after the table explains the rows recorded before integrated planning.
+            "exercises_legacy": any(item.legacy_unplanned for item in plan.exercises.all()),
             "workflow": workflow,
             "next_action": continuity_next_action(plan, workflow, can_operate=can_operate, gate=gate),
             "workflow_steps": REVIEW_STEPS,

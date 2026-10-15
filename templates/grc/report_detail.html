@@ -94,9 +94,9 @@
   {% endfor %}{% endif %}
 </section>
 {% if suggested_risks %}
-<section class="panel mb-4" id="report-suggested-risks">
-  <h2>{% translate "Suggested for inclusion" %}</h2>
-  <p>{% translate "Departmental risks linked to external audit findings. Include them in the organizational program so this report covers them." %}</p>{% if suggestions_cut %}
+<details class="panel mb-4" id="report-suggested-risks"{% if suggested_risks|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Suggested for inclusion" %} ({{ suggested_risks|length }})</summary>
+  <p class="mt-3">{% translate "Departmental risks linked to external audit findings. Include them in the organizational program so this report covers them." %}</p>{% if suggestions_cut %}
   <p class="ui-hint">{% blocktranslate with count=suggested_risks|length %}Showing the {{ count }} suggestions with the highest residual risk.{% endblocktranslate %}</p>{% endif %}
   <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'include' %}{% endscope_link %}">{% csrf_token %}
     <fieldset>
@@ -106,16 +106,16 @@
     </fieldset>
     <button class="ui-button ui-button-primary mt-2">{% translate "Include selected" %}</button>
   </form>
-</section>
+</details>
 {% endif %}
-{% if report.state == 'VALIDATED' and can_prepare %}
+{% if report.state == 'VALIDATED' and can_prepare %}{% with correspondence=report.correspondence.all %}
 <details class="panel">
-  <summary>{% translate "External shipments and returns" %}</summary>
-  {% for item in report.correspondence.all %}
+  <summary>{% translate "External shipments and returns" %} ({{ correspondence|length }})</summary>
+  {% for item in correspondence %}
   <p>{{ item.get_direction_display }} · {{ item.authority }} · {{ item.reference }} · {{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}<br>{{ item.notes }}{% if item.document %} {% module_link "management:grc-correspondence-download" %}<a href="{% scope_link %}{% url 'management:grc-correspondence-download' item.pk %}{% endscope_link %}">{% translate "Document" %}</a>{% endmodule_link %}{% endif %}
   </p>
   {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button class="ui-button ui-button-primary">{% translate "Register communication" %}</button></form>
 </details>
-{% endif %}{% endblock %}
+{% endwith %}{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

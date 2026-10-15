@@ -63,7 +63,10 @@
   </p>
 </section>
 {% endif %}
-<div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">
+{# The campaign's assessments are the page itself: always shown, with their count. #}
+<section class="panel" aria-labelledby="campaign-assessments-title">
+  <h2 id="campaign-assessments-title">{% translate "Control assessments" %} ({{ assessments|length }})</h2>
+<div data-scroll-region class="ui-table-scroll operational-table operational-table--wide">
   <table class="ui-table">
     <thead>
       <tr>
@@ -84,7 +87,7 @@
       {% for item in assessments %}
       <tr>
         <td data-label="{% translate "Control" %}">
-          {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
+          {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "First-line assessor" %}">{{ item.executor|person_label }}</td>
         <td data-label="{% translate "Reviewer" %}">{{ item.reviewer|person_label|default:_("Not allocated") }}</td>
@@ -112,6 +115,7 @@
     </tbody>
   </table>
 </div>
+</section>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

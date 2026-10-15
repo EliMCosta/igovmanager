@@ -26,28 +26,28 @@
   <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
-<div data-scroll-region class="panel ui-table-scroll">
-  <table class="ui-table">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
+  <table class="ui-table ui-table-compact">
     <thead>
       <tr>
         <th>{% translate "Code" %}</th>
         <th>{% translate "Domain" %}</th>
         <th>{% translate "Control" %}</th>
-        <th>{% translate "Weight" %}</th>
+        <th class="ui-cell-numeric">{% translate "Weight" %}</th>
         <th>{% translate "Cadence" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for item in page %}
       <tr>
-        <td>
-          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.pk %}{% endscope_link %}">{{ item.code }}</a>{% endmodule_link %}
+        <td data-label="{% translate "Code" %}">
+          {% module_link "compliance:control-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:control-detail' item.pk %}{% endscope_link %}">{{ item.code }}</a>{% endmodule_link %}
         </td>
-        <td>{{ item.domain.code }}</td>
-        <td>{{ item.title }}{% if item.deprecated %} <span class="ui-badge ui-tone-secondary">{% translate "Discontinued" %}</span>{% endif %}
+        <td data-label="{% translate "Domain" %}">{{ item.domain.code }}</td>
+        <td data-label="{% translate "Control" %}">{{ item.title }}{% if item.deprecated %} <span class="ui-badge ui-tone-secondary">{% translate "Discontinued" %}</span>{% endif %}
         </td>
-        <td>{{ item.weight }}</td>
-        <td>{{ item.get_cadence_display }}</td>
+        <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.weight }}</td>
+        <td data-label="{% translate "Cadence" %}">{{ item.get_cadence_display }}</td>
       </tr>
       {% empty %}
       <tr>
@@ -59,39 +59,35 @@
 </div>
 {% include "management/_pagination.html" %}
 {% if sources %}
-<section class="panel mt-4">
-  <div class="panel-heading">
-    <div>
-      <h2 class="text-base">{% translate "Mapped sources and profiles" %}</h2>
-      <p class="mb-0 text-muted">{% translate "Use an imported source to fill in a new normative review and its SCF controls." %}</p>
-    </div>
-  </div>
-  <div data-scroll-region class="ui-table-scroll">
-    <table class="ui-table">
+<details class="panel mt-4"{% if sources|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Mapped sources and profiles" %} ({{ sources|length }})</summary>
+  <p class="mt-3 text-muted">{% translate "Use an imported source to fill in a new normative review and its SCF controls." %}</p>
+  <div data-scroll-region class="ui-table-scroll operational-table">
+    <table class="ui-table ui-table-compact">
       <thead>
         <tr>
           <th>{% translate "Source" %}</th>
           <th>{% translate "Type" %}</th>
-          <th>{% translate "Mapping" %}</th>
-          <th>
-          </th>
+          <th class="ui-cell-numeric">{% translate "Mapping" %}</th>
+          {% if 'governance.guiding_documents.create' in capabilities %}<th>
+          </th>{% endif %}
         </tr>
       </thead>
       <tbody>
         {% for source in sources %}
         <tr>
-          <td>{{ source.name }}</td>
-          <td>{{ source.get_kind_display }}</td>
-          <td>{{ source.mapping_count }}</td>
-          <td>
-            {% if 'governance.guiding_documents.create' in capabilities %}{% module_link "management:guiding-document-create" %}<a href="{% scope_link %}{% url 'management:guiding-document-create' %}?source={{ source.pk }}{% endscope_link %}">{% translate "Start normative" %}</a>{% endmodule_link %}{% endif %}
-          </td>
+          <td data-label="{% translate "Source" %}">{{ source.name }}</td>
+          <td data-label="{% translate "Type" %}">{{ source.get_kind_display }}</td>
+          <td data-label="{% translate "Mapping" %}" class="ui-cell-numeric">{{ source.mapping_count }}</td>
+          {% if 'governance.guiding_documents.create' in capabilities %}<td data-label="{% translate "Actions" %}">
+            {% module_link "management:guiding-document-create" %}<a href="{% scope_link %}{% url 'management:guiding-document-create' %}?source={{ source.pk }}{% endscope_link %}">{% translate "Start normative" %}</a>{% endmodule_link %}
+          </td>{% endif %}
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-</section>
+</details>
 {% endif %}{% include "compliance/_attribution.html" %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

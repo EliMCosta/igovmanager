@@ -1,6 +1,6 @@
 {% load i18n govtic %}
-<section class="panel mb-4">
-  <h2>{% translate "Verified results" %}</h2>
+<details class="panel"{% if reviews|length <= 5 %} open{% endif %}>
+  <summary>{% translate "Verified results" %} ({{ reviews|length }})</summary>
   {% for review in reviews %}
   <article class="version-row">
     <h3>{{ review.get_outcome_display }} · {{ review.created_at|date:'SHORT_DATE_FORMAT' }}</h3>
@@ -11,6 +11,6 @@
     {% endif %}
   </article>
   {% empty %}
-  <p>{% translate "No verified outcome yet. Delivery completion alone does not demonstrate the expected benefit." %}</p>
+  <p class="mt-3">{% translate "No verified outcome yet. Delivery completion alone does not demonstrate the expected benefit." %}</p>
   {% endfor %}
-</section>
+</details>

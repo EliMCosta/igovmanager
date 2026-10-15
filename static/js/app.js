@@ -183,6 +183,19 @@
     }).observe(topbar);
   }
 
+  // A record's summary rail stays in view while the main column scrolls (CSS sticky). A rail taller than the
+  // space below the topbar sticks by its bottom edge instead, so none of it is ever out of reach.
+  const rails = document.querySelectorAll(".detail-layout-rail");
+  if (rails.length) {
+    const placeRails = () => rails.forEach((rail) => {
+      const below = (topbar?.offsetHeight || 0) + 16;
+      rail.style.setProperty("--rail-top", `${Math.min(below, window.innerHeight - rail.offsetHeight - 16)}px`);
+    });
+    const railObserver = new ResizeObserver(placeRails);
+    rails.forEach((rail) => railObserver.observe(rail));
+    window.addEventListener("resize", placeRails);
+  }
+
   const sidebar = document.querySelector(".sidebar");
   const toggle = document.querySelector("[data-sidebar-toggle]");
 
