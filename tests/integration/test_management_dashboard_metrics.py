@@ -438,7 +438,9 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
             assert listed.pk == expired.pk
             assert listed.effective_status_label == "Expired, closure pending"
     assert "conic-gradient" in chart["style"]
-    assert response.content.decode().count('class="dashboard-donut"') == 2
+    # Three statuses in use draw the ring; the renewal chart follows the same rule.
+    assert statuses["donut"] is True
+    assert response.content.decode().count('class="dashboard-donut"') == 1 + chart["donut"]
 
 
 @pytest.mark.django_db

@@ -1,0 +1,5 @@
+{% load l10n %}{# One bar split by share, with its key below; the key carries the counts and links. #}
+<div class="dashboard-bar">
+  <div class="dashboard-stacked-bar" aria-hidden="true">{% for segment in segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%"></span>{% endif %}{% endfor %}</div>
+  {% include "management/_dashboard_legend.html" with segments=segments legend_class="dashboard-legend-inline" %}
+</div>

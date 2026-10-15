@@ -3,10 +3,11 @@
 {% if kpis %}
 <section aria-labelledby="executive-pulse-title" class="mb-4">
   <h2 class="sr-only" id="executive-pulse-title">{% translate "Executive pulse" %}</h2>
-  <div class="dashboard-domains dashboard-metrics">
-    {% for kpi in kpis %}
-      {% include "management/_stat_card.html" with label=kpi.label label_url=kpi.url icon=kpi.icon value=kpi.value value_url=kpi.value_url format=kpi.format detail=kpi.detail detail_url=kpi.detail_url tone=kpi.tone state=kpi.state %}
-    {% endfor %}
+  <div class="dashboard-kpis">
+    {% for kpi in kpis %}{% if not kpi.nothing_pending %}
+      {% include "management/_stat_card.html" with label=kpi.label label_url=kpi.url value=kpi.value value_url=kpi.value_url format=kpi.format detail=kpi.detail detail_url=kpi.detail_url tone=kpi.tone state=kpi.state %}
+    {% endif %}{% endfor %}
+    {% if kpis_clear %}{% include "management/_dashboard_clear.html" with items=kpis_clear %}{% endif %}
   </div>
 </section>
 
@@ -49,10 +50,14 @@
     </div>
   {% endif %}
 </section>
-{% if donuts or overview_section == "grc" and charts.risk_matrix %}
+{% if donuts or overview_section == "grc" and charts.risk_matrix or overview_section == "grc" and compliance_dashboard %}
 <h2 id="overview-charts-title" class="sr-only">{% translate "Charts" %}</h2>
-<div class="dashboard-overview-charts mb-6" role="group" aria-labelledby="overview-charts-title">
-  {% if overview_section == "grc" and charts.risk_matrix %}{% include "management/_dashboard_risk_chart.html" %}{% endif %}
+<div class="dashboard-overview-charts mb-4" role="group" aria-labelledby="overview-charts-title">
+  {% if overview_section == "grc" %}
+    {% if charts.risk_matrix %}{% include "management/_dashboard_risk_chart.html" %}{% endif %}
+    {# Residual risk and compliance posture, side by side; the compliance details follow, folded for readers. #}
+    {% if compliance_dashboard %}{% include "management/_dashboard_compliance_chart.html" with chart=compliance_dashboard.chart %}{% endif %}
+  {% endif %}
   {% for chart_id, chart in donuts %}{% include "management/_dashboard_donut.html" %}{% endfor %}
 </div>
 {% endif %}

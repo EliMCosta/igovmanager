@@ -246,13 +246,15 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
 
 
 @pytest.mark.parametrize("disabled", [False, True])
-def test_dashboard_donut_legend_links_follow_destination_module(disabled):
+@pytest.mark.parametrize("donut", [True, False])
+def test_dashboard_donut_legend_links_follow_destination_module(disabled, donut):
     request = RequestFactory().get("/manage/portfolio/overview/")
     request.module_availability = ModuleAvailability(["contracts-register"] if disabled else [])
     url = reverse("management:contract-list")
     chart = {
         "title": "Renewal status",
         "total": 1,
+        "donut": donut,
         "style": "background: conic-gradient(red 0% 100%)",
         "url": url,
         "segments": [{"count": 1, "percent": 100, "tone": "success", "label": "Active", "url": url}],
@@ -260,7 +262,10 @@ def test_dashboard_donut_legend_links_follow_destination_module(disabled):
     body = render_to_string(
         "management/_dashboard_donut.html", {"request": request, "chart": chart, "chart_id": "renewals"}
     )
-    assert 'class="dashboard-donut" style="background: conic-gradient(red 0% 100%)"' in body
+    # Fewer than three slices with records draw one bar instead of the ring.
+    assert ('class="dashboard-donut" style="background: conic-gradient(red 0% 100%)"' in body) is donut
+    bar = '<span class="dashboard-segment dashboard-segment-success" style="--segment-size: 100%"></span>'
+    assert (bar in body) is not donut
     assert "Active" in body
     assert (f'href="{url}"' in body) is not disabled
 
@@ -283,19 +288,13 @@ def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disab
     )
     html = SimpleTestCase()
     for segment in chart["segments"]:
-        label = (
-            '<span class="dashboard-bar-label">'
-            f"<span>{segment['label']}</span><strong>{segment['count']}</strong></span>"
+        share = (
+            f'<span class="dashboard-segment dashboard-segment-{segment["tone"]}" '
+            f'style="--segment-size: {segment["percent"]}%"></span>'
         )
-        track = (
-            '<span class="dashboard-bar-track" aria-hidden="true">'
-            f'<span class="dashboard-segment-{segment["tone"]}" '
-            f'style="--segment-size: {segment["percent"]}%"></span></span>'
-        )
-        html.assertInHTML(label, body)
-        html.assertInHTML(track, body)
-        if not disabled:
-            html.assertInHTML(f'<a href="{url}">{label}{track}</a>', body)
+        key = f"<span>{segment['label']}</span><strong>{segment['count']}</strong>"
+        html.assertInHTML(share, body)
+        html.assertInHTML(key if disabled else f'<a href="{url}">{key}</a>', body)
     assert (f'href="{url}"' in body) is not disabled
 
 

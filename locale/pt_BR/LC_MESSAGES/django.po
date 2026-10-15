@@ -69038,3 +69038,9 @@ msgstr "Modelo de projeto salvo."
 
 msgid "Template created from the project. Review it and activate it to offer it."
 msgstr "Modelo criado a partir do projeto. Revise-o e ative-o para oferecê-lo."
+
+msgid "Nothing pending:"
+msgstr "Sem pendências:"
+
+msgid "Open risks by level"
+msgstr "Riscos em aberto por nível"

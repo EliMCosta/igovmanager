@@ -68466,3 +68466,9 @@ msgstr "Plantilla de proyecto guardada."
 
 msgid "Template created from the project. Review it and activate it to offer it."
 msgstr "Plantilla creada a partir del proyecto. Revísela y actívela para ofrecerla."
+
+msgid "Nothing pending:"
+msgstr "Sin pendientes:"
+
+msgid "Open risks by level"
+msgstr "Riesgos abiertos por nivel"

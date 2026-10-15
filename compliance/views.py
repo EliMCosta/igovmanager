@@ -755,6 +755,10 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "compliance_dashboard": build_compliance_dashboard(request.user),
             "decision_count": count if sources else None,
             "decision_url": url,
+            # At zero the figure joins the strip's "Nothing pending" line.
+            "decision_clear": [{"label": gettext("Awaiting my decision"), "url": url}]
+            if sources and not count
+            else [],
         },
     )
 

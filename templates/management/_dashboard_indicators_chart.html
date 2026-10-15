@@ -4,17 +4,16 @@
     <div><h2 id="indicators-chart-title">{% translate "Last result of the indicators" %}</h2></div>
     <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#indicator"></use></svg></span>
   </div>
-  {% if charts.indicators.total %}
+  {% if charts.indicators.total and charts.indicators.donut %}
     <div class="dashboard-indicator-visual">
       <div class="dashboard-donut" style="{{ charts.indicators.style }}" role="group" aria-label="{% blocktranslate with value0=charts.indicators.total %}Latest results for {{ value0 }} active indicators{% endblocktranslate %}">
         <span>{% module_link charts.indicators.measured_url %}<a href="{% scope_link %}{{ charts.indicators.measured_url }}{% endscope_link %}"><strong>{{ charts.indicators.measured }}</strong><small>{% translate "measured" %}</small></a>{% endmodule_link %}</span>
       </div>
-      <ul class="dashboard-legend dashboard-legend-compact">
-        {% for segment in charts.indicators.segments %}
-          <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
-        {% endfor %}
-      </ul>
+      {% include "management/_dashboard_legend.html" with segments=charts.indicators.segments legend_class="dashboard-legend-compact" %}
     </div>
+  {% elif charts.indicators.total %}
+    <div class="dashboard-chart-total">{% module_link charts.indicators.measured_url %}<a href="{% scope_link %}{{ charts.indicators.measured_url }}{% endscope_link %}"><strong>{{ charts.indicators.measured }}</strong> {% translate "measured" %}</a>{% endmodule_link %}</div>
+    {% include "management/_dashboard_bar.html" with segments=charts.indicators.segments %}
   {% else %}
     <div class="empty-state dashboard-chart-empty">
       <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#indicator"></use></svg><span>{% translate "No active indicator in this scope." %}</span>

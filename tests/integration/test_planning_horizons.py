@@ -738,6 +738,11 @@ def test_management_overview_includes_both_planning_horizons(
         == reverse("management:planning-value-list", args=["needs"]) + "?triage=PENDING"
     )
     assert metrics["Pending authorizations"]["value"] == 2
+    # Counts at zero that would flag attention join the "Nothing pending" line; a raised one keeps its figure.
+    assert {"Overdue planning regularizations", "Open improvements"} <= {
+        item["label"] for item in response.context["planning_clear"]
+    }
+    assert not metrics["Pending authorizations"]["nothing_pending"]
     expected_links = {reverse("management:planning-pdca", args=[r.pk]) for r in (strategy, tactical)}
     assert {
         item["url"] for item in response.context["priorities"] if item["domain_key"] == "pdca"

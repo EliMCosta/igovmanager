@@ -8,12 +8,11 @@
       <h2 id="planning-overview-title">{% translate "IT planning" %}</h2>
     </div>
   </div>
-  <div class="grid grid-cols-12 gap-4 dashboard-metrics">
-    {% for item in planning_overview %}
-      <div class="col-span-12 sm:col-span-6 xl:col-span-4">
-        {% include "management/_stat_card.html" with label=item.label label_url=item.url value=item.value value_url=item.url tone=item.attention|yesno:"attention," %}
-      </div>
-    {% endfor %}
+  <div class="dashboard-kpis">
+    {% for item in planning_overview %}{% if not item.nothing_pending %}
+      {% include "management/_stat_card.html" with label=item.label label_url=item.url value=item.value value_url=item.url tone=item.attention|yesno:"attention," %}
+    {% endif %}{% endfor %}
+    {% if planning_clear %}{% include "management/_dashboard_clear.html" with items=planning_clear %}{% endif %}
   </div>
 </section>
 {% endif %}
@@ -27,35 +26,33 @@
     </div>
     {% url 'management:planning-list' as planning_list_url %}{% module_link planning_list_url %}<a href="{% scope_link %}{{ planning_list_url }}?focus=approved-plans{% endscope_link %}">{% translate "Approved plans" %}</a>{% endmodule_link %}
   </div>
-  <div class="grid grid-cols-12 gap-4">
-    <div class="col-span-12 md:col-span-6">
-      <h3 class="text-sm">{% translate "Actions by status" %}</h3>
-      <ul class="text-sm">
-        {% for row in planning_execution.statuses %}{% if row.count %}<li>{{ row.label }}: <strong>{{ row.count }}</strong></li>{% endif %}{% endfor %}
-      </ul>
+  <dl class="dashboard-figures">
+    <div>
+      <dt>{% translate "Actions by status" %}</dt>
+      <dd>{% for row in planning_execution.statuses %}{% if row.count %}<span>{{ row.label }} <strong>{{ row.count }}</strong></span>{% endif %}{% endfor %}</dd>
     </div>
-    <div class="col-span-12 md:col-span-6"><dl class="text-sm">
+    <div>
       <dt>{% translate "Actions past their planned end" %}</dt>
-      <dd>
-        <strong{% if planning_execution.overdue %} class="text-danger"{% endif %}>{{ planning_execution.overdue }}</strong>
-      </dd>
+      <dd><strong{% if planning_execution.overdue %} class="text-danger"{% endif %}>{{ planning_execution.overdue }}</strong></dd>
+    </div>
+    <div>
       <dt>{% translate "Average objective progress" %}</dt>
-      <dd>
-        <strong>{% if planning_execution.objective_progress is not None %}{{ planning_execution.objective_progress }}%{% else %}—{% endif %}</strong>
-      </dd>
+      <dd><strong>{% if planning_execution.objective_progress is not None %}{{ planning_execution.objective_progress }}%{% else %}—{% endif %}</strong></dd>
+    </div>
+    <div>
       <dt>{% blocktranslate with year=planning_execution.fiscal_year|unlocalize %}Executed as reported in follow-up, {{ year }}{% endblocktranslate %}</dt>
       <dd>
         <strong>{{ planning_execution.budget_executed|money }}</strong> {% translate "of" %} {{ planning_execution.budget_planned|money }}{% if planning_execution.budget_percent is not None %} ({{ planning_execution.budget_percent }}%){% endif %}
         {% if planning_execution.finance_url %}<br>{% module_link planning_execution.finance_url %}<a href="{% scope_link %}{{ planning_execution.finance_url }}?year={{ planning_execution.fiscal_year|unlocalize }}{% endscope_link %}">{% blocktranslate with amount=planning_execution.ledger_committed|money %}Committed in the ledger: {{ amount }}{% endblocktranslate %}</a>{% endmodule_link %}{% endif %}
       </dd>
-    </dl></div>
-  </div>
+    </div>
+  </dl>
 </section>
 {% endif %}
 
 {% if charts.objectives or charts.indicators %}
 <h2 id="strategy-chart-title" class="sr-only">{% translate "Objectives and performance" %}</h2>
-<div class="mb-4 grid gap-4" aria-labelledby="strategy-chart-title">
+<div class="dashboard-overview-charts mb-4" role="group" aria-labelledby="strategy-chart-title">
   {% if charts.objectives %}{% include "management/_dashboard_objectives_chart.html" %}{% endif %}
   {% if charts.indicators %}{% include "management/_dashboard_indicators_chart.html" %}{% endif %}
 </div>

@@ -1,19 +1,23 @@
 {% load i18n govtic %}
-{% include "management/_dashboard_compliance_chart.html" with chart=compliance_dashboard.chart %}
-<div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
-    <article class="metric-card compact h-full">
+{# The overview shows the posture beside its risk matrix. #}
+{% if not in_overview %}<div class="mb-4">{% include "management/_dashboard_compliance_chart.html" with chart=compliance_dashboard.chart %}</div>{% endif %}
+<div class="dashboard-kpis mb-4">
+  {% if decision_count %}
+    <article class="metric-card compact metric-attention">
+      <div class="metric-card-top"><span>{% translate "Awaiting my decision" %}</span></div>
+      {% module_link decision_url %}<a class="metric-value-link" href="{% scope_link %}{{ decision_url }}{% endscope_link %}">{{ decision_count }}</a>{% endmodule_link %}
+    </article>
+  {% endif %}
+    <article class="metric-card compact">
       <div class="metric-card-top">
-        <span>{% translate "Programs in scope" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#check-circle"></use></svg></span>
+        <span>{% translate "Programs in scope" %}</span>
       </div>
       {% module_link compliance_dashboard.urls.programs %}<a class="metric-value-link" href="{% scope_link %}{{ compliance_dashboard.urls.programs }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.program_count %}View the {{ value0 }} programs in scope{% endblocktranslate %}">{{ compliance_dashboard.program_count }}</a>{% endmodule_link %}<small>{% module_link compliance_dashboard.urls.controls %}<a href="{% scope_link %}{{ compliance_dashboard.urls.controls }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.control_count %}View the {{ value0 }} effective controls{% endblocktranslate %}">{{ compliance_dashboard.control_count }} {% translate "effective controls" %}</a>{% endmodule_link %}</small>
     </article>
-  </div>
 {% if not in_overview %}
-  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
-    <article class="metric-card compact h-full">
+    <article class="metric-card compact">
       <div class="metric-card-top">
-        <span>{% translate "Approved coverage" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#chart"></use></svg></span>
+        <span>{% translate "Approved coverage" %}</span>
       </div>
       {% module_link compliance_dashboard.urls.coverage %}<a class="metric-value-link"
           href="{% scope_link %}{{ compliance_dashboard.urls.coverage }}{% endscope_link %}"
@@ -21,20 +25,16 @@
           aria-label="{% blocktranslate count count=compliance_dashboard.approved_count %}View the {{ count }} assessed control{% plural %}View the {{ count }} assessed controls{% endblocktranslate %}">{{ compliance_dashboard.approved_count }} {% translate "assessed" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link compliance_dashboard.urls.controls %}<a href="{% scope_link %}{{ compliance_dashboard.urls.controls }}{% endscope_link %}"
           aria-label="{% blocktranslate count count=compliance_dashboard.assessment_count %}View the {{ count }} control{% plural %}View all {{ count }} controls{% endblocktranslate %}">{% blocktranslate count count=compliance_dashboard.assessment_count %}{{ count }} control{% plural %}{{ count }} controls{% endblocktranslate %}</a>{% endmodule_link %}</small>
     </article>
-  </div>
 {% endif %}
-  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
-    <article class="metric-card compact{% if compliance_dashboard.overdue_count %} metric-attention{% endif %} h-full">
+    <article class="metric-card compact{% if compliance_dashboard.overdue_count %} metric-attention{% endif %}">
       <div class="metric-card-top">
-        <span>{% translate "Overdue assessments" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span>
+        <span>{% translate "Overdue assessments" %}</span>
       </div>
       {% module_link compliance_dashboard.urls.overdue_assessments %}<a class="metric-value-link" href="{% scope_link %}{{ compliance_dashboard.urls.overdue_assessments }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.overdue_count %}View the {{ value0 }} overdue assessments in active campaigns{% endblocktranslate %}">{{ compliance_dashboard.overdue_count }}</a>{% endmodule_link %}<small>{% module_link compliance_dashboard.urls.without_tests %}<a href="{% scope_link %}{{ compliance_dashboard.urls.without_tests }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.controls_without_tests %}View the {{ value0 }} controls without a registered test{% endblocktranslate %}">{{ compliance_dashboard.controls_without_tests }} {% translate "controls without registered test" %}</a>{% endmodule_link %}</small>
     </article>
-  </div>
-  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
-    <article class="metric-card compact h-full">
+    <article class="metric-card compact metric-card-wide">
       <div class="metric-card-top">
-        <span>{% translate "Pending referrals and audit requests" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#indicator"></use></svg></span>
+        <span>{% translate "Pending referrals and audit requests" %}</span>
       </div>
       {% module_link compliance_dashboard.urls.tracking %}<a class="metric-value-link"
           href="{% scope_link %}{{ compliance_dashboard.urls.tracking }}{% endscope_link %}"
@@ -47,7 +47,8 @@
           {% blocktranslate count count=compliance_dashboard.late_remediations %}overdue remediation action{% plural %}overdue remediation actions{% endblocktranslate %}</a>{% endmodule_link %} · {% module_link compliance_dashboard.urls.late_diligences %}<a href="{% scope_link %}{{ compliance_dashboard.urls.late_diligences }}{% endscope_link %}">{{ compliance_dashboard.late_diligences }}
           {% blocktranslate count count=compliance_dashboard.late_diligences %}overdue audit request{% plural %}overdue audit requests{% endblocktranslate %}</a>{% endmodule_link %}</small>
     </article>
-  </div>
+  {# Only who takes some of these decisions gets the figure (compliance dashboard); at zero it joins this line. #}
+  {% if decision_clear %}{% include "management/_dashboard_clear.html" with items=decision_clear %}{% endif %}
 </div>
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 2xl:col-span-6">

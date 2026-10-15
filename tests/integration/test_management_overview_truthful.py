@@ -133,6 +133,8 @@ def test_indicators_without_measurement_match_their_list(planning_case, client, 
     [no_data] = [item for item in segments if item["key"] == "NO_DATA"]
     kpi = _kpi(response, "Indicators needing attention")
     assert kpi["detail"] == f"{no_data['count']} without approved measurement"
+    # Its tone flags the indicators without a measurement, so a zero keeps its figure.
+    assert (kpi["value"], kpi["tone"], kpi["nothing_pending"]) == (0, "attention", False)
     for url in (kpi["detail_url"], no_data["url"]):
         listed = client.get(url).context["page"]
         assert listed.paginator.count == no_data["count"]

@@ -5,16 +5,7 @@
     <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#target"></use></svg></span>
   </div>
   {% if charts.objectives.total %}
-    <ul class="dashboard-bar-list">
-      {% for segment in charts.objectives.segments %}
-        <li>
-          {% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}">
-            <span class="dashboard-bar-label"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></span>
-            <span class="dashboard-bar-track" aria-hidden="true"><span class="dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%"></span></span>
-          </a>{% endmodule_link %}
-        </li>
-      {% endfor %}
-    </ul>
+    {% include "management/_dashboard_bar.html" with segments=charts.objectives.segments %}
   {% else %}
     <div class="empty-state dashboard-chart-empty">
       <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg><span>{% translate "No goals registered in this scope." %}</span>

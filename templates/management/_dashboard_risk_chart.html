@@ -8,32 +8,42 @@
         {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "View risks" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
       </div>
       {% if charts.risk_matrix.total %}
-        <div data-scroll-region class="ui-table-scroll dashboard-risk-wrap">
-          <table class="dashboard-risk-matrix">
-            <caption class="sr-only">{% translate "Amount of risks opened by impact and residual probability" %}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{% translate "Impact ↓ / Probability →" %}</th>
-                {% for probability in "12345" %}
-                <th scope="col">{{ probability }}</th>
-                {% endfor %}
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in charts.risk_matrix.rows %}
-                <tr>
-                  <th scope="row">{{ row.impact }}</th>
-                  {% for cell in row.cells %}
-                  <td class="dashboard-risk-{{ cell.tone }}"{% if cell.count == 0 %} data-zero{% endif %}>
-                    {% module_link cell.url %}<a href="{% scope_link %}{{ cell.url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=cell.impact value1=cell.probability count value2=cell.count %}Impact {{ value0 }}, probability {{ value1 }}: {{ value2 }} risk{% plural %}Impact {{ value0 }}, probability {{ value1 }}: {{ value2 }} risks{% endblocktranslate %}">{{ cell.count }}</a>{% endmodule_link %}
-                  </td>
+        {# Only a cell with risks takes its level's colour; an empty one keeps a trace of it, so the zones still read. #}
+        <div class="dashboard-risk-visual">
+          <div>
+            <div data-scroll-region class="ui-table-scroll dashboard-risk-wrap">
+              <table class="dashboard-risk-matrix">
+                <caption class="sr-only">{% translate "Amount of risks opened by impact and residual probability" %}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{% translate "Impact ↓ / Probability →" %}</th>
+                    {% for probability in "12345" %}
+                    <th scope="col">{{ probability }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in charts.risk_matrix.rows %}
+                    <tr>
+                      <th scope="row">{{ row.impact }}</th>
+                      {% for cell in row.cells %}
+                      <td class="dashboard-risk-{{ cell.tone }}"{% if cell.count == 0 %} data-zero{% endif %}>
+                        {% if cell.count %}{% module_link cell.url %}<a href="{% scope_link %}{{ cell.url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=cell.impact value1=cell.probability count value2=cell.count %}Impact {{ value0 }}, probability {{ value1 }}: {{ value2 }} risk{% plural %}Impact {{ value0 }}, probability {{ value1 }}: {{ value2 }} risks{% endblocktranslate %}">{{ cell.count }}</a>{% endmodule_link %}{% else %}<span class="sr-only">0</span>{% endif %}
+                      </td>
+                      {% endfor %}
+                    </tr>
                   {% endfor %}
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="dashboard-risk-axis">{% translate "Low probability" %} <span aria-hidden="true">→</span> {% translate "high probability ·" %} {% module_link charts.risk_matrix.url %}<a href="{% scope_link %}{{ charts.risk_matrix.url }}{% endscope_link %}">{{ charts.risk_matrix.total }} {% blocktranslate count count=charts.risk_matrix.total %}open risk{% plural %}open risks{% endblocktranslate %}</a>{% endmodule_link %}
+                </tbody>
+              </table>
+            </div>
+            <div class="dashboard-risk-axis">{% translate "Low probability" %} <span aria-hidden="true">→</span> {% translate "high probability ·" %} {% module_link charts.risk_matrix.url %}<a href="{% scope_link %}{{ charts.risk_matrix.url }}{% endscope_link %}">{{ charts.risk_matrix.total }} {% blocktranslate count count=charts.risk_matrix.total %}open risk{% plural %}open risks{% endblocktranslate %}</a>{% endmodule_link %}
+            </div>
+          </div>
+          <ul class="dashboard-legend dashboard-risk-levels" aria-label="{% translate "Open risks by level" %}">
+            {% for level in charts.risk_matrix.levels %}
+              <li{% if not level.count %} class="is-zero"{% endif %}><span class="dashboard-key dashboard-risk-{{ level.tone }}" aria-hidden="true"></span><span>{{ level.label }}</span><strong>{{ level.count }}</strong></li>
+            {% endfor %}
+          </ul>
         </div>
       {% else %}
         <div class="empty-state dashboard-chart-empty">

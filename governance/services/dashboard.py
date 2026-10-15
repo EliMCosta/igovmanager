@@ -184,11 +184,17 @@ def _donut_style(segments: list[dict]) -> str:
     return "background: conic-gradient({value0})".format(value0=f"{', '.join(stops)}")
 
 
+def _as_donut(segments: list[dict]) -> bool:
+    """A donut from three slices with records; fewer read better as one stacked bar."""
+    return sum(1 for item in segments if item["count"]) >= 3
+
+
 def _donut_chart(
     segments: list[dict], *, url: str, title: str, eyebrow: str, center: Callable[[int], str], empty: str
 ) -> dict:
     total = sum(item["count"] for item in segments)
     return {
+        "donut": _as_donut(segments),
         "title": title,
         "eyebrow": eyebrow,
         # The noun under the total agrees with it: "1 decision", "3 decisions".
@@ -834,6 +840,23 @@ def _risk_matrix(*, critical_threshold, high_threshold, medium_threshold, risk_c
             )
         risk_matrix.append({"impact": impact, "cells": cells})
     return risk_matrix
+
+
+def _risk_levels(risk_matrix) -> list[dict]:
+    """Open risks per level, in the matrix colours: the matrix's key."""
+    counts = Counter()
+    for row in risk_matrix:
+        for cell in row["cells"]:
+            counts[cell["tone"]] += cell["count"]
+    return [
+        {"label": level.label, "tone": tone, "count": counts[tone]}
+        for level, tone in (
+            (Criticality.CRITICAL, "danger"),
+            (Criticality.HIGH, "warning"),
+            (Criticality.MEDIUM, "info"),
+            (Criticality.LOW, "success"),
+        )
+    ]
 
 
 def _indicator_chart(*, indicator_counts, indicators_without_data):
@@ -1809,6 +1832,7 @@ def _overview_extra_kpis(
             "label": gettext("Changes awaiting decision"),
             "value": changes_waiting,
             "icon": "change",
+            "tone": "attention" if changes_waiting else "default",
             "url": _filtered_url("management:change-list", focus="action-required"),
             "value_url": _filtered_url("management:change-list", focus="action-required"),
             "format": "number",
@@ -1827,6 +1851,8 @@ def _overview_extra_kpis(
             "value_url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
             "detail_url": supplier_scores_url,
             "format": "number",
+            # The score is a fact of its own: at zero overdue actions the "Nothing pending" line keeps it.
+            "clear_detail": True,
         },
     ]
 
@@ -2140,6 +2166,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                     "total": active_indicator_count,
                     "measured": active_indicator_count - indicators_without_data,
                     "segments": indicator_segments,
+                    "donut": _as_donut(indicator_segments),
                     "style": _donut_style(indicator_segments),
                     "url": _filtered_url("management:indicator-list", focus="active"),
                     "measured_url": _filtered_url("management:indicator-list", focus="measured"),
@@ -2147,6 +2174,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 "risk_matrix": {
                     "total": open_risk_count,
                     "rows": risk_matrix,
+                    "levels": _risk_levels(risk_matrix),
                     "url": _filtered_url("management:risk-list", focus="open"),
                 },
                 "compliance": compliance_chart(posture, state=compliance_state),

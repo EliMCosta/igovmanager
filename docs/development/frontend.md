@@ -34,6 +34,17 @@ Record pages share one anatomy, with `risk_detail.html` as the reference:
 - **Collections:** each shows its count and is a `<details class="panel">`, collapsed when it has more than five items. A list that is the page's own subject, such as a campaign's assessments, stays open. Rows with a few attributes are a compact table.
 - **Repeated notices:** a notice that would repeat on every row becomes a short marker on the row and one note after the list.
 
+Overviews (`dashboard.html` and the compliance dashboard) share one anatomy:
+- **Headline figures:** one strip (`.dashboard-kpis`) of `_stat_card.html` cells, with the priorities below it as the main block.
+- **Zeros:** a count at zero that would flag attention when raised (its KPI has `tone: "default"`, or a planning metric has `attention: False`) leaves the strip. It joins the strip's last cell instead, "Nothing pending:" (`_dashboard_clear.html`).
+  - The view lists those counts in `kpis_clear` and `planning_clear`.
+  - A figure keeps its cell when it has a tone of its own (indicators without a measurement), is a percentage, or counts an inventory.
+  - Set `clear_detail` when the detail is a fact of its own, so the line keeps it.
+- **Distributions:** a donut needs three categories with records (`chart.donut`); with fewer, the total and one stacked bar (`_dashboard_bar.html`) show the share.
+  - Every key uses `_dashboard_legend.html`: each count beside its label, and categories without records muted and unlinked.
+- **Risk matrix:** only cells with risks take their level's colour, and the levels key beside it gives the count per level.
+- **Rows:** charts pair up from 1024px wide. A chart alone in its row takes the whole row.
+
 
 ## English source language and translations
 

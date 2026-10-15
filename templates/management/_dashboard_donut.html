@@ -7,17 +7,17 @@
     </div>
     {% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}">{% translate "View all" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
   </div>
-  {% if chart.total %}
+  {% if chart.total and chart.donut %}
     <div class="dashboard-indicator-visual">
       <div class="dashboard-donut" style="{{ chart.style }}" role="group" aria-label="{{ chart.title }}: {{ chart.total }} {{ chart.center }}">
         <span>{% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}"><strong>{{ chart.total }}</strong><small>{{ chart.center }}</small></a>{% endmodule_link %}</span>
       </div>
-      <ul class="dashboard-legend dashboard-legend-compact">
-        {% for segment in chart.segments %}
-          <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
-        {% endfor %}
-      </ul>
+      {% include "management/_dashboard_legend.html" with segments=chart.segments legend_class="dashboard-legend-compact" %}
     </div>
+  {% elif chart.total %}
+    {# Fewer than three slices with records read better as one bar under the total. #}
+    <div class="dashboard-chart-total">{% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}"><strong>{{ chart.total }}</strong> {{ chart.center }}</a>{% endmodule_link %}</div>
+    {% include "management/_dashboard_bar.html" with segments=chart.segments %}
   {% else %}
     <div class="empty-state dashboard-chart-empty">
       {% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}">{{ chart.empty }}</a>{% endmodule_link %}

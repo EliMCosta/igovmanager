@@ -144,7 +144,18 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
         ),
         "operation": gettext("Publications by state and processing queue health in your authorized scope."),
     }[section]
-    # Donuts shown for this group, in reading order.
+    # A count at zero that would flag attention when raised leaves the strip for one "Nothing pending" line;
+    # a figure in a tone (indicators without a measurement), a percentage or an inventory keeps its place.
+    # The key is not "clear": on an item without it, a template lookup would call dict.clear().
+    for item in context["kpis"]:
+        item["nothing_pending"] = (
+            item.get("format") == "number" and item["value"] == 0 and item.get("tone") == "default"
+        )
+    for item in context["planning_overview"]:
+        item["nothing_pending"] = item.get("attention") is False
+    context["kpis_clear"] = [item for item in context["kpis"] if item["nothing_pending"]]
+    context["planning_clear"] = [item for item in context["planning_overview"] if item["nothing_pending"]]
+    # Distribution charts shown for this group, in reading order.
     context["donuts"] = [
         (key, context["charts"][key])
         for key in {
