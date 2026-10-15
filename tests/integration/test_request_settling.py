@@ -20,7 +20,7 @@ from governance.services.oversight import (
 from governance.services.releases import create_version
 from tests.support import compliance as compliance_cases
 from tests.support import releases as release_fixtures
-from tests.support.governance_oversight import reference
+from tests.support.governance_oversight import join_change_board, reference
 from tests.support.institutional_grc import grc_case as _fixture_grc_case
 
 release_actor = release_fixtures.release_actor
@@ -65,6 +65,7 @@ def test_request_settles_when_its_task_closes(unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     decider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     change, other = _change(unit, owner, "CHG-A"), _change(unit, owner, "CHG-B")
+    join_change_board(unit, decider)
     assess_change(change, owner, decider)
     assess_change(other, owner, decider)
 
@@ -85,6 +86,7 @@ def test_everyone_who_shared_the_task_is_answered_when_it_closes(unit, user_fact
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     decider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     change = _change(unit, owner, "CHG-S")
+    join_change_board(unit, decider)
     assess_change(change, owner, decider)
     # The owner follows the decision, with a request of their own about the same change.
     notify(owner, key=f"shared:{change.pk}", title="Prepare", message="Prepare", link="/", about=change)
@@ -101,6 +103,7 @@ def test_a_return_stays_a_warning_and_settles_once_the_correction_is_resent(unit
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     decider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     change = _change(unit, owner, "CHG-R")
+    join_change_board(unit, decider)
     assess_change(change, owner, decider)
     return_change(change, decider, reason="Add the rollback plan.")
 
@@ -120,6 +123,7 @@ def test_reassignment_settles_only_the_previous_assignees_request(unit, user_fac
     second = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     administrator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     change = _change(unit, owner, "CHG-M")
+    join_change_board(unit, first, second)
     assess_change(change, owner, first)
     assert _request(first, change).read_at is None
 

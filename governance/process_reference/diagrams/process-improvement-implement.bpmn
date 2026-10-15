@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Implement and satisfy readiness" processRef="Process_process-improvement-implement" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-implement" isExecutable="false">
-    <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
+    <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Delivery owners">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -22,7 +22,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_process_improvement_implement_1" name="Implement and satisfy readiness">
-      <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design.</bpmn:documentation>
+      <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

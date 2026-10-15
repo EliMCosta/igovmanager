@@ -41,6 +41,7 @@ from governance.services.topology import (
     set_process_services,
 )
 from tests.support.client import without_analysis, without_analysis_html
+from tests.support.governance_oversight import join_change_board
 from tests.support.it_processes import governance_objective as governance_objective
 from tests.support.it_processes import make_process as make_process
 from tests.support.it_processes import reference as reference
@@ -606,6 +607,7 @@ def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(uni
         likelihood=3,
     )
     first.target_nodes.add(first_component.topology_node)
+    join_change_board(unit, reviewer)
     assess_change(first, actor, reviewer)
     first.refresh_from_db()
     assert first.impact_score == 5

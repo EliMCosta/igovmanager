@@ -1046,6 +1046,17 @@ class ITProcessForm(StyledModelForm):
         self.fields["managed_services"].queryset = self._editable_services.order_by("name")
         parent_queryset = processes_queryset if processes_queryset is not None else ITProcess.objects.all()
         if not self.instance._state.adding:
+            # Stage changes go through transition_lifecycle and version adoption.
+            del self.fields["lifecycle"]
+        else:
+            # Planned, or active to register a process that already operates.
+            self.fields["lifecycle"].choices = [
+                choice
+                for choice in self.fields["lifecycle"].choices
+                if choice[0] in {Lifecycle.PLANNED, Lifecycle.ACTIVE}
+            ]
+            self.fields["lifecycle"].initial = Lifecycle.PLANNED
+        if not self.instance._state.adding:
             descendants, frontier = set(), {self.instance.pk}
             while frontier:
                 frontier = (
@@ -2240,13 +2251,13 @@ class GovernanceProfileForm(StyledModelForm):
 class GovernanceBodyForm(StyledModelForm):
     layout_sections = (
         {"title": gettext_lazy("Identification"), "fields": ("code", "name", "unit", "mandate")},
-        {"title": gettext_lazy("Members"), "fields": ("chair", "members", "active")},
+        {"title": gettext_lazy("Members"), "fields": ("chair", "members", "active", "change_authority")},
     )
     field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
 
     class Meta:
         model = GovernanceBody
-        fields = ["code", "name", "unit", "mandate", "chair", "members", "active"]
+        fields = ["code", "name", "unit", "mandate", "chair", "members", "active", "change_authority"]
         widgets = {"mandate": forms.Textarea(attrs={"rows": 5})}
 
     def clean(self):

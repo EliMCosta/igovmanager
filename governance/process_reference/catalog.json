@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "version": "2.4.0",
-  "verified_against": "Execution monitoring targets, overdue alerts and improvement from deviations, 2026-10-14",
+  "version": "2.5.0",
+  "verified_against": "Process lifecycle: change advisory board, critical process releases and owner adoption, 2026-10-15",
   "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -1843,6 +1843,8 @@
         "governance/management_views/topology.py#topology_node_scope",
         "governance/release_signals.py#protect_catalog_content",
         "governance/release_signals.py#protect_catalog_edges",
+        "governance/services/bpm.py#adopt_release",
+        "governance/services/portfolio.py#_authorize_process_retirement",
         "governance/services/portfolio.py#transition_lifecycle",
         "governance/services/releases.py#project_catalog",
         "governance/services/topology.py",
@@ -1896,7 +1898,7 @@
       "level_label": "Activity",
       "parent": "catalog-topology",
       "operational_category": "GOVERNANCE",
-      "description": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.",
+      "description": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.",
       "purpose": "Maintain portfolio record",
       "inputs": "Catalog item identity and unit",
       "outputs": "Maintained portfolio record",
@@ -1905,6 +1907,7 @@
       "sources": [
         "governance/management_views/portfolio.py",
         "governance/release_signals.py#protect_catalog_content",
+        "governance/services/portfolio.py#_authorize_process_retirement",
         "governance/services/portfolio.py#transition_lifecycle",
         "governance/services/topology.py"
       ],
@@ -1950,7 +1953,7 @@
       "level_label": "Task",
       "parent": "catalog-topology-catalog",
       "operational_category": "GOVERNANCE",
-      "description": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.",
+      "description": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.",
       "purpose": "Maintain portfolio record",
       "inputs": "Catalog item identity and unit",
       "outputs": "Maintained portfolio record",
@@ -1960,9 +1963,10 @@
         "governance/services/topology.py",
         "governance/management_views/portfolio.py",
         "governance/services/portfolio.py#transition_lifecycle",
-        "governance/release_signals.py#protect_catalog_content"
+        "governance/release_signals.py#protect_catalog_content",
+        "governance/services/portfolio.py#_authorize_process_retirement"
       ],
-      "instructions": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.",
+      "instructions": "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to maintain portfolio record: Catalog item identity and unit.",
@@ -2375,13 +2379,14 @@
       "level_label": "Activity",
       "parent": "catalog-topology",
       "operational_category": "GOVERNANCE",
-      "description": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.",
+      "description": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force.",
       "purpose": "Apply accepted versions to the catalog",
       "inputs": "Accepted production release stage",
       "outputs": "Catalog items and dependencies matching the versions",
       "actor": "GovTIC",
       "element_id": "Activity_project",
       "sources": [
+        "governance/services/bpm.py#adopt_release",
         "governance/services/releases.py#project_catalog"
       ],
       "trigger": "Ready to apply accepted versions to the catalog: Accepted production release stage.",
@@ -2426,16 +2431,17 @@
       "level_label": "Task",
       "parent": "catalog-topology-project",
       "operational_category": "GOVERNANCE",
-      "description": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.",
+      "description": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force.",
       "purpose": "Apply accepted versions to the catalog",
       "inputs": "Accepted stage and its item versions",
       "outputs": "Catalog items and dependencies matching the versions",
       "actor": "GovTIC",
       "element_id": "Activity_catalog_topology_project_project",
       "sources": [
-        "governance/services/releases.py#project_catalog"
+        "governance/services/releases.py#project_catalog",
+        "governance/services/bpm.py#adopt_release"
       ],
-      "instructions": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.",
+      "instructions": "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Production release stage accepted.",
@@ -16155,6 +16161,7 @@
         "governance/services/oversight.py#decide_change",
         "governance/services/oversight.py#own_withdrawal",
         "governance/services/oversight.py#reassign_change",
+        "governance/services/oversight.py#require_board_member",
         "governance/services/oversight.py#return_change",
         "governance/services/service_management.py#authorize_standard",
         "governance/services/service_management.py#consolidate_change",
@@ -16296,14 +16303,15 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.",
+      "description": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way. For a normal change the reviewer is a member of the change advisory board of the change unit, or of the global board.",
       "purpose": "Assess impact and authorization route",
       "inputs": "Change scope and dependency impact",
       "outputs": "Assessment and authorization route",
       "actor": "Change manager",
       "element_id": "Activity_assess",
       "sources": [
-        "governance/services/oversight.py#assess_change"
+        "governance/services/oversight.py#assess_change",
+        "governance/services/oversight.py#require_board_member"
       ],
       "trigger": "Ready to assess impact and authorization route: Change scope and dependency impact.",
       "nodes": [
@@ -16347,16 +16355,17 @@
       "level_label": "Task",
       "parent": "change-control-assess",
       "operational_category": "OPERATION",
-      "description": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.",
+      "description": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way. For a normal change the reviewer is a member of the change advisory board of the change unit, or of the global board.",
       "purpose": "Assess impact and authorization route",
       "inputs": "Change scope and dependency impact",
       "outputs": "Assessment and authorization route",
       "actor": "Change manager",
       "element_id": "Activity_change_control_assess_1",
       "sources": [
-        "governance/services/oversight.py#assess_change"
+        "governance/services/oversight.py#assess_change",
+        "governance/services/oversight.py#require_board_member"
       ],
-      "instructions": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.",
+      "instructions": "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way. For a normal change the reviewer is a member of the change advisory board of the change unit, or of the global board.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to assess impact and authorization route: Change scope and dependency impact.",
@@ -16468,7 +16477,7 @@
       "level_label": "Activity",
       "parent": "change-control",
       "operational_category": "OPERATION",
-      "description": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.",
+      "description": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board.",
       "purpose": "Review change independently",
       "inputs": "Assessed change and review authority",
       "outputs": "Approved, rejected or returned change",
@@ -16477,6 +16486,7 @@
       "sources": [
         "governance/services/oversight.py#decide_change",
         "governance/services/oversight.py#reassign_change",
+        "governance/services/oversight.py#require_board_member",
         "governance/services/oversight.py#return_change"
       ],
       "trigger": "Ready to review change independently: Assessed change and review authority.",
@@ -16559,7 +16569,7 @@
       "level_label": "Task",
       "parent": "change-control-review",
       "operational_category": "OPERATION",
-      "description": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date.",
+      "description": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision.",
       "purpose": "Review change independently",
       "inputs": "Assessed change and review authority",
       "outputs": "Approved, rejected or returned change",
@@ -16567,9 +16577,10 @@
       "element_id": "Activity_change_control_review_1",
       "sources": [
         "governance/services/oversight.py#decide_change",
-        "governance/services/oversight.py#return_change"
+        "governance/services/oversight.py#return_change",
+        "governance/services/oversight.py#require_board_member"
       ],
-      "instructions": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date.",
+      "instructions": "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review change independently: Assessed change and review authority.",
@@ -16594,16 +16605,17 @@
       "level_label": "Task",
       "parent": "change-control-review",
       "operational_category": "OPERATION",
-      "description": "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.",
+      "description": "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board.",
       "purpose": "Review change independently",
       "inputs": "Change awaiting decision and eligible reviewer",
       "outputs": "Change with a new designated reviewer",
       "actor": "Authorized reassigner",
       "element_id": "Activity_change_control_review_reassign",
       "sources": [
-        "governance/services/oversight.py#reassign_change"
+        "governance/services/oversight.py#reassign_change",
+        "governance/services/oversight.py#require_board_member"
       ],
-      "instructions": "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.",
+      "instructions": "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Change awaiting decision needs another reviewer.",
@@ -17646,6 +17658,7 @@
       ],
       "sources": [
         "governance/jobs.py#service_management_rollback",
+        "governance/services/bpm.py#adopt_release",
         "governance/services/release_activation.py#finish_activation",
         "governance/services/release_activation.py#start_activation",
         "governance/services/release_activation.py#validate_activation",
@@ -17659,6 +17672,7 @@
         "governance/services/releases.py#complete_if_done",
         "governance/services/releases.py#create_version",
         "governance/services/releases.py#hand_off_release_approval",
+        "governance/services/releases.py#process_stage_blockers",
         "governance/services/releases.py#reassign_release_owner",
         "governance/services/releases.py#replan_release",
         "governance/services/releases.py#schedule_releases",
@@ -17729,7 +17743,7 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.",
+      "description": "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.",
       "purpose": "Prepare approved item versions",
       "inputs": "Content, artifact and dependency versions",
       "outputs": "Approved item versions",
@@ -18310,7 +18324,7 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.",
+      "description": "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.",
       "purpose": "Handle failure or rollback",
       "inputs": "Deployed, accepted or failed stage",
       "outputs": "Rolled-back stage or confirmed rollback failure",
@@ -18476,7 +18490,7 @@
       "level_label": "Task",
       "parent": "release-delivery-rollback",
       "operational_category": "OPERATION",
-      "description": "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment.",
+      "description": "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it.",
       "purpose": "Handle failure or rollback",
       "inputs": "Stage, previous installation and justification",
       "outputs": "Queued rollback operation",
@@ -18486,7 +18500,7 @@
         "governance/services/releases.py#start_execution",
         "governance/services/releases.py#validate_rollback"
       ],
-      "instructions": "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment.",
+      "instructions": "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Deployed, accepted or failed stage must be reversed.",
@@ -18549,15 +18563,17 @@
       "level_label": "Activity",
       "parent": "release-delivery",
       "operational_category": "OPERATION",
-      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.",
+      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending. A stage carrying a process version is accepted by the process owner; in production it also needs a normal change and the improvement cycle ready, and its acceptance adopts the version.",
       "purpose": "Accept delivery evidence",
       "inputs": "Deployed stage and acceptance evidence",
       "outputs": "Accepted stage",
       "actor": "Acceptance owner",
       "element_id": "Activity_accept",
       "sources": [
+        "governance/services/bpm.py#adopt_release",
         "governance/services/releases.py#accept_stage",
-        "governance/services/releases.py#complete_if_done"
+        "governance/services/releases.py#complete_if_done",
+        "governance/services/releases.py#process_stage_blockers"
       ],
       "trigger": "Ready to accept delivery evidence: Deployed stage and acceptance evidence.",
       "nodes": [
@@ -18601,7 +18617,7 @@
       "level_label": "Task",
       "parent": "release-delivery-accept",
       "operational_category": "OPERATION",
-      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.",
+      "description": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending. A stage carrying a process version is accepted by the process owner; in production it also needs a normal change and the improvement cycle ready, and its acceptance adopts the version.",
       "purpose": "Accept delivery evidence",
       "inputs": "Deployed stage and acceptance evidence",
       "outputs": "Accepted stage",
@@ -18609,9 +18625,11 @@
       "element_id": "Activity_release_delivery_accept_1",
       "sources": [
         "governance/services/releases.py#accept_stage",
-        "governance/services/releases.py#complete_if_done"
+        "governance/services/releases.py#complete_if_done",
+        "governance/services/bpm.py#adopt_release",
+        "governance/services/releases.py#process_stage_blockers"
       ],
-      "instructions": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.",
+      "instructions": "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending. A stage carrying a process version is accepted by the process owner; in production it also needs a normal change and the improvement cycle ready, and its acceptance adopts the version.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to accept delivery evidence: Deployed stage and acceptance evidence.",
@@ -32591,16 +32609,19 @@
       ],
       "sources": [
         "governance/services/bpm.py",
+        "governance/services/bpm.py#adopt_selected",
         "governance/services/bpm.py#decline_referral",
         "governance/services/bpm.py#fulfil_referral",
         "governance/services/bpm.py#model_decision",
         "governance/services/bpm.py#readiness",
+        "governance/services/bpm.py#record_owner_change",
         "governance/services/bpm.py#refer",
         "governance/services/bpm.py#save_revision",
         "governance/services/bpm.py#start",
         "governance/services/bpm.py#transition",
         "governance/services/bpm.py#update_analysis",
-        "governance/services/bpm.py#waive_referral"
+        "governance/services/bpm.py#waive_referral",
+        "governance/services/releases.py#create_process_version"
       ],
       "destinations": [
         {
@@ -32659,7 +32680,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.",
+      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence. A planned process, with no practice to model yet, also starts in design. A process being retired or retired takes no new cycle.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
@@ -32713,7 +32734,7 @@
       "level_label": "Task",
       "parent": "process-improvement-analyze",
       "operational_category": "MANAGEMENT",
-      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.",
+      "description": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence. A planned process, with no practice to model yet, also starts in design. A process being retired or retired takes no new cycle.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
@@ -32725,7 +32746,7 @@
         "governance/services/bpm.py#save_revision",
         "governance/services/bpm.py#model_decision"
       ],
-      "instructions": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.",
+      "instructions": "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence. A planned process, with no practice to model yet, also starts in design. A process being retired or retired takes no new cycle.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to analyze current process: Problem and baseline evidence.",
@@ -32926,14 +32947,15 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.",
+      "description": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation. A critical process, critical itself or managing a critical service, keeps that classification for the cycle, and its approved TO BE becomes a version ready for release in Releases.",
       "purpose": "Review TO BE and scope",
       "inputs": "Submitted TO BE and scope",
       "outputs": "Independent model decision",
       "actor": "Independent reviewer",
       "element_id": "Activity_approve",
       "sources": [
-        "governance/services/bpm.py#model_decision"
+        "governance/services/bpm.py#model_decision",
+        "governance/services/releases.py#create_process_version"
       ],
       "trigger": "Ready to review TO BE and scope: Submitted TO BE and scope.",
       "nodes": [
@@ -32977,16 +32999,17 @@
       "level_label": "Task",
       "parent": "process-improvement-approve",
       "operational_category": "MANAGEMENT",
-      "description": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.",
+      "description": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation. A critical process, critical itself or managing a critical service, keeps that classification for the cycle, and its approved TO BE becomes a version ready for release in Releases.",
       "purpose": "Review TO BE and scope",
       "inputs": "Submitted TO BE and scope",
       "outputs": "Independent model decision",
       "actor": "Independent reviewer",
       "element_id": "Activity_process_improvement_approve_1",
       "sources": [
-        "governance/services/bpm.py#model_decision"
+        "governance/services/bpm.py#model_decision",
+        "governance/services/releases.py#create_process_version"
       ],
-      "instructions": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.",
+      "instructions": "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation. A critical process, critical itself or managing a critical service, keeps that classification for the cycle, and its approved TO BE becomes a version ready for release in Releases.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review to be and scope: Submitted TO BE and scope.",
@@ -33011,7 +33034,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.",
+      "description": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.",
       "purpose": "Implement and satisfy readiness",
       "inputs": "Approved scope and required deliveries",
       "outputs": "Operational readiness evidence",
@@ -33103,7 +33126,7 @@
       "level_label": "Task",
       "parent": "process-improvement-implement",
       "operational_category": "MANAGEMENT",
-      "description": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design.",
+      "description": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release.",
       "purpose": "Implement and satisfy readiness",
       "inputs": "Approved scope and required deliveries",
       "outputs": "Operational readiness evidence",
@@ -33114,7 +33137,7 @@
         "governance/services/bpm.py#fulfil_referral",
         "governance/services/bpm.py#decline_referral"
       ],
-      "instructions": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design.",
+      "instructions": "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to implement and satisfy readiness: Approved scope and required deliveries.",
@@ -33173,13 +33196,15 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.",
+      "description": "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.",
       "purpose": "Adopt implemented baseline",
       "inputs": "Ready implementation and approved model",
       "outputs": "Adopted baseline and measurement phase",
       "actor": "Process owner",
       "element_id": "Activity_adopt",
       "sources": [
+        "governance/services/bpm.py#adopt_selected",
+        "governance/services/bpm.py#record_owner_change",
         "governance/services/bpm.py#transition"
       ],
       "trigger": "Ready to adopt implemented baseline: Ready implementation and approved model.",
@@ -33224,16 +33249,18 @@
       "level_label": "Task",
       "parent": "process-improvement-adopt",
       "operational_category": "MANAGEMENT",
-      "description": "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.",
+      "description": "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.",
       "purpose": "Adopt implemented baseline",
       "inputs": "Ready implementation and approved model",
       "outputs": "Adopted baseline and measurement phase",
       "actor": "Process owner",
       "element_id": "Activity_process_improvement_adopt_1",
       "sources": [
-        "governance/services/bpm.py#transition"
+        "governance/services/bpm.py#transition",
+        "governance/services/bpm.py#adopt_selected",
+        "governance/services/bpm.py#record_owner_change"
       ],
-      "instructions": "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.",
+      "instructions": "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to adopt implemented baseline: Ready implementation and approved model.",
@@ -39511,10 +39538,10 @@
       "level_label": "Task",
       "parent": "release-delivery-versions",
       "operational_category": "OPERATION",
-      "description": "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision.",
+      "description": "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest.",
       "purpose": "Prepare an item or document version",
       "actor": "Version author",
-      "instructions": "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision.",
+      "instructions": "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Visible catalog item or approved guiding revision available.",

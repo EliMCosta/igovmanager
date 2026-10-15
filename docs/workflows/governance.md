@@ -253,7 +253,9 @@ flowchart TB
 
 Changes are registered in GovTIC with a GLPI reference, impact snapshot, designated reviewer, return path, and implemented/failed closure. Actors are change managers, the system, and independent decision-makers.
 
-GLPI Change webhooks do not create assessments. Scope is editable only in DRAFT or RETURNED. Requester, assessor, and owner cannot decide their own change. The approval covers scope, not schedule: moving a linked release stage inside the change window keeps it. A scope edit after approval (the stage's environment, executor, items, mandatory or activation flags) outdates it; the change page says so, and its owner resubmits the change for decision, which is not recorded as a return.
+GLPI Change webhooks do not create assessments. Scope is editable only in DRAFT or RETURNED. Requester, assessor, and owner cannot decide their own change.
+
+A normal change is decided by the change advisory board. The board is the governance body marked **Change advisory board**: the unit's own body, or else the global one. The migrated body with code `CAB` is marked. The change is submitted to a member or the chair of the board, and reassigned only to another member. That member records the deliberation: the meeting date (today by default, never in the future), an optional minutes address and the justification. The deliberation is also kept as a governance decision of the board. Its reference is the change reference followed by a sequence number, so a decision taken again after a return or an outdated approval keeps its own record. A normal change cannot be submitted while no board exists. Standard changes (by approved policy) and emergency changes (single decider and mandatory post-change review) are unchanged. The approval covers scope, not schedule: moving a linked release stage inside the change window keeps it. A scope edit after approval (the stage's environment, executor, items, mandatory or activation flags) outdates it; the change page says so, and its owner resubmits the change for decision, which is not recorded as a return.
 
 ```mermaid
 flowchart TB

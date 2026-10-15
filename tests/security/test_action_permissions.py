@@ -386,6 +386,7 @@ def test_change_api_execute_permission_is_independent_of_update(
 
     from core.models import Role
     from governance.models import ChangeAssessment, ChangeStatus, ReferenceValue, ReferenceValueKind
+    from tests.support.governance_oversight import join_change_board
 
     author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
@@ -408,6 +409,7 @@ def test_change_api_execute_permission_is_independent_of_update(
         likelihood=2,
     )
     change.target_nodes.add(target.topology_node)
+    join_change_board(unit, reviewer)
     url = f"/api/v1/management/changes/{change.pk}/submit/"
     client.force_login(updater)
     assert client.post(url, {"reviewer": reviewer.pk}).status_code == 403

@@ -21,7 +21,7 @@
         <summary class="ui-button ui-button-primary">{% if authorization_issues %}{% translate "Resubmit for decision" %}{% else %}{% translate "Submit for decision" %}{% endif %}</summary>
         {% module_link "management:change-assess" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-assess' change.pk %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
-          {% if change.operational_class != "STANDARD" %}<label class="ui-label">{% translate "Responsible for the decision" %}
+          {% if change.operational_class != "STANDARD" %}<label class="ui-label">{% if board %}{% blocktranslate with board=board.name %}Member of {{ board }} who records the deliberation{% endblocktranslate %}{% else %}{% translate "Responsible for the decision" %}{% endif %}
             <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
               {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}"{% if reviewer.pk == workflow.preselected_reviewer_id %} selected{% endif %}>{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
@@ -196,6 +196,13 @@
         <h2>{% translate "Decision" %}</h2>
         <form method="post">
           {% csrf_token %}
+          {% if board %}
+            <p class="mb-4">{% blocktranslate with board=board.name %}Record what {{ board }} deliberated on this normal change.{% endblocktranslate %}</p>
+            <div class="grid grid-cols-12 gap-4 mb-4">
+              <label class="ui-label col-span-12 md:col-span-4">{% translate "Meeting date" %}<input class="ui-input" type="date" name="meeting_date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required></label>
+              <label class="ui-label col-span-12 md:col-span-8">{% translate "Minutes address" %}<input class="ui-input" type="url" name="minutes_url" placeholder="https://"></label>
+            </div>
+          {% endif %}
           <label class="ui-label field-label-help" for="decision-notes" tabindex="0" title="{% translate "Explain the reasons and criteria for approving or rejecting the change." %}">{% translate "Reason" %}</label>
           <textarea class="ui-input mb-4" id="decision-notes" name="notes" rows="3" required></textarea>
           <div class="flex gap-2 flex-wrap">
@@ -237,6 +244,9 @@
       <h2>{% translate "Registered decision" %}</h2>
       <p class="preline detail-prose">{{ change.decision_notes }}</p>
       <small>{{ change.decision_by.get_full_name|default:change.decision_by.username }} · {{ change.decision_at|date:"SHORT_DATETIME_FORMAT" }}</small>
+      {% with deliberation=change.committee_decision %}{% if deliberation %}
+        <p class="mt-2">{% blocktranslate with board=deliberation.decision_body.name date=deliberation.decided_on|date:"SHORT_DATE_FORMAT" %}Deliberated by {{ board }} at the meeting of {{ date }}{% endblocktranslate %} · {% module_link "management:decision-detail" %}<a href="{% scope_link %}{% url 'management:decision-detail' deliberation.pk %}{% endscope_link %}">{{ deliberation.reference|record_code }}</a>{% endmodule_link %}{% if deliberation.evidence_url %} · <a href="{{ deliberation.evidence_url }}" rel="noopener noreferrer" target="_blank">{% translate "Minutes" %}</a>{% endif %}</p>
+      {% endif %}{% endwith %}
     </section>
     {% endif %}
 

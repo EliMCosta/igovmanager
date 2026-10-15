@@ -653,6 +653,25 @@ class ChangeAssessment(TimeStampedUUIDModel):
     implementation_notes = models.TextField(
         blank=True, verbose_name=gettext_lazy("Post-implementation review")
     )
+    committee_decision = models.ForeignKey(
+        "governance.GovernanceDecision",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="authorized_changes",
+        verbose_name=gettext_lazy("Change advisory board deliberation"),
+    )
+    # A standard change pre-authorized by the process owner model instead of a policy.
+    owner_authorized_process = models.ForeignKey(
+        "governance.ITProcess",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="owner_changes",
+        verbose_name=gettext_lazy("Process authorized by its owner"),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Change assessment")
@@ -668,7 +687,11 @@ class ChangeAssessment(TimeStampedUUIDModel):
         errors: dict[str, str | list[str]] = {}
         if self.policy_id and self.policy.unit_id != self.unit_id:
             errors["policy"] = gettext("The policy belongs to another unit.")
-        elif self.operational_class == "STANDARD" and not self.policy_id:
+        elif (
+            self.operational_class == "STANDARD"
+            and not self.policy_id
+            and not self.owner_authorized_process_id
+        ):
             errors["policy"] = gettext("Select a standard change and its policy.")
         if self.operational_class == "EMERGENCY":
             if not self.emergency_reason.strip():

@@ -19,6 +19,10 @@
       {% for value, label, reason_required in targets %}<label class="flex items-center gap-2"><input type="radio" name="target" value="{{ value }}" required> {{ label }}{% if reason_required %} <span class="text-muted">({% translate "reason required" %})</span>{% endif %}</label>{% endfor %}
     </fieldset>{% endif %}
     <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3"{% if reason_required %} required minlength="3"{% endif %}></textarea></label>
+    {% if ask_change %}<label class="ui-label">{% translate "Implemented normal change authorizing the retirement" %}<select class="ui-select" name="change">
+      <option value="">{% translate "Select" %}</option>
+      {% for change in changes %}<option value="{{ change.pk }}">{{ change }}</option>{% empty %}<option value="" disabled>{% translate "No implemented normal change covers this process yet." %}</option>{% endfor %}
+    </select></label>{% endif %}
     {% if final_report %}<fieldset><legend class="ui-label">{% translate "Final report" %}</legend>
       <label class="ui-label">{% translate "Achievement of objectives" %}<textarea class="ui-input" name="final_objectives" rows="3" required></textarea></label>
       <label class="ui-label">{% translate "Lessons learned" %}<textarea class="ui-input" name="final_lessons_learned" rows="3" required></textarea></label>

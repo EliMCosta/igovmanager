@@ -357,6 +357,17 @@ def _seed_governance(context: SyntheticContext) -> None:
         likelihood=2,
     )
     approved_change.target_nodes.add(target)
+    # The change advisory board deliberates on normal changes; bruno records its deliberations.
+    GovernanceBody.objects.update_or_create(
+        code="CAB",
+        unit=None,
+        defaults={
+            "name": "Comitê Consultivo de Mudanças",
+            "mandate": "Deliberar sobre as mudanças normais.",
+            "change_authority": True,
+            "active": True,
+        },
+    )[0].members.add(bruno)
     assess_change(approved_change, diego, bruno)
     decide_change(
         approved_change, bruno, approve=True, notes="Janela de execução e plano de reversão validados."

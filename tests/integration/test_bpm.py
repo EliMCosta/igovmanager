@@ -318,7 +318,7 @@ def test_pending_referral_can_be_resolved_without_reapproving_design(actors, pro
     )
     assert resolved.pk == pending.pk and resolved.task_id
     cycle.refresh_from_db()
-    assert bpm.design_snapshot(cycle) == snapshot
+    assert cycle.approval_snapshot == snapshot and not bpm.scope_changed(cycle)
     with pytest.raises(ValidationError):
         bpm.refer(author, cycle, kind="project", reason="New scope", create=True)
 

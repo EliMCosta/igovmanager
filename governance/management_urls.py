@@ -4020,5 +4020,6 @@ urlpatterns += [
         ("product", "products"),
         ("application", "applications"),
         ("configuration-item", "configuration-items"),
+        ("process", "processes"),
     )
 ]

@@ -955,7 +955,7 @@ class ManagedServicesField(ProcessServicesField):
         return queryset.filter(managing_processes=process)
 
 
-class ITProcessSerializer(ValidatedModelSerializer):
+class ITProcessSerializer(LifecycleFieldMixin, ValidatedModelSerializer):
     services = ProcessServicesField(required=False)
     managed_services = ManagedServicesField(required=False)
     review_overdue = serializers.BooleanField(read_only=True)

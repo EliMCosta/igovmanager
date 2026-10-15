@@ -60,7 +60,7 @@
       <bpmn:outgoing>Flow_29</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_analyze" name="Analyze current process" calledElement="Process_process-improvement-analyze">
-      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.</bpmn:documentation>
+      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence. A planned process, with no practice to model yet, also starts in design. A process being retired or retired takes no new cycle.</bpmn:documentation>
       <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
@@ -89,7 +89,7 @@
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_approve" name="Review TO BE and scope" calledElement="Process_process-improvement-approve">
-      <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.</bpmn:documentation>
+      <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation. A critical process, critical itself or managing a critical service, keeps that classification for the cycle, and its approved TO BE becomes a version ready for release in Releases.</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
@@ -100,7 +100,7 @@
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_implement" name="Implement and satisfy readiness" calledElement="Process_process-improvement-implement">
-      <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
+      <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:callActivity>
@@ -112,7 +112,7 @@
       <bpmn:outgoing>Flow_15</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_adopt" name="Adopt implemented baseline" calledElement="Process_process-improvement-adopt">
-      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
+      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:callActivity>
@@ -264,7 +264,7 @@
     <bpmn:participant id="process-improvement-analyze__Pool" name="Analyze current process" processRef="Process_process-improvement-analyze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-analyze" isExecutable="false">
-    <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.</bpmn:documentation>
+    <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence. A planned process, with no practice to model yet, also starts in design. A process being retired or retired takes no new cycle.</bpmn:documentation>
     <bpmn:laneSet id="process-improvement-analyze__LaneSet">
       <bpmn:lane id="process-improvement-analyze__Lane_0" name="Authorized process analyst">
         <bpmn:flowNodeRef>process-improvement-analyze__Event_start</bpmn:flowNodeRef>
@@ -277,7 +277,7 @@
       <bpmn:outgoing>process-improvement-analyze__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="process-improvement-analyze__Activity_process_improvement_analyze_1" name="Analyze current process">
-      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence.</bpmn:documentation>
+      <bpmn:documentation>Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence. A planned process, with no practice to model yet, also starts in design. A process being retired or retired takes no new cycle.</bpmn:documentation>
       <bpmn:incoming>process-improvement-analyze__Flow_1</bpmn:incoming>
       <bpmn:outgoing>process-improvement-analyze__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -348,7 +348,7 @@
     <bpmn:participant id="process-improvement-approve__Pool" name="Review TO BE and scope" processRef="Process_process-improvement-approve" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-approve" isExecutable="false">
-    <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.</bpmn:documentation>
+    <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation. A critical process, critical itself or managing a critical service, keeps that classification for the cycle, and its approved TO BE becomes a version ready for release in Releases.</bpmn:documentation>
     <bpmn:laneSet id="process-improvement-approve__LaneSet">
       <bpmn:lane id="process-improvement-approve__Lane_0" name="Independent reviewer">
         <bpmn:flowNodeRef>process-improvement-approve__Event_start</bpmn:flowNodeRef>
@@ -361,7 +361,7 @@
       <bpmn:outgoing>process-improvement-approve__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="process-improvement-approve__Activity_process_improvement_approve_1" name="Review TO BE and scope">
-      <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation.</bpmn:documentation>
+      <bpmn:documentation>A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation. A critical process, critical itself or managing a critical service, keeps that classification for the cycle, and its approved TO BE becomes a version ready for release in Releases.</bpmn:documentation>
       <bpmn:incoming>process-improvement-approve__Flow_1</bpmn:incoming>
       <bpmn:outgoing>process-improvement-approve__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -376,7 +376,7 @@
     <bpmn:participant id="process-improvement-implement__Pool" name="Implement and satisfy readiness" processRef="Process_process-improvement-implement" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-implement" isExecutable="false">
-    <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
+    <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again.</bpmn:documentation>
     <bpmn:laneSet id="process-improvement-implement__LaneSet">
       <bpmn:lane id="process-improvement-implement__Lane_0" name="Delivery owners">
         <bpmn:flowNodeRef>process-improvement-implement__Event_start</bpmn:flowNodeRef>
@@ -394,7 +394,7 @@
       <bpmn:outgoing>process-improvement-implement__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="process-improvement-implement__Activity_process_improvement_implement_1" name="Implement and satisfy readiness">
-      <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design.</bpmn:documentation>
+      <bpmn:documentation>Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release.</bpmn:documentation>
       <bpmn:incoming>process-improvement-implement__Flow_1</bpmn:incoming>
       <bpmn:outgoing>process-improvement-implement__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -434,7 +434,7 @@
     <bpmn:participant id="process-improvement-adopt__Pool" name="Adopt implemented baseline" processRef="Process_process-improvement-adopt" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-adopt" isExecutable="false">
-    <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
+    <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.</bpmn:documentation>
     <bpmn:laneSet id="process-improvement-adopt__LaneSet">
       <bpmn:lane id="process-improvement-adopt__Lane_0" name="Process owner">
         <bpmn:flowNodeRef>process-improvement-adopt__Event_start</bpmn:flowNodeRef>
@@ -447,7 +447,7 @@
       <bpmn:outgoing>process-improvement-adopt__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="process-improvement-adopt__Activity_process_improvement_adopt_1" name="Adopt implemented baseline">
-      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
+      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.</bpmn:documentation>
       <bpmn:incoming>process-improvement-adopt__Flow_1</bpmn:incoming>
       <bpmn:outgoing>process-improvement-adopt__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

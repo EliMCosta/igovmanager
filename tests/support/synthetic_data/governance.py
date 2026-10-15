@@ -357,6 +357,17 @@ def _seed_governance(context: SyntheticContext) -> None:
         likelihood=2,
     )
     approved_change.target_nodes.add(target)
+    # The change advisory board deliberates on normal changes; bruno records its deliberations.
+    GovernanceBody.objects.update_or_create(
+        code="CAB",
+        unit=None,
+        defaults={
+            "name": "Change Advisory Board",
+            "mandate": "Deliberate on normal changes.",
+            "change_authority": True,
+            "active": True,
+        },
+    )[0].members.add(bruno)
     assess_change(approved_change, diego, bruno)
     decide_change(approved_change, bruno, approve=True, notes="Window and rollback validated.")
     returned_change = _checked(

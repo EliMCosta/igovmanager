@@ -41057,8 +41057,8 @@ msgid "Schedule eligible stage operations"
 msgstr "Programar operaciones de etapas elegibles"
 
 msgctxt "process reference"
-msgid "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction."
-msgstr "Cree una versión con autoría atribuible, contenido y un artefacto validado o enlace oficial, cuando se exija. La versión de un documento rector debe coincidir con su revisión aprobada. Seleccione versiones aceptadas visibles y relaciones admitidas. Las dependencias solo son editables mientras la versión de origen esté en DRAFT; los ciclos y las autodependencias se rechazan. Revise el contenido, el artefacto y las dependencias. El aprobador debe ser distinto del creador y del responsable. Apruebe una versión DRAFT elegible a READY. El contenido inválido permanece en borrador para su corrección."
+msgid "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction."
+msgstr "Crear una versión con autoría atribuible, contenido y, cuando se requiera, un artefacto validado o un enlace oficial. La versión de un documento rector debe coincidir con su revisión aprobada. La versión de un proceso crítico no se crea aquí: nace lista de la aprobación de su modelo TO BE y lleva el resumen criptográfico del modelo. Seleccionar versiones aceptadas visibles y relaciones compatibles. Las dependencias solo son editables mientras la versión de origen esté en DRAFT; los ciclos y las autodependencias se rechazan. Revisar el contenido, el artefacto y las dependencias. El aprobador debe ser distinto del creador y del responsable. Aprobar una versión DRAFT elegible a READY. El contenido no válido permanece en borrador para su corrección."
 
 msgctxt "process reference"
 msgid "Content, artifact and dependency versions"
@@ -44993,8 +44993,8 @@ msgid "Operational readiness evidence. Verify the resulting source record and it
 msgstr "Evidencia de preparación operativa. Verifique el registro de origen resultante y su evidencia registrada."
 
 msgctxt "process reference"
-msgid "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE."
-msgstr "El responsable del proceso acepta el modelo aprobado solo después de superar las verificaciones de preparación y de alcance aprobado; la adopción lleva el ciclo a MEASURE."
+msgid "The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it."
+msgstr "El responsable del proceso acepta el modelo aprobado solo después de superar las verificaciones de preparación y de alcance aprobado; la adopción lleva el ciclo a MEASURE. La adopción pone en vigor un proceso planificado y anota en el registro de cambios un cambio estándar implementado, autorizado por el responsable. Un proceso crítico no se adopta aquí: la aceptación de su etapa de lanzamiento en producción lo adopta."
 
 msgctxt "process reference"
 msgid "Ready implementation and approved model"
@@ -46473,8 +46473,8 @@ msgid "Prepare an item or document version"
 msgstr "Preparar una versión de elemento o documento"
 
 msgctxt "process reference"
-msgid "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision."
-msgstr "Crear una versión con autoría atribuible, contenido y, cuando se requiera, un artefacto validado o un enlace oficial. La versión de un documento rector debe coincidir con su revisión aprobada."
+msgid "Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest."
+msgstr "Crear una versión con autoría atribuible, contenido y, cuando se requiera, un artefacto validado o un enlace oficial. La versión de un documento rector debe coincidir con su revisión aprobada. La versión de un proceso crítico no se crea aquí: nace lista de la aprobación de su modelo TO BE y lleva el resumen criptográfico del modelo."
 
 msgctxt "process reference"
 msgid "Visible catalog item or approved guiding revision"
@@ -59302,8 +59302,8 @@ msgid "Record the proposed change, class, affected records, owner and expected e
 msgstr "Registrar el cambio propuesto, la clase, los registros afectados, el responsable y la ventana de ejecución prevista. Un cambio devuelto por su revisor o replanificado tras la aprobación vuelve a ser editable."
 
 msgctxt "process reference"
-msgid "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way."
-msgstr "Un titular de autoridad de ejecución de cambios captura el impacto, los servicios, procesos y contratos afectados y los cambios concurrentes, y designa un revisor con autoridad de revisión de cambios distinto de quien evalúa, solicita y es responsable. Un cambio aprobado con autorización desactualizada se vuelve a enviar de la misma forma."
+msgid "A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way. For a normal change the reviewer is a member of the change advisory board of the change unit, or of the global board."
+msgstr "Un titular de autoridad de ejecución de cambios captura el impacto, los servicios, procesos y contratos afectados y los cambios concurrentes, y designa un revisor con autoridad de revisión de cambios distinto de quien evalúa, solicita y es responsable. Un cambio aprobado con autorización desactualizada se vuelve a enviar de la misma forma. En un cambio normal, el revisor es miembro del comité asesor de cambios de la unidad del cambio, o del comité global."
 
 msgctxt "process reference"
 msgid "Targets in the change unit; change execution authority; DRAFT or RETURNED change, or APPROVED with an outdated authorization."
@@ -59318,8 +59318,8 @@ msgid "Policy authorization snapshot, pending decision or refusal"
 msgstr "Instantánea de autorización por la política, decisión pendiente o rechazo"
 
 msgctxt "process reference"
-msgid "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified."
-msgstr "El revisor designado, nunca quien solicita, evalúa o es responsable, aprueba, rechaza o devuelve el cambio con la evidencia de la decisión. La aprobación captura la autorización; un cambio de emergencia necesita su motivo y una fecha de revisión posterior al cambio. Un titular de autoridad de reasignación de la revisión de cambios designa otro revisor elegible, que no sea quien solicita, evalúa o es responsable, con un motivo. Se notifica al nuevo revisor."
+msgid "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board."
+msgstr "El revisor designado, nunca quien solicita, evalúa o es responsable, aprueba, rechaza o devuelve el cambio con la evidencia de la decisión. La aprobación captura la autorización; un cambio de emergencia necesita su motivo y una fecha de revisión posterior al cambio. Un cambio normal lo decide un miembro del comité asesor de cambios, que registra la fecha de la reunión y el acta; la deliberación queda registrada como decisión de gobernanza del comité. Un titular de autoridad de reasignación de la revisión de cambios designa otro revisor elegible, que no sea quien solicita, evalúa o es responsable, con un motivo. Se notifica al nuevo revisor. En un cambio normal, el nuevo revisor también es miembro del comité asesor de cambios."
 
 msgctxt "process reference"
 msgid "Reviewer available?"
@@ -59338,12 +59338,12 @@ msgid "Reassign the change decision"
 msgstr "Reasignar la decisión del cambio"
 
 msgctxt "process reference"
-msgid "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date."
-msgstr "El revisor designado, nunca quien solicita, evalúa o es responsable, aprueba, rechaza o devuelve el cambio con la evidencia de la decisión. La aprobación captura la autorización; un cambio de emergencia necesita su motivo y una fecha de revisión posterior al cambio."
+msgid "The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision."
+msgstr "El revisor designado, nunca quien solicita, evalúa o es responsable, aprueba, rechaza o devuelve el cambio con la evidencia de la decisión. La aprobación captura la autorización; un cambio de emergencia necesita su motivo y una fecha de revisión posterior al cambio. Un cambio normal lo decide un miembro del comité asesor de cambios, que registra la fecha de la reunión y el acta; la deliberación queda registrada como decisión de gobernanza del comité."
 
 msgctxt "process reference"
-msgid "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified."
-msgstr "Un titular de autoridad de reasignación de la revisión de cambios designa otro revisor elegible, que no sea quien solicita, evalúa o es responsable, con un motivo. Se notifica al nuevo revisor."
+msgid "A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board."
+msgstr "Un titular de autoridad de reasignación de la revisión de cambios designa otro revisor elegible, que no sea quien solicita, evalúa o es responsable, con un motivo. Se notifica al nuevo revisor. En un cambio normal, el nuevo revisor también es miembro del comité asesor de cambios."
 
 msgctxt "process reference"
 msgid "Change awaiting decision and eligible reviewer"
@@ -59730,8 +59730,8 @@ msgid "Confirm the awaited execution result"
 msgstr "Confirmar el resultado de ejecución pendiente"
 
 msgctxt "process reference"
-msgid "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window."
-msgstr "Cuando un despliegue falla y la política de cambio de la etapa autoriza el retroceso automático, volver a verificar la autorización del cambio y solicitar el retroceso en nombre de quien solicitó el despliegue. El despacho verifica la política otra vez antes de enviarlo. Con autoridad de reversión de lanzamientos y una justificación, revertir una etapa DESPLEGADA, ACEPTADA o FALLIDA dentro de su ventana. El plan aprobado debe estar sin cambios, una etapa de producción necesita un cambio aprobado que cubra sus elementos y ventana, y las etapas posteriores en el mismo destino deben revertirse antes. La operación se despacha como un despliegue. Registrar si el retroceso tuvo éxito o falló, con evidencia, y, para un ejecutor manual, quién lo realizó y cuándo; un retroceso puede realizarse después de la ventana."
+msgid "When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window."
+msgstr "Cuando un despliegue falla y la política de cambio de la etapa autoriza el retroceso automático, volver a verificar la autorización del cambio y solicitar el retroceso en nombre de quien solicitó el despliegue. El despacho verifica la política otra vez antes de enviarlo. Con autoridad de reversión de lanzamientos y una justificación, revertir una etapa DESPLEGADA, ACEPTADA o FALLIDA dentro de su ventana. El plan aprobado debe estar sin cambios, una etapa de producción necesita un cambio aprobado que cubra sus elementos y ventana, y las etapas posteriores en el mismo destino deben revertirse antes. La operación se despacha como un despliegue. Una etapa de producción aceptada que puso en vigor una versión de proceso no se revierte; una nueva versión o la suspensión del proceso lo remedia. Registrar si el retroceso tuvo éxito o falló, con evidencia, y, para un ejecutor manual, quién lo realizó y cuándo; un retroceso puede realizarse después de la ventana."
 
 msgctxt "process reference"
 msgid "Deployed, accepted or failed stage"
@@ -59802,8 +59802,8 @@ msgid "Release stages"
 msgstr "Etapas de lanzamiento"
 
 msgctxt "process reference"
-msgid "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment."
-msgstr "Con autoridad de reversión de lanzamientos y una justificación, revertir una etapa DESPLEGADA, ACEPTADA o FALLIDA dentro de su ventana. El plan aprobado debe estar sin cambios, una etapa de producción necesita un cambio aprobado que cubra sus elementos y ventana, y las etapas posteriores en el mismo destino deben revertirse antes. La operación se despacha como un despliegue."
+msgid "With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it."
+msgstr "Con autoridad de reversión de lanzamientos y una justificación, revertir una etapa DESPLEGADA, ACEPTADA o FALLIDA dentro de su ventana. El plan aprobado debe estar sin cambios, una etapa de producción necesita un cambio aprobado que cubra sus elementos y ventana, y las etapas posteriores en el mismo destino deben revertirse antes. La operación se despacha como un despliegue. Una etapa de producción aceptada que puso en vigor una versión de proceso no se revierte; una nueva versión o la suspensión del proceso lo remedia."
 
 msgctxt "process reference"
 msgid "Stage, previous installation and justification"
@@ -59846,8 +59846,8 @@ msgid "Confirmed rollback result with operator evidence."
 msgstr "Resultado de retroceso confirmado con evidencia del operador."
 
 msgctxt "process reference"
-msgid "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending."
-msgstr "El responsable de aceptación designado, o el responsable del lanzamiento si no está definido, acepta una etapa DESPLEGADA con evidencia. Si se requiere activación externa, esto registra solo la aceptación funcional; de lo contrario, la etapa queda disponible, su cambio se consolida y el lanzamiento se completa cuando toda etapa obligatoria está aceptada y no hay operación pendiente."
+msgid "The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending. A stage carrying a process version is accepted by the process owner; in production it also needs a normal change and the improvement cycle ready, and its acceptance adopts the version."
+msgstr "El responsable de aceptación designado, o el responsable del lanzamiento si no está definido, acepta una etapa DESPLEGADA con evidencia. Si se requiere activación externa, esto registra solo la aceptación funcional; de lo contrario, la etapa queda disponible, su cambio se consolida y el lanzamiento se completa cuando toda etapa obligatoria está aceptada y no hay operación pendiente. Una etapa con una versión de proceso la acepta el responsable del proceso; en producción también requiere un cambio normal y el ciclo de mejora listo, y su aceptación adopta la versión."
 
 msgctxt "process reference"
 msgid "The person who recorded the draft or returned measurement submits it to an indicator reviewer other than themselves before the monitoring record is prepared. The assigned reviewer, never the recorder, approves the measurement, which becomes immutable, or returns it with a reason for correction and resubmission. The decision can be reassigned to another eligible reviewer."
@@ -61650,12 +61650,12 @@ msgid "Cycle in DESIGN; process management authority in every participating unit
 msgstr "Ciclo en DESIGN; autoridad de gestión de procesos en todas las unidades participantes."
 
 msgctxt "process reference"
-msgid "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation."
-msgstr "Un gestor de procesos con autoridad de aprobación en todas las unidades participantes que no dio forma al modelo aprueba o devuelve el TO BE y su alcance de entrega, con evidencia de la decisión; la aprobación lleva el ciclo a la implementación."
+msgid "A process manager with approval authority in every participating unit who did not shape the model approves or returns the TO BE and its delivery scope, with decision evidence; approval moves the cycle to implementation. A critical process, critical itself or managing a critical service, keeps that classification for the cycle, and its approved TO BE becomes a version ready for release in Releases."
+msgstr "Un gestor de procesos con autoridad de aprobación en todas las unidades participantes que no dio forma al modelo aprueba o devuelve el TO BE y su alcance de entrega, con evidencia de la decisión; la aprobación lleva el ciclo a la implementación. Un proceso crítico, por sí mismo o por gestionar un servicio crítico, mantiene esa clasificación durante el ciclo, y su TO BE aprobado se convierte en una versión lista para lanzamiento en Lanzamientos."
 
 msgctxt "process reference"
-msgid "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again."
-msgstr "Complete el trabajo requerido en sus módulos responsables; una derivación va al gestor de destino, que la crea, vincula o rechaza. La adopción exige todas las entregas obligatorias listas o dispensadas, al menos un elemento de implementación obligatorio y el alcance aprobado sin cambios; de lo contrario, vuelva al diseño. Quien encamina el ciclo acepta una derivación rechazada con motivo: la entrega deja de bloquear la adopción y los requisitos aprobados no cambian, hasta que la entrega se derive de nuevo."
+msgid "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release. Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again."
+msgstr "Complete el trabajo requerido en sus módulos responsables; una derivación va al gestor de destino, que la crea, vincula o rechaza. La adopción exige todas las entregas obligatorias listas o dispensadas, al menos un elemento de implementación obligatorio y el alcance aprobado sin cambios; de lo contrario, vuelva al diseño. Un proceso crítico entra en vigor mediante un cambio normal y un lanzamiento piloto y luego en producción; el que se volvió crítico tras la aprobación del diseño primero registra su versión para lanzamiento. Quien encamina el ciclo acepta una derivación rechazada con motivo: la entrega deja de bloquear la adopción y los requisitos aprobados no cambian, hasta que la entrega se derive de nuevo."
 
 msgctxt "process reference"
 msgid "Declined referral to waive?"
@@ -61666,8 +61666,8 @@ msgid "Waive a declined referral"
 msgstr "Dispensar una derivación rechazada"
 
 msgctxt "process reference"
-msgid "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design."
-msgstr "Complete el trabajo requerido en sus módulos responsables; una derivación va al gestor de destino, que la crea, vincula o rechaza. La adopción exige todas las entregas obligatorias listas o dispensadas, al menos un elemento de implementación obligatorio y el alcance aprobado sin cambios; de lo contrario, vuelva al diseño."
+msgid "Complete the required work in its owning modules; a referral goes to the destination manager, who creates, links or declines it. Adoption needs every required delivery ready or waived, at least one required implementation item and the approved scope unchanged; otherwise return to design. A critical process goes live through a normal change and a pilot, then production, release instead; one that became critical after the design approval first registers its version for release."
+msgstr "Complete el trabajo requerido en sus módulos responsables; una derivación va al gestor de destino, que la crea, vincula o rechaza. La adopción exige todas las entregas obligatorias listas o dispensadas, al menos un elemento de implementación obligatorio y el alcance aprobado sin cambios; de lo contrario, vuelva al diseño. Un proceso crítico entra en vigor mediante un cambio normal y un lanzamiento piloto y luego en producción; el que se volvió crítico tras la aprobación del diseño primero registra su versión para lanzamiento."
 
 msgctxt "process reference"
 msgid "Whoever routes the cycle accepts a declined referral with a reason: the delivery stops blocking adoption and the approved requirements stay unchanged, until the delivery is routed again."
@@ -62402,8 +62402,8 @@ msgid "Rejected, not saved"
 msgstr "Rechazada, no guardada"
 
 msgctxt "process reference"
-msgid "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version."
-msgstr "Cree o actualice la descripción, el ciclo de vida, la unidad y el responsable en el catálogo. Pasar a suspendido, en retiro o retirado, o volver de retirado, requiere motivo, y el retiro se rechaza mientras elementos activos dependan del elemento en la topología u otros registros dependientes sigan abiertos. Los campos controlados por versión de un elemento con una versión de lanzamiento instalada confirmada o ya iniciada cambian solo mediante una nueva versión."
+msgid "Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change."
+msgstr "Cree o actualice la descripción, el ciclo de vida, la unidad y el responsable en el catálogo. Pasar a suspendido, en retiro o retirado, o volver de retirado, requiere motivo, y el retiro se rechaza mientras elementos activos dependan del elemento en la topología u otros registros dependientes sigan abiertos. Los campos controlados por versión de un elemento con una versión de lanzamiento instalada confirmada o ya iniciada cambian solo mediante una nueva versión. Un proceso solo entra en vigor al adoptar una versión y solo se retira después de anunciarse en retiro: mediante un cambio normal implementado que lo cubra, cuando es crítico; si no, por su responsable, lo que anota un cambio estándar implementado."
 
 msgctxt "process reference"
 msgid "Products"
@@ -62442,8 +62442,8 @@ msgid "Review graph, matrix and impact results; correct, add or remove relations
 msgstr "Revise los resultados del grafo, la matriz y el impacto; corrija, agregue o elimine relaciones cuando sea necesario."
 
 msgctxt "process reference"
-msgid "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one."
-msgstr "Cuando se acepta una etapa de lanzamiento en producción para público general, escriba el contenido de cada versión aceptada en su elemento del catálogo y sustituya las relaciones depende de, compuesto por y alojado en del elemento por las dependencias de la versión; cada nueva relación se valida como una manual."
+msgid "When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force."
+msgstr "Cuando se acepta una etapa de lanzamiento en producción para público general, escriba el contenido de cada versión aceptada en su elemento del catálogo y sustituya las relaciones depende de, compuesto por y alojado en del elemento por las dependencias de la versión; cada nueva relación se valida como una manual. Una versión de proceso, en cambio, se convierte en la línea base operativa de su proceso y pone en vigor un proceso planificado."
 
 msgctxt "process reference"
 msgid "Accepted production release stage"
@@ -67765,8 +67765,8 @@ msgstr[0] "%(where)s ha tardado %(elapsed)s días; la meta es de %(target)s día
 msgstr[1] "%(where)s ha tardado %(elapsed)s días; la meta es de %(target)s días."
 
 msgctxt "process reference"
-msgid "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence."
-msgstr "Sin línea base operativa el ciclo comienza aquí: registre el problema, el análisis y la evidencia de línea base, modele el AS IS y envíelo a revisión independiente. Un ciclo sobre una línea base existente comienza en el diseño. Un proceso tiene un único ciclo de mejora abierto a la vez. Un ciclo abierto desde una desviación del flujo en el monitoreo de la ejecución conserva la medida, el período, el valor y el resumen de las ejecuciones como evidencia de origen congelada."
+msgid "Without an operational baseline the cycle starts here: record the problem, analysis and baseline evidence, model the AS IS and submit it for independent review. A cycle against an existing baseline starts in design instead. A process has one open improvement cycle at a time. A cycle opened from a workflow deviation in execution monitoring keeps the measure, period, value and execution digest as frozen origin evidence. A planned process, with no practice to model yet, also starts in design. A process being retired or retired takes no new cycle."
+msgstr "Sin línea base operativa el ciclo comienza aquí: registre el problema, el análisis y la evidencia de línea base, modele el AS IS y envíelo a revisión independiente. Un ciclo sobre una línea base existente comienza en el diseño. Un proceso tiene un único ciclo de mejora abierto a la vez. Un ciclo abierto desde una desviación del flujo en el monitoreo de la ejecución conserva la medida, el período, el valor y el resumen de las ejecuciones como evidencia de origen congelada. Un proceso planificado, aún sin práctica que modelar, también comienza en el diseño. Un proceso en retiro o retirado no recibe un nuevo ciclo."
 
 msgctxt "process reference"
 msgid "Open improvement from a deviation"
@@ -68512,3 +68512,168 @@ msgstr "Cambiar al tema oscuro"
 
 msgid "Use the system theme"
 msgstr "Usar el tema del sistema"
+
+msgid "Enter a valid meeting date."
+msgstr "Indique una fecha de reunión válida."
+
+msgid "Plan its release: a pilot stage, then production under a normal change"
+msgstr "Planifique el lanzamiento: una etapa piloto y luego producción bajo un cambio normal"
+
+msgid "Register the version for release"
+msgstr "Registrar la versión para lanzamiento"
+
+msgid "Release the version: its production stage, accepted by the process owner, adopts it"
+msgstr "Lance la versión: su etapa de producción, aceptada por el responsable del proceso, la adopta"
+
+msgid "Change advisory board deliberation"
+msgstr "Deliberación del comité asesor de cambios"
+
+msgid "Process authorized by its owner"
+msgstr "Proceso autorizado por su responsable"
+
+msgid "Change advisory board"
+msgstr "Comité asesor de cambios"
+
+msgid "Its members deliberate on the normal changes of its unit, or of every unit when global."
+msgstr "Sus miembros deliberan sobre los cambios normales de su unidad, o de todas las unidades cuando es global."
+
+msgid "Process model"
+msgstr "Modelo del proceso"
+
+msgid "A process version requires its approved TO BE model."
+msgstr "Una versión de proceso requiere su modelo TO BE aprobado."
+
+msgid "Use an approved TO BE model of this process."
+msgstr "Use un modelo TO BE aprobado de este proceso."
+
+msgid "Use the semantic version of the process model."
+msgstr "Use la versión semántica del modelo del proceso."
+
+msgid "The content is the digest of the process model."
+msgstr "El contenido es el resumen criptográfico del modelo del proceso."
+
+msgid "Authorized by the process owner."
+msgstr "Autorizado por el responsable del proceso."
+
+msgid "A process being retired takes no new improvement cycles."
+msgstr "Un proceso en retiro no recibe nuevos ciclos de mejora."
+
+msgid "The improvement cycle is not implementing this process version."
+msgstr "El ciclo de mejora no está implementando esta versión del proceso."
+
+msgid "This process is critical: its new version goes live through a normal change and a production release in Releases."
+msgstr "Este proceso es crítico: su nueva versión entra en vigor mediante un cambio normal y un lanzamiento en producción en Lanzamientos."
+
+#, python-format
+msgid "Process version %(version)s adopted: %(process)s"
+msgstr "Versión %(version)s del proceso adoptada: %(process)s"
+
+msgid "Register the change advisory board — a governance body marked as such — before submitting normal changes."
+msgstr "Registre el comité asesor de cambios — una instancia de gobernanza marcada como tal — antes de enviar cambios normales."
+
+#, python-format
+msgid "Normal changes are decided by a member of %(board)s."
+msgstr "Los cambios normales los decide un miembro de %(board)s."
+
+msgid "The meeting date cannot be in the future."
+msgstr "La fecha de la reunión no puede estar en el futuro."
+
+msgid "Normal change approved."
+msgstr "Cambio normal aprobado."
+
+msgid "Normal change rejected."
+msgstr "Cambio normal rechazado."
+
+msgid "Record the change advisory board's deliberation, or return the change"
+msgstr "Registre la deliberación del comité asesor de cambios o devuelva el cambio"
+
+msgid "an open improvement cycle"
+msgstr "un ciclo de mejora abierto"
+
+msgid "subprocesses not retired"
+msgstr "subprocesos no retirados"
+
+msgid "continuity plans not withdrawn"
+msgstr "planes de continuidad no retirados"
+
+msgid "Select an implemented normal change covering the process."
+msgstr "Seleccione un cambio normal implementado que cubra el proceso."
+
+msgid "Retiring a critical process requires an implemented normal change covering it."
+msgstr "Retirar un proceso crítico requiere un cambio normal implementado que lo cubra."
+
+msgid "Only the process owner retires a process that is not critical."
+msgstr "Solo el responsable del proceso retira un proceso no crítico."
+
+#, python-brace-format
+msgid "Process retired: {value0}"
+msgstr "Proceso retirado: {value0}"
+
+msgid "A process version comes from the approval of its TO BE model."
+msgstr "Una versión de proceso nace de la aprobación de su modelo TO BE."
+
+#, python-format
+msgid "The process owner accepts the stages of %(process)s."
+msgstr "El responsable del proceso acepta las etapas de %(process)s."
+
+#, python-format
+msgid "Grant the process owner of %(process)s the approval of release stages."
+msgstr "Conceda al responsable del proceso %(process)s la aprobación de etapas de lanzamiento."
+
+msgid "A process version goes live only through a normal change."
+msgstr "Una versión de proceso solo entra en vigor mediante un cambio normal."
+
+#, python-format
+msgid "The improvement cycle of %(process)s is not implementing this version."
+msgstr "El ciclo de mejora de %(process)s no está implementando esta versión."
+
+msgid "A process version in force is not rolled back: release a new version or suspend it."
+msgstr "Una versión de proceso en vigor no se revierte: lance una nueva versión o suspenda el proceso."
+
+msgid "Implemented normal change authorizing the retirement"
+msgstr "Cambio normal implementado que autoriza el retiro"
+
+msgid "No implemented normal change covers this process yet."
+msgstr "Ningún cambio normal implementado cubre este proceso todavía."
+
+#, python-format
+msgid "Member of %(board)s who records the deliberation"
+msgstr "Miembro de %(board)s que registra la deliberación"
+
+#, python-format
+msgid "Record what %(board)s deliberated on this normal change."
+msgstr "Registre lo que %(board)s deliberó sobre este cambio normal."
+
+msgid "Meeting date"
+msgstr "Fecha de la reunión"
+
+msgid "Minutes address"
+msgstr "Dirección del acta"
+
+#, python-format
+msgid "Deliberated by %(board)s at the meeting of %(date)s"
+msgstr "Deliberado por %(board)s en la reunión del %(date)s"
+
+msgid "Minutes"
+msgstr "Acta"
+
+msgid "Critical processes retire through an implemented normal change covering them; first announce the retirement."
+msgstr "Los procesos críticos se retiran mediante un cambio normal implementado que los cubra; anuncie antes el retiro."
+
+msgid "The process owner retires a process that is not critical; first announce the retirement."
+msgstr "El responsable del proceso retira un proceso no crítico; anuncie antes el retiro."
+
+msgid "Version in force"
+msgstr "Versión vigente"
+
+msgid "Goes live through"
+msgstr "Entra en vigor mediante"
+
+msgid "Normal change and release"
+msgstr "Cambio normal y lanzamiento"
+
+msgid "Owner adoption"
+msgstr "Adopción por el responsable"
+
+msgid "release stages of its versions still in progress"
+msgstr "etapas de lanzamiento de sus versiones aún en curso"

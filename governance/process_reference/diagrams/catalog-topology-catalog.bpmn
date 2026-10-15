@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Maintain portfolio record" processRef="Process_catalog-topology-catalog" />
   </bpmn:collaboration>
   <bpmn:process id="Process_catalog-topology-catalog" isExecutable="false">
-    <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.</bpmn:documentation>
+    <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Catalog manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_catalog_topology_catalog_1" name="Maintain portfolio record">
-      <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.</bpmn:documentation>
+      <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

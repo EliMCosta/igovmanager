@@ -36,7 +36,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_catalog" name="Maintain portfolio record" calledElement="Process_catalog-topology-catalog">
-      <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.</bpmn:documentation>
+      <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -91,7 +91,7 @@
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_project" name="Apply accepted versions to the catalog" calledElement="Process_catalog-topology-project">
-      <bpmn:documentation>When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.</bpmn:documentation>
+      <bpmn:documentation>When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
@@ -164,7 +164,7 @@
     <bpmn:participant id="catalog-topology-catalog__Pool" name="Maintain portfolio record" processRef="Process_catalog-topology-catalog" />
   </bpmn:collaboration>
   <bpmn:process id="Process_catalog-topology-catalog" isExecutable="false">
-    <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.</bpmn:documentation>
+    <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.</bpmn:documentation>
     <bpmn:laneSet id="catalog-topology-catalog__LaneSet">
       <bpmn:lane id="catalog-topology-catalog__Lane_0" name="Catalog manager">
         <bpmn:flowNodeRef>catalog-topology-catalog__Event_start</bpmn:flowNodeRef>
@@ -177,7 +177,7 @@
       <bpmn:outgoing>catalog-topology-catalog__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="catalog-topology-catalog__Activity_catalog_topology_catalog_1" name="Maintain portfolio record">
-      <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version.</bpmn:documentation>
+      <bpmn:documentation>Create or update the catalog description, lifecycle, unit and owner. Moving to suspended, retiring or retired, or back from retired, needs a reason, and retirement is refused while active items depend on the item in the topology or other dependent records remain open. Version-controlled fields of an item with a confirmed installed or started release version change only through a new version. A process comes into force only by adopting a version, and retires only after being announced as retiring: by an implemented normal change covering it when critical, otherwise by its owner, which enters an implemented standard change.</bpmn:documentation>
       <bpmn:incoming>catalog-topology-catalog__Flow_1</bpmn:incoming>
       <bpmn:outgoing>catalog-topology-catalog__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -304,7 +304,7 @@
     <bpmn:participant id="catalog-topology-project__Pool" name="Apply accepted versions to the catalog" processRef="Process_catalog-topology-project" />
   </bpmn:collaboration>
   <bpmn:process id="Process_catalog-topology-project" isExecutable="false">
-    <bpmn:documentation>When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.</bpmn:documentation>
+    <bpmn:documentation>When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force.</bpmn:documentation>
     <bpmn:laneSet id="catalog-topology-project__LaneSet">
       <bpmn:lane id="catalog-topology-project__Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>catalog-topology-project__Event_start</bpmn:flowNodeRef>
@@ -321,7 +321,7 @@
       <bpmn:incoming>catalog-topology-project__Flow_2</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:serviceTask id="catalog-topology-project__Activity_catalog_topology_project_project" name="Apply accepted versions to the catalog">
-      <bpmn:documentation>When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one.</bpmn:documentation>
+      <bpmn:documentation>When a production release stage for a general audience is accepted, write each accepted version's content to its catalog item and replace the item's depends on, composed of and hosted on relationships with the version dependencies; each new relationship is validated like a manual one. A process version instead becomes the operational baseline of its process, bringing a planned process into force.</bpmn:documentation>
       <bpmn:incoming>catalog-topology-project__Flow_1</bpmn:incoming>
       <bpmn:outgoing>catalog-topology-project__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

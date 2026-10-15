@@ -14,6 +14,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
@@ -46,6 +47,8 @@ from governance.models import (
 from governance.services.oversight import (
     CHANGE_STEPS,
     assess_change,
+    board_member_ids,
+    change_board,
     change_next_action,
     close_change,
     decide_change,
@@ -377,6 +380,7 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
                 "decision_reviewer",
                 "returned_by",
                 "decision_by",
+                "committee_decision__decision_body",
             ).prefetch_related("target_nodes"),
             request,
         ),
@@ -415,6 +419,10 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         can_submit=(editable or bool(authorization_issues)) and may_update,
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
+    board = change_board(change.unit_id) if change.operational_class == "NORMAL" else None
+    if board:
+        # The change advisory board's members record its deliberation.
+        workflow["reviewer_choices"] = workflow["reviewer_choices"].filter(pk__in=board_member_ids(board))
     # The first submission preselects the one eligible decider, as a resubmission keeps its own (R5-XCUT-04).
     deciders = list(workflow["reviewer_choices"][:2]) if workflow["can_submit"] else []
     workflow["preselected_reviewer_id"] = change.decision_reviewer_id or (
@@ -448,6 +456,8 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/change_detail.html",
         {
             "change": change,
+            "board": board,
+            "today": timezone.localdate(),
             "topology_return": topology_return,
             "workflow": workflow,
             "can_execute": can_execute,
@@ -547,8 +557,12 @@ def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
             request.user,
             approve=decision == "approve",
             notes=request.POST.get("notes", ""),
+            meeting_date=parse_date(request.POST.get("meeting_date", "")),
+            minutes_url=request.POST.get("minutes_url", ""),
         )
         messages.success(request, gettext("Decision recorded."))
+    except ValueError:
+        messages.error(request, gettext("Enter a valid meeting date."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:change-detail", pk=pk)

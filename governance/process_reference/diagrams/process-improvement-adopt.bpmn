@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Adopt implemented baseline" processRef="Process_process-improvement-adopt" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-adopt" isExecutable="false">
-    <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
+    <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Process owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_process_improvement_adopt_1" name="Adopt implemented baseline">
-      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
+      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE. Adoption brings a planned process into force and enters an implemented standard change authorized by the owner in the change register. A critical process is not adopted here: accepting its production release stage adopts it.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

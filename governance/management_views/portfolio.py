@@ -17,13 +17,18 @@ from governance.management_views.common import _check_action_unit, _limit_form_u
 from governance.models import (
     Application,
     ConfigurationItem,
+    ITProcess,
     Lifecycle,
     Product,
     Service,
     TopologyEdge,
     TopologyReachability,
 )
-from governance.services.portfolio import allowed_lifecycle_targets, transition_lifecycle
+from governance.services.portfolio import (
+    allowed_lifecycle_targets,
+    retirement_change,
+    transition_lifecycle,
+)
 from governance.services.topology import scoped_topology_nodes
 
 CATALOGS = {
@@ -201,11 +206,15 @@ def portfolio_form(request, pk=None, *, kind):
 @login_required
 @require_POST
 def catalog_lifecycle(request, pk, *, kind):
-    model = Service if kind == "service" else CATALOGS[kind][0]
+    model = {"service": Service, "process": ITProcess}.get(kind) or CATALOGS[kind][0]
     item = get_object_or_404(scope_queryset(model.objects.all(), request.user), pk=pk)
     try:
         transition_lifecycle(
-            item, request.user, request.POST.get("target", ""), reason=request.POST.get("reason", "")
+            item,
+            request.user,
+            request.POST.get("target", ""),
+            reason=request.POST.get("reason", ""),
+            change=retirement_change(request.user, request.POST.get("change")),
         )
         messages.success(request, gettext("Lifecycle updated."))
     except ValidationError as exc:

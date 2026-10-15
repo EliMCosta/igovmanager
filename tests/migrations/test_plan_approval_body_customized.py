@@ -5,7 +5,6 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from core.models import AuditEvent
-from governance import models as m
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
@@ -25,8 +24,11 @@ def test_upgrade_marks_only_plans_whose_other_authority_was_chosen(planning_case
         return executor.loader.project_state(targets).apps
 
     try:
-        Plan = migrate("0072_release_stage_blocker_i18n").get_model("governance", "ICTPlan")
-        other = m.GovernanceBody.objects.create(code="OTHER", name="Other", mandate="Approve.")
+        state = migrate("0072_release_stage_blocker_i18n")
+        Plan = state.get_model("governance", "ICTPlan")
+        # The historical model: later migrations add columns the old schema lacks.
+        Body = state.get_model("governance", "GovernanceBody")
+        other = Body.objects.create(code="OTHER", name="Other", mandate="Approve.")
         # Chosen on the authority page.
         Plan.objects.filter(pk=revision.plan_id).update(approval_body_id=other.pk)
         AuditEvent.append(

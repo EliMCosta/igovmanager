@@ -11,6 +11,7 @@ from core.permissions import has_action_capability
 from governance.models import (
     Application,
     ConfigurationItem,
+    ITProcess,
     Lifecycle,
     Product,
     Publication,
@@ -25,12 +26,37 @@ LIFECYCLE_TRANSITIONS = {
     Lifecycle.RETIRING: (Lifecycle.ACTIVE, Lifecycle.RETIRED),
     Lifecycle.RETIRED: (Lifecycle.PLANNED,),
 }
+# A process comes into force only by adopting a version (owner or release), and retires after
+# being announced as retiring.
+PROCESS_TRANSITIONS = {
+    Lifecycle.PLANNED: (Lifecycle.RETIRED,),
+    Lifecycle.ACTIVE: (Lifecycle.SUSPENDED, Lifecycle.RETIRING),
+    Lifecycle.SUSPENDED: (Lifecycle.ACTIVE, Lifecycle.RETIRING),
+    Lifecycle.RETIRING: (Lifecycle.ACTIVE, Lifecycle.RETIRED),
+    Lifecycle.RETIRED: (Lifecycle.PLANNED,),
+}
 LIFECYCLE_CAPABILITIES = {
     Service: CapabilityCode.SERVICES_MANAGE,
     Product: CapabilityCode.PRODUCTS_MANAGE,
     Application: CapabilityCode.APPLICATIONS_MANAGE,
     ConfigurationItem: CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
+    ITProcess: CapabilityCode.PROCESSES_MANAGE,
 }
+
+
+def lifecycle_transitions(item) -> dict:
+    return PROCESS_TRANSITIONS if isinstance(item, ITProcess) else LIFECYCLE_TRANSITIONS
+
+
+def retirement_changes(process):
+    """Implemented normal changes whose scope covers the process: what authorizes retiring a critical one."""
+    from governance.models import ChangeAssessment, ChangeStatus
+
+    return ChangeAssessment.objects.filter(
+        operational_class="NORMAL",
+        status=ChangeStatus.IMPLEMENTED,
+        target_nodes__process=process,
+    ).order_by("-decision_at")
 
 
 def lifecycle_reason_required(current, target) -> bool:
@@ -50,6 +76,24 @@ def retirement_blockers(item) -> list[str]:
     node = getattr(item, "topology_node", None)
     if node and TopologyEdge.objects.filter(target=node, source__active=True).exclude(source=node).exists():
         blockers.append(gettext("active items that depend on it in the topology"))
+    if isinstance(item, ITProcess):
+        if item.bpm_cycles.exclude(state__in=["CLOSED", "CANCELLED"]).exists():
+            blockers.append(gettext("an open improvement cycle"))
+        if item.subprocesses.exclude(lifecycle=Lifecycle.RETIRED).exists():
+            blockers.append(gettext("subprocesses not retired"))
+        if item.indicators.filter(active=True).exists():
+            blockers.append(gettext("active indicators"))
+        if item.continuity_plans.exclude(status="RETIRED").exists():
+            blockers.append(gettext("continuity plans not withdrawn"))
+        from governance.release_models import Release, ReleaseStage
+
+        if (
+            ReleaseStage.objects.filter(stage_items__item__version__process=item)
+            .exclude(state__in=["ACCEPTED", "FAILED", "ROLLED_BACK"])
+            .exclude(release__state=Release.State.CANCELLED)
+            .exists()
+        ):
+            blockers.append(gettext("release stages of its versions still in progress"))
     if isinstance(item, Service):
         from integrations.operational_models import OperationalRule
 
@@ -71,19 +115,20 @@ def allowed_lifecycle_targets(item) -> list[tuple[str, str, bool]]:
     labels = dict(Lifecycle.choices)
     return [
         (target, labels[target], lifecycle_reason_required(item.lifecycle, target))
-        for target in LIFECYCLE_TRANSITIONS.get(item.lifecycle, ())
+        for target in lifecycle_transitions(item).get(item.lifecycle, ())
     ]
 
 
 @transaction.atomic
-def transition_lifecycle(item, actor, target: str, *, reason: str = ""):
+def transition_lifecycle(item, actor, target: str, *, reason: str = "", change=None):
+    """``change`` is the implemented normal change authorizing a critical process's retirement."""
     from core.review import record_transition
 
     model = type(item)
     item = model.objects.select_for_update(of=("self",)).get(pk=item.pk)
     if not has_action_capability(actor, LIFECYCLE_CAPABILITIES[model], "update", unit_id=str(item.unit_id)):
         raise PermissionDenied(gettext("The record is outside the scope of your unit."))
-    if target not in LIFECYCLE_TRANSITIONS.get(item.lifecycle, ()):
+    if target not in lifecycle_transitions(item).get(item.lifecycle, ()):
         raise ValidationError(
             gettext("{value0} cannot move to {value1}.").format(
                 value0=item.get_lifecycle_display(), value1=dict(Lifecycle.choices).get(target, target)
@@ -96,11 +141,53 @@ def transition_lifecycle(item, actor, target: str, *, reason: str = ""):
         raise ValidationError(
             gettext("Resolve before retiring: {value0}.").format(value0=", ".join(blockers))
         )
+    authorization = {}
+    if isinstance(item, ITProcess) and item.lifecycle == Lifecycle.RETIRING and target == Lifecycle.RETIRED:
+        authorization = _authorize_process_retirement(item, actor, change, reason)
     previous = item.lifecycle
     item.lifecycle = target
     item.save(update_fields=["lifecycle", "updated_at"])
-    record_transition(item, actor, "LIFECYCLE", metadata={"from": previous, "to": target, "reason": reason})
+    record_transition(
+        item,
+        actor,
+        "LIFECYCLE",
+        metadata={"from": previous, "to": target, "reason": reason} | authorization,
+    )
     return item
+
+
+def retirement_change(actor, pk):
+    """The posted change authorizing a retirement, among the changes the actor reads."""
+    from core.permissions import scope_queryset
+    from governance.models import ChangeAssessment
+
+    if not pk:
+        return None
+    try:
+        return scope_queryset(ChangeAssessment.objects.all(), actor).get(pk=UUID(str(pk)))
+    except (ValueError, ChangeAssessment.DoesNotExist) as exc:
+        raise ValidationError(gettext("Select an implemented normal change covering the process.")) from exc
+
+
+def _authorize_process_retirement(process, actor, change, reason) -> dict:
+    """A critical process retires by an implemented normal change; the others by their owner."""
+    from governance.services.bpm import record_owner_change, requires_change
+
+    if requires_change(process):
+        if change is None or not retirement_changes(process).filter(pk=change.pk).exists():
+            raise ValidationError(
+                gettext("Retiring a critical process requires an implemented normal change covering it.")
+            )
+        return {"change": str(change.pk)}
+    if actor.pk != process.owner_id:
+        raise ValidationError(gettext("Only the process owner retires a process that is not critical."))
+    owner_change = record_owner_change(
+        process,
+        actor,
+        title=gettext("Process retired: {value0}").format(value0=process.name),
+        evidence=reason,
+    )
+    return {"change": str(owner_change.pk)}
 
 
 def resolve_portfolio_record(object_type, object_id):

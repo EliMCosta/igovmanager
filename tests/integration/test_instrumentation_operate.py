@@ -21,6 +21,7 @@ from governance.services.releases import (
     start_execution,
 )
 from tests.support import releases as release_fixtures
+from tests.support.governance_oversight import join_change_board
 from tests.support.planning_value import investment
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -167,6 +168,7 @@ def test_change_is_observed_from_preparation_through_return_to_its_outcome(relea
     s = release_setup
     actor, reviewer = s["actor"], s["reviewer"]
     change = release_fixtures.make_change(s, unit)
+    join_change_board(unit, reviewer)
     change = assess_change(change, actor, reviewer)
     change = return_change(change, reviewer, reason="Missing rollback test")
     change = assess_change(change, actor, reviewer)

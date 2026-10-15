@@ -57,7 +57,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_versions" name="Prepare approved item versions" calledElement="Process_release-delivery-versions">
-      <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
+      <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -104,12 +104,12 @@
       <bpmn:outgoing>Flow_38</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_rollback" name="Handle failure or rollback" calledElement="Process_release-delivery-rollback">
-      <bpmn:documentation>When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.</bpmn:documentation>
+      <bpmn:documentation>When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.</bpmn:documentation>
       <bpmn:incoming>Flow_38</bpmn:incoming>
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_accept" name="Accept delivery evidence" calledElement="Process_release-delivery-accept">
-      <bpmn:documentation>The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.</bpmn:documentation>
+      <bpmn:documentation>The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending. A stage carrying a process version is accepted by the process owner; in production it also needs a normal change and the improvement cycle ready, and its acceptance adopts the version.</bpmn:documentation>
       <bpmn:incoming>Flow_11</bpmn:incoming>
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:callActivity>
@@ -340,7 +340,7 @@
     <bpmn:participant id="release-delivery-versions__Pool" name="Prepare approved item versions" processRef="Process_release-delivery-versions" />
   </bpmn:collaboration>
   <bpmn:process id="Process_release-delivery-versions" isExecutable="false">
-    <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
+    <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest. Select visible accepted versions and supported relationships. Dependencies are editable only while the source version is DRAFT; cycles and self-dependencies are rejected. Review the content, artifact and dependencies. The approver must differ from both creator and owner. Approve an eligible DRAFT version to READY. Invalid content stays in draft for correction.</bpmn:documentation>
     <bpmn:laneSet id="release-delivery-versions__LaneSet">
       <bpmn:lane id="release-delivery-versions__Lane_0" name="Version author">
         <bpmn:flowNodeRef>release-delivery-versions__Event_start</bpmn:flowNodeRef>
@@ -365,7 +365,7 @@
       <bpmn:outgoing>release-delivery-versions__Flow_7</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="release-delivery-versions__Activity_release_delivery_versions_draft" name="Prepare an item or document version">
-      <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision.</bpmn:documentation>
+      <bpmn:documentation>Create a version with attributable authorship, content and either a validated artifact or official link where required. A guiding document version must match its approved revision. A critical process version is not created here: it comes ready from the approval of its TO BE model and carries the model digest.</bpmn:documentation>
       <bpmn:incoming>release-delivery-versions__Flow_7</bpmn:incoming>
       <bpmn:outgoing>release-delivery-versions__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -656,7 +656,7 @@
     <bpmn:participant id="release-delivery-rollback__Pool" name="Handle failure or rollback" processRef="Process_release-delivery-rollback" />
   </bpmn:collaboration>
   <bpmn:process id="Process_release-delivery-rollback" isExecutable="false">
-    <bpmn:documentation>When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.</bpmn:documentation>
+    <bpmn:documentation>When a deployment fails and the stage's change policy authorizes automatic rollback, recheck the change authorization and request the rollback as the deployment requester. Dispatch checks the policy again before sending it. With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it. Record whether the rollback succeeded or failed, with evidence, and for a manual executor who performed it and when; a rollback may be performed after the window.</bpmn:documentation>
     <bpmn:laneSet id="release-delivery-rollback__LaneSet">
       <bpmn:lane id="release-delivery-rollback__Lane_0" name="Release operator">
         <bpmn:flowNodeRef>release-delivery-rollback__Event_start</bpmn:flowNodeRef>
@@ -690,7 +690,7 @@
       <bpmn:outgoing>release-delivery-rollback__Flow_4</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:userTask id="release-delivery-rollback__Activity_release_delivery_rollback_request" name="Request an authorized rollback">
-      <bpmn:documentation>With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment.</bpmn:documentation>
+      <bpmn:documentation>With release reversal authority and a justification, reverse a DEPLOYED, ACCEPTED or FAILED stage inside its window. The approved plan must be unchanged, a production stage needs an approved change covering its items and window, and later stages on the same target must be reversed first. The operation is dispatched like a deployment. An accepted production stage that brought a process version into force is not reversed; a new version or the suspension of the process remedies it.</bpmn:documentation>
       <bpmn:incoming>release-delivery-rollback__Flow_3</bpmn:incoming>
       <bpmn:outgoing>release-delivery-rollback__Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -744,7 +744,7 @@
     <bpmn:participant id="release-delivery-accept__Pool" name="Accept delivery evidence" processRef="Process_release-delivery-accept" />
   </bpmn:collaboration>
   <bpmn:process id="Process_release-delivery-accept" isExecutable="false">
-    <bpmn:documentation>The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.</bpmn:documentation>
+    <bpmn:documentation>The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending. A stage carrying a process version is accepted by the process owner; in production it also needs a normal change and the improvement cycle ready, and its acceptance adopts the version.</bpmn:documentation>
     <bpmn:laneSet id="release-delivery-accept__LaneSet">
       <bpmn:lane id="release-delivery-accept__Lane_0" name="Acceptance owner">
         <bpmn:flowNodeRef>release-delivery-accept__Event_start</bpmn:flowNodeRef>
@@ -757,7 +757,7 @@
       <bpmn:outgoing>release-delivery-accept__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="release-delivery-accept__Activity_release_delivery_accept_1" name="Accept delivery evidence">
-      <bpmn:documentation>The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending.</bpmn:documentation>
+      <bpmn:documentation>The designated acceptance owner, or release owner when unset, accepts a DEPLOYED stage with evidence. If external activation is required this records functional acceptance only; otherwise the stage becomes available, its change is consolidated and the release completes when every required stage is accepted and no operation is pending. A stage carrying a process version is accepted by the process owner; in production it also needs a normal change and the improvement cycle ready, and its acceptance adopts the version.</bpmn:documentation>
       <bpmn:incoming>release-delivery-accept__Flow_1</bpmn:incoming>
       <bpmn:outgoing>release-delivery-accept__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -2190,7 +2190,7 @@
         <di:waypoint x="1220" y="540" />
         <di:waypoint x="1420" y="540" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1288.5" y="550" width="63" height="44" />
+          <dc:Bounds x="1325.5" y="550" width="89" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="release-delivery-activate__Flow_9_di" bpmnElement="release-delivery-activate__Flow_9">
@@ -2200,7 +2200,7 @@
         <di:waypoint x="1880" y="146" />
         <di:waypoint x="1906" y="146" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1499" y="126" width="82" height="44" />
+          <dc:Bounds x="1498" y="126" width="84" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="release-delivery-activate__Flow_10_di" bpmnElement="release-delivery-activate__Flow_10">

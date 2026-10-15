@@ -2,6 +2,7 @@
 
 import hashlib
 import xml.etree.ElementTree as ET
+from datetime import timedelta
 
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring as safe_fromstring
@@ -138,8 +139,55 @@ def may_approve_model(user, revision) -> bool:
 
 
 def may_adopt(user, cycle) -> bool:
-    """transition("adopt")'s rule: the process owner, with execution rights in every participating unit."""
-    return user.pk == cycle.owner_id and _may(user, cycle, "execute")
+    """transition("adopt")'s rule: the process owner, with execution rights in every participating unit,
+    of a process that does not go live through a release."""
+    return user.pk == cycle.owner_id and _may(user, cycle, "execute") and not cycle_requires_change(cycle)
+
+
+def requires_change(process) -> bool:
+    """Critical processes, or those managing a critical service, go live only through a normal change
+    and a release; the others by their owner (the impact criterion of the change policy)."""
+    return (
+        process.criticality == m.Criticality.CRITICAL
+        or process.managed_services.filter(criticality=m.Criticality.CRITICAL)
+        .exclude(lifecycle=m.Lifecycle.RETIRED)
+        .exists()
+    )
+
+
+def cycle_requires_change(cycle) -> bool:
+    """Frozen when the TO BE was approved, so lowering the criticality afterwards does not skip the board."""
+    return bool(cycle.approval_snapshot.get("critical")) or requires_change(cycle.process)
+
+
+def record_owner_change(process, actor, *, title, evidence):
+    """Enter the owner's authorization in the change register as an implemented standard change."""
+    now = timezone.now()
+    change = m.ChangeAssessment(
+        operational_class="STANDARD",
+        owner_authorized_process=process,
+        title=title[:220],
+        description=evidence,
+        unit_id=process.unit_id,
+        owner=actor,
+        requester=actor,
+        planned_start=now,
+        planned_end=now + timedelta(minutes=1),
+        likelihood=1,
+        status=m.ChangeStatus.IMPLEMENTED,
+        decision_by=actor,
+        decision_at=now,
+        decision_notes=_("Authorized by the process owner."),
+        implementation_notes=evidence,
+    )
+    change.clean()
+    change.save()
+    # Direct through rows: the scope of a change already implemented is otherwise frozen.
+    m.ChangeAssessment.target_nodes.through.objects.create(
+        changeassessment=change, topologynode=process.topology_node
+    )
+    record_transition(change, actor, "PROCESS_OWNER_AUTHORIZATION", metadata={"process": str(process.pk)})
+    return change
 
 
 def may_verify(user, cycle) -> bool:
@@ -398,6 +446,8 @@ def start(
     architecture.lock()
     lock_catalog_links()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+        raise ValidationError(_("A process being retired takes no new improvement cycles."))
     cycle = ProcessCycle(
         process=process,
         unit=process.unit,
@@ -479,7 +529,8 @@ def start(
     cycle.baseline = latest_baseline(process)
     if cycle.baseline and not visible(actor).filter(pk=cycle.baseline.cycle_id).exists():
         raise PermissionDenied(_("The current baseline includes a restricted process scope."))
-    cycle.state = "DESIGN" if cycle.baseline else "ANALYZE"
+    # A planned process has no current practice to model: it is designed from the start.
+    cycle.state = "DESIGN" if cycle.baseline or process.lifecycle == m.Lifecycle.PLANNED else "ANALYZE"
     cycle.scope_snapshot = {
         "name": process.name,
         "purpose": process.purpose,
@@ -505,7 +556,7 @@ def start(
             )
     record_transition(cycle, actor, "BPM_STARTED")
     _sync_owner_task(cycle)
-    create_revision(actor, cycle, "TO_BE" if cycle.baseline else "AS_IS")
+    create_revision(actor, cycle, "TO_BE" if cycle.state == "DESIGN" else "AS_IS")
     if previous and previous.state not in TERMINAL:
         # The follow-up replaces the stale cycle, so the process keeps one open cycle.
         transition(
@@ -523,7 +574,7 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
     cycle = locked(actor, cycle)
     if cycle.state not in {"ANALYZE", "DESIGN"} or purpose not in {"AS_IS", "TO_BE"}:
         raise ValidationError(_("Models can be prepared during analysis and design."))
-    if purpose == "TO_BE" and not cycle.baseline_id:
+    if purpose == "TO_BE" and not cycle.baseline_id and cycle.process.lifecycle != m.Lifecycle.PLANNED:
         raise ValidationError(_("Verify the AS IS baseline first."))
     if purpose == "AS_IS" and cycle.baseline_id:
         raise ValidationError(_("This cycle already has its AS IS baseline."))
@@ -1100,11 +1151,21 @@ def delivery_ready(row):
     return True
 
 
-def readiness(cycle, viewer=None):
-    """What still blocks adoption; ``viewer`` hides the records they cannot read."""
+def readiness(cycle, viewer=None, exclude_stage=None, released=False):
+    """What still blocks adoption; ``viewer`` hides the records they cannot read.
+
+    A ``released`` version goes live through its production stage, the implementation item itself;
+    ``exclude_stage`` is that stage: it and its change are what is being checked, not blockers."""
     from core.issues import Issue
 
     rows = list(cycle.deliveries.select_related(*BPM_TARGETS))
+    if exclude_stage is not None:
+        rows = [
+            row
+            for row in rows
+            if not (row.kind == "stage" and row.stage_id == exclude_stage.pk)
+            and not (row.kind == "change" and row.change_id and row.change_id == exclude_stage.change_id)
+        ]
     waived = waivers(cycle)
     issues = []
     for r in rows:
@@ -1134,11 +1195,15 @@ def readiness(cycle, viewer=None):
         else:
             text = _("Complete %(kind)s: %(title)s") % {"kind": LABELS[r.kind], "title": target}
             issues.append(Issue(text, url=target_url(r)))
-    if not any(
-        r.required
-        and r.pk not in waived
-        and r.kind in {"task", "project", "change", "stage", "transition", "handover"}
-        for r in rows
+    if (
+        not released
+        and exclude_stage is None
+        and not any(
+            r.required
+            and r.pk not in waived
+            and r.kind in {"task", "project", "change", "stage", "transition", "handover"}
+            for r in rows
+        )
     ):
         issues.append(
             _("Link at least one required implementation item: task, project, change, release or handover.")
@@ -1151,6 +1216,54 @@ def readiness(cycle, viewer=None):
             _("The operational baseline changed. Start a follow-up cycle against the current baseline.")
         )
     return issues
+
+
+def adopt_release(revision, actor, evidence):
+    """A critical process version goes live when its production stage is accepted."""
+    if latest_baseline(revision.cycle.process) == revision:
+        return  # a re-projection of the version already in force
+    cycle = ProcessCycle.objects.select_for_update().get(pk=revision.cycle_id)
+    if cycle.state != "IMPLEMENT" or cycle.selected_id != revision.pk:
+        raise ValidationError(_("The improvement cycle is not implementing this process version."))
+    adopt_selected(cycle, actor, evidence)
+    changed(cycle, actor, "BPM_ADOPT", evidence=evidence)
+
+
+def scope_changed(cycle) -> bool:
+    approved = {key: value for key, value in cycle.approval_snapshot.items() if key != "critical"}
+    return design_snapshot(cycle) != approved
+
+
+def adopt_selected(cycle, actor, evidence):
+    """The approved TO BE becomes the operational baseline; a planned process comes into force."""
+    process = m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+    ProcessBaselineAdoption.objects.create(
+        process=process,
+        revision=cycle.selected,
+        accepted_by=actor,
+        evidence=evidence,
+        delivery_snapshot=cycle.approval_snapshot["deliveries"],
+    )
+    cycle.state = "MEASURE"
+    if process.lifecycle == m.Lifecycle.PLANNED:
+        process.lifecycle = m.Lifecycle.ACTIVE
+        process.save(update_fields=["lifecycle", "updated_at"])
+        record_transition(
+            process, actor, "LIFECYCLE", metadata={"from": "PLANNED", "to": "ACTIVE", "reason": evidence}
+        )
+    for candidate in reviewer_queryset(
+        roles=[CAP], unit_id=cycle.unit_id, exclude_user_ids={cycle.owner_id, cycle.created_by_id}
+    ):
+        if not _may(candidate, cycle, "review"):
+            continue
+        notify(
+            candidate,
+            key=f"bpm-verify:{cycle.pk}:{candidate.pk}",
+            title=gettext_lazy("Process improvement awaiting effectiveness review"),
+            message=cycle.title,
+            link=reverse("management:bpm-cycle", args=[cycle.pk]),
+            about=cycle,
+        )
 
 
 def design_snapshot(cycle):
@@ -1290,7 +1403,12 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
             cycle.baseline, cycle.state = revision, "DESIGN"
         else:
             cycle.selected, cycle.state = revision, "IMPLEMENT"
-            cycle.approval_snapshot = design_snapshot(cycle)
+            # Whether it goes live through a change is frozen with the approved design.
+            cycle.approval_snapshot = design_snapshot(cycle) | {"critical": requires_change(cycle.process)}
+            if cycle.approval_snapshot["critical"]:
+                from governance.services.releases import create_process_version
+
+                create_process_version(revision)
         # Sibling models still under review lost their decision; close their tasks.
         _reset_reviews(cycle, notify_authors=False)
     changed(cycle, actor, "BPM_MODEL_" + operation.upper(), revision=str(revision.pk), evidence=evidence)
@@ -1346,36 +1464,30 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
         if actor.pk != cycle.owner_id:
             raise PermissionDenied(_("The process owner must accept operational adoption."))
         m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+        if cycle_requires_change(cycle):
+            raise ValidationError(
+                _(
+                    "This process is critical: its new version goes live through a normal change "
+                    "and a production release in Releases."
+                )
+            )
         if issues := readiness(cycle):
             raise ValidationError(issues)
-        if design_snapshot(cycle) != cycle.approval_snapshot:
+        if scope_changed(cycle):
             raise ValidationError(
                 _("The approved implementation scope changed. Return to design for review.")
             )
         for row in cycle.deliveries.all():
             if row.target:
                 validate_target(actor, cycle, row.target)
-        ProcessBaselineAdoption.objects.create(
-            process=cycle.process,
-            revision=cycle.selected,
-            accepted_by=actor,
+        adopt_selected(cycle, actor, evidence)
+        record_owner_change(
+            cycle.process,
+            actor,
+            title=_("Process version %(version)s adopted: %(process)s")
+            % {"version": cycle.selected.semver, "process": cycle.process.name},
             evidence=evidence,
-            delivery_snapshot=cycle.approval_snapshot["deliveries"],
         )
-        cycle.state = "MEASURE"
-        for candidate in reviewer_queryset(
-            roles=[CAP], unit_id=cycle.unit_id, exclude_user_ids={cycle.owner_id, cycle.created_by_id}
-        ):
-            if not _may(candidate, cycle, "review"):
-                continue
-            notify(
-                candidate,
-                key=f"bpm-verify:{cycle.pk}:{candidate.pk}",
-                title=gettext_lazy("Process improvement awaiting effectiveness review"),
-                message=cycle.title,
-                link=reverse("management:bpm-cycle", args=[cycle.pk]),
-                about=cycle,
-            )
     elif operation == "verify" and cycle.state == "MEASURE":
         if actor.pk in {cycle.owner_id, cycle.created_by_id}:
             raise ValidationError(_("Effectiveness requires an independent reviewer."))
@@ -1409,6 +1521,10 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
                 )
         cycle.measurement, cycle.outcome, cycle.verification = measurement, outcome, evidence
         cycle.reviewed_by, cycle.reviewed_at, cycle.state = actor, timezone.now(), "CLOSED"
+    elif operation == "register_version" and cycle.state == "IMPLEMENT" and cycle_requires_change(cycle):
+        from governance.services.releases import create_process_version
+
+        create_process_version(cycle.selected)
     elif operation == "redesign" and cycle.state == "IMPLEMENT":
         cycle.state, cycle.selected, cycle.approval_snapshot = "DESIGN", None, {}
     elif operation == "defer" and cycle.state in {"ANALYZE", "DESIGN", "IMPLEMENT"}:

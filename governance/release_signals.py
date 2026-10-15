@@ -6,7 +6,15 @@ from django.db.models.signals import m2m_changed, post_save, pre_delete, pre_sav
 from django.dispatch import receiver
 from django.utils.translation import gettext
 
-from governance.models import Application, ConfigurationItem, GuidingDocument, Product, Service, TopologyEdge
+from governance.models import (
+    Application,
+    ConfigurationItem,
+    GuidingDocument,
+    ITProcess,
+    Product,
+    Service,
+    TopologyEdge,
+)
 from governance.release_models import (
     ItemVersion,
     Release,
@@ -61,6 +69,7 @@ def protect_catalog_content(sender, instance, raw=False, **kwargs):
 @receiver(post_save, sender=ConfigurationItem)
 @receiver(post_save, sender=TechnicalDocument)
 @receiver(post_save, sender=GuidingDocument)
+@receiver(post_save, sender=ITProcess)
 def sync_version_scope(sender, instance, raw=False, **kwargs):
     if raw:
         return
@@ -71,6 +80,7 @@ def sync_version_scope(sender, instance, raw=False, **kwargs):
         ConfigurationItem: "configuration_item",
         TechnicalDocument: "technical_document",
         GuidingDocument: "guiding_document",
+        ITProcess: "process",
     }[sender]
     # Unit ownership belongs to the catalogue; version content remains unchanged.
     ItemVersion.objects.filter(**{field: instance}).exclude(unit_id=instance.unit_id).update(

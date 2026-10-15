@@ -13,6 +13,7 @@
   <div class="page-header-actions">
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' process.pk %}{% endscope_link %}">{% translate "Process improvement" %}</a>
+    {% module_link "management:process-lifecycle" hide %}{% if critical %}{% translate "Critical processes retire through an implemented normal change covering them; first announce the retirement." as lifecycle_hint %}{% else %}{% translate "The process owner retires a process that is not critical; first announce the retirement." as lifecycle_hint %}{% endif %}{% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url changes=retirement_changes ask_change=ask_retirement_change hint=lifecycle_hint %}{% endmodule_link %}
     {% if can_edit %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-edit' process.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -36,6 +37,14 @@
     </div>
     <div><dt>{% translate "Criticality" %}</dt><dd>{{ process.get_criticality_display }}</dd></div>
     <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ process.get_lifecycle_display }}</dd></div>
+    <div>
+      <dt>{% translate "Version in force" %}</dt>
+      <dd>{% if adoption %}{% with version=adoption.revision.release_version %}{% if version %}{% module_link "management:release-record" %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}" title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}<span title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</span>{% endif %}{% endwith %} · {{ adoption.created_at|date:"SHORT_DATE_FORMAT" }} · {{ adoption.accepted_by.get_full_name|default:adoption.accepted_by.username }}{% else %}—{% endif %}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Goes live through" %}</dt>
+      <dd>{% if critical %}{% translate "Normal change and release" %}{% else %}{% translate "Owner adoption" %}{% endif %}</dd>
+    </div>
     <div>
       <dt>{% translate "Last revision" %}</dt>
       <dd>{{ process.last_review|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd>

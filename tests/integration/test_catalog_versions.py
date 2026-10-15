@@ -27,7 +27,8 @@ def actor(user_factory, unit):
     return actor
 
 
-@pytest.fixture(params=list(TARGETS))
+# Process versions come only from approved TO BE models (test_process_release.py), not this form.
+@pytest.fixture(params=[field for field in TARGETS if field != "process"])
 def catalog_item(request, actor, unit):
     field = request.param
     models = {

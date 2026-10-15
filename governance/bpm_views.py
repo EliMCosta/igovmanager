@@ -599,6 +599,26 @@ def cycle_guidance(user, cycle, revisions, labels):
             % {"kind": bpm.LABELS[event.metadata["kind"]], "reason": event.metadata["reason"]}
             for event in bpm.waivers(cycle).values()
         ]
+        if bpm.cycle_requires_change(cycle):
+            # A critical process goes live when its production stage is accepted (ITIL release).
+            from governance.release_models import ItemVersion
+
+            version = ItemVersion.objects.filter(process_revision=cycle.selected_id).first()
+            route = (
+                Issue(
+                    _("Plan its release: a pilot stage, then production under a normal change"),
+                    url=reverse("management:release-record", args=["versions", version.pk]),
+                )
+                if version
+                else Issue(_("Register the version for release"), url=url + "#decision-register_version")
+            )
+            return result | {
+                "action": _(
+                    "Release the version: its production stage, accepted by the process owner, adopts it"
+                ),
+                "can_act": None,
+                "pending": [route, *bpm.readiness(cycle, viewer=user, released=True), *waived],
+            }
         if issues := bpm.readiness(cycle, viewer=user):
             return result | {
                 "action": _("Complete the delivery work required before adoption"),
@@ -699,6 +719,13 @@ def detail(request, pk):
             ("adopt", _("Accept and adopt TO BE"), "execute"),
             ("redesign", _("Return to design"), "update"),
         ]
+        if (
+            bpm.cycle_requires_change(cycle)
+            and not ProcessModelRevision.objects.filter(
+                pk=cycle.selected_id, release_version__isnull=False
+            ).exists()
+        ):
+            actions.append(("register_version", _("Register the version for release"), "update"))
     if cycle.state == "MEASURE":
         actions.append(("verify", _("Record effectiveness review"), "review"))
     if cycle.state in {"ANALYZE", "DESIGN", "IMPLEMENT"}:
@@ -782,7 +809,10 @@ def detail(request, pk):
             .exists()
             and (
                 cycle.state in {"CLOSED", "CANCELLED"}
-                or (cycle.state == "IMPLEMENT" and bpm.latest_baseline(cycle.process).pk != cycle.baseline_id)
+                or (
+                    cycle.state == "IMPLEMENT"
+                    and getattr(bpm.latest_baseline(cycle.process), "pk", None) != cycle.baseline_id
+                )
             ),
             "can_route": cycle.state in bpm.ROUTING,
             "finished": finished,

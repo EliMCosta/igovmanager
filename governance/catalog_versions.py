@@ -24,6 +24,7 @@ TARGETS = {
     "configuration_item": ("management:configuration-item-detail", gettext_lazy("Configuration item")),
     "technical_document": ("management:release-record", gettext_lazy("Technical document")),
     "guiding_document": ("management:guiding-document-detail", gettext_lazy("Guiding document")),
+    "process": ("management:process-detail", gettext_lazy("Process")),
 }
 
 
@@ -71,8 +72,10 @@ def item_context(request, field, item, *, version_screen=False):
         "catalog_versions_url": url + "?tab=versions",
         "catalog_tab": active,
         "catalog_can_read": can_read,
+        # Process versions come from approved TO BE models, not from this form.
         "catalog_create_url": reverse("management:release-version-create") + f"?target={field}:{item.pk}"
         if can_read
+        and field != "process"
         and has_action_capability(
             request.user, services.VERSION_CAP, "create", unit_id=str(item.unit_id or "")
         )

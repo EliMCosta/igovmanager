@@ -46,6 +46,13 @@ class GovernanceBody(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Members"),
     )
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    change_authority = models.BooleanField(
+        default=False,
+        verbose_name=gettext_lazy("Change advisory board"),
+        help_text=gettext_lazy(
+            "Its members deliberate on the normal changes of its unit, or of every unit when global."
+        ),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Governance body")

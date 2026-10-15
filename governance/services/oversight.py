@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -32,6 +33,7 @@ from governance.models import (
     DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
+    GovernanceBody,
     GovernanceDecision,
     IndicatorMeasurement,
     MeasurementResult,
@@ -76,6 +78,41 @@ CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
 DECISION_WRITE_ROLES = (CapabilityCode.GOVERNANCE_MANAGE,)
 DECISION_OPEN_STATUSES = {DecisionStatus.OPEN, DecisionStatus.IN_PROGRESS}
+
+
+def change_board(unit_id):
+    """The change advisory board deliberating on the unit's normal changes: its own, else the global one."""
+    return (
+        GovernanceBody.objects.filter(active=True, change_authority=True)
+        .filter(Q(unit_id=unit_id) | Q(unit__isnull=True))
+        .order_by(F("unit").asc(nulls_last=True), "code")
+        .first()
+    )
+
+
+def board_member_ids(board) -> set:
+    if board is None:
+        return set()
+    return {board.chair_id, *board.members.values_list("pk", flat=True)} - {None}
+
+
+def require_board_member(change, user):
+    """Normal changes are decided by a member of the change advisory board (ITIL change authority)."""
+    if change.operational_class != "NORMAL":
+        return None
+    board = change_board(change.unit_id)
+    if board is None:
+        raise ValidationError(
+            gettext(
+                "Register the change advisory board — a governance body marked as such — "
+                "before submitting normal changes."
+            )
+        )
+    if user.pk not in board_member_ids(board):
+        raise ValidationError(
+            gettext("Normal changes are decided by a member of %(board)s.") % {"board": board.name}
+        )
+    return board
 
 
 def continuity_attention(today):
@@ -223,6 +260,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
         unit_id=change.unit_id,
         exclude_user_ids={actor.pk, change.requester_id, change.owner_id},
     )
+    require_board_member(change, reviewer)
     targets = list(change.target_nodes.select_related("service", "process", "contract", "supplier"))
     if not targets:
         raise ValidationError(
@@ -363,7 +401,10 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
 
 
 @transaction.atomic
-def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str) -> ChangeAssessment:
+def decide_change(
+    change: ChangeAssessment, actor, *, approve: bool, notes: str, meeting_date=None, minutes_url: str = ""
+) -> ChangeAssessment:
+    """Records the decision; a normal change's is the board's deliberation, kept as its governance decision."""
     from governance.services.releases import lock_releases
     from governance.services.service_management import capture_authorization
 
@@ -385,13 +426,45 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
     )
     if not notes.strip():
         raise ValidationError(gettext("Record the justification for the decision."))
+    if board := require_board_member(change, actor):
+        meeting_date = meeting_date or timezone.localdate()
+        if meeting_date > timezone.localdate():
+            raise ValidationError(gettext("The meeting date cannot be in the future."))
+        if minutes_url := minutes_url.strip():
+            URLValidator()(minutes_url)
+        # A change can be decided again after a return or a stale approval: number its deliberations.
+        base = change.external_reference[:50]
+        count = GovernanceDecision.objects.filter(
+            unit_id=change.unit_id, reference__startswith=f"{base}-"
+        ).count()
+        change.committee_decision = GovernanceDecision.objects.create(
+            reference=f"{base}-{count + 1}",
+            title=change.title,
+            unit_id=change.unit_id,
+            decision_body=board,
+            decided_on=meeting_date,
+            decision=gettext("Normal change approved.") if approve else gettext("Normal change rejected."),
+            rationale=notes.strip(),
+            owner=change.owner,
+            status=DecisionStatus.IMPLEMENTED,
+            evidence_url=minutes_url,
+        )
     if approve:
         capture_authorization(change, actor)
     change.status = ChangeStatus.APPROVED if approve else ChangeStatus.REJECTED
     change.decision_by = actor
     change.decision_at = timezone.now()
     change.decision_notes = notes.strip()
-    change.save(update_fields=["status", "decision_by", "decision_at", "decision_notes", "updated_at"])
+    change.save(
+        update_fields=[
+            "status",
+            "decision_by",
+            "decision_at",
+            "decision_notes",
+            "committee_decision",
+            "updated_at",
+        ]
+    )
     recipient = change.assessed_by or change.owner
     notify(
         recipient,
@@ -410,7 +483,8 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
         change,
         actor,
         "APPROVE" if approve else "REJECT",
-        metadata={"notes": change.decision_notes},
+        metadata={"notes": change.decision_notes}
+        | ({"deliberation": str(change.committee_decision_id)} if board else {}),
     )
     return change
 
@@ -553,6 +627,7 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
         unit_id=change.unit_id,
         exclude_user_ids={change.requester_id, change.assessed_by_id, change.owner_id},
     )
+    require_board_member(change, reviewer)
     previous_id = change.decision_reviewer_id
     if previous_id == reviewer.pk:
         raise ValidationError(gettext("Select a different reviewer from the current one."))
@@ -925,7 +1000,9 @@ def change_next_action(
     owner = person_label(change.owner)
     if workflow["is_in_review"]:
         return {
-            "action": gettext("Approve or reject the change, or return it"),
+            "action": gettext("Record the change advisory board's deliberation, or return the change")
+            if change.operational_class == "NORMAL"
+            else gettext("Approve or reject the change, or return it"),
             "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
             "step": 2,
             "can_act": workflow["can_decide"],

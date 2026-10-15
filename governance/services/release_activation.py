@@ -161,7 +161,11 @@ def finish_activation(operation, data, actor=None):
         and stage.target.environment == "PRODUCTION"
         and stage.target.audience in stage.target.GENERAL_AUDIENCES
     ):
-        releases.project_catalog(releases.stage_versions(stage))
+        releases.project_catalog(
+            releases.stage_versions(stage),
+            actor=actor or operation.requested_by,
+            evidence=f"{stage.release} · {stage.title}: {stage.acceptance_notes}",
+        )
     if stage.change_id:
         consolidate_change(stage.change)
     release = stage.release

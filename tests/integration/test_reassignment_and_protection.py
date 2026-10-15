@@ -40,7 +40,7 @@ from governance.services.oversight import (
 )
 from tests.support import compliance as compliance_cases
 from tests.support.compliance_assessment_tests import assessment_setup as assessment_setup
-from tests.support.governance_oversight import reference
+from tests.support.governance_oversight import join_change_board, reference
 from tests.support.grc_governance import _catalog, _draft_revision
 from tests.support.work import grant_work_management
 from work.models import Project, Task, TaskPoolPolicy, TaskStatus
@@ -67,6 +67,7 @@ def _change(unit, owner, reviewer):
     change.target_nodes.add(
         ConfigurationItem.objects.create(name="LB", description="LB", unit=unit).topology_node
     )
+    join_change_board(unit, reviewer)
     return assess_change(change, owner, reviewer), "decision_reviewer"
 
 
@@ -204,6 +205,8 @@ def test_task_reassignment_delegates_to_the_source_service(request, build, unit,
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     replacement = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     RoleAssignment.objects.create(user=replacement, role_id=Role.COMPLIANCE_MANAGER)
+    # A normal change's decision moves only between members of the change advisory board.
+    join_change_board(unit, replacement)
     # Sees the source and takes part in tasks, but lacks the source's review/ownership rights.
     invalid = user_factory(role=Role.VIEWER)
     participant = AccessRole.objects.create(code="TEST_TASK_PARTICIPANT", name="Participant")

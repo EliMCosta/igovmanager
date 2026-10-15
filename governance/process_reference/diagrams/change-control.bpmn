@@ -62,7 +62,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_assess" name="Assess impact and authorization route" calledElement="Process_change-control-assess">
-      <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.</bpmn:documentation>
+      <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way. For a normal change the reviewer is a member of the change advisory board of the change unit, or of the global board.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
@@ -91,7 +91,7 @@
       <bpmn:outgoing>Flow_31</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_review" name="Review change independently" calledElement="Process_change-control-review">
-      <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.</bpmn:documentation>
+      <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board.</bpmn:documentation>
       <bpmn:incoming>Flow_31</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
@@ -298,7 +298,7 @@
     <bpmn:participant id="change-control-assess__Pool" name="Assess impact and authorization route" processRef="Process_change-control-assess" />
   </bpmn:collaboration>
   <bpmn:process id="Process_change-control-assess" isExecutable="false">
-    <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.</bpmn:documentation>
+    <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way. For a normal change the reviewer is a member of the change advisory board of the change unit, or of the global board.</bpmn:documentation>
     <bpmn:laneSet id="change-control-assess__LaneSet">
       <bpmn:lane id="change-control-assess__Lane_0" name="Change manager">
         <bpmn:flowNodeRef>change-control-assess__Event_start</bpmn:flowNodeRef>
@@ -311,7 +311,7 @@
       <bpmn:outgoing>change-control-assess__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="change-control-assess__Activity_change_control_assess_1" name="Assess impact and authorization route">
-      <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way.</bpmn:documentation>
+      <bpmn:documentation>A holder of change execution authority captures impact, affected services, processes, contracts and concurrent changes, and designates a reviewer with change review authority other than the assessor, requester and owner. An approved change whose authorization is outdated is resubmitted the same way. For a normal change the reviewer is a member of the change advisory board of the change unit, or of the global board.</bpmn:documentation>
       <bpmn:incoming>change-control-assess__Flow_1</bpmn:incoming>
       <bpmn:outgoing>change-control-assess__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -354,7 +354,7 @@
     <bpmn:participant id="change-control-review__Pool" name="Review change independently" processRef="Process_change-control-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_change-control-review" isExecutable="false">
-    <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.</bpmn:documentation>
+    <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision. A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board.</bpmn:documentation>
     <bpmn:laneSet id="change-control-review__LaneSet">
       <bpmn:lane id="change-control-review__Lane_0" name="Designated reviewer">
         <bpmn:flowNodeRef>change-control-review__Event_start</bpmn:flowNodeRef>
@@ -382,7 +382,7 @@
       <bpmn:outgoing>change-control-review__Flow_3</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="change-control-review__Activity_change_control_review_reassign" name="Reassign the change decision">
-      <bpmn:documentation>A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified.</bpmn:documentation>
+      <bpmn:documentation>A holder of change review reassignment authority designates another eligible reviewer, not the requester, assessor or owner, with a reason. The new reviewer is notified. For a normal change the new reviewer is also a member of the change advisory board.</bpmn:documentation>
       <bpmn:incoming>change-control-review__Flow_3</bpmn:incoming>
       <bpmn:outgoing>change-control-review__Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -393,7 +393,7 @@
       <bpmn:outgoing>change-control-review__Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="change-control-review__Activity_change_control_review_1" name="Review change independently">
-      <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date.</bpmn:documentation>
+      <bpmn:documentation>The designated reviewer, never the requester, assessor or owner, approves, rejects or returns the change with the decision evidence. Approval captures the authorization; an emergency change needs its reason and a post-change review date. A normal change is decided by a member of the change advisory board, who records the meeting date and minutes; the deliberation is kept as the board's governance decision.</bpmn:documentation>
       <bpmn:incoming>change-control-review__Flow_6</bpmn:incoming>
       <bpmn:outgoing>change-control-review__Flow_5</bpmn:outgoing>
     </bpmn:userTask>

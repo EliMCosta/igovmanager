@@ -25,6 +25,7 @@ from governance.services.releases import (
 from governance.services.service_management import approve_record
 from integrations.release_models import ReleaseExecutor
 from integrations.release_transport import apply_callback, dispatch_release
+from tests.support.governance_oversight import join_change_board
 
 
 @pytest.fixture
@@ -40,6 +41,7 @@ def release_actor(user_factory, unit):
 def release_reviewer(user_factory, release_actor, unit):
     reviewer = user_factory(role=None)
     RoleAssignment.objects.create(user=reviewer, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=unit)
+    join_change_board(unit, reviewer)
     return reviewer
 
 

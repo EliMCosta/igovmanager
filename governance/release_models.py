@@ -18,6 +18,7 @@ TARGET_FIELDS = (
     "configuration_item",
     "technical_document",
     "guiding_document",
+    "process",
 )
 
 
@@ -105,6 +106,13 @@ class VersionTarget(models.Model):
         blank=True,
         verbose_name=gettext_lazy("Guiding document"),
     )
+    process = models.ForeignKey(
+        "governance.ITProcess",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Process"),
+    )
 
     class Meta:
         abstract = True
@@ -177,6 +185,15 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         null=True,
         blank=True,
         verbose_name=gettext_lazy("Guiding revision"),
+    )
+    # A critical process version is its approved TO BE model, released like any catalog item.
+    process_revision = models.OneToOneField(
+        "governance.ProcessModelRevision",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="release_version",
+        verbose_name=gettext_lazy("Process model"),
     )
     file = models.FileField(
         upload_to=artifact_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV file")
@@ -261,6 +278,20 @@ class ItemVersion(VersionTarget, ValidatedRecord):
             raise ValidationError(gettext("Guiding document requires the original revision."))
         if self.guiding_revision_id and self.guiding_revision.document_id != self.guiding_document_id:
             raise ValidationError(gettext("The revision belongs to another document."))
+        if bool(self.process_id) != bool(self.process_revision_id):
+            raise ValidationError(gettext("A process version requires its approved TO BE model."))
+        if self.process_revision_id:
+            revision = self.process_revision
+            if (
+                revision.version_process_id != self.process_id
+                or revision.purpose != "TO_BE"
+                or revision.state != "APPROVED"
+            ):
+                raise ValidationError(gettext("Use an approved TO BE model of this process."))
+            if self.label != revision.semver:
+                raise ValidationError({"label": gettext("Use the semantic version of the process model.")})
+            if self.content != {"model_digest": revision.digest}:
+                raise ValidationError({"content": gettext("The content is the digest of the process model.")})
         validate_version_content(self)
         old = type(self).objects.filter(pk=self.pk).first()
         if old:
@@ -283,6 +314,7 @@ class ItemVersion(VersionTarget, ValidatedRecord):
                     "size",
                     "original_name",
                     "guiding_revision_id",
+                    "process_revision_id",
                 )
                 if any(getattr(old, field) != getattr(self, field) for field in frozen):
                     raise ValidationError(gettext("The version is immutable; create a new version."))

@@ -22,6 +22,7 @@ from governance.models import (
     Application,
     ChangeAssessment,
     ConfigurationItem,
+    ITProcess,
     Product,
     Service,
     TopologyEdge,
@@ -70,6 +71,8 @@ CATALOG_FIELDS = {
     },
     "technical_document": ("title", "description"),
     "guiding_document": ("title", "summary"),
+    # A process version carries the digest of its approved model, not catalog fields.
+    "process": ("model_digest",),
 }
 CATALOG_MODELS = {
     "product": Product,
@@ -130,6 +133,8 @@ def visible_versions(actor):
             if name == "technical_document"
             else "governance.guiding_documents.manage"
             if name == "guiding_document"
+            else CapabilityCode.PROCESSES_MANAGE
+            if name == "process"
             else None
         )
         targets = authorized_queryset(model.objects.all(), actor, capability=cap)
@@ -187,6 +192,8 @@ def validate_version_content(version):
 @transaction.atomic
 def create_version(*, actor, target, label, content=None, origin=None, notes="", guiding_revision=None):
     lock_releases()
+    if isinstance(target, ITProcess):
+        raise ValidationError(gettext("A process version comes from the approval of its TO BE model."))
     field = (
         "guiding_document"
         if guiding_revision
@@ -262,6 +269,71 @@ def notified_approvers(version):
     return approvers.filter(
         pk__in=[user.pk for user in approvers if visible_versions(user).filter(pk=version.pk).exists()]
     )
+
+
+@transaction.atomic
+def create_process_version(revision):
+    """The approved TO BE of a critical process, ready to release: its independent model review
+    is the version's approval."""
+    lock_releases()
+    existing = ItemVersion.objects.filter(process_revision=revision).first()
+    if existing:
+        return existing
+    process = revision.cycle.process
+    version = ItemVersion(
+        process=process,
+        process_revision=revision,
+        label=revision.semver,
+        unit_id=process.unit_id,
+        owner=process.owner,
+        created_by=revision.submitted_by or revision.created_by,
+        content={"model_digest": revision.digest},
+        notes=revision.title,
+        state=ItemVersion.State.READY,
+        approved_by=revision.approved_by,
+        approved_at=revision.approved_at,
+    )
+    version.save()
+    record_transition(
+        version, revision.approved_by, "CREATE", metadata={"process_revision": str(revision.pk)}
+    )
+    return version
+
+
+def process_stage_blockers(stage, versions):
+    """A process version goes live on the production stage only with a normal change, the cycle ready
+    and its owner accepting the stage."""
+    from governance.services import bpm
+
+    errors = []
+    for version in versions:
+        if not version.process_revision_id:
+            continue
+        process, cycle = version.process, version.process_revision.cycle
+        acceptor = stage.acceptance_owner or stage.release.owner
+        if acceptor.pk != process.owner_id:
+            errors.append(
+                gettext("The process owner accepts the stages of %(process)s.") % {"process": process.name}
+            )
+        elif not has_action_capability(acceptor, RELEASE_CAP, "approve", unit_id=str(stage.unit_id or "")):
+            errors.append(
+                gettext("Grant the process owner of %(process)s the approval of release stages.")
+                % {"process": process.name}
+            )
+        if stage.target.environment != DeploymentTarget.Environment.PRODUCTION:
+            continue
+        if stage.change_id and stage.change.operational_class != "NORMAL":
+            errors.append(gettext("A process version goes live only through a normal change."))
+        if cycle.state != "IMPLEMENT" or cycle.selected_id != version.process_revision_id:
+            errors.append(
+                gettext("The improvement cycle of %(process)s is not implementing this version.")
+                % {"process": process.name}
+            )
+            continue
+        if bpm.scope_changed(cycle):
+            errors.append(gettext("The approved implementation scope changed. Return to design for review."))
+        errors.extend(bpm.readiness(cycle, exclude_stage=stage))
+    return errors
 
 
 def validate_dependency(dep):
@@ -694,6 +766,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
     except ValidationError as exc:
         errors.extend(exc.messages)
     errors.extend(delivery_blockers(stage))
+    errors.extend(process_stage_blockers(stage, versions))
     if stage.support_changed and not stage.support_instructions.strip():
         errors.append(gettext("Record updated support instructions before delivery."))
     if stage.activation_required and not (
@@ -997,7 +1070,11 @@ def accept_stage(*, actor, stage, notes):
             gettext("The person responsible shall record the acceptance of an implemented stage.")
         )
     versions = stage_versions(stage)
-    errors = delivery_blockers(stage) + version_readiness(versions, on_date=timezone.localdate(), actor=actor)
+    errors = (
+        delivery_blockers(stage)
+        + version_readiness(versions, on_date=timezone.localdate(), actor=actor)
+        + process_stage_blockers(stage, versions)
+    )
     if errors:
         raise ValidationError(errors)
     if stage.activation_required:
@@ -1023,7 +1100,7 @@ def accept_stage(*, actor, stage, notes):
         stage.target.environment == "PRODUCTION"
         and stage.target.audience in DeploymentTarget.GENERAL_AUDIENCES
     ):
-        project_catalog(versions)
+        project_catalog(versions, actor=actor, evidence=f"{stage.release} · {stage.title}: {notes}")
     event(stage.release, actor, "ACCEPTED", notes, stage)
     if stage.change_id:
         from governance.services.service_management import consolidate_change
@@ -1046,7 +1123,13 @@ def complete_if_done(release, actor) -> bool:
     return done
 
 
-def project_catalog(versions):
+def project_catalog(versions, *, actor=None, evidence=""):
+    """``actor`` and ``evidence`` record the adoption of the process versions that go live."""
+    from governance.services import bpm
+
+    for version in versions:
+        if version.process_revision_id:
+            bpm.adopt_release(version.process_revision, actor, evidence)
     token = projection_write.set(True)
     try:
         versions = [
@@ -1082,6 +1165,15 @@ def validate_rollback(stage, actor):
     from integrations.release_models import ReleaseExecution
 
     require(actor, ROLLBACK_CAP, "execute", stage.unit_id)
+    if (
+        stage.state == ReleaseStage.State.ACCEPTED
+        and stage.target.environment == DeploymentTarget.Environment.PRODUCTION
+        and any(version.process_revision_id for version in stage_versions(stage))
+    ):
+        # Its acceptance adopted the process version: remedy it with a new version or a suspension.
+        raise ValidationError(
+            gettext("A process version in force is not rolled back: release a new version or suspend it.")
+        )
     if not stage.planned_start <= timezone.now() < stage.planned_end:
         raise ValidationError(
             gettext("Reversion outside the authorized window; register a new stage with approved change.")

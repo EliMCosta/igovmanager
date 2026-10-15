@@ -30,6 +30,7 @@ from governance.models import (
 )
 from governance.services.oversight import assess_change, decide_change, return_change
 from governance.services.responsibilities import collect_open_responsibilities
+from tests.support.governance_oversight import join_change_board
 from tests.support.governance_oversight import reference as reference
 from tests.support.planning_helpers import planned_objective as planned_objective
 from tests.support.planning_workspace import planning_case as planning_case
@@ -280,6 +281,7 @@ def test_change_assessment_snapshots_blast_radius_and_requires_independent_decis
         likelihood=3,
     )
     change.target_nodes.add(component.topology_node)
+    join_change_board(unit, approver)
     assess_change(change, assessor, approver)
     change.refresh_from_db()
     assert change.status == ChangeStatus.ASSESSED
@@ -322,6 +324,7 @@ def test_change_cancel_allowed_before_approval_and_destroy_blocked_past_draft(cl
         likelihood=2,
     )
     change.target_nodes.add(target.topology_node)
+    join_change_board(unit, reviewer)
     assess_change(change, owner, reviewer)
     change.refresh_from_db()
     assert change.status == ChangeStatus.ASSESSED
@@ -540,6 +543,7 @@ def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user
         likelihood=2,
     )
     change.target_nodes.add(target.topology_node)
+    join_change_board(unit, reviewer)
     client.force_login(author)
 
     direct_state = client.patch(

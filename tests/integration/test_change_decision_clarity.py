@@ -11,7 +11,7 @@ from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance.models import Application, ChangeAssessment, ChangeStatus, ReferenceValueKind
 from governance.models.common import GuidingDocumentKind
 from governance.services.oversight import assess_change, close_change, decide_change, return_change
-from tests.support.governance_oversight import reference
+from tests.support.governance_oversight import join_change_board, reference
 
 
 def _change(unit, owner, status=ChangeStatus.DRAFT, **values):
@@ -153,6 +153,7 @@ def test_return_reason_heads_the_correction_form_and_leaves_after_resubmission(c
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     decider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     change = _change(unit, owner)
+    join_change_board(unit, decider)
     assess_change(change, owner, decider)
     return_change(change, decider, reason="Add the rollback plan.")
     client.force_login(owner)
@@ -186,6 +187,7 @@ def test_draft_can_be_withdrawn_and_rejected_change_duplicated(client, unit, use
     assert draft.status == ChangeStatus.CANCELLED
 
     rejected = _change(unit, owner, title="Rejected rotation")
+    join_change_board(unit, decider)
     assess_change(rejected, owner, decider)
     decide_change(rejected, decider, approve=False, notes="Window clashes with payroll.")
     copy_url = f"{reverse('management:change-create')}?copy={rejected.pk}"
@@ -200,6 +202,7 @@ def test_duplicate_belongs_to_whoever_copies_so_the_original_decider_cannot_deci
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     decider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     rejected = _change(unit, owner, title="Rejected rotation")
+    join_change_board(unit, decider)
     assess_change(rejected, owner, decider)
     decide_change(rejected, decider, approve=False, notes="Window clashes with payroll.")
     # Choosing affected items needs the topology permission real change requesters hold.

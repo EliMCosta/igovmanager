@@ -34,6 +34,7 @@ from core.permissions import (
     has_action_capability,
     scope_queryset,
 )
+from governance.bpm_models import ProcessBaselineAdoption
 from governance.forms import (
     ITProcessForm,
     ServiceForm,
@@ -557,6 +558,23 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     can_create = has_action_capability(
         request.user, CapabilityCode.PROCESSES_MANAGE, "create", unit_id=str(process.unit_id)
     )
+    from governance.services.portfolio import retirement_changes
+
+    can_edit = has_action_capability(
+        request.user, CapabilityCode.PROCESSES_MANAGE, "update", unit_id=str(process.unit_id)
+    )
+    critical = bpm.requires_change(process)
+    lifecycle_targets = [
+        target
+        for target in allowed_lifecycle_targets(process)
+        # A process that is not critical retires by its owner's hand.
+        if not (
+            process.lifecycle == Lifecycle.RETIRING
+            and target[0] == Lifecycle.RETIRED
+            and not critical
+            and request.user.pk != process.owner_id
+        )
+    ]
     readable_workflows = process_execution.readable_processes(request.user)
     supporting_workflows = [
         {
@@ -602,9 +620,19 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
             "can_add_child": can_create
             and process.classification_level != ITProcess.ClassificationLevel.TASK,
-            "can_edit": has_action_capability(
-                request.user, CapabilityCode.PROCESSES_MANAGE, "update", unit_id=str(process.unit_id)
-            ),
+            "can_edit": can_edit,
+            "critical": critical,
+            "adoption": ProcessBaselineAdoption.objects.filter(process=process)
+            .select_related("revision", "accepted_by")
+            .first()
+            if baseline
+            else None,
+            "lifecycle_targets": lifecycle_targets if can_edit else [],
+            "lifecycle_url": reverse("management:process-lifecycle", args=[process.pk]),
+            "ask_retirement_change": critical and process.lifecycle == Lifecycle.RETIRING,
+            "retirement_changes": scope_queryset(retirement_changes(process), request.user)
+            if critical and process.lifecycle == Lifecycle.RETIRING
+            else (),
         },
     )
 

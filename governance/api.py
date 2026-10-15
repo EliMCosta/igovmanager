@@ -8,6 +8,7 @@ from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_date
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -640,12 +641,13 @@ class LifecycleActionMixin:
             {
                 "target": serializers.ChoiceField(Lifecycle.choices),
                 "reason": serializers.CharField(required=False),
+                "change": serializers.UUIDField(required=False),
             },
         )
     )
     @decorators.action(detail=True, methods=["post"])
     def lifecycle(self, request, pk=None):
-        from governance.services.portfolio import transition_lifecycle
+        from governance.services.portfolio import retirement_change, transition_lifecycle
 
         try:
             item = transition_lifecycle(
@@ -653,6 +655,7 @@ class LifecycleActionMixin:
                 request.user,
                 str(request.data.get("target", "")),
                 reason=str(request.data.get("reason", "")),
+                change=retirement_change(request.user, request.data.get("change")),
             )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
@@ -694,7 +697,8 @@ class ConfigurationItemViewSet(LifecycleActionMixin, ScopedModelViewSet):
     write_roles = (CapabilityCode.CONFIGURATION_ITEMS_MANAGE,)
 
 
-class ITProcessViewSet(ScopedModelViewSet):
+class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = ITProcess.objects.select_related("unit", "owner", "category", "parent")
     serializer_class = ITProcessSerializer
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
@@ -2962,6 +2966,12 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
                 request.user,
                 approve=approve,
                 notes=str(request.data.get("notes") or ""),
+                meeting_date=parse_date(str(request.data.get("meeting_date") or "")),
+                minutes_url=str(request.data.get("minutes_url") or ""),
+            )
+        except ValueError:
+            return response.Response(
+                {"detail": [gettext("Enter a valid meeting date.")]}, status=status.HTTP_400_BAD_REQUEST
             )
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
