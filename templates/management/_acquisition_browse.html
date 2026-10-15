@@ -1,13 +1,13 @@
-{% load i18n %}
+{% load i18n govtic %}
 <section class="panel mt-4"><h2>{% translate 'Classification and items' %}</h2>
 <form method="get">{% scope_fields %}<label for="item-search">{% translate 'Search by code or description' %}</label><input class="ui-input" id="item-search" name="q" value="{{ q }}">{% if node %}<input type="hidden" name="classification" value="{{ node.pk }}">{% endif %}<button class="ui-button ui-button-secondary">{% translate 'Search' %}</button></form>
 {% if node %}
 <p>
-  <strong>{{ node.label }}: {{ node.code }} — {{ node.name }}</strong> <a href="{% scope_link %}{% querystring classification=node.parent_id page=None nodes_page=None %}{% endscope_link %}">{% translate 'Parent classification' %}</a>
+  <strong>{{ node.label }}: {{ node.code|record_code }} — {{ node.name }}</strong> <a href="{% scope_link %}{% querystring classification=node.parent_id page=None nodes_page=None %}{% endscope_link %}">{% translate 'Parent classification' %}</a>
 </p>
 {% endif %}
 <ul>
-  {% for child in nodes %}<li><a href="{% scope_link %}{% querystring classification=child.pk page=None nodes_page=None %}{% endscope_link %}">{{ child.code }} — {{ child.name }}</a></li>{% endfor %}
+  {% for child in nodes %}<li><a href="{% scope_link %}{% querystring classification=child.pk page=None nodes_page=None %}{% endscope_link %}">{{ child.code|record_code }} — {{ child.name }}</a></li>{% endfor %}
 </ul>
 {% include "management/_pagination.html" with page=nodes page_parameter="nodes_page" %}
 <div class="ui-table-scroll operational-table" data-scroll-region>
@@ -23,7 +23,7 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td data-label="{% translate 'Code' %}">{{ item.code }}</td>
+        <td data-label="{% translate 'Code' %}">{{ item.code|record_code }}</td>
         <td class="detail-prose" data-label="{% translate 'Official description' %}">{{ item.description }}</td>
         <td data-label="{% translate 'Nature' %}">{{ item.get_nature_display }}</td>
         <td data-label="{% translate 'Selection' %}">{{ item.selectable|yesno:_('Eligible,Inactive') }}</td>

@@ -39,7 +39,7 @@
     <tbody>
       {% for item in reports %}
       <tr>
-        <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
+        <td data-label="{% translate "Program" %}">{{ item.program.code|record_code }}</td>
         <td data-label="{% translate "Campaign" %}">{{ item.campaign.name|default:_("All approved results") }}</td>
         <td data-label="{% translate "Format" %}">{{ item.format }}</td>
         <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td>

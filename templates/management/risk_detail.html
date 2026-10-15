@@ -3,7 +3,7 @@
 {% load govtic static %}{% block title %}{{ risk.code }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ risk.code }} · {{ risk.category.display_label }}</span>
+    <span class="page-header-eyebrow">{{ risk.code|record_code }} · {{ risk.category.display_label }}</span>
     <h1>{{ risk.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if risk.status == 'OPEN' %}info{% elif risk.status == 'TREATING' %}warning{% elif risk.status == 'CLOSED' %}success{% else %}secondary{% endif %}">{{ risk.get_status_display }}</span>{% if risk.treatment_overdue %}
@@ -102,7 +102,7 @@
         </div>
       </dl>
       {% if risk.program_id %}
-      <p class="mb-0">{% translate "Treatment in the organizational program ·" %} {{ risk.code }}</p>
+      <p class="mb-0">{% translate "Treatment in the organizational program ·" %} {{ risk.code|record_code }}</p>
       {% elif central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-admit" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-admit' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet" aria-describedby="risk-admit-help">{% translate "Include in organizational management" %}</button><p class="ui-hint mb-0" id="risk-admit-help">{% translate "Only risks included in organizational management enter the organizational program and its periodic reports." %}</p></form>{% endmodule_link %}{% endif %}
     </section>
     <details class="panel">
@@ -209,7 +209,7 @@
           <tbody>
             {% for item in controls %}
             <tr>
-              <td data-label="{% translate "Control" %}"><strong>{{ item.control.code }}</strong> · {{ item.control.title }}</td>
+              <td data-label="{% translate "Control" %}"><strong>{{ item.control.code|record_code }}</strong> · {{ item.control.title }}</td>
               <td data-label="{% translate "Program" %}">{{ item.baseline.program.name }}</td>
               <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.control.weight }}</td>
             </tr>
@@ -240,7 +240,7 @@
               <td data-label="{% translate "Finding" %}">{% module_link "compliance:finding-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}<small class="block text-muted">{% translate "Responsible:" %} {{ finding.owner|person_label|default:_("Not allocated") }}</small></td>
               <td data-label="{% translate "Corrections" %}" class="ui-cell-numeric">{{ finding.actions_done }}/{{ finding.actions_total }}</td>
               <td data-label="{% translate "Verification" %}">{% if finding.verification_state %}{% include "compliance/_finding_verification.html" with state=finding.verification_state %}{% else %}—{% endif %}</td>
-              <td data-label="{% translate "Approved assessments" %}">{% for assessment in finding.visible_assessments %}<span class="block">{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{{ assessment.program_control.control.code }}</a>{% endmodule_link %} · <strong>{{ assessment.get_result_display }}</strong> · {{ assessment.approved_at|date:"SHORT_DATE_FORMAT" }}</span>{% empty %}—{% endfor %}</td>
+              <td data-label="{% translate "Approved assessments" %}">{% for assessment in finding.visible_assessments %}<span class="block">{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{{ assessment.program_control.control.code|record_code }}</a>{% endmodule_link %} · <strong>{{ assessment.get_result_display }}</strong> · {{ assessment.approved_at|date:"SHORT_DATE_FORMAT" }}</span>{% empty %}—{% endfor %}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -258,7 +258,7 @@
           <h2 class="text-base" id="risk-processes-title">{% translate "Related processes" %}</h2>
           {% for item in processes %}
           <div class="person-row">
-            {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span>
+            {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span>
           </div>
           {% empty %}
           <p>{% translate "No processes." %}</p>
@@ -278,7 +278,7 @@
           <h2 class="text-base" id="risk-contracts-title">{% translate "Related contracts" %}</h2>
           {% for item in contracts %}
           <div class="person-row">
-            {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' item.pk %}{% endscope_link %}">{{ item.display_number }}</a>{% endmodule_link %}<span>{{ item.supplier.legal_name }}</span>
+            {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' item.pk %}{% endscope_link %}">{{ item.display_number|record_code }}</a>{% endmodule_link %}<span>{{ item.supplier.legal_name }}</span>
           </div>
           {% empty %}
           <p>{% translate "No contract." %}</p>

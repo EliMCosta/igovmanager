@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <header class="page-header"><h1>{{ title }}</h1></header>
@@ -13,7 +13,7 @@
   <h2>{% translate "Preview" %}</h2>
   <p>{% translate "All rows must be valid. Imported records remain pending verification." %}</p>
   <ol>
-    {% for row in preview %}<li>{{ row.line }} · {{ row.values.code }} · {{ row.values.title }}{% for error in row.errors %}
+    {% for row in preview %}<li>{{ row.line }} · {{ row.values.code|record_code }} · {{ row.values.title }}{% for error in row.errors %}
     <p class="ui-alert ui-alert-danger">{{ error }}</p>
     {% empty %} · {% translate "Valid" %}{% endfor %}</li>{% endfor %}
   </ol>

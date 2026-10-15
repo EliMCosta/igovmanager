@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Career positions and functions" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -33,7 +33,7 @@
         {% for item in items %}
         <tr>
           <td>{{ item.get_kind_display }}</td>
-          <td>{{ item.code }}</td>
+          <td>{{ item.code|record_code }}</td>
           <td>{{ item.name }}</td>
           <td>{{ item.seat_total }}</td>
           <td>{{ item.active|yesno:_("Active,Inactive") }}</td>

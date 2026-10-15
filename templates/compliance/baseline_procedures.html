@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Baseline" %} {{ baseline.revision }} · {{ baseline.program.code }}</span>
+    <span class="page-header-eyebrow">{% translate "Baseline" %} {{ baseline.revision }} · {{ baseline.program.code|record_code }}</span>
     <h1 id="baseline-procedures-heading">{% translate "Test procedures" %}</h1>
     <p class="page-header-description">{% translate "Every control needs an approved procedure before a campaign. Start from the SCF text, then submit and approve several at once." %}</p>
   </div>
@@ -50,7 +50,7 @@
     <td>
       <input class="ui-choice" type="checkbox" name="ids" value="{{ revision.pk }}" form="procedure-submit-form" data-bulk-item aria-label="{% blocktranslate with code=revision.test.program_control.control.code %}Select {{ code }}{% endblocktranslate %}">
     </td>
-    <td>{{ revision.test.program_control.control.code }}</td>
+    <td>{{ revision.test.program_control.control.code|record_code }}</td>
     <td>
       <a href="{% scope_link %}{% url 'compliance:test-revisions' revision.test_id %}{% endscope_link %}">{{ revision.name }}</a>
     </td>
@@ -88,7 +88,7 @@
     <td>
       <input class="ui-choice" type="checkbox" name="ids" value="{{ revision.pk }}" form="procedure-approve-form" data-bulk-item aria-label="{% blocktranslate with code=revision.test.program_control.control.code %}Select {{ code }}{% endblocktranslate %}">
     </td>
-    <td>{{ revision.test.program_control.control.code }}</td>
+    <td>{{ revision.test.program_control.control.code|record_code }}</td>
     <td>
       <a href="{% scope_link %}{% url 'compliance:test-revisions' revision.test_id %}{% endscope_link %}">{{ revision.name }}</a><small class="block text-muted">{{ revision.expected_result|truncatechars:160 }}</small>
     </td>

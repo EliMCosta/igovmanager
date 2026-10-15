@@ -7,7 +7,7 @@
   <h3>{% translate "Strategic objectives" %}</h3>
   {% for objective in process.objectives_for_display %}
   <p>
-    <a href="{% scope_link %}{% url 'management:objective-detail' objective.pk %}{% endscope_link %}">{{ objective.code }} · {{ objective.title }}</a>
+    <a href="{% scope_link %}{% url 'management:objective-detail' objective.pk %}{% endscope_link %}">{{ objective.code|record_code }} · {{ objective.title }}</a>
   </p>
   {% empty %}
   <p>{% translate "No strategic objectives available for this process." %}</p>

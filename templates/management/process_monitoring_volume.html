@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ entry.code }}</span>
+    <span class="page-header-eyebrow">{{ entry.code|record_code }}</span>
     <h1 id="process-monitoring-heading">{{ entry.name }}</h1>
     <p class="page-header-description">{% translate "This workflow has no cases that start and end. Its confirmed operations are counted per task, in your authorized scope." %}</p>
   </div>

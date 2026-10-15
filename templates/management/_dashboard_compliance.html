@@ -173,9 +173,9 @@
             {% for item in compliance_dashboard.my_assessments %}
             <tr>
               <td data-label="{% translate "Control" %}">
-                {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }}</a>{% endmodule_link %}
+                {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code|record_code }}</a>{% endmodule_link %}
               </td>
-              <td data-label="{% translate "Program" %}">{{ item.campaign.program.code }}</td>
+              <td data-label="{% translate "Program" %}">{{ item.campaign.program.code|record_code }}</td>
               <td data-label="{% translate "Deadline" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
               <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
             </tr>
@@ -197,7 +197,7 @@
       </div>
       {% for item in compliance_dashboard.programs %}
       <p class="mb-2">
-        {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}"><strong>{{ item.code }}</strong> — {{ item.name }}</a>{% endmodule_link %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
+        {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}"><strong>{{ item.code|record_code }}</strong> — {{ item.name }}</a>{% endmodule_link %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
       </p>
       {% empty %}
       <p>{% translate "No program visible." %}</p>

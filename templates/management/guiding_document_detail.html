@@ -5,7 +5,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ item.get_kind_display }} · {{ item.code }}</span>
+    <span class="page-header-eyebrow">{{ item.get_kind_display }} · {{ item.code|record_code }}</span>
     <h1>{{ item.current_revision.title|default:item.code }}</h1>
     <p class="page-header-description">{{ item.unit|default:_("Organizational scope") }} · {{ item.get_visibility_display }} {% translate "· responsible:" %} {{ item.owner.get_full_name|default:item.owner.username }}</p>
   </div>
@@ -36,7 +36,7 @@
     <dl class="detail-grid">
       <div>
         <dt>{% translate "Issuer/reference" %}</dt>
-        <dd>{{ display_revision.issuer }} · {{ display_revision.reference }}</dd>
+        <dd>{{ display_revision.issuer }} · {{ display_revision.reference|record_code }}</dd>
       </div>
       <div>
         <dt>{% translate "Jurisdiction" %}</dt>
@@ -124,7 +124,7 @@
           {% if revision.workflow.can_create %}<div class="flex mt-2">{% module_link "management:institutional-theme-create" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-auto" href="{% scope_link %}{% url 'management:institutional-theme-create' revision.pk %}{% endscope_link %}">{% translate "Add theme" %}</a>{% endmodule_link %}</div>{% endif %}
         {% for theme in revision.ui_institutional_themes %}
         <div class="version-row">
-          <strong>{{ theme.code }} — {{ theme.title }}</strong>
+          <strong>{{ theme.code|record_code }} — {{ theme.title }}</strong>
           <p class="mb-1 detail-prose">{{ theme.description }}</p>
           <small>{{ theme.get_visibility_display }}</small>{% if revision.workflow.can_change_content %}
           <div class="mt-2 flex gap-2">
@@ -141,11 +141,11 @@
           {% if revision.workflow.can_create %}<div class="flex mt-2">{% module_link "management:institutional-objective-create" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-auto" href="{% scope_link %}{% url 'management:institutional-objective-create' revision.pk %}{% endscope_link %}">{% translate "Add organizational goal" %}</a>{% endmodule_link %}</div>{% endif %}
         {% for theme, objectives in revision.ui_theme_groups %}
           <h3 class="text-sm mt-4 mb-2">
-            {% if theme %}{{ theme.code }} — {{ theme.title }}{% else %}{% translate "No theme" %}{% endif %}
+            {% if theme %}{{ theme.code|record_code }} — {{ theme.title }}{% else %}{% translate "No theme" %}{% endif %}
           </h3>
           {% for objective in objectives %}
           <div class="version-row">
-            <strong>{{ objective.code }} — {{ objective.title }}</strong>
+            <strong>{{ objective.code|record_code }} — {{ objective.title }}</strong>
             <p class="mb-1 detail-prose">{{ objective.description }}</p>
             <small>{% translate "Expected result:" %} {{ objective.expected_outcome }} · {{ objective.get_visibility_display }}</small>
             {% if objective.ui_targets %}
@@ -170,7 +170,7 @@
                   {% for row in objective.ui_targets %}
                   <tr>
                     <td data-label="{% translate "Indicator" %}">
-                      {% module_link "management:indicator-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:indicator-detail' row.target.indicator.pk %}{% endscope_link %}">{{ row.target.indicator.code }}</a>{% endmodule_link %} — {{ row.target.indicator.name }}</td>
+                      {% module_link "management:indicator-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:indicator-detail' row.target.indicator.pk %}{% endscope_link %}">{{ row.target.indicator.code|record_code }}</a>{% endmodule_link %} — {{ row.target.indicator.name }}</td>
                     <td data-label="{% translate "Fiscal year" %}">{{ row.target.fiscal_year }}</td>
                     <td data-label="{% translate "Reference value" %}" class="ui-cell-numeric">{{ row.target.baseline_value|default_if_none:"—" }}</td>
                     <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ row.target.target_value|localized_number }}&nbsp;{{ row.target.indicator.unit_of_measure.display_label }}</td>
@@ -191,7 +191,7 @@
               </table>
             </div>
             {% endif %}
-            {% if objective.ui_projects %}<small class="block mt-1">{% translate "Linked projects:" %} {% for project in objective.ui_projects %}{{ project.code }} — {{ project.title }}{% if not forloop.last %}; {% endif %}{% endfor %}</small>{% endif %}
+            {% if objective.ui_projects %}<small class="block mt-1">{% translate "Linked projects:" %} {% for project in objective.ui_projects %}{{ project.code|record_code }} — {{ project.title }}{% if not forloop.last %}; {% endif %}{% endfor %}</small>{% endif %}
             {% if revision.workflow.can_change_content or revision.workflow.can_create %}
             <div class="mt-2 flex gap-2">
               {% if revision.workflow.can_create %}{% module_link "management:institutional-target-create" hide %}<a class="ui-button ui-button-small ui-button-secondary"

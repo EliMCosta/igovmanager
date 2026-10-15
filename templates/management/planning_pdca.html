@@ -5,7 +5,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ revision.plan.code }} — {{ revision.plan.title }}</span>
+    <span class="page-header-eyebrow">{{ revision.plan.code|record_code }} — {{ revision.plan.title }}</span>
     <h1>{% translate "Commitments and PDCA" %}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
@@ -31,14 +31,14 @@
 {% endif %}
 {% for item in commitments %}
 <article class="version-row">
-  <h3 class="text-base">{{ item.action.code }} — {{ item.action.title }}</h3>
+  <h3 class="text-base">{{ item.action.code|record_code }} — {{ item.action.title }}</h3>
   <p>{{ item.scope }}</p>
   <p>
     <strong>{% translate "Expected result:" %}</strong> {{ item.expected_result }}<br><strong>{% translate "Verification:" %}</strong> {{ item.verification_method }}<br><strong>{% translate "Resources:" %}</strong> {{ item.resources }}<br><strong>{% translate "Responsible:" %}</strong> {{ item.action.owner|person_label }} · {% blocktranslate with start=item.action.planned_start|date:"SHORT_DATE_FORMAT" end=item.action.planned_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
 {% if item.action.annex %}
 <p>{% translate "Annex:" %} {{ item.action.annex.title }} {% translate "· joint approval with the plan." %}</p>
 {% endif %}
-{% if item.baseline %}{% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' item.baseline_id %}{% endscope_link %}">{{ item.baseline.program.code }} {% translate "· baseline" %} {{ item.baseline.revision }} · {{ item.baseline.get_state_display }}</a>{% endmodule_link %}{% if editable and item.baseline.state == 'DRAFT' %} · {% module_link "management:planning-copy-controls" %}<a href="{% scope_link %}{% url 'management:planning-copy-controls' revision.pk item.baseline_id %}{% endscope_link %}">{% translate "Copy SCF catalog controls" %}</a>{% endmodule_link %}{% endif %}{% endif %}
+{% if item.baseline %}{% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' item.baseline_id %}{% endscope_link %}">{{ item.baseline.program.code|record_code }} {% translate "· baseline" %} {{ item.baseline.revision }} · {{ item.baseline.get_state_display }}</a>{% endmodule_link %}{% if editable and item.baseline.state == 'DRAFT' %} · {% module_link "management:planning-copy-controls" %}<a href="{% scope_link %}{% url 'management:planning-copy-controls' revision.pk item.baseline_id %}{% endscope_link %}">{% translate "Copy SCF catalog controls" %}</a>{% endmodule_link %}{% endif %}{% endif %}
 {% if item.continuity_plan %}{% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.continuity_plan_id %}{% endscope_link %}">{{ item.continuity_plan }}</a>{% endmodule_link %}{% endif %}
 </article>
 {% empty %}
@@ -50,12 +50,12 @@
   <p>{% translate "Routines execute authorized commitments. External audits can be received and attended regardless of prior planning." %}</p>
 {% for action in actions %}
 <p>
-  <strong>{{ action.code }}</strong> — {{ action.title }} · {% if action.planning_coverage.authorized %}<span class="ui-badge ui-tone-success">{% translate "Authorized implementation" %}</span>{% if action.planning_coverage.notice %} {{ action.planning_coverage.notice }}{% endif %}{% else %}<span class="ui-badge ui-tone-warning">{% translate "Pending coverage" %}</span> {{ action.planning_coverage.reason }}{% endif %} · {% module_link "management:planning-action-projects" %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}{% endscope_link %}">{% translate "Projects and execution" %}</a>{% endmodule_link %}
+  <strong>{{ action.code|record_code }}</strong> — {{ action.title }} · {% if action.planning_coverage.authorized %}<span class="ui-badge ui-tone-success">{% translate "Authorized implementation" %}</span>{% if action.planning_coverage.notice %} {{ action.planning_coverage.notice }}{% endif %}{% else %}<span class="ui-badge ui-tone-warning">{% translate "Pending coverage" %}</span> {{ action.planning_coverage.reason }}{% endif %} · {% module_link "management:planning-action-projects" %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}{% endscope_link %}">{% translate "Projects and execution" %}</a>{% endmodule_link %}
 </p>
 {% endfor %}
 {% for auth in authorizations %}
 <article class="version-row">
-  <strong>{{ auth.action.code }} · {{ auth.get_decision_display }}{% if revision.state == 'DISCARDED' %} — {% translate "no longer in effect: revision discarded" %}{% endif %}</strong>
+  <strong>{{ auth.action.code|record_code }} · {{ auth.get_decision_display }}{% if revision.state == 'DISCARDED' %} — {% translate "no longer in effect: revision discarded" %}{% endif %}</strong>
   <p>{{ auth.justification }}<br>{% translate "Scope:" %} {{ auth.scope }}<br>{% translate "Regularize up to" %} {{ auth.regularize_by|date:"SHORT_DATE_FORMAT" }} {% translate "· applicant:" %} {{ auth.requested_by|person_label }}{% if auth.recorded_by %} {% translate "· register:" %} {{ auth.recorded_by|person_label }}{% endif %}
   </p>
   {% if auth.decision == 'PENDING' %}{% if revision.state != 'DISCARDED' %}{% module_link "management:planning-authorization-decide" %}<a href="{% scope_link %}{% url 'management:planning-authorization-decide' revision.pk auth.pk %}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% else %}
@@ -87,7 +87,7 @@
 <section class="panel"><h2>{% translate "Act and improve" %}</h2>
 {% for review in reviews %}
 <article class="version-row">
-  <h3 class="text-base">{{ review.action.code }} · {{ review.get_disposition_display|default:_("Decision pending") }}</h3>
+  <h3 class="text-base">{{ review.action.code|record_code }} · {{ review.get_disposition_display|default:_("Decision pending") }}</h3>
   <p>{{ review.analysis }}</p>
   <p>{{ review.rationale }}</p>
   {% if review.has_deviation %}

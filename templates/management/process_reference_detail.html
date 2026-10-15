@@ -1,14 +1,14 @@
 {% extends "management/base.html" %}
-{% load i18n static %}
+{% load i18n static govtic %}
 {% block title %}{{ entry.name }}{% endblock %}
 {% block content %}
 {% if legacy_reference %}
-<p class="panel mb-4">{% translate "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved." %} {{ legacy_reference.code }} · {{ legacy_reference.name }}</p>
+<p class="panel mb-4">{% translate "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved." %} {{ legacy_reference.code|record_code }} · {{ legacy_reference.name }}</p>
 {% endif %}
 {% if execution_monitoring_key %}{% with key=execution_monitoring_key %}{% include "management/_process_monitoring_tabs.html" %}{% endwith %}{% endif %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ entry.code }} · {{ entry.level_label }}</span>
+    <span class="page-header-eyebrow">{{ entry.code|record_code }} · {{ entry.level_label }}</span>
     <h1>{{ entry.name }}</h1>
     <p><span class="ui-badge ui-tone-primary">GovTIC</span> <span class="ui-badge ui-tone-light">{% translate "Read only" %}</span></p>
     <p class="page-header-description">{{ entry.description }}</p>
@@ -40,7 +40,7 @@
 <section class="panel mb-4">
   <h2>{% translate "Hierarchy" %}</h2>
   <ul>
-    {% for child in children %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' child.key %}{% endscope_link %}">{{ child.code }} · {{ child.name }}</a></li>{% endfor %}
+    {% for child in children %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' child.key %}{% endscope_link %}">{{ child.code|record_code }} · {{ child.name }}</a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}

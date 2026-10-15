@@ -1,10 +1,10 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% load i18n %}{% block title %}{{ control.code }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">SCF {{ control.release.version }} · {{ control.domain.code }}</span>
-    <h1>{{ control.code }} — {{ control.title }}</h1>
+    <span class="page-header-eyebrow">SCF {{ control.release.version }} · {{ control.domain.code|record_code }}</span>
+    <h1>{{ control.code|record_code }} — {{ control.title }}</h1>
     <p class="page-header-description detail-prose">{{ control.description }}</p>
   </div>
 </header>
@@ -33,7 +33,7 @@
         <div>
           <dt>{% translate "ERL" %}</dt>
           <dd>
-            {% for item in control.evidence_requests.all %}{{ item.code }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+            {% for item in control.evidence_requests.all %}{{ item.code|record_code }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
           </dd>
         </div>
         <div>
@@ -70,7 +70,7 @@
         {% for source in sources %}
         <div class="detail-field-wide">
           <dt>{{ source.grouper.name }}</dt>
-          <dd>{% for mapping in source.list %}{{ mapping.reference.reference }}{% if not forloop.last %} · {% endif %}{% endfor %}</dd>
+          <dd>{% for mapping in source.list %}{{ mapping.reference.reference|record_code }}{% if not forloop.last %} · {% endif %}{% endfor %}</dd>
         </div>
         {% endfor %}
       </dl>

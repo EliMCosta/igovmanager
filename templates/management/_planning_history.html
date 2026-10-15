@@ -1,4 +1,4 @@
-{% load i18n semantic_versions %}
+{% load i18n semantic_versions govtic %}
 <section class="panel mb-4">
   <h2>{% translate "Editorial status" %}</h2>
   {% for publication in publications %}
@@ -13,7 +13,7 @@
 {% for plan in plans %}
 <section class="panel mb-4">
   <div class="panel-heading">
-    <h2>{{ plan.code }} {% translate "· Plan documents" %}</h2>
+    <h2>{{ plan.code|record_code }} {% translate "· Plan documents" %}</h2>
     <div class="flex flex-wrap gap-2">
       {% if can_manage and not plan.has_open_revision %}{% module_link "management:planning-plan-history-register" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-history-register' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register historical plan" %}</a>{% endmodule_link %}{% endif %}{% if can_publish and plan.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PLAN' plan.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
     </div>

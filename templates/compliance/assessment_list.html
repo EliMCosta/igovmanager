@@ -36,7 +36,7 @@
       {% for item in assessments %}
         <tr>
           <td data-label="{% translate "Control" %}">
-            {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}"><strong class="block">{{ item.program_control.control.code }}</strong>{{ item.program_control.control.title }}</a>{% endmodule_link %}
+            {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}"><strong class="block">{{ item.program_control.control.code|record_code }}</strong>{{ item.program_control.control.title }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Campaign" %}">{{ item.campaign.name }}</td>
           <td data-label="{% translate "Assessor" %}">{{ item.executor|person_label }}</td>

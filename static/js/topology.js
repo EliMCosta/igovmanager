@@ -9,27 +9,33 @@
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.json();
     })
+    // Canvas text only uses a web font that has already loaded.
+    .then((data) => (document.fonts ? document.fonts.ready.then(() => data) : data))
     .then((data) => {
-      const palette = () => {
+      // Colours and font come from the design tokens, so the graph follows the theme.
+      const stylesheet = () => {
         const styles = getComputedStyle(container);
         const token = name => styles.getPropertyValue(name).trim();
-        return { ink: token("--gov-ink"), muted: token("--gov-muted"), surface: token("--gov-surface"), border: token("--gov-border-strong"), primary: token("--gov-primary") };
+        const canvas = token("--gov-bg"), border = token("--gov-border-strong");
+        // Labels sit on the canvas colour, so edges never run through their text.
+        const label = { "font-family": styles.fontFamily, "text-background-color": canvas, "text-background-opacity": 1, "text-background-padding": 2, "min-zoomed-font-size": 7 };
+        const kind = (name, style) => ({ selector: `node[kind = '${name}']`, style });
+        return [
+          { selector: "node", style: { ...label, "background-color": token("--gov-primary"), label: "data(label)", color: token("--gov-ink"), "font-size": 12, "text-wrap": "wrap", "text-max-width": 120, "text-valign": "bottom", "text-margin-y": 6, width: 32, height: 32 } },
+          kind("IT_PROCESS", { shape: "hexagon", "background-color": token("--topology-process"), width: 48, height: 48 }),
+          kind("PRODUCT", { shape: "round-rectangle", "background-color": token("--topology-product"), width: 44, height: 44 }),
+          kind("BUSINESS_SERVICE", { "background-color": token("--topology-service"), width: 44, height: 44 }),
+          kind("CONTRACT", { shape: "round-rectangle", "background-color": token("--topology-contract") }),
+          kind("SUPPLIER", { shape: "diamond", "background-color": token("--topology-supplier") }),
+          { selector: "edge", style: { ...label, width: 1.5, "line-color": border, "target-arrow-color": border, "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 10, color: token("--gov-muted"), "text-background-shape": "round-rectangle" } },
+          { selector: ":selected", style: { "border-width": 3, "border-color": token("--gov-ink") } }
+        ];
       };
-      const colors = palette();
       const graph = cytoscape({
         container,
         elements: [...data.nodes, ...data.edges],
-        layout: { name: "breadthfirst", directed: true, padding: 40, spacingFactor: 1.2 },
-        style: [
-          { selector: "node", style: { "background-color": colors.primary, label: "data(label)", color: colors.ink, "font-size": 11, "text-wrap": "wrap", "text-max-width": 110, "text-valign": "bottom", "text-margin-y": 8, width: 32, height: 32 } },
-          { selector: "node[kind = 'IT_PROCESS']", style: { shape: "hexagon", "background-color": "#b74f3f", width: 48, height: 48 } },
-          { selector: "node[kind = 'PRODUCT']", style: { "background-color": "#7356a8", shape: "round-rectangle", width: 44, height: 44 } },
-          { selector: "node[kind = 'BUSINESS_SERVICE']", style: { "background-color": "#d9a441", width: 44, height: 44 } },
-          { selector: "node[kind = 'CONTRACT']", style: { shape: "round-rectangle", "background-color": "#526d82" } },
-          { selector: "node[kind = 'SUPPLIER']", style: { shape: "diamond", "background-color": "#7b5c9e" } },
-          { selector: "edge", style: { width: 1.5, "line-color": colors.border, "target-arrow-color": colors.border, "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 8, color: colors.muted, "text-background-color": colors.surface, "text-background-opacity": .8 } },
-          { selector: ":selected", style: { "border-width": 4, "border-color": "#d9a441" } }
-        ]
+        layout: { name: "breadthfirst", directed: true, padding: 40, spacingFactor: 1, nodeDimensionsIncludeLabels: true },
+        style: stylesheet()
       });
       if (container.dataset.fitOnResize && typeof ResizeObserver !== "undefined") {
         let frame;
@@ -44,12 +50,7 @@
         observer.observe(container);
         graph.on("destroy", () => { observer.disconnect(); cancelAnimationFrame(frame); });
       }
-      const updateTheme = () => {
-        const colors = palette();
-        graph.style().selector("node").style({ color: colors.ink })
-          .selector("edge").style({ color: colors.muted, "text-background-color": colors.surface,
-            "line-color": colors.border, "target-arrow-color": colors.border }).update();
-      };
+      const updateTheme = () => graph.style(stylesheet());
       document.addEventListener("govtic:theme-change", updateTheme);
       graph.on("destroy", () => document.removeEventListener("govtic:theme-change", updateTheme));
       container.setAttribute("aria-busy", "false");

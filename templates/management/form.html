@@ -48,13 +48,13 @@
     <div class="ui-alert ui-alert-info">
       <strong>{% translate "Deductions by measurement (saved values)" %}</strong>
       <ul>
-        {% for row in deduction_rows %}<li>{{ row.measurement.indicator.code }}: {{ row.applied|money }}{% if row.percent is not None %} — {% blocktranslate with percent=row.percent %}band {{ percent }}% of the gross value{% endblocktranslate %}{% if row.override %} ({% translate "typed amount overrides the band" %}){% endif %}{% endif %}</li>{% endfor %}
+        {% for row in deduction_rows %}<li>{{ row.measurement.indicator.code|record_code }}: {{ row.applied|money }}{% if row.percent is not None %} — {% blocktranslate with percent=row.percent %}band {{ percent }}% of the gross value{% endblocktranslate %}{% if row.override %} ({% translate "typed amount overrides the band" %}){% endif %}{% endif %}</li>{% endfor %}
       </ul>
     </div>
     {% endif %}
     {% if contract_review_form %}
     <div class="ui-alert ui-alert-warning" data-unmeasured-indicators{% if not unmeasured_indicators %} hidden{% endif %}>
-      <strong>{% translate "Active indicators without an approved measurement for this month:" %}</strong> <span>{% for item in unmeasured_indicators %}{{ item.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+      <strong>{% translate "Active indicators without an approved measurement for this month:" %}</strong> <span>{% for item in unmeasured_indicators %}{{ item.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
     </div>
     {% endif %}
     {% include "management/_form_errors.html" %}

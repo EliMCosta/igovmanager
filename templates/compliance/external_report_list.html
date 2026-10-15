@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Audit reports" %}{% endblock %}
 {% block content %}
 
@@ -35,13 +35,13 @@
 {% for item in reports %}
 <tr>
   <td>
-    {% module_link "compliance:external-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}
+    {% module_link "compliance:external-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.reference|record_code }} — {{ item.title }}</a>{% endmodule_link %}
   </td>
   <td data-label="{% translate "Audit/campaign" %}">
-    {% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.engagement_id %}{% endscope_link %}">{{ item.engagement.reference }}</a>{% endmodule_link %}
+    {% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.engagement_id %}{% endscope_link %}">{{ item.engagement.reference|record_code }}</a>{% endmodule_link %}
   </td>
   <td data-label="{% translate "Company" %}">{{ item.issuer }}</td>
-  <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
+  <td data-label="{% translate "Program" %}">{{ item.program.code|record_code }}</td>
   <td data-label="{% translate "Received" %}" class="ui-cell-numeric">{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td>
   <td data-label="{% translate "Reply deadline" %}" class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>
   <td data-label="{% translate "Finding" %}" class="ui-cell-numeric">{{ item.findings.count }}</td>

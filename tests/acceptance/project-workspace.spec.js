@@ -31,7 +31,8 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.goto(`${projectURL}/views/kanban/`);
   await page.getByLabel("Search", { exact: true }).fill("Validate integration");
-  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByLabel("Search", { exact: true }).press("Enter");
+  await page.waitForURL(/[?&]q=Validate/);
   await expect(page.locator("[data-task]")).toHaveCount(1);
   await page.getByRole("link", { name: "Scope and tasks", exact: true }).click();
   await expect(page.getByLabel("Search", { exact: true })).toHaveValue("Validate integration");
@@ -115,7 +116,8 @@ test("accessible scheduling, milestones, synchronized scrolling, and small scree
   expect(await page.evaluate(() => window.ganttXss)).toBeUndefined();
   await expect(page.locator("#project-gantt image, #project-gantt img")).toHaveCount(0);
   await page.getByLabel("Search", { exact: true }).fill("nonexistent task");
-  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByLabel("Search", { exact: true }).press("Enter");
+  await page.waitForURL(/[?&]q=nonexistent/);
   await expect(page.getByRole("heading", { name: "No scheduled item" })).toBeVisible();
   await expect(page.locator("[data-gantt-scale]")).toBeDisabled();
   for (const tab of ["kanban", "gantt"]) {

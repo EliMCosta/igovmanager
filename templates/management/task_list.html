@@ -40,7 +40,7 @@
 {% if waiting_decisions %}
 <div class="ui-alert ui-alert-info" role="status"><p class="mb-0"><strong>{% translate "Decisions waiting for you:" %}</strong> {% for entry in waiting_decisions %}{% module_link entry.url %}<a href="{% scope_link %}{{ entry.url }}{% endscope_link %}">{{ entry.label }} ({{ entry.count }})</a>{% endmodule_link %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
   {% if urgent_decisions %}<ul class="mb-0 mt-1" aria-label="{% translate "Compliance decisions due first" %}">
-    {% for row in urgent_decisions %}<li>{{ row.type|capfirst }} · {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.reference }} — {{ row.title }}</a>{% endmodule_link %}{% if row.response_due_date %} · {% translate "Due date" %}: {{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if row.response_overdue %} ({% translate "overdue" %}){% endif %}{% endif %}</li>{% endfor %}
+    {% for row in urgent_decisions %}<li>{{ row.type|capfirst }} · {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.reference|record_code }} — {{ row.title }}</a>{% endmodule_link %}{% if row.response_due_date %} · {% translate "Due date" %}: {{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if row.response_overdue %} ({% translate "overdue" %}){% endif %}{% endif %}</li>{% endfor %}
   </ul>{% endif %}
 </div>
 {% endif %}
@@ -180,7 +180,7 @@
               </div>
             </td>
             <td data-label="{% translate "Project" %}">
-              {% if task.project %}{% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' task.project.pk %}{% endscope_link %}">{{ task.project.code }}</a>{% endmodule_link %}{% else %}<span class="text-muted">{% translate "Standalone" %}</span>{% endif %}
+              {% if task.project %}{% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' task.project.pk %}{% endscope_link %}">{{ task.project.code|record_code }}</a>{% endmodule_link %}{% else %}<span class="text-muted">{% translate "Standalone" %}</span>{% endif %}
             </td>
             <td data-label="{% translate "Assignee or requirement" %}">
               {% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{{ task.unassigned_label }}{% endif %}

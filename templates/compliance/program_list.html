@@ -35,7 +35,7 @@
     <tbody>
       {% for item in programs %}
         <tr>
-          <td data-label="{% translate "Code" %}">{{ item.code }}</td>
+          <td data-label="{% translate "Code" %}">{{ item.code|record_code }}</td>
           <td>
             {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}
           </td>

@@ -68,7 +68,6 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 <section data-scroll-region class="panel ui-table-scroll operational-table">
@@ -92,7 +91,7 @@
 <tr>
   <td data-label="{% translate "Line" %}">{{ row.row_number }}</td>
   <td data-label="{% translate "Contract" %}">
-    {% if row.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract.pk %}{% endscope_link %}">{{ row.normalized_data.number|default:_("No number") }}{% if row.normalized_data.year %}/{{ row.normalized_data.year }}{% endif %}</a>{% endmodule_link %}{% else %}{{ row.normalized_data.number|default:_("No number") }}{% if row.normalized_data.year %}/{{ row.normalized_data.year }}{% endif %}{% endif %}
+    {% if row.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract.pk %}{% endscope_link %}">{{ row.normalized_data.number|record_code|default:_("No number") }}{% if row.normalized_data.year %}/{{ row.normalized_data.year }}{% endif %}</a>{% endmodule_link %}{% else %}{{ row.normalized_data.number|record_code|default:_("No number") }}{% if row.normalized_data.year %}/{{ row.normalized_data.year }}{% endif %}{% endif %}
   </td>
   <td data-label="{% translate "Company" %}">{{ row.normalized_data.company }}</td>
   <td data-label="{% translate "Unit" %}">{{ row.normalized_data.unit }}</td>

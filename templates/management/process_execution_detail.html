@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ entry.code }} · {{ entry.name }}</span>
+    <span class="page-header-eyebrow">{{ entry.code|record_code }} · {{ entry.name }}</span>
     <h1>{{ execution.subject_label }}</h1>
     <p class="page-header-description">
       {% include "management/_execution_state_badge.html" %}

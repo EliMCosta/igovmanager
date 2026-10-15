@@ -1,11 +1,11 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Perform assessment" %}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
-    <h1>{% translate "Run" %} {{ assessment.program_control.control.code }}</h1>
+    <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
+    <h1>{% translate "Run" %} {{ assessment.program_control.control.code|record_code }}</h1>
     <p class="page-header-description">{% translate "Register tests, completion, risks and evidence. Save to continue later or submit to review." %}</p>
   </div>
 </header>
@@ -81,7 +81,7 @@
 <fieldset class="mt-4" aria-describedby="reusable-evidence-help">
   <legend class="ui-label">{% translate "Reuse evidence from this program" %}</legend>
   <p class="text-sm text-muted" id="reusable-evidence-help">{% translate "Current evidence already collected in this program, starting with this control's earlier assessments. Ticked items are attached with their hash when you save; nothing is uploaded again." %}</p>
-  {% for item in reusable_evidence %}<div class="mb-2"><input type="checkbox" class="ui-choice" id="reuse-evidence-{{ item.pk }}" name="reuse_evidence" value="{{ item.pk }}"{% if item.pk|stringformat:"s" in reuse_selected %} checked{% endif %}> <label class="ui-choice-label" for="reuse-evidence-{{ item.pk }}"><strong>{{ item.title }}</strong> <span class="text-muted">{{ item.assessment.program_control.control.code }} · {{ item.created_at|date:"SHORT_DATE_FORMAT" }}{% if item.valid_until %} · {% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}</span></label></div>{% endfor %}
+  {% for item in reusable_evidence %}<div class="mb-2"><input type="checkbox" class="ui-choice" id="reuse-evidence-{{ item.pk }}" name="reuse_evidence" value="{{ item.pk }}"{% if item.pk|stringformat:"s" in reuse_selected %} checked{% endif %}> <label class="ui-choice-label" for="reuse-evidence-{{ item.pk }}"><strong>{{ item.title }}</strong> <span class="text-muted">{{ item.assessment.program_control.control.code|record_code }} · {{ item.created_at|date:"SHORT_DATE_FORMAT" }}{% if item.valid_until %} · {% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}</span></label></div>{% endfor %}
 </fieldset>
 {% endmodule_link %}{% endif %}
 <div class="form-actions-sticky">

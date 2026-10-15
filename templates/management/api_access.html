@@ -62,7 +62,6 @@
     <div class="filter-search">
       <label class="sr-only" for="mcp-q">{% translate "Search" %}</label><input class="ui-input" id="mcp-q" name="q" value="{{ query }}" placeholder="{% translate "Person or key name" %}">
     </div>
-    <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
     {% if query %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
   </form>
   <div data-scroll-region class="ui-table-scroll">

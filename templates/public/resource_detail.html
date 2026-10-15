@@ -44,7 +44,7 @@
       </div>
     </dl>
   {% elif resource_type == 'PROCESS' %}
-    <span class="service-type">{{ snapshot.payload.code }} · {{ snapshot.payload.category|payload_label:"category" }}</span>
+    <span class="service-type">{{ snapshot.payload.code|record_code }} · {{ snapshot.payload.category|payload_label:"category" }}</span>
     <p class="lead detail-prose">{{ snapshot.payload.description }}</p>
     <dl class="detail-grid">
       <div>
@@ -99,7 +99,7 @@
   {% else %}
     <p class="lead detail-prose">{{ snapshot.payload.object }}</p>
     <dl class="detail-grid">
-      <div><dt>{% translate "Number" %}</dt><dd>{{ snapshot.payload.number }}</dd></div>
+      <div><dt>{% translate "Number" %}</dt><dd>{{ snapshot.payload.number|record_code }}</dd></div>
       <div>
         <dt>{% translate "Supplier" %}</dt>
         <dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}{% if snapshot.payload.supplier_tax_country %} ({{ snapshot.payload.supplier_tax_country }}){% endif %}</small>

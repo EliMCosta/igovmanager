@@ -3,7 +3,7 @@
 {% block title %}{% translate "Contract" %} {{ contract.display_number }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Contract" %} {{ contract.display_number }}</span>
+    <span class="page-header-eyebrow">{% translate "Contract" %} {{ contract.display_number|record_code }}</span>
     <h1>{{ contract.object|truncatewords:16 }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ contract.effective_status|status_class }}">{{ contract.effective_status_label }}</span>
@@ -188,7 +188,7 @@
           <tbody>
             {% for item in indicators %}
             <tr>
-              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.name }}</a>{% endmodule_link %}</td>
               <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ item.target_value|localized_number }}&nbsp;{{ item.unit_of_measure.display_label }}</td>
               <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.weight|localized_number }}%</td>
             </tr>
@@ -269,7 +269,7 @@
           <tbody>
             {% for item in risks %}
             <tr>
-              <td data-label="{% translate "Risk" %}">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Risk" %}">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.title }}</a>{% endmodule_link %}</td>
               <td data-label="{% translate "Residual level" %}">{{ item.residual_level }}</td>
             </tr>
             {% endfor %}
@@ -302,12 +302,12 @@
         <tr>
           <td data-label="{% translate "Date" %}">{{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
           <td data-label="{% translate "Type" %}">{{ item.get_entry_type_display }}</td>
-          <td data-label="{% translate "Reference" %}">{{ item.reference }}{% include "management/_entry_reversal.html" with entry=item %}{% if can_update_financial %} {% module_link "management:financial-edit" %}<a href="{% scope_link %}{% url 'management:financial-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% if can_record_financial and item.entry_type == 'COMMITMENT' or can_record_financial and item.entry_type == 'SETTLEMENT' or can_record_financial and item.entry_type == 'PAYMENT' %} {% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?reversal_of={{ item.pk }}{% endscope_link %}">{% translate "Reverse" %}</a>{% endmodule_link %}{% endif %}
+          <td data-label="{% translate "Reference" %}">{{ item.reference|record_code }}{% include "management/_entry_reversal.html" with entry=item %}{% if can_update_financial %} {% module_link "management:financial-edit" %}<a href="{% scope_link %}{% url 'management:financial-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% if can_record_financial and item.entry_type == 'COMMITMENT' or can_record_financial and item.entry_type == 'SETTLEMENT' or can_record_financial and item.entry_type == 'PAYMENT' %} {% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?reversal_of={{ item.pk }}{% endscope_link %}">{% translate "Reverse" %}</a>{% endmodule_link %}{% endif %}
           </td>
           <td data-label="{% translate "Year" %}">{{ item.fiscal_year }}</td>
           <td data-label="{% translate "Accrual month" %}">{{ item.accrual_period|date:"m/Y"|default:"—" }}</td>
           <td data-label="{% translate "Plan budget item" %}">
-            {% if item.budget_item %}{{ item.budget_item.action.code }} · {{ item.budget_item.category }}{% else %}—{% endif %}
+            {% if item.budget_item %}{{ item.budget_item.action.code|record_code }} · {{ item.budget_item.category }}{% else %}—{% endif %}
           </td>
           <td data-label="{% translate "Amount" %}" class="ui-cell-numeric">{{ item|entry_amount }}</td>
         </tr>
@@ -379,7 +379,7 @@
       <tbody>
         {% for row in budget_rows %}
         <tr>
-          <td data-label="{% translate "Action" %}">{{ row.item.action.code }} · {{ row.item.action.title }}</td>
+          <td data-label="{% translate "Action" %}">{{ row.item.action.code|record_code }} · {{ row.item.action.title }}</td>
           <td data-label="{% translate "Category" %}">{{ row.item.category }}</td>
           <td data-label="{% translate "Year" %}">{{ row.item.fiscal_year }}</td>
           <td data-label="{% translate "Limit" %}" class="ui-cell-numeric">{{ row.item.planned_amount|money }}</td>

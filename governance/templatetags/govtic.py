@@ -419,6 +419,14 @@ def ago(value, older: str = "date") -> str:
 
 
 @register.filter
+def record_code(value) -> str:
+    """A record's code in the monospaced face; page translators leave it untouched. Empty stays empty."""
+    if value in (None, ""):
+        return ""
+    return format_html('<span class="record-code" translate="no">{}</span>', value)
+
+
+@register.filter
 def due_hint(value) -> str:
     """How far an open deadline is from today, beside its date: overdue, due within a week, or nothing."""
     from django.utils.translation import ngettext
@@ -429,13 +437,19 @@ def due_hint(value) -> str:
         return ""
     days = (value - timezone.localdate()).days
     if days < 0:
-        text, tone = ngettext("%(count)s day overdue", "%(count)s days overdue", -days) % {"count": -days}, "overdue"
+        text, tone = (
+            ngettext("%(count)s day overdue", "%(count)s days overdue", -days) % {"count": -days},
+            "overdue",
+        )
     elif days == 0:
         text, tone = gettext("Due today"), "soon"
     elif days == 1:
         text, tone = gettext("Due tomorrow"), "soon"
     elif days <= 7:
-        text, tone = ngettext("Due in %(count)s day", "Due in %(count)s days", days) % {"count": days}, "upcoming"
+        text, tone = (
+            ngettext("Due in %(count)s day", "Due in %(count)s days", days) % {"count": days},
+            "upcoming",
+        )
     else:
         return ""
     return format_html('<span class="due-hint is-{}">{}</span>', tone, text)

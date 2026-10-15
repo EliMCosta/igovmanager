@@ -1,7 +1,7 @@
 {% load i18n govtic %}
 <tr>
   <td>
-    <a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.code }}</strong> — {{ row.title }}</a>{% if row.shared %}<small class="block text-muted">{% translate "Shared project" %}</small>{% endif %}
+    <a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.code|record_code }}</strong> — {{ row.title }}</a>{% if row.shared %}<small class="block text-muted">{% translate "Shared project" %}</small>{% endif %}
   </td>
   <td>{{ row.manager }}</td>
   <td>{{ row.status_label }}{% for release in row.releases %}<small class="block"><a href="{% scope_link %}{{ release.url }}{% endscope_link %}">{{ release.title }}</a> · {{ release.state_label }}{% for blocker in release.blockers %}<span class="text-danger block">{{ blocker }}</span>{% endfor %}</small>{% endfor %}

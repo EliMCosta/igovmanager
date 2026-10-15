@@ -15,6 +15,7 @@ from core.models import Notification, NotificationSeverity, Role, RoleAssignment
 from governance.models import GRCReport, ReferenceValue, RiskManagementProgram
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
+from governance.templatetags.govtic import record_code
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.institutional_grc import failed_assessment as failed_assessment
@@ -1810,7 +1811,7 @@ def test_treatment_page_warns_that_new_actions_need_a_new_referral_and_shows_rep
     risk.treatment_plan = "Broader scope"
     risk.save()
     risks.send_treatment(risk, owner, authority="Committee", reference="P-2", expected_on=today)
-    replaced = client.get(url).text.split("Committee · P-1")[1].split("</article>")[0]
+    replaced = client.get(url).text.split(f"Committee · {record_code('P-1')}")[1].split("</article>")[0]
     assert "Replaced" in replaced and "Register return" not in replaced
 
 

@@ -19,7 +19,7 @@
         <div class="creation-menu-options">
           {% for contract in eligible_contracts %}
             {% module_link "management:contract-review-create" %}<a href="{% scope_link %}{% url 'management:contract-review-create' contract.pk %}{% endscope_link %}">
-              <strong>{{ contract.display_number }}</strong>
+              <strong>{{ contract.display_number|record_code }}</strong>
               <span>{{ contract.supplier.legal_name }} · {{ contract.unit.code }}</span>
             </a>{% endmodule_link %}
           {% endfor %}
@@ -64,7 +64,6 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 
@@ -86,7 +85,7 @@
         <tr>
           <td data-label="{% translate "Period" %}">{{ item.get_kind_display }} · {{ item.period_label }}</td>
           <td data-label="{% translate "Contract" %}">
-            {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' item.contract_id %}{% endscope_link %}">{{ item.contract.display_number }}</a>{% endmodule_link %}<span class="block text-sm text-muted">{{ item.contract.supplier.legal_name }}</span>
+            {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' item.contract_id %}{% endscope_link %}">{{ item.contract.display_number|record_code }}</a>{% endmodule_link %}<span class="block text-sm text-muted">{{ item.contract.supplier.legal_name }}</span>
           </td>
           <td data-label="{% translate "Unit" %}">{{ item.contract.unit.code }}</td>
           <td data-label="{% translate "Responsible" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="block text-sm text-muted">{% translate "Reviewer" %}: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}

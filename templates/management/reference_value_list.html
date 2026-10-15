@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Auxiliary lists" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -32,7 +32,7 @@
         {% for item in page %}
         <tr>
           <td>{{ item.get_kind_display }}</td>
-          <td>{{ item.code }}</td>
+          <td>{{ item.code|record_code }}</td>
           <td>{{ item.label }}</td>
           <td>{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions">

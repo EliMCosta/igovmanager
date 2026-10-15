@@ -4,7 +4,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <h1>{% translate "Procedure ·" %} {{ test.name }}</h1>
-    <p class="page-header-description">{{ test.program_control.control.code }} {% translate "· Approved review:" %} {{ test.approved_revision.version|default:_("Pending") }}</p>
+    <p class="page-header-description">{{ test.program_control.control.code|record_code }} {% translate "· Approved review:" %} {{ test.approved_revision.version|default:_("Pending") }}</p>
   </div>
   <div class="page-header-actions">
     {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' test.program_control.baseline_id %}{% endscope_link %}">{% translate "Back to control" %}</a>{% endmodule_link %}

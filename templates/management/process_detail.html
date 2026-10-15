@@ -6,7 +6,7 @@
 <div class="process-workspace">
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ process.code }} · {{ process.category.display_label }}</span>
+    <span class="page-header-eyebrow">{{ process.code|record_code }} · {{ process.category.display_label }}</span>
     <h1>{{ process.name }}</h1>
     <div class="detail-header-meta"><span class="ui-chip">{{ process.unit }}</span></div>
   </div>
@@ -93,7 +93,7 @@
   </div>
   {% for item in process.subprocesses.all %}
   <div class="person-row">
-    <a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a><span>{{ item.get_classification_level_display|default:_("Unclassified") }} · {{ item.get_lifecycle_display }}</span>
+    <a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.name }}</a><span>{{ item.get_classification_level_display|default:_("Unclassified") }} · {{ item.get_lifecycle_display }}</span>
   </div>
   {% empty %}
   <p>{% translate "No child items yet." %}</p>
@@ -108,7 +108,7 @@
   <p>{% translate "These workflows support this organizational process. Operations follow the rules configured in each module." %}</p>
   <ul>
     {% for workflow in supporting_workflows %}
-    <li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' workflow.key %}{% endscope_link %}">{{ workflow.code }} · {{ workflow.name }}</a>{% if workflow.can_monitor %} · <a href="{% scope_link %}{% url 'management:process-monitoring-detail' workflow.key %}{% endscope_link %}">{% translate "Execution monitoring" %}</a>{% endif %}{% if not workflow.instrumented %} · {% translate "not observed automatically" %}{% endif %}</li>
+    <li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' workflow.key %}{% endscope_link %}">{{ workflow.code|record_code }} · {{ workflow.name }}</a>{% if workflow.can_monitor %} · <a href="{% scope_link %}{% url 'management:process-monitoring-detail' workflow.key %}{% endscope_link %}">{% translate "Execution monitoring" %}</a>{% endif %}{% if not workflow.instrumented %} · {% translate "not observed automatically" %}{% endif %}</li>
     {% empty %}<li>{% translate "No GovTIC workflow linked. This process can be performed outside the platform." %}</li>{% endfor %}
   </ul>
 </section>
@@ -161,7 +161,7 @@
       <h2>{% translate "Risks" %}</h2>
       {% for item in process.risks.all %}
       <div class="person-row">
-        {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span>
+        {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span>
       </div>
       {% empty %}
       <p>{% translate "No tied risk." %}</p>
@@ -179,7 +179,7 @@
       </div>
       {% for item in process.continuity_plans.all %}
       <div class="person-row">
-        {% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span>
+        {% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span>
       </div>
       {% empty %}
       <p>{% translate "No plans." %}</p>

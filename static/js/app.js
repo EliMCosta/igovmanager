@@ -196,6 +196,23 @@
     window.addEventListener("resize", placeRails);
   }
 
+  // A list row read as a phone card wraps its meta line; the value that ends a line hides its "·" (CSS keeps
+  // its width, so nothing reflows). All positions are read before any mark is written.
+  const markLineEnds = (table) => {
+    const cells = Array.from(table.querySelectorAll(":scope > tbody > tr > td"));
+    const ends = cells.map((cell) => {
+      const next = cell.nextElementSibling;
+      return Boolean(next) && next.getBoundingClientRect().top >= cell.getBoundingClientRect().bottom - 1;
+    });
+    cells.forEach((cell, index) => cell.toggleAttribute("data-line-end", ends[index]));
+  };
+  const cardTables = new ResizeObserver((entries) => entries.forEach((entry) => markLineEnds(entry.target)));
+  const observeCardTables = (root) => {
+    root.querySelectorAll?.(":is(.operational-table, .operational-table--wide) table").forEach((table) => cardTables.observe(table));
+  };
+  observeCardTables(document);
+  document.addEventListener("htmx:load", (event) => observeCardTables(event.detail.elt));
+
   const sidebar = document.querySelector(".sidebar");
   const toggle = document.querySelector("[data-sidebar-toggle]");
 
@@ -720,6 +737,8 @@
     const copy = document.createElement("span");
     const strong = document.createElement("strong");
     strong.textContent = option.dataset.controlCode;
+    strong.className = "record-code";
+    strong.translate = false;
     copy.append(strong, document.createTextNode(` — ${option.dataset.controlTitle}`));
     const small = document.createElement("small");
     small.textContent = option.dataset.controlDomain;

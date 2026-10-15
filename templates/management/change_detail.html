@@ -6,7 +6,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ change.external_reference }} · {{ change.get_operational_class_display }}</span>
+    <span class="page-header-eyebrow">{{ change.external_reference|record_code }} · {{ change.get_operational_class_display }}</span>
     <h1>{{ change.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ change.status|status_class }}">{{ change.get_status_display }}</span>
@@ -184,7 +184,7 @@
         <h2>{% translate "Competing changes" %}</h2>
         {% for item in change.impact_snapshot.concurrent_changes %}
         <div class="person-row">
-          <strong>{{ item.reference }} · {{ item.title }}</strong><span>{% blocktranslate with start=item.planned_start|localized_date end=item.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
+          <strong>{{ item.reference|record_code }} · {{ item.title }}</strong><span>{% blocktranslate with start=item.planned_start|localized_date end=item.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
         </div>
         {% empty %}
         <p>{% translate "No window conflict was detected at assessment time." %}</p>

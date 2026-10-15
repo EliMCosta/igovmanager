@@ -22,7 +22,7 @@
   <section class="process-monitoring-item" aria-labelledby="indicator-{{ row.indicator.pk }}">
     <div class="panel-heading">
       <h3 id="indicator-{{ row.indicator.pk }}">
-        <a href="{% scope_link %}{% url 'management:indicator-detail' row.indicator.pk %}{% endscope_link %}">{{ row.indicator.code }} · {{ row.indicator.name }}</a>
+        <a href="{% scope_link %}{% url 'management:indicator-detail' row.indicator.pk %}{% endscope_link %}">{{ row.indicator.code|record_code }} · {{ row.indicator.name }}</a>
       </h3>
       {% if row.can_measure %}{% module_link "management:measurement-create" hide %}<a href="{% scope_link %}{% url 'management:measurement-create' row.indicator.pk %}{% endscope_link %}">{% translate "Record measurement" %}</a>{% endmodule_link %}{% endif %}
     </div>

@@ -45,7 +45,7 @@
       <tr>
         <td>{{ result.line }}</td>
         <td>{{ result.data.entry_type }}</td>
-        <td>{{ result.data.reference }}</td>
+        <td>{{ result.data.reference|record_code }}</td>
         <td class="text-end">{{ result.data.amount }}</td>
         <td>
           {% if result.error %}<span class="text-danger">{{ result.error }}</span>{% else %}{% translate "Valid" %}{% endif %}

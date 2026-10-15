@@ -3655,10 +3655,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   min-height: 38rem;
   border: 1px solid var(--gov-bg-strong);
   border-radius: var(--gov-radius);
-  background: linear-gradient(var(--gov-bg) 1px, transparent 1px),
-    linear-gradient(90deg, var(--gov-bg) 1px, transparent 1px),
-    var(--gov-bg);
-  background-size: 24px 24px;
+  background: var(--gov-bg);
 }
 
 .impact-list {
@@ -4111,6 +4108,11 @@ a.panel:focus-visible {
     content: none;
   }
 
+  /* app.js marks the value that ends a wrapped line; its dot keeps its width, so nothing reflows. */
+  .operational-table--wide tbody td[data-line-end]::after {
+    visibility: hidden;
+  }
+
   .operational-table--wide tbody td > .due-hint {
     display: inline;
     margin-inline-start: .3rem;
@@ -4396,6 +4398,11 @@ a.panel:focus-visible {
   /* No dot after the title, the last value, the value before the actions or the title, or a checkbox. */
   .operational-table tbody td:is(:last-child, :has(.record-link), :has(+ .ui-cell-actions), :has(+ td .record-link), :has(> input[type="checkbox"]))::after {
     content: none;
+  }
+
+  /* app.js marks the value that ends a wrapped line; its dot keeps its width, so nothing reflows. */
+  .operational-table tbody td[data-line-end]::after {
+    visibility: hidden;
   }
 
   .operational-table tbody td > .due-hint {

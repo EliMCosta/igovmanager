@@ -51,7 +51,7 @@
 {% for contract in page %}
 <tr>
   <td>
-    {% module_link "management:contract-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:contract-detail' contract.pk %}{% endscope_link %}">{{ contract.display_number }}</a>{% endmodule_link %}
+    {% module_link "management:contract-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:contract-detail' contract.pk %}{% endscope_link %}">{{ contract.display_number|record_code }}</a>{% endmodule_link %}
   </td>
   <td data-label="{% translate "Supplier" %}">{{ contract.supplier.legal_name }}</td>
   <td data-label="{% translate "Unit" %}">{{ contract.unit.code }}</td>

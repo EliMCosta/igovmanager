@@ -4,8 +4,8 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
-    <h1>{% translate "Reassign executor or reviewer" %} · {{ assessment.program_control.control.code }}</h1>
+    <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
+    <h1>{% translate "Reassign executor or reviewer" %} · {{ assessment.program_control.control.code|record_code }}</h1>
     <p class="page-header-description">{% translate "Only people who may take on the role in this program's unit are listed." %}</p>
   </div>
 </header>

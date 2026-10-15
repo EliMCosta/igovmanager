@@ -1,8 +1,8 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Simulate schedule" %}{% endblock %}
 {% block content %}
-<h1>{% translate "Simulate schedule ·" %} {{ project.code }}</h1>
+<h1>{% translate "Simulate schedule ·" %} {{ project.code|record_code }}</h1>
 <p>{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
 {% if error %}<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ error }}</div>{% endif %}
 <div class="panel mb-4">

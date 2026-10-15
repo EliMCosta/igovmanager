@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Effective controls" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -80,7 +80,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% module_link "compliance:effective-control-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}
+  {% module_link "compliance:effective-control-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">
@@ -103,10 +103,10 @@
       {% for row in page %}
         <tr>
           <td data-label="{% translate "Program" %}">
-            {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code }}</a>{% endmodule_link %}{% if not row.program.unit_id %}<br><span class="ui-badge ui-tone-info">{% translate "Organizational" %}</span>{% endif %}
+            {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code|record_code }}</a>{% endmodule_link %}{% if not row.program.unit_id %}<br><span class="ui-badge ui-tone-info">{% translate "Organizational" %}</span>{% endif %}
           </td>
           <td data-label="{% translate "Control" %}">
-            {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' row.control.pk %}{% endscope_link %}"><strong>{{ row.control.code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link "compliance:campaign-create" %}<a href="{% scope_link %}{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}{% endscope_link %}">{% translate "Assess this control" %}</a>{% endmodule_link %}{% endif %}
+            {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' row.control.pk %}{% endscope_link %}"><strong>{{ row.control.code|record_code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link "compliance:campaign-create" %}<a href="{% scope_link %}{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}{% endscope_link %}">{% translate "Assess this control" %}</a>{% endmodule_link %}{% endif %}
           </td>
           <td data-label="{% translate "Class / sources" %}">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:_("Undeclared") }}</span>
           </td>

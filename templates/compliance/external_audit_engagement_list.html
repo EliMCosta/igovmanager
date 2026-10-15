@@ -35,10 +35,10 @@
       {% for item in engagements %}
         <tr>
           <td>
-            {% module_link "compliance:external-audit-engagement-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.pk %}{% endscope_link %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}
+            {% module_link "compliance:external-audit-engagement-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.pk %}{% endscope_link %}">{{ item.reference|record_code }} — {{ item.title }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Company" %}">{{ item.audit_firm }}</td>
-          <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
+          <td data-label="{% translate "Program" %}">{{ item.program.code|record_code }}</td>
           <td data-label="{% translate "Start" %}" class="ui-cell-numeric">{{ item.starts_on|date:"SHORT_DATE_FORMAT" }}</td>
           <td data-label="{% translate "Audit requests" %}" class="ui-cell-numeric">{{ item.diligences.count }}</td>
           <td data-label="{% translate "Reports" %}" class="ui-cell-numeric">{{ item.reports.count }}</td>

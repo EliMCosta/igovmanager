@@ -52,7 +52,7 @@
       <tbody>
         {% for item in page %}
         <tr>
-          <td data-label="{% translate 'Original classification' %}">{{ item.original_item.code }} — {{ item.original_item.description }}</td>
+          <td data-label="{% translate 'Original classification' %}">{{ item.original_item.code|record_code }} — {{ item.original_item.description }}</td>
           <td data-label="{% translate 'Current classification' %}">{# The item first, as on its detail (R5-FIN-03). #}{% if item.current_item %}{{ item.current_item }} · {% endif %}{{ item.compatibility_label }}{% if item.current_item and not item.current_item.selectable %}
             <p><strong>{% translate 'Inactive' %}</strong></p>{% endif %}
           </td>

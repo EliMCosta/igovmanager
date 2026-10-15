@@ -4,7 +4,7 @@
 
 ## Web assets
 
-`npm run build` compiles `frontend/app.css` with Tailwind CSS v4 into `static/css/govtic.css` and copies locked HTMX, Cytoscape, Frappe Gantt, Floating UI, and IBM Plex Sans assets into `static/vendor/`. Use `npm run watch:css` while developing or `npm run build:css` for CSS alone. Use complete utility class names in templates, Python, and JavaScript; concatenated names cannot be reliably extracted. The Dockerfile builds assets in its Node stage and copies them into the final image. Do not use CDNs: CSP allows scripts only from the application origin.
+`npm run build` compiles `frontend/app.css` with Tailwind CSS v4 into `static/css/govtic.css` and copies locked HTMX, Cytoscape, Frappe Gantt, Floating UI, IBM Plex Sans and IBM Plex Mono (medium only) assets into `static/vendor/`. Use `npm run watch:css` while developing or `npm run build:css` for CSS alone. Use complete utility class names in templates, Python, and JavaScript; concatenated names cannot be reliably extracted. The Dockerfile builds assets in its Node stage and copies them into the final image. Do not use CDNs: CSP allows scripts only from the application origin.
 
 ### Design system
 
@@ -21,6 +21,8 @@ Keep the chrome quiet so the data leads:
 - A plain `<details>` (`.panel`, `.feature-workflows`, or no component class) shows a chevron. Components with their own indicator style their summary themselves.
 - A metric tone marks the card with a dot before the label and the value in the tone's colour, never a tinted card.
 - In the management shell, the account menu's Preferences item opens the panel. The topbar has no second button.
+- A record's code renders through `{{ value|record_code }}`, in IBM Plex Mono at one weight: in eyebrows, list cells, titles and related rows. Organization unit codes and page numbers stay in the text face. Where markup cannot go (`<title>`, `<option>`, attributes), use the plain value.
+- The topology graphs (`static/js/topology.js`) take their colours and font from the tokens, `--topology-*` for the node kinds, and redraw when the theme changes. Labels sit on the canvas colour, so no edge crosses its text.
 
 Record pages share one anatomy, with `risk_detail.html` as the reference:
 - **Header:** the eyebrow carries the record's code; the H1 follows. The metadata line shows status badges, then the facts as plain text separated by dots. A link keeps its underline.
@@ -49,7 +51,7 @@ Lists and work views:
 - **Filters apply by themselves.** In the management shell, every `form.filter-toolbar` and `form.ppm-filters` sent by GET applies as it changes (`static/js/app.js`).
   - A choice applies at once. Search text (`type=search` or `name=q`), dates and numbers apply after a pause or on Enter. Other text fields apply when they lose focus.
   - The page reloads with the filters in its URL, then gets back the open filter panel, the focused control and any text typed while it loaded.
-  - Lists have no Apply button. A form that should wait for an explicit submit (the topology explorer) carries `data-filter-manual`. A lone selector, such as the fiscal year, uses `data-auto-submit`.
+  - Lists have no Apply or Filter button. A form that should wait for an explicit submit (the topology explorer) carries `data-filter-manual`. A lone selector, such as the fiscal year, uses `data-auto-submit`.
 - **Deadlines:** `{{ date|due_hint }}` beside the date says "5 days overdue", "Due today", "Due tomorrow" or "Due in 3 days". It says nothing more than a week ahead. Show it only for open records.
 - **Kanban cards** (tasks, project and Scrum boards) are on neutral columns; the status colour stays in the heading dot.
   - A card holds an optional context line (the parent), the title, and one meta line: high or urgent priority, context, owner avatar, date and its hint.
@@ -58,6 +60,7 @@ Lists and work views:
 - **Phone cards:** below 768px (or 1100px of main column for `.operational-table--wide`), a row is a card.
   - The record title (the cell with `.record-link`) takes the first line, and the other cells follow on one wrapping meta line separated by dots.
   - Numeric and date cells (`.ui-cell-numeric`, `.text-end`) keep their `data-label` before the value. Mark another cell `.ui-cell-labelled` when its value needs the label too, as the risk levels and the contract end date do.
+  - A value that ends a wrapped line hides its dot: `static/js/app.js` marks it `data-line-end` when the card's layout changes.
 - **Notifications** use `management/_notification_item.html` in the drawer and on the list page.
   - The page groups them by day (`day_heading`). Within a day, times read relative (`ago`).
   - An unread notification carries a dot and a check that marks it read. "Mark all as read" sits at the top of both.

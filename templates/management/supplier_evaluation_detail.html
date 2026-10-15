@@ -85,7 +85,7 @@
         </div>
         {% if evaluation.contract %}<div>
           <dt>{% translate "Contract" %}</dt>
-          <dd>{% if contract_readable %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' evaluation.contract_id %}{% endscope_link %}">{{ evaluation.contract.display_number }}</a>{% endmodule_link %}{% else %}{{ evaluation.contract.display_number }}{% endif %}</dd>
+          <dd>{% if contract_readable %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' evaluation.contract_id %}{% endscope_link %}">{{ evaluation.contract.display_number|record_code }}</a>{% endmodule_link %}{% else %}{{ evaluation.contract.display_number|record_code }}{% endif %}</dd>
         </div>{% endif %}
         <div>
           <dt>{% translate "Action plan deadline" %}</dt>

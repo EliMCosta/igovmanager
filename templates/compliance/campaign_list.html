@@ -41,7 +41,7 @@
         <td>
           {% module_link "compliance:campaign-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:campaign-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}
         </td>
-        <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
+        <td data-label="{% translate "Program" %}">{{ item.program.code|record_code }}</td>
         <td data-label="{% translate "Baseline" %}">{% translate "Baseline" %} {{ item.baseline.revision }}</td>
         <td data-label="{% translate "Deadline" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
         <td data-label="{% translate "Evaluations" %}" class="ui-cell-numeric">{{ item.assessments.count }}</td>

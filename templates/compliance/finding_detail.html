@@ -167,13 +167,13 @@
       </p>
       {% for assessment in verification.assessments %}
       <p class="text-sm">
-        {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{{ assessment.program_control.control.code }}</a>{% endmodule_link %} · {{ assessment.get_result_display }} · {{ assessment.approved_at|date:"SHORT_DATE_FORMAT" }}</p>
+        {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{{ assessment.program_control.control.code|record_code }}</a>{% endmodule_link %} · {{ assessment.get_result_display }} · {{ assessment.approved_at|date:"SHORT_DATE_FORMAT" }}</p>
       {% endfor %}{% else %}
       <p class="text-sm text-muted">
         {% if linked_control_ids or finding.assessment_id %}{% translate "Verified once a later assessment of its controls is approved." %}{% else %}{% translate "Link the controls this finding concerns so later assessments can verify it." %}{% endif %}
       </p>
       {% endif %}{% if finding.related_controls.all %}
-      <p class="text-sm">{% translate "Related controls:" %} {% for control in finding.related_controls.all %}{{ control.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      <p class="text-sm">{% translate "Related controls:" %} {% for control in finding.related_controls.all %}{{ control.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}
       </p>
       {% endif %}{% if control_choices is not None %}{% module_link "compliance:finding-link-controls" hide %}
       <details id="finding-link-controls">
@@ -189,7 +189,7 @@
       </p>
       {% for risk in finding.risks.all %}
       <p>
-        {% if risk.pk in readable_risk_ids %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} — {{ risk.title }}</a>{% endmodule_link %}{% else %}{{ risk.code }} — {{ risk.title }} ({% translate "no access" %}){% endif %} · {{ risk.get_status_display }}{% if risk.program_id %}<small class="block text-muted">{% translate "Treatment in the organizational program:" %} {{ risk.code }}</small>{% endif %}
+        {% if risk.pk in readable_risk_ids %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code|record_code }} — {{ risk.title }}</a>{% endmodule_link %}{% else %}{{ risk.code|record_code }} — {{ risk.title }} ({% translate "no access" %}){% endif %} · {{ risk.get_status_display }}{% if risk.program_id %}<small class="block text-muted">{% translate "Treatment in the organizational program:" %} {{ risk.code|record_code }}</small>{% endif %}
       </p>
       {% empty %}
       {% if not settled %}<p>{% translate "Link with pending risk. Create or select a risk to proceed." %}</p>{% endif %}

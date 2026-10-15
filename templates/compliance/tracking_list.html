@@ -52,7 +52,6 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 
@@ -74,10 +73,10 @@
         <tr>
           <td data-label="{% translate "Type" %}"><span class="ui-badge ui-tone-secondary">{{ row.type }}</span></td>
           <td data-label="{% translate "Registration" context "record" %}">
-            {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a>{% endmodule_link %}
+            {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.reference|record_code }}</strong><br>{{ row.title }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Program" %}">
-            {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code }}</a>{% endmodule_link %}
+            {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code|record_code }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Owner" %}">{{ row.owner|person_label|default:"—" }}</td>
           <td data-label="{% translate "Reply deadline" %}" class="ui-cell-numeric">

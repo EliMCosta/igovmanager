@@ -4,7 +4,7 @@
 {% block title %}{{ snapshot.payload.title }} {% translate "· ICT governance" %}{% endblock %}
 {% block content %}
 <section class="page-heading"><div class="page-container">
-  <span class="eyebrow">{{ snapshot.payload.kind|snapshot_label:"ICTPlanKind" }} · {{ snapshot.payload.code }}</span>
+  <span class="eyebrow">{{ snapshot.payload.kind|snapshot_label:"ICTPlanKind" }} · {{ snapshot.payload.code|record_code }}</span>
   <h1>{{ snapshot.payload.title }}</h1>
   <p>{% translate "Document review" %} {{ snapshot.payload.revision }} {% translate "· duration of" %} {% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
 </div></section>

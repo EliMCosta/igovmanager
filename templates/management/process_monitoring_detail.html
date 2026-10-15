@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ entry.code }}</span>
+    <span class="page-header-eyebrow">{{ entry.code|record_code }}</span>
     <h1 id="process-monitoring-heading">{{ entry.name }}</h1>
     <p class="page-header-description">{% translate "Observed executions in your authorized scope. Organizational results are the approved measurements below." %}</p>
   </div>
@@ -242,9 +242,9 @@
   {% for row in institutional %}{% with indicator=row.indicator %}
   <article class="border-t py-3">
     <h3>
-      <a href="{% scope_link %}{% url 'management:indicator-detail' indicator.pk %}{% endscope_link %}">{{ indicator.code }} · {{ indicator.name }}</a>
+      <a href="{% scope_link %}{% url 'management:indicator-detail' indicator.pk %}{% endscope_link %}">{{ indicator.code|record_code }} · {{ indicator.name }}</a>
     </h3>
-    <p class="text-sm text-muted">{{ indicator.process.code }} · {{ indicator.unit|default:"" }} · {% translate "Target" %} {{ indicator.get_direction_display }} {{ indicator.target_value|localized_number }} {{ indicator.unit_of_measure.display_label }} · {% if row.source %}{% translate "Prepared from" %}: {{ row.source.get_measure_display }}{% elif row.other_workflow %}{% translate "Prepared from another workflow" %}: {{ row.other_workflow }}{% else %}{% translate "Not linked to an operational measure" %}{% endif %}
+    <p class="text-sm text-muted">{{ indicator.process.code|record_code }} · {{ indicator.unit|default:"" }} · {% translate "Target" %} {{ indicator.get_direction_display }} {{ indicator.target_value|localized_number }} {{ indicator.unit_of_measure.display_label }} · {% if row.source %}{% translate "Prepared from" %}: {{ row.source.get_measure_display }}{% elif row.other_workflow %}{% translate "Prepared from another workflow" %}: {{ row.other_workflow }}{% else %}{% translate "Not linked to an operational measure" %}{% endif %}
     </p>
     {% if row.approved %}
     <p class="text-sm">{% translate "Approved" %}: {% for measurement in row.approved %}{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} = {{ measurement.actual_value|localized_number }} {{ indicator.unit_of_measure.display_label }}{% if not forloop.last %}; {% endif %}{% endfor %}

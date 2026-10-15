@@ -3,7 +3,7 @@
 {% load i18n %}{% load govtic %}{% block title %}{{ snapshot.payload.title }} {% translate "· ICT governance" %}{% endblock %}{% block content %}
 <section class="page-heading">
   <div class="page-container">
-    <span class="eyebrow">{{ snapshot.payload.kind_code|snapshot_label:"GuidingDocumentKind" }} · {{ snapshot.payload.code }}</span>
+    <span class="eyebrow">{{ snapshot.payload.kind_code|snapshot_label:"GuidingDocumentKind" }} · {{ snapshot.payload.code|record_code }}</span>
     <h1>{{ snapshot.payload.title }}</h1>
     <p>{% blocktranslate with revision=snapshot.revision published=snapshot.published_at|date:"SHORT_DATETIME_FORMAT" %}Editorial version {{ revision }} · published in {{ published }}{% endblocktranslate %}</p>
   </div>
@@ -18,7 +18,7 @@
       </div>
       <div>
         <dt>{% translate "Reference" %}</dt>
-        <dd>{{ snapshot.payload.reference }}</dd>
+        <dd>{{ snapshot.payload.reference|record_code }}</dd>
       </div>
       <div>
         <dt>{% translate "Jurisdiction" %}</dt>
@@ -65,7 +65,7 @@
     <p class="text-muted">{{ theme.marker }}</p>
     {% else %}
     <article class="version-row">
-      <strong>{{ theme.code }} — {{ theme.title }}</strong>
+      <strong>{{ theme.code|record_code }} — {{ theme.title }}</strong>
       <p class="detail-prose">{{ theme.description }}</p>
     </article>
     {% endif %}{% endfor %}{% endif %}
@@ -74,7 +74,7 @@
     <p class="text-muted">{{ objective.marker }}</p>
     {% else %}
     <article class="version-row">
-      <strong>{{ objective.code }} — {{ objective.title }}</strong>{% if objective.theme %}<span class="ui-badge ui-tone-light ms-1">{{ objective.theme }}</span>{% endif %}
+      <strong>{{ objective.code|record_code }} — {{ objective.title }}</strong>{% if objective.theme %}<span class="ui-badge ui-tone-light ms-1">{{ objective.theme }}</span>{% endif %}
       <p class="detail-prose">{{ objective.description }}</p>
       <small>{% translate "Expected result:" %} {{ objective.expected_outcome }}</small>{% if objective.indicator_targets %}
       <div data-scroll-region class="ui-table-scroll mt-2">

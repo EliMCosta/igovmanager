@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% load i18n %}{% block title %}SCF {{ release.version }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -23,7 +23,6 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
@@ -41,9 +40,9 @@
       {% for item in page %}
       <tr>
         <td data-label="{% translate "Code" %}">
-          {% module_link "compliance:control-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:control-detail' item.pk %}{% endscope_link %}">{{ item.code }}</a>{% endmodule_link %}
+          {% module_link "compliance:control-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:control-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a>{% endmodule_link %}
         </td>
-        <td data-label="{% translate "Domain" %}">{{ item.domain.code }}</td>
+        <td data-label="{% translate "Domain" %}">{{ item.domain.code|record_code }}</td>
         <td data-label="{% translate "Control" %}">{{ item.title }}{% if item.deprecated %} <span class="ui-badge ui-tone-secondary">{% translate "Discontinued" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.weight }}</td>

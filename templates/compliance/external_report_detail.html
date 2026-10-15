@@ -5,8 +5,8 @@
 
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ report.program.code }} · {% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' report.engagement_id %}{% endscope_link %}">{{ report.engagement.reference }}</a>{% endmodule_link %}</span>
-    <h1>{{ report.reference }} — {{ report.title }}</h1>
+    <span class="page-header-eyebrow">{{ report.program.code|record_code }} · {% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' report.engagement_id %}{% endscope_link %}">{{ report.engagement.reference|record_code }}</a>{% endmodule_link %}</span>
+    <h1>{{ report.reference|record_code }} — {{ report.title }}</h1>
     <p class="page-header-description">{{ report.issuer }} {% translate "· issued on" %} {{ report.issued_on|date:"SHORT_DATE_FORMAT" }} {% translate "· received at" %} {{ report.received_on|date:"SHORT_DATE_FORMAT" }}</p>
   </div>
   <div class="page-header-actions">{% audit_history_link report %}
@@ -62,7 +62,7 @@
           <tbody>
             {% for item in report.findings.all %}
             <tr>
-              <td>{{ item.reference }}</td>
+              <td>{{ item.reference|record_code }}</td>
               <td>
                 {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% endmodule_link %}
               </td>

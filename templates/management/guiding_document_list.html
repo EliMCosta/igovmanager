@@ -47,7 +47,7 @@
       {% else %}
       <tr>
         <td>
-          {% module_link "management:guiding-document-detail" %}<a href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{{ item.code }}</a>{% endmodule_link %}
+          {% module_link "management:guiding-document-detail" %}<a href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a>{% endmodule_link %}
         </td>
         <td>{{ item.get_kind_display }}</td>
         <td>{{ item.current_revision.title|default:_("No revision approved") }}</td>

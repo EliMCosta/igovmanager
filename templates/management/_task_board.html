@@ -20,7 +20,7 @@
 {% for warning in task.schedule_warnings %}<p class="small project-text-overdue">{{ warning }}</p>{% endfor %}
 <p class="project-card-meta">
 {% if task.priority == 'HIGH' or task.priority == 'URGENT' %}<span class="project-priority project-priority-{{ task.priority|lower }}">{{ task.get_priority_display }}</span>{% endif %}
-{% if task.project %}<span class="project-card-context">{{ task.project.code }}</span>{% endif %}
+{% if task.project %}<span class="project-card-context">{{ task.project.code|record_code }}</span>{% endif %}
 <span class="project-assignee">{% if task.assignee %}{% with assignee_name=task.assignee.get_full_name|default:task.assignee.username %}<span class="ui-avatar ui-avatar-sm" title="{{ assignee_name }}" aria-hidden="true">{{ assignee_name|initials }}</span><span class="sr-only">{{ assignee_name }}</span>{% endwith %}{% elif task.required_role %}<span>{{ task.required_role.display_name }}</span>{% elif task.required_capability %}<span>{{ task.required_capability.display_name }}</span>{% else %}<span>{{ task.unassigned_label }}</span>{% endif %}</span>
 <span class="project-due">{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}" title="{{ task.due_date|date:'SHORT_DATE_FORMAT' }}">{{ task.due_date|date:"j M" }}</time>{% if not task.is_terminal %}{{ task.due_date|due_hint }}{% endif %}{% else %}{% translate "No deadline" %}{% endif %}</span>
 </p>

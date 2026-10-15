@@ -1,9 +1,9 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% load i18n %}{% load static %}{% static 'img/icons.svg' as icon_sprite %}{% block title %}{{ title }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ item.baseline.program.code }} · {{ item.control.code }}</span>
+    <span class="page-header-eyebrow">{{ item.baseline.program.code|record_code }} · {{ item.control.code|record_code }}</span>
     <h1>{{ title }}</h1>
     <p class="page-header-description">{% translate "Define execution, links and RASCI responsibility before activation." %}</p>
   </div>

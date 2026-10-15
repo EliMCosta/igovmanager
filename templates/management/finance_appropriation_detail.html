@@ -5,7 +5,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Appropriation" %} · {{ appropriation.fiscal_year }}</span>
-    <h1>{{ appropriation.code }} · {{ appropriation.name }}</h1>
+    <h1>{{ appropriation.code|record_code }} · {{ appropriation.name }}</h1>
     <div class="detail-header-meta">
       <span class="ui-chip">{{ appropriation.unit }}</span>{% if appropriation.funding_source %}<span class="ui-chip">{{ appropriation.funding_source }}</span>{% endif %}{% if appropriation.expense_nature %}<span class="ui-chip">{{ appropriation.expense_nature }}</span>{% endif %}
     </div>
@@ -78,9 +78,9 @@
         {% for movement, effect in movements %}
         <tr>
           <td>{{ movement.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
-          <td>{{ movement.get_kind_display }}{% if movement.target %} → {{ movement.target.code }}{% endif %}
+          <td>{{ movement.get_kind_display }}{% if movement.target %} → {{ movement.target.code|record_code }}{% endif %}
           </td>
-          <td>{{ movement.reference }}</td>
+          <td>{{ movement.reference|record_code }}</td>
           <td>{{ movement.reason|truncatewords:20 }}</td>
           <td class="text-end">{{ effect|money }}</td>
         </tr>
@@ -112,7 +112,7 @@
         <tr>
           <td>{% if item.plan_url %}<a href="{% scope_link %}{{ item.plan_url }}{% endscope_link %}">{{ item.plan_revision.plan }}</a>{% else %}{{ item.plan_revision.plan }}{% endif %}</td>
           <td>
-            {% if item.action_visible %}{{ item.action.code }} · {{ item.action.title }}{% elif item.action_id %}{% translate "Restricted" %}{% else %}—{% endif %}
+            {% if item.action_visible %}{{ item.action.code|record_code }} · {{ item.action.title }}{% elif item.action_id %}{% translate "Restricted" %}{% else %}—{% endif %}
           </td>
           <td>
             <a href="{% scope_link %}{% url 'management:finance-entry-list' %}?item={{ item.pk }}{% endscope_link %}">{{ item.category }}</a>
@@ -148,9 +148,9 @@
         <tr>
           <td>{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
           <td>{{ entry.get_entry_type_display }}</td>
-          <td>{{ entry.reference }}{% include "management/_entry_reversal.html" %}</td>
+          <td>{{ entry.reference|record_code }}{% include "management/_entry_reversal.html" %}</td>
           <td>
-            {% if entry.contract %}{{ entry.contract.display_number }} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
+            {% if entry.contract %}{{ entry.contract.display_number|record_code }} · {{ entry.contract.supplier.legal_name }}{% else %}{{ entry.supplier.legal_name }} · {{ entry.description }}{% endif %}
           </td>
           <td class="text-end">{{ entry|entry_amount }}</td>
         </tr>

@@ -32,7 +32,7 @@
       {% for item in page %}
       <tr>
         <td>
-          {% module_link "management:change-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:change-detail' item.pk %}{% endscope_link %}">{{ item.external_reference }}</a>{% endmodule_link %}
+          {% module_link "management:change-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:change-detail' item.pk %}{% endscope_link %}">{{ item.external_reference|record_code }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "Change" %}">{{ item.title }}</td>
         <td data-label="{% translate "Type" %}">{{ item.get_operational_class_display }}</td>

@@ -149,7 +149,7 @@
     <tbody>
       {% for row in tactical_resources.spend.actions %}
       <tr>
-        <td>{{ row.action.code }} — {{ row.action.title }}</td>
+        <td>{{ row.action.code|record_code }} — {{ row.action.title }}</td>
         <td>
           {% for estimate in row.estimates %}{{ estimate.currency }} {{ estimate.amount|localized_number }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
         </td>
@@ -185,7 +185,7 @@
       {% for row in tactical_resources.renewals %}
       <tr>
         <td>
-          {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract.pk %}{% endscope_link %}">{{ row.contract.display_number }}</a>{% endmodule_link %}<br><small>{{ row.contract.object|truncatewords:12 }} · {{ row.contract.supplier }}</small>
+          {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract.pk %}{% endscope_link %}">{{ row.contract.display_number|record_code }}</a>{% endmodule_link %}<br><small>{{ row.contract.object|truncatewords:12 }} · {{ row.contract.supplier }}</small>
         </td>
         <td>{{ row.classifications|join:", "|default:"—" }}</td>
         <td>{{ row.economic_classes|join:", "|default:"—" }}</td>

@@ -5,7 +5,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ indicator.code }}</span>
+    <span class="page-header-eyebrow">{{ indicator.code|record_code }}</span>
     <h1>{{ indicator.name }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-primary">{{ indicator.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
@@ -61,8 +61,8 @@
             {% elif indicator.configuration_item %}{% portfolio_reference indicator.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
             {% elif indicator.service %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' indicator.service.pk %}{% endscope_link %}">{{ indicator.service.name }}</a>{% endmodule_link %}
             {% elif indicator.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' indicator.process.pk %}{% endscope_link %}">{{ indicator.process }}</a>{% endmodule_link %}
-            {% elif indicator.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' indicator.contract.pk %}{% endscope_link %}">{{ indicator.contract.display_number }}</a>{% endmodule_link %}
-            {% elif indicator.institutional_objective %}{% translate "Organizational objective" %} {{ indicator.institutional_objective.code }}
+            {% elif indicator.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' indicator.contract.pk %}{% endscope_link %}">{{ indicator.contract.display_number|record_code }}</a>{% endmodule_link %}
+            {% elif indicator.institutional_objective %}{% translate "Organizational objective" %} {{ indicator.institutional_objective.code|record_code }}
             {% else %}{% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' indicator.objective.pk %}{% endscope_link %}">{{ indicator.objective }}</a>{% endmodule_link %}
             {% endif %}
           </dd>
@@ -101,7 +101,7 @@
         <div class="version-row">
           <div class="flex justify-between gap-4">
             <div>
-              <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }} · {% translate "Version" %} {{ item.plan_revision.revision }} · {{ item.plan_revision.get_state_display }}</strong><span class="block">{% translate "Contextual target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· deadline" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span>
+              <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code|record_code }} · {% translate "Version" %} {{ item.plan_revision.revision }} · {{ item.plan_revision.get_state_display }}</strong><span class="block">{% translate "Contextual target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· deadline" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code|record_code }}{% endif %}</span>
             </div>
             <div>
               {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open plan" %}</a>{% endmodule_link %}

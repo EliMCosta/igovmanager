@@ -3,7 +3,7 @@
 {% block title %}{% translate 'Acquisition item' %}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <h1>{{ item.original_item.code }} — {% translate 'Acquisition item' %}</h1>
+    <h1>{{ item.original_item.code|record_code }} — {% translate 'Acquisition item' %}</h1>
     <p class="page-header-description">{{ item.description }}</p>
   </div>
   <div class="page-header-actions">
@@ -21,10 +21,10 @@
   <p>{{ item.need|default:'' }} {{ item.action|default:'' }} {{ item.contract|default:'' }}{% if item.lot %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' item.lot.pk %}{% endscope_link %}">{{ item.lot.procurement }} · {{ item.lot }}</a>{% endif %}
   </p>
   {% for row in sources %}
-  <p>{% translate 'Consolidated planned item' %}: <a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code }} — {{ row.source.action }}</a> · {{ row.quantity|quantity_in:item.unit }}</p>
+  <p>{% translate 'Consolidated planned item' %}: <a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code|record_code }} — {{ row.source.action }}</a> · {{ row.quantity|quantity_in:item.unit }}</p>
   {% endfor %}{% for source in provenance %}
   <details>
-    <summary>{% translate 'Source acquisition' %}: {{ source.original_item.code }} — {{ source.description }}</summary>
+    <summary>{% translate 'Source acquisition' %}: {{ source.original_item.code|record_code }} — {{ source.description }}</summary>
     <p>
       <a href="{% scope_link %}{% url 'management:acquisition-item-detail' source.pk %}{% endscope_link %}">{% translate 'View source acquisition' %}</a>
     </p>
@@ -84,7 +84,7 @@
 <section class="panel mb-4">
   <h2>{% translate 'Derived acquisitions and revisions' %}</h2>
   <ul>
-    {% for child in related %}<li><a href="{% scope_link %}{% url 'management:acquisition-item-detail' child.pk %}{% endscope_link %}">{{ child.original_item.code }} — {{ child.description }}</a> {{ child.contract|default:'' }} {{ child.action|default:'' }}</li>{% endfor %}
+    {% for child in related %}<li><a href="{% scope_link %}{% url 'management:acquisition-item-detail' child.pk %}{% endscope_link %}">{{ child.original_item.code|record_code }} — {{ child.description }}</a> {{ child.contract|default:'' }} {{ child.action|default:'' }}</li>{% endfor %}
   </ul>
   {% include "management/_pagination.html" with page=related page_parameter="related_page" %}
 </section>

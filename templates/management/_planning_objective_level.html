@@ -10,11 +10,11 @@
   <strong>{% if param == 'tactical_objective' %}{% translate "KPIs and KRIs" %}{% else %}{% translate "KPIs" %}{% endif %}:</strong>
 </p>
 <ul>
-  {% for item in node.ui_indicators %}<li>{{ item.definition_snapshot.code }} — {{ item.definition_snapshot.name }} · {% include "management/_key_result.html" with kr=item.ui_key_result %}</li>{% empty %}<li>—</li>{% endfor %}
+  {% for item in node.ui_indicators %}<li>{{ item.definition_snapshot.code|record_code }} — {{ item.definition_snapshot.name }} · {% include "management/_key_result.html" with kr=item.ui_key_result %}</li>{% empty %}<li>—</li>{% endfor %}
 </ul>
 <p class="text-sm">
   <strong>{% translate "Goals" %}:</strong>
 </p>
 <ul>
-  {% for goal in node.ui_goals %}<li>{{ goal.code }} — {{ goal.title }} · {{ goal.target_date|date:"SHORT_DATE_FORMAT" }}</li>{% empty %}<li>—</li>{% endfor %}
+  {% for goal in node.ui_goals %}<li>{{ goal.code|record_code }} — {{ goal.title }} · {{ goal.target_date|date:"SHORT_DATE_FORMAT" }}</li>{% empty %}<li>—</li>{% endfor %}
 </ul>

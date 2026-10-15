@@ -221,6 +221,9 @@
   /* Page header */
   .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1.5rem; margin-bottom: 1.5rem; }
   .page-header-main { flex: 1 1 22rem; min-width: 0; }
+  /* A record's code (|record_code): the one monospaced face, at one weight so no context fakes a bold. */
+  .record-code { font-family: var(--font-mono); font-weight: var(--gov-font-medium); letter-spacing: 0; text-transform: none; }
+  :is(h1, h2) .record-code { letter-spacing: var(--gov-tracking-tight); }
   .page-header-eyebrow { display: block; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); text-transform: uppercase; letter-spacing: var(--gov-tracking-wide); color: var(--gov-muted); margin-bottom: .25rem; }
   /* The breadcrumb already names the menu; only a page about a record keeps the eyebrow, which carries its code. */
   .management-content:not([data-record-page]):has(> .management-breadcrumbs) .page-header .page-header-eyebrow { display: none; }

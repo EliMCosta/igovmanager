@@ -17,7 +17,7 @@
 <form method="get" class="panel mb-4">{% scope_fields %}<label for="code">{% translate 'Original code' %}</label><input class="ui-input" id="code" name="code" value="{{ request.GET.code }}"><label for="replacement">{% translate 'Search replacement code or description' %}</label><input class="ui-input" id="replacement" name="q" value="{{ q }}">{% if request.GET.all %}<input type="hidden" name="all" value="1">{% endif %}<button class="ui-button ui-button-secondary">{% translate 'Search' %}</button></form>
 <form method="post" class="panel">{% csrf_token %}
 <fieldset>
-  <legend>{% translate 'Select acquisitions to reconcile' %}</legend>{% for item in page %}<label class="person-row"><input class="ui-choice" type="checkbox" name="acquisitions" value="{{ item.pk }}" {% if item.pk|stringformat:"s" in selected_ids %}checked{% endif %}><span>{{ item.original_item.code }} — {{ item.original_item.description }}<br>{{ item.contract|default:item.action }} · {{ item.reference_date|localized_date }} · {{ item.compatibility_label }}</span></label>{% empty %}
+  <legend>{% translate 'Select acquisitions to reconcile' %}</legend>{% for item in page %}<label class="person-row"><input class="ui-choice" type="checkbox" name="acquisitions" value="{{ item.pk }}" {% if item.pk|stringformat:"s" in selected_ids %}checked{% endif %}><span>{{ item.original_item.code|record_code }} — {{ item.original_item.description }}<br>{{ item.contract|default:item.action }} · {{ item.reference_date|localized_date }} · {{ item.compatibility_label }}</span></label>{% empty %}
   <p>{% translate 'No pending acquisitions found.' %}</p>
   {% endfor %}
 </fieldset>

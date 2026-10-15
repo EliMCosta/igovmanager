@@ -10,6 +10,7 @@ from django.utils import timezone, translation
 from core.models import AccessRole, Role, RoleAssignment
 from governance import models as m
 from governance.services import finance, finance_imports
+from governance.templatetags.govtic import record_code
 from tests.support.contract_integrity import financial_entry, month_period
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -999,7 +1000,7 @@ def test_ledger_lists_show_a_reversal_as_negative_with_its_original(unit, user_f
         ("management:finance-appropriation-detail", [appropriation.pk]),
     ):
         html = client.get(reverse(name, args=args)).content.decode()
-        assert "↶ NE-1" in html[html.index("EST-1") :][:700], name
+        assert f"↶ {record_code('NE-1')}" in html[html.index("EST-1") :][:700], name
         assert format_money(Decimal("-30")) in html and format_money(Decimal("100")) in html, name
         # Newest first on the same day: the reversal precedes the commitment it undoes.
         assert html.index("EST-1") < re.search(r">\s*NE-1\b", html).start(), name

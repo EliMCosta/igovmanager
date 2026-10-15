@@ -2,7 +2,7 @@
 {% for decision in decisions %}{% if not decision_gate or decision.gate == decision_gate %}
 <article class="version-row">
   <strong>{{ decision.get_gate_display }} · {% if decision.outcome == 'RETURNED' %}{% translate "Returned" context "decision outcome" %}{% else %}{% translate "Approved" context "decision outcome" %}{% endif %}</strong>
-  <p>{{ decision.reference }} · {{ decision.decided_on|date:"SHORT_DATE_FORMAT" }} · {{ decision.body }}</p>
+  <p>{{ decision.reference|record_code }} · {{ decision.decided_on|date:"SHORT_DATE_FORMAT" }} · {{ decision.body }}</p>
   <p class="preline">{{ decision.opinion }}</p>
   <p class="text-sm">{% translate "Submitted by" %} {{ decision.submitted_by|person_label }} {% translate "· registered by" %} {{ decision.recorded_by|person_label }}</p>
   {% if decision.evidence_url %}{% module_link decision.evidence_url %}<a href="{% scope_link %}{{ decision.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Consult evidence of the decision" %}</a>{% endmodule_link %}{% elif decision.evidence and can_view_restricted %}{% module_link "management:planning-decision-evidence" %}<a href="{% scope_link %}{% url 'management:planning-decision-evidence' decision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Download" %} {{ decision.evidence_name|default:_("evidence of the decision") }}</a>{% endmodule_link %}{% endif %}

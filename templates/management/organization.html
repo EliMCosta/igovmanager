@@ -103,7 +103,7 @@
         {% for control in controls %}
         <tr>
           <td>
-            <strong>{{ control.baseline.program.code }} · {{ control.control.code }}</strong><br><span class="text-sm">{{ control.control.title }}</span>
+            <strong>{{ control.baseline.program.code|record_code }} · {{ control.control.code|record_code }}</strong><br><span class="text-sm">{{ control.control.title }}</span>
           </td>
           {% for kind in 'RASCI' %}
           <td>

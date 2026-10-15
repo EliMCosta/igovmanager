@@ -13,7 +13,7 @@
 {% endif %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% if subject %}{{ subject.code }} · {% endif %}{% translate "Consolidated management" %}</span>
+    <span class="page-header-eyebrow">{% if subject %}{{ subject.code|record_code }} · {% endif %}{% translate "Consolidated management" %}</span>
     <h1>{% if subject %}{{ subject.title }}{% else %}{% translate "Programs and portfolios" %}{% endif %}</h1>
     <p class="page-header-description">{% translate "Projects, programs, deliveries and interdependencies." %}</p>
   </div>
@@ -123,7 +123,7 @@
 {% for row in data.rows %}{% if row.kind == 'program' %}
 <details class="panel mb-4" open>
   <summary>
-    <strong>{{ row.title }}</strong> <small class="text-muted">{{ row.code }}</small> · {% blocktranslate count count=row.metrics.projects %}{{ count }} project{% plural %}{{ count }} projects{% endblocktranslate %} · {{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }} {% translate "deliveries" %}</summary>
+    <strong>{{ row.title }}</strong> <small class="text-muted">{{ row.code|record_code }}</small> · {% blocktranslate count count=row.metrics.projects %}{{ count }} project{% plural %}{{ count }} projects{% endblocktranslate %} · {{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }} {% translate "deliveries" %}</summary>
   <p>
     <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% translate "Open program" %}</a> · {{ row.manager }} · {{ row.status_label }} · {{ row.report.health_label|default:_("No report") }}</p>
   <p>{% translate "Implementation:" %} {{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %} {% translate "· Planned:" %} {% if row.planned_start or row.planned_end %}{% blocktranslate with start=row.planned_start|localized_date end=row.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}{% else %}—{% endif %} {% translate "· Project period:" %} {% if row.start or row.end %}{% blocktranslate with start=row.start|localized_date end=row.end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}{% else %}—{% endif %}{% if row.metrics.overdue %} · {% blocktranslate count count=row.metrics.overdue %}{{ count }} overdue project{% plural %}{{ count }} overdue projects{% endblocktranslate %}{% endif %}{% if row.metrics.pending_dependencies %} · {% blocktranslate count count=row.metrics.pending_dependencies %}{{ count }} pending dependency{% plural %}{{ count }} pending dependencies{% endblocktranslate %}{% endif %}

@@ -5,8 +5,8 @@
 
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}{% endscope_link %}">{{ diligence.engagement.reference }}</a>{% endmodule_link %} {% translate "· External audit request" %}</span>
-    <h1>{{ diligence.reference }} — {{ diligence.title }}</h1>
+    <span class="page-header-eyebrow">{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}{% endscope_link %}">{{ diligence.engagement.reference|record_code }}</a>{% endmodule_link %} {% translate "· External audit request" %}</span>
+    <h1>{{ diligence.reference|record_code }} — {{ diligence.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ diligence.status|status_class }}">{% if next_action.step == 4 %}{% translate "Reply approved, awaiting dispatch" %}{% else %}{{ diligence.get_status_display }}{% endif %}</span>
       <span class="ui-chip">{% translate "Received in" %} {{ diligence.received_on|date:"SHORT_DATE_FORMAT" }}</span>

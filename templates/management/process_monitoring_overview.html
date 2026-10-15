@@ -18,7 +18,7 @@
     <h2 id="panel-heading">{% translate "Workflow panel" %}</h2>
     <p class="text-muted">{% blocktranslate with instrumented=matrix_counts.INSTRUMENTED volume=matrix_counts.VOLUME partial=matrix_counts.PARTIAL pending=matrix_counts.PENDING %}{{ instrumented }} instrumented with executions, {{ volume }} counted by volume, {{ partial }} partially covered, {{ pending }} pending.{% endblocktranslate %} {% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Figures for {{ start }} to {{ end }}.{% endblocktranslate %}{% if attention %} <span class="ui-badge ui-tone-danger">{% blocktranslate count counter=attention %}{{ counter }} workflow needs attention{% plural %}{{ counter }} workflows need attention{% endblocktranslate %}</span>{% endif %}</p>
   </div>
-  <form method="get" class="flex flex-wrap items-end gap-3 mb-4" aria-label="{% translate 'Filter workflows' %}">
+  <form method="get" class="filter-toolbar items-end gap-3 mb-4" aria-label="{% translate 'Filter workflows' %}">
     {% scope_fields %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">
     <div>
       <label class="block text-sm" for="panel-category">{% translate "Category" %}</label><select class="ui-select" id="panel-category" name="category"><option value="">{% translate "All categories" %}</option>{% for value, label in categories.items %}<option value="{{ value }}"{% if filters.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
@@ -27,7 +27,6 @@
       <label class="block text-sm" for="panel-health">{% translate "Health" %}</label><select class="ui-select" id="panel-health" name="health"><option value="">{% translate "Any" %}</option>{% for value, label in health_choices.items %}<option value="{{ value }}"{% if filters.health == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </div>
     <label class="flex items-center gap-2"><input type="checkbox" name="mine" value="1"{% if filters.mine %} checked{% endif %}> {% translate "Only processes I own" %}</label>
-    <button class="ui-button ui-button-secondary">{% translate "Filter" %}</button>
   </form>
   {% for group in groups %}
   <h3 class="mt-4" id="category-{{ group.category.key }}">{{ group.category.name }}</h3>
@@ -51,7 +50,7 @@
       {% for row in group.rows %}{% with data=row.figures %}
       <tr>
         <td>
-          {% if data %}<a href="{% scope_link %}{% url 'management:process-monitoring-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.code }} · {{ row.entry.name }}</a>{% else %}<a href="{% scope_link %}{% url 'management:process-reference-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.code }} · {{ row.entry.name }}</a>{% endif %}
+          {% if data %}<a href="{% scope_link %}{% url 'management:process-monitoring-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.code|record_code }} · {{ row.entry.name }}</a>{% else %}<a href="{% scope_link %}{% url 'management:process-reference-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.code|record_code }} · {{ row.entry.name }}</a>{% endif %}
         </td>
         <td>
           {% if row.status == "INSTRUMENTED" %}<span class="ui-badge ui-tone-success">{% translate "Executions" %}</span>{% elif row.status == "VOLUME" %}<span class="ui-badge ui-tone-success">{% translate "Counted by volume" %}</span>{% elif row.status == "PARTIAL" %}<span class="ui-badge ui-tone-warning" title="{{ row.note }}">{% translate "Partially covered" %}</span>{% else %}<span class="ui-badge ui-tone-light">{% translate "Pending" %}</span>{% endif %}

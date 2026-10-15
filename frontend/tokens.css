@@ -12,6 +12,14 @@
   font-display: swap;
   src: url("../vendor/fonts/ibm-plex-sans-italic.woff2") format("woff2");
 }
+/* One medium face: record codes are its only use (.record-code). */
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../vendor/fonts/ibm-plex-mono-medium.woff2") format("woff2");
+}
 
 :root {
   /* ------------------------------------------------------------------
@@ -224,6 +232,12 @@
   --dashboard-danger: var(--gov-danger-solid);
   --dashboard-info: var(--gov-primary-500);
   --dashboard-neutral: var(--gov-neutral-400);
+  /* Topology node kinds: the legend names their shapes; the colour only repeats it. Mid-tones read on both themes. */
+  --topology-process: var(--gov-success-500);
+  --topology-product: var(--gov-violet-500);
+  --topology-service: var(--gov-warning-500);
+  --topology-contract: var(--gov-neutral-500);
+  --topology-supplier: var(--gov-info-500);
 }
 
 /* Compact density: tighter controls and rows */

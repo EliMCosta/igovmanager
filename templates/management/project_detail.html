@@ -62,7 +62,7 @@
           {% if plan_actions %}
           <div>
             <dt>{% translate "Plan action" %}</dt>
-            <dd>{% for action in plan_actions %}{% if action.url %}<a href="{% scope_link %}{{ action.url }}{% endscope_link %}">{{ action.code }}</a>{% else %}{{ action.code }}{% endif %} — {{ action.title }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
+            <dd>{% for action in plan_actions %}{% if action.url %}<a href="{% scope_link %}{{ action.url }}{% endscope_link %}">{{ action.code|record_code }}</a>{% else %}{{ action.code|record_code }}{% endif %} — {{ action.title }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
           </div>
           {% endif %}
         </dl>
@@ -94,13 +94,13 @@
         <tbody>
           {% for row in plan_key_results %}
           <tr>
-            <td>{{ row.commitment.definition_snapshot.code }} — {{ row.commitment.definition_snapshot.name }}</td>
+            <td>{{ row.commitment.definition_snapshot.code|record_code }} — {{ row.commitment.definition_snapshot.name }}</td>
             <td>{{ row.commitment.target_value|localized_number }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td>
             <td>
               {% include "management/_key_result.html" with kr=row.summary %}
             </td>
             <td>
-              {% for action in row.actions %}{{ action.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
+              {% for action in row.actions %}{{ action.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}
             </td>
           </tr>
           {% endfor %}

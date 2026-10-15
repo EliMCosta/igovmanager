@@ -29,9 +29,9 @@
       {% url 'compliance:program-detail' item.program_control.baseline.program_id as program_url %}
         <tr>
           <td>
-            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
+            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{{ item.program_control.control.code|record_code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
             {# The program under the control keeps the list inside small laptop screens. #}
-            <small class="block text-muted">{% translate "Program" %} {{ item.program_control.baseline.program.code }}</small>
+            <small class="block text-muted">{% translate "Program" %} {{ item.program_control.baseline.program.code|record_code }}</small>
           </td>
           <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>{% include "compliance/_exception_renewal.html" %}</td>
           {# A rejected or revoked request never had or no longer has a validity. #}

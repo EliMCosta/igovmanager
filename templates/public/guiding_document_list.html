@@ -31,7 +31,7 @@
     {% for snapshot in snapshots %}
     <div>
       <a class="catalog-record" href="{{ snapshot.get_absolute_url }}">
-        <span class="service-type">{{ snapshot.payload.kind_code|snapshot_label:"GuidingDocumentKind" }} · {{ snapshot.payload.code }}</span>
+        <span class="service-type">{{ snapshot.payload.kind_code|snapshot_label:"GuidingDocumentKind" }} · {{ snapshot.payload.code|record_code }}</span>
         <h2>{{ snapshot.payload.title }}</h2>
         <p>{{ snapshot.payload.summary|truncatewords:28 }}</p>
         <p>{% translate "Issuer:" %} {{ snapshot.payload.issuer }}</p>

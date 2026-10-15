@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Score needs" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -37,11 +37,11 @@
       {% for row in rows %}
       <tr id="need-{{ row.need.pk }}">
         <th scope="row">
-          <strong>{{ row.need.code }}</strong> {{ row.need.title|truncatechars:60 }}<small class="block text-muted">{{ row.need.unit.code }}{% if not row.complete %} · {% translate "incomplete" %}{% endif %}</small>
+          <strong>{{ row.need.code|record_code }}</strong> {{ row.need.title|truncatechars:60 }}<small class="block text-muted">{{ row.need.unit.code }}{% if not row.complete %} · {% translate "incomplete" %}{% endif %}</small>
         </th>
         {% for cell in row.cells %}
         <td>
-          <label class="sr-only" for="score-{{ row.need.pk }}-{{ cell.criterion.code }}">{{ row.need.code }} · {{ cell.criterion.name }}</label><input class="ui-input" id="score-{{ row.need.pk }}-{{ cell.criterion.code }}" type="number" min="0" max="5" step="1" name="score_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.value }}"{% if not editable %} disabled{% endif %}><label class="sr-only" for="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}">{% translate "Score justification" %}</label><input class="ui-input mt-1" id="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}" name="rationale_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.rationale }}" placeholder="{% translate "Justification" %}"{% if not editable %} disabled{% endif %}>
+          <label class="sr-only" for="score-{{ row.need.pk }}-{{ cell.criterion.code }}">{{ row.need.code|record_code }} · {{ cell.criterion.name }}</label><input class="ui-input" id="score-{{ row.need.pk }}-{{ cell.criterion.code }}" type="number" min="0" max="5" step="1" name="score_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.value }}"{% if not editable %} disabled{% endif %}><label class="sr-only" for="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}">{% translate "Score justification" %}</label><input class="ui-input mt-1" id="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}" name="rationale_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.rationale }}" placeholder="{% translate "Justification" %}"{% if not editable %} disabled{% endif %}>
         </td>
         {% endfor %}
       </tr>

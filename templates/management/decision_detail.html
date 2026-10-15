@@ -3,7 +3,7 @@
 {% load i18n %}{% load govtic %}{% block title %}{{ decision.reference }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ decision.reference }}</span>
+    <span class="page-header-eyebrow">{{ decision.reference|record_code }}</span>
     <h1>{{ decision.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ decision.status|status_class }}">{{ decision.get_status_display }}</span>

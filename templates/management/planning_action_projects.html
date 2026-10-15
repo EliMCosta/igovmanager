@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Action execution" %} {{ action.code }}{% endblock %}
 {% load release_links %}
 {% block content %}
@@ -11,8 +11,8 @@
 {% endmodule_link %}{% endif %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <h1>{{ action.code }} {% translate "— Action execution" %}</h1>
-    <p class="page-header-description">{{ action.title }} · {{ action.plan_revision.plan.code }} {% translate "· review" %} {{ action.plan_revision.revision }}</p>
+    <h1>{{ action.code|record_code }} {% translate "— Action execution" %}</h1>
+    <p class="page-header-description">{{ action.title }} · {{ action.plan_revision.plan.code|record_code }} {% translate "· review" %} {{ action.plan_revision.revision }}</p>
   </div>
   <div class="page-header-actions">
     {% module_link cancel_url hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}" title="{% translate "Back to plan" %}" aria-label="{% translate "Back to plan" %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% endmodule_link %}
@@ -28,7 +28,7 @@
   <p>{% translate "Project data are references for follow-up. Official progress depends on team confirmation and approval of the period." %}</p>
   {% for project in projects %}
   <div class="version-row">
-    {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code }} — {{ project.title }}</a>{% endmodule_link %}
+    {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code|record_code }} — {{ project.title }}</a>{% endmodule_link %}
     <p>{{ project.get_status_display }} · {{ project.progress_percent }}{% translate "% · time limit" %} {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</p>
     {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-destructive ui-button-small" data-confirm="{% translate "Remove the operational link? The project will be preserved." %}">{% translate "Unlink" %}</button></form>{% endif %}
   </div>

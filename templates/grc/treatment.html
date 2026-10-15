@@ -3,7 +3,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ risk.code }}</span>
+    <span class="page-header-eyebrow">{{ risk.code|record_code }}</span>
     <h1>{% translate "Treatment" %}</h1>
     <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner|person_label }}</p>
   </div>
@@ -48,7 +48,7 @@
   {% if referrals and not can_record %}<p>{% translate "Protocols, guidance and documents are restricted to those who manage this risk." %}</p>{% endif %}
   {% for referral in referrals %}
   <article class="border-b py-4">
-    <h3 class="text-base">{{ referral.authority }}{% if can_record %} · {{ referral.reference }}{% endif %}</h3>
+    <h3 class="text-base">{{ referral.authority }}{% if can_record %} · {{ referral.reference|record_code }}{% endif %}</h3>
     <p>{{ referral.get_outcome_display }} {% translate "· sent on" %} {{ referral.sent_on|date:"SHORT_DATE_FORMAT" }} {% translate "· expected return" %} {{ referral.expected_on|date:"SHORT_DATE_FORMAT" }}{% if referral.decided_on %} {% translate "· decided on" %} {{ referral.decided_on|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
     {% if can_record %}<p class="detail-prose">{{ referral.notes }}</p>
     {% if referral.sent_document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}?direction=SENT{% endscope_link %}">{% translate "Document sent" %}</a>{% endmodule_link %} {% endif %}{% if referral.document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}{% endscope_link %}">{% translate "Download decision" %}</a>{% endmodule_link %}{% endif %}{% if referral.outcome == 'PENDING' and can_record %}{% if referral.recorded_by_id == request.user.pk %}

@@ -15,7 +15,6 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task templates" %}">{% scope_fields %}
   <label class="ui-label" for="template-active">{% translate "Status" %}</label><select class="ui-select" id="template-active" name="active"><option value="">{% translate "All" %}</option><option value="1"{% if selected_active == '1' %} selected{% endif %}>{% translate "Active" %}</option><option value="0"{% if selected_active == '0' %} selected{% endif %}>{% translate "Inactive" %}</option></select>
-  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 <section class="panel">

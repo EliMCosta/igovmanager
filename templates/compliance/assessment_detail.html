@@ -3,8 +3,8 @@
 {% load i18n %}{% block title %}{% translate "Evaluation" %} {{ assessment.program_control.control.code }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
-    <h1>{{ assessment.program_control.control.code }} — {{ assessment.program_control.control.title }}</h1>
+    <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
+    <h1>{{ assessment.program_control.control.code|record_code }} — {{ assessment.program_control.control.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ assessment.state|status_class }}">{{ assessment.get_state_display }}</span>
       <span class="ui-chip">{% translate "Deadline" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>
@@ -70,7 +70,7 @@
       <summary>{% translate "Linked risks" %} ({{ risks|length }})</summary>
       <div class="detail-section mt-3">
         {% for risk in risks %}
-        <p>{{ risk.code }} — {{ risk.title }}</p>
+        <p>{{ risk.code|record_code }} — {{ risk.title }}</p>
         {% empty %}
         <p>{% translate "No linked risk. If a test fails, link at least one risk when performing the assessment." %}</p>
         {% endfor %}

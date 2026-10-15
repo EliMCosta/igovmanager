@@ -44,7 +44,7 @@
   <td>{{ row.step.position }}</td>
   <td>
     <strong>{{ row.step.title }}</strong>
-    <div class="text-sm text-muted">{% translate "Code" %} {{ row.step.code }}{% if row.step.task_template %} · {% translate "Task template" %}: {{ row.step.task_template.name }}{% endif %}</div>
+    <div class="text-sm text-muted">{% translate "Code" %} {{ row.step.code|record_code }}{% if row.step.task_template %} · {% translate "Task template" %}: {{ row.step.task_template.name }}{% endif %}</div>
     {% if row.step.description %}
     <p>{{ row.step.description|linebreaksbr }}</p>
     {% endif %}

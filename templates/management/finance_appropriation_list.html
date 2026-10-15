@@ -33,7 +33,7 @@
 {% for row in rows %}
 <tr>
   <td data-label="{% translate "Code" %}">
-    {% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' row.appropriation.pk %}{% endscope_link %}">{{ row.appropriation.code }}</a>{% endmodule_link %}
+    {% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' row.appropriation.pk %}{% endscope_link %}">{{ row.appropriation.code|record_code }}</a>{% endmodule_link %}
   </td>
   <td data-label="{% translate "Name" %}">{{ row.appropriation.name }}</td>
   <td data-label="{% translate "Unit" %}">{{ row.appropriation.unit.code }}</td>

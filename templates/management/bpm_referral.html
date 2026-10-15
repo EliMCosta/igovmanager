@@ -6,7 +6,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Processes" %}</span>
     <h1>{{ title }}</h1>
-    <p class="page-header-description">{{ cycle.process.code }} · {{ cycle.process.name }}</p>
+    <p class="page-header-description">{{ cycle.process.code|record_code }} · {{ cycle.process.name }}</p>
   </div>
   {% if cycle_visible %}<div class="page-header-actions">
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{% translate "Open improvement cycle" %}</a>

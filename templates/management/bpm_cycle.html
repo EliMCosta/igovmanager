@@ -5,7 +5,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ cycle.process.code }}</span>
+    <span class="page-header-eyebrow">{{ cycle.process.code|record_code }}</span>
     <h1>{{ cycle.title }}</h1>
     <p class="page-header-description">{{ cycle.expected_outcome }}</p>
     <div class="detail-header-meta">

@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ campaign.program.code }} {% translate "· baseline" %} {{ campaign.baseline.revision }}</span>
+    <span class="page-header-eyebrow">{{ campaign.program.code|record_code }} {% translate "· baseline" %} {{ campaign.baseline.revision }}</span>
     <h1>{{ campaign.name }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ campaign.status|status_class }}">{{ campaign.get_status_display }}</span>{% if campaign.overdue %}
@@ -87,7 +87,7 @@
       {% for item in assessments %}
       <tr>
         <td data-label="{% translate "Control" %}">
-          {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
+          {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code|record_code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "First-line assessor" %}">{{ item.executor|person_label }}</td>
         <td data-label="{% translate "Reviewer" %}">{{ item.reviewer|person_label|default:_("Not allocated") }}</td>

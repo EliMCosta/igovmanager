@@ -15,6 +15,8 @@ const assets = {
   '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2': 'fonts/ibm-plex-sans-normal.woff2',
   '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-italic.woff2': 'fonts/ibm-plex-sans-italic.woff2',
   '@fontsource-variable/ibm-plex-sans/LICENSE': 'fonts/ibm-plex-sans-OFL.txt',
+  '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2': 'fonts/ibm-plex-mono-medium.woff2',
+  '@fontsource/ibm-plex-mono/LICENSE': 'fonts/ibm-plex-mono-OFL.txt',
 };
 await Promise.all(Object.entries(assets).map(([source, target]) => copyFile(`node_modules/${source}`, `${vendor}/${target}`)));
 await build({ entryPoints: ['frontend/bpm-editor.js'], bundle: true, minify: true,

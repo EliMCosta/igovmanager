@@ -29,7 +29,7 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td>{{ item.code }}</td>
+        <td>{{ item.code|record_code }}</td>
         <td>
           {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' item.pk %}{% endscope_link %}">{{ item.display_definition.title }}</a>{% endmodule_link %}
         </td>

@@ -34,7 +34,7 @@
         </div>
       </dl>
     {% elif publication.resource_type == 'PROCESS' %}
-      <span class="service-type">{{ payload.code }} · {{ payload.category|payload_label:"category" }}</span>
+      <span class="service-type">{{ payload.code|record_code }} · {{ payload.category|payload_label:"category" }}</span>
       <p class="lead detail-prose">{{ payload.description }}</p>
       <dl class="detail-grid">
         <div>
@@ -91,7 +91,7 @@
       <dl class="detail-grid">
         <div>
           <dt>{% translate "Number" %}</dt>
-          <dd>{{ payload.number }}</dd>
+          <dd>{{ payload.number|record_code }}</dd>
         </div>
         <div>
           <dt>{% translate "Supplier" %}</dt>
@@ -116,7 +116,7 @@
         </div>
       </dl>
     {% elif publication.resource_type == 'GUIDING_DOCUMENT' %}
-      <span class="service-type">{{ payload.kind }} · {{ payload.code }}</span>
+      <span class="service-type">{{ payload.kind }} · {{ payload.code|record_code }}</span>
       <p class="lead detail-prose">{{ payload.summary }}</p>
       <dl class="detail-grid">
         <div>
@@ -125,7 +125,7 @@
         </div>
         <div>
           <dt>{% translate "Reference" %}</dt>
-          <dd>{{ payload.reference }}</dd>
+          <dd>{{ payload.reference|record_code }}</dd>
         </div>
         <div>
           <dt>{% translate "Jurisdiction" %}</dt>
@@ -145,7 +145,7 @@
         </div>
       </dl>
     {% elif publication.resource_type == 'INDICATOR' %}
-      <span class="service-type">{{ payload.code }} · {{ payload.periodicity|snapshot_label:"IndicatorPeriodicity" }}</span>
+      <span class="service-type">{{ payload.code|record_code }} · {{ payload.periodicity|snapshot_label:"IndicatorPeriodicity" }}</span>
       <p class="lead detail-prose">{{ payload.description }}</p>
       <dl class="detail-grid">
         <div>
@@ -174,7 +174,7 @@
         </div>
       </dl>
     {% elif publication.resource_type == 'PLAN' %}
-      <p>{{ payload.kind }} · {{ payload.code }} {% translate "· Review" %} {{ payload.revision }}</p>
+      <p>{{ payload.kind }} · {{ payload.code|record_code }} {% translate "· Review" %} {{ payload.revision }}</p>
       <p>{% translate "Duration:" %} {% blocktranslate with start=payload.start_date|localized_date end=payload.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
       <p class="preline detail-prose">{{ payload.content.plan.presentation }}</p>
       {% include "public/_planning_content.html" with payload=payload only %}

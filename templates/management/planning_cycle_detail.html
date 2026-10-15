@@ -6,7 +6,7 @@
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% if focused_plan and focused_plan.code != cycle.code %}{{ focused_plan.code }} · {% endif %}{% translate "Cycle" %} {{ cycle.code }}</span>
+    <span class="page-header-eyebrow">{% if focused_plan and focused_plan.code != cycle.code %}{{ focused_plan.code|record_code }} · {% endif %}{% translate "Cycle" %} {{ cycle.code|record_code }}</span>
     <h1>{% if focused_plan %}{{ focused_plan.title }}{% else %}{{ cycle.title }}{% endif %}</h1>
     <div class="detail-header-meta">
       {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display|capfirst }}</span>{% endif %}
@@ -17,7 +17,7 @@
       {% else %}<span class="ui-chip">{% translate "Start preparing to draw up the plan." %}</span>{% endif %}
       <span class="ui-chip">{% if focused_plan.unit %}{{ focused_plan.unit.code }}{% elif cycle.scope == 'INSTITUTIONAL' %}{% translate "Organization-wide" %}{% else %}{{ cycle.get_scope_display }}{% endif %}</span>
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ cycle.owner.get_full_name|default:cycle.owner.username|initials }}</span>{{ cycle.owner.get_full_name|default:cycle.owner.username }}</span>
-      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code }} · {% translate "Version" %} {{ revision.strategic_plan_revision.revision }}{% if revision.strategic_plan_revision.state == 'SUPERSEDED' %} ({% translate "since superseded" %}){% endif %}</a>{% endif %}
+      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code|record_code }} · {% translate "Version" %} {{ revision.strategic_plan_revision.revision }}{% if revision.strategic_plan_revision.state == 'SUPERSEDED' %} ({% translate "since superseded" %}){% endif %}</a>{% endif %}
     </div>
   </div>
   <div class="page-header-actions">
@@ -36,7 +36,7 @@
 {% if related_plans %}
 <nav class="detail-header-meta mb-4" aria-label="{% translate "Other plans in this cycle" %}">
   <span class="text-muted">{% translate "Other plans in this cycle" %}:</span>
-  {% for related in related_plans %}<a class="ui-chip" href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display|capfirst }} · {{ related.code }}{% if related.unit %} · {{ related.unit.code }}{% endif %}</a>{% endfor %}
+  {% for related in related_plans %}<a class="ui-chip" href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display|capfirst }} · {{ related.code|record_code }}{% if related.unit %} · {{ related.unit.code }}{% endif %}</a>{% endfor %}
 </nav>
 {% endif %}
 {% if focused_plan.kind == 'CONSOLIDATED' %}<p class="text-muted">{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}
@@ -129,7 +129,7 @@
 {% endif %}
 {% for plan in plans %}
     <section class="panel">
-      <h2>{{ plan.code }}</h2>
+      <h2>{{ plan.code|record_code }}</h2>
       {% include "management/_planning_portfolio.html" %}{% if plan.current_revision %}
       <p>{% translate "Version" %} {{ plan.current_revision.revision }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
       {% elif plan.out_of_force %}{% include "management/_planning_out_of_force.html" %}
@@ -203,7 +203,7 @@
     <strong>{% module_link "management:guiding-document-detail" %}<a href="{% scope_link %}{% url 'management:guiding-document-detail' source.document_revision.document_id %}?revision={{ source.document_revision_id }}{% endscope_link %}">{{ source.document_revision }}</a>{% endmodule_link %}</strong>{% if source.ui_stale %}
     <p class="text-warning">{% translate "The source has changed. Review the alignments before the next submission." %}</p>
     {% for objective in source.ui_affected_objectives %}
-    <p>{% translate "Objective affected:" %} {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{{ objective.code }} — {{ objective.title }}</a>{% endmodule_link %}
+    <p>{% translate "Objective affected:" %} {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{{ objective.code|record_code }} — {{ objective.title }}</a>{% endmodule_link %}
     </p>
     {% endfor %}{% endif %}{% if preparation_editable %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'guiding-document' foundation.pk source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit selection" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-content-delete' 'guiding-document' source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove this document from the cycle context?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
   </article>

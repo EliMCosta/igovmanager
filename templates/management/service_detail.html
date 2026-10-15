@@ -76,7 +76,7 @@
           <tbody>
             {% for item in indicators %}
             <tr>
-              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Indicator" %}">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.name }}</a>{% endmodule_link %}</td>
               <td data-label="{% translate "Target" %}" class="ui-cell-numeric">{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}</td>
             </tr>
             {% endfor %}
@@ -99,7 +99,7 @@
           <tbody>
             {% for item in plans %}
             <tr>
-              <td data-label="{% translate "Plan" %}">{% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Plan" %}">{% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.title }}</a>{% endmodule_link %}</td>
               <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
             </tr>
             {% endfor %}
@@ -145,7 +145,7 @@
           <tbody>
             {% for item in managing_processes %}
             <tr>
-              <td data-label="{% translate "Process" %}">{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Process" %}">{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.name }}</a>{% endmodule_link %}</td>
               <td data-label="{% translate "Criticality" %}">{{ item.get_criticality_display }}</td>
             </tr>
             {% endfor %}
@@ -168,7 +168,7 @@
           <tbody>
             {% for item in risks %}
             <tr>
-              <td data-label="{% translate "Risk" %}">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}</td>
+              <td data-label="{% translate "Risk" %}">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.title }}</a>{% endmodule_link %}</td>
               <td data-label="{% translate "Residual risk" %}">{{ item.residual_level }}</td>
             </tr>
             {% endfor %}

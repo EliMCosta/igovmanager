@@ -28,7 +28,7 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td data-label="{% translate "Code" %}">{{ item.code }}</td>
+        <td data-label="{% translate "Code" %}">{{ item.code|record_code }}</td>
         <td>
           {% module_link "management:continuity-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
         </td>

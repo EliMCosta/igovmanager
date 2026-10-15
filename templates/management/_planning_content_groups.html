@@ -8,7 +8,7 @@
   {% for row in group.rows %}
   <details class="version-row" id="item-{{ row.item.pk }}">
     <summary>
-      <strong>{% if row.item.code %}{{ row.item.code }} — {% endif %}{{ row.title }}</strong> · {{ row.item.get_visibility_display }}{% for notice in row.notices %}
+      <strong>{% if row.item.code %}{{ row.item.code|record_code }} — {% endif %}{{ row.title }}</strong> · {{ row.item.get_visibility_display }}{% for notice in row.notices %}
       <span class="block">{% module_link notice.url %}<a href="{% scope_link %}{{ notice.url }}{% endscope_link %}">{{ notice }}</a>{% endmodule_link %}</span>{% endfor %}</summary>
     <dl class="detail-grid mt-4">
       {% for label, value in row.values %}<div{% if value|length > 160 %} class="detail-field-wide"{% endif %}>

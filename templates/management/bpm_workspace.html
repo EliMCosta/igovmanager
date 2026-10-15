@@ -1,10 +1,10 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Process improvement" %} · {{ process.name }}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ process.code }}</span>
+    <span class="page-header-eyebrow">{{ process.code|record_code }}</span>
     <h1>{% translate "Process improvement" %}</h1>
     <p class="page-header-description">{{ process.name }}</p>
   </div>

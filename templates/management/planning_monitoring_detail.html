@@ -5,8 +5,8 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ period.plan_revision.plan.code }} — {{ period.plan_revision.plan.title }}</span>
-    <h1>{% translate "Monitoring of" %} {{ period.plan_revision.plan.code }}</h1>
+    <span class="page-header-eyebrow">{{ period.plan_revision.plan.code|record_code }} — {{ period.plan_revision.plan.title }}</span>
+    <h1>{% translate "Monitoring of" %} {{ period.plan_revision.plan.code|record_code }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge{% if not period.is_future %} ui-tone-{{ period.state|status_class }}{% endif %}">{{ period.state_label }}</span>
       <span class="ui-chip">{% translate "Version" %} {{ period.plan_revision.revision }}</span>
@@ -25,7 +25,7 @@
 <p>
   {% module_link "management:planning-pdca" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' period.plan_revision_id %}?period={{ period.pk }}&{{ monitoring_query }}{% endscope_link %}">{% translate "Evaluations, PDCA analysis and improvements" %}</a>{% endmodule_link %}
 </p>
-<form method="get" class="filter-toolbar mb-4">{% scope_fields %}{% for key,value in monitoring_context.items %}{% if key != "mine" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}<label><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}> {% translate "My pending updates" %}</label><button class="ui-button ui-button-small ui-button-secondary ms-2" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button><a class="ms-2" href="{% scope_link %}{% querystring mine=None %}{% endscope_link %}">{% translate "Show all" %}</a></form>
+<form method="get" class="filter-toolbar mb-4">{% scope_fields %}{% for key,value in monitoring_context.items %}{% if key != "mine" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}<label><input type="checkbox" name="mine" value="1"{% if mine %} checked{% endif %}> {% translate "My pending updates" %}</label><a class="ms-2" href="{% scope_link %}{% querystring mine=None %}{% endscope_link %}">{% translate "Show all" %}</a></form>
 {% for group in monitoring_groups %}
 <section class="panel mb-4">
   <div class="panel-heading">
@@ -36,7 +36,7 @@
 {% for row in group.rows %}
 <article class="version-row">
   <div class="flex justify-between gap-4">
-    <strong>{% if group.kind == 'indicator' %}{{ row.item.definition_snapshot.code }} — {{ row.item.definition_snapshot.name }}{% else %}{{ row.title }}{% endif %}</strong>{% if row.ledger %}<span class="text-sm">{% blocktranslate with committed=row.ledger.committed|money settled=row.ledger.settled|money paid=row.ledger.paid|money %}Ledger: {{ committed }} committed, {{ settled }} recognized, {{ paid }} paid{% endblocktranslate %}</span>{% endif %}{% if row.editable %}{% module_link row.url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% if row.update %}{% translate "Edit update" %}{% else %}{% translate "Update" %}{% endif %}</a>{% endmodule_link %}{% endif %}
+    <strong>{% if group.kind == 'indicator' %}{{ row.item.definition_snapshot.code|record_code }} — {{ row.item.definition_snapshot.name }}{% else %}{{ row.title }}{% endif %}</strong>{% if row.ledger %}<span class="text-sm">{% blocktranslate with committed=row.ledger.committed|money settled=row.ledger.settled|money paid=row.ledger.paid|money %}Ledger: {{ committed }} committed, {{ settled }} recognized, {{ paid }} paid{% endblocktranslate %}</span>{% endif %}{% if row.editable %}{% module_link row.url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% if row.update %}{% translate "Edit update" %}{% else %}{% translate "Update" %}{% endif %}</a>{% endmodule_link %}{% endif %}
   </div>
   {% if group.kind != 'budget' and not row.editable and period.state == 'OPEN' or group.kind != 'budget' and not row.editable and period.state == 'RETURNED' %}
   <p class="ui-hint">{% translate "Updates are available to authorized item owners and cycle team members. Contact the responsible person below." %}</p>
@@ -66,9 +66,9 @@
 <p class="text-sm">{% translate "No approved results." %}</p>
 {% endif %}
 {% for evidence in row.delivery_evidence %}{% if evidence.actual_cost != None %}
-<p class="text-sm">{{ evidence.project.code }} · {% translate "Recorded project cost (may support multiple actions)" %}: {{ evidence.actual_cost|money }}</p>
+<p class="text-sm">{{ evidence.project.code|record_code }} · {% translate "Recorded project cost (may support multiple actions)" %}: {{ evidence.actual_cost|money }}</p>
 {% endif %}{% if evidence.logged_person_days != None %}
-<p class="text-sm">{{ evidence.project.code }} · {% blocktranslate with logged=evidence.logged_person_days %}{{ logged }} person-days logged{% endblocktranslate %}</p>
+<p class="text-sm">{{ evidence.project.code|record_code }} · {% blocktranslate with logged=evidence.logged_person_days %}{{ logged }} person-days logged{% endblocktranslate %}</p>
 {% endif %}{% endfor %}{% with effort=row.logged_effort %}{% if effort %}
 <p class="text-sm">
   <strong>{% if effort.estimated %}{% blocktranslate with logged=effort.logged estimated=effort.estimated percent=effort.percent %}Logged on linked projects: {{ logged }} of {{ estimated }} estimated person-days ({{ percent }}%){% endblocktranslate %}{% else %}{% blocktranslate with logged=effort.logged %}Logged on linked projects: {{ logged }} person-days (the action has no estimate){% endblocktranslate %}{% endif %}</strong>
@@ -77,7 +77,7 @@
 <p class="text-sm">{% blocktranslate with year=budget.item.fiscal_year category=budget.item.category planned=budget.item.planned_amount|money committed=budget.committed|money settled=budget.settled|money %}Budget {{ year }} · {{ category }}: {{ planned }} planned, {{ committed }} committed and {{ settled }} recognized by contracts{% endblocktranslate %}</p>
 {% endfor %}
 {% for project in row.projects %}
-<p class="text-sm">{% translate "Operational execution:" %} {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code }}</a>{% endmodule_link %} · {{ project.get_status_display }} · {{ project.progress_percent }}{% translate "% · time limit" %} {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</p>
+<p class="text-sm">{% translate "Operational execution:" %} {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code|record_code }}</a>{% endmodule_link %} · {{ project.get_status_display }} · {{ project.progress_percent }}{% translate "% · time limit" %} {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</p>
 {% endfor %}
 </article>{% empty %}<p>{% translate "No item matches this view." %}</p>{% endfor %}</section>{% endfor %}
 {% if objective_progress %}
@@ -88,9 +88,9 @@
   </div>
   {% for row in objective_progress %}
   <article class="version-row">
-    <strong>{{ row.objective.code }} — {{ row.objective.title }}</strong> · {% if row.progress != None %}{{ row.progress }}%{% else %}<span class="text-muted">{% translate "No progress measured yet." %}</span>{% endif %}
+    <strong>{{ row.objective.code|record_code }} — {{ row.objective.title }}</strong> · {% if row.progress != None %}{{ row.progress }}%{% else %}<span class="text-muted">{% translate "No progress measured yet." %}</span>{% endif %}
     <ul class="ms-4">
-      {% for item in row.operational %}<li>{{ item.objective.code }} — {{ item.objective.title }} · {% if item.progress != None %}{{ item.progress }}%{% else %}<span class="text-muted">{% translate "No progress measured yet." %}</span>{% endif %}</li>{% endfor %}
+      {% for item in row.operational %}<li>{{ item.objective.code|record_code }} — {{ item.objective.title }} · {% if item.progress != None %}{{ item.progress }}%{% else %}<span class="text-muted">{% translate "No progress measured yet." %}</span>{% endif %}</li>{% endfor %}
     </ul>
   </article>
   {% endfor %}

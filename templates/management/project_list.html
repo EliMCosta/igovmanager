@@ -106,7 +106,7 @@
 <tr>
   <td data-label="{% translate 'Project' %}">
     <div>
-      {% module_link "management:project-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}"><strong class="block">{{ project.code }}</strong>{{ project.title }}</a>{% endmodule_link %}<small class="block text-muted">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="block text-muted">{% translate "Project summary" %}</small>{% elif project.outcomes.dependency_conflict %}<small class="block">{% translate "Dependence pending" %}</small>{% endif %}
+      {% module_link "management:project-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}"><strong class="block">{{ project.code|record_code }}</strong>{{ project.title }}</a>{% endmodule_link %}<small class="block text-muted">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="block text-muted">{% translate "Project summary" %}</small>{% elif project.outcomes.dependency_conflict %}<small class="block">{% translate "Dependence pending" %}</small>{% endif %}
     </div>
   </td>
   <td data-label="{% translate 'Lead unit' %}">

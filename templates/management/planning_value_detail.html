@@ -112,7 +112,7 @@
       <div class="detail-section mt-3">
         {% for entry in plan_entries %}
         <p>
-          {% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' entry.campaign.foundation.cycle_id %}?tab=needs&amp;foundation={{ entry.campaign.foundation_id }}#need-{{ entry.pk }}{% endscope_link %}">{{ entry.campaign.foundation.cycle.code }} · {{ entry.code }} — {{ entry.title }}</a>{% endmodule_link %} · {{ entry.get_state_display }}</p>
+          {% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' entry.campaign.foundation.cycle_id %}?tab=needs&amp;foundation={{ entry.campaign.foundation_id }}#need-{{ entry.pk }}{% endscope_link %}">{{ entry.campaign.foundation.cycle.code|record_code }} · {{ entry.code|record_code }} — {{ entry.title }}</a>{% endmodule_link %} · {{ entry.get_state_display }}</p>
         {% empty %}
         <p>{% translate "Not yet proposed to a planning cycle." %}</p>
         {% endfor %}

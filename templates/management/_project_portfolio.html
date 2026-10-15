@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n govtic %}
 {% if portfolio_issues %}
 <div class="ui-alert ui-alert-warning" role="status">
   <strong>{% translate "Portfolio configuration pending" %}</strong>
@@ -38,7 +38,7 @@
     <div class="mb-2">
       {% module_link "management:release-record" %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' version.item.pk %}{% endscope_link %}">{{ version.item.label }}</a>{% endmodule_link %} · {{ version.item.get_state_display }}{% for release in version.releases %}
       <div>
-        {% module_link "management:release-detail" %}<a href="{% scope_link %}{% url 'management:release-detail' release.pk %}{% endscope_link %}">{{ release.code }}</a>{% endmodule_link %} · {{ release.get_state_display }}</div>
+        {% module_link "management:release-detail" %}<a href="{% scope_link %}{% url 'management:release-detail' release.pk %}{% endscope_link %}">{{ release.code|record_code }}</a>{% endmodule_link %} · {{ release.get_state_display }}</div>
       {% empty %}
       <div class="text-muted text-sm">{% translate "No release selected" %}</div>
       {% endfor %}

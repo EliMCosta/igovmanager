@@ -36,7 +36,7 @@
     <tbody>
       {% for process in page %}
       <tr>
-        <td>{{ process.code }}</td>
+        <td>{{ process.code|record_code }}</td>
         <td>
           <div class="process-tree-item" style="--process-depth: {{ process.depth|default:0 }}">
           {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.name }}</a>{% endmodule_link %}
@@ -45,7 +45,7 @@
           </div>
         </td>
         <td>
-          {% if process.parent %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.parent.pk %}{% endscope_link %}">{{ process.parent.code }} · {{ process.parent.name }}</a>{% endmodule_link %}{% else %}—{% endif %}
+          {% if process.parent %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.parent.pk %}{% endscope_link %}">{{ process.parent.code|record_code }} · {{ process.parent.name }}</a>{% endmodule_link %}{% else %}—{% endif %}
         </td>
         <td>{{ process.category.display_label }}</td>
         <td>{{ process.unit.code }}</td>
@@ -69,14 +69,14 @@
   {% regroup platform_groups by category.key as platform_categories %}
   {% for category in platform_categories %}
   <details class="panel mb-4"{% if query or request.GET.origin == "platform" %} open{% endif %} data-platform-category>
-    <summary><h3 class="inline">{{ category.list.0.category.code }} · {{ category.list.0.category.name }}</h3></summary>
+    <summary><h3 class="inline">{{ category.list.0.category.code|record_code }} · {{ category.list.0.category.name }}</h3></summary>
     {% for row in category.list %}
     <div class="mt-4">
-      <h4>{{ row.group.code }} · {{ row.group.name }}</h4>
+      <h4>{{ row.group.code|record_code }} · {{ row.group.name }}</h4>
       <ul class="ui-list">
         {% for process in row.processes %}
         <li class="ui-list-item" data-platform-process="{{ process.key }}">
-          <a href="{% scope_link %}{% url 'management:process-reference-detail' process.key %}{% endscope_link %}">{{ process.code }} · {{ process.name }}</a>
+          <a href="{% scope_link %}{% url 'management:process-reference-detail' process.key %}{% endscope_link %}">{{ process.code|record_code }} · {{ process.name }}</a>
           <p class="text-muted">{{ process.description }}</p>
         </li>
         {% endfor %}

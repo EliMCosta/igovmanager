@@ -52,6 +52,7 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
+from governance.templatetags.govtic import record_code
 from tests.support.client import refused_post
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
@@ -793,7 +794,7 @@ def test_public_planning_list_renders_plan_card_without_leaking_template_fragmen
     # payload.kind stores the raw enum code; the public card now routes it through
     # snapshot_label so it renders as the current-locale display label (this test forces "en").
     assert "IT tactical plan · review 2" in content
-    assert "TACT-2026 · duration of" in content
+    assert f"{record_code('TACT-2026')} · duration of" in content
     assert " to " in content
 
 

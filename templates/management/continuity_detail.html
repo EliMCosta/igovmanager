@@ -5,7 +5,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ plan.code }} · {{ plan.strategy.label }}</span>
+    <span class="page-header-eyebrow">{{ plan.code|record_code }} · {{ plan.strategy.label }}</span>
     <h1>{{ plan.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ plan.status|status_class }}">{{ plan.get_status_display }}</span>

@@ -27,7 +27,7 @@
       {% for cycle in cycles %}
       <tr>
         <td>
-          <a class="record-link" href="{% scope_link %}{{ cycle.workspace_url }}{% endscope_link %}"><strong>{{ cycle.code }}</strong> — {{ cycle.title }}</a>
+          <a class="record-link" href="{% scope_link %}{{ cycle.workspace_url }}{% endscope_link %}"><strong>{{ cycle.code|record_code }}</strong> — {{ cycle.title }}</a>
           {% if not cycle.active %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Coverage" %}">

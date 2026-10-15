@@ -66,7 +66,7 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td data-label="{% translate "Code" %}">{{ item.code }}</td>
+        <td data-label="{% translate "Code" %}">{{ item.code|record_code }}</td>
         <td>
           {% module_link "management:indicator-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}{% if not item.active %}<span class="ui-badge ui-tone-secondary ms-1">{% translate "Inactive" %}</span>{% endif %}
         </td>
@@ -74,7 +74,7 @@
           <span><span class="ui-badge ui-tone-primary">{{ item.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ item.get_nature_display }}</span></span>
         </td>
         <td data-label="{% translate "Scope" %}">
-          <span>{% if item.service %}{{ item.service.name }}{% elif item.process %}{{ item.process.code }}{% elif item.contract %}{{ item.contract.display_number }}{% elif item.institutional_objective %}{{ item.institutional_objective.code }}{% else %}{{ item.objective.code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>
+          <span>{% if item.service %}{{ item.service.name }}{% elif item.process %}{{ item.process.code|record_code }}{% elif item.contract %}{{ item.contract.display_number|record_code }}{% elif item.institutional_objective %}{{ item.institutional_objective.code|record_code }}{% else %}{{ item.objective.code|record_code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>
         </td>
         <td data-label="{% translate "Operational target" %}"><span>{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}<small class="block">{{ item.get_direction_display }}</small></span>
         </td>
