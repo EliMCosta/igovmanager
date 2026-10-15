@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { PASSWORD, endsWith, expectPage, hrefTo, reveal } = require('./helpers');
+const { PASSWORD, endsWith, expectPage, hrefTo, openPreferences, reveal } = require('./helpers');
 
 for (const [language, createLabel, childLabel] of [
   ['en', 'New process', 'Add child'],
@@ -19,8 +19,7 @@ for (const [language, createLabel, childLabel] of [
       await expectPage(page, '/manage/tasks/');
       originalLanguage = await page.locator('#language-select').inputValue();
       // Capture the original selection before changing the authenticated preference.
-      const languageMenu = page.locator('details').filter({ has: page.locator('#language-select') });
-      await languageMenu.locator('summary').click();
+      await openPreferences(page);
       await page.locator('#language-select').selectOption(language);
       await page.locator('.language-selector button[type=submit]').click();
       await expect(page.locator('html')).toHaveAttribute('lang', language);
@@ -76,8 +75,7 @@ for (const [language, createLabel, childLabel] of [
     } finally {
       if (originalLanguage !== undefined && await page.locator('#language-select').count()) {
         await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-        const preferences = page.locator('details').filter({ has: page.locator('#language-select') });
-        if ((await preferences.getAttribute('open')) === null) await preferences.locator('summary').click();
+        await openPreferences(page);
         await page.locator('#language-select').selectOption(originalLanguage);
         await page.locator('.language-selector button[type=submit]').click();
       }

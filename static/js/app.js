@@ -91,7 +91,10 @@
     const close = () => { details.open = false; };
     details.addEventListener('keydown', event => {
       if (event.key === 'Escape' && details.open) {
-        event.preventDefault(); close(); details.querySelector('summary').focus();
+        event.preventDefault(); close();
+        // A summary taken out of the tab order (the management topbar) hands focus back to the account menu.
+        const summary = details.querySelector('summary');
+        (summary.tabIndex < 0 && document.querySelector('.user-menu-toggle') || summary).focus();
       }
     });
     details.addEventListener('focusout', () => setTimeout(() => {
@@ -109,7 +112,7 @@
     const popup = opener.closest('[popover]');
     if (popup && popup.matches(':popover-open')) popup.hidePopover();
     preferences.open = true;
-    preferences.querySelector('summary')?.focus();
+    preferences.querySelector('.preferences-panel button')?.focus();
   });
 
   // Mark the active theme and density so the choice is visible and announced.

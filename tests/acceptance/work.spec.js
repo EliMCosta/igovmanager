@@ -1,11 +1,11 @@
 const { expect, test } = require("@playwright/test");
 
-const { login, paginatedResults, resetSession, reveal } = require("./helpers");
+const { login, openPreferences, paginatedResults, resetSession, reveal } = require("./helpers");
 
 async function loginInEnglish(page, username) {
   await login(page, username);
   if ((await page.locator("html").getAttribute("lang")) === "en") return;
-  await page.locator("[data-preferences] summary").click();
+  await openPreferences(page);
   await page.locator("#language-select").selectOption("en");
   await page.locator(".language-selector button[type=submit]").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

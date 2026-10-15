@@ -316,7 +316,8 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
     ).toBeVisible();
     const metricLinks = page.locator(".metric-card a");
     expect(await metricLinks.count()).toBeGreaterThan(8);
-    const metricValue = page.locator(".metric-value-link").first();
+    // A neutral value reads as ink, not as a link; an off-target value takes its tone's colour instead.
+    const metricValue = page.locator(".metric-card:not(.metric-attention, .metric-danger) .metric-value-link").first();
     const metricDetail = page.locator(".metric-card small a").first();
     await expect(metricValue).toHaveCSS("color", "rgb(39, 46, 57)");
     await expect(metricValue).toHaveCSS("text-decoration-line", "none");

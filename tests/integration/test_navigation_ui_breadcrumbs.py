@@ -783,3 +783,24 @@ def test_breadcrumb_prefix_is_separated_from_the_object_label(route, label):
     )
     body = _render_management_base(route, kwargs={"pk": uuid4()}, extra={"assessment": assessment})
     assert f"<span>{label}</span>" in compact_html(_breadcrumbs(body))
+
+
+RECORD_PK = UUID("8f9e2d1c-3b4a-4c5d-8e6f-7a8b9c0d1e2f")
+
+
+@pytest.mark.parametrize(
+    ("route_name", "kwargs", "record_page"),
+    [
+        ("management:risk-list", None, False),
+        ("management:risk-create", None, False),
+        ("management:grc-overview", None, False),
+        ("management:risk-detail", {"pk": RECORD_PK}, True),
+        ("management:risk-edit", {"pk": RECORD_PK}, True),
+        ("management:objective-detail", {"pk": RECORD_PK}, True),
+    ],
+)
+def test_only_pages_about_a_record_keep_the_page_eyebrow(route_name, kwargs, record_page):
+    # The stylesheet hides the eyebrow where the breadcrumb already names the menu (frontend/components.css).
+    body = _render_management_base(route_name, kwargs=kwargs)
+    main = body[body.index('<main id="content"') :].split(">", 1)[0]
+    assert ("data-record-page" in main) is record_page

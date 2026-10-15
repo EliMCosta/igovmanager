@@ -1199,6 +1199,10 @@ def management_navigation_state(
         state["breadcrumbs"], state["local_navigation"] = _architecture_navigation(
             request, resolver_match, breadcrumbs
         )
+    # A page whose URL names a record (its detail or a page under it) keeps the eyebrow, which carries the record's
+    # code; elsewhere the breadcrumb already names the menu.
+    page_match = getattr(request, "resolver_match", None)
+    state["record_page"] = bool(page_match and page_match.captured_kwargs)
     local = state["local_navigation"]
     availability = getattr(request, "module_availability", None)
     for level in ("primary", "secondary"):

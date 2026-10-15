@@ -66,17 +66,20 @@ async function expectManagementHome(page, { settings = false, overview = "" } = 
   await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
 }
 
-// Phones keep the top bar Preferences summary off screen; the account menu opens the same panel.
-async function setLanguage(page, code) {
+// The management topbar has no Preferences button: its account menu opens the panel. Public pages keep the button.
+async function openPreferences(page) {
   const preferences = page.locator("[data-preferences]");
-  if ((await preferences.getAttribute("open")) === null) {
-    if (page.viewportSize().width < 768) {
-      await page.locator('[data-menu-toggle][aria-controls="user-menu-popup"]').click();
-      await page.locator("[data-preferences-open]").click();
-    } else {
-      await preferences.locator("summary").click();
-    }
+  if ((await preferences.getAttribute("open")) !== null) return;
+  if (await page.locator(".topbar [data-preferences]").count()) {
+    await page.locator('[data-menu-toggle][aria-controls="user-menu-popup"]').click();
+    await page.locator("[data-preferences-open]").click();
+  } else {
+    await preferences.locator("summary").click();
   }
+}
+
+async function setLanguage(page, code) {
+  await openPreferences(page);
   await page.locator("#language-select").selectOption(code);
   await page.locator(".language-selector button[type=submit]").click();
   await expect(page.locator("html")).toHaveAttribute("lang", code);
@@ -154,6 +157,7 @@ module.exports = {
   PARTITIONED_SCOPE,
   hrefTo,
   login,
+  openPreferences,
   paginatedResults,
   releaseControl,
   resetSession,

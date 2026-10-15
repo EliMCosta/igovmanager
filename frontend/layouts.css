@@ -114,10 +114,15 @@ p {
 }
 
 a {
-  font-weight: var(--gov-font-semibold);
+  font-weight: var(--gov-font-medium);
   text-decoration: none;
   text-decoration-thickness: .075em;
   text-underline-offset: .2em;
+}
+
+/* Inside running text a link is underlined, so it never depends on colour alone (WCAG 1.4.1). */
+:where(p, li, dd, blockquote, .ui-hint, .ui-alert) a:where(:not([class])):not(nav a, .dashboard-legend a) {
+  text-decoration-line: underline;
 }
 
   a:hover {
@@ -261,17 +266,6 @@ textarea {
   color: #fff; background: var(--gov-primary-solid); font-size: var(--gov-text-lg); font-weight: var(--gov-font-bold);
 }
 
-.brand-mark::after {
-  position: absolute;
-  width: 1.2rem;
-  height: 1.2rem;
-  right: -.5rem;
-  bottom: -.5rem;
-  border: 3px solid rgb(255 255 255 / 18%);
-  border-radius: 50%;
-  content: "";
-}
-
 .eyebrow {
   display: inline-block;
   margin-bottom: var(--gov-space-2);
@@ -339,11 +333,18 @@ textarea {
   box-shadow: var(--gov-shadow-sm);
 }
 
-/* Only a tone colours the card's edge, so an accent means something is off target. */
-.metric-card.metric-attention,
-.metric-card.metric-danger {
-  border-inline-start: 3px solid var(--metric-accent);
-  background: var(--metric-soft);
+/* Only a tone marks a card, with a dot before its label and the value in the tone's colour, so an accent
+   means something is off target and the card itself stays neutral. */
+.metric-card:is(.metric-attention, .metric-danger) .metric-card-top > :first-child::before,
+.metric-card:is(.metric-attention, .metric-danger) > span:first-child::before {
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-inline-end: .45rem;
+  vertical-align: .05em;
+  border-radius: 50%;
+  background: var(--metric-accent);
+  content: "";
 }
 
 .metric-card-top {
@@ -442,9 +443,13 @@ textarea {
   color: var(--gov-danger);
 }
 
+.metric-card.metric-attention > :is(strong, .metric-value-link) {
+  color: var(--gov-warning);
+}
+
 .metric-card:is(.metric-attention, .metric-danger) .metric-card-icon {
   color: var(--metric-accent);
-  background: var(--gov-surface);
+  background: var(--metric-soft);
 }
 
 .metric-card[data-metric-state="restricted"] .metric-card-icon {
@@ -722,6 +727,46 @@ textarea {
 .detail-panel > :last-child,
 .panel > :last-child {
   margin-bottom: 0;
+}
+
+/* Plain disclosures show a chevron instead of the browser triangle. Components with their own
+   indicator (sidebar, filters, preferences, workflow actions) style their summary themselves. */
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary {
+  list-style: none;
+}
+
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::-webkit-details-marker {
+  display: none;
+}
+
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action)) > summary::before {
+  display: inline-block;
+  width: .4rem;
+  height: .4rem;
+  margin-inline: .15rem .65rem;
+  vertical-align: .15em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--gov-dur-fast) var(--gov-ease);
+  content: "";
+}
+
+:where(details.panel, details.feature-workflows, details.detail-section, details.version-row, details.project-card-actions, details:not([class]), details:is(.mt-2, .mt-4, .mb-4, .ms-4):not(.workflow-action, .sensitive-action))[open] > summary::before {
+  vertical-align: .25em;
+  transform: rotate(45deg);
+}
+
+.feature-workflows > summary {
+  width: fit-content;
+  color: var(--gov-muted);
+  font-size: var(--gov-text-sm);
+  cursor: pointer;
+}
+
+.feature-workflows > summary:hover,
+.feature-workflows[open] > summary {
+  color: var(--gov-ink);
 }
 
 .detail-grid {
@@ -1368,10 +1413,10 @@ dd {
   place-items: center;
   flex: 0 0 auto;
   padding: 0;
-  border: 1px solid var(--gov-border);
+  border: 1px solid transparent;
   border-radius: var(--gov-radius-sm);
-  color: var(--gov-primary-dark);
-  background: var(--gov-surface);
+  color: var(--gov-ink-soft);
+  background: transparent;
 }
 
 .topbar-actions {
@@ -1392,27 +1437,26 @@ dd {
   place-items: center;
   flex: 0 0 auto;
   padding: 0;
-  border: 1px solid var(--gov-border);
+  border: 1px solid transparent;
   border-radius: var(--gov-radius-sm);
-  color: var(--gov-primary);
-  background: var(--gov-surface);
+  color: var(--gov-ink-soft);
+  background: transparent;
   transition: color var(--gov-dur-fast) var(--gov-ease), border-color var(--gov-dur-fast) var(--gov-ease), background-color var(--gov-dur-fast) var(--gov-ease);
 }
 
 .notification-link:hover,
 .help-link:hover,
 .topbar-search:hover,
-.sidebar-collapse:hover {
-  border-color: var(--gov-border-strong);
-  color: var(--gov-primary);
-  background: var(--gov-primary-soft);
+.sidebar-collapse:hover,
+.sidebar-toggle:hover {
+  color: var(--gov-ink);
+  background: var(--gov-bg-strong);
 }
 
 .notification-link.active,
 .help-link.active {
-  border-color: var(--gov-border-strong);
-  color: var(--gov-ink);
-  background: var(--gov-bg-strong);
+  color: var(--gov-primary);
+  background: var(--gov-primary-soft);
   box-shadow: inset 0 -2px var(--gov-primary);
 }
 
@@ -1420,9 +1464,8 @@ dd {
 .notification-link.active:focus,
 .help-link.active:hover,
 .help-link.active:focus {
-  border-color: var(--gov-border-strong);
-  color: var(--gov-ink);
-  background: var(--gov-bg-strong);
+  color: var(--gov-primary);
+  background: var(--gov-primary-soft);
 }
 
 .help-center {
@@ -1564,10 +1607,17 @@ dd {
   display: none;
 }
 
+/* The account menu's Preferences item opens this panel, so the topbar shows no second entry. */
 .topbar .preferences > summary {
-  min-height: 2.5rem;
-  padding: .5rem .65rem;
-  font-size: var(--gov-text-sm);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .user-menu {
@@ -4329,8 +4379,10 @@ a.panel:focus-visible {
 .preferences { position: relative; font-size: var(--gov-text-sm); }
 .preferences > summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .75rem; border-radius: .375rem; border: 1px solid var(--gov-border); white-space: nowrap; }
 .preferences-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .5rem); width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: var(--gov-shadow); z-index: var(--gov-z-popover); }
-/* On phones the button sits mid-topbar, so an end-anchored panel ran off the left edge: span the sticky topbar instead. */
-@media (max-width: 767.98px) { .topbar .preferences { position: static; } .topbar .preferences-panel { inset-inline: .85rem; width: auto; } }
+/* The topbar's panel opens from the account menu: anchor it to the sticky topbar's end, and span the topbar on phones. */
+.topbar .preferences { position: static; }
+.topbar .preferences-panel { inset-inline-end: 1rem; }
+@media (max-width: 767.98px) { .topbar .preferences-panel { inset-inline: .85rem; width: auto; } }
 .sidebar nav a.active, .sidebar-settings.active, .sidebar nav a.active:hover { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
 .sidebar nav a.active .icon { color: var(--gov-primary); }
 .sidebar-section > summary:hover, .sidebar-section.current-branch > summary { color: var(--gov-ink); background: var(--gov-bg-strong); }
@@ -4344,7 +4396,12 @@ a.panel:focus-visible {
 .ui-button-icon [data-action-label] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .ui-table { line-height: var(--gov-leading-normal); }
 .ui-table :is(th, td), .management-content .ui-table :is(th, td) { font-size: var(--gov-text-sm); }
-.ui-table td a:not(.ui-button) { text-decoration: underline; text-underline-offset: .2em; }
+/* The row's first linked cell is its title, in ink. Links after it (references, counts, actions) keep the
+   accent so they still read as links. Both take the accent and an underline on hover and focus. */
+.ui-table td a:not(.ui-button) { color: var(--gov-ink); font-weight: var(--gov-font-semibold); text-decoration: none; }
+.ui-table td:has(a:not(.ui-button)) ~ td a:not(.ui-button) { color: var(--gov-primary); font-weight: var(--gov-font-medium); }
+.ui-table td a:not(.ui-button):is(:hover, :focus-visible) { color: var(--gov-primary); text-decoration-line: underline; }
+@media (min-width: 768px) { .ui-table td .ui-badge { white-space: nowrap; } }
 .panel.ui-table-scroll { padding: 0; }
 .ui-table-scroll p { margin: 0; }
 .dashboard-metrics { gap: 1rem; }
@@ -4389,7 +4446,8 @@ a.panel:focus-visible {
 .sidebar nav > a.active, .sidebar nav > a.active:hover, .sidebar nav > a.active:focus { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
 .sidebar nav > a.active .icon { color: inherit; }
 .sidebar [data-navigation-section] a:not(.active) .icon { color: var(--gov-muted); }
-.management-content .ui-table th { background: var(--gov-bg-strong); color: var(--gov-ink-soft); }
+.management-content .ui-table th { color: var(--gov-ink-soft); }
+.management-content .ui-table thead th { color: var(--gov-muted); }
 .management-content .ui-table-scroll { border-radius: var(--gov-radius-sm); }
 .management-content .settings-card { grid-template-columns: 2rem minmax(0, 1fr); gap: .75rem 1rem; padding: 1.25rem; box-shadow: none; }
 .management-content .settings-card-icon { color: var(--gov-primary); background: transparent; padding: .25rem; width: 2rem; height: 2rem; }
@@ -4404,10 +4462,8 @@ a.panel:focus-visible {
   .management-content { padding: 1rem; }
   .catalog-comparison .catalog-record { display: block; }
   .topbar-actions { flex-wrap: wrap; }
-  /* One row of icons beside the menu button; the account menu's Preferences item still opens this panel. */
   /* Wrapped footer links would strand separators at line ends; the flex gap separates them. */
   .public-footer .footer-meta > span[aria-hidden="true"] { display: none; }
-  .topbar .preferences > summary { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 }
 @media (pointer: coarse), (max-width: 1023.98px) {
   .ui-button.ui-button-icon, .ui-button.ui-button-icon.ui-button-small { min-width: 44px; min-height: 44px; }
@@ -4609,7 +4665,11 @@ a.panel:focus-visible {
 
 /* A compact scope summary with a native, keyboard-operable disclosure. */
 .analysis-selector { position: relative; min-width: 0; margin-inline-start: auto; }
-.analysis-selector > summary { cursor: pointer; padding: .35rem .6rem; border: 1px solid var(--gov-border); border-radius: .4rem; max-width: 26rem; }
+.analysis-selector > summary { position: relative; cursor: pointer; padding: .35rem 2rem .35rem .75rem; border-radius: var(--gov-radius); background: var(--gov-bg-strong); max-width: 26rem; list-style: none; }
+.analysis-selector > summary::-webkit-details-marker { display: none; }
+.analysis-selector > summary::after { position: absolute; inset-inline-end: .85rem; top: 50%; width: .4rem; height: .4rem; border-right: 1.5px solid var(--gov-muted); border-bottom: 1.5px solid var(--gov-muted); transform: translateY(-70%) rotate(45deg); content: ""; }
+.analysis-selector[open] > summary::after { transform: translateY(-20%) rotate(225deg); }
+.analysis-selector > summary:hover { box-shadow: inset 0 0 0 1px var(--gov-border-strong); }
 .analysis-selector > summary span { font-size: var(--gov-text-xs); margin-inline-end: .5rem; }
 .analysis-selector > summary strong { overflow-wrap: anywhere; font-size: var(--gov-text-sm); }
 .analysis-selector-flag { display: block; color: var(--gov-muted); font-size: var(--gov-text-xs); }

@@ -93,7 +93,7 @@
           <button class="topbar-search" type="button" data-dialog-open="command-palette" aria-label="{% translate "Search pages" %}" title="{% translate "Search pages (Ctrl+K)" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
           </button>
-          {% include "_preferences.html" %}
+          {% include "_preferences.html" with opened_from_menu=True %}
           <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% scope_link %}{% url 'management:help' %}{{ management_navigation.help_anchor }}{% endscope_link %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
           </a>
@@ -176,7 +176,7 @@
 
       {{ command_palette_entries|json_script:"command-palette-entries" }}
 
-      <main id="content" class="management-content" tabindex="-1">
+      <main id="content" class="management-content" tabindex="-1"{% if management_navigation.record_page %} data-record-page{% endif %}>
         {% management_breadcrumbs %}
         {% block local_navigation %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endblock %}
         {% include "_messages.html" %}

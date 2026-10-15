@@ -14,6 +14,14 @@
 
 Follow `task_list.html` and `project_list.html` for page headers, active filter chips, sticky tables, numeric cells, and empty states. Detail pages use `.detail-layout` with a summary rail at widths of at least 1200px. Use the current components above; the [historical proposal](../archive/ui-ux-redesign-plan.md) is retained only for context.
 
+Keep the chrome quiet so the data leads:
+- Links use the medium weight. Inside running text (`p`, `li`, `dd`, hints, alerts) a plain link is underlined, so it never relies on colour alone; chart legends are exempt.
+- In a table, the row's first linked cell is its title, in ink. Links after it (references, counts, actions) keep the accent. Every link takes the accent and an underline on hover and focus.
+- Table headers are sentence case and muted, without a background band.
+- A plain `<details>` (`.panel`, `.feature-workflows`, or no component class) shows a chevron. Components with their own indicator style their summary themselves.
+- A metric tone marks the card with a dot before the label and the value in the tone's colour, never a tinted card.
+- In the management shell, the account menu's Preferences item opens the panel. The topbar has no second button.
+
 
 ## English source language and translations
 
@@ -41,7 +49,7 @@ Review new and fuzzy messages rather than accepting guessed translations. Preser
 ### UI copy
 
 - **Sentence case** for labels, buttons, headings and titles ("New contract", "Edit role assignment"). Acronyms and proper names keep their form (SCF, GLPI, LDAP).
-- **Name each place once.** The page eyebrow names the menu item; the H1 and `<title>` name the active tab or page in the menu label's words.
+- **Name each place once.** The page eyebrow names the menu item; the H1 and `<title>` name the active tab or page in the menu label's words. Where the breadcrumb already names the menu, the eyebrow stays hidden. Only a page whose URL names a record, its detail or a page under it, shows the eyebrow (`management_navigation.record_page`), and there it carries the record's code.
 - **One term per concept**, as the [glossary](../architecture/glossary.md#ui-terminology-en--pt_br--es) lists. Assessment is for controls and risks; Evaluation only for supplier and contract performance. Use Organizational in the interface; Institutional only inside a feature name (institutional calendar, institutional context).
 - **No Portuguese terms or acronyms in English:** WBS, not EAP; SLA, not IMR; MCR, not RCM; audit request, not diligence. Each catalog keeps its own official terms.
 - **Counts agree with their number:** use `{% blocktranslate count %}`, `ngettext` or `npgettext`, never a fixed plural noun after a number.

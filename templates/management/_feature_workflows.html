@@ -1,11 +1,14 @@
 {% load i18n %}
 {% if feature_workflows %}
-<details class="panel mb-4">
+{# A quiet disclosure under the page header: the workflows are reference material, not the page's content. #}
+<details class="feature-workflows mb-4">
   <summary>{% translate "Workflows for this feature" %}</summary>
-  <p class="mt-4">{% translate "Operations follow the workflow configured in this module. Consult its steps and responsibilities." %}</p>
-  <ul>
-    {% for workflow in feature_workflows %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' workflow.key %}{% endscope_link %}">{{ workflow.name }}</a>{% if workflow.monitor %} · <a href="{% scope_link %}{% url 'management:process-monitoring-detail' workflow.key %}{% endscope_link %}">{% translate "Execution monitoring" %}</a>{% endif %}</li>{% endfor %}
-  </ul>
-  <p class="mt-4"><a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "GovTIC workflows" %}</a></p>
+  <div class="panel mt-2">
+    <p>{% translate "Operations follow the workflow configured in this module. Consult its steps and responsibilities." %}</p>
+    <ul>
+      {% for workflow in feature_workflows %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' workflow.key %}{% endscope_link %}">{{ workflow.name }}</a>{% if workflow.monitor %} · <a href="{% scope_link %}{% url 'management:process-monitoring-detail' workflow.key %}{% endscope_link %}">{% translate "Execution monitoring" %}</a>{% endif %}</li>{% endfor %}
+    </ul>
+    <p class="mt-4"><a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "GovTIC workflows" %}</a></p>
+  </div>
 </details>
 {% endif %}

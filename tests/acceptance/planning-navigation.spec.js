@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { login } = require("./helpers");
+const { login, openPreferences } = require("./helpers");
 
 for (const width of [1440, 390]) {
   test(`one planning list opens the consolidated plan at ${width}px`, async ({ page }) => {
@@ -33,7 +33,7 @@ test("planning navigation uses the English group and workspace labels", async ({
   await login(page, "bruno.governanca");
   await page.goto("/manage/management/strategy/");
   async function language(code) {
-    await page.locator("[data-preferences] summary").click();
+    await openPreferences(page);
     await page.locator("#language-select").selectOption(code);
     await page.locator(".language-selector button[type=submit]").click();
     await expect(page.locator("html")).toHaveAttribute("lang", code);

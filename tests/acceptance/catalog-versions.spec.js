@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const {test, expect} = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const {hrefTo} = require('./helpers');
+const {hrefTo, openPreferences} = require('./helpers');
 
 test('catalog items own their version navigation and the global index is read-only', async ({page}, testInfo) => {
   test.skip(!process.env.RELEASE_FIXTURE, 'Requires the release acceptance fixture');
@@ -49,7 +49,7 @@ test('catalog items own their version navigation and the global index is read-on
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.evaluate(() => document.documentElement.style.fontSize = '');
   for (const [language, label] of [['en', 'All versions'], ['es', 'Todas las versiones'], ['pt-br', 'Todas as versões']]) {
-    await page.locator('details').filter({has: page.locator('#language-select')}).locator('summary').click();
+    await openPreferences(page);
     await page.locator('#language-select').selectOption(language);
     await page.locator('.language-selector button[type=submit]').click();
     await expect(page.getByRole('heading', {name: label, exact: true})).toBeVisible();
