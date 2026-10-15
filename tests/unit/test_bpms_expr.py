@@ -153,6 +153,14 @@ def test_valid_timers(kind, text):
         ("cycle", "PT1H", "cycle"),
         ("duration", "=2 ** 3", "not allowed"),
         ("weekly", "P1D", "timer"),
+        # Out of range or empty durations are refused, never an OverflowError.
+        ("duration", "P999999999W", "100 years"),
+        pytest.param("duration", "PT" + "9" * 400 + "S", "100 years", id="huge-seconds"),
+        ("duration", "P3000000D", "100 years"),
+        ("cycle", "R5/P99999999999D", "100 years"),
+        pytest.param("cycle", "R" + "9" * 5000 + "/PT1H", "repetitions", id="huge-count"),
+        ("duration", "PT0S", "longer than zero"),
+        ("cycle", "R1000/PT0S", "longer than zero"),
     ],
 )
 def test_invalid_timers(kind, text, message):
@@ -179,3 +187,40 @@ def test_next_time():
     assert next_time("cycle", cycle, datetime(2026, 11, 1, 10, tzinfo=UTC)) is None
     with pytest.raises(ExpressionError):
         next_time("duration", "=amount", after)
+
+
+def test_next_time_is_safe_at_the_end_of_the_calendar():
+    end = datetime(9999, 12, 30, tzinfo=UTC)
+    with pytest.raises(ExpressionError):
+        next_time("duration", "P10W", end)
+    with pytest.raises(ExpressionError):
+        next_time("cycle", "R1000/9999-12-01T00:00:00Z/P1W", end)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("[1] == [true]", False),
+        ("[1, [2]] == [1, [2]]", True),
+        ("[1] != [1.0]", False),
+        ("1 in [true]", False),
+    ],
+)
+def test_container_equality_is_kind_strict(text, expected):
+    assert evaluate(text, {}) is expected
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_nan_and_infinity_are_refused(value):
+    with pytest.raises(ExpressionError):
+        evaluate("x", {"x": value})
+    with pytest.raises(ExpressionError):
+        evaluate("x + 1", {"x": value})
+
+
+@pytest.mark.parametrize("text", [None, 12, ["a"], {"a": 1}])
+def test_non_text_expressions_are_refused(text):
+    with pytest.raises(ValidationError):
+        check(text)
+    with pytest.raises(ExpressionError):
+        evaluate(text, {})

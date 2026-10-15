@@ -521,3 +521,34 @@ def test_graph_of_a_sample_model(unit):
     assert nodes["CA-0009"]["call"] == {"task_template": str(template.pk)}
     assert nodes["EE-0014"]["event"]["error_code"] == "REFUSED"
     json.dumps(graph)
+
+
+@pytest.mark.parametrize(
+    ("snippet", "message"),
+    [
+        (
+            element("userTask", "UT-0002", govtic__performer="starter", govtic__dueIn="P999999999W"),
+            "100 years",
+        ),
+        (element("intermediateCatchEvent", "IC-0002", TIMER.format("P3000000D")), "100 years"),
+        (element("intermediateCatchEvent", "IC-0002", TIMER.format("PT0S")), "longer than zero"),
+    ],
+)
+def test_out_of_range_timers_are_reported_under_the_element_code(snippet, message):
+    problems = errors(simple(snippet))
+    assert len(problems) == 1 and problems[0].startswith(snippet.split('id="')[1][:7] + ": ")
+    assert message in problems[0]
+
+
+@pytest.mark.parametrize(
+    ("timer", "value"),
+    [("timeDate", "2020-01-01T09:00:00Z"), ("timeCycle", "R2/2020-01-01T09:00:00Z/P1D")],
+)
+def test_a_timer_start_must_still_fire(timer, value):
+    definition = TIMER.replace("timeDuration", timer).format(value)
+    xml = definitions(chain(element("startEvent", "SE-0001", definition), ("endEvent", "EE-0099")))
+    assert errors(xml) == ["SE-0001: The start date has passed."]
+    future = TIMER.replace("timeDuration", "timeDate").format("2999-01-01T09:00:00Z")
+    compile_model(
+        definitions(chain(element("startEvent", "SE-0001", future), ("endEvent", "EE-0099"))), unit=None
+    )

@@ -18,7 +18,7 @@ from django.utils.translation import gettext as _
 from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
 from governance.services import bpmn_ids
-from governance.services.bpms_expr import check, check_timer, next_time
+from governance.services.bpms_expr import ExpressionError, check, check_timer, next_time
 from work.models import TaskTemplate
 
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -444,6 +444,9 @@ def _event(element, kind, scope, messages, errors, fail):
                 check_timer(*values[0])
             except ValidationError as exc:
                 fail(ident, exc.messages[0])
+            else:
+                if kind == "startEvent" and not scope and (problem := _first_due(event["timer"])[1]):
+                    fail(ident, problem)
     elif event_type == "conditional":
         event["condition"] = _text(definition.find("b:condition", NS)) or None
         if not event["condition"]:
@@ -513,6 +516,17 @@ def _action(element, kind, fail, expression):
     }
 
 
+def _first_due(timer):
+    """(first due time, problem) of a timer start; an expression's is set when the runtime evaluates it."""
+    if timer["value"].startswith("="):
+        return None, None
+    try:
+        due = next_time(timer["kind"], timer["value"], timezone.now())
+    except ExpressionError as exc:
+        return None, str(exc)
+    return due, None if due else _("The start date has passed.")
+
+
 def deploy(revision, *, unit):
     """Compiles the approved executable TO BE into its deployment, with one trigger per start event."""
     graph = compile_model(revision.xml, unit=unit)
@@ -530,12 +544,9 @@ def deploy(revision, *, unit):
         elif event["type"] == "message":
             values = {"kind": m.ProcessStartTrigger.Kind.MESSAGE, "message_name": event["message"]}
         elif event["type"] == "timer":
-            timer = event["timer"]
-            due = (
-                None
-                if timer["value"].startswith("=")
-                else next_time(timer["kind"], timer["value"], timezone.now())
-            )
+            due, problem = _first_due(event["timer"])
+            if problem:  # time passed since the compilation
+                raise ValidationError([f"{ident}: {problem}"])
             values = {"kind": m.ProcessStartTrigger.Kind.TIMER, "next_due": due}
         elif event["type"] == "conditional":
             values = {

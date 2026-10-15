@@ -7,6 +7,7 @@ eval, compile or getattr.
 """
 
 import ast
+import math
 import re
 from datetime import date, datetime, time, timedelta
 from functools import lru_cache
@@ -16,6 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 MAX_TEXT, MAX_NODES, MAX_NUMBER, MAX_SIZE = 1000, 200, 10**15, 10_000
+MAX_DURATION = timedelta(days=36525)  # 100 years: keeps every timer computation within the calendar
 ALIASES = {"true": True, "false": False, "null": None}
 FUNCTIONS = {
     "len": lambda value: len(_kind(value, "str", "list", "dict")),
@@ -61,10 +63,14 @@ def _kind_of(value):
     return "other"
 
 
-@lru_cache(maxsize=512)
 def _parse(text):
     if not isinstance(text, str) or not text.strip():
         raise ValidationError(_("Enter an expression."))
+    return _parse_text(text)
+
+
+@lru_cache(maxsize=512)
+def _parse_text(text):
     if len(text) > MAX_TEXT:
         raise ValidationError(_("Expressions are limited to 1,000 characters."))
     try:
@@ -123,7 +129,7 @@ def evaluate(text, variables):
 
 def _value(value):
     kind = _kind_of(value)
-    if kind == "number" and abs(value) > MAX_NUMBER:
+    if kind == "number" and not (math.isfinite(value) and abs(value) <= MAX_NUMBER):
         raise ExpressionError(_("Numbers are limited to 10^15."))
     if kind in {"str", "list"} and len(value) > MAX_SIZE:
         raise ExpressionError(_("Texts and lists are limited to 10,000 items."))
@@ -142,9 +148,21 @@ def _lookup(container, key):
     raise ExpressionError(_("Only keys of records and positions in lists can be read."))
 
 
+def _equal(left, right):
+    """Equality without coercion, down through lists and records (1 is not true)."""
+    kind = _kind_of(left)
+    if kind != _kind_of(right):
+        return False
+    if kind == "list":
+        return len(left) == len(right) and all(map(_equal, left, right))
+    if kind == "dict":
+        return left.keys() == right.keys() and all(_equal(value, right[key]) for key, value in left.items())
+    return left == right
+
+
 def _compare(op, left, right):
     if isinstance(op, (ast.Eq, ast.NotEq)):
-        same = _kind_of(left) == _kind_of(right) and left == right
+        same = _equal(left, right)
         return same if isinstance(op, ast.Eq) else not same
     if isinstance(op, (ast.In, ast.NotIn)):
         kind = _kind_of(right)
@@ -222,7 +240,7 @@ DURATION = re.compile(
     r"\AP(?:(?P<weeks>\d+)W|(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?"
     r"(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?)\Z"
 )
-CYCLE = re.compile(r"\AR(?P<count>\d*)/(?:(?P<start>[^/]+)/)?(?P<duration>[^/]+)\Z")
+CYCLE = re.compile(r"\AR(?P<count>\d{0,4})/(?:(?P<start>[^/]+)/)?(?P<duration>[^/]+)\Z")
 
 
 def _duration(text):
@@ -231,8 +249,13 @@ def _duration(text):
     match = DURATION.match(text)
     if not match or text in {"P", "PT"} or text.endswith("T"):
         raise ValidationError(_("Enter a duration such as P3D, PT4H or P2W."))
-    parts = {key: float(value) for key, value in match.groupdict().items() if value}
-    return timedelta(**parts)
+    units = {"weeks": 604800, "days": 86400, "hours": 3600, "minutes": 60, "seconds": 1}
+    seconds = sum(float(value) * units[key] for key, value in match.groupdict().items() if value)
+    if seconds > MAX_DURATION.total_seconds():
+        raise ValidationError(_("Durations are limited to 100 years."))
+    if seconds <= 0:
+        raise ValidationError(_("A duration must be longer than zero."))
+    return timedelta(seconds=seconds)
 
 
 def _moment(text):
@@ -255,6 +278,8 @@ def _moment(text):
 
 def _cycle(text):
     match = CYCLE.match(text)
+    if not match and re.match(r"\AR\d{5,}/", text):
+        raise ValidationError(_("A cycle takes between 1 and 1,000 repetitions (R1 to R1000)."))
     if not match:
         raise ValidationError(_("Enter a cycle such as R3/PT1H or R3/2026-11-01T09:00:00Z/P1D."))
     if not match["count"] or not 1 <= int(match["count"]) <= 1000:
@@ -292,14 +317,15 @@ def next_time(kind, text, after):
         value = _timer(kind, text)
     except ValidationError as exc:
         raise ExpressionError(exc.messages[0]) from exc
-    if kind == "date":
-        return value if value > after else None
-    if kind == "duration":
-        return after + value
-    count, start, step = value
-    if not start:
-        return after + step
-    if not step:
-        return start if start > after else None
-    index = 0 if after < start else int((after - start) / step) + 1
-    return start + index * step if index < count else None
+    try:
+        if kind == "date":
+            return value if value > after else None
+        if kind == "duration":
+            return after + value
+        count, start, step = value
+        if not start:
+            return after + step
+        index = 0 if after < start else int((after - start) / step) + 1
+        return start + index * step if index < count else None
+    except OverflowError as exc:
+        raise ExpressionError(_("This timer falls outside the calendar.")) from exc

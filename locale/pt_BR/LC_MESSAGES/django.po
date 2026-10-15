@@ -69558,3 +69558,15 @@ msgstr "Gatilho de início"
 
 msgid "Condition expression"
 msgstr "Expressão da condição"
+
+msgid "Durations are limited to 100 years."
+msgstr "As durações são limitadas a 100 anos."
+
+msgid "A duration must be longer than zero."
+msgstr "Uma duração deve ser maior que zero."
+
+msgid "This timer falls outside the calendar."
+msgstr "Este temporizador cai fora do calendário."
+
+msgid "The start date has passed."
+msgstr "A data de início já passou."

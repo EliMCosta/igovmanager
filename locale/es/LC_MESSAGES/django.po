@@ -68986,3 +68986,15 @@ msgstr "Disparador de inicio"
 
 msgid "Condition expression"
 msgstr "Expresión de la condición"
+
+msgid "Durations are limited to 100 years."
+msgstr "Las duraciones están limitadas a 100 años."
+
+msgid "A duration must be longer than zero."
+msgstr "Una duración debe ser mayor que cero."
+
+msgid "This timer falls outside the calendar."
+msgstr "Este temporizador cae fuera del calendario."
+
+msgid "The start date has passed."
+msgstr "La fecha de inicio ya pasó."
