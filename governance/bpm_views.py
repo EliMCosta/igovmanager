@@ -19,14 +19,15 @@ from django.views.decorators.http import require_http_methods
 
 from core.forms import person_label, picker_label
 from core.issues import Issue
-from core.models import AuditEvent
-from core.permissions import has_action_capability
+from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit
+from core.permissions import has_action_capability, scope_queryset
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
-from governance.services import bpm, bpmn_ids, process_execution
+from governance.services import bpm, bpmn_ids, bpms_compile, process_execution
 from governance.templatetags.semantic_versions import semver_order
+from work.models import TaskTemplate
 
 
 def can_cycle_action(actor, cycle, action):
@@ -71,7 +72,68 @@ EDITOR_TEXTS = (
     gettext_noop("Element is missing label/name"),
     gettext_noop("Process is missing start event"),
     gettext_noop("Process is missing end event"),
+    gettext_noop("Execution"),
+    gettext_noop("Performer"),
+    gettext_noop("Inherit from lane"),
+    gettext_noop("None"),
+    gettext_noop("Starter"),
+    gettext_noop("Process owner"),
+    gettext_noop("User"),
+    gettext_noop("Role"),
+    gettext_noop("Capability"),
+    gettext_noop("Expression"),
+    gettext_noop("User id"),
+    gettext_noop("Choose"),
+    gettext_noop("An expression giving the user id."),
+    gettext_noop("Unit"),
+    gettext_noop("Process unit"),
+    gettext_noop("Task template"),
+    gettext_noop("Due in"),
+    gettext_noop("ISO 8601 duration, for example P3D or PT4H."),
+    gettext_noop("Presets"),
+    gettext_noop("One name=value per line."),
+    gettext_noop("Action"),
+    gettext_noop("Set variables"),
+    gettext_noop("Notify"),
+    gettext_noop("Create task"),
+    gettext_noop("Update record"),
+    gettext_noop("HTTP call"),
+    gettext_noop("Target process"),
+    gettext_noop("Connector"),
+    gettext_noop("Path"),
+    gettext_noop("Method"),
+    gettext_noop("Result variable"),
+    gettext_noop("Parameters"),
+    gettext_noop("One name=expression per line."),
+    gettext_noop("Correlation"),
+    gettext_noop("An expression matching the message to this process instance."),
+    gettext_noop("Start trigger"),
+    gettext_noop("Task created"),
+    gettext_noop("Record created"),
+    gettext_noop("Record updated"),
+    gettext_noop("Record type"),
+    gettext_noop("Project"),
+    gettext_noop("Change"),
+    gettext_noop("Contract"),
+    gettext_noop("Any"),
+    gettext_noop("Condition expression"),
+    gettext_noop('For example: amount > 1000 and status == "open"'),
 )
+
+
+def execution_choices(actor):
+    """What the editor's Execution properties offer, as [id, label] pairs."""
+    units = scope_queryset(OrganizationUnit.objects.filter(active=True), actor, field="pk", roles=(bpm.CAP,))
+    return {
+        "roles": [[str(role.id), role.display_name] for role in AccessRole.objects.filter(active=True)],
+        "capabilities": [[row.code, row.display_name] for row in Capability.objects.all()],
+        "templates": [[str(row.pk), row.name] for row in TaskTemplate.objects.filter(active=True)],
+        "units": [[str(unit.pk), str(unit)] for unit in units],
+        "processes": [
+            [row.code, f"{row.code} — {row.name}"]
+            for row in bpm.processes(actor).exclude(lifecycle=m.Lifecycle.RETIRED).order_by("code")
+        ],
+    }
 
 
 def record_label(record):
@@ -1242,6 +1304,8 @@ def model(request, pk):
             and revision.purpose == "TO_BE"
             and can_cycle_action(request.user, cycle, "update"),
             "outline": bpm.parse_xml(revision.xml),
+            "executable": bpms_compile.is_executable(revision.xml),
+            "deployment": m.ProcessDeployment.objects.filter(revision=revision).first(),
             "editor_texts": {text: _(text) for text in EDITOR_TEXTS} if editable else {},
             "element_links": element_links,
             "editor_config": {
@@ -1254,6 +1318,7 @@ def model(request, pk):
                 "next_seq": cycle.process.next_element_seq,
                 "process_code": cycle.process.code,
                 "prefixes": bpmn_ids.PREFIXES,
+                "choices": execution_choices(request.user) if editable else {},
             },
         },
     )

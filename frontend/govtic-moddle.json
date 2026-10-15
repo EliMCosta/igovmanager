@@ -1,0 +1,90 @@
+{
+  "name": "GovTIC",
+  "prefix": "govtic",
+  "uri": "https://govtic.org/schema/bpmn/1.0",
+  "xml": { "tagAlias": "lowerCase" },
+  "associations": [],
+  "types": [
+    {
+      "name": "Performed",
+      "isAbstract": true,
+      "extends": ["bpmn:UserTask", "bpmn:ManualTask", "bpmn:Lane"],
+      "properties": [
+        { "name": "performer", "isAttr": true, "type": "String" },
+        { "name": "unit", "isAttr": true, "type": "String" }
+      ]
+    },
+    {
+      "name": "Templated",
+      "isAbstract": true,
+      "extends": ["bpmn:UserTask"],
+      "properties": [{ "name": "template", "isAttr": true, "type": "String" }]
+    },
+    {
+      "name": "Due",
+      "isAbstract": true,
+      "extends": ["bpmn:UserTask", "bpmn:ManualTask"],
+      "properties": [{ "name": "dueIn", "isAttr": true, "type": "String" }]
+    },
+    {
+      "name": "Automated",
+      "isAbstract": true,
+      "extends": ["bpmn:ServiceTask"],
+      "properties": [{ "name": "action", "isAttr": true, "type": "String" }]
+    },
+    {
+      "name": "Connected",
+      "isAbstract": true,
+      "extends": ["bpmn:ServiceTask", "bpmn:SendTask", "bpmn:IntermediateThrowEvent"],
+      "properties": [
+        { "name": "connector", "isAttr": true, "type": "String" },
+        { "name": "path", "isAttr": true, "type": "String" },
+        { "name": "method", "isAttr": true, "type": "String" },
+        { "name": "result", "isAttr": true, "type": "String" }
+      ]
+    },
+    {
+      "name": "Correlated",
+      "isAbstract": true,
+      "extends": [
+        "bpmn:ReceiveTask", "bpmn:SendTask", "bpmn:StartEvent",
+        "bpmn:IntermediateCatchEvent", "bpmn:IntermediateThrowEvent", "bpmn:BoundaryEvent"
+      ],
+      "properties": [{ "name": "correlation", "isAttr": true, "type": "String" }]
+    },
+    {
+      "name": "Triggered",
+      "isAbstract": true,
+      "extends": ["bpmn:StartEvent"],
+      "properties": [
+        { "name": "trigger", "isAttr": true, "type": "String" },
+        { "name": "objectType", "isAttr": true, "type": "String" },
+        { "name": "filter", "isAttr": true, "type": "String" }
+      ]
+    },
+    {
+      "name": "Delivered",
+      "isAbstract": true,
+      "extends": ["bpmn:SendTask", "bpmn:IntermediateThrowEvent"],
+      "properties": [{ "name": "targetProcess", "isAttr": true, "type": "String" }]
+    },
+    {
+      "name": "Preset",
+      "superClass": ["Element"],
+      "meta": { "allowedIn": ["bpmn:UserTask"] },
+      "properties": [
+        { "name": "name", "isAttr": true, "type": "String" },
+        { "name": "value", "isAttr": true, "type": "String" }
+      ]
+    },
+    {
+      "name": "Param",
+      "superClass": ["Element"],
+      "meta": { "allowedIn": ["bpmn:ServiceTask", "bpmn:SendTask", "bpmn:IntermediateThrowEvent"] },
+      "properties": [
+        { "name": "name", "isAttr": true, "type": "String" },
+        { "name": "value", "isAttr": true, "type": "String" }
+      ]
+    }
+  ]
+}

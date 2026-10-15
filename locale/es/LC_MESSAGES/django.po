@@ -68680,3 +68680,309 @@ msgstr "etapas de lanzamiento de sus versiones aún en curso"
 
 msgid "Selected element:"
 msgstr "Elemento seleccionado:"
+
+msgid "Only keys of records and positions in lists can be read."
+msgstr "Solo se pueden leer claves de registros y posiciones de listas."
+
+msgid "This operation does not apply to that kind of value."
+msgstr "Esta operación no se aplica a ese tipo de valor."
+
+msgid "Enter an expression."
+msgstr "Indique una expresión."
+
+msgid "Expressions are limited to 1,000 characters."
+msgstr "Las expresiones están limitadas a 1.000 caracteres."
+
+msgid "This expression is too long; split it into simpler conditions."
+msgstr "Esta expresión es demasiado larga; divídala en condiciones más simples."
+
+msgid "Numbers are limited to 10^15."
+msgstr "Los números están limitados a 10^15."
+
+msgid "Texts and lists are limited to 10,000 items."
+msgstr "Los textos y las listas están limitados a 10.000 elementos."
+
+msgid "Only numbers with numbers, or texts with texts, can be ordered."
+msgstr "Solo se pueden ordenar números con números, o textos con textos."
+
+msgid "Arithmetic applies to numbers only (texts and lists can be added)."
+msgstr "La aritmética se aplica solo a números (los textos y las listas se pueden sumar)."
+
+msgid "Year and month durations are not supported; use weeks, days or hours."
+msgstr "Las duraciones en años y meses no se admiten; use semanas, días u horas."
+
+msgid "Enter a duration such as P3D, PT4H or P2W."
+msgstr "Indique una duración como P3D, PT4H o P2W."
+
+msgid "Include the time zone in the timer date (for example Z or -03:00)."
+msgstr "Incluya la zona horaria en la fecha del temporizador (por ejemplo Z o -03:00)."
+
+msgid "Enter a cycle such as R3/PT1H or R3/2026-11-01T09:00:00Z/P1D."
+msgstr "Indique un ciclo como R3/PT1H o R3/2026-11-01T09:00:00Z/P1D."
+
+msgid "A cycle takes between 1 and 1,000 repetitions (R1 to R1000)."
+msgstr "Un ciclo tiene entre 1 y 1.000 repeticiones (R1 a R1000)."
+
+msgid "Unknown timer type."
+msgstr "Tipo de temporizador desconocido."
+
+msgid "Evaluate the timer expression first."
+msgstr "Evalúe primero la expresión del temporizador."
+
+msgid "Enter a timer date such as 2026-11-01 or 2026-11-01T09:00:00Z."
+msgstr "Indique una fecha de temporizador como 2026-11-01 o 2026-11-01T09:00:00Z."
+
+#, python-format
+msgid "Invalid expression: %(error)s"
+msgstr "Expresión no válida: %(error)s"
+
+#, python-format
+msgid "“%(part)s” is not allowed in an expression."
+msgstr "“%(part)s” no se permite en una expresión."
+
+#, python-format
+msgid "This expression cannot be evaluated: %(error)s"
+msgstr "Esta expresión no se puede evaluar: %(error)s"
+
+msgid "“in” needs a text, a list or a record on its right."
+msgstr "“in” requiere un texto, una lista o un registro a su derecha."
+
+msgid "Choose the performer: starter, owner, user:, role:, capability: or an =expression."
+msgstr "Elija el ejecutor: starter, owner, user:, role:, capability: o una =expresión."
+
+msgid "No active user has this id."
+msgstr "Ningún usuario activo tiene este identificador."
+
+msgid "No active access role has this id."
+msgstr "Ningún rol de acceso activo tiene este identificador."
+
+msgid "No capability has this code."
+msgstr "Ninguna capacidad tiene este código."
+
+#, python-format
+msgid "The process %(code)s exists in several units; use one in this unit."
+msgstr "El proceso %(code)s existe en varias unidades; use uno de esta unidad."
+
+msgid "A model may hold only one executable process."
+msgstr "Un modelo puede contener solo un proceso ejecutable."
+
+msgid "Use one event definition per event."
+msgstr "Use una definición de evento por evento."
+
+msgid "Choose who performs this task."
+msgstr "Elija quién ejecuta esta tarea."
+
+msgid "No active organization unit has this id."
+msgstr "Ninguna unidad organizativa activa tiene este identificador."
+
+msgid "No active task template has this id."
+msgstr "Ninguna plantilla de tarea activa tiene este identificador."
+
+msgid "Choose what this service task does: set, notify, createTask, updateRecord or http."
+msgstr "Elija qué hace esta tarea de servicio: set, notify, createTask, updateRecord o http."
+
+#, python-format
+msgid "No process has the code %(code)s."
+msgstr "Ningún proceso tiene el código %(code)s."
+
+msgid "The model has no executable process."
+msgstr "El modelo no tiene un proceso ejecutable."
+
+msgid "Draw the executable process in an expanded pool."
+msgstr "Dibuje el proceso ejecutable en un pool expandido."
+
+msgid "Connect this element to a start event."
+msgstr "Conecte este elemento a un evento de inicio."
+
+msgid "The default flow must leave this element."
+msgstr "El flujo predeterminado debe salir de este elemento."
+
+msgid "A start event inside a subprocess takes no trigger."
+msgstr "Un evento de inicio dentro de un subproceso no tiene disparador."
+
+msgid "This kind of event is not supported in an executable process."
+msgstr "Este tipo de evento no se admite en un proceso ejecutable."
+
+msgid "A message start takes only the “task created” trigger."
+msgstr "Un inicio por mensaje admite solo el disparador “tarea creada”."
+
+msgid "Only message and conditional start events take a trigger."
+msgstr "Solo los eventos de inicio por mensaje o condicionales tienen disparador."
+
+msgid "Choose a message with a name."
+msgstr "Elija un mensaje con nombre."
+
+msgid "event subprocess"
+msgstr "subproceso de evento"
+
+msgid "The default flow takes no condition."
+msgstr "El flujo predeterminado no tiene condición."
+
+msgid "Choose the process or task template this activity calls."
+msgstr "Elija el proceso o la plantilla de tarea que llama esta actividad."
+
+msgid "Attach this event to a task, subprocess or call activity."
+msgstr "Adjunte este evento a una tarea, subproceso o actividad de llamada."
+
+msgid "An error boundary event interrupts its activity."
+msgstr "Un evento de borde de error interrumpe su actividad."
+
+msgid "Choose the record event (created or updated) and a supported record type."
+msgstr "Elija el evento del registro (creado o actualizado) y un tipo de registro admitido."
+
+msgid "Set when this timer fires."
+msgstr "Defina cuándo se dispara este temporizador."
+
+#, python-format
+msgid "“%(element)s” is not supported in an executable process."
+msgstr "“%(element)s” no se admite en un proceso ejecutable."
+
+msgid "Give this flow a condition or make it the default."
+msgstr "Asigne una condición a este flujo o hágalo el predeterminado."
+
+msgid "Enter the condition."
+msgstr "Indique la condición."
+
+msgid "Name every preset and parameter."
+msgstr "Asigne nombre a cada valor predefinido y parámetro."
+
+msgid "Flows leaving a parallel gateway take no condition."
+msgstr "Los flujos que salen de una compuerta paralela no tienen condición."
+
+msgid "A subprocess starts with exactly one start event without a trigger."
+msgstr "Un subproceso comienza con exactamente un evento de inicio sin disparador."
+
+msgid "Choose an error with a code."
+msgstr "Elija un error con código."
+
+msgid "Flows leaving an event-based gateway take no condition."
+msgstr "Los flujos que salen de una compuerta basada en eventos no tienen condición."
+
+msgid "An event-based gateway leads only to message or timer events and receive tasks."
+msgstr "Una compuerta basada en eventos lleva solo a eventos de mensaje o temporizador y a tareas de recepción."
+
+msgid "Process deployment"
+msgstr "Despliegue ejecutable del proceso"
+
+msgid "Process deployments"
+msgstr "Despliegues ejecutables de procesos"
+
+msgid "Process start trigger"
+msgstr "Disparador de inicio del proceso"
+
+msgid "Process start triggers"
+msgstr "Disparadores de inicio del proceso"
+
+msgid "Process deployments cannot be deleted."
+msgstr "Los despliegues ejecutables de procesos no se pueden eliminar."
+
+msgid "Started by a person"
+msgstr "Iniciado por una persona"
+
+msgid "Timer"
+msgstr "Temporizador"
+
+msgid "Task created"
+msgstr "Tarea creada"
+
+msgid "Record created"
+msgstr "Registro creado"
+
+msgid "Record updated"
+msgstr "Registro actualizado"
+
+msgid "Process deployments are immutable; approve a new model instead."
+msgstr "Los despliegues ejecutables de procesos son inmutables; apruebe un nuevo modelo."
+
+msgid "Performer"
+msgstr "Ejecutor"
+
+msgid "Inherit from lane"
+msgstr "Heredar del carril"
+
+msgid "Starter"
+msgstr "Quien inició"
+
+msgid "Process owner"
+msgstr "Responsable del proceso"
+
+msgid "Expression"
+msgstr "Expresión"
+
+msgid "User id"
+msgstr "Identificador del usuario"
+
+msgid "Choose"
+msgstr "Elija"
+
+msgid "An expression giving the user id."
+msgstr "Una expresión que da el identificador del usuario."
+
+msgid "Process unit"
+msgstr "Unidad del proceso"
+
+msgid "Due in"
+msgstr "Plazo"
+
+msgid "ISO 8601 duration, for example P3D or PT4H."
+msgstr "Duración ISO 8601, por ejemplo P3D o PT4H."
+
+msgid "Presets"
+msgstr "Valores predefinidos"
+
+msgid "One name=value per line."
+msgstr "Un nombre=valor por línea."
+
+msgid "Set variables"
+msgstr "Definir variables"
+
+msgid "Notify"
+msgstr "Notificar"
+
+msgid "Create task"
+msgstr "Crear tarea"
+
+msgid "Update record"
+msgstr "Actualizar registro"
+
+msgid "HTTP call"
+msgstr "Llamada HTTP"
+
+msgid "Target process"
+msgstr "Proceso de destino"
+
+msgid "Connector"
+msgstr "Conector"
+
+msgid "Method"
+msgstr "Método"
+
+msgid "Result variable"
+msgstr "Variable de resultado"
+
+msgid "One name=expression per line."
+msgstr "Un nombre=expresión por línea."
+
+msgid "Correlation"
+msgstr "Correlación"
+
+msgid "An expression matching the message to this process instance."
+msgstr "Una expresión que asocia el mensaje a esta instancia del proceso."
+
+msgid "For example: amount > 1000 and status == \"open\""
+msgstr "Por ejemplo: amount > 1000 and status == \"open\""
+
+msgid "Only a TO BE model can be executable."
+msgstr "Solo un modelo TO BE puede ser ejecutable."
+
+msgid "Deployed · live"
+msgstr "Desplegado · vigente"
+
+msgid "Deployed · not live"
+msgstr "Desplegado · aún no vigente"
+
+msgid "Start trigger"
+msgstr "Disparador de inicio"
+
+msgid "Condition expression"
+msgstr "Expresión de la condición"

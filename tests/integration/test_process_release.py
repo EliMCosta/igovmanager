@@ -29,6 +29,7 @@ from integrations.release_transport import resolve_execution
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import approve, designed, start
 from tests.support.bpm import process as _fixture_process
+from tests.support.bpmn import simple
 from tests.support.governance_oversight import join_change_board
 from tests.support.planning_helpers import plan_execution, plan_source_execution
 from work import services as work
@@ -43,6 +44,10 @@ pytestmark = pytest.mark.django_db
 def critical(actors, process, unit, settings):
     """A planned critical process whose TO BE was approved: its version waits for release."""
     settings.RELEASE_CALLBACK_BASE_URL = ""
+    return _planned_critical(actors, process, unit)
+
+
+def _planned_critical(actors, process, unit, xml=None):
     owner, reviewer = actors
     join_change_board(unit, reviewer)
     m.ITProcess.objects.filter(pk=process.pk).update(
@@ -51,7 +56,10 @@ def critical(actors, process, unit, settings):
     process.refresh_from_db()
     cycle = start(owner, process)
     delivery = bpm.refer(owner, cycle, kind="task", reason="Train the team", create=True)
-    approve(owner, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    revision = cycle.revisions.get(purpose="TO_BE")
+    if xml:
+        revision = bpm.save_revision(owner, revision, xml=xml, version=revision.version)
+    approve(owner, reviewer, revision)
     cycle.refresh_from_db()
     plan_execution(task=delivery.task)
     task = work.transition_task(actor=owner, task=delivery.task, target_status="IN_PROGRESS")
@@ -193,3 +201,17 @@ def test_pages_guide_the_release_and_show_the_version_in_force(actors, process, 
     detail = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
     assert "Version in force" in detail and critical.selected.semver in detail
     assert "Normal change and release" in detail
+
+
+def test_an_executable_critical_version_is_live_once_production_is_accepted(actors, process, unit, settings):
+    settings.RELEASE_CALLBACK_BASE_URL = ""
+    owner, reviewer = actors
+    xml = simple(("userTask", "UT-0002", {"govtic__performer": "owner"}))
+    cycle = _planned_critical(actors, process, unit, xml=xml)
+    deployment = m.ProcessDeployment.objects.get(revision=cycle.selected)
+    version = ItemVersion.objects.get(process_revision=cycle.selected)
+    (pilot, production), _change = _release(owner, reviewer, process, version)
+    _run(owner, pilot, "Pilot accepted")
+    assert not deployment.is_live
+    _run(owner, production, "In force")
+    assert deployment.is_live

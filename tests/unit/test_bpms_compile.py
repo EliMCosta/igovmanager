@@ -1,0 +1,523 @@
+import json
+import shutil
+import subprocess
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from governance.services.bpms_compile import compile_model, is_executable
+from tests.support.bpmn import chain, definitions, element, flow, simple
+
+ROOT = Path(__file__).resolve().parents[2]
+MODDLE = ROOT / "node_modules/bpmn-moddle/dist/index.js"
+MESSAGE = '<bpmn:message id="MSG-0050" name="Request received" />'
+ERROR = '<bpmn:error id="ERR-0051" name="Refused" errorCode="REFUSED" />'
+TIMER = '<bpmn:timerEventDefinition id="TED_1"><bpmn:timeDuration>{}</bpmn:timeDuration></bpmn:timerEventDefinition>'
+
+
+def errors(xml, unit=None):
+    with pytest.raises(ValidationError) as caught:
+        compile_model(xml, unit=unit)
+    return caught.value.messages
+
+
+def test_is_executable():
+    assert is_executable(simple())
+    assert not is_executable(simple(executable=False))
+
+
+def test_minimal_model_compiles_without_the_database():
+    graph = compile_model(simple(), unit=None)
+    assert graph["process"] == "P-0001"
+    assert graph["starts"] == ["SE-0001"]
+    assert graph["nodes"]["UT-0002"]["task"]["performer"] == "starter"
+    assert graph["flows"]["SF-00010002"] == {"src": "SE-0001", "dst": "UT-0002", "cond": None}
+
+
+def test_one_executable_process_per_file():
+    two = simple().replace(
+        "</bpmn:definitions>", '<bpmn:process id="P-0002" isExecutable="true" /></bpmn:definitions>'
+    )
+    assert errors(two) == ["P-0002: A model may hold only one executable process."]
+    assert errors(simple(executable=False)) == ["The model has no executable process."]
+
+
+def test_pools_reference_the_executable_process_once():
+    documentary = (
+        '<bpmn:collaboration id="C-0010"><bpmn:participant id="PT-0011" processRef="P-0001" />'
+        '<bpmn:participant id="PT-0012" name="Citizen" />'
+        '<bpmn:messageFlow id="MF-0013" sourceRef="PT-0012" targetRef="UT-0002" /></bpmn:collaboration>'
+    )
+    compile_model(simple(root=documentary), unit=None)
+    orphan = '<bpmn:collaboration id="C-0010"><bpmn:participant id="PT-0012" name="Citizen" /></bpmn:collaboration>'
+    assert errors(simple(root=orphan)) == ["C-0010: Draw the executable process in an expanded pool."]
+
+
+@pytest.mark.parametrize(
+    ("snippet", "code"),
+    [
+        (element("inclusiveGateway", "GI-0020"), "GI-0020"),
+        (element("complexGateway", "G-0020"), "G-0020"),
+        (element("scriptTask", "A-0020"), "A-0020"),
+        (element("businessRuleTask", "A-0020"), "A-0020"),
+        (element("subProcess", "SP-0020", triggeredByEvent="true"), "SP-0020"),
+        (element("transaction", "A-0020"), "A-0020"),
+        (element("group", "X-0020"), "X-0020"),
+        (element("endEvent", "EE-0020", '<bpmn:terminateEventDefinition id="TD_1" />'), "EE-0020"),
+        (element("endEvent", "EE-0020", '<bpmn:signalEventDefinition id="SD_1" />'), "EE-0020"),
+        (element("endEvent", "EE-0020", '<bpmn:escalationEventDefinition id="ED_1" />'), "EE-0020"),
+        (element("endEvent", "EE-0020", '<bpmn:compensateEventDefinition id="CD_1" />'), "EE-0020"),
+        (
+            element("intermediateThrowEvent", "IT-0020", '<bpmn:linkEventDefinition id="LD_1" name="x" />'),
+            "IT-0020",
+        ),
+        (
+            element(
+                "userTask",
+                "UT-0020",
+                "<bpmn:multiInstanceLoopCharacteristics />",
+                govtic__performer="starter",
+            ),
+            "UT-0020",
+        ),
+        (element("userTask", "UT-0020", govtic__performer="starter", camunda__assignee="x"), "UT-0020"),
+        (
+            element(
+                "serviceTask",
+                "ST-0020",
+                "<bpmn:extensionElements><camunda:properties /></bpmn:extensionElements>",
+                govtic__action="set",
+            ),
+            "ST-0020",
+        ),
+    ],
+)
+def test_unsupported_elements_name_their_code(snippet, code):
+    xml = simple(snippet, ("userTask", "UT-0002", {"govtic__performer": "starter"}))
+    xml = xml.replace(
+        "<bpmn:definitions ", '<bpmn:definitions xmlns:camunda="http://camunda.org/schema/1.0/bpmn" '
+    )
+    assert any(message.startswith(f"{code}: ") for message in errors(xml))
+
+
+@pytest.mark.parametrize(
+    ("middle", "root", "expected"),
+    [
+        # A message end, a none throw, and conditional or error catches are not executable here.
+        ((element("endEvent", "EE-0020", '<bpmn:messageEventDefinition id="MD_1" />'),), "", "EE-0020"),
+        ((("intermediateThrowEvent", "IT-0020"),), "", "IT-0020"),
+        (
+            (element("intermediateCatchEvent", "IC-0020", '<bpmn:conditionalEventDefinition id="CD_1" />'),),
+            "",
+            "IC-0020",
+        ),
+        # A message catch needs a named message; a timer needs a valid value.
+        (
+            (element("intermediateCatchEvent", "IC-0020", '<bpmn:messageEventDefinition id="MD_1" />'),),
+            "",
+            "IC-0020",
+        ),
+        (
+            (
+                element(
+                    "intermediateCatchEvent",
+                    "IC-0020",
+                    '<bpmn:messageEventDefinition id="MD_1" messageRef="MSG-0050" />',
+                ),
+            ),
+            '<bpmn:message id="MSG-0050" name=" " />',
+            "IC-0020",
+        ),
+        ((element("intermediateCatchEvent", "IC-0020", TIMER.format("P1M")),), "", "IC-0020"),
+        (
+            (element("intermediateCatchEvent", "IC-0020", '<bpmn:timerEventDefinition id="TED_1" />'),),
+            "",
+            "IC-0020",
+        ),
+        ((element("receiveTask", "RC-0020"),), "", "RC-0020"),
+        # An error end needs an error with a code.
+        ((element("endEvent", "EE-0020", '<bpmn:errorEventDefinition id="ER_1" />'),), "", "EE-0020"),
+        # Tasks need a performer, a service task one of the actions.
+        ((("userTask", "UT-0020"),), "", "UT-0020"),
+        ((("manualTask", "MT-0020", {"govtic__performer": "anyone"}),), "", "MT-0020"),
+        ((("userTask", "UT-0020", {"govtic__performer": "=2 ** 3"}),), "", "UT-0020"),
+        ((("userTask", "UT-0020", {"govtic__performer": "starter", "govtic__dueIn": "P1Y"}),), "", "UT-0020"),
+        ((("serviceTask", "ST-0020"),), "", "ST-0020"),
+        ((("serviceTask", "ST-0020", {"govtic__action": "shell"}),), "", "ST-0020"),
+        ((("callActivity", "CA-0020"),), "", "CA-0020"),
+        ((("sendTask", "SD-0020", {"govtic__correlation": "a ** b"}),), "", "SD-0020"),
+    ],
+)
+def test_event_and_activity_rules(middle, root, expected):
+    assert any(message.startswith(f"{expected}: ") for message in errors(simple(*middle, root=root)))
+
+
+def test_start_events_and_triggers():
+    def start(inner="", **attributes):
+        return definitions(
+            chain(element("startEvent", "SE-0001", inner, **attributes), ("endEvent", "EE-0099")),
+            root=MESSAGE,
+        )
+
+    message = '<bpmn:messageEventDefinition id="MD_1" messageRef="MSG-0050" />'
+    conditional = (
+        '<bpmn:conditionalEventDefinition id="CD_1"><bpmn:condition xsi:type="bpmn:tFormalExpression">'
+        "record.status == 'open'</bpmn:condition></bpmn:conditionalEventDefinition>"
+    )
+    for valid in (
+        start(),
+        start(message),
+        start(message, govtic__trigger="task.created"),
+        start(TIMER.replace("timeDuration", "timeCycle").format("R2/PT1H")),
+        start(conditional, govtic__trigger="record.updated", govtic__objectType="work.task"),
+    ):
+        compile_model(valid, unit=None)
+    for invalid in (
+        start(govtic__trigger="task.created"),
+        start(message, govtic__trigger="record.created", govtic__objectType="work.task"),
+        start(conditional),
+        start(conditional, govtic__trigger="record.created"),
+        start(conditional, govtic__trigger="record.created", govtic__objectType="core.user"),
+        start(
+            conditional.replace("record.status == 'open'", "record.__class__"),
+            govtic__trigger="record.created",
+            govtic__objectType="work.task",
+        ),
+        start('<bpmn:signalEventDefinition id="SG_1" />'),
+        start(message + TIMER.format("PT1H")),
+    ):
+        assert errors(invalid)[0].startswith("SE-0001: ")
+
+
+def test_subprocess_starts_with_exactly_one_none_start():
+    inner = chain(("startEvent", "SE-0031"), ("endEvent", "EE-0032"))
+    compile_model(simple(element("subProcess", "SP-0030", inner)), unit=None)
+    two = inner + element("startEvent", "SE-0033") + flow("SF-0034", "SE-0033", "EE-0032")
+    assert errors(simple(element("subProcess", "SP-0030", two))) == [
+        "SP-0030: A subprocess starts with exactly one start event without a trigger."
+    ]
+    timed = chain(element("startEvent", "SE-0031", TIMER.format("PT1H")), ("endEvent", "EE-0032"))
+    assert errors(simple(element("subProcess", "SP-0030", timed)))[0].startswith("SE-0031: ")
+
+
+def test_every_node_is_reachable_from_a_start():
+    island = element("userTask", "UT-0040", govtic__performer="starter")
+    assert errors(simple().replace("</bpmn:process>", island + "</bpmn:process>")) == [
+        "UT-0040: Connect this element to a start event."
+    ]
+
+
+def test_gateway_rules():
+    def split(kind, outgoing, root="", **attributes):
+        body = (
+            element("startEvent", "SE-0001")
+            + element(kind, "G-0002", **attributes)
+            + element("endEvent", "EE-0003")
+            + element("endEvent", "EE-0004")
+            + flow("SF-0005", "SE-0001", "G-0002")
+            + outgoing
+        )
+        return definitions(body, root=root)
+
+    two = flow("SF-0006", "G-0002", "EE-0003", "amount > 10") + flow("SF-0007", "G-0002", "EE-0004")
+    compile_model(split("exclusiveGateway", two, default="SF-0007"), unit=None)
+    assert errors(split("exclusiveGateway", two)) == [
+        "SF-0007: Give this flow a condition or make it the default."
+    ]
+    conditioned = flow("SF-0006", "G-0002", "EE-0003", "amount > 10") + flow(
+        "SF-0007", "G-0002", "EE-0004", "true"
+    )
+    assert errors(split("exclusiveGateway", conditioned, default="SF-0007")) == [
+        "SF-0007: The default flow takes no condition."
+    ]
+    bad = flow("SF-0006", "G-0002", "EE-0003", "amount >") + flow("SF-0007", "G-0002", "EE-0004")
+    assert errors(split("exclusiveGateway", bad, default="SF-0007"))[0].startswith("SF-0006: ")
+    assert errors(split("parallelGateway", two)) == [
+        "SF-0006: Flows leaving a parallel gateway take no condition."
+    ]
+    catch = element("intermediateCatchEvent", "IC-0008", TIMER.format("PT1H")) + flow(
+        "SF-0009", "IC-0008", "EE-0003"
+    )
+    receive = element("receiveTask", "RC-0010", "", messageRef="MSG-0050") + flow(
+        "SF-0011", "RC-0010", "EE-0004"
+    )
+    events = flow("SF-0006", "G-0002", "IC-0008") + flow("SF-0007", "G-0002", "RC-0010") + catch + receive
+    compile_model(split("eventBasedGateway", events, root=MESSAGE), unit=None)
+    direct = events.replace('targetRef="RC-0010"', 'targetRef="EE-0004"')
+    assert (
+        "SF-0007: An event-based gateway leads only to message or timer events and receive tasks."
+        in errors(split("eventBasedGateway", direct, root=MESSAGE))
+    )
+
+
+def test_boundary_events():
+    def host(boundary, root=""):
+        body = (
+            chain(
+                ("startEvent", "SE-0001"),
+                ("userTask", "UT-0002", {"govtic__performer": "starter"}),
+                ("endEvent", "EE-0099"),
+            )
+            + boundary
+        )
+        return definitions(body + element("endEvent", "EE-0098"), root=root)
+
+    def boundary(inner, attached="UT-0002", **attributes):
+        return element("boundaryEvent", "BE-0003", inner, attachedToRef=attached, **attributes) + flow(
+            "SF-0004", "BE-0003", "EE-0098"
+        )
+
+    compile_model(host(boundary(TIMER.format("PT1H"), cancelActivity="false")), unit=None)
+    compile_model(host(boundary('<bpmn:errorEventDefinition id="E_1" />')), unit=None)
+    message = '<bpmn:messageEventDefinition id="MD_1" messageRef="MSG-0050" />'
+    graph = compile_model(host(boundary(message, cancelActivity="false"), root=MESSAGE), unit=None)
+    assert graph["nodes"]["BE-0003"]["cancel"] is False
+    assert graph["boundaries"] == {"UT-0002": ["BE-0003"]}
+    for invalid in (
+        boundary('<bpmn:errorEventDefinition id="E_1" />', cancelActivity="false"),
+        boundary('<bpmn:signalEventDefinition id="S_1" />'),
+        boundary(TIMER.format("PT1H"), attached="EE-0099"),
+    ):
+        assert errors(host(invalid))[0].startswith("BE-0003: ")
+
+
+def test_lane_performer_is_inherited():
+    lanes = (
+        '<bpmn:laneSet id="LS-0005"><bpmn:lane id="LN-0006" name="Clerks" govtic:performer="owner">'
+        '<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef><bpmn:childLaneSet id="LS-0007">'
+        '<bpmn:lane id="LN-0008" name="Desk"><bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane>'
+        "</bpmn:childLaneSet></bpmn:lane></bpmn:laneSet>"
+    )
+    xml = definitions(
+        lanes + chain(("startEvent", "SE-0001"), ("userTask", "UT-0002"), ("endEvent", "EE-0099"))
+    )
+    graph = compile_model(xml, unit=None)
+    assert graph["nodes"]["UT-0002"]["lane"] == "LN-0008"
+    assert graph["nodes"]["UT-0002"]["task"]["performer"] == "owner"
+    assert graph["lanes"]["LN-0008"] == {"name": "Desk", "performer": "owner", "unit": None}
+
+
+@pytest.mark.skipif(not (shutil.which("node") and MODDLE.exists()), reason="needs node and npm packages")
+def test_bpmn_js_reads_the_govtic_extension():
+    xml = definitions(
+        chain(
+            ("startEvent", "SE-0001", {"govtic__trigger": "task.created"}),
+            element(
+                "userTask",
+                "UT-0002",
+                '<bpmn:extensionElements><govtic:preset name="priority" value="HIGH" /></bpmn:extensionElements>',
+                govtic__performer="starter",
+                govtic__dueIn="P3D",
+            ),
+            ("endEvent", "EE-0099"),
+        )
+    )
+    script = (
+        f"import {{ BpmnModdle }} from {json.dumps(MODDLE.as_uri())};"
+        "import { readFileSync } from 'node:fs';"
+        f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/govtic-moddle.json'))}));"
+        "let xml = ''; for await (const chunk of process.stdin) xml += chunk;"
+        "const { rootElement, warnings } = await new BpmnModdle({ govtic }).fromXML(xml);"
+        "const task = rootElement.rootElements[0].flowElements.find(e => e.id === 'UT-0002');"
+        "console.log(JSON.stringify({ warnings: warnings.map(w => w.message), performer: task.performer,"
+        " due: task.dueIn, preset: task.extensionElements.values.map(v => [v.$type, v.name, v.value]) }));"
+    )
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", script], input=xml, capture_output=True, text=True, check=True
+    )
+    assert json.loads(result.stdout) == {
+        "warnings": [],
+        "performer": "starter",
+        "due": "P3D",
+        "preset": [["govtic:Preset", "priority", "HIGH"]],
+    }
+
+
+@pytest.mark.django_db
+def test_references_are_resolved_against_the_database(user_factory, unit, other_unit):
+    from core.models import AccessRole, OrganizationUnit
+    from governance import models as m
+    from work.models import TaskTemplate
+
+    active, inactive = user_factory(role=None), user_factory(role=None)
+    type(inactive).objects.filter(pk=inactive.pk).update(is_active=False)
+    role = AccessRole.objects.create(code="DESK", name="Desk")
+    template = TaskTemplate.objects.create(name="Intake")
+    closed = OrganizationUnit.objects.create(code="OLD", name="Closed", active=False)
+
+    def task(**attributes):
+        return simple(("userTask", "UT-0002", {"govtic__performer": "starter", **attributes}))
+
+    for valid in (
+        task(govtic__performer=f"user:{active.pk}"),
+        task(govtic__performer=f"role:{role.id}"),
+        task(govtic__performer="capability:portfolio.processes.execute"),
+        task(govtic__unit=str(unit.pk), govtic__template=str(template.pk)),
+    ):
+        compile_model(valid, unit=unit)
+    for invalid in (
+        task(govtic__performer=f"user:{inactive.pk}"),
+        task(govtic__performer="user:abc"),
+        task(govtic__performer="role:not-a-uuid"),
+        task(govtic__performer="capability:nothing.manage"),
+        task(govtic__unit=str(closed.pk)),
+        task(govtic__template="00000000-0000-0000-0000-000000000000"),
+    ):
+        assert errors(invalid, unit)[0].startswith("UT-0002: ")
+    AccessRole.objects.filter(pk=role.pk).update(active=False)
+    assert errors(task(govtic__performer=f"role:{role.id}"), unit)[0].startswith("UT-0002: ")
+
+    category = m.ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="BPM", defaults={"label": "M"}
+    )[0]
+
+    def process(code, owner_unit):
+        return m.ITProcess.objects.create(
+            code=code,
+            name=code,
+            description="Requests",
+            purpose="Respond",
+            inputs="Request",
+            outputs="Decision",
+            unit=owner_unit,
+            owner=active,
+            category=category,
+            next_review=timezone.localdate() + timedelta(days=90),
+        )
+
+    here, there = process("SHARED", unit), process("SHARED", other_unit)
+    elsewhere = process("REMOTE", other_unit)
+
+    def call(called):
+        return simple(("callActivity", "CA-0002", {"calledElement": called}))
+
+    assert compile_model(call("SHARED"), unit=unit)["nodes"]["CA-0002"]["call"] == {"process": str(here.pk)}
+    assert compile_model(call("REMOTE"), unit=unit)["nodes"]["CA-0002"]["call"] == {
+        "process": str(elsewhere.pk)
+    }
+    assert compile_model(call(f"task-template:{template.pk}"), unit=unit)["nodes"]["CA-0002"]["call"] == {
+        "task_template": str(template.pk)
+    }
+    third = OrganizationUnit.objects.create(code="THIRD", name="Third")
+    assert errors(call("SHARED"), third) == [
+        "CA-0002: The process SHARED exists in several units; use one in this unit."
+    ]
+    assert errors(call("MISSING"), unit) == ["CA-0002: No process has the code MISSING."]
+    assert errors(call("task-template:00000000-0000-0000-0000-000000000000"), unit)[0].startswith("CA-0002: ")
+    send = simple(("sendTask", "SD-0002", {"govtic__targetProcess": "REMOTE"}))
+    assert compile_model(send, unit=unit)["nodes"]["SD-0002"]["send"] == {"target_process": str(elsewhere.pk)}
+    assert there.pk
+
+
+@pytest.mark.django_db
+def test_graph_of_a_sample_model(unit):
+    from work.models import TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Intake")
+    lanes = (
+        '<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0091" name="Desk" govtic:performer="starter">'
+        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+    )
+    sub = chain(("startEvent", "SE-0021"), ("task", "T-0022"), ("endEvent", "EE-0023"))
+    body = (
+        lanes
+        + element(
+            "startEvent",
+            "SE-0001",
+            '<bpmn:messageEventDefinition id="MD_1" messageRef="MSG-0050" />',
+            name="Intake task created",
+            govtic__trigger="task.created",
+            govtic__filter=str(template.pk),
+        )
+        + element(
+            "userTask",
+            "UT-0002",
+            '<bpmn:extensionElements><govtic:preset name="priority" value="HIGH" /></bpmn:extensionElements>',
+            name="Check",
+            govtic__dueIn="P2D",
+        )
+        + element("boundaryEvent", "BE-0003", TIMER.format("P3D"), attachedToRef="UT-0002")
+        + element("exclusiveGateway", "GX-0004", default="SF-0012")
+        + element("parallelGateway", "GP-0005")
+        + element(
+            "serviceTask",
+            "ST-0006",
+            '<bpmn:extensionElements><govtic:param name="to" value="request.email" /></bpmn:extensionElements>',
+            govtic__action="notify",
+        )
+        + element("subProcess", "SP-0007", sub)
+        + element("parallelGateway", "GP-0008")
+        + element("callActivity", "CA-0009", calledElement=f"task-template:{template.pk}")
+        + element("endEvent", "EE-0013")
+        + element("endEvent", "EE-0014", '<bpmn:errorEventDefinition id="ED_1" errorRef="ERR-0051" />')
+        + flow("SF-0010", "SE-0001", "UT-0002")
+        + flow("SF-0011", "UT-0002", "GX-0004")
+        + flow("SF-0015", "GX-0004", "GP-0005", "amount &gt; 10")
+        + flow("SF-0012", "GX-0004", "CA-0009")
+        + flow("SF-0016", "GP-0005", "ST-0006")
+        + flow("SF-0017", "GP-0005", "SP-0007")
+        + flow("SF-0018", "ST-0006", "GP-0008")
+        + flow("SF-0019", "SP-0007", "GP-0008")
+        + flow("SF-0020", "GP-0008", "EE-0013")
+        + flow("SF-0024", "CA-0009", "EE-0013")
+        + flow("SF-0025", "BE-0003", "EE-0014")
+    )
+    graph = compile_model(definitions(body, root=MESSAGE + ERROR), unit=unit)
+    nodes = graph["nodes"]
+    assert graph["starts"] == ["SE-0001"]
+    assert graph["messages"] == {"MSG-0050": "Request received"}
+    assert graph["errors"] == {"ERR-0051": "REFUSED"}
+    assert graph["lanes"] == {"LN-0091": {"name": "Desk", "performer": "starter", "unit": None}}
+    assert graph["boundaries"] == {"UT-0002": ["BE-0003"]}
+    assert graph["flows"]["SF-0015"] == {"src": "GX-0004", "dst": "GP-0005", "cond": "amount > 10"}
+    assert nodes["SE-0001"]["event"] == {
+        "type": "message",
+        "message": "Request received",
+        "correlation": None,
+        "timer": None,
+        "condition": None,
+        "error_code": None,
+        "trigger": "task.created",
+        "object_type": None,
+        "filter": str(template.pk),
+    }
+    assert nodes["UT-0002"] == {
+        "kind": "userTask",
+        "name": "Check",
+        "scope": None,
+        "lane": "LN-0091",
+        "in": ["SF-0010"],
+        "out": ["SF-0011"],
+        "attached": None,
+        "cancel": None,
+        "event": None,
+        "task": {
+            "performer": "starter",
+            "unit": None,
+            "template": None,
+            "due_in": "P2D",
+            "presets": {"priority": "HIGH"},
+        },
+        "action": None,
+        "call": None,
+        "send": None,
+        "default": None,
+    }
+    assert nodes["BE-0003"]["attached"] == "UT-0002" and nodes["BE-0003"]["cancel"] is True
+    assert nodes["BE-0003"]["event"]["timer"] == {"kind": "duration", "value": "P3D"}
+    assert nodes["GX-0004"]["default"] == "SF-0012"
+    assert nodes["ST-0006"]["action"] == {
+        "type": "notify",
+        "params": {"to": "request.email"},
+        "connector": None,
+        "path": None,
+        "method": None,
+        "result": None,
+    }
+    assert nodes["T-0022"]["scope"] == "SP-0007" and nodes["SE-0021"]["scope"] == "SP-0007"
+    assert nodes["CA-0009"]["call"] == {"task_template": str(template.pk)}
+    assert nodes["EE-0014"]["event"]["error_code"] == "REFUSED"
+    json.dumps(graph)

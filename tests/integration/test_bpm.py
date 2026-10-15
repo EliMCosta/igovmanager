@@ -24,6 +24,7 @@ from tests.support.bpm import approve as approve
 from tests.support.bpm import designed as designed
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpm import start as start
+from tests.support.bpmn import definitions, element, flow
 from tests.support.compliance import catalog_factory as _catalog_factory
 from tests.support.compliance import configured_baseline
 from tests.support.planning_helpers import plan_execution
@@ -1787,3 +1788,116 @@ def test_a_save_that_takes_no_number_leaves_the_process_unaudited(actors, proces
     assert trail.count() == before
     bpm.save_revision(author, revision, xml=_add_task(revision.xml, "Activity_0x7"), version=revision.version)
     assert trail.count() == before + 1
+
+
+def _executable(*, performer="owner"):
+    """Four top-level starts (a person, a task created, a timer cycle, a record updated) into one task."""
+    task = {"govtic__performer": performer} if performer else {}
+    body = (
+        element("startEvent", "SE-0951")
+        + element(
+            "startEvent",
+            "SE-0952",
+            '<bpmn:messageEventDefinition id="MED_1" messageRef="MSG-0950" />',
+            govtic__trigger="task.created",
+        )
+        + element(
+            "startEvent",
+            "SE-0953",
+            '<bpmn:timerEventDefinition id="TED_1"><bpmn:timeCycle>R2/PT1H</bpmn:timeCycle></bpmn:timerEventDefinition>',
+        )
+        + element(
+            "startEvent",
+            "SE-0954",
+            '<bpmn:conditionalEventDefinition id="CED_1"><bpmn:condition xsi:type="bpmn:tFormalExpression">'
+            "record.status == 'DONE'</bpmn:condition></bpmn:conditionalEventDefinition>",
+            govtic__trigger="record.updated",
+            govtic__objectType="work.task",
+        )
+        + element("userTask", "UT-0955", name="Handle", **task)
+        + element("endEvent", "EE-0956")
+        + "".join(flow(f"SF-0{n}", f"SE-0{n - 5}", "UT-0955") for n in range(956, 960))
+        + flow("SF-0960", "UT-0955", "EE-0956")
+    )
+    return definitions(body, root='<bpmn:message id="MSG-0950" name="Intake" />')
+
+
+def _design_executable(actors, process, xml):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    delivery = bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    revision = cycle.revisions.get(purpose="TO_BE")
+    revision = bpm.save_revision(author, revision, xml=xml, version=revision.version)
+    return cycle, delivery, revision
+
+
+def test_only_a_to_be_model_can_be_executable(actors, process):
+    author = actors[0]
+    revision = start(author, process).revisions.get(purpose="AS_IS")
+    revision = bpm.save_revision(author, revision, xml=_executable(), version=revision.version)
+    with pytest.raises(ValidationError, match="Only a TO BE model can be executable."):
+        bpm.model_decision(author, revision, "submit", "", revision.version)
+
+
+def test_an_invalid_executable_model_lists_its_problems_at_submission(actors, process):
+    author = actors[0]
+    _cycle, _delivery, revision = _design_executable(actors, process, _executable(performer=None))
+    with pytest.raises(ValidationError) as caught:
+        bpm.model_decision(author, revision, "submit", "", revision.version)
+    assert caught.value.messages == ["UT-0955: Choose who performs this task."]
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT"
+
+
+def test_approving_an_executable_to_be_deploys_it_live_from_owner_adoption(actors, process):
+    author, reviewer = actors
+    cycle, delivery, revision = _design_executable(actors, process, _executable())
+    approve(author, reviewer, revision)
+    deployment = m.ProcessDeployment.objects.get(revision=revision)
+    assert (deployment.process, deployment.digest) == (process, revision.digest)
+    assert deployment.graph["starts"] == ["SE-0951", "SE-0952", "SE-0953", "SE-0954"]
+    triggers = {t.element_id: t for t in deployment.triggers.all()}
+    assert {key: t.kind for key, t in triggers.items()} == {
+        "SE-0951": "none",
+        "SE-0952": "task.created",
+        "SE-0953": "timer",
+        "SE-0954": "record.updated",
+    }
+    assert triggers["SE-0953"].next_due > timezone.now()
+    assert (triggers["SE-0954"].object_type, triggers["SE-0954"].condition) == (
+        "work.task",
+        "record.status == 'DONE'",
+    )
+    assert not deployment.is_live
+    with pytest.raises(ValidationError):
+        deployment.save()
+    with pytest.raises(ValidationError):
+        deployment.delete()
+
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
+    assert deployment.is_live
+
+
+def test_a_documentary_model_is_not_deployed(actors, process, client):
+    cycle, _delivery = designed(actors, process)
+    assert not m.ProcessDeployment.objects.exists()
+    client.force_login(actors[0])
+    page = client.get(reverse("management:bpm-model", args=[cycle.selected_id])).content.decode()
+    assert ">Executable</span>" not in page
+
+
+def test_the_model_page_shows_executable_and_deployed(actors, process, client):
+    author, reviewer = actors
+    _cycle, _delivery, revision = _design_executable(actors, process, _executable())
+    client.force_login(author)
+    page = client.get(reverse("management:bpm-model", args=[revision.pk])).content.decode()
+    assert ">Executable</span>" in page and "Deployed" not in page
+    approve(author, reviewer, revision)
+    page = client.get(reverse("management:bpm-model", args=[revision.pk])).content.decode()
+    assert "Deployed · not live" in page

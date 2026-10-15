@@ -34,7 +34,7 @@ from governance.bpm_models import (
     ProcessModelRevision,
 )
 from governance.performance import MET, evaluate
-from governance.services import architecture, bpmn_ids, planning_value, service_management
+from governance.services import architecture, bpmn_ids, bpms_compile, planning_value, service_management
 from work.models import TaskStatus
 
 CAP = CapabilityCode.PROCESSES_MANAGE
@@ -1347,6 +1347,10 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         raise ValidationError(_("Reload the model before this decision."))
     if operation == "submit" and revision.state == "DRAFT":
         parse_xml(revision.xml, complete=True)
+        if bpms_compile.is_executable(revision.xml):
+            if revision.purpose != "TO_BE":
+                raise ValidationError(_("Only a TO BE model can be executable."))
+            bpms_compile.compile_model(revision.xml, unit=cycle.unit)
         if not cycle.analysis.strip() or not cycle.baseline_evidence.strip():
             raise ValidationError(_("Record the analysis and baseline evidence before review."))
         if revision.purpose == "TO_BE" and not cycle.deliveries.exists():
@@ -1435,6 +1439,9 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
                 from governance.services.releases import create_process_version
 
                 create_process_version(revision)
+            if bpms_compile.is_executable(revision.xml):
+                # Compiled again: the records it references may have changed since submission.
+                bpms_compile.deploy(revision, unit=cycle.unit)
         # Sibling models still under review lost their decision; close their tasks.
         _reset_reviews(cycle, notify_authors=False)
     changed(cycle, actor, "BPM_MODEL_" + operation.upper(), revision=str(revision.pk), evidence=evidence)

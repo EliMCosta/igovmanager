@@ -9,6 +9,8 @@
     <h1>{{ revision.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
+      {% if executable %}<span class="ui-badge ui-tone-info">{% translate "Executable" %}</span>{% endif %}
+      {% if deployment %}{% with live=deployment.is_live %}<span class="ui-badge ui-tone-{% if live %}success{% else %}secondary{% endif %}">{% if live %}{% translate "Deployed · live" %}{% else %}{% translate "Deployed · not live" %}{% endif %}</span>{% endwith %}{% endif %}
     </div>
   </div>
   <div class="page-header-actions">

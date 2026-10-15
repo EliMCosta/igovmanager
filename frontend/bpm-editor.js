@@ -13,6 +13,8 @@ import 'bpmn-js-bpmnlint/dist/assets/css/bpmn-js-bpmnlint.css';
 import './bpm-editor.css';
 import BpmnFactory from 'bpmn-js/lib/features/modeling/BpmnFactory';
 import { graphToBpmn } from './process-diagram-builder';
+import ExecutionProperties from './bpm-properties';
+import govtic from './govtic-moddle.json';
 
 const root = document.querySelector('[data-bpm-editor]');
 if (root) {
@@ -52,12 +54,15 @@ if (root) {
     if (general) general.entries = general.entries.filter(entry => !['id', 'processId'].includes(entry.id));
     return groups;
   };
+  // The govtic: attributes of executable models; only the editor gets their properties group.
+  const moddleExtensions = { govtic };
   const modeler = config.editable ? new Modeler({ container: root.querySelector('[data-bpm-canvas]'),
-    propertiesPanel: { parent: root.querySelector('[data-bpm-properties]') },
+    propertiesPanel: { parent: root.querySelector('[data-bpm-properties]') }, moddleExtensions,
     additionalModules: [BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, lintModule,
-      { translate: ['value', translate], bpmnFactory: ['type', CodedBpmnFactory],
-        __init__: ['readOnlyCodes'], readOnlyCodes: ['type', ReadOnlyCodes] }], linting })
-    : new Viewer({ container: root.querySelector('[data-bpm-canvas]') });
+      { translate: ['value', translate], bpmnFactory: ['type', CodedBpmnFactory], govticChoices: ['value', config.choices || {}],
+        __init__: ['readOnlyCodes', 'executionProperties'], readOnlyCodes: ['type', ReadOnlyCodes],
+        executionProperties: ['type', ExecutionProperties] }], linting })
+    : new Viewer({ container: root.querySelector('[data-bpm-canvas]'), moddleExtensions });
   let dirty = false;
   let sequence = 0;
   let busy = false;
@@ -210,7 +215,7 @@ if (root) {
   root.querySelector('[data-bpm-comparison]')?.addEventListener('toggle', async event => {
     if (!event.target.open) return;
     try {
-      if (!baselineViewer) { baselineViewer = new Viewer({ container: root.querySelector('[data-bpm-baseline]') }); await baselineViewer.importXML(config.baseline); }
+      if (!baselineViewer) { baselineViewer = new Viewer({ container: root.querySelector('[data-bpm-baseline]'), moddleExtensions }); await baselineViewer.importXML(config.baseline); }
       fit(baselineViewer);
     } catch (error) { announce(error.message, true); }
   });
