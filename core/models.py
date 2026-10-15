@@ -509,8 +509,8 @@ CAPABILITY_METADATA = {
     CapabilityCode.SETTINGS_FLOWS_MANAGE: (
         CapabilityCategory.SETTINGS,
         gettext_lazy(
-            "Maintain flow templates, their steps, the institutional calendar, task pool policies "
-            "and task templates."
+            "Maintain flow templates, their steps, the institutional calendar, task pool policies, "
+            "task templates and project templates."
         ),
     ),
     CapabilityCode.SETTINGS_INTEGRATIONS_VIEW: (

@@ -2,13 +2,13 @@
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
 from core.models import TimeStampedUUIDModel
-from work.models import TaskKind, TaskStructure, WorkPriority
+from work.models import ProjectApproach, SchedulingMode, TaskKind, TaskStructure, WorkPriority
 
 
 class CalendarException(TimeStampedUUIDModel):
@@ -523,3 +523,243 @@ class SavedTaskFilter(TimeStampedUUIDModel):
 
     def __str__(self):
         return self.name
+
+
+class ProjectTemplate(TimeStampedUUIDModel):
+    """A project model: settings, charter, WBS schedule, stakeholders, risks and costs a new project starts with."""
+
+    name = models.CharField(gettext_lazy("Name"), max_length=160, unique=True)
+    description = models.TextField(
+        gettext_lazy("When to use"), blank=True, help_text=gettext_lazy("Shown when choosing the template.")
+    )
+    active = models.BooleanField(
+        gettext_lazy("Active"),
+        default=True,
+        help_text=gettext_lazy(
+            "Inactive templates are no longer offered; projects created from one keep it."
+        ),
+    )
+    project_description = models.TextField(gettext_lazy("Project description"), blank=True)
+    approach = models.CharField(
+        gettext_lazy("Approach"),
+        max_length=16,
+        choices=ProjectApproach.choices,
+        default=ProjectApproach.TRADITIONAL,
+    )
+    priority = models.CharField(
+        gettext_lazy("Priority"), max_length=12, choices=WorkPriority.choices, default=WorkPriority.NORMAL
+    )
+    scrum_enabled = models.BooleanField(gettext_lazy("Enable Scrum resources"), default=False)
+    default_scheduling_mode = models.CharField(
+        gettext_lazy("Default scheduling mode"),
+        max_length=6,
+        choices=SchedulingMode.choices,
+        blank=True,
+        help_text=gettext_lazy("Empty: the approach's default."),
+    )
+    justification = models.TextField(gettext_lazy("Reason"), blank=True)
+    scope = models.TextField(gettext_lazy("Scope"), blank=True)
+    sponsor = models.CharField(gettext_lazy("Sponsor"), max_length=220, blank=True)
+    success_criteria = models.TextField(gettext_lazy("Success criteria"), blank=True)
+
+    CHARTER_FIELDS = ("justification", "scope", "sponsor", "success_criteria")
+
+    class Meta:
+        verbose_name = gettext_lazy("Project template")
+        verbose_name_plural = gettext_lazy("Project templates")
+        ordering = ["name", "pk"]
+
+    def clean(self):
+        filled = [bool(getattr(self, name).strip()) for name in self.CHARTER_FIELDS]
+        if any(filled) and not all(filled):
+            raise ValidationError(
+                gettext("Fill in the reason, scope, sponsor and success criteria of the charter, or none.")
+            )
+
+    @property
+    def has_charter(self):
+        return bool(self.justification.strip())
+
+    def project_defaults(self):
+        """What a project created from the template starts with where its creator gives nothing."""
+        defaults = {
+            "description": self.project_description,
+            "approach": self.approach,
+            "priority": self.priority,
+            "scrum_enabled": self.scrum_enabled,
+        }
+        if self.default_scheduling_mode:
+            defaults["default_scheduling_mode"] = self.default_scheduling_mode
+        return defaults
+
+    def __str__(self):
+        return self.name
+
+
+class ProjectTemplateItem(TimeStampedUUIDModel):
+    """A WBS row of a project template; parent, predecessors and costs refer to it by code."""
+
+    template = models.ForeignKey(
+        ProjectTemplate, on_delete=models.CASCADE, related_name="items", verbose_name=gettext_lazy("Template")
+    )
+    code = models.CharField(
+        gettext_lazy("Code"),
+        max_length=40,
+        validators=[
+            RegexValidator(r"^[A-Za-z0-9_.-]+$", gettext_lazy("Use letters, digits, dot, dash or _."))
+        ],
+    )
+    position = models.PositiveIntegerField(gettext_lazy("Order"))
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="children",
+        verbose_name=gettext_lazy("Parent item"),
+    )
+    structure_type = models.CharField(
+        gettext_lazy("Type"), max_length=16, choices=TaskStructure.choices, default=TaskStructure.ACTIVITY
+    )
+    title = models.CharField(gettext_lazy("Title"), max_length=240)
+    description = models.TextField(gettext_lazy("Description"), blank=True)
+    acceptance_criteria = models.TextField(gettext_lazy("Acceptance criteria"), blank=True)
+    estimated_hours = models.DecimalField(
+        gettext_lazy("Estimated effort (hours)"),
+        max_digits=7,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    working_duration = models.PositiveIntegerField(
+        gettext_lazy("Duration (working days)"), default=1, validators=[MaxValueValidator(3650)]
+    )
+    task_template = models.ForeignKey(
+        TaskTemplate,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="project_template_items",
+        verbose_name=gettext_lazy("Task template"),
+    )
+    required_role = models.ForeignKey(
+        "core.AccessRole",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=gettext_lazy("Required role"),
+    )
+    required_capability = models.ForeignKey(
+        "core.Capability",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=gettext_lazy("Required permission"),
+        help_text=gettext_lazy("Without a role or permission, the project manager carries it out."),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Project template item")
+        verbose_name_plural = gettext_lazy("Project template items")
+        ordering = ["template", "position"]
+        constraints = [
+            models.UniqueConstraint(fields=["template", "code"], name="work_project_template_item_code"),
+        ]
+
+    def __str__(self):
+        return f"{self.code} {self.title}"
+
+
+class ProjectTemplateDependency(TimeStampedUUIDModel):
+    predecessor = models.ForeignKey(
+        ProjectTemplateItem,
+        on_delete=models.CASCADE,
+        related_name="outgoing",
+        verbose_name=gettext_lazy("Predecessor"),
+    )
+    successor = models.ForeignKey(
+        ProjectTemplateItem,
+        on_delete=models.CASCADE,
+        related_name="incoming",
+        verbose_name=gettext_lazy("Successor"),
+    )
+    dependency_type = models.CharField(
+        gettext_lazy("Type"),
+        max_length=2,
+        choices=TaskDependency.Type.choices,
+        default=TaskDependency.Type.FS,
+    )
+    lag = models.IntegerField(
+        gettext_lazy("Lead / lag (working days)"),
+        default=0,
+        validators=[MinValueValidator(-3650), MaxValueValidator(3650)],
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Project template dependency")
+        verbose_name_plural = gettext_lazy("Project template dependencies")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["predecessor", "successor", "dependency_type"],
+                name="work_project_template_dependency_unique",
+            ),
+        ]
+
+
+class ProjectTemplateStakeholder(TimeStampedUUIDModel):
+    template = models.ForeignKey(
+        ProjectTemplate,
+        on_delete=models.CASCADE,
+        related_name="stakeholders",
+        verbose_name=gettext_lazy("Template"),
+    )
+    name = models.CharField(gettext_lazy("Name"), max_length=220)
+    role = models.CharField(gettext_lazy("Participation"), max_length=220)
+    expectations = models.TextField(gettext_lazy("Expectations"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Project template stakeholder")
+        verbose_name_plural = gettext_lazy("Project template stakeholders")
+        ordering = ["template", "created_at", "pk"]
+
+
+class ProjectTemplateRisk(TimeStampedUUIDModel):
+    template = models.ForeignKey(
+        ProjectTemplate, on_delete=models.CASCADE, related_name="risks", verbose_name=gettext_lazy("Template")
+    )
+    title = models.CharField(gettext_lazy("Risk"), max_length=220)
+    probability = models.PositiveSmallIntegerField(
+        gettext_lazy("Probability (1–5)"), default=3, validators=RISK_SCALE
+    )
+    impact = models.PositiveSmallIntegerField(gettext_lazy("Impact (1–5)"), default=3, validators=RISK_SCALE)
+    assessment = models.TextField(gettext_lazy("Probability and impact assessment"), blank=True)
+    response = models.TextField(gettext_lazy("Response"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Project template risk")
+        verbose_name_plural = gettext_lazy("Project template risks")
+        ordering = ["template", "created_at", "pk"]
+
+
+class ProjectTemplateCost(TimeStampedUUIDModel):
+    template = models.ForeignKey(
+        ProjectTemplate, on_delete=models.CASCADE, related_name="costs", verbose_name=gettext_lazy("Template")
+    )
+    delivery = models.ForeignKey(
+        ProjectTemplateItem,
+        on_delete=models.CASCADE,
+        related_name="costs",
+        verbose_name=gettext_lazy("Deliverable"),
+    )
+    description = models.CharField(gettext_lazy("Description"), max_length=220)
+    estimated = MoneyField(
+        gettext_lazy("Estimated"), max_digits=22, decimal_places=4, validators=[MinValueValidator(0)]
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Project template cost")
+        verbose_name_plural = gettext_lazy("Project template costs")
+        ordering = ["template", "created_at", "pk"]

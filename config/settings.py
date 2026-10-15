@@ -309,6 +309,7 @@ SPECTACULAR_SETTINGS = {
         "RiskStatusEnum": "governance.models.RiskStatus.choices",
         "TaskStatusEnum": "work.models.TaskStatus.choices",
         "TaskKindEnum": "work.models.TaskKind.choices",
+        "TaskStructureEnum": "work.models.TaskStructure.choices",
         "ResponseStatusEnum": "compliance.models.FindingResponseStatus.choices",
         "DeadlineExtensionStatusEnum": "compliance.models.DeadlineExtensionStatus.choices",
         "CapabilityCodeEnum": "core.models.CapabilityCode.choices",

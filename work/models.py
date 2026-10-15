@@ -256,6 +256,15 @@ class Project(TimeStampedUUIDModel):
     legacy_unplanned = models.BooleanField(
         default=False, editable=False, verbose_name=gettext_lazy("Legacy unplanned")
     )
+    template = models.ForeignKey(
+        "work.ProjectTemplate",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="projects",
+        verbose_name=gettext_lazy("Project template"),
+    )
     code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
     description = models.TextField(verbose_name=gettext_lazy("Description"))
@@ -461,8 +470,9 @@ class Project(TimeStampedUUIDModel):
             else type(self).objects.filter(pk=self.pk).values_list("approach", flat=True).first()
         )
         super().save(*args, **kwargs)
+        # A template that brings its own deliveries replaces the default one (tasks can't be deleted).
         if not self.is_agile and (
-            creating
+            (creating and not getattr(self, "_skip_main_delivery", False))
             or (
                 previous_approach == ProjectApproach.SCRUM
                 and not self.tasks.filter(structure_type="PACKAGE", parent__isnull=True).exists()
@@ -1510,6 +1520,12 @@ from .project_models import (  # noqa: E402, F401
     ProjectCost,
     ProjectRisk,
     ProjectStakeholder,
+    ProjectTemplate,
+    ProjectTemplateCost,
+    ProjectTemplateDependency,
+    ProjectTemplateItem,
+    ProjectTemplateRisk,
+    ProjectTemplateStakeholder,
     SavedTaskFilter,
     ScheduleBaseline,
     TaskDependency,

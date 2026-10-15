@@ -312,7 +312,10 @@ def create_project(
     gantt_enabled=None,
     kanban_enabled=None,
     preview_token=None,
+    template=None,
 ) -> Project:
+    """``template``: an active ProjectTemplate whose WBS, charter, stakeholders, risks and costs seed
+    the project; callers fill the project fields from ``template.project_defaults()`` beforehand."""
     from .catalog_links import lock_catalog_links, replace_links, validate_memberships
 
     if preview_token:
@@ -355,7 +358,14 @@ def create_project(
         scrum_enabled=scrum_enabled,
         created_by=actor,
         updated_by=actor,
+        template=template,
     )
+    if template is not None:
+        if not template.active:
+            raise ValidationError({"template": gettext("This project template is inactive.")})
+        project._skip_main_delivery = template.items.filter(
+            parent__isnull=True, structure_type=TaskStructure.PACKAGE
+        ).exists()
     project.full_clean()
     project.save()
     _set_project_portfolio(actor, project, "products", products)
@@ -368,13 +378,13 @@ def create_project(
         user=manager,
         defaults={"unit": unit, "added_by": actor},
     )
-    _project_activity(
-        project,
-        actor,
-        "CREATED",
-        gettext_lazy("Project created."),
-        metadata={"after": _project_configuration_snapshot(project)},
-    )
+    metadata = {"after": _project_configuration_snapshot(project)}
+    if template is not None:
+        from .project_templates import apply_template
+
+        apply_template(actor=actor, project=project, template=template)
+        metadata["template"] = template.name
+    _project_activity(project, actor, "CREATED", gettext_lazy("Project created."), metadata=metadata)
     return project
 
 

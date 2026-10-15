@@ -11,6 +11,11 @@ from governance.portfolio_serializers import PORTFOLIO_FIELDS, PortfolioReferenc
 from .models import (
     Project,
     ProjectMember,
+    ProjectTemplate,
+    ProjectTemplateCost,
+    ProjectTemplateItem,
+    ProjectTemplateRisk,
+    ProjectTemplateStakeholder,
     Task,
     TaskAttachment,
     TaskChecklistItem,
@@ -179,6 +184,13 @@ class ProjectVersionLinksField(serializers.Field):
 
 class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     preview_token = serializers.CharField(required=False, write_only=True)
+    template = serializers.PrimaryKeyRelatedField(
+        queryset=ProjectTemplate.objects.all(),
+        required=False,
+        allow_null=True,
+        help_text="Project template, chosen at creation: its plan, charter, stakeholders, risks and costs "
+        "seed the project, and its settings fill the fields left out.",
+    )
     forecast_finish = serializers.DateField(read_only=True)
     forecast_variance = serializers.IntegerField(read_only=True, allow_null=True)
     task_workflow_version = serializers.IntegerField(required=False, min_value=1)
@@ -285,6 +297,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "institutional_objective",
             "approach",
             "scrum_enabled",
+            "template",
             "outcomes",
             "release_summary",
             "version_links",
@@ -325,6 +338,19 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
         return data
 
     def validate(self, attrs):
+        template = attrs.get("template")
+        if self.instance:
+            if "template" in attrs and template != self.instance.template:
+                raise serializers.ValidationError(
+                    {"template": gettext("The template is chosen at creation.")}
+                )
+            attrs.pop("template", None)
+        elif template is not None:
+            if not template.active:
+                raise serializers.ValidationError({"template": gettext("This project template is inactive.")})
+            for name, value in template.project_defaults().items():
+                if name not in self.initial_data:
+                    attrs[name] = value
         if self.instance:
             if "code" in attrs and attrs["code"].strip().upper() != self.instance.code:
                 raise serializers.ValidationError({"code": gettext("The project code is unchangeable.")})
@@ -643,6 +669,121 @@ class TaskTemplateSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
+
+
+class ProjectTemplateItemSerializer(serializers.ModelSerializer):
+    parent = serializers.CharField(
+        required=False, allow_blank=True, default="", help_text="Parent item code."
+    )
+    predecessors = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text='Predecessor codes, e.g. "1.1, 1.2 SS+2" (type FS, SS, FF or SF; lag in working days).',
+    )
+
+    class Meta:
+        model = ProjectTemplateItem
+        fields = [
+            "code",
+            "title",
+            "structure_type",
+            "parent",
+            "working_duration",
+            "predecessors",
+            "description",
+            "acceptance_criteria",
+            "estimated_hours",
+            "task_template",
+            "required_role",
+            "required_capability",
+        ]
+
+
+class ProjectTemplateStakeholderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProjectTemplateStakeholder
+        fields = ["name", "role", "expectations"]
+
+
+class ProjectTemplateRiskSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProjectTemplateRisk
+        fields = ["title", "probability", "impact", "assessment", "response"]
+
+
+class ProjectTemplateCostSerializer(serializers.ModelSerializer):
+    delivery = serializers.CharField(help_text="Code of a delivery or work package item.")
+
+    class Meta:
+        model = ProjectTemplateCost
+        fields = ["delivery", "description", "estimated"]
+
+
+class ProjectTemplateSerializer(serializers.ModelSerializer):
+    ROWS = {
+        "items": ProjectTemplateItemSerializer,
+        "stakeholders": ProjectTemplateStakeholderSerializer,
+        "risks": ProjectTemplateRiskSerializer,
+        "costs": ProjectTemplateCostSerializer,
+    }
+    items = ProjectTemplateItemSerializer(
+        many=True, required=False, help_text="WBS rows in order; a list sent replaces the current one."
+    )
+    stakeholders = ProjectTemplateStakeholderSerializer(many=True, required=False)
+    risks = ProjectTemplateRiskSerializer(many=True, required=False)
+    costs = ProjectTemplateCostSerializer(many=True, required=False)
+    source_project = serializers.PrimaryKeyRelatedField(
+        queryset=Project.objects.none(),
+        required=False,
+        write_only=True,
+        help_text="On creation: mirror this project's plan, charter, stakeholders, risks and costs "
+        "into a new inactive template instead of sending rows.",
+    )
+
+    class Meta:
+        model = ProjectTemplate
+        fields = [
+            "id",
+            "name",
+            "description",
+            "active",
+            "project_description",
+            "approach",
+            "priority",
+            "scrum_enabled",
+            "default_scheduling_mode",
+            "justification",
+            "scope",
+            "sponsor",
+            "success_criteria",
+            "items",
+            "stakeholders",
+            "risks",
+            "costs",
+            "source_project",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["created_at", "updated_at"]
+        extra_kwargs = {"name": {"required": False}}
+
+    def get_fields(self):
+        from .permissions import project_queryset_for_user
+
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            fields["source_project"].queryset = project_queryset_for_user(request.user)
+        return fields
+
+    def to_representation(self, instance):
+        from .project_templates import rows_of
+
+        data = super().to_representation(instance)
+        for name, rows in rows_of(instance).items():
+            data[name] = self.ROWS[name](rows, many=True).data
+        return data
 
 
 class TaskPoolPolicySerializer(serializers.ModelSerializer):

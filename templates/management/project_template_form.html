@@ -1,0 +1,40 @@
+{% extends "management/base.html" %}{% load i18n %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Portfolio" %}</span>
+    <h1>{{ title }}</h1>
+    <p class="page-header-description">{% translate "A project created from this template starts with these settings, plan, charter, stakeholders, risks and costs. Tasks are scheduled from the project's planned start." %}</p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Back" %}</a>
+  </div>
+</header>
+<form method="post" class="panel" novalidate data-track-unsaved>{% csrf_token %}
+{% include "management/_form_fields.html" with form=form %}
+{% for name, formset in formset_list %}
+<hr>
+{% if name == "items" %}<h2 class="text-base">{% translate "Plan (WBS)" %}</h2>
+<p class="text-sm text-muted">{% translate "One row per delivery, work package, task or milestone, in order; a parent row comes before its children. Rows refer to each other by code. Empty extra rows are ignored; save to get more rows." %}</p>
+{% elif name == "stakeholders" %}<h2 class="text-base">{% translate "Stakeholders" %}</h2>
+{% elif name == "risks" %}<h2 class="text-base">{% translate "Risks" %}</h2>
+<p class="text-sm text-muted">{% translate "The project manager owns them until someone else is chosen in the project." %}</p>
+{% else %}<h2 class="text-base">{% translate "Costs" %}</h2>
+{% endif %}
+{{ formset.management_form }}{% if formset.non_form_errors %}
+<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>
+{% endif %}
+{% for row in formset %}
+<section class="border rounded p-4 mb-4" aria-labelledby="{{ row.prefix }}-legend">
+  <h3 class="text-sm" id="{{ row.prefix }}-legend">{% if row.initial %}{% firstof row.initial.code row.initial.name row.initial.title row.initial.description %}{% if row.initial.code %} {{ row.initial.title }}{% endif %}{% else %}{% translate "New row" %}{% endif %}</h3>{% include "management/_form_fields.html" with form=row %}
+</section>
+{% endfor %}
+{% endfor %}
+<div class="form-actions-sticky">
+  <button class="ui-button ui-button-primary">{% translate "Save" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+</div>
+</form>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

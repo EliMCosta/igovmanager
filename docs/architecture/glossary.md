@@ -60,6 +60,7 @@
 | Plan action | A plan commitment aligned to exactly one strategic, tactical or operational objective; executed by projects, standalone activities, routines, or a combination. Goal is optional. |
 | Routine | Independent recurring work with a fixed, versioned calendar and explicit activation; can also execute plan actions. |
 | Routine occurrence | One immutable nominal date and schedule version, linked to one ordinary task. Completion does not move the calendar. |
+| Project template | `ProjectTemplate`: a global project model with settings, charter texts, a WBS schedule (items, durations, dependencies), stakeholders, risks and estimated costs that a new project starts with; maintained under Portfolio → Projects → Project templates with the configurable-flows permission, or created inactive from a project with Save as template. |
 | Task template | `TaskTemplate`: a global task type with its own custom fields and the defaults of tasks created from it (description, acceptance criteria, kind, priority, estimate, checklist); maintained under Tasks → Task templates with the configurable-flows permission. Usable for any task, routine, flow step or Gantt item. |
 | Flow type | A kind of record that can run configurable flows (`work.flow_types`), such as procurement or contract renewal. Registered in code by the module that owns the record. |
 | Flow template | `FlowTemplate`: the steps of a flow type, with durations in working days, predecessors, responsibility and safety margin; configured in Settings. One active default per type. |

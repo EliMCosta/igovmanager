@@ -1,7 +1,7 @@
 {% load i18n %}{% if task_templates %}
-<form method="get" class="panel mb-4" aria-label="{% translate "Task template" %}">{% scope_fields %}
+{% translate "Task template" as default_label %}<form method="get" class="panel mb-4" aria-label="{{ template_label|default:default_label }}">{% scope_fields %}
   {% if request.GET.parent %}<input type="hidden" name="parent" value="{{ request.GET.parent }}">{% endif %}
-  <label for="task-template">{% translate "Task template" %}</label>
+  <label for="task-template">{{ template_label|default:default_label }}</label>
   <select class="ui-select" id="task-template" name="template">
     <option value="">{% translate "No template" %}</option>
     {% for item in task_templates %}<option value="{{ item.pk }}"{% if item.pk == selected_template.pk %} selected{% endif %}>{{ item.name }}</option>{% endfor %}

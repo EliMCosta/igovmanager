@@ -16,6 +16,7 @@ from core.permissions import apply_active_unit_scope, has_action_capability
 
 from .models import (
     Project,
+    ProjectTemplate,
     Task,
     TaskAttachment,
     TaskChecklistItem,
@@ -42,6 +43,7 @@ from .serializers import (
     ProjectListSerializer,
     ProjectMemberSerializer,
     ProjectSerializer,
+    ProjectTemplateSerializer,
     ReasonInputSerializer,
     TaskBatch,
     TaskPoolPolicySerializer,
@@ -640,3 +642,55 @@ class TaskTemplateViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         raise MethodNotAllowed("DELETE")
+
+
+class ProjectTemplateViewSet(viewsets.ModelViewSet):
+    """Project templates: project creators read the active ones; Settings flow managers maintain them.
+
+    A row list sent replaces that list; lists left out are kept."""
+
+    serializer_class = ProjectTemplateSerializer
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+
+    def get_queryset(self):
+        from .project_templates import can_manage_templates, visible_templates
+
+        user = self.request.user
+        if getattr(self, "swagger_fake_view", False) or not (
+            can_manage_templates(user)
+            or has_action_capability(user, CapabilityCode.PROJECTS_MANAGE, "create")
+        ):
+            return ProjectTemplate.objects.none()
+        return visible_templates(user)
+
+    def _save(self, request, template, *, partial=False, created=False):
+        from .project_templates import rows_of, save_template, template_from_project
+
+        serializer = self.get_serializer(template, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        values = dict(serializer.validated_data)
+        source = values.pop("source_project", None)
+        if source is not None:
+            if not created:
+                raise ValidationError(
+                    {"source_project": gettext("A project is mirrored only into a new template.")}
+                )
+            template = _run(
+                template_from_project, actor=request.user, project=source, name=values.get("name")
+            )
+        else:
+            rows = {} if created else rows_of(template)
+            rows |= {name: values.pop(name) for name in ProjectTemplateSerializer.ROWS if name in values}
+            for name, value in values.items():
+                setattr(template, name, value)
+            template = _run(save_template, actor=request.user, template=template, **rows)
+        return Response(
+            self.get_serializer(template).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    def create(self, request, *args, **kwargs):
+        return self._save(request, ProjectTemplate(), created=True)
+
+    def update(self, request, *args, **kwargs):
+        return self._save(request, self.get_object(), partial=kwargs.get("partial", False))

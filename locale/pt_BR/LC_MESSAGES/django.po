@@ -56420,8 +56420,8 @@ msgstr "Carga útil na devolução"
 msgid "A verified improvement needs no demand."
 msgstr "Uma melhoria verificada não precisa de demanda."
 
-msgid "Maintain flow templates, their steps, the institutional calendar, task pool policies and task templates."
-msgstr "Manter modelos de fluxo, suas etapas, o calendário institucional, as políticas de filas de tarefas e os modelos de tarefa."
+msgid "Maintain flow templates, their steps, the institutional calendar, task pool policies, task templates and project templates."
+msgstr "Manter modelos de fluxo, suas etapas, o calendário institucional, as políticas de filas de tarefas, os modelos de tarefa e os modelos de projeto."
 
 #, python-format
 msgid "%(total)s task waiting, pool closed by its policy"
@@ -68873,3 +68873,167 @@ msgstr "Campos personalizados salvos."
 
 msgid "The owner must be able to update contract inspection in the contract unit."
 msgstr "O responsável deve poder atualizar a fiscalização de contratos na unidade do contrato."
+
+msgid "Project templates"
+msgstr "Modelos de projeto"
+
+msgid "New project template"
+msgstr "Novo modelo de projeto"
+
+msgid "Edit project template"
+msgstr "Editar modelo de projeto"
+
+msgid "Save as template"
+msgstr "Salvar como modelo"
+
+msgid "Create an inactive project template with this project's plan, charter, stakeholders, risks and costs."
+msgstr "Cria um modelo de projeto inativo com o plano, o termo de abertura, as partes interessadas, os riscos e os custos deste projeto."
+
+msgid "A project created from this template starts with these settings, plan, charter, stakeholders, risks and costs. Tasks are scheduled from the project's planned start."
+msgstr "Um projeto criado a partir deste modelo começa com estas configurações, plano, termo de abertura, partes interessadas, riscos e custos. As tarefas são agendadas a partir do início planejado do projeto."
+
+msgid "Plan (WBS)"
+msgstr "Plano (EAP)"
+
+msgid "One row per delivery, work package, task or milestone, in order; a parent row comes before its children. Rows refer to each other by code. Empty extra rows are ignored; save to get more rows."
+msgstr "Uma linha por entrega, pacote de trabalho, tarefa ou marco, em ordem; a linha agrupadora vem antes das suas filhas. As linhas se referem umas às outras pelo código. Linhas extras vazias são ignoradas; salve para obter mais linhas."
+
+msgid "The project manager owns them until someone else is chosen in the project."
+msgstr "O gerente do projeto é o responsável até que outra pessoa seja escolhida no projeto."
+
+msgid "New row"
+msgstr "Nova linha"
+
+msgid "Project models with their plan, charter, stakeholders, risks and costs, offered when creating a project."
+msgstr "Modelos de projeto com plano, termo de abertura, partes interessadas, riscos e custos, oferecidos ao criar um projeto."
+
+msgid "Filter project templates"
+msgstr "Filtrar modelos de projeto"
+
+msgid "Plan items"
+msgstr "Itens do plano"
+
+msgid "No project templates."
+msgstr "Nenhum modelo de projeto."
+
+msgid "Create a template here, or open a project and save it as a template."
+msgstr "Crie um modelo aqui ou abra um projeto e salve-o como modelo."
+
+msgid "A project is mirrored only into a new template."
+msgstr "Um projeto só é copiado para um modelo novo."
+
+msgid "New project settings"
+msgstr "Configurações do novo projeto"
+
+msgid "Code of a delivery, work package or task above this row."
+msgstr "Código de uma entrega, pacote de trabalho ou tarefa acima desta linha."
+
+msgid "Codes separated by commas, e.g. 1.1, 1.2 SS+2 (type FS, SS, FF or SF; lag in working days)."
+msgstr "Códigos separados por vírgulas, por exemplo 1.1, 1.2 SS+2 (tipo FS, SS, FF ou SF; atraso em dias úteis)."
+
+msgid "Tasks only; milestones and packages take none."
+msgstr "Somente tarefas; marcos e pacotes não têm duração."
+
+msgid "Code of a delivery or work package."
+msgstr "Código de uma entrega ou pacote de trabalho."
+
+msgid "Project template"
+msgstr "Modelo de projeto"
+
+msgid "Inactive templates are no longer offered; projects created from one keep it."
+msgstr "Modelos inativos não são mais oferecidos; os projetos criados a partir de um deles o mantêm."
+
+msgid "Project description"
+msgstr "Descrição do projeto"
+
+msgid "Empty: the approach's default."
+msgstr "Vazio: o padrão da abordagem."
+
+msgid "Fill in the reason, scope, sponsor and success criteria of the charter, or none."
+msgstr "Preencha a justificativa, o escopo, o patrocinador e os critérios de sucesso do termo de abertura, ou nenhum deles."
+
+msgid "Without a role or permission, the project manager carries it out."
+msgstr "Sem papel ou permissão, o gerente do projeto a executa."
+
+msgid "Project template item"
+msgstr "Item de modelo de projeto"
+
+msgid "Project template items"
+msgstr "Itens de modelo de projeto"
+
+msgid "Project template dependency"
+msgstr "Dependência de modelo de projeto"
+
+msgid "Project template dependencies"
+msgstr "Dependências de modelo de projeto"
+
+msgid "Project template stakeholder"
+msgstr "Parte interessada de modelo de projeto"
+
+msgid "Project template stakeholders"
+msgstr "Partes interessadas de modelo de projeto"
+
+msgid "Project template risk"
+msgstr "Risco de modelo de projeto"
+
+msgid "Project template risks"
+msgstr "Riscos de modelo de projeto"
+
+msgid "Project template cost"
+msgstr "Custo de modelo de projeto"
+
+msgid "Project template costs"
+msgstr "Custos de modelo de projeto"
+
+#, python-brace-format
+msgid "Write predecessors as CODE, optionally followed by FS, SS, FF or SF and +/- days: {entry}"
+msgstr "Escreva as predecessoras como CÓDIGO, seguido opcionalmente de FS, SS, FF ou SF e +/- dias: {entry}"
+
+#, python-brace-format
+msgid "Item {code}: {error}"
+msgstr "Item {code}: {error}"
+
+msgid "You can't manage project templates."
+msgstr "Você não pode gerenciar modelos de projeto."
+
+msgid "The code is repeated."
+msgstr "O código está repetido."
+
+msgid "The parent item must come earlier in the list."
+msgstr "O agrupador deve vir antes na lista."
+
+#, python-brace-format
+msgid "Unknown predecessor {code}."
+msgstr "Predecessora desconhecida {code}."
+
+msgid "Select a delivery or a work package of this template for each cost."
+msgstr "Selecione uma entrega ou um pacote de trabalho deste modelo para cada custo."
+
+msgid "A task lasts at least one working day."
+msgstr "Uma tarefa dura pelo menos um dia útil."
+
+msgid "You can't create the template's tasks in this project."
+msgstr "Você não pode criar as tarefas do modelo neste projeto."
+
+#, python-brace-format
+msgid "Template item {code}: {error}"
+msgstr "Item do modelo {code}: {error}"
+
+msgid "You can't make a template of this project."
+msgstr "Você não pode criar um modelo a partir deste projeto."
+
+#, python-brace-format
+msgid "{title} (template)"
+msgstr "{title} (modelo)"
+
+msgid "The template is chosen at creation."
+msgstr "O modelo é escolhido na criação."
+
+msgid "This project template is inactive."
+msgstr "Este modelo de projeto está inativo."
+
+msgid "Project template saved."
+msgstr "Modelo de projeto salvo."
+
+msgid "Template created from the project. Review it and activate it to offer it."
+msgstr "Modelo criado a partir do projeto. Revise-o e ative-o para oferecê-lo."

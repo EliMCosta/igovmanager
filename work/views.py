@@ -40,6 +40,7 @@ from core.unit_scope import available_management_units, personal_task_tab
 from governance.models import PlanningScope
 from work.models import TaskStructure
 
+from . import project_templates
 from .adapters import completion_note_required
 from .flow_types import flow_types
 from .forms import (
@@ -50,6 +51,11 @@ from .forms import (
     CustomValuesForm,
     ProjectForm,
     ProjectMemberForm,
+    ProjectTemplateCostFormSet,
+    ProjectTemplateForm,
+    ProjectTemplateItemFormSet,
+    ProjectTemplateRiskFormSet,
+    ProjectTemplateStakeholderFormSet,
     ReasonForm,
     TaskAssignmentForm,
     TaskForm,
@@ -60,12 +66,15 @@ from .forms import (
     assignee_candidates,
     picker_label,
     selected_pk,
+    template_rows,
 )
 from .models import (
     TERMINAL_PROJECT_STATUSES,
     TERMINAL_TASK_STATUSES,
     Project,
     ProjectStatus,
+    ProjectTemplate,
+    ProjectTemplateItem,
     Task,
     TaskAttachment,
     TaskChecklistItem,
@@ -401,6 +410,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
         "gantt_relations": gantt_relations,
         "units": OrganizationUnit.objects.filter(active=True),
         "can_create": has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"),
+        "can_manage_project_templates": project_templates.can_manage_templates(request.user),
         "can_create_program": ppm_visible
         and has_action_capability(request.user, CapabilityCode.PROGRAMS_MANAGE, "create"),
         "can_create_portfolio": ppm_visible
@@ -415,10 +425,12 @@ def project_list(request: HttpRequest) -> HttpResponse:
 def project_create(request: HttpRequest) -> HttpResponse:
     if not has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"):
         raise PermissionDenied
-    form = ProjectForm(request.POST or None, actor=request.user)
+    templates = list(ProjectTemplate.objects.filter(active=True))
+    template = next((item for item in templates if str(item.pk) == request.GET.get("template")), None)
+    form = ProjectForm(request.POST or None, actor=request.user, template=template)
     if request.method == "POST" and form.is_valid():
         try:
-            project = create_project(actor=request.user, **form.cleaned_data)
+            project = create_project(actor=request.user, template=template, **form.cleaned_data)
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
@@ -435,6 +447,9 @@ def project_create(request: HttpRequest) -> HttpResponse:
                 "Define the scope, the approach, the person responsible and the planned period."
             ),
             "cancel_url": reverse("management:project-list"),
+            "task_templates": templates,
+            "selected_template": template,
+            "template_label": gettext("Project template"),
         },
     )
 
@@ -469,6 +484,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     context = {
         "project": project,
         "detailed": detailed,
+        "can_save_as_template": detailed and project_templates.can_manage_templates(request.user),
         "bpm_cycles": bpm.visible(request.user).filter(deliveries__project=project) if detailed else [],
         "portfolio_rows": portfolio_rows(project, request.user) if detailed else [],
         "portfolio_issues": portfolio_issues(project, request.user) if detailed else [],
@@ -1960,6 +1976,88 @@ def task_template_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "cancel_url": reverse("management:task-template-list"),
         },
     )
+
+
+@login_required
+def project_template_list(request: HttpRequest) -> HttpResponse:
+    if not project_templates.can_manage_templates(request.user):
+        raise PermissionDenied
+    active = request.GET.get("active", "")
+
+    def count(model, field="template"):
+        # One subquery each: joining both relations would multiply items by projects.
+        rows = model.objects.filter(**{field: OuterRef("pk")}).order_by().values(field)
+        return Coalesce(Subquery(rows.annotate(n=Count("pk")).values("n")), 0)
+
+    templates = ProjectTemplate.objects.annotate(
+        item_count=count(ProjectTemplateItem), project_count=count(Project)
+    ).order_by("name", "pk")
+    if active in {"0", "1"}:
+        templates = templates.filter(active=active == "1")
+    return render(
+        request,
+        "management/project_template_list.html",
+        {"page": _page(request, templates), "selected_active": active},
+    )
+
+
+@login_required
+def project_template_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    if not project_templates.can_manage_templates(request.user):
+        raise PermissionDenied
+    template = get_object_or_404(ProjectTemplate, pk=pk) if pk else ProjectTemplate()
+    data = request.POST or None
+    form = ProjectTemplateForm(data, instance=template)
+    initial = {} if template._state.adding else project_templates.rows_of(template)
+    formsets = {
+        name: formset(data, prefix=name, initial=initial.get(name))
+        for name, formset in (
+            ("items", ProjectTemplateItemFormSet),
+            ("stakeholders", ProjectTemplateStakeholderFormSet),
+            ("risks", ProjectTemplateRiskFormSet),
+            ("costs", ProjectTemplateCostFormSet),
+        )
+    }
+    # All validated, so every error shows at once.
+    if request.method == "POST" and all([form.is_valid(), *(item.is_valid() for item in formsets.values())]):
+        try:
+            template = project_templates.save_template(
+                actor=request.user,
+                template=form.save(commit=False),
+                **{name: template_rows(formset) for name, formset in formsets.items()},
+            )
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, gettext("Project template saved."))
+            return redirect("management:project-template-list")
+    return render(
+        request,
+        "management/project_template_form.html",
+        {
+            "form": form,
+            "formsets": formsets,
+            # A list: in templates, formsets.items would be the "items" formset.
+            "formset_list": list(formsets.items()),
+            "title": gettext("Edit project template") if pk else gettext("New project template"),
+            "cancel_url": reverse("management:project-template-list"),
+        },
+    )
+
+
+@login_required
+@require_POST
+def project_save_as_template(request: HttpRequest, pk) -> HttpResponse:
+    project = get_object_or_404(Project, pk=pk)
+    try:
+        template = project_templates.template_from_project(actor=request.user, project=project)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("management:project-detail", pk=project.pk)
+    messages.success(
+        request, gettext("Template created from the project. Review it and activate it to offer it.")
+    )
+    return redirect("management:project-template-edit", pk=template.pk)
 
 
 @login_required

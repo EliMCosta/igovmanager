@@ -16,7 +16,16 @@ from core.permissions import (
     globally_scoped,
     permitted_unit_ids,
 )
-from work.project_models import TaskFieldDefinition, TaskFieldType, TaskTemplate
+from work.project_models import (
+    ProjectTemplate,
+    ProjectTemplateCost,
+    ProjectTemplateItem,
+    ProjectTemplateRisk,
+    ProjectTemplateStakeholder,
+    TaskFieldDefinition,
+    TaskFieldType,
+    TaskTemplate,
+)
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
 from .models import WIP_STATUSES, Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy, TaskStatus
@@ -187,8 +196,11 @@ class ProjectForm(StyledModelForm):
             ),
         }
 
-    def __init__(self, *args, actor=None, **kwargs):
+    def __init__(self, *args, actor=None, template=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if template is not None and self.instance._state.adding:
+            # Reviewable before saving; the template's plan is added on creation.
+            self.initial.update(template.project_defaults())
         labels = dict(TaskStatus.choices)
         for status in WIP_STATUSES:
             self.fields[f"wip_{status}"] = forms.IntegerField(
@@ -905,6 +917,149 @@ TaskTemplateFieldFormSet = forms.inlineformset_factory(
     extra=2,
     can_delete=False,
 )
+
+
+class ProjectTemplateForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Template"), "fields": ("name", "description", "active")},
+        {
+            "title": gettext_lazy("New project settings"),
+            "fields": (
+                "project_description",
+                "approach",
+                "priority",
+                "scrum_enabled",
+                "default_scheduling_mode",
+            ),
+        },
+        {
+            "title": gettext_lazy("Project charter"),
+            "fields": ("justification", "scope", "sponsor", "success_criteria"),
+        },
+    )
+
+    class Meta:
+        model = ProjectTemplate
+        fields = [
+            "name",
+            "description",
+            "active",
+            "project_description",
+            "approach",
+            "priority",
+            "scrum_enabled",
+            "default_scheduling_mode",
+            "justification",
+            "scope",
+            "sponsor",
+            "success_criteria",
+        ]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 2}),
+            "project_description": forms.Textarea(attrs={"rows": 3}),
+            "justification": forms.Textarea(attrs={"rows": 3}),
+            "scope": forms.Textarea(attrs={"rows": 3}),
+            "success_criteria": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class ProjectTemplateItemForm(StyledModelForm):
+    """A WBS row; the parent and predecessors are item codes, resolved when the template is saved."""
+
+    parent = forms.CharField(
+        label=gettext_lazy("Parent item"),
+        max_length=40,
+        required=False,
+        help_text=gettext_lazy("Code of a delivery, work package or task above this row."),
+    )
+    predecessors = forms.CharField(
+        label=gettext_lazy("Predecessors"),
+        max_length=500,
+        required=False,
+        help_text=gettext_lazy(
+            "Codes separated by commas, e.g. 1.1, 1.2 SS+2 (type FS, SS, FF or SF; lag in working days)."
+        ),
+    )
+
+    class Meta:
+        model = ProjectTemplateItem
+        fields = [
+            "code",
+            "title",
+            "structure_type",
+            "working_duration",
+            "description",
+            "acceptance_criteria",
+            "estimated_hours",
+            "task_template",
+            "required_role",
+            "required_capability",
+        ]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 2}),
+            "acceptance_criteria": forms.Textarea(attrs={"rows": 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.order_fields(["code", "title", "structure_type", "parent", "working_duration", "predecessors"])
+        self.fields["task_template"].queryset = TaskTemplate.objects.filter(active=True)
+        self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
+        self.fields["working_duration"].help_text = gettext("Tasks only; milestones and packages take none.")
+
+
+def template_rows(formset):
+    """The kept rows of a valid template formset, as save_template takes them."""
+    return [
+        {name: value for name, value in form.cleaned_data.items() if name != "DELETE"}
+        for form in formset.forms
+        if form.cleaned_data and form not in formset.deleted_forms
+    ]
+
+
+ProjectTemplateItemFormSet = forms.formset_factory(ProjectTemplateItemForm, extra=3, can_delete=True)
+ProjectTemplateStakeholderFormSet = forms.formset_factory(
+    forms.modelform_factory(
+        ProjectTemplateStakeholder,
+        form=StyledModelForm,
+        fields=["name", "role", "expectations"],
+        widgets={"expectations": forms.Textarea(attrs={"rows": 2})},
+    ),
+    extra=1,
+    can_delete=True,
+)
+ProjectTemplateRiskFormSet = forms.formset_factory(
+    forms.modelform_factory(
+        ProjectTemplateRisk,
+        form=StyledModelForm,
+        fields=["title", "probability", "impact", "assessment", "response"],
+        widgets={
+            "assessment": forms.Textarea(attrs={"rows": 2}),
+            "response": forms.Textarea(attrs={"rows": 2}),
+        },
+    ),
+    extra=1,
+    can_delete=True,
+)
+
+
+class ProjectTemplateCostForm(StyledModelForm):
+    delivery = forms.CharField(
+        label=gettext_lazy("Deliverable"),
+        max_length=40,
+        help_text=gettext_lazy("Code of a delivery or work package."),
+    )
+
+    class Meta:
+        model = ProjectTemplateCost
+        fields = ["description", "estimated"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.order_fields(["delivery", "description", "estimated"])
+
+
+ProjectTemplateCostFormSet = forms.formset_factory(ProjectTemplateCostForm, extra=1, can_delete=True)
 
 
 class ChecklistItemForm(StyledFormMixin, forms.Form):

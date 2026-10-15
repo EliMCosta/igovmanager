@@ -178,6 +178,7 @@ API_MODULES = {
     "compliance.api.ReportViewSet": ("compliance-reports", "compliance"),
     "compliance.api.CatalogImportViewSet": ("imports", "compliance"),
     "work.api.ProjectViewSet": ("projects",),
+    "work.api.ProjectTemplateViewSet": ("projects",),
     "work.api.TaskViewSet": ("tasks",),
     "work.routine_api.RoutineViewSet": ("tasks",),
     "work.api.TaskPoolPolicyViewSet": ("tasks",),
