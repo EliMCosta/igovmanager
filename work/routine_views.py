@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -16,7 +17,8 @@ from core.permissions import has_action_capability, scope_queryset
 from governance.forms import StyledModelForm
 
 from . import routines
-from .models import Routine, RoutineSchedule
+from .forms import add_preset_fields, pop_custom_values
+from .models import Routine, RoutineSchedule, TaskTemplate
 from .permissions import eligible_users, task_queryset_for_user
 
 
@@ -43,8 +45,16 @@ class RoutineForm(StyledModelForm):
             "assignee": gettext_lazy("Assignee of generated tasks"),
         }
 
-    def __init__(self, *args, actor=None, **kwargs):
+    def __init__(self, *args, actor=None, template=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # The template picker (GET ?template=) decides; without it the routine keeps its own.
+        self.template = template
+        if template and self.instance._state.adding and not self.is_bound:
+            defaults = template.task_defaults()
+            for name in ("description", "priority", "estimated_hours"):  # those a routine keeps
+                self.initial.setdefault(name, defaults[name])
+        stored = self.instance.custom_values if template and template.pk == self.instance.template_id else {}
+        self.custom_field_names = add_preset_fields(self, template, stored)
         if actor is None:
             return
         self.fields["unit"].queryset = scope_queryset(
@@ -68,6 +78,14 @@ class RoutineForm(StyledModelForm):
         if self.instance.pk and self.instance.state != "DRAFT":
             self.fields["unit"].disabled = True
             self.fields["time_zone"].disabled = True
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["custom_values"] = pop_custom_values(cleaned, self.custom_field_names)
+        cleaned["template"] = self.template
+        # Not model fields of the form: set so the instance validates the presets being saved.
+        self.instance.template, self.instance.custom_values = self.template, cleaned["custom_values"]
+        return cleaned
 
 
 class ScheduleForm(StyledModelForm):
@@ -160,8 +178,23 @@ def routine_edit(request, pk=None):
     if routine:
         routines.require(request.user, routine)
     initial = {"owner": request.user.pk, "time_zone": organization_settings().time_zone}
+    # Active templates, plus the routine's own if it was deactivated since.
+    task_templates = list(
+        TaskTemplate.objects.filter(Q(active=True) | Q(pk=getattr(routine, "template_id", None)))
+    )
+    template = (
+        next((item for item in task_templates if str(item.pk) == request.GET["template"]), None)
+        if "template" in request.GET
+        else routine.template
+        if routine
+        else None
+    )
     form = RoutineForm(
-        request.POST or None, actor=request.user, instance=routine, initial=initial if not routine else None
+        request.POST or None,
+        actor=request.user,
+        instance=routine,
+        template=template,
+        initial=initial if not routine else None,
     )
     today = timezone.localdate()
     schedule = (
@@ -198,6 +231,8 @@ def routine_edit(request, pk=None):
         {
             "form": form,
             "schedule_form": schedule,
+            "task_templates": task_templates,
+            "selected_template": template,
             "title": _("Edit routine") if routine else _("New routine"),
             "cancel_url": reverse("management:routine-detail", args=[pk])
             if pk

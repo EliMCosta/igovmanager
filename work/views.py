@@ -11,7 +11,8 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q, Sum
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum
+from django.db.models.functions import Coalesce
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -46,12 +47,15 @@ from .forms import (
     ChecklistItemForm,
     ChecklistNotApplicableForm,
     CommentForm,
+    CustomValuesForm,
     ProjectForm,
     ProjectMemberForm,
     ReasonForm,
     TaskAssignmentForm,
     TaskForm,
     TaskPoolPolicyForm,
+    TaskTemplateFieldFormSet,
+    TaskTemplateForm,
     TimeEntryForm,
     assignee_candidates,
     picker_label,
@@ -66,10 +70,12 @@ from .models import (
     TaskAttachment,
     TaskChecklistItem,
     TaskComment,
+    TaskFieldDefinition,
     TaskKind,
     TaskOrigin,
     TaskPoolPolicy,
     TaskStatus,
+    TaskTemplate,
     WorkPriority,
     leaves_done_share,
     priority_rank,
@@ -130,6 +136,7 @@ from .services import (
     update_project,
     update_task,
 )
+from .task_templates import can_manage_templates, save_template
 from .task_workflow import transition_options
 
 
@@ -824,6 +831,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         ],
         "kinds": TaskKind.choices,
         "can_manage_pools": can_configure_pools(request.user),
+        "can_manage_task_templates": can_manage_templates(request.user),
         "can_create_task": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
         "can_export": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "export"),
         # Platform tasks belong to who reads jobs, synchronized data or contract imports.
@@ -971,10 +979,13 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
             project=project,
             structure_type="PACKAGE",
         )
+    task_templates = list(TaskTemplate.objects.filter(active=True))
+    template = next((item for item in task_templates if str(item.pk) == request.GET.get("template")), None)
     form = TaskForm(
         request.POST or None,
         actor=request.user,
         project=project,
+        template=template,
         initial={"parent": parent} if parent else None,
     )
     if not project or parent:
@@ -988,7 +999,12 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         if project:
             data["project"] = project
         try:
-            task = create_task(actor=request.user, preview_token=request.POST.get("preview_token"), **data)
+            task = create_task(
+                actor=request.user,
+                preview_token=request.POST.get("preview_token"),
+                template=template,
+                **data,
+            )
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
@@ -1014,6 +1030,8 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
                 else gettext("The task may be personal, distributed or intended for a task pool.")
             ),
             "cancel_url": cancel_url,
+            "task_templates": task_templates,
+            "selected_template": template,
         },
     )
 
@@ -1049,12 +1067,19 @@ def task_provenance(user, task):
 @login_required
 @vary_on_headers("X-Project-Dialog")
 def task_detail(request: HttpRequest, pk) -> HttpResponse:
+    from .custom_fields import definitions, missing_required
     from .project_queries import task_structure_label
 
     task = _task_for_user(request.user, pk)
     task = (
         Task.objects.select_related(
-            "project", "project__manager", "unit", "assignee", "required_role", "required_capability"
+            "project",
+            "project__manager",
+            "unit",
+            "assignee",
+            "required_role",
+            "required_capability",
+            "template",
         )
         .prefetch_related(
             "checklist__completed_by",
@@ -1093,6 +1118,11 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     for step in flow_prerequisites:
         step.can_open = can_view_task(request.user, step.task)
     flow_next_steps = [step for step in next_flow_steps(task) if can_view_task(request.user, step.task)]
+    try:
+        field_definitions = definitions(task.project, task.template, active=False)
+        missing_fields, field_error = missing_required(task), ""
+    except ValidationError as exc:  # its project and template define one key
+        field_definitions, missing_fields, field_error = [], [], " ".join(exc.messages)
     context = {
         "task": task,
         "provenance": task_provenance(request.user, task),
@@ -1143,9 +1173,13 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "logged_hours": task.time_entries.aggregate(total=Sum("hours"))["total"],
         "custom_fields": [
             (item.label, ", ".join(value) if isinstance(value, list) else value)
-            for item in (task.project.task_fields.all() if task.project_id else [])
+            for item in field_definitions
             if (value := task.custom_values.get(item.key)) not in (None, "", [])
         ],
+        "missing_fields": missing_fields,
+        "field_error": field_error,
+        "can_fill_fields": any(item.active for item in field_definitions)
+        and can_fill_custom_values(request.user, task),
         # Work driven by its source is done there: hours, checklist and attachments stay off here.
         "can_log_time": not task.completion_managed_by_source and can_log_time(request.user, task),
         "time_entry_form": TimeEntryForm(initial={"spent_on": timezone.localdate()}),
@@ -1288,6 +1322,44 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
             ),
             "title": gettext_lazy("Edit task"),
             "eyebrow": gettext("Management"),
+            "cancel_url": reverse("management:task-detail", args=[task.pk]),
+        },
+    )
+
+
+def can_fill_custom_values(user, task) -> bool:
+    """Whoever carries out or manages an open task fills its custom fields, even when a module owns it."""
+    return not task.is_terminal and (can_execute_task(user, task) or can_manage_task(user, task))
+
+
+@login_required
+def task_fields_edit(request: HttpRequest, pk) -> HttpResponse:
+    from .custom_fields import definitions
+
+    task = _task_for_user(request.user, pk)
+    if not can_fill_custom_values(request.user, task):
+        raise PermissionDenied
+    try:
+        every = definitions(task.project, task.template)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("management:task-detail", pk=task.pk)
+    form = CustomValuesForm(request.POST or None, definitions=every, stored=task.custom_values)
+    if request.method == "POST" and form.is_valid():
+        try:
+            update_task(actor=request.user, task=task, custom_values=form.cleaned_data["custom_values"])
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, gettext("Custom fields saved."))
+            return redirect("management:task-detail", pk=task.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext("Custom fields"),
+            "eyebrow": task.title_text,
             "cancel_url": reverse("management:task-detail", args=[task.pk]),
         },
     )
@@ -1832,6 +1904,60 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "title": gettext_lazy("Task pool policy"),
             "eyebrow": gettext("Tasks"),
             "cancel_url": reverse("management:pool-policy-list"),
+        },
+    )
+
+
+@login_required
+def task_template_list(request: HttpRequest) -> HttpResponse:
+    if not can_manage_templates(request.user):
+        raise PermissionDenied
+    active = request.GET.get("active", "")
+
+    def count(model):
+        # One subquery each: joining both relations would multiply fields by tasks.
+        rows = model.objects.filter(template=OuterRef("pk")).order_by().values("template")
+        return Coalesce(Subquery(rows.annotate(n=Count("pk")).values("n")), 0)
+
+    templates = TaskTemplate.objects.annotate(
+        field_count=count(TaskFieldDefinition), task_count=count(Task)
+    ).order_by("name", "pk")
+    if active in {"0", "1"}:
+        templates = templates.filter(active=active == "1")
+    return render(
+        request,
+        "management/task_template_list.html",
+        {"page": _page(request, templates), "selected_active": active},
+    )
+
+
+@login_required
+def task_template_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    if not can_manage_templates(request.user):
+        raise PermissionDenied
+    template = get_object_or_404(TaskTemplate, pk=pk) if pk else TaskTemplate()
+    form = TaskTemplateForm(request.POST or None, instance=template)
+    formset = TaskTemplateFieldFormSet(request.POST or None, instance=template, prefix="fields")
+    # Both validated, so every error shows at once.
+    if request.method == "POST" and all([form.is_valid(), formset.is_valid()]):
+        fields = [
+            item.save(commit=False) for item in formset.forms if item.has_changed() and item.cleaned_data
+        ]
+        try:
+            template = save_template(actor=request.user, template=form.save(commit=False), fields=fields)
+        except ValidationError as exc:
+            _add_form_error(form, exc)
+        else:
+            messages.success(request, gettext("Task template saved."))
+            return redirect("management:task-template-list")
+    return render(
+        request,
+        "management/task_template_form.html",
+        {
+            "form": form,
+            "formset": formset,
+            "title": gettext("Edit task template") if pk else gettext("New task template"),
+            "cancel_url": reverse("management:task-template-list"),
         },
     )
 

@@ -58,6 +58,8 @@ class RoutineSerializer(serializers.ModelSerializer):
             "required_capability",
             "priority",
             "estimated_hours",
+            "template",
+            "custom_values",
             "time_zone",
             "state",
             "services",
@@ -117,6 +119,9 @@ class RoutineSerializer(serializers.ModelSerializer):
     def validate(self, data):
         if self.instance is None and "schedule" not in data:
             raise serializers.ValidationError({"schedule": _("Define a schedule before activation.")})
+        template = data.get("template")
+        if template and not template.active and template.pk != getattr(self.instance, "template_id", None):
+            raise serializers.ValidationError({"template": _("This task template is inactive.")})
         return data
 
     def _save(self, data, routine=None):
@@ -131,6 +136,12 @@ class RoutineSerializer(serializers.ModelSerializer):
             ) from exc
 
     def create(self, validated_data):
+        if template := validated_data.get("template"):
+            # As the routine form pre-fills them: what the client leaves out starts from the template.
+            defaults = template.task_defaults()
+            validated_data = {
+                name: defaults[name] for name in ("description", "priority", "estimated_hours")
+            } | validated_data
         return self._save(validated_data)
 
     def update(self, instance, validated_data):

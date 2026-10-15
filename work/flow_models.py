@@ -141,6 +141,17 @@ class FlowTemplateStep(TimeStampedUUIDModel):
         related_name="successors",
         verbose_name=gettext_lazy("Predecessors"),
     )
+    task_template = models.ForeignKey(
+        "work.TaskTemplate",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="flow_steps",
+        verbose_name=gettext_lazy("Task template"),
+        help_text=gettext_lazy("The step's task gets its fields and defaults; save to preset field values."),
+    )
+    # Values the step's task starts with; whoever carries it out fills in the rest.
+    custom_values = models.JSONField(gettext_lazy("Custom field presets"), default=dict, blank=True)
 
     class Meta:
         verbose_name = gettext_lazy("Flow step")
@@ -154,6 +165,13 @@ class FlowTemplateStep(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"{self.position}. {self.title}"
+
+    def clean_fields(self, exclude=None):
+        from .custom_fields import clean_presets
+
+        # Normalized (dates to ISO text) before the JSON field validates them.
+        self.custom_values = clean_presets(self.custom_values, self.task_template)
+        super().clean_fields(exclude=exclude)
 
     def clean(self):
         targets = sum(

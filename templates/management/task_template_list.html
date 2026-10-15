@@ -1,0 +1,58 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Task templates" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Tasks" %}</span>
+    <h1 id="management-task-template-list-heading">{% translate "Task templates" %}</h1>
+    <p class="page-header-description">{% translate "Task types with their own fields and defaults, offered when creating any task." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% module_link "management:task-template-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-template-create' %}{% endscope_link %}">{% translate "New template" %}</a>{% endmodule_link %}
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task templates" %}">{% scope_fields %}
+  <label class="ui-label" for="template-active">{% translate "Status" %}</label><select class="ui-select" id="template-active" name="active"><option value="">{% translate "All" %}</option><option value="1"{% if selected_active == '1' %} selected{% endif %}>{% translate "Active" %}</option><option value="0"{% if selected_active == '0' %} selected{% endif %}>{% translate "Inactive" %}</option></select>
+  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+</form>
+<section class="panel">
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="management-task-template-list-heading">
+      <thead>
+        <tr>
+          <th>{% translate "Name" %}</th>
+          <th>{% translate "Custom fields" %}</th>
+          <th>{% translate "Tasks" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th class="ui-cell-actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for template in page %}
+        <tr>
+          <td>{{ template.name }}{% if template.description %}<div class="text-sm text-muted">{{ template.description|truncatechars:120 }}</div>{% endif %}</td>
+          <td>{{ template.field_count }}</td>
+          <td>{{ template.task_count }}</td>
+          <td>{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
+          <td class="ui-cell-actions">
+            {% module_link "management:task-template-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:task-template-edit' template.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5">
+            {% if selected_active %}{% include "management/_empty_state.html" with icon="filter" title=_("No task templates.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No task templates.") message=_("Create a template to give a kind of task its own fields, description and checklist.") variant="compact" %}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% include "management/_pagination.html" %}
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

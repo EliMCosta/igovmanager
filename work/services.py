@@ -28,7 +28,7 @@ from core.models import (
     RoleAssignment,
 )
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
-from work.models import SchedulingMode, TaskStructure
+from work.models import SchedulingMode, TaskKind, TaskStructure, WorkPriority
 
 from .adapters import SourceTaskSpec, apply_source_assignment, require_completion_note
 from .models import (
@@ -815,6 +815,26 @@ def _can_create_task_for(actor, *, project, unit) -> bool:
     )
 
 
+# create_task: the caller gave nothing, so the template's default (or the plain one) applies.
+NOT_GIVEN = object()
+
+
+def _apply_template_checklist(task: Task, actor) -> None:
+    """A new task created from a template starts with the template's checklist."""
+    if task.template_id is None:
+        return
+    TaskChecklistItem.objects.bulk_create(
+        TaskChecklistItem(task=task, title=title, position=position)
+        for position, title in enumerate(task.template.checklist_items, start=1)
+    )
+    _task_activity(
+        task,
+        actor,
+        "TEMPLATE_APPLIED",
+        format_lazy(gettext_lazy("Created from the template {value0}."), value0=task.template.name),
+    )
+
+
 @transaction.atomic
 def create_task(
     *,
@@ -823,9 +843,9 @@ def create_task(
     assignee=None,
     project: Project | None = None,
     unit=None,
-    description: str = "",
-    priority: str = "NORMAL",
-    kind: str = "EXECUTE",
+    description=NOT_GIVEN,
+    priority=NOT_GIVEN,
+    kind=NOT_GIVEN,
     start_date=None,
     due_date=None,
     required_role=None,
@@ -833,23 +853,47 @@ def create_task(
     parent=None,
     structure_type="ACTIVITY",
     position=0,
-    acceptance_criteria="",
+    acceptance_criteria=NOT_GIVEN,
     scheduling_mode=None,
     working_duration=None,
     earliest_start=None,
     deadline=None,
     preview_token=None,
-    estimated_hours=None,
+    estimated_hours=NOT_GIVEN,
     percent_complete=0,
     custom_values=None,
     about=None,
     origin=TaskOrigin.MANUAL,
     notice_title=None,
+    template=None,
+    enforce_required=True,
 ) -> Task:
     """``about``: the record the assignee is asked to act on; their notice is then a request (core.review.notify).
 
-    ``notice_title`` names that request in the assignee's notice instead of "New assigned task"."""
+    ``notice_title`` names that request in the assignee's notice instead of "New assigned task".
+    ``template``: a TaskTemplate; it adds its custom fields and checklist, and its defaults fill the
+    description, acceptance criteria, kind, priority and estimate the caller did not pass (a value
+    passed blank stays blank). Choosing only active ones is up to the caller: routines and flows keep
+    generating from one deactivated later.
+    ``enforce_required`` False: generated work, whose executor fills required fields before completing."""
     lock_graph()
+    defaults = {
+        "description": "",
+        "acceptance_criteria": "",
+        "kind": TaskKind.EXECUTE,
+        "priority": WorkPriority.NORMAL,
+        "estimated_hours": None,
+    } | (template.task_defaults() if template else {})
+    description, acceptance_criteria, kind, priority, estimated_hours = (
+        defaults[name] if value is NOT_GIVEN else value
+        for name, value in (
+            ("description", description),
+            ("acceptance_criteria", acceptance_criteria),
+            ("kind", kind),
+            ("priority", priority),
+            ("estimated_hours", estimated_hours),
+        )
+    )
     if project:
         project = Project.objects.select_for_update().get(pk=project.pk)
         if project.status in TERMINAL_PROJECT_STATUSES:
@@ -936,11 +980,15 @@ def create_task(
             task.due_date = date.fromisoformat(calculated[0]["end"])
     from .custom_fields import clean_custom_values
 
-    task.custom_values = clean_custom_values(project, custom_values)
+    task.template = template
+    task.custom_values = clean_custom_values(
+        project, custom_values, template=template, enforce_required=enforce_required
+    )
     _require_assignable(task)
     task.full_clean()
     task.save()
     _task_activity(task, actor, "CREATED", gettext_lazy("Task created."))
+    _apply_template_checklist(task, actor)
     if not assignee or assignee.pk != actor.pk:
         TaskFollower.objects.get_or_create(task=task, user=actor)
     if task.structure_type == TaskStructure.ACTIVITY and assignee and assignee.pk != actor.pk:
@@ -966,20 +1014,23 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         changes["project"] = Project.objects.select_for_update().get(pk=changes["project"].pk)
     if task.is_terminal and task.structure_type != TaskStructure.PACKAGE:
         raise ValidationError(gettext("Closed tasks are immutable."))
-    if task.source_managed:
+    # Custom field values belong to the task, not to its source: whoever carries it out fills them.
+    values_only = set(changes) == {"custom_values"}
+    if task.source_managed and not values_only:
         raise ValidationError(gettext("Fields of this task are controlled by the source module."))
     self_owned = bool(
         task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     )
-    if not has_action_capability(
-        actor,
-        CapabilityCode.TASKS_MANAGE,
-        "update",
-        unit_id=_scope_value(task.unit_id),
-    ):
-        raise PermissionDenied(gettext("You do not have permission to edit this task."))
-    if not self_owned and not can_manage_task(actor, task):
-        raise PermissionDenied(gettext("You cannot edit this task."))
+    if not (values_only and can_execute_task(actor, task)):
+        if not has_action_capability(
+            actor,
+            CapabilityCode.TASKS_MANAGE,
+            "update",
+            unit_id=_scope_value(task.unit_id),
+        ):
+            raise PermissionDenied(gettext("You do not have permission to edit this task."))
+        if not self_owned and not can_manage_task(actor, task):
+            raise PermissionDenied(gettext("You cannot edit this task."))
     from .scheduling import FIELDS, normalize_task, persist_calculation, review_mutation
 
     preview_token = changes.pop("preview_token", None)
@@ -1005,7 +1056,11 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         from .custom_fields import clean_custom_values
 
         changes["custom_values"] = clean_custom_values(
-            changes.get("project", task.project), changes["custom_values"], current=task.custom_values
+            changes.get("project", task.project),
+            changes["custom_values"],
+            template=task.template,
+            current=task.custom_values,
+            enforce_required=False,  # required values are enforced when the task is completed
         )
     actual_changes = {
         field: value
@@ -1374,6 +1429,13 @@ def prepare_task_transition(
             raise ValidationError(gettext("This task cannot be completed."))
         if task.checklist.filter(completed_at__isnull=True, not_applicable_reason="").exists():
             raise ValidationError(gettext("Complete all items in the checklist."))
+        from .custom_fields import missing_required
+
+        if missing := missing_required(task):
+            raise ValidationError(
+                gettext("Fill in the required fields before completing: %(fields)s.")
+                % {"fields": ", ".join(missing)}
+            )
         _require_task_planning(task)
         task.status = TaskStatus.DONE
         task.closed_at = timezone.now()
@@ -1915,9 +1977,23 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     defaults = _source_defaults(spec)
     if task is None:
         task = Task(source_key=spec.source_key, created_by=actor, updated_by=actor, **defaults)
+        if spec.template_id:
+            from .custom_fields import clean_custom_values
+            from .models import TaskTemplate
+
+            task.template = template = TaskTemplate.objects.get(pk=spec.template_id)
+            # Title, description, kind and priority are synced from the spec: the adapter derives
+            # them; the template sets only what the source never touches.
+            defaults = template.task_defaults()
+            task.acceptance_criteria = defaults["acceptance_criteria"]
+            task.estimated_hours = defaults["estimated_hours"]
+            task.custom_values = clean_custom_values(
+                None, spec.custom_values, template=template, enforce_required=False
+            )
         task.full_clean()
         task.save()
         _task_activity(task, actor, "SOURCE_CREATED", gettext_lazy("Task materialized by the source module."))
+        _apply_template_checklist(task, actor)
         return task, "created"
     was_terminal = task.is_terminal
     same_open_pool = bool(

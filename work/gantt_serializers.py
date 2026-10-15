@@ -39,6 +39,7 @@ class GanttOperationSerializer(serializers.Serializer):
     structure_type = serializers.ChoiceField(choices=["ACTIVITY", "MILESTONE"], required=False)
     acceptance_criteria = serializers.CharField(required=False, allow_blank=True)
     custom_values = serializers.DictField(child=serializers.JSONField(), required=False)
+    template = serializers.UUIDField(required=False, allow_null=True)
     from .models import TaskStatus
 
     target_status = serializers.ChoiceField(choices=TaskStatus.choices, required=False)
@@ -62,6 +63,7 @@ class GanttOperationSerializer(serializers.Serializer):
                     "parent",
                     "acceptance_criteria",
                     "custom_values",
+                    "template",
                     "scheduling_mode",
                     "working_duration",
                     "earliest_start",

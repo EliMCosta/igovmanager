@@ -4,7 +4,7 @@
 <header class="page-header">
   <div>
     <h1>{{ routine.title }}</h1>
-    <p>{{ routine.unit }} · {{ routine.get_state_display }} · {{ routine.time_zone }}</p>
+    <p>{{ routine.unit }} · {{ routine.get_state_display }} · {{ routine.time_zone }}{% if routine.template %} · {% translate "Task template" %}: {{ routine.template.name }}{% endif %}</p>
   </div>
   <div class="page-header-actions">
     <a href="{% url 'management:routine-list' %}" class="ui-button ui-button-secondary">{% translate "Routines" %}</a>{% if can_edit and routine.state != 'CLOSED' %}<a href="{% url 'management:routine-edit' routine.pk %}" class="ui-button ui-button-secondary">{% translate "Edit" %}</a><a href="{% url 'management:routine-schedule' routine.pk %}" class="ui-button ui-button-secondary">{% translate "New schedule version" %}</a>{% endif %}

@@ -244,6 +244,8 @@ def duplicate_template(template: FlowTemplate) -> FlowTemplate:
             required_role=step.required_role,
             required_capability=step.required_capability,
             duration_days=step.duration_days,
+            task_template=step.task_template,
+            custom_values=step.custom_values,
         )
         clones[step.code] = clone
     for step in steps:
@@ -422,7 +424,7 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
     if template is None or not template.active or template.flow_type != flow_type.code:
         raise ValidationError(gettext("Select an active template of this flow type."))
     definitions = template_definitions(template)
-    steps = list(template.steps.select_related("assignee"))
+    steps = list(template.steps.select_related("assignee", "task_template"))
     today = today or timezone.localdate()
     calendar = WorkCalendar.institutional()
     dates = plan(definitions, start=today, today=today, calendar=calendar)
@@ -465,6 +467,7 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
                 responsibility_key=step.code,
                 title=f"{step.title} · {run.subject_label}",
                 description=step.description
+                or (step.task_template.task_description if step.task_template_id else "")
                 or format_lazy(
                     gettext_lazy("Step {value0} of {value1} of the flow {value2} for {value3}."),
                     value0=number,
@@ -481,6 +484,16 @@ def start_run(*, actor, flow_type_code, subject, template=None, target_date=None
                 start_date=begin,
                 due_date=finish,
                 snapshot={"flow_type": flow_type.code, "template": str(template.pk), "step": step.code},
+                **(
+                    {
+                        "template_id": str(step.task_template_id),
+                        "custom_values": step.custom_values,
+                        "priority": step.task_template.priority,
+                        "kind": step.task_template.kind,
+                    }
+                    if step.task_template_id
+                    else {}
+                ),
             ),
             actor=actor,
         )

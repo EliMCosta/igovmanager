@@ -85,7 +85,7 @@ def flow_template_detail(request, pk):
             Prefetch(
                 "steps",
                 queryset=FlowTemplateStep.objects.select_related(
-                    "unit", "required_role", "required_capability", "assignee"
+                    "unit", "required_role", "required_capability", "assignee", "task_template"
                 ).prefetch_related("predecessors"),
             )
         ),

@@ -38,7 +38,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Create or reconcile task" calledElement="Process_task-execution-prepare">
-      <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks.</bpmn:documentation>
+      <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context; a chosen task template adds its custom fields, defaults and checklist. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -66,7 +66,7 @@
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_check" name="Validate start and dependencies" calledElement="Process_task-execution-check">
-      <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.</bpmn:documentation>
+      <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes; completion also needs its required custom fields.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>
@@ -169,7 +169,7 @@
     <bpmn:participant id="task-execution-prepare__Pool" name="Create or reconcile task" processRef="Process_task-execution-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-prepare" isExecutable="false">
-    <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks.</bpmn:documentation>
+    <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context; a chosen task template adds its custom fields, defaults and checklist. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks.</bpmn:documentation>
     <bpmn:laneSet id="task-execution-prepare__LaneSet">
       <bpmn:lane id="task-execution-prepare__Lane_0" name="Task manager">
         <bpmn:flowNodeRef>task-execution-prepare__Event_start</bpmn:flowNodeRef>
@@ -187,7 +187,7 @@
       <bpmn:outgoing>task-execution-prepare__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="task-execution-prepare__Activity_task_execution_prepare_create" name="Create a manual task">
-      <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter.</bpmn:documentation>
+      <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context; a chosen task template adds its custom fields, defaults and checklist. Source-owned tasks are maintained by their adapter.</bpmn:documentation>
       <bpmn:incoming>task-execution-prepare__Flow_2</bpmn:incoming>
       <bpmn:outgoing>task-execution-prepare__Flow_4</bpmn:outgoing>
     </bpmn:userTask>
@@ -297,7 +297,7 @@
     <bpmn:participant id="task-execution-check__Pool" name="Validate start and dependencies" processRef="Process_task-execution-check" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-check" isExecutable="false">
-    <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.</bpmn:documentation>
+    <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes; completion also needs its required custom fields.</bpmn:documentation>
     <bpmn:laneSet id="task-execution-check__LaneSet">
       <bpmn:lane id="task-execution-check__Lane_0" name="GovTIC">
         <bpmn:flowNodeRef>task-execution-check__Event_start</bpmn:flowNodeRef>
@@ -310,7 +310,7 @@
       <bpmn:outgoing>task-execution-check__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="task-execution-check__Activity_task_execution_check_1" name="Validate start and dependencies">
-      <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes.</bpmn:documentation>
+      <bpmn:documentation>Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes; completion also needs its required custom fields.</bpmn:documentation>
       <bpmn:incoming>task-execution-check__Flow_1</bpmn:incoming>
       <bpmn:outgoing>task-execution-check__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

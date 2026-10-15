@@ -31,6 +31,9 @@ class SourceTaskSpec:
     kind: str = "EXECUTE"
     origin: str = "MODULE"
     snapshot: dict = field(default_factory=dict)
+    # Applied when the task is created only: afterwards its custom values belong to whoever carries it out.
+    template_id: str | None = None
+    custom_values: dict = field(default_factory=dict)
 
     @property
     def source_key(self) -> str:

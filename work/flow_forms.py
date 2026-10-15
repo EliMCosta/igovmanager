@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.forms import inlineformset_factory
 from django.utils.translation import gettext, gettext_lazy
 
@@ -64,12 +65,31 @@ class FlowStepForm(StyledModelForm):
             "assignee",
             "duration_days",
             "description",
+            "task_template",
         ]
         widgets = {"description": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from work.forms import add_preset_fields
         from work.permissions import eligible_users
+
+        from .models import TaskTemplate
+
+        self.fields["task_template"].queryset = TaskTemplate.objects.filter(
+            Q(active=True) | Q(pk=self.instance.task_template_id)
+        )
+        # Presets follow the template being saved (or the saved one): a new choice shows them after saving.
+        chosen = self["task_template"].value() if self.is_bound else self.instance.task_template_id
+        try:
+            template = self.fields["task_template"].to_python(chosen)
+        except forms.ValidationError:
+            template = None  # the field reports the invalid choice
+        stored = (
+            self.instance.custom_values if template and template.pk == self.instance.task_template_id else {}
+        )
+        self.preset_template = template
+        self.custom_field_names = add_preset_fields(self, template, stored)
 
         self.fields["code"].required = False
         # The unit may come from the record at start time: offer people who carry out tasks somewhere.
@@ -85,7 +105,11 @@ class FlowStepForm(StyledModelForm):
             self.fields["predecessors"].initial = ", ".join(codes) or "-"
 
     def clean(self):
+        from work.forms import pop_custom_values
+
         cleaned = super().clean()
+        values = pop_custom_values(cleaned, self.custom_field_names)
+        self.instance.custom_values = values if cleaned.get("task_template") == self.preset_template else {}
         assignee, unit = cleaned.get("assignee"), cleaned.get("unit")
         # Without a unit the record's unit applies; start_run checks the assignee against it.
         if (

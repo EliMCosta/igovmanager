@@ -1,0 +1,12 @@
+{% load i18n %}{% if task_templates %}
+<form method="get" class="panel mb-4" aria-label="{% translate "Task template" %}">{% scope_fields %}
+  {% if request.GET.parent %}<input type="hidden" name="parent" value="{{ request.GET.parent }}">{% endif %}
+  <label for="task-template">{% translate "Task template" %}</label>
+  <select class="ui-select" id="task-template" name="template">
+    <option value="">{% translate "No template" %}</option>
+    {% for item in task_templates %}<option value="{{ item.pk }}"{% if item.pk == selected_template.pk %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+  </select>
+  <button class="ui-button ui-button-secondary">{% translate "Apply template" %}</button>
+  {% if selected_template.description %}<p class="text-muted mb-0">{{ selected_template.description }}</p>{% endif %}
+</form>
+{% endif %}

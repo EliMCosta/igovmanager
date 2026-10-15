@@ -67,6 +67,16 @@ class Routine(TimeStampedUUIDModel):
         blank=True,
         validators=[MinValueValidator(0)],
     )
+    template = models.ForeignKey(
+        "work.TaskTemplate",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="routines",
+        verbose_name=gettext_lazy("Task template"),
+    )
+    # Values the generated tasks start with; their executor fills in the rest.
+    custom_values = models.JSONField(gettext_lazy("Custom field presets"), default=dict, blank=True)
     time_zone = models.CharField(gettext_lazy("Time zone"), max_length=64, default=default_time_zone)
     state = models.CharField(
         gettext_lazy("Status"),
@@ -109,6 +119,13 @@ class Routine(TimeStampedUUIDModel):
 
         # A success clears last_error only: the stale recipe is never read without it.
         return render_text(self.last_error_i18n, stored_text(self.last_error)) if self.last_error else ""
+
+    def clean_fields(self, exclude=None):
+        from .custom_fields import clean_presets
+
+        # Normalized (dates to ISO text) before the JSON field validates them.
+        self.custom_values = clean_presets(self.custom_values, self.template)
+        super().clean_fields(exclude=exclude)
 
     def clean(self):
         try:

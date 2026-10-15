@@ -258,6 +258,9 @@ def generate(routine_id, *, limit=100):
                 start_date=day,
                 due_date=day + timedelta(days=schedule.due_after_days),
                 origin="RECURRING",
+                template=routine.template,
+                custom_values=routine.custom_values,
+                enforce_required=False,
             )
             RoutineOccurrence.objects.create(
                 routine=routine,
@@ -269,6 +272,7 @@ def generate(routine_id, *, limit=100):
                     "description": routine.description,
                     "time_zone": routine.time_zone,
                     "schedule": str(schedule.pk),
+                    "template": str(routine.template_id or ""),
                 },
             )
             generated += 1

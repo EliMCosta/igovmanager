@@ -65,7 +65,7 @@ def test_choice_options_in_use_cannot_be_removed(project_setup, client):  # noqa
     actor, project = project_setup
     definition = define(actor, project, "severity", "CHOICE", options="Low\nHigh\nUnused")
     task = task_for(actor, project, "Existing selection", custom_values={"severity": "High"})
-    with pytest.raises(ValidationError, match="already used"):
+    with pytest.raises(ValidationError, match="already in use"):
         save_resource(
             actor=actor,
             project=project,

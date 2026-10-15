@@ -20,7 +20,9 @@ from .models import (
     TaskAttachment,
     TaskChecklistItem,
     TaskComment,
+    TaskFieldDefinition,
     TaskPoolPolicy,
+    TaskTemplate,
     with_schedule_rollups,
 )
 from .permissions import (
@@ -44,6 +46,7 @@ from .serializers import (
     TaskBatch,
     TaskPoolPolicySerializer,
     TaskSerializer,
+    TaskTemplateSerializer,
 )
 from .services import (
     TaskClaimConflict,
@@ -581,6 +584,59 @@ class TaskPoolPolicyViewSet(viewsets.ModelViewSet):
             self_claim_enabled=serializer.validated_data.get("self_claim_enabled", policy.self_claim_enabled),
         )
         return Response(self.get_serializer(policy).data)
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed("DELETE")
+
+
+class TaskTemplateViewSet(viewsets.ModelViewSet):
+    """Task templates: task creators read the active ones; Settings flow managers maintain them."""
+
+    serializer_class = TaskTemplateSerializer
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+
+    def get_queryset(self):
+        from .task_templates import can_manage_templates, visible_templates
+
+        user = self.request.user
+        if getattr(self, "swagger_fake_view", False) or not (
+            can_manage_templates(user) or has_action_capability(user, CapabilityCode.TASKS_MANAGE, "create")
+        ):
+            return TaskTemplate.objects.none()
+        return visible_templates(user)
+
+    def _save(self, request, template, *, partial=False, created=False):
+        from .task_templates import save_template
+
+        serializer = self.get_serializer(template, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        values = dict(serializer.validated_data)
+        rows = values.pop("task_fields", [])
+        for name, value in values.items():
+            setattr(template, name, value)
+        existing = {} if template._state.adding else {item.pk: item for item in template.task_fields.all()}
+        fields = []
+        for row in rows:
+            row = dict(row)
+            pk = row.pop("id", None)
+            if pk is not None and pk not in existing:
+                raise ValidationError({"custom_fields": gettext("Unknown field of this template.")})
+            field = existing[pk] if pk is not None else TaskFieldDefinition()
+            for name, value in row.items():
+                setattr(field, name, value)
+            fields.append(field)
+        template = _run(save_template, actor=request.user, template=template, fields=fields)
+        template = TaskTemplate.objects.get(pk=template.pk)  # drop the stale prefetched fields
+        return Response(
+            self.get_serializer(template).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    def create(self, request, *args, **kwargs):
+        return self._save(request, TaskTemplate(), created=True)
+
+    def update(self, request, *args, **kwargs):
+        return self._save(request, self.get_object(), partial=kwargs.get("partial", False))
 
     def destroy(self, request, *args, **kwargs):
         raise MethodNotAllowed("DELETE")

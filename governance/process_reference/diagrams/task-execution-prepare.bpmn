@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Create or reconcile task" processRef="Process_task-execution-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_task-execution-prepare" isExecutable="false">
-    <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks.</bpmn:documentation>
+    <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context; a chosen task template adds its custom fields, defaults and checklist. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Task manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -22,7 +22,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_task_execution_prepare_create" name="Create a manual task">
-      <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter.</bpmn:documentation>
+      <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context; a chosen task template adds its custom fields, defaults and checklist. Source-owned tasks are maintained by their adapter.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>

@@ -16,7 +16,7 @@ from core.permissions import (
     globally_scoped,
     permitted_unit_ids,
 )
-from work.project_models import TaskFieldType
+from work.project_models import TaskFieldDefinition, TaskFieldType, TaskTemplate
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
 from .models import WIP_STATUSES, Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy, TaskStatus
@@ -356,6 +356,61 @@ class ProjectMemberForm(StyledModelForm):
         return self.cleaned_data.get("allocation_percent") or 100
 
 
+def add_custom_value_fields(form, definitions, stored, *, required=True, prefix="cf_"):
+    """Add one form field per custom field definition (``<prefix><key>``); return their names.
+
+    ``required`` False: presets of routines and flow steps, which the executor completes later."""
+    names = []
+    for definition in definitions:
+        options = {"label": definition.label, "required": required and definition.required}
+        value = (stored or {}).get(definition.key)
+        if definition.field_type == TaskFieldType.NUMBER:
+            field = forms.DecimalField(widget=forms.NumberInput(attrs={"class": "ui-input"}), **options)
+        elif definition.field_type == TaskFieldType.DATE:
+            field = forms.DateField(
+                widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}), **options
+            )
+        elif definition.field_type == TaskFieldType.CHOICE:
+            field = forms.ChoiceField(
+                choices=[("", "—"), *((option, option) for option in definition.option_list)],
+                widget=forms.Select(attrs={"class": "ui-select"}),
+                **options,
+            )
+        else:
+            field = forms.CharField(widget=forms.TextInput(attrs={"class": "ui-input"}), **options)
+            if definition.field_type == TaskFieldType.LABELS:
+                field.help_text = gettext("Separate labels with commas.")
+                value = ", ".join(value or [])
+        field.initial = value
+        name = f"{prefix}{definition.key}"
+        form.fields[name] = field
+        names.append(name)
+    return names
+
+
+def add_preset_fields(form, template, stored):
+    """Preset fields of a routine or flow step: the template's active fields, none required."""
+    fields = template.task_fields.filter(active=True) if template else ()
+    return add_custom_value_fields(form, fields, stored, required=False)
+
+
+def pop_custom_values(cleaned, names, *, prefix="cf_"):
+    """Move the cleaned ``<prefix><key>`` values into one custom_values dict."""
+    return {name.removeprefix(prefix): cleaned.pop(name, None) for name in names}
+
+
+class CustomValuesForm(StyledFormMixin, forms.Form):
+    """The custom field values of one task, filled by whoever carries it out."""
+
+    def __init__(self, *args, definitions=(), stored=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.custom_field_names = add_custom_value_fields(self, definitions, stored)
+
+    def clean(self):
+        cleaned = super().clean()
+        return {"custom_values": pop_custom_values(cleaned, self.custom_field_names)}
+
+
 class TaskForm(StyledModelForm):
     layout_sections = (
         {"title": gettext_lazy("Task"), "fields": ("title", "description")},
@@ -466,9 +521,15 @@ class TaskForm(StyledModelForm):
         value = self.cleaned_data.get("percent_complete")
         return self.instance.percent_complete if value is None else value
 
-    def __init__(self, *args, actor=None, project=None, **kwargs):
+    def __init__(self, *args, actor=None, project=None, template=None, **kwargs):
         self.actor = actor
         super().__init__(*args, **kwargs)
+        self.template = template or self.instance.template
+        if template and not self.is_bound:
+            # Shown for review: what is submitted, even blank, is what the task gets (create_task).
+            self.initial.update(
+                {name: value for name, value in template.task_defaults().items() if value not in (None, "")}
+            )
         projects = project_queryset_for_user(actor, detail=True) if actor else Project.objects.none()
         self.fields["project"].queryset = projects.exclude(status__in=["COMPLETED", "CANCELLED"]).order_by(
             "code"
@@ -665,41 +726,29 @@ class TaskForm(StyledModelForm):
         self._add_custom_fields(current_project)
 
     def _add_custom_fields(self, project):
-        """One form field per active custom field of the task's project (cf_<key>)."""
+        """One form field per active custom field of the task's project and template (cf_<key>)."""
         from .custom_fields import definitions
 
         stored = self.instance.custom_values or {}
-        self.custom_field_names = []
-        for definition in definitions(project):
-            options = {"label": definition.label, "required": definition.required}
-            value = stored.get(definition.key)
-            if definition.field_type == TaskFieldType.NUMBER:
-                field = forms.DecimalField(widget=forms.NumberInput(attrs={"class": "ui-input"}), **options)
-            elif definition.field_type == TaskFieldType.DATE:
-                field = forms.DateField(
-                    widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}), **options
-                )
-            elif definition.field_type == TaskFieldType.CHOICE:
-                field = forms.ChoiceField(
-                    choices=[("", "—"), *((option, option) for option in definition.option_list)],
-                    widget=forms.Select(attrs={"class": "ui-select"}),
-                    **options,
-                )
-            else:
-                field = forms.CharField(widget=forms.TextInput(attrs={"class": "ui-input"}), **options)
-                if definition.field_type == TaskFieldType.LABELS:
-                    field.help_text = gettext("Separate labels with commas.")
-                    value = ", ".join(value or [])
-            field.initial = value
-            name = f"cf_{definition.key}"
-            self.fields[name] = field
-            self.custom_field_names.append(name)
+        self.custom_fields_error = None
+        try:
+            every = definitions(project, self.template)
+        except forms.ValidationError as exc:
+            # Shown on submit (clean); the project's own fields still render.
+            self.custom_fields_error, every = exc, definitions(project)
+        self.custom_field_names = add_custom_value_fields(self, every, stored)
+        if template_fields := [f"cf_{item.key}" for item in every if item.template_id]:
+            self.layout_sections = (
+                *self.layout_sections,
+                {"title": self.template.name, "fields": tuple(template_fields)},
+            )
 
     def clean(self):
+        if self.custom_fields_error:
+            raise self.custom_fields_error
         cleaned = super().clean()
-        custom = {name.removeprefix("cf_"): cleaned.pop(name, None) for name in self.custom_field_names}
         if self.custom_field_names:
-            cleaned["custom_values"] = custom
+            cleaned["custom_values"] = pop_custom_values(cleaned, self.custom_field_names)
         project = cleaned.get("project")
         if not cleaned.get("scheduling_mode"):
             cleaned["scheduling_mode"] = (
@@ -796,6 +845,66 @@ class TimeEntryForm(StyledFormMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._style_fields()
+
+
+class TaskTemplateForm(StyledModelForm):
+    layout_sections = (
+        {"title": gettext_lazy("Template"), "fields": ("name", "description", "active")},
+        {
+            "title": gettext_lazy("Defaults of new tasks"),
+            "fields": (
+                "task_description",
+                "acceptance_criteria",
+                "kind",
+                "priority",
+                "estimated_hours",
+                "checklist",
+            ),
+        },
+    )
+
+    class Meta:
+        model = TaskTemplate
+        fields = [
+            "name",
+            "description",
+            "active",
+            "task_description",
+            "acceptance_criteria",
+            "kind",
+            "priority",
+            "estimated_hours",
+            "checklist",
+        ]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 2}),
+            "task_description": forms.Textarea(attrs={"rows": 4}),
+            "acceptance_criteria": forms.Textarea(attrs={"rows": 3}),
+            "checklist": forms.Textarea(attrs={"rows": 4}),
+        }
+
+
+class TaskTemplateFieldForm(StyledModelForm):
+    class Meta:
+        model = TaskFieldDefinition
+        fields = ["key", "label", "field_type", "options", "required", "active"]
+        widgets = {"options": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance._state.adding:
+            # Stored values are keyed and typed by these.
+            self.fields["key"].disabled = self.fields["field_type"].disabled = True
+
+
+TaskTemplateFieldFormSet = forms.inlineformset_factory(
+    TaskTemplate,
+    TaskFieldDefinition,
+    form=TaskTemplateFieldForm,
+    fk_name="template",
+    extra=2,
+    can_delete=False,
+)
 
 
 class ChecklistItemForm(StyledFormMixin, forms.Form):

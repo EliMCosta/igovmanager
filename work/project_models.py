@@ -8,7 +8,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
 from core.models import TimeStampedUUIDModel
-from work.models import TaskStructure
+from work.models import TaskKind, TaskStructure, WorkPriority
 
 
 class CalendarException(TimeStampedUUIDModel):
@@ -331,14 +331,81 @@ class TaskFieldType(models.TextChoices):
     LABELS = "LABELS", gettext_lazy("Labels")
 
 
+class TaskTemplate(TimeStampedUUIDModel):
+    """A task type: its own custom fields plus the defaults a task created from it starts with."""
+
+    name = models.CharField(gettext_lazy("Name"), max_length=120, unique=True)
+    description = models.TextField(
+        gettext_lazy("When to use"), blank=True, help_text=gettext_lazy("Shown when choosing the template.")
+    )
+    active = models.BooleanField(
+        gettext_lazy("Active"),
+        default=True,
+        help_text=gettext_lazy(
+            "Inactive templates are no longer offered; routines and flow steps that use one keep it."
+        ),
+    )
+    task_description = models.TextField(gettext_lazy("Task description"), blank=True)
+    acceptance_criteria = models.TextField(gettext_lazy("Acceptance criteria"), blank=True)
+    kind = models.CharField(
+        gettext_lazy("Kind"), max_length=12, choices=TaskKind.choices, default=TaskKind.EXECUTE
+    )
+    priority = models.CharField(
+        gettext_lazy("Priority"), max_length=12, choices=WorkPriority.choices, default=WorkPriority.NORMAL
+    )
+    estimated_hours = models.DecimalField(
+        gettext_lazy("Estimated effort (hours)"),
+        max_digits=7,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    checklist = models.TextField(
+        gettext_lazy("Checklist"), blank=True, help_text=gettext_lazy("One checklist item per line.")
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Task template")
+        verbose_name_plural = gettext_lazy("Task templates")
+        ordering = ["name", "pk"]
+
+    @property
+    def checklist_items(self):
+        return [line.strip()[:240] for line in self.checklist.splitlines() if line.strip()]
+
+    def task_defaults(self):
+        """What a task created from the template starts with where its creator gives nothing."""
+        return {
+            "description": self.task_description,
+            "acceptance_criteria": self.acceptance_criteria,
+            "kind": self.kind,
+            "priority": self.priority,
+            "estimated_hours": self.estimated_hours,
+        }
+
+    def __str__(self):
+        return self.name
+
+
 class TaskFieldDefinition(TimeStampedUUIDModel):
-    """A project-specific task field; values live in Task.custom_values under ``key``."""
+    """A task field of a project or of a task template; values live in Task.custom_values under ``key``."""
 
     project = models.ForeignKey(
         "work.Project",
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="task_fields",
         verbose_name=gettext_lazy("Project"),
+    )
+    template = models.ForeignKey(
+        TaskTemplate,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="task_fields",
+        verbose_name=gettext_lazy("Task template"),
     )
     key = models.SlugField(
         gettext_lazy("Key"),
@@ -363,7 +430,14 @@ class TaskFieldDefinition(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Custom task field")
         verbose_name_plural = gettext_lazy("Custom task fields")
         ordering = ["label", "pk"]
-        constraints = [models.UniqueConstraint(fields=["project", "key"], name="work_task_field_key")]
+        constraints = [
+            models.UniqueConstraint(fields=["project", "key"], name="work_task_field_key"),
+            models.UniqueConstraint(fields=["template", "key"], name="work_task_template_field_key"),
+            models.CheckConstraint(
+                condition=models.Q(project__isnull=True) ^ models.Q(template__isnull=True),
+                name="work_task_field_one_owner",
+            ),
+        ]
 
     @property
     def option_list(self):
@@ -382,18 +456,40 @@ class TaskFieldDefinition(TimeStampedUUIDModel):
                 )
         if self.field_type == TaskFieldType.CHOICE and not self.option_list:
             raise ValidationError({"options": gettext("Choice fields need at least one option.")})
-        if self.field_type == TaskFieldType.CHOICE and self.project_id:
+        owner = self.project if self.project_id else self.template if self.template_id else None
+        # A project field and a template field with one key would share one value of a task.
+        other_side = (
+            models.Q(template__tasks__project_id=self.project_id)
+            if self.project_id
+            else models.Q(project__tasks__template_id=self.template_id)
+        )
+        if owner is not None and (
+            TaskFieldDefinition.objects.filter(other_side, key=self.key).exclude(pk=self.pk).exists()
+        ):
+            raise ValidationError(
+                {"key": gettext("Tasks here already use this key from their project or task template.")}
+            )
+        if self.field_type == TaskFieldType.CHOICE and owner is not None:
             from django.db.models.fields.json import KeyTextTransform
             from django.db.models.functions import Cast
 
-            used = self.project.tasks.annotate(
-                _field_value=Cast(KeyTextTransform(self.key, "custom_values"), models.TextField())
-            )
-            if used.filter(_field_value__isnull=False).exclude(_field_value__in=self.option_list).exists():
+            def removed_in_use(rows):
+                rows = rows.annotate(
+                    _field_value=Cast(KeyTextTransform(self.key, "custom_values"), models.TextField())
+                )
+                return (
+                    rows.filter(_field_value__isnull=False)
+                    .exclude(_field_value__in=self.option_list)
+                    .exists()
+                )
+
+            # Tasks hold values; routines and flow steps preset them for the tasks they generate.
+            holders = [owner.tasks, *([owner.routines, owner.flow_steps] if self.template_id else [])]
+            if any(removed_in_use(rows) for rows in holders):
                 raise ValidationError(
                     {
                         "options": gettext(
-                            "Options already used by tasks cannot be removed; deactivate the field instead."
+                            "Options already in use cannot be removed; deactivate the field instead."
                         )
                     }
                 )

@@ -78,7 +78,7 @@
           parent: op.parent || null, status: "TODO", assignee: op.assignee, progress: 0, priority: "NORMAL",
           capabilities: clone(base.new_task_capabilities), required_role: op.required_role, required_capability: op.required_capability,
           scheduling_mode: op.scheduling_mode || base.default_scheduling_mode || "AUTO", working_duration:op.working_duration ?? null, earliest_start:op.earliest_start || null, deadline:op.deadline || null,
-          acceptance_criteria: op.acceptance_criteria || "", custom_values: clone(op.custom_values || {}), source_managed: false };
+          acceptance_criteria: op.acceptance_criteria || "", custom_values: clone(op.custom_values || {}), template: op.template || null, source_managed: false };
         tasks.push(task); taskIndex.set(task.id, task); visibleIds.add(task.id);
       } else if (op.type === "update") {
         task.title = op.title;
@@ -351,7 +351,8 @@
     if (task) for (const input of [mode,duration,earliest,deadline]) input.disabled = !canDates(task);
     const assignee = field(form, gettext("Owner"), "assignee", task ? task.assignee : base.actor, [{ id: "", label: gettext("Task pool") }, ...base.users]);
     const reason = field(form, gettext("Justification (when required)"), "justification"); reason.maxLength = 4000;
-    let type, parent, role, capability, criteria, action;
+    let type, parent, role, capability, criteria, action, templateSelect;
+    const templatesById = Object.fromEntries((base.task_templates || []).map(item => [item.id, item]));
     if (!task) {
       type = field(form, gettext("Type"), "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: gettext("Task") }, { id: "MILESTONE", label: gettext("Milestone") }]);
       // Only milestones may last zero working days (scheduling.normalize_task).
@@ -371,6 +372,8 @@
       role = field(form, gettext("Required role (task pool)"), "required_role", "", [{ id: "", label: gettext("None") }, ...base.roles]);
       capability = field(form, gettext("Required permission (task pool)"), "required_capability", "", [{ id: "", label: gettext("None") }, ...base.capabilities]);
       criteria = field(form, gettext("Acceptance criteria"), "acceptance_criteria");
+      const activeTemplates = (base.task_templates || []).filter(item => item.active);
+      if (activeTemplates.length) templateSelect = field(form, gettext("Task template"), "template", "", [{ id: "", label: gettext("No template") }, ...activeTemplates.map(item => ({ id: item.id, label: item.name }))]);
       type.addEventListener("change", () => { end.disabled = type.value === "MILESTONE"; if (end.disabled) end.value = start.value; });
       start.addEventListener("change", () => { if (type.value === "MILESTONE") end.value = start.value; });
     } else {
@@ -383,28 +386,40 @@
       content.append(button(gettext("Dependencies"), () => dependencyPanel(id)));
       if (!canDates(task)) form.append(node("p", task.capabilities.reason || gettext("Dates unavailable for this task.")));
     }
-    const customFields = (base.custom_fields || []).map(definition => {
-      const stored = task?.custom_values?.[definition.key];
-      const value = Array.isArray(stored) ? stored.join(", ") : stored ?? "";
-      const choices = definition.type === "CHOICE" ? [{ id: "", label: "—" }, ...definition.options.map(option => ({ id: option, label: option }))] : null;
-      const input = field(form, definition.label, `cf_${definition.key}`, value, choices);
-      if (definition.type === "NUMBER") { input.type = "number"; input.step = "any"; }
-      if (definition.type === "DATE") input.type = "date";
-      if (definition.type === "TEXT") input.maxLength = 500;
-      if (definition.type === "LABELS") input.placeholder = gettext("Separate labels with commas.");
-      // Existing tasks may predate a required field. Status-only edits keep their values unchanged.
-      input.required = !task && definition.required;
-      input.disabled = !!task && !canEdit(task);
-      return { definition, input, initial: input.value };
-    });
+    // The project's fields, then those of the task's template (chosen here for a new task).
+    const customBox = node("div"); form.append(customBox);
+    let customFields = [];
     const updateCustomRequirements = () => {
       const changed = customFields.some(({ input, initial }) => !input.disabled && input.value !== initial);
       for (const { definition, input } of customFields) input.required = definition.required && (!task || changed);
     };
-    for (const { input } of customFields) {
-      input.addEventListener("input", updateCustomRequirements);
-      input.addEventListener("change", updateCustomRequirements);
-    }
+    const renderCustomFields = () => {
+      customBox.replaceChildren();
+      const templateId = task ? task.template : templateSelect?.value;
+      customFields = [...(base.custom_fields || []), ...(templatesById[templateId]?.custom_fields || [])].map(definition => {
+        const stored = task?.custom_values?.[definition.key];
+        const value = Array.isArray(stored) ? stored.join(", ") : stored ?? "";
+        const choices = definition.type === "CHOICE" ? [{ id: "", label: "—" }, ...definition.options.map(option => ({ id: option, label: option }))] : null;
+        const input = field(customBox, definition.label, `cf_${definition.key}`, value, choices);
+        if (definition.type === "NUMBER") { input.type = "number"; input.step = "any"; }
+        if (definition.type === "DATE") input.type = "date";
+        if (definition.type === "TEXT") input.maxLength = 500;
+        if (definition.type === "LABELS") input.placeholder = gettext("Separate labels with commas.");
+        // Existing tasks may predate a required field. Status-only edits keep their values unchanged.
+        input.required = !task && definition.required;
+        input.disabled = !!task && !canEdit(task);
+        input.addEventListener("input", updateCustomRequirements);
+        input.addEventListener("change", updateCustomRequirements);
+        return { definition, input, initial: input.value };
+      });
+    };
+    renderCustomFields();
+    let templateCriteria = "";
+    templateSelect?.addEventListener("change", () => {
+      renderCustomFields();
+      // Replace the criteria the previous template filled in; keep what the user wrote.
+      if (criteria.value === templateCriteria) criteria.value = templateCriteria = templatesById[templateSelect.value]?.acceptance_criteria || "";
+    });
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
     form.append(node("button", gettext("Add to draft"), { type: "submit", class: "ui-button ui-button-primary" }), button(gettext("Close"), closePanel));
     form.addEventListener("submit", event => {
@@ -422,7 +437,7 @@
         selected = `new:${++nextRef}`; selectedIds = new Set([selected]);
         batch.push({ type: "create", ref: selected, title: title.value, start: start.value, end: end.value,
           structure_type: type.value, parent: parent.value || null, assignee: assignee.value ? Number(assignee.value) : null,
-          required_role: role.value || null, required_capability: capability.value || null, acceptance_criteria: criteria.value, ...(customFields.length ? {custom_values:customValues} : {}), scheduling_mode: mode.value, ...(duration.value === "" ? {} : {working_duration:Number(duration.value)}), ...(earliest.value ? {earliest_start:earliest.value} : {}), deadline:deadline.value || null });
+          required_role: role.value || null, required_capability: capability.value || null, acceptance_criteria: criteria.value, ...(customFields.length ? {custom_values:customValues} : {}), ...(templateSelect?.value ? {template:templateSelect.value} : {}), scheduling_mode: mode.value, ...(duration.value === "" ? {} : {working_duration:Number(duration.value)}), ...(earliest.value ? {earliest_start:earliest.value} : {}), deadline:deadline.value || null });
       } else {
         if (!title.disabled && (title.value !== task.title || customChanged)) batch.push({ type: "update", ref: id, title: title.value, ...(customChanged ? {custom_values:customValues} : {}) });
         if (!start.disabled && (start.value !== task.start || end.value !== task.end)) batch.push({ type: "dates", ref: id, start: start.value, end: end.value });

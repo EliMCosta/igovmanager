@@ -1041,6 +1041,13 @@ urlpatterns = [
         label=gettext_lazy("Edit task"),
     ),
     nav_path(
+        "tasks/<uuid:pk>/fields/",
+        work_views.task_fields_edit,
+        name="task-fields-edit",
+        item="tasks",
+        label=gettext_lazy("Custom fields"),
+    ),
+    nav_path(
         "tasks/<uuid:pk>/transition/<str:action>/",
         work_views.task_transition,
         name="task-transition",
@@ -1105,6 +1112,28 @@ urlpatterns = [
         work_views.task_attachment_remove,
         name="task-attachment-remove",
         item="tasks",
+    ),
+    nav_path(
+        "tasks/templates/",
+        work_views.task_template_list,
+        name="task-template-list",
+        item="tasks",
+        label=gettext_lazy("Task templates"),
+        list_destination=True,
+    ),
+    nav_path(
+        "tasks/templates/create/",
+        work_views.task_template_edit,
+        name="task-template-create",
+        item="tasks",
+        label=gettext_lazy("New task template"),
+    ),
+    nav_path(
+        "tasks/templates/<uuid:pk>/edit/",
+        work_views.task_template_edit,
+        name="task-template-edit",
+        item="tasks",
+        label=gettext_lazy("Edit task template"),
     ),
     nav_path(
         "tasks/pool-policies/",

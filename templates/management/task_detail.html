@@ -150,10 +150,19 @@
       {% endif %}
     </section>
 
-    {% if custom_fields %}
+    {% if custom_fields or task.template or can_fill_fields %}
     <section class="panel" aria-labelledby="task-custom-fields-title">
-      <h2 id="task-custom-fields-title">{% translate "Custom fields" %}</h2>
+      <div class="panel-heading">
+        <h2 id="task-custom-fields-title">{% translate "Custom fields" %}</h2>
+        {% if can_fill_fields %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:task-fields-edit' task.pk %}{% endscope_link %}">{% translate "Fill in fields" %}</a>{% endif %}
+      </div>
+      {% if field_error %}<p class="ui-alert ui-alert-danger" role="alert">{{ field_error }}</p>{% endif %}
+      {% if missing_fields and not task.is_terminal %}<p class="ui-alert ui-alert-warning" role="status">{% blocktranslate with fields=missing_fields|join:", " %}Required before completing: {{ fields }}.{% endblocktranslate %}</p>{% endif %}
       <dl class="detail-grid">
+        {% if task.template %}<div>
+          <dt>{% translate "Task template" %}</dt>
+          <dd>{{ task.template.name }}</dd>
+        </div>{% endif %}
         {% for label, value in custom_fields %}
         <div>
           <dt>{{ label }}</dt>

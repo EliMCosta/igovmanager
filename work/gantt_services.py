@@ -9,13 +9,14 @@ from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import AccessRole, Capability, CapabilityCode
 from core.permissions import has_action_capability
 
-from .models import CalendarException, Project, Task, TaskDependency, TaskStatus, TaskStructure
+from .models import CalendarException, Project, Task, TaskDependency, TaskStatus, TaskStructure, TaskTemplate
 from .permissions import (
     can_execute_task,
     can_manage_project,
@@ -135,6 +136,16 @@ def capabilities(actor, task, grouped, *, facts=None):
     }
 
 
+def _field_payload(item):
+    return {
+        "key": item.key,
+        "label": item.label,
+        "type": item.field_type,
+        "options": item.option_list,
+        "required": item.required,
+    }
+
+
 def editor_data(*, actor, project, facts=None):
     from .custom_fields import definitions
     from .project_configuration import require_project_view
@@ -153,6 +164,7 @@ def editor_data(*, actor, project, facts=None):
         row["required_role"] = str(task.required_role_id) if task.required_role_id else None
         row["required_capability"] = str(task.required_capability_id) if task.required_capability_id else None
         row["custom_values"] = task.custom_values
+        row["template"] = str(task.template_id) if task.template_id else None
     # Editing the connected graph requires the same access as the schedule editor.
     allowed = (
         all(can_manage_project(actor, item) for item in projects)
@@ -189,15 +201,21 @@ def editor_data(*, actor, project, facts=None):
             "users": [],
             "roles": [],
             "capabilities": [],
-            "custom_fields": [
+            "custom_fields": [_field_payload(item) for item in definitions(project)],
+            # Active templates for new tasks, plus those the project's tasks already use.
+            "task_templates": [
                 {
-                    "key": item.key,
-                    "label": item.label,
-                    "type": item.field_type,
-                    "options": item.option_list,
-                    "required": item.required,
+                    "id": str(template.pk),
+                    "name": template.name,
+                    "active": template.active,
+                    "acceptance_criteria": template.acceptance_criteria,
+                    "custom_fields": [
+                        _field_payload(item) for item in template.task_fields.all() if item.active
+                    ],
                 }
-                for item in definitions(project)
+                for template in TaskTemplate.objects.filter(
+                    Q(active=True) | Q(pk__in={task.template_id for task in tasks.values()})
+                ).prefetch_related("task_fields")
             ],
         }
     )
@@ -300,6 +318,13 @@ class _Draft:
     warnings: list = field(default_factory=list)
 
 
+def _template(pk):
+    template = _related(TaskTemplate, pk)
+    if template is not None and not template.active:
+        raise ValidationError(gettext("This task template is inactive."))
+    return template
+
+
 def _create_task(draft, op, kind, ref, grouped):
     from .custom_fields import clean_custom_values
     from .hierarchy import default_delivery
@@ -320,6 +345,11 @@ def _create_task(draft, op, kind, ref, grouped):
         parent = tasks[str(parent.pk)]
         if any(d.predecessor_id == parent.pk or d.successor_id == parent.pk for d in dependencies.values()):
             raise ValidationError(gettext("Remove dependencies before adding children."))
+    template = _template(op.get("template"))
+    # As create_task applies them: the template's defaults, except what the operation gives.
+    defaults = template.task_defaults() if template else {}
+    if "acceptance_criteria" in op:
+        defaults["acceptance_criteria"] = op["acceptance_criteria"]
     task = Task(
         id=uuid5(project.pk, ref),
         project=project,
@@ -336,8 +366,9 @@ def _create_task(draft, op, kind, ref, grouped):
         assignee=_related(get_user_model(), op.get("assignee")),
         required_role=_related(AccessRole, op.get("required_role")),
         required_capability=_related(Capability, op.get("required_capability")),
-        acceptance_criteria=op.get("acceptance_criteria", ""),
-        custom_values=clean_custom_values(project, op.get("custom_values")),
+        template=template,
+        **defaults,
+        custom_values=clean_custom_values(project, op.get("custom_values"), template=template),
         created_by=actor,
         updated_by=actor,
     )
@@ -454,8 +485,14 @@ def _update_task(draft, task, op, kind, grouped):
         raise ValidationError(gettext("This task does not allow editing data."))
     task.title = op["title"]
     if "custom_values" in op:
+        # As update_task stores them on apply: the values sent replace the active ones (the editor
+        # sends the project's and the template's), and required ones are enforced at completion.
         task.custom_values = clean_custom_values(
-            task.project, op["custom_values"], current=task.custom_values
+            task.project,
+            op["custom_values"],
+            template=task.template,
+            current=task.custom_values,
+            enforce_required=False,
         )
     validate_draft_task(task, draft.dependencies.values())
     return None
@@ -761,6 +798,7 @@ def _apply_gantt(*, actor, project, token):
                 ("required_capability", Capability),
             ):
                 op[field] = _related(model, op.get(field))
+            op["template"] = _template(op.get("template"))
             task = create_task(actor=actor, project=project, **op)
             ids[ref] = str(task.pk)
         elif kind == "update":

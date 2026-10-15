@@ -660,6 +660,16 @@ class Task(TimeStampedUUIDModel):
         ),
     )
     custom_values = models.JSONField(gettext_lazy("Custom fields"), default=dict, blank=True)
+    # Chosen at creation and kept: it defines part of custom_values.
+    template = models.ForeignKey(
+        "work.TaskTemplate",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="tasks",
+        verbose_name=gettext_lazy("Task template"),
+    )
     percent_complete = models.PositiveSmallIntegerField(
         gettext_lazy("Percent complete"),
         default=0,
@@ -988,12 +998,17 @@ class Task(TimeStampedUUIDModel):
             )
         if self.start_date and self.due_date and self.due_date < self.start_date:
             raise ValidationError({"due_date": gettext("Due date cannot precede the scheduled start.")})
-        if self.custom_values:
+        if self.custom_values or self.template_id:
             from .custom_fields import clean_custom_values
 
-            # Types and keys only: required fields are enforced where values are edited.
+            # Types and keys only: required fields are enforced where values are edited. A template
+            # is checked even without values: moving the task may pair it with a clashing project.
             self.custom_values = clean_custom_values(
-                self.project, self.custom_values, current=self.custom_values, enforce_required=False
+                self.project,
+                self.custom_values,
+                template=self.template,
+                current=self.custom_values,
+                enforce_required=False,
             )
         if self.project_id:
             allowed_units = {
@@ -1500,6 +1515,7 @@ from .project_models import (  # noqa: E402, F401
     TaskDependency,
     TaskFieldDefinition,
     TaskFieldType,
+    TaskTemplate,
 )
 from .release_models import (  # noqa: E402, F401
     ProjectReleaseLink,

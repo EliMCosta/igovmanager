@@ -181,6 +181,7 @@ API_MODULES = {
     "work.api.TaskViewSet": ("tasks",),
     "work.routine_api.RoutineViewSet": ("tasks",),
     "work.api.TaskPoolPolicyViewSet": ("tasks",),
+    "work.api.TaskTemplateViewSet": ("tasks",),
     "integrations.api.GLPIConnectionViewSet": (),
     "integrations.api.GLPIWebhookSubscriptionViewSet": (),
     "integrations.api.ExternalMappingViewSet": (),

@@ -15,8 +15,10 @@ from .models import (
     TaskAttachment,
     TaskChecklistItem,
     TaskComment,
+    TaskFieldDefinition,
     TaskFollower,
     TaskPoolPolicy,
+    TaskTemplate,
 )
 from .permissions import can_view_project_detail, can_view_task, project_objective_queryset
 
@@ -404,6 +406,13 @@ class TaskBatch:
 
 class TaskSerializer(serializers.ModelSerializer):
     preview_token = serializers.CharField(required=False, write_only=True)
+    template = serializers.PrimaryKeyRelatedField(
+        # Any template, so a task's own (since deactivated) can be sent back; creation takes active ones.
+        queryset=TaskTemplate.objects.all(),
+        required=False,
+        allow_null=True,
+        help_text="Task template, chosen at creation: its custom fields join the project's.",
+    )
     schedule_warnings = serializers.ReadOnlyField()
 
     transitions = serializers.SerializerMethodField()
@@ -515,6 +524,7 @@ class TaskSerializer(serializers.ModelSerializer):
             "estimated_hours",
             "percent_complete",
             "custom_values",
+            "template",
             "preview_token",
             "schedule_warnings",
             "overdue",
@@ -579,7 +589,13 @@ class TaskSerializer(serializers.ModelSerializer):
         if not assignee and not (role or capability) and not (project and project.is_agile):
             raise serializers.ValidationError(gettext("Enter a person responsible or a required role."))
         if self.instance:
-            if self.instance.source_managed and attrs:
+            if attrs.get("template", self.instance.template) != self.instance.template:
+                raise serializers.ValidationError(
+                    {"template": gettext("The task template is chosen when the task is created.")}
+                )
+            attrs.pop("template", None)
+            # Custom values belong to whoever carries the task out, even when its origin controls the rest.
+            if self.instance.source_managed and set(attrs) - {"custom_values"}:
                 raise serializers.ValidationError(
                     gettext("Fields controlled by origin cannot be changed by PATCH.")
                 )
@@ -588,7 +604,45 @@ class TaskSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     gettext("Use the claim, assign and return-to-pool actions.")
                 )
+        elif (template := attrs.get("template")) and not template.active:
+            raise serializers.ValidationError({"template": gettext("This task template is inactive.")})
         return attrs
+
+
+class TaskTemplateFieldSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TaskFieldDefinition
+        fields = ["id", "key", "label", "field_type", "options", "required", "active"]
+        # Validated by the model (key format, immutability, collisions) when the template is saved.
+        extra_kwargs = {"id": {"read_only": False, "required": False}}
+
+
+class TaskTemplateSerializer(serializers.ModelSerializer):
+    custom_fields = TaskTemplateFieldSerializer(
+        source="task_fields",
+        many=True,
+        required=False,
+        help_text="Field definitions; listed ones are created or updated by id, others are kept.",
+    )
+
+    class Meta:
+        model = TaskTemplate
+        fields = [
+            "id",
+            "name",
+            "description",
+            "active",
+            "task_description",
+            "acceptance_criteria",
+            "kind",
+            "priority",
+            "estimated_hours",
+            "checklist",
+            "custom_fields",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["created_at", "updated_at"]
 
 
 class TaskPoolPolicySerializer(serializers.ModelSerializer):

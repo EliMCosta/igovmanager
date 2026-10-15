@@ -30,6 +30,7 @@
   <ul class="mb-0">{% for issue in submission_issues %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}</ul>
 </div>{% endif %}
 {% include "management/_return_reason.html" with reason=return_notice.reason actor=return_notice.actor at=return_notice.at %}
+{% include "management/_task_template_picker.html" %}
 {% if guidance_only %}{# Nothing to submit yet: the heading says what to do first. #}
 <p>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Back" %}</a>{% endmodule_link %}</p>
 {% else %}

@@ -33074,8 +33074,8 @@ msgid "Select a valid option for %(field)s."
 msgstr "Selecione uma opção válida para %(field)s."
 
 # | msgid "Packages and milestones require a project."
-msgid "Custom fields require a project."
-msgstr "Campos personalizados exigem um projeto."
+msgid "Custom fields require a project or a task template."
+msgstr "Campos personalizados exigem um projeto ou um modelo de tarefa."
 
 #, python-format
 msgid "Unknown custom fields: %(fields)s."
@@ -34570,10 +34570,9 @@ msgid "Choice fields need at least one option."
 msgstr "Campos de opção precisam de pelo menos uma opção."
 
 msgid ""
-"Options already used by tasks cannot be removed; deactivate the field "
-"instead."
+"Options already in use cannot be removed; deactivate the field instead."
 msgstr ""
-"Opções já utilizadas por tarefas não podem ser removidas; desative o campo."
+"Opções já em uso não podem ser removidas; desative o campo."
 
 # | msgid "Send a file."
 msgid "Saved task filter"
@@ -40027,8 +40026,8 @@ msgid "Monitor task deadlines"
 msgstr "Acompanhar prazos das tarefas"
 
 msgctxt "process reference"
-msgid "Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks."
-msgstr "Registre o trabalho, a unidade, o requisito de atribuição, as datas e o contexto do projeto. As tarefas de propriedade da origem são mantidas por seu adaptador. Projete as responsabilidades da origem em tarefas; mantenha a atribuição autoritativa e os campos permitidos e encerre as tarefas de origem obsoletas."
+msgid "Record the work, unit, assignment requirement, dates and project context; a chosen task template adds its custom fields, defaults and checklist. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks."
+msgstr "Registre o trabalho, a unidade, o requisito de atribuição, as datas e o contexto do projeto; o modelo de tarefa escolhido acrescenta seus campos personalizados, valores padrão e checklist. As tarefas de propriedade da origem são mantidas por seu adaptador. Projete as responsabilidades da origem em tarefas; mantenha a atribuição autoritativa e os campos permitidos e encerre as tarefas de origem obsoletas."
 
 msgctxt "process reference"
 msgid "Work request or authoritative source record"
@@ -46812,8 +46811,8 @@ msgid "Create a manual task"
 msgstr "Criar uma tarefa manual"
 
 msgctxt "process reference"
-msgid "Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter."
-msgstr "Registrar o trabalho, a unidade, o requisito de atribuição, as datas e o contexto do projeto. As tarefas da origem são mantidas por seu adaptador."
+msgid "Record the work, unit, assignment requirement, dates and project context; a chosen task template adds its custom fields, defaults and checklist. Source-owned tasks are maintained by their adapter."
+msgstr "Registrar o trabalho, a unidade, o requisito de atribuição, as datas e o contexto do projeto; o modelo de tarefa escolhido acrescenta seus campos personalizados, valores padrão e checklist. As tarefas da origem são mantidas por seu adaptador."
 
 msgctxt "process reference"
 msgid "Work request and authorized unit"
@@ -56426,8 +56425,8 @@ msgstr "Carga útil na devolução"
 msgid "A verified improvement needs no demand."
 msgstr "Uma melhoria verificada não precisa de demanda."
 
-msgid "Maintain flow templates, their steps, the institutional calendar and task pool policies."
-msgstr "Manter modelos de fluxo, suas etapas, o calendário institucional e as políticas de filas de tarefas."
+msgid "Maintain flow templates, their steps, the institutional calendar, task pool policies and task templates."
+msgstr "Manter modelos de fluxo, suas etapas, o calendário institucional, as políticas de filas de tarefas e os modelos de tarefa."
 
 #, python-format
 msgid "%(total)s task waiting, pool closed by its policy"
@@ -58914,8 +58913,8 @@ msgid "Select an eligible executor using the reassignment action; an optional re
 msgstr "Selecione um executor elegível usando a ação de reatribuição; um motivo opcional fica no histórico de atribuição. Atribuir a outra pessoa exige autoridade de reatribuição, ou ter iniciado o fluxo configurado a que a etapa pertence. Assumir para si uma tarefa não atribuída. O GovTIC bloqueia a tarefa e verifica a elegibilidade para a fila; uma tentativa simultânea não pode substituir quem assumiu com sucesso. Devolva a tarefa à fila de tarefas com justificativa, antes ou durante a execução; ela volta para A fazer, sem responsável, e pode ser assumida ou atribuída de novo. Seu responsável ou alguém com autoridade de reatribuição pode devolvê-la."
 
 msgctxt "process reference"
-msgid "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes."
-msgstr "Verifique origem, estado atual, ativação do projeto, dependências, o fluxo de tarefas do projeto e a exigência de autorização do planejamento antes de a tarefa iniciar ou ser concluída."
+msgid "Check source, current state, project activation, dependencies, the project task workflow and the planning authorization gate before the task starts or completes; completion also needs its required custom fields."
+msgstr "Verifique origem, estado atual, ativação do projeto, dependências, o fluxo de tarefas do projeto e a exigência de autorização do planejamento antes de a tarefa iniciar ou ser concluída; a conclusão também exige os campos personalizados obrigatórios."
 
 msgctxt "process reference"
 msgid "Task state, dependencies and execution authority; for project tasks and gated activities, an authorized plan action or a valid urgent authorization."
@@ -68773,3 +68772,106 @@ msgid "%(count)s execution is past its target; %(week)s of them by a week or mor
 msgid_plural "%(count)s executions are past their target; %(week)s of them by a week or more."
 msgstr[0] "%(count)s execução está além da meta; %(week)s delas há uma semana ou mais."
 msgstr[1] "%(count)s execuções estão além da meta; %(week)s delas há uma semana ou mais."
+
+msgid "Task templates"
+msgstr "Modelos de tarefa"
+
+msgid "New task template"
+msgstr "Novo modelo de tarefa"
+
+msgid "Edit task template"
+msgstr "Editar modelo de tarefa"
+
+msgid "Task template"
+msgstr "Modelo de tarefa"
+
+msgid "No template"
+msgstr "Sem modelo"
+
+msgid "Apply template"
+msgstr "Aplicar modelo"
+
+msgid "A task created from this template starts with these defaults and asks for its fields."
+msgstr "Uma tarefa criada a partir deste modelo começa com estes valores padrão e pede os campos dele."
+
+msgid "The key identifies the field in the API and in task queries (cf.key); key and type cannot change once saved. Deactivate a field instead of removing it: tasks keep its values. Empty extra rows are ignored; save to get more rows."
+msgstr "A chave identifica o campo na API e nas consultas de tarefas (cf.key); chave e tipo não mudam depois de salvos. Desative um campo em vez de removê-lo: as tarefas mantêm os valores. Linhas extras vazias são ignoradas; salve para obter mais linhas."
+
+msgid "New field"
+msgstr "Novo campo"
+
+msgid "Task types with their own fields and defaults, offered when creating any task."
+msgstr "Tipos de tarefa com campos e valores padrão próprios, oferecidos ao criar qualquer tarefa."
+
+msgid "Filter task templates"
+msgstr "Filtrar modelos de tarefa"
+
+msgid "No task templates."
+msgstr "Nenhum modelo de tarefa."
+
+msgid "Create a template to give a kind of task its own fields, description and checklist."
+msgstr "Crie um modelo para dar a um tipo de tarefa campos, descrição e checklist próprios."
+
+msgid "Unknown field of this template."
+msgstr "Campo desconhecido neste modelo."
+
+#, python-format
+msgid "The project and the task template both define the fields: %(fields)s."
+msgstr "O projeto e o modelo de tarefa definem os mesmos campos: %(fields)s."
+
+msgid "Defaults of new tasks"
+msgstr "Valores padrão das novas tarefas"
+
+msgid "When to use"
+msgstr "Quando usar"
+
+msgid "Shown when choosing the template."
+msgstr "Exibido ao escolher o modelo."
+
+msgid "Inactive templates are no longer offered; routines and flow steps that use one keep it."
+msgstr "Modelos inativos deixam de ser oferecidos; rotinas e etapas de fluxo que usam um deles o mantêm."
+
+msgid "Task description"
+msgstr "Descrição da tarefa"
+
+msgid "One checklist item per line."
+msgstr "Um item do checklist por linha."
+
+msgid "Tasks here already use this key from their project or task template."
+msgstr "Há tarefas que já usam esta chave pelo projeto ou pelo modelo de tarefa."
+
+msgid "The task template is chosen when the task is created."
+msgstr "O modelo de tarefa é escolhido na criação da tarefa."
+
+msgid "This task template is inactive."
+msgstr "Este modelo de tarefa está inativo."
+
+#, python-brace-format
+msgid "Created from the template {value0}."
+msgstr "Criada a partir do modelo {value0}."
+
+msgid "You can't manage task templates."
+msgstr "Você não pode gerenciar modelos de tarefa."
+
+msgid "Task template saved."
+msgstr "Modelo de tarefa salvo."
+
+msgid "Fill in fields"
+msgstr "Preencher campos"
+
+#, python-format
+msgid "Required before completing: %(fields)s."
+msgstr "Obrigatórios antes de concluir: %(fields)s."
+
+msgid "The step's task gets its fields and defaults; save to preset field values."
+msgstr "A tarefa da etapa recebe os campos e valores padrão do modelo; salve para predefinir valores dos campos."
+
+msgid "Custom field presets"
+msgstr "Valores predefinidos dos campos personalizados"
+
+#, python-format
+msgid "Fill in the required fields before completing: %(fields)s."
+msgstr "Preencha os campos obrigatórios antes de concluir: %(fields)s."
+
+msgid "Custom fields saved."
+msgstr "Campos personalizados salvos."

@@ -1,5 +1,6 @@
-"""Project-defined task fields: definitions live per project, values in Task.custom_values."""
+"""Custom task fields: defined by the task's project and its template, values in Task.custom_values."""
 
+from collections import Counter
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -9,11 +10,21 @@ from django.utils.translation import gettext
 MAX_TEXT = 500
 
 
-def definitions(project, *, active=True):
-    if project is None or project.pk is None:
-        return []
-    queryset = project.task_fields.all()
-    return [item for item in queryset if item.active] if active else list(queryset)
+def definitions(project, template=None, *, active=True):
+    """The project's fields followed by the template's; a key both define is an error."""
+    every = [
+        item
+        for owner in (project, template)
+        if owner is not None and owner.pk is not None
+        for item in owner.task_fields.all()
+    ]
+    # TaskFieldDefinition.clean keeps existing tasks clash-free; this guards new pairings.
+    if clashes := sorted(key for key, count in Counter(item.key for item in every).items() if count > 1):
+        raise ValidationError(
+            gettext("The project and the task template both define the fields: %(fields)s.")
+            % {"fields": ", ".join(clashes)}
+        )
+    return [item for item in every if item.active] if active else every
 
 
 def _value(definition, raw):
@@ -53,16 +64,16 @@ def _value(definition, raw):
     return labels or None
 
 
-def clean_custom_values(project, values, *, current=None, enforce_required=True):
-    """Validate submitted values against the project's definitions and return what to store.
+def clean_custom_values(project, values, *, template=None, current=None, enforce_required=True):
+    """Validate submitted values against the project's and template's definitions; return what to store.
 
     Values of deactivated fields already stored are kept; unknown keys are rejected."""
     values = dict(values or {})
-    if project is None:
+    if project is None and template is None:
         if values:
-            raise ValidationError(gettext("Custom fields require a project."))
+            raise ValidationError(gettext("Custom fields require a project or a task template."))
         return {}
-    every = {item.key: item for item in definitions(project, active=False)}
+    every = {item.key: item for item in definitions(project, template, active=False)}
     unknown = set(values) - set(every)
     if unknown:
         raise ValidationError(
@@ -79,3 +90,20 @@ def clean_custom_values(project, values, *, current=None, enforce_required=True)
             continue
         result[key] = value
     return result
+
+
+def clean_presets(values, template):
+    """Preset values of a routine or flow step: checked against its template, required ones left to
+    the executor of each generated task."""
+    if template is None and not values:
+        return values
+    return clean_custom_values(None, values, template=template, enforce_required=False)
+
+
+def missing_required(task):
+    """Labels of the active required fields the task still lacks (they block its completion).
+
+    A clash between the project's and the template's fields raises: it blocks completion too."""
+    every = definitions(task.project, task.template)
+    values = task.custom_values or {}
+    return [item.label for item in every if item.required and values.get(item.key) in (None, "", [])]
