@@ -2,7 +2,7 @@
 
 [Workflows](README.md) · [Process catalog](process-catalog.md) · [Data model](../architecture/data-model.md#process-execution-monitoring)
 
-Execution monitoring shows the concrete executions of workflows that the platform itself runs: where each one is waiting, how long each step took, what was returned, and which audited operation proves each fact. It **observes**. The domain services still own every state and rule; there is no second state machine and no process engine. BPMN diagrams stay documentary.
+Execution monitoring shows the concrete executions of workflows that the platform itself runs: where each one is waiting, how long each step took, what was returned, and which audited operation proves each fact. It **observes**. The domain services still own every state and rule; for them there is no second state machine and no process engine, and their BPMN diagrams stay documentary. Processes the platform executes on its engine are observed too, from their instances; see [executable processes](executable-processes.md#monitoring).
 
 It is separate from institutional monitoring. Operational figures are calculated automatically over the viewer's authorized scope. Institutional results remain the **approved** indicator measurements, which go through the existing independent review.
 

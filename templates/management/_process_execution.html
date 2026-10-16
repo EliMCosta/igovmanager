@@ -2,7 +2,7 @@
 <section id="execution" class="panel mb-4" aria-labelledby="execution-title">
   <div class="panel-heading">
     <h2 id="execution-title">{% translate "Execution" %}</h2>
-    {% if bpms.live or bpms.pilot %}{% module_link "management:process-instance-list" %}<a href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ process.pk }}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}{% endif %}
+    {% if bpms.live or bpms.pilot %}<div class="flex gap-3">{% if bpms.live %}{% module_link "management:process-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:process-monitoring-detail' bpms.monitoring_key %}{% endscope_link %}">{% translate "Monitoring" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:process-instance-list" %}<a href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ process.pk }}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}</div>{% endif %}
   </div>
   <dl class="detail-grid">
     <div><dt>{% translate "Mode" %}</dt><dd>{{ bpms.mode }}</dd></div>

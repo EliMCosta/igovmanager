@@ -1,0 +1,80 @@
+// One executable process journey, in steps the test runs the engine's jobs between:
+// start (the modeler's codes and Execution group, then a start from the process page),
+// task (complete the task with its custom field), result (instance page and monitoring).
+const { chromium, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
+const fs = require('fs');
+const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+(async () => {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'en-US' });
+  await context.addCookies([{ name: 'sessionid', value: data.session, url: data.base }]);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const go = async path => {
+    const response = await page.goto(new URL(path, data.base).href);
+    expect(response.status()).toBe(200);
+    await expect(page.locator('h1')).toBeVisible();
+  };
+  const check = async () => {
+    const report = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(report.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
+  };
+  try {
+    if (data.step === 'start') {
+      await go(data.model);
+      await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
+      await page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]').click();
+      // The code is shown read-only; the panel has no id field.
+      await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.UT-0962');
+      await expect(page.locator('[data-bpm-properties] [data-entry-id="id"]')).toHaveCount(0);
+      const execution = page.locator('[data-bpm-properties] [data-group-id="group-govtic-execution"]');
+      await expect(execution).toBeVisible();
+      const performer = execution.locator('[data-entry-id="govtic-performer"] select');
+      if (!(await performer.isVisible())) await execution.locator('.bio-properties-panel-group-header').click();
+      await expect(performer).toHaveValue('user');
+      await expect(execution.locator('[data-entry-id="govtic-performer-user"] input')).toHaveValue(String(data.owner));
+      await page.screenshot({ path: `${data.artifacts}/modeler-execution.png`, fullPage: true });
+
+      await go(data.process);
+      const section = page.locator('#execution');
+      await section.getByLabel('Business key').fill('ACC-1');
+      await section.getByRole('button', { name: 'Start instance', exact: true }).click();
+      await expect(page).toHaveURL(/\/processes\/instances\//);
+      await expect(page.getByText('Process instance started.')).toBeVisible();
+    } else if (data.step === 'task') {
+      await go(data.tasks);
+      await page.getByRole('link', { name: 'Approve request' }).first().click();
+      await expect(page.locator('h1')).toContainText('Approve request');
+      await page.getByRole('link', { name: 'Fill in fields', exact: true }).click();
+      await page.getByLabel('Approved').selectOption('yes');
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Custom fields saved.')).toBeVisible();
+      const start = page.getByRole('button', { name: 'Start/resume', exact: true });
+      if (await start.isVisible()) await start.click();
+      await page.getByRole('button', { name: 'Finish', exact: true }).click();
+      await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
+    } else {
+      await go(data.instance);
+      await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
+      const variables = page.getByRole('table', { name: 'Variables' });
+      await expect(variables.getByRole('row').filter({ hasText: 'approved' })).toContainText('"yes"');
+      await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
+      for (const id of ['UT-0962', 'GX-0963', 'ST-0964']) {
+        await expect(page.locator(`[data-bpm-canvas] [data-element-id="${id}"].bpm-overlay-done`)).toHaveCount(1);
+      }
+      await expect(page.locator('[data-bpm-canvas] [data-element-id="EE-0966"].bpm-overlay-done')).toHaveCount(0);
+      await page.screenshot({ path: `${data.artifacts}/instance-completed.png`, fullPage: true });
+
+      await go(data.monitoring);
+      await check();
+      await go(data.executions);
+      await expect(page.getByRole('link', { name: 'ACC-1' })).toBeVisible();
+      await check();
+      await page.screenshot({ path: `${data.artifacts}/monitoring-executions.png`, fullPage: true });
+    }
+    expect(errors).toEqual([]);
+    console.log(`BPMS journey step ${data.step} passed.`);
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exit(1); });

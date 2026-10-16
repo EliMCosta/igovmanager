@@ -21,9 +21,14 @@ def validate_workflow_keys(value):
 
 
 def linked_process_ids(queryset, key):
+    """Processes a workflow supports, or the executable process whose own key it is."""
     # JSON containment is not available on SQLite; keep the portable catalog small
     # and limit this lookup to the caller's already authorized queryset.
-    return [pk for pk, keys in queryset.values_list("pk", "workflow_keys") if key in keys]
+    return [
+        pk
+        for pk, keys in queryset.values_list("pk", "workflow_keys")
+        if key in keys or key == f"itprocess:{pk}"
+    ]
 
 
 def workflow_documents(process):

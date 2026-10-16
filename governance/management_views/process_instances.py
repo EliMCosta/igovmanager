@@ -98,6 +98,7 @@ def execution_context(user, process):
         "bpms": {
             "mode": mode,
             "live": live,
+            "monitoring_key": f"itprocess:{process.pk}",
             "pilot": pilot,
             "triggers": triggers,
             "starts": starts,

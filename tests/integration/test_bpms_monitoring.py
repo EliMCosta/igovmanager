@@ -1,0 +1,251 @@
+"""Execution monitoring of executable processes: the engine's projection and the monitoring pages."""
+
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Notification, Role
+from governance import models as m
+from governance.services import bpms_engine as engine
+from governance.services import process_execution as monitoring
+from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import another
+from tests.support.bpm import process as _fixture_process
+from tests.support.bpmn import chain, definitions, element, flow
+from tests.support.bpms import adopt, run_jobs
+from work import services as work
+from work.models import Task
+
+actors = _fixture_actors
+process = _fixture_process
+
+pytestmark = pytest.mark.django_db
+
+ERRORS = '<bpmn:error id="ERR-0901" errorCode="REFUSED" />'
+ONE_TASK = definitions(
+    chain(
+        ("startEvent", "SE-0951"),
+        ("userTask", "UT-0952", {"govtic__performer": "starter", "name": "Review"}),
+        ("endEvent", "EE-0953"),
+    )
+)
+
+
+def begin(actor, process, **options):
+    instance = engine.start(actor, process, **options)
+    run_jobs()
+    instance.refresh_from_db()
+    return instance
+
+
+def open_task(instance):
+    return Task.objects.get(
+        source_type="governance.processtoken",
+        source_object_id__in=[str(pk) for pk in instance.tokens.values_list("pk", flat=True)],
+        status__in=["TODO", "IN_PROGRESS"],
+    )
+
+
+def execution(instance):
+    return m.ProcessExecution.objects.get(
+        subject_type="governance.processinstance", subject_id=str(instance.pk)
+    )
+
+
+def test_a_completed_instance_is_projected_with_its_stays_attempts_and_responsible(actors, process):
+    owner, starter = actors
+    deployment = adopt(actors, process, ONE_TASK)
+    instance = begin(starter, process, business_key="CASE-7")
+    task = open_task(instance)
+    task.status, task.closed_at = "CANCELLED", timezone.now()  # a retry enters the task again
+    task.save()
+    run_jobs()
+    engine.retry(owner, instance.incidents.get())
+    run_jobs()
+    work.transition_task(actor=starter, task=open_task(instance), action="done")
+    run_jobs()
+
+    key = f"itprocess:{process.pk}"
+    observed = execution(instance)
+    assert (observed.process_key, observed.subject_label, observed.unit_id) == (
+        key,
+        "CASE-7",
+        process.unit_id,
+    )
+    assert (observed.state, observed.outcome, observed.coverage) == ("COMPLETED", "COMPLETED", "FULL")
+    instance.refresh_from_db()
+    assert (observed.started_at, observed.ended_at) == (instance.started_at, instance.ended_at)
+    definition = observed.definition
+    assert (definition.key, definition.catalog_version, definition.mapping_version) == (
+        key,
+        deployment.revision.semver,
+        1,
+    )
+    assert definition.activities == [
+        {"id": "UT-0952", "name": "Review", "type": "userTask", "element_id": "UT-0952"}
+    ]
+    stays = list(observed.occurrences.values_list("activity", "attempt", "responsible_id"))
+    assert stays == [("UT-0952", 1, starter.pk), ("UT-0952", 2, starter.pk)]
+    assert not observed.occurrences.filter(exited_at__isnull=True).exists()
+    codes = list(observed.events.values_list("code", flat=True))
+    assert codes == ["STARTED", "ENTERED", "LEFT", "ENTERED", "LEFT", "COMPLETED"]
+    assert observed.events.filter(audit_event__isnull=True).count() == len(codes)
+    assert observed.last_event_at == instance.ended_at
+    # A second instance of the same deployment shares its definition.
+    assert execution(begin(starter, process)).definition == definition
+
+
+def test_failed_and_terminated_instances_are_cancelled_executions_with_their_outcome(actors, process):
+    owner = actors[0]
+    adopt(
+        actors,
+        process,
+        definitions(
+            element("startEvent", "SE-0951")
+            + element("parallelGateway", "GP-0954")
+            + element("userTask", "UT-0955", govtic__performer="owner")
+            + element("endEvent", "EE-0956", '<bpmn:errorEventDefinition id="ED_0956" errorRef="ERR-0901" />')
+            + flow("SF-0957", "SE-0951", "GP-0954")
+            + flow("SF-0958", "GP-0954", "UT-0955")
+            + flow("SF-0959", "GP-0954", "EE-0956"),
+            root=ERRORS,
+        ),
+    )
+    failed = begin(owner, process)
+    assert failed.state == "FAILED"
+    observed = execution(failed)
+    assert (observed.state, observed.outcome, observed.ended_at) == ("CANCELLED", "FAILED", failed.ended_at)
+    assert observed.occurrences.get().exited_at == failed.tokens.get(element_id="UT-0955").left_at
+
+    other = another(process, "BPX")
+    adopt(actors, other, ONE_TASK)
+    cancelled = begin(owner, other)
+    engine.cancel(owner, cancelled, reason="Duplicate")
+    observed = execution(cancelled)
+    assert (observed.state, observed.outcome) == ("CANCELLED", "TERMINATED")
+    assert list(observed.events.values_list("code", flat=True)) == [
+        "STARTED",
+        "ENTERED",
+        "TERMINATED",
+        "LEFT",
+    ]
+    assert not observed.occurrences.filter(exited_at__isnull=True).exists()
+
+
+def test_test_runs_are_not_projected(actors, process):
+    adopt(actors, process, ONE_TASK)
+    instance = begin(actors[0], process, is_test=True)
+    assert instance.is_test
+    assert not m.ProcessExecution.objects.filter(subject_id=str(instance.pk)).exists()
+    assert not m.ProcessDefinition.objects.filter(key=f"itprocess:{process.pk}").exists()
+
+
+def test_a_projection_failure_does_not_stop_the_engine(actors, process, monkeypatch):
+    adopt(actors, process, ONE_TASK)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("monitoring down")
+
+    monkeypatch.setattr(m.ActivityOccurrence.objects, "create", broken)
+    instance = begin(actors[0], process)
+    work.transition_task(actor=actors[0], task=open_task(instance), action="done")
+    run_jobs()
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED"
+    assert execution(instance).state == "COMPLETED"  # what did not fail was still written
+    assert not execution(instance).occurrences.exists()
+
+
+def test_monitoring_pages_render_for_an_executable_process(client, actors, process):
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    running = begin(starter, process, business_key="CASE-1")
+    key = f"itprocess:{process.pk}"
+    assert key in monitoring.readable_processes(owner)
+    client.force_login(owner)
+
+    page = client.get(reverse("management:process-monitoring-detail", args=[key]))
+    assert page.status_code == 200
+    html = page.content.decode()
+    assert process.name in html and "Review" in html
+    assert page.context["editor_config"]["overlays"] == {"UT-0952": 1}
+    assert reverse("management:process-detail", args=[process.pk]) in html
+
+    listing = client.get(reverse("management:process-execution-list", args=[key]), {"activity": "UT-0952"})
+    assert listing.status_code == 200
+    assert [row.subject_label for row in listing.context["page"]] == ["CASE-1"]
+
+    detail = client.get(reverse("management:process-execution-detail", args=[execution(running).pk]))
+    assert detail.status_code == 200
+    html = detail.content.decode()
+    assert "Entered Review" in html
+    assert reverse("management:process-instance-detail", args=[running.pk]) in html
+    assert not detail.context["can_correct"]
+
+    overview = client.get(reverse("management:process-monitoring"))
+    row = next(
+        row for group in overview.context["groups"] for row in group["rows"] if row["entry"]["key"] == key
+    )
+    assert row["figures"]["running"] == 1 and row["mine"] and row["category"]["key"] == "executable"
+
+    section = client.get(reverse("management:process-detail", args=[process.pk]))
+    assert reverse("management:process-monitoring-detail", args=[key]) in section.content.decode()
+
+    assert (
+        client.get(reverse("management:process-monitoring-detail", args=["itprocess:nothing"])).status_code
+        == 404
+    )
+
+
+def test_a_reader_outside_the_process_unit_cannot_monitor_it(client, actors, process, user_factory):
+    adopt(actors, process, ONE_TASK)
+    key = f"itprocess:{process.pk}"
+    outsider = user_factory(role=None)
+    assert key not in monitoring.readable_processes(outsider)
+
+
+def test_targets_alert_the_assignee_and_escalate_to_the_owner(actors, process, user_factory):
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    key = f"itprocess:{process.pk}"
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    with pytest.raises(ValidationError):  # only the deployment's stays take targets
+        monitoring.set_targets(manager, key, {"EE-0953": 2})
+    monitoring.set_targets(manager, key, {"UT-0952": 2})
+    assert monitoring.targets(key) == {"UT-0952": 2}
+    begin(starter, process)
+    alerts = Notification.objects.filter(dedup_key__startswith="process-overdue:")
+    now = timezone.now()
+
+    assert monitoring.alert_overdue(now=now + timedelta(days=3))["sent"] == 1
+    assert alerts.get().recipient == starter
+    assert monitoring.alert_overdue(now=now + timedelta(days=10))["sent"] == 2
+    summary = alerts.get(recipient=owner)
+    assert process.name in summary.title and key in summary.link
+    assert monitoring.owner_for(key, process.unit_id) == owner.pk
+
+
+def test_the_owner_panel_includes_the_executable_process(actors, process):
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    instance = begin(starter, process)
+    work.transition_task(actor=starter, task=open_task(instance), action="done")
+    run_jobs()
+    key = f"itprocess:{process.pk}"
+    today = timezone.localdate()
+    assert monitoring.panel(owner, today - timedelta(days=1), today)[key]["completed"] == 1
+    assert monitoring.owners(owner)[key] == {owner.pk}
+
+
+def test_maintenance_ignores_executable_processes(actors, process):
+    adopt(actors, process, ONE_TASK)
+    instance = begin(actors[0], process)
+    observed = execution(instance)
+    monitoring.reconcile()  # loops only over the instrumented workflows' records
+    monitoring.rebuild(observed)  # nothing to replay: the engine wrote it
+    observed.refresh_from_db()
+    assert (observed.state, observed.divergence, observed.needs_rebuild) == ("RUNNING", "", False)
+    assert observed.occurrences.count() == 1 and observed.events.count() == 2

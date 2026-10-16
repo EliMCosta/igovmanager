@@ -1,0 +1,117 @@
+# Executable processes
+
+[Workflows](README.md) · [Process catalog](process-catalog.md) · [Execution monitoring](process-execution-monitoring.md) · [Process connectors](../reference/integrations.md#process-connectors)
+
+An organizational process can be **executed by the platform**: its approved TO BE model compiles to a deployment, and the engine runs instances of it. People get tasks, timers and messages move the instances, service tasks act on the platform or call external systems, and monitoring observes every instance. A process whose model is not executable stays documentary and is executed outside the platform.
+
+## Modeling an executable TO BE
+
+Mark the process **Executable** in the modeler of the TO BE. Approving the model compiles it. Every problem is reported with the code of the element it concerns, such as `UT-0003: Choose who performs this task.`, and blocks the approval. A model holds one executable process; draw it in an expanded pool when the model has a collaboration.
+
+**Element codes.** Every element gets a readable code: a type prefix and a number of the process sequence, such as `UT-0003` for a user task or `GX-0007` for an exclusive gateway. The server assigns the codes and keeps them while the element stays in the model's lineage, so a number is never reused. The modeler shows the code read-only; the id field cannot be edited. Incidents, tasks, monitoring and the API name elements by code, shown with the process code (`BPM.UT-0003`).
+
+The **Execution** group of the properties panel holds what the engine needs: the performer of a task, its unit, task template and due time, the trigger of a start event, the action of a service task, the connector of a call, and so on.
+
+| Element | Prefix | What the engine does |
+| --- | --- | --- |
+| Start event: none, message, timer, conditional | `SE` | Starts an instance: by a person or the API (none), a message, a timer, or a record event. A start inside a subprocess takes no trigger. |
+| User task | `UT` | Creates a platform task for its performer, with an optional task template, presets (`govtic:preset`) and due time. Completing the task merges the task's custom fields into the instance variables. |
+| Manual task | `MT` | Like a user task, confirmed when done outside the platform. |
+| Task (generic) | `T` | Passes through: it documents a step done outside the platform. |
+| Service task | `ST` | Runs its action (`set`, `notify`, `createTask`, `updateRecord`, `http`). |
+| Send task, message throw event | `SD`, `IT` | Sends a message to another process, or calls a connector; without a target it is only recorded. |
+| Receive task, message catch event | `RC`, `IC` | Waits for a message, matched by name and correlation key. |
+| Timer catch event | `IC` | Waits for a date, a duration or a cycle. |
+| Boundary event: timer, message, error | `BE` | Interrupts its activity (or not, for timers and messages); an error boundary always interrupts. |
+| Exclusive gateway | `GX` | Takes the first flow whose condition holds, else the default flow. With one outgoing flow it merges. |
+| Parallel gateway | `GP` | Splits into every flow; with several incoming flows it waits for all of them. |
+| Event-based gateway | `GE` | Waits for the events after it; the first to fire wins. |
+| Subprocess | `SP` | Runs its inner flow from its one start event without a trigger. |
+| Call activity | `CA` | Calls another process (by code) as a child instance, or a task template (`task-template:<id>`) as a task performed as its lane says. |
+| End event: none, error | `EE` | Ends its path; an error end throws its error code to the boundaries around it, else the instance fails. |
+
+Gateways other than these, signal, escalation, compensation and link events, and multi-instance activities are refused.
+
+## Expressions
+
+Conditions, correlation keys, parameters and expression performers use one safe expression language, a small subset of Python syntax over the instance variables:
+
+- values: numbers, texts in quotes, `true`, `false`, `null`, lists `[1, 2]`;
+- variables by name; `a.b` and `a["b"]` read the key `b` of the record `a`, `a[0]` a position of a list; a missing key is `null`;
+- operators: `and`, `or`, `not`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not in`, `+`, `-`, `*`, `/`, `%`;
+- functions: `len`, `lower`, `upper`, `today()` (the local date as `YYYY-MM-DD`).
+
+Equality never converts kinds (`1 == true` is false). Only numbers with numbers, or texts with texts, can be ordered. Texts and lists can be added. Expressions are limited to 1,000 characters; numbers to 10^15; texts and lists to 10,000 items. Besides the variables, `business_key` and `starter` (the user id of who started the instance) are available.
+
+A field written as `=expression` (a performer, a due time, a timer) is evaluated; otherwise it is taken as written. A failing expression opens an incident on its element.
+
+**Timers and due times** are ISO 8601: a date (`2026-11-01` or `2026-11-01T09:00:00Z`, with a time zone), a duration (`P3D`, `PT4H`, `P2W`) or a cycle (`R3/PT1H`, `R3/2026-11-01T09:00:00Z/P1D`, 1 to 1,000 repetitions). A task's due time counts working days of the institutional calendar.
+
+## Performers
+
+A user task, a manual task, a lane, or the `to` parameter of `notify` and `createTask` names who acts:
+
+| Performer | Who |
+| --- | --- |
+| `starter` | The user who started the instance (else the process owner). |
+| `owner` | The process owner. |
+| `user:<id>` | That active user. |
+| `role:<code>` | Anyone holding the access role in the task unit (a pool task). |
+| `capability:<code>` | Anyone holding the capability in the task unit (a pool task). |
+| `=expression` | The active user whose id the expression gives. |
+
+A task without its own performer takes its lane's (or the enclosing lane's); a task without either is refused. The task unit is the task's own, else its lane's, else the process unit.
+
+## Triggers
+
+| Start | How it starts |
+| --- | --- |
+| None | A person with the process operate permission (the owner, or process managers of its unit) on the process page, section **Execution**, or `POST /api/v1/portfolio/processes/<id>/instances/` (with `element`, `variables`, `business_key` and `test`). |
+| Message | `POST /api/v1/portfolio/processes/<id>/messages/` with `name`, `correlation_key`, `payload` and optionally `test`. The message goes to the one element waiting for that name and key, else starts an instance at the message start (the key becomes its business key and the payload its variables). An `Idempotency-Key` header makes a repeated call return the first result; the same key with another message is refused with 422. Several waiting elements answer 409, nothing waiting 404. |
+| Timer | At its date, after its duration from the deployment, or on each cycle repetition. A start missed while the worker was down fires once and moves to its next time. |
+| `task.created` | A message start with this trigger starts when a platform task is created, optionally only for one task template. |
+| `record.created`, `record.updated` | A conditional start for tasks, projects, change assessments or contracts. The record's fields are the `record` variable. With a condition, an update starts the process only when the condition turns from false to true. |
+
+Starts run as jobs after the triggering operation commits. Tasks created by the engine never start processes.
+
+## Service actions and connectors
+
+| Action | Parameters | Effect |
+| --- | --- | --- |
+| `set` | One expression per variable | Sets the variables. |
+| `notify` | `to`, `title`, `message` | Notifies the performer: one user, or the eligible users of a role or capability in the instance unit (at most 50). A test run notifies only its starter. |
+| `createTask` | `title`, `to`, `description`, `template`, `unit`, `due_in` | Creates a task as the process owner; its id goes to the result variable. A test run creates none. |
+| `updateRecord` | `action` (quoted, such as `'done'`), `justification` | Moves the task the instance is about (started by a task trigger) as the process owner. A test run moves nothing. |
+| `http` | Any, sent as the JSON body | Calls a connector (`connector`, `method`, relative `path`); a 2xx answer fills the result variable. |
+
+An action that fails is the error `SERVICE`, caught by a boundary with that code or a catch-all boundary, else a SERVICE incident. Calls and their errors (`HTTP_<status>`, `HTTP_ERROR`) are described under [process connectors](../reference/integrations.md#process-connectors). Connectors are managed under **Processes → Process instances → Connectors**; their origins must be listed in `BPMS_ALLOWED_ORIGINS`, or `BPMS_ALLOWED_PRIVATE_ORIGINS` for private addresses (see [configuration](../reference/configuration.md)).
+
+## Governance
+
+An executable TO BE goes live as any process version: a **critical** process through a release with a pilot (test) stage and a production stage under an approved normal change; any other process when its owner adopts the version, which records a standard change. See [process lifecycle](process-catalog.md#process-lifecycle).
+
+Before it goes live, the version can be piloted with **test runs** (the **Test run** box on the process page, or `test: true` in the API): a planned process starts only test instances of its pilot version, and a critical one only once that version is deployed on a test stage. Test instances are marked as such, their tasks are titled "Test", they notify only their starter, create and move no records, call nothing, exchange messages only with other test instances, and are not counted by monitoring.
+
+## Lifecycle effects
+
+- A **suspended** or **retiring** process starts no new instances; running instances continue.
+- A process cannot be **retired** while it has running instances.
+- Each instance runs to its end on the deployment it started with, whatever version is adopted later.
+
+Operators (the process owner or process managers of its unit) cancel instances and settle incidents on the instance page: **Retry** enters the element again, **Resolve** ends that path.
+
+## Monitoring
+
+Each real instance is an observed execution of its process, keyed `itprocess:<process id>`, written by the engine in the same transaction as the move. Its stays are the user, manual and receive tasks, call activities, subprocesses and intermediate catch events; the responsible of a task stay is the task assignee. The execution is completed when the instance completes and cancelled when it is terminated or fails, with that end as its outcome. A monitoring write that fails is logged and never stops the engine.
+
+The process page links to **Monitoring**, and the process appears under **Executable processes** in the monitoring panel next to the GovTIC workflows. Queues, stays, targets, late-work alerts (escalated to the process owner) and indicators prepared from observed executions work as for the [instrumented workflows](process-execution-monitoring.md). Executions of an executable process cannot be corrected: the engine's tokens are the record.
+
+## Limits of this version
+
+- Messages are not buffered: a message that finds nothing waiting is refused.
+- Instances cannot be suspended; only cancelled.
+- Variables belong to the instance; there are no local variables of a subprocess or task.
+- A call activity copies all the caller's variables to the child, and the child's variables are merged whole into the caller's when it completes.
+- Durations take weeks, days, hours, minutes and seconds; years and months are not supported.
+- A record or task event missed while its trigger's observer failed is not replayed from the audit log.
+- Instances started before monitoring was enabled are not observed; maintenance does not rebuild executions from the tokens.

@@ -452,7 +452,7 @@ def start(request, pk):
             )
         except ValueError as exc:
             raise Http404 from exc
-        if operation[0] not in process_execution.BY_PROCESS:
+        if process_execution.instrumented(operation[0]) is None:
             raise Http404
         try:
             evidence = process_execution.operational_origin(request.user, process, *operation)

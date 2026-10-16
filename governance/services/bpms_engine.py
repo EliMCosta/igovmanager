@@ -52,7 +52,7 @@ from governance.bpms_models import (
     usable_connectors,
 )
 from governance.release_models import ReleaseStage
-from governance.services import bpm
+from governance.services import bpm, bpms_projection
 from governance.services.bpmn_ids import display_code
 from governance.services.bpms_expr import CYCLE, DURATION, ExpressionError, evaluate, next_time
 from work.adapters import SourceTaskSpec
@@ -217,6 +217,7 @@ def _start_at(
     record_transition(
         instance, actor, "BPMS_INSTANCE_STARTED", metadata={"element": element_id, "test": is_test}
     )
+    bpms_projection.started(instance)
     _enqueue(
         key or f"bpms-start:{instance.pk}",
         kind="start",
@@ -605,9 +606,11 @@ def _enter(token):
                 SUBSCRIBE[event["type"]](token, ident, event)
     except ExpressionError as exc:
         _detach(token)
-        return _incident(token, Kind.EXPRESSION, str(exc))
-    node = graph["nodes"][token.element_id]
-    ENTER[node["kind"]](token, node)
+        _incident(token, Kind.EXPRESSION, str(exc))
+    else:
+        node = graph["nodes"][token.element_id]
+        ENTER[node["kind"]](token, node)
+    bpms_projection.entered(token)  # after the element: its task and assignee exist
 
 
 def _leave(token, node=None, *, at=None):
@@ -649,6 +652,7 @@ def _close(token, state, *, at=None):
         token.note = ""
     token.save(update_fields=["state", "wait", "left_at", "note", "updated_at"])
     _detach(token)
+    bpms_projection.left(token)
 
 
 def _detach(token):
@@ -1039,6 +1043,7 @@ def _finish(instance, state, actor=None, **metadata):
     instance.save()
     instance.subscriptions.filter(active=True).update(active=False)
     record_transition(instance, actor, f"BPMS_INSTANCE_{ENDINGS[state]}", metadata=metadata)
+    bpms_projection.finished(instance)
     if instance.parent_token_id:
         _enqueue(
             f"bpms-child-done:{instance.pk}",

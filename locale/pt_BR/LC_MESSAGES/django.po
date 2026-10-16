@@ -69952,3 +69952,18 @@ msgstr "A resposta declarou um tamanho inválido."
 
 msgid "The call took longer than 10 seconds."
 msgstr "A chamada levou mais de 10 segundos."
+
+msgid "Entered %(activity)s"
+msgstr "Entrou em %(activity)s"
+
+msgid "Left %(activity)s"
+msgstr "Saiu de %(activity)s"
+
+msgid "Executable processes count no returns; an activity entered again shows as a further attempt."
+msgstr "Processos executáveis não contam devoluções; uma atividade em que se entra de novo aparece como mais uma tentativa."
+
+msgid "Executable processes"
+msgstr "Processos executáveis"
+
+msgid "The version in force, as the platform executes it. Badges show the instances waiting in each activity."
+msgstr "A versão em vigor, como a plataforma a executa. Os marcadores mostram as instâncias aguardando em cada atividade."

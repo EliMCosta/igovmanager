@@ -23,6 +23,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
@@ -332,6 +333,50 @@ def counted_by_volume(key) -> bool:
     return getattr(BY_PROCESS.get(key), "volume", False)
 
 
+EXECUTABLE = "itprocess:"
+# Executable processes: the engine writes their executions (bpms_projection); readers of the process read them.
+ENGINE = SimpleNamespace(
+    roles=(CapabilityCode.PROCESSES_MANAGE, CapabilityCode.PROCESSES_REVIEW),
+    steps={},
+    rework_definition=_(
+        "Executable processes count no returns; an activity entered again shows as a further attempt."
+    ),
+)
+
+
+def instrumented(key):
+    """How a monitored process is observed: its catalog instrumentation, or the engine's; None if unknown."""
+    return ENGINE if key.startswith(EXECUTABLE) else BY_PROCESS.get(key)
+
+
+def source(key) -> dict | None:
+    """What the monitoring pages show of a process: entry (key, code, name), its activity nodes, the
+    activities a stay can be in, the observed steps and a ``diagram`` callable; None if unknown."""
+    if key.startswith(EXECUTABLE):
+        from governance.services import bpms_projection
+
+        return bpms_projection.source(key)
+    if key not in BY_PROCESS:
+        return None
+    entry = reference.localized(reference.get(key))
+    steps = getattr(BY_PROCESS[key], "steps", {})  # volume workflows count operations, not steps
+    return {
+        "entry": entry,
+        "name": entry["name"],
+        "nodes": {node["id"]: node for node in entry.get("nodes", [])},
+        "activities": list(dict.fromkeys(step.to for step in steps.values() if step.to)),
+        "steps": steps,
+        "diagram": lambda: reference.localized(reference.snapshot(key)).get("xml", ""),
+    }
+
+
+def supports(process, key) -> bool:
+    """Whether executions of ``key`` measure ``process``: a workflow supporting it, or its own engine runs."""
+    if key == f"{EXECUTABLE}{process.pk}":
+        return True
+    return key in BY_PROCESS and key in process.workflow_keys
+
+
 OBSERVED = frozenset(pair for item in REGISTRY for pair in item.observed)
 
 # Catalog processes whose platform records are observed only partly, with the reason.
@@ -347,8 +392,12 @@ def element_id(node: dict) -> str:
     return f"{prefix}_{node['id']}"
 
 
-def definition_for(process_key: str) -> ProcessDefinition:
-    """The definition version in force now; earlier events keep the version they were recorded with."""
+def definition_for(process_key: str) -> ProcessDefinition | None:
+    """The definition version in force now; earlier events keep the version they were recorded with.
+
+    An executable process's definitions are written with its instances: the latest, if any."""
+    if process_key.startswith(EXECUTABLE):
+        return ProcessDefinition.objects.filter(key=process_key).order_by("-created_at", "-pk").first()
     instrumentation = BY_PROCESS[process_key]
     entry = reference.get(process_key)
     version = reference.catalog()["version"]
@@ -543,6 +592,8 @@ def correct_event(event: ProcessEvent, actor, *, occurred_at: datetime, reason: 
 
 
 def can_correct(actor, execution) -> bool:
+    if execution.process_key.startswith(EXECUTABLE):
+        return False  # the engine's tokens are the record; there is no later decision to date
     return has_action_capability(
         actor, CapabilityCode.PROCESSES_MANAGE, "update", unit_id=str(execution.unit_id or "")
     )
@@ -611,6 +662,8 @@ def replay(events, steps: dict[str, Step]) -> dict:
 
 def rebuild(execution: ProcessExecution) -> None:
     """Rewrite the projection; on failure flag it for the maintenance job instead of failing the operation."""
+    if execution.process_key.startswith(EXECUTABLE):
+        return  # the engine writes it as the instance moves; it has no events to replay
     try:
         with transaction.atomic():
             events = list(ProcessEvent.objects.filter(execution=execution))
@@ -776,7 +829,7 @@ def freshness() -> dict:
 
 def executions(actor, process_key: str, *, analysis: bool = True):
     """Executions of one process the actor may read; the only entry point for every view and aggregate."""
-    instrumentation = BY_PROCESS[process_key]
+    instrumentation = instrumented(process_key)
     scope = scope_queryset if analysis else authorized_queryset
     return restricted(
         scope(ProcessExecution.objects.filter(process_key=process_key), actor, roles=instrumentation.roles),
@@ -787,7 +840,7 @@ def executions(actor, process_key: str, *, analysis: bool = True):
 
 def restricted(queryset, actor, process_key: str):
     """Narrow executions to the records the domain lets the actor read, where unit scope is not enough."""
-    visible = getattr(BY_PROCESS[process_key], "visible", None)
+    visible = getattr(instrumented(process_key), "visible", None)
     records = visible(actor) if visible else None
     if records is None:
         return queryset
@@ -868,15 +921,17 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
     for key, activity, target_days in ActivityTarget.objects.values_list(
         "process_key", "activity", "target_days"
     ):
-        if key in BY_PROCESS and not getattr(BY_PROCESS[key], "volume", False):
+        if instrumented(key) and not counted_by_volume(key):
             all_targets[key][activity] = target_days
     users = get_user_model().objects.filter(is_active=True)
     alerts = Notification.objects.filter(dedup_key__startswith=f"{ALERT_KEY}:")
     already = alerts.count()
     late_work, updated = set(), 0
     for key, targets_ in all_targets.items():
-        entry = reference.localized(reference.get(key))
-        names = {node["id"]: node["name"] for node in entry.get("nodes", [])}
+        found = source(key)
+        if found is None:
+            continue
+        names = {node: row["name"] for node, row in found["nodes"].items()}
         owners_by_unit, owner_late, owner_week = {}, defaultdict(set), defaultdict(set)
         open_stays = Prefetch(
             "occurrences",
@@ -936,7 +991,7 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
             summary = f"{ALERT_KEY}:owner:{key}:{user.pk}"  # four parts, like a stay's base below
             late_work.add(f"{summary}:")
             count = len(owner_late[user.pk])
-            title = gettext("Late work in %(workflow)s") % {"workflow": entry["name"]}
+            title = gettext("Late work in %(workflow)s") % {"workflow": found["name"]}
             message = ngettext(
                 "%(count)s execution is past its target; %(week)s of them by a week or more.",
                 "%(count)s executions are past their target; %(week)s of them by a week or more.",
@@ -986,6 +1041,14 @@ def _linking_processes(queryset=None):
 
 def owner_for(process_key: str, unit_id) -> int | None:
     """Owner of the organizational process this workflow supports, nearest to the unit up its branch."""
+    if process_key.startswith(EXECUTABLE):
+        from governance.models import ITProcess
+
+        return (
+            ITProcess.objects.filter(pk=process_key.removeprefix(EXECUTABLE))
+            .values_list("owner", flat=True)
+            .first()
+        )
     if not unit_id:
         return None
     owners = {unit: owner for unit, owner, keys in _linking_processes() if process_key in keys}
@@ -1000,9 +1063,12 @@ def owners(actor) -> dict[str, set[int]]:
     from governance.services import bpm
 
     found = defaultdict(set)
-    for _unit, owner, keys in _linking_processes(bpm.processes(actor)):
+    visible = bpm.processes(actor)
+    for _unit, owner, keys in _linking_processes(visible):
         for key in keys:
             found[key].add(owner)
+    for pk, owner in executable_processes(visible).values_list("pk", "owner"):
+        found[f"{EXECUTABLE}{pk}"].add(owner)
     return found
 
 
@@ -1022,7 +1088,7 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
         all_targets[key][activity] = target_days
     scopes, groups = {}, defaultdict(list)
     for key in readable_processes(actor):
-        roles = BY_PROCESS[key].roles
+        roles = instrumented(key).roles
         if roles not in scopes:  # None: global reach; otherwise the units these capabilities reach
             scopes[roles] = (
                 None
@@ -1030,7 +1096,7 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
                 else frozenset(permitted_unit_ids(actor, list(roles)))
             )
         # A workflow whose domain restricts records further is computed on its own.
-        groups[scopes[roles], key if getattr(BY_PROCESS[key], "visible", None) else ""].append(key)
+        groups[scopes[roles], key if getattr(instrumented(key), "visible", None) else ""].append(key)
 
     def in_scope(queryset, units):
         # authorized_queryset over unit_id, resolved once per scope, then the request's analysis filter.
@@ -1040,7 +1106,7 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
 
     rows = {}
     for (units, own), keys in groups.items():
-        volumes = [key for key in keys if getattr(BY_PROCESS[key], "volume", False)]
+        volumes = [key for key in keys if counted_by_volume(key)]
         cases = [key for key in keys if key not in volumes]
         if volumes:
             counted = in_scope(OperationalEvent.objects.filter(process_key__in=volumes), units)
@@ -1102,22 +1168,35 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
     return rows
 
 
+def executable_processes(queryset):
+    """The processes of ``queryset`` that run on the engine (they have a deployment)."""
+    from governance.bpms_models import ProcessDeployment
+
+    return queryset.filter(pk__in=ProcessDeployment.objects.values("process_id"))
+
+
 def readable_processes(actor) -> list[str]:
+    from governance.models import ITProcess
+
     reads = {}  # capability -> held; workflows share most of their capabilities
     for capability in {role for instrumentation in BY_PROCESS.values() for role in instrumentation.roles}:
         reads[capability] = has_action_capability(actor, capability, "read")
+    executable = executable_processes(authorized_queryset(ITProcess.objects.all(), actor, roles=ENGINE.roles))
     return [
-        key
-        for key, instrumentation in BY_PROCESS.items()
-        if any(reads[role] for role in instrumentation.roles)
+        *(
+            key
+            for key, instrumentation in BY_PROCESS.items()
+            if any(reads[role] for role in instrumentation.roles)
+        ),
+        *(f"{EXECUTABLE}{pk}" for pk in executable.values_list("pk", flat=True)),
     ]
 
 
 def unobserved(actor, process_key: str):
     """Open source records in the actor's scope that have no observed execution."""
-    instrumentation = BY_PROCESS[process_key]
-    if getattr(instrumentation, "volume", False):
-        return ProcessExecution.objects.none()  # no cases: nothing can be left unobserved
+    instrumentation = instrumented(process_key)
+    if instrumentation is ENGINE or getattr(instrumentation, "volume", False):
+        return ProcessExecution.objects.none()  # the engine observes every instance; volumes have no cases
     queryset = instrumentation.open_records(process_key)
     if instrumentation.unit_field:
         queryset = scope_queryset(
@@ -1365,7 +1444,8 @@ def set_targets(actor, process_key: str, values: dict[str, int | None]) -> None:
     """Replace the process's targets; a missing or empty value removes that target."""
     if not can_set_targets(actor):
         raise PermissionDenied
-    allowed = {""} | {step.to for step in BY_PROCESS[process_key].steps.values() if step.to}
+    found = source(process_key)
+    allowed = {""} | set(found["activities"] if found else ())
     if set(values) - allowed:
         raise ValidationError(gettext("Targets apply only to the activities this process is observed in."))
     for activity, days_ in values.items():
@@ -1426,13 +1506,13 @@ def operational_origin(actor, process, key: str, measure: str, start: date, end:
 
     The population is the one a prepared measurement uses: the workflow's executions in the process unit's branch.
     """
-    if key not in BY_PROCESS or getattr(BY_PROCESS[key], "volume", False) or key not in process.workflow_keys:
+    if counted_by_volume(key) or not supports(process, key):
         raise ValidationError(gettext("Choose a monitored workflow that supports this process."))
     if measure not in OperationalMeasure.values:
         raise ValidationError(gettext("Choose a measure."))
     if not any(
         has_action_capability(actor, role, "read", unit_id=str(process.unit_id))
-        for role in BY_PROCESS[key].roles
+        for role in instrumented(key).roles
     ):
         raise PermissionDenied(gettext("You cannot read the executions this measurement is based on."))
     if end < start or end > timezone.localdate():
@@ -1460,12 +1540,12 @@ def operational_origin(actor, process, key: str, measure: str, start: date, end:
 
 def origin_text(snapshot: dict) -> str:
     """The frozen operational evidence of an improvement, in the reader's language."""
-    entry = reference.get(snapshot["process_key"])
+    found = source(snapshot["process_key"])
     text = gettext(
         "%(measure)s of %(workflow)s from %(start)s to %(end)s: %(value)s over %(population)s executions."
     ) % {
         "measure": OperationalMeasure(snapshot["measure"]).label,
-        "workflow": reference.localized(entry)["name"] if entry else snapshot["process_key"],
+        "workflow": found["name"] if found else snapshot["process_key"],
         "start": snapshot["period"][0],
         "end": snapshot["period"][1],
         "value": snapshot["value"],
@@ -1497,10 +1577,10 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
     source = getattr(indicator, "operational_source", None)
     process = indicator.process
     key = (source.workflow_key or process.reference_key) if source and process else ""
-    if key not in BY_PROCESS or key not in process.workflow_keys:
+    if not process or not supports(process, key):
         raise ValidationError(gettext("This indicator is not linked to an instrumented process."))
     _require_action(actor, INDICATOR_WRITE_ROLES, "create", indicator.unit_id)
-    instrumentation = BY_PROCESS[key]
+    instrumentation = instrumented(key)
     if not any(
         has_action_capability(actor, role, "read", unit_id=str(process.unit_id))
         for role in instrumentation.roles
@@ -1528,7 +1608,7 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
         "period_fully_observed": bool(first and first <= since),
         "excluded_partial": result["excluded"],
         "target_days": target,
-        "catalog_version": definition_for(key).catalog_version,
+        "catalog_version": getattr(definition_for(key), "catalog_version", ""),
     }
     value = Decimal(str(round(result["value"], 4)))
     digest = _digest(source.measure, value, result["population"])

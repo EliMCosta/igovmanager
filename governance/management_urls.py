@@ -1373,7 +1373,7 @@ urlpatterns = [
         label=gettext_lazy("Execution monitoring"),
     ),
     nav_path(
-        "portfolio/processes/monitoring/<slug:key>/",
+        "portfolio/processes/monitoring/<str:key>/",
         process_execution.process,
         name="process-monitoring-detail",
         item="processes",
@@ -1381,7 +1381,7 @@ urlpatterns = [
         label_source="entry.name",
     ),
     nav_path(
-        "portfolio/processes/monitoring/<slug:key>/executions/",
+        "portfolio/processes/monitoring/<str:key>/executions/",
         process_execution.execution_list,
         name="process-execution-list",
         item="processes",
@@ -1390,7 +1390,7 @@ urlpatterns = [
         list_destination=True,
     ),
     nav_path(
-        "portfolio/processes/monitoring/<slug:key>/targets/",
+        "portfolio/processes/monitoring/<str:key>/targets/",
         process_execution.targets_save,
         name="process-monitoring-targets",
         item="processes",
@@ -1398,7 +1398,7 @@ urlpatterns = [
         label_source="entry.name",
     ),
     nav_path(
-        "portfolio/processes/monitoring/<slug:key>/indicator-source/",
+        "portfolio/processes/monitoring/<str:key>/indicator-source/",
         process_execution.indicator_source,
         name="process-monitoring-indicator-source",
         item="processes",
@@ -1406,7 +1406,7 @@ urlpatterns = [
         label_source="entry.name",
     ),
     nav_path(
-        "portfolio/processes/monitoring/<slug:key>/measurements/prepare/",
+        "portfolio/processes/monitoring/<str:key>/measurements/prepare/",
         process_execution.measurement_prepare,
         name="process-monitoring-measurement-prepare",
         item="processes",

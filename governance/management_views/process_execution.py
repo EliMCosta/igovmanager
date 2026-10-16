@@ -37,7 +37,7 @@ from governance.models import (
     ProcessExecution,
 )
 from governance.process_links import documentation_allowed, linked_process_ids
-from governance.services import bpm
+from governance.services import bpm, bpms_projection
 from governance.services import process_execution as monitoring
 
 DEFAULT_DAYS = 90
@@ -79,16 +79,18 @@ def _period(request) -> tuple[date, date, PeriodForm]:
     return initial["start"], initial["end"], form
 
 
-def _require_process(request, key):
-    if key not in monitoring.BY_PROCESS:
+def _require_process(request, key) -> dict:
+    """The monitored process's ``monitoring.source``, if the user reads its executions."""
+    found = monitoring.source(key)
+    if found is None:
         raise Http404
     if key not in monitoring.readable_processes(request.user):
         raise PermissionDenied
-    return reference.localized(reference.get(key))
+    return found
 
 
-def _activity_names(key) -> dict[str, str]:
-    return {node["id"]: node["name"] for node in reference.localized(reference.get(key)).get("nodes", [])}
+def _activity_names(found) -> dict[str, str]:
+    return {node: row["name"] for node, row in found["nodes"].items()}
 
 
 def _catalog_access(request):
@@ -152,6 +154,21 @@ def overview(request: HttpRequest) -> HttpResponse:
         row["owners"] = sorted(names[pk] for pk in owners.get(key, ()))
         row["mine"] = request.user.pk in owners.get(key, ())
         rows.append(row)
+    executable = {"key": "executable", "name": gettext("Executable processes")}
+    for process in monitoring.executable_processes(bpm.processes(request.user)).order_by("code"):
+        key = f"{monitoring.EXECUTABLE}{process.pk}"
+        rows.append(
+            {
+                "entry": {"key": key, "code": process.code, "name": process.name},
+                "status": "INSTRUMENTED",
+                "note": "",
+                "category": executable,
+                "figures": figures.get(key),
+                "health": _health(figures[key]) if key in figures else "",
+                "owners": sorted(names[pk] for pk in owners.get(key, ())),
+                "mine": request.user.pk in owners.get(key, ()),
+            }
+        )
     categories = {row["category"]["key"]: row["category"]["name"] for row in rows}
     filters = {
         "category": request.GET.get("category", "") if request.GET.get("category") in categories else "",
@@ -233,8 +250,7 @@ def _institutional(request, key):
         source = getattr(indicator, "operational_source", None)
         other_workflow = ""
         if source and (effective := source.workflow_key or indicator.process.reference_key) != key:
-            entry = reference.get(effective)
-            other_workflow = reference.localized(entry)["name"] if entry else effective
+            other_workflow = (monitoring.source(effective) or {}).get("name", effective)
             source = None
         approved = list(
             IndicatorMeasurement.objects.filter(indicator=indicator, state=MeasurementState.APPROVED)
@@ -262,7 +278,7 @@ def _institutional(request, key):
                 )
                 and any(
                     has_action_capability(request.user, role, "read", unit_id=str(indicator.process.unit_id))
-                    for role in monitoring.BY_PROCESS[key].roles
+                    for role in monitoring.instrumented(key).roles
                 ),
                 "can_link": has_action_capability(
                     request.user,
@@ -285,7 +301,7 @@ def _improvement(user, key, summary, started) -> dict | None:
     processes = [
         process
         for process in bpm.processes(user).order_by("name")
-        if key in process.workflow_keys
+        if monitoring.supports(process, key)
         and has_action_capability(user, bpm.CAP, "create", unit_id=str(process.unit_id))
     ]
     if not processes:
@@ -350,7 +366,8 @@ def _volume_page(request, key, entry):
 
 @monitoring_read_required
 def process(request: HttpRequest, key: str) -> HttpResponse:
-    entry = _require_process(request, key)
+    found = _require_process(request, key)
+    entry = found["entry"]
     if monitoring.counted_by_volume(key):
         return _volume_page(request, key, entry)
     start, end, form = _period(request)
@@ -358,10 +375,10 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
     targets = monitoring.targets(key)
     summary = monitoring.summary(queryset, start, end, targets=targets)
     stays = monitoring.stays(queryset, start, end, targets=targets)
-    names = _activity_names(key)
+    names = _activity_names(found)
     for row in stays:
         row["name"] = names.get(row["activity"], row["activity"])
-    mapped = dict.fromkeys(step.to for step in monitoring.BY_PROCESS[key].steps.values() if step.to)
+    mapped = found["activities"]
     target_fields = [
         {"activity": "", "name": gettext("Whole execution"), "days": targets.get("")},
         *(
@@ -380,9 +397,8 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
         None,
     )
     definition = monitoring.definition_for(key)
-    snapshot = reference.localized(reference.snapshot(key))
-    # Ids come from the catalog nodes: the activities stored with an older definition may predate them.
-    nodes = {node["id"]: node for node in reference.get(key).get("nodes", [])}
+    # Ids come from the current nodes: the activities stored with an older definition may predate them.
+    nodes = found["nodes"]
     overlays = {
         monitoring.element_id(nodes[row["activity"]]): row["queue"]
         for row in stays
@@ -409,12 +425,12 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
             "institutional": institutional,
             "measure_choices": OperationalMeasure.choices,
             "default_period": (last_month.replace(day=1), last_month),
-            "rework_definition": monitoring.BY_PROCESS[key].rework_definition,
+            "rework_definition": monitoring.instrumented(key).rework_definition,
             "target_fields": target_fields,
             "can_set_targets": monitoring.can_set_targets(request.user),
             "improvement": _improvement(request.user, key, summary, end <= today),
             "definition": definition,
-            "editor_config": {"xml": snapshot.get("xml", ""), "editable": False, "overlays": overlays},
+            "editor_config": {"xml": found["diagram"](), "editable": False, "overlays": overlays},
             "period_form": form,
             "start": start,
             "end": end,
@@ -429,13 +445,14 @@ FILTER_STATES = {state.value for state in ExecutionState}
 
 @monitoring_read_required
 def execution_list(request: HttpRequest, key: str) -> HttpResponse:
-    entry = _require_process(request, key)
+    found = _require_process(request, key)
+    entry = found["entry"]
     if monitoring.counted_by_volume(key):
         raise Http404  # no cases to list
     queryset = monitoring.executions(request.user, key).select_related("unit")
-    names = _activity_names(key)
+    names = _activity_names(found)
     # Only activities some event enters can hold a queue; gateways and events never do.
-    targets = {step.to for step in monitoring.BY_PROCESS[key].steps.values() if step.to}
+    targets = set(found["activities"])
     waiting = {activity: name for activity, name in names.items() if activity in targets}
     filters = {}
     if (state := request.GET.get("state", "")) in FILTER_STATES:
@@ -551,6 +568,8 @@ def _readable_execution(user, pk) -> ProcessExecution:
 
 
 def _source_url(execution) -> str:
+    if execution.subject_type == bpms_projection.SUBJECT:
+        return reverse("management:process-instance-detail", args=[execution.subject_id])
     if execution.subject_type == "governance.guidingdocumentrevision":
         document_id = (
             GuidingDocumentRevision.objects.filter(pk=execution.subject_id)
@@ -576,8 +595,15 @@ class CorrectionForm(forms.Form):
 @monitoring_read_required
 def execution_detail(request: HttpRequest, pk) -> HttpResponse:
     execution = _readable_execution(request.user, pk)
-    names = _activity_names(execution.process_key)
-    steps = monitoring.BY_PROCESS[execution.process_key].steps
+    found = monitoring.source(execution.process_key)
+    if found is None:
+        raise Http404
+    # Names of the version it ran, then of the current one.
+    names = {
+        **{row["id"]: row["name"] for row in execution.definition.activities},
+        **_activity_names(found),
+    }
+    steps = found["steps"]
     events = list(
         ProcessEvent.objects.filter(execution=execution)
         .select_related("audit_event", "actor", "responsible", "definition")
@@ -585,7 +611,7 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     corrected = {event.corrects_id for event in events if event.corrects_id}
     for event in events:
-        event.label = steps[event.code].label
+        event.label = steps[event.code].label if steps else bpms_projection.label(event, names)
         event.superseded = event.pk in corrected
     occurrences = list(execution.occurrences.select_related("responsible"))
     for occurrence in occurrences:
@@ -598,7 +624,7 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
             "reference_tab": "monitoring",
             **_catalog_access(request),
             "monitoring_tab": "executions",
-            "entry": reference.localized(reference.get(execution.process_key)),
+            "entry": found["entry"],
             "key": execution.process_key,
             "execution": execution,
             "events": events,
@@ -607,7 +633,8 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_correct": monitoring.can_correct(request.user, execution),
             "can_read_audit": can_read_audit,
             "correction_form": CorrectionForm(),
-            "definition_changed": execution.definition.catalog_version != reference.catalog()["version"],
+            "definition_changed": bool(steps)
+            and execution.definition.catalog_version != reference.catalog()["version"],
         },
     )
 

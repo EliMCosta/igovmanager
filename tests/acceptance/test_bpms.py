@@ -1,0 +1,155 @@
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+from django.urls import reverse
+
+from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import another, approve, start
+from tests.support.bpm import process as _fixture_process
+from tests.support.bpmn import definitions, element, flow
+from tests.support.bpms import adopt, run_jobs
+
+actors = _fixture_actors
+process = _fixture_process
+
+pytestmark = pytest.mark.django_db
+
+# Element -> (x, y, width, height) of its shape.
+SHAPES = {
+    "SE-0961": (100, 120, 36, 36),
+    "UT-0962": (180, 98, 100, 80),
+    "GX-0963": (330, 113, 50, 50),
+    "ST-0964": (430, 98, 100, 80),
+    "EE-0965": (580, 120, 36, 36),
+    "EE-0966": (430, 240, 36, 36),
+}
+FLOWS = {
+    "SF-0967": ("SE-0961", "UT-0962", None),
+    "SF-0968": ("UT-0962", "GX-0963", None),
+    "SF-0969": ("GX-0963", "ST-0964", "approved == 'yes'"),
+    "SF-0970": ("ST-0964", "EE-0965", None),
+    "SF-0971": ("GX-0963", "EE-0966", None),
+}
+
+
+def waypoints(source, target):
+    """From the source's right side to the target's left side, or down then right to a lower target."""
+    sx, sy, sw, sh = SHAPES[source]
+    tx, ty, tw, th = SHAPES[target]
+    if ty > sy + sh:
+        return [(sx + sw // 2, sy + sh), (sx + sw // 2, ty + th // 2), (tx, ty + th // 2)]
+    return [(sx + sw, sy + sh // 2), (tx, ty + th // 2)]
+
+
+def model(owner, template):
+    """none start → user task (the owner, with the template) → exclusive: approved → set → end; else end."""
+    body = (
+        element("startEvent", "SE-0961")
+        + element(
+            "userTask",
+            "UT-0962",
+            name="Approve request",
+            govtic__performer=f"user:{owner.pk}",
+            govtic__template=str(template.pk),
+        )
+        + element("exclusiveGateway", "GX-0963", default="SF-0971")
+        + element(
+            "serviceTask",
+            "ST-0964",
+            '<bpmn:extensionElements><govtic:param name="decision" value="\'granted\'" /></bpmn:extensionElements>',
+            name="Record approval",
+            govtic__action="set",
+        )
+        + element("endEvent", "EE-0965")
+        + element("endEvent", "EE-0966")
+        + "".join(flow(ident, *ends) for ident, ends in FLOWS.items())
+    )
+    shapes = "".join(
+        f'<bpmndi:BPMNShape id="{ident}_di" bpmnElement="{ident}">'
+        f'<dc:Bounds x="{x}" y="{y}" width="{w}" height="{h}" /></bpmndi:BPMNShape>'
+        for ident, (x, y, w, h) in SHAPES.items()
+    )
+    edges = "".join(
+        f'<bpmndi:BPMNEdge id="{ident}_di" bpmnElement="{ident}">'
+        + "".join(f'<di:waypoint x="{x}" y="{y}" />' for x, y in waypoints(source, target))
+        + "</bpmndi:BPMNEdge>"
+        for ident, (source, target, _condition) in FLOWS.items()
+    )
+    diagram = (
+        '<bpmndi:BPMNDiagram id="BPMNDiagram_1"><bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="P-0001">'
+        f"{shapes}{edges}</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>"
+    )
+    return (
+        definitions(body)
+        .replace(
+            'xmlns:govtic="',
+            'xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" '
+            'xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:govtic="',
+        )
+        .replace("</bpmn:definitions>", f"{diagram}</bpmn:definitions>")
+    )
+
+
+def browse(payload, step):
+    result = subprocess.run(
+        ["node", "tests/acceptance/bpms.browser.cjs"],
+        input=json.dumps({**payload, "step": step}),
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.browser
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_bpms_browser(actors, process, client, live_server):
+    from core.models import UserIdentity
+    from governance import models as m
+    from governance.services import bpm
+    from work.models import TaskFieldDefinition, TaskTemplate
+
+    owner, reviewer = actors
+    UserIdentity.objects.filter(user__in=actors).update(preferred_language="en")
+    template = TaskTemplate.objects.create(name="Approval")
+    TaskFieldDefinition.objects.create(
+        template=template, key="approved", label="Approved", field_type="CHOICE", options="yes\nno"
+    )
+    xml = model(owner, template)
+    adopt(actors, process, xml)
+    # A second process whose executable TO BE is still a draft: the modeler edits it.
+    drafted = another(process, "BPD")
+    cycle = start(owner, drafted)
+    approve(owner, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    to_be = cycle.revisions.get(purpose="TO_BE")
+    to_be = bpm.save_revision(owner, to_be, xml=xml, version=to_be.version)
+
+    client.force_login(owner)
+    artifacts = Path("/tmp/govtic-bpms-browser")
+    artifacts.mkdir(exist_ok=True)
+    key = f"itprocess:{process.pk}"
+    payload = {
+        "base": live_server.url,
+        "session": client.session.session_key,
+        "artifacts": str(artifacts),
+        "owner": owner.pk,
+        "model": reverse("management:bpm-model", args=[to_be.pk]),
+        "process": reverse("management:process-detail", args=[process.pk]),
+        "tasks": reverse("management:task-list") + "?tab=mine",
+        "monitoring": reverse("management:process-monitoring-detail", args=[key]),
+        "executions": reverse("management:process-execution-list", args=[key]),
+    }
+    browse(payload, "start")
+    instance = m.ProcessInstance.objects.get(process=process)
+    assert (instance.business_key, instance.is_test) == ("ACC-1", False)
+    run_jobs()
+    browse(payload, "task")
+    run_jobs()
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED"
+    assert instance.variables == {"approved": "yes", "decision": "granted"}
+    browse(
+        {**payload, "instance": reverse("management:process-instance-detail", args=[instance.pk])}, "result"
+    )

@@ -69380,3 +69380,18 @@ msgstr "La respuesta declaró una longitud no válida."
 
 msgid "The call took longer than 10 seconds."
 msgstr "La llamada tardó más de 10 segundos."
+
+msgid "Entered %(activity)s"
+msgstr "Entró en %(activity)s"
+
+msgid "Left %(activity)s"
+msgstr "Salió de %(activity)s"
+
+msgid "Executable processes count no returns; an activity entered again shows as a further attempt."
+msgstr "Los procesos ejecutables no cuentan devoluciones; una actividad en la que se vuelve a entrar aparece como un intento más."
+
+msgid "Executable processes"
+msgstr "Procesos ejecutables"
+
+msgid "The version in force, as the platform executes it. Badges show the instances waiting in each activity."
+msgstr "La versión vigente, tal como la plataforma la ejecuta. Las insignias muestran las instancias que esperan en cada actividad."

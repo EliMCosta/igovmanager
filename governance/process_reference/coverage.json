@@ -500,7 +500,9 @@
     "contract.import_batch": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
     "contract.stage_import": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
     "export.generate": "Platform export mechanics; the report contents belong to the business process of the exported records.",
-    "bpms.signal": "Runtime of executable process models; each deployed model documents its own workflow."
+    "bpms.signal": "Runtime of executable process models; each deployed model documents its own workflow.",
+    "bpms.start_timers": "Runtime of executable process models: timer starts; each deployed model documents its own workflow.",
+    "bpms.http": "Runtime of executable process models: connector calls; each deployed model documents its own workflow."
   },
   "internal_exclusions": [
     {
