@@ -304,6 +304,11 @@ class ProcessConnector(TimeStampedUUIDModel):
             raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
 
 
+# What the platform provides to expressions (the trigger's record, the business key, the starter): clients,
+# messages, calls and models never write these variables.
+RESERVED_VARIABLES = frozenset({"record", "business_key", "starter"})
+
+
 def usable_connectors(unit_id):
     """The enabled connectors a process of ``unit_id`` may call: its unit's or an ancestor unit's."""
     units = [str(unit_id), *unit_tree().ancestor_ids(unit_id)] if unit_id else []

@@ -12,6 +12,8 @@ Mark the process **Executable** in the modeler of the TO BE. Approving the model
 
 **Unit line.** A process reaches only its unit line: its unit, the units above it and the units below it; sibling and cousin units are out of reach. The units of tasks and lanes, the `unit` of `createTask`, the processes a call activity calls and the target process of a message must belong to it. The modeler offers only those, approval refuses others, and each call and send checks again, since units can move: a called process outside the line is a CALL incident, a message target outside it a SERVICE incident of the sender. Connectors are those of the process unit or a unit above it.
 
+**Consent between processes.** A process calls or messages another only if its owner can operate the target (is its owner, or executes processes in its unit), the rule an API caller faces. Approval refuses a model that calls or messages a process its owner cannot operate, and each call and send checks again, since owners and rights change: a refused call is a CALL incident, a refused message a SERVICE incident of the sender.
+
 The **Execution** group of the properties panel holds what the engine needs: the performer of a task, its unit, task template and due time, the trigger of a start event, the action of a service task, the connector of a call, and so on.
 
 | Element | Prefix | What the engine does |
@@ -29,7 +31,7 @@ The **Execution** group of the properties panel holds what the engine needs: the
 | Parallel gateway | `GP` | Splits into every flow; with several incoming flows it waits for all of them. |
 | Event-based gateway | `GE` | Waits for the events after it; the first to fire wins. |
 | Subprocess | `SP` | Runs its inner flow from its one start event without a trigger. |
-| Call activity | `CA` | Calls another process (by code) as a child instance, or a task template (`task-template:<id>`) as a task performed as its lane says. |
+| Call activity | `CA` | Calls another process (by code) as a child instance, or a task template (`task-template:<id>`) as a task performed as its lane says. The child's variables are the call's parameters (`name=expression`, evaluated over the caller's variables), nothing else; with a result variable, the caller gets all the child's variables as that one variable when it completes, else nothing. |
 | End event: none, error | `EE` | Ends its path; an error end throws its error code to the boundaries around it, else the instance fails. |
 
 Gateways other than these, signal, escalation, compensation and link events, and multi-instance activities are refused.
@@ -44,6 +46,8 @@ Conditions, correlation keys, parameters and expression performers use one safe 
 - functions: `len`, `lower`, `upper`, `today()` (the local date as `YYYY-MM-DD`).
 
 Equality never converts kinds (`1 == true` is false). Only numbers with numbers, or texts with texts, can be ordered. Texts and lists can be added. Expressions are limited to 1,000 characters; numbers to 10^15; texts and lists to 10,000 items. Besides the variables, `business_key` and `starter` (the user id of who started the instance) are available.
+
+The names `record` (the record of a record event), `business_key` and `starter` are reserved for the platform. The variables of a start, a message payload and the parameters of a call are refused when they name one at their top level (the API answers 400), and approval refuses a model that sets one with a `set` parameter, a result variable, the parameters of a call or the parameters of a message to a process.
 
 A field written as `=expression` (a performer, a due time, a timer) is evaluated; otherwise it is taken as written. A failing expression opens an incident on its element.
 
@@ -69,7 +73,7 @@ A task without its own performer takes its lane's (or the enclosing lane's); a t
 | Start | How it starts |
 | --- | --- |
 | None | A person with the process operate permission (the owner, or process managers of its unit) on the process page, section **Execution**, or `POST /api/v1/portfolio/processes/<id>/instances/` (with `element`, `variables`, `business_key` and `test`). |
-| Message | `POST /api/v1/portfolio/processes/<id>/messages/` with `name`, `correlation_key`, `payload` and optionally `test`. The message goes to the one element waiting for that name and key, else starts an instance at the message start (the key becomes its business key and the payload its variables). An `Idempotency-Key` header makes a repeated call return the first result (the key is remembered for the [retention period](#retention-of-finished-instances)); the same key with another message is refused with 422. Several waiting elements answer 409, nothing waiting 404. |
+| Message | `POST /api/v1/portfolio/processes/<id>/messages/` with `name`, `correlation_key`, `payload` and optionally `test`. The message goes to the one element waiting for that name and key, else starts an instance at the message start (the key becomes its business key and the payload its variables). An `Idempotency-Key` header makes a repeated call return the first result (the key is remembered for the [retention period](#retention-of-finished-instances)); the same key with another message is refused with 422. Keys belong to their caller: two callers using the same key start their own instances and never see each other's result. Several waiting elements answer 409, nothing waiting 404. |
 | Timer | At its date, after its duration from the deployment, or on each cycle repetition. A start missed while the worker was down fires once and moves to its next time. |
 | `task.created` | A message start with this trigger starts when a platform task is created, optionally only for one task template. |
 | `record.created`, `record.updated` | A conditional start for tasks, projects, change assessments or contracts. The record's fields are the `record` variable. With a condition, an update starts the process only when the condition turns from false to true. |
@@ -133,7 +137,6 @@ What the engine writes in its steps is the system's (origin worker, no user). Th
 - Messages are not buffered: a message that finds nothing waiting is refused.
 - Instances cannot be suspended; only cancelled.
 - Variables belong to the instance; there are no local variables of a subprocess or task.
-- A call activity copies all the caller's variables to the child, and the child's variables are merged whole into the caller's when it completes.
 - Durations take weeks, days, hours, minutes and seconds; years and months are not supported.
 - A record or task event missed while its trigger's observer failed is not replayed from the audit log.
 - Instances started before monitoring was enabled are not observed; maintenance does not rebuild executions from the tokens.

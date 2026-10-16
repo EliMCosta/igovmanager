@@ -2363,10 +2363,10 @@ class ProcessMessageSerializer(serializers.Serializer):
     test = serializers.BooleanField(required=False, default=False)
 
     def validate_payload(self, value):
-        from governance.services.bpms_engine import check_variables_size
+        from governance.services.bpms_engine import check_input
 
         try:
-            check_variables_size(value)
+            check_input(value)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return value
@@ -2379,10 +2379,10 @@ class ProcessStartSerializer(serializers.Serializer):
     element = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
     def validate_variables(self, value):
-        from governance.services.bpms_engine import check_variables_size
+        from governance.services.bpms_engine import check_input
 
         try:
-            check_variables_size(value)
+            check_input(value)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return value

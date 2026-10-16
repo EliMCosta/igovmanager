@@ -69437,3 +69437,11 @@ msgstr "Incidente resuelto"
 msgctxt "audit action"
 msgid "Message accepted"
 msgstr "Mensaje aceptado"
+
+#, python-format
+msgid "The owner of this process can't operate the process “%(code)s”."
+msgstr "El responsable de este proceso no puede operar el proceso “%(code)s”."
+
+#, python-format
+msgid "These variable names are reserved by the platform: %(names)s."
+msgstr "Estos nombres de variables están reservados por la plataforma: %(names)s."

@@ -69,6 +69,12 @@
       "properties": [{ "name": "targetProcess", "isAttr": true, "type": "String" }]
     },
     {
+      "name": "Returning",
+      "isAbstract": true,
+      "extends": ["bpmn:CallActivity"],
+      "properties": [{ "name": "result", "isAttr": true, "type": "String" }]
+    },
+    {
       "name": "Preset",
       "superClass": ["Element"],
       "meta": { "allowedIn": ["bpmn:UserTask"] },
@@ -80,7 +86,7 @@
     {
       "name": "Param",
       "superClass": ["Element"],
-      "meta": { "allowedIn": ["bpmn:ServiceTask", "bpmn:SendTask", "bpmn:IntermediateThrowEvent"] },
+      "meta": { "allowedIn": ["bpmn:ServiceTask", "bpmn:SendTask", "bpmn:IntermediateThrowEvent", "bpmn:CallActivity"] },
       "properties": [
         { "name": "name", "isAttr": true, "type": "String" },
         { "name": "value", "isAttr": true, "type": "String" }

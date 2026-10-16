@@ -108,8 +108,8 @@ def test_the_purge_clears_the_data_of_instances_that_ended_a_retention_period_ag
     age(DAYS - 1)
     tokens, events = old.tokens.count(), AuditEvent.objects.filter(object_id=str(old.pk)).count()
 
-    gone = {f"bpms-start:{old.pk}", f"bpms-start:{running.pk}", f"bpms-msg:{process.pk}:K-A"}
-    kept = {f"bpms-start:{recent.pk}", f"bpms-msg:{process.pk}:K-B"}
+    gone = {f"bpms-start:{old.pk}", f"bpms-start:{running.pk}", f"bpms-msg:{process.pk}::K-A"}
+    kept = {f"bpms-start:{recent.pk}", f"bpms-msg:{process.pk}::K-B"}
     assert gone | kept <= engine_jobs()
     assert len(engine_notices()) == 5  # a task notice each, an incident notice for A and B
 
@@ -195,7 +195,7 @@ def test_a_client_idempotency_key_is_remembered_for_the_retention_period(actors,
     message = {"name": "paid", "key": "CASE-A", "payload": {"card": "CARD-A"}, "idempotency_key": "K-A"}
     first = engine.correlate(None, process, **message)
     run_jobs()
-    sent = BackgroundJob.objects.filter(unique_key=f"bpms-msg:{process.pk}:K-A")
+    sent = BackgroundJob.objects.filter(unique_key=f"bpms-msg:{process.pk}::K-A")
 
     sent.update(finished_at=timezone.now() - timedelta(days=DAYS - 1))
     engine.purge()

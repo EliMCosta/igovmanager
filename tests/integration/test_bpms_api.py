@@ -63,6 +63,9 @@ def test_start_refusals(client, actors, process, live, user_factory):
     client.force_login(actors[0])
     assert start(client, process, variables={"blob": "x" * 300_000}).status_code == 400
     assert start(client, process, variables=["not", "an", "object"]).status_code == 400
+    reserved = start(client, process, variables={"amount": 1, "starter": 7, "record": {}})
+    assert reserved.status_code == 400
+    assert "reserved by the platform: record, starter." in str(reserved.json())
     m.ITProcess.objects.filter(pk=process.pk).update(lifecycle=m.Lifecycle.SUSPENDED)
     response = start(client, process)
     assert response.status_code == 409

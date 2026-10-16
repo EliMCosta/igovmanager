@@ -591,11 +591,23 @@ def test_only_none_starts_are_started_by_a_person(actors, process, user_factory)
         engine.start(owner, process, element_id="SE-0282")
     with pytest.raises(ValidationError):
         engine.start(owner, process, variables={"blob": "x" * 300_000})
+    with pytest.raises(ValidationError, match="reserved by the platform: business_key, starter"):
+        engine.start(owner, process, variables={"starter": 1, "business_key": "x", "amount": 2})
     with pytest.raises(PermissionDenied):
         engine.start(user_factory(role=Role.VIEWER, unit=process.unit), process)
     assert engine.start(owner, process, element_id="SE-0281").tokens.get().element_id == "SE-0281"
     assert BackgroundJob.objects.filter(unique_key__startswith="bpms-start:").count() == 1
     assert timezone.now() - m.ProcessInstance.objects.get().started_at < timedelta(minutes=1)
+
+
+def test_input_is_limited_in_size_and_depth_and_leaves_the_reserved_names_alone():
+    deep = []
+    for _level in range(100_000):  # deeper than JSON encodes
+        deep = [deep]
+    for refused in ({"blob": "x" * 300_000}, {"deep": deep}, ["record"], {"record": 1}):
+        with pytest.raises(ValidationError):
+            engine.check_input(refused)
+    engine.check_input({"amount": 1, "order": {"record": 1, "starter": 2}})
 
 
 def test_a_disabled_module_fails_the_job_so_it_can_be_run_again(actors, process):

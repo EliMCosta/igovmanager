@@ -13,7 +13,7 @@ from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, run_jobs, timer
+from tests.support.bpms import adopt, process_editor, run_jobs, timer
 from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task
@@ -579,3 +579,55 @@ def test_a_chain_of_sends_to_message_starts_stops_after_10_hops(actors, process)
     incident = m.ProcessIncident.objects.get()
     assert (incident.instance.hops, incident.kind, incident.element_id) == (10, "SERVICE", "SD-0702")
     assert "more than 10 times in a row" in incident.message
+
+
+def test_a_send_to_a_process_the_sender_owner_cannot_operate_is_a_service_incident(
+    actors, process, target, user_factory
+):
+    deploy(
+        actors, target, chain(element("startEvent", "SE-0681", message("SE-0681")), ("endEvent", "EE-0682"))
+    )
+    sender(actors, process)
+    # The owner changes after the approval: the new one reads and updates processes, but cannot execute them.
+    m.ITProcess.objects.filter(pk=process.pk).update(owner=process_editor(user_factory, process.unit))
+    refused = begin(actors[0], process, business_key="B-4", variables={"amount": 2})
+    incident = refused.incidents.get()
+    assert (incident.kind, incident.element_id, incident.state) == ("SERVICE", "SD-0662", "OPEN")
+    assert incident.message == "The owner of this process can't operate the process “TGT”."
+    assert not target.instances.exists()
+
+
+def test_each_caller_has_its_own_idempotency_keys(client, actors, process):
+    deploy(actors, process, MESSAGE_START)
+    first, second = actors
+    one = {"name": "paid", "correlation_key": "K-1", "payload": {"x": 1}}
+    other = {"name": "paid", "correlation_key": "K-2"}
+
+    def send(user, key, body):
+        client.force_login(user)
+        return post(client, process, key, **body)
+
+    mine, theirs = send(first, "shared", one), send(second, "shared", one)
+    assert (mine.status_code, theirs.status_code) == (202, 202)
+    assert mine.json()["instance"] != theirs.json()["instance"]  # not the other caller's result
+    # A key another caller used is not seen: it may carry another message here (its own caller is refused).
+    assert (send(first, "own", one).status_code, send(second, "own", other).status_code) == (202, 202)
+    assert send(second, "own", one).status_code == 422
+    assert process.instances.count() == 4
+    assert send(first, "shared", one).json() == mine.json()
+    assert send(second, "shared", one).json() == theirs.json()
+    assert process.instances.count() == 4
+
+
+def test_a_message_payload_cannot_carry_a_reserved_name(client, actors, process):
+    deploy(actors, process, MESSAGE_START)
+    client.force_login(actors[0])
+    for names in (["record"], ["starter", "business_key"]):
+        response = post(client, process, name="paid", correlation_key="K-1", payload=dict.fromkeys(names, 1))
+        assert response.status_code == 400, response.content
+        assert f"reserved by the platform: {', '.join(sorted(names))}." in str(response.json())
+    ok = post(client, process, name="paid", correlation_key="K-1", payload={"order": {"record": 1}})
+    assert ok.status_code == 202  # only the top level names variables
+    assert process.instances.get().variables == {"order": {"record": 1}}
+    with pytest.raises(ValidationError, match="reserved by the platform: record"):
+        engine.correlate(None, process, name="paid", key="K-2", payload={"record": 1})  # an internal send

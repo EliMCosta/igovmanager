@@ -1,11 +1,14 @@
 import pytest
+from django.core.exceptions import ValidationError
 
+from core.models import OrganizationUnit
+from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, boundary, implement, run_jobs
+from tests.support.bpms import adopt, boundary, implement, process_editor, run_jobs
 from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task, TaskTemplate
@@ -27,6 +30,13 @@ def xml(*parts):
 
 def caller(*extra, call=CALL):
     return xml(chain(("startEvent", "SE-0901"), call, ("endEvent", "EE-0903")), *extra)
+
+
+def passing(*pairs, **attributes):
+    """A call activity CA-0902 of CAL with the (name, expression) parameters."""
+    entries = "".join(f'<govtic:param name="{name}" value="{value}" />' for name, value in pairs)
+    inner = f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>"
+    return element("callActivity", "CA-0902", inner, calledElement="CAL", **attributes)
 
 
 CAUGHT = (
@@ -69,18 +79,18 @@ def refreshed(*instances):
         instance.refresh_from_db()
 
 
-def test_a_called_process_gets_the_variables_and_hands_its_own_back(actors, process, callee):
+def test_a_called_process_gets_the_declared_parameters_and_hands_one_result_back(actors, process, callee):
     owner = actors[0]
     adopt(actors, callee, WAITS)
-    adopt(actors, process, caller())
-    parent = begin(owner, process, business_key="P-1", variables={"amount": 5})
+    adopt(actors, process, caller(call=passing(("amount", "total * 2"), govtic__result="answer")))
+    parent = begin(owner, process, business_key="P-1", variables={"total": 5, "secret": "kept"})
     child = callee.instances.get()
     token = parent.tokens.get(element_id="CA-0902")
     assert (token.state, token.wait, token.child) == ("WAITING", "CHILD", child)
     assert (child.parent, child.parent_token, child.variables, child.business_key, child.is_test) == (
         parent,
         token,
-        {"amount": 5},
+        {"amount": 10},  # only what the call declares
         "P-1",
         False,
     )
@@ -88,7 +98,43 @@ def test_a_called_process_gets_the_variables_and_hands_its_own_back(actors, proc
     run_jobs()
     refreshed(parent, child)
     assert child.state == "COMPLETED"
-    assert (parent.state, parent.variables) == ("COMPLETED", {"amount": 5, "approved": True})
+    assert (parent.state, parent.variables) == (
+        "COMPLETED",
+        {"total": 5, "secret": "kept", "answer": {"amount": 10, "approved": True}},
+    )
+
+
+def test_a_call_without_parameters_or_result_shares_no_variables(actors, process, callee):
+    owner = actors[0]
+    adopt(actors, callee, WAITS)
+    adopt(actors, process, caller())
+    parent = begin(owner, process, business_key="P-2", variables={"amount": 5})
+    child = callee.instances.get()
+    assert child.variables == {}
+    engine.correlate(None, callee, name="approved", key="P-2", payload={"approved": True})
+    run_jobs()
+    refreshed(parent)
+    assert (parent.state, parent.variables) == ("COMPLETED", {"amount": 5})
+
+
+@pytest.mark.parametrize(
+    ("pairs", "kind", "message"),
+    [
+        ([("a", "1 / 0")], "EXPRESSION", "This expression cannot be evaluated: division by zero"),
+        ([("a", "rec"), ("b", "rec")], "VARIABLES", "Process variables are limited to 256 KB."),
+    ],
+    ids=["expression", "size"],
+)
+def test_parameters_that_fail_or_are_too_big_open_an_incident_without_calling(
+    actors, process, callee, pairs, kind, message
+):
+    adopt(actors, callee, WAITS)
+    adopt(actors, process, caller(call=passing(*pairs)))
+    big = {f"k{i}": "x" * 9000 for i in range(22)}  # 198 KB: fine alone, not twice
+    parent = begin(actors[0], process, variables={"rec": big})
+    incident = parent.incidents.get()
+    assert (incident.kind, incident.element_id, incident.message) == (kind, "CA-0902", message)
+    assert not callee.instances.exists()
 
 
 def test_an_error_of_the_called_process_is_caught_by_the_call_activity_boundary(actors, process, callee):
@@ -228,8 +274,6 @@ def test_a_call_locks_the_called_process_row_before_any_audited_write(actors, pr
 
 
 def test_a_called_process_moved_out_of_the_unit_line_is_a_call_incident(actors, process, callee, other_unit):
-    from governance import models as m
-
     adopt(actors, callee, WAITS)
     adopt(actors, process, caller())
     m.ITProcess.objects.filter(pk=callee.pk).update(unit=other_unit)
@@ -242,8 +286,6 @@ def test_a_called_process_moved_out_of_the_unit_line_is_a_call_incident(actors, 
 def test_a_call_keeps_the_hop_count_so_a_call_and_message_loop_stops(actors, process, callee):
     """P (message start) calls C, C messages P's start: the hops carry through the call, the 11th
     start in a row is refused on C's send."""
-    from governance import models as m
-
     start = element(
         "startEvent", "SE-0921", '<bpmn:messageEventDefinition id="MED_2" messageRef="MSG-0001" />'
     )
@@ -255,3 +297,31 @@ def test_a_call_keeps_the_hop_count_so_a_call_and_message_loop_stops(actors, pro
     assert sorted(process.instances.values_list("hops", flat=True)) == list(range(11))
     incident = m.ProcessIncident.objects.get()
     assert (incident.instance.process, incident.instance.hops, incident.element_id) == (callee, 10, "SD-0932")
+
+
+def test_a_process_cannot_be_approved_calling_one_its_owner_cannot_operate(
+    actors, process, callee, unit, user_factory
+):
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    unit.parent = root
+    unit.save()
+    m.ITProcess.objects.filter(pk=callee.pk).update(unit=root, owner=user_factory(role=None))
+    with pytest.raises(
+        ValidationError, match="CA-0902: The owner of this process can't operate the process “CAL”."
+    ):
+        adopt(actors, process, caller())
+    assert not process.deployments.exists()
+
+
+def test_a_call_whose_process_owner_can_no_longer_operate_the_callee_is_a_call_incident(
+    actors, process, callee, user_factory
+):
+    adopt(actors, callee, WAITS)
+    adopt(actors, process, caller())
+    # The owner changes after the approval: the new one reads and updates processes, but cannot execute them.
+    m.ITProcess.objects.filter(pk=process.pk).update(owner=process_editor(user_factory, process.unit))
+    parent = begin(actors[0], process)
+    incident = parent.incidents.get()
+    assert (incident.kind, incident.element_id) == ("CALL", "CA-0902")
+    assert incident.message == "The owner of this process can't operate the process “CAL”."
+    assert not callee.instances.exists()

@@ -4,9 +4,6 @@ Service functions (start, cancel, retry, resolve) write rows and enqueue a ``bpm
 the job (``signal``) applies the signal and moves the instance's ACTIVE tokens until none is left.
 Every element kind is entered through ``_enter`` and every activity leaves through ``_leave``; an
 expression or path problem opens an incident on its token instead of failing the job.
-
-Accepted limit: a called instance's variables are merged whole into its caller's when it completes,
-so a value a parallel path of the caller changed meanwhile is overwritten by the child's copy.
 """
 
 import hashlib
@@ -53,6 +50,7 @@ from core.permissions import has_action_capability, unit_tree
 from core.review import notify, record_transition
 from governance import models as m
 from governance.bpms_models import (
+    RESERVED_VARIABLES,
     ProcessIncident,
     ProcessInstance,
     ProcessSubscription,
@@ -175,6 +173,14 @@ def can_change_owner(user, process) -> bool:
     return not process.deployments.exists() or can_start_manually(user, process)
 
 
+def consent_problem(owner, target):
+    """Why a process owned by ``owner`` may not call or message ``target``, or None: its owner must be
+    able to operate the target, as an API caller must."""
+    if not can_start_manually(owner, target):
+        return _("The owner of this process can't operate the process “%(code)s”.") % {"code": target.code}
+    return None
+
+
 # Service functions -------------------------------------------------------------------------
 
 
@@ -185,10 +191,23 @@ def _enqueue(key, run_at=None, **payload):
 def check_variables_size(variables):
     try:
         size = len(json.dumps(variables).encode())
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:  # not JSON, or nested too deeply
         raise ValidationError(_("Process variables must be a record of named values.")) from exc
     if size > MAX_VARIABLES:
         raise ValidationError(_("Process variables are limited to 256 KB."))
+
+
+def check_input(values):
+    """What a client, a message or a call hands to an instance as variables: a record within the size
+    limit that names none of the ``RESERVED_VARIABLES`` at its top level."""
+    if not isinstance(values, dict):
+        raise ValidationError(_("Process variables must be a record of named values."))
+    check_variables_size(values)
+    if reserved := RESERVED_VARIABLES.intersection(values):
+        raise ValidationError(
+            _("These variable names are reserved by the platform: %(names)s.")
+            % {"names": ", ".join(sorted(reserved))}
+        )
 
 
 @transaction.atomic
@@ -197,6 +216,8 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     require_operator(actor, process)
+    if variables is not None:
+        check_input(variables)
     deployment, blocker = _deployment(process, is_test)
     if blocker:
         raise ValidationError(blocker)
@@ -394,16 +415,16 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_te
     messages), else starts an instance at a message start; messages are not buffered.
 
     Refusals are ValidationErrors coded "missing" (nothing waits), "ambiguous", "blocked" or
-    "reused" (the idempotency key came with another message). A repeated ``idempotency_key``
-    returns the first result: the enqueued job's key and payload keep it. ``hops`` counts the internal
-    sends in a row that led here; a start past ``MAX_HOPS`` is refused ("blocked").
+    "reused" (the idempotency key came with another message). A repeated ``idempotency_key`` of the
+    same caller returns the first result: the enqueued job's key and payload keep it. ``hops`` counts the
+    internal sends in a row that led here; a start past ``MAX_HOPS`` is refused ("blocked").
     """
     lock_graph()
     if not isinstance(payload, dict):
         raise ValidationError(_("A message payload must be a record of named values."))
-    check_variables_size(payload)
+    check_input(payload)  # every message job comes from here: an internal send is checked as a client is
     _check_key(key)
-    job_key = idempotency_key and f"bpms-msg:{process.pk}:{idempotency_key}"
+    job_key = idempotency_key and f"bpms-msg:{process.pk}:{actor.pk if actor else ''}:{idempotency_key}"
     digest = audit_digest([name, key, payload, is_test])  # keyed: the job keeps it, not the message
     done = (
         job_key and BackgroundJob.objects.filter(unique_key=job_key).values_list("payload", flat=True).first()
@@ -475,11 +496,14 @@ OUTSIDE = gettext_lazy(
 def _deliver(payload):
     """A send job: the message goes to the target process; a refusal is an incident of the sender,
     whose instance this job does not lock. Run again, it delivers nothing twice."""
-    token = ProcessToken.objects.select_related("instance__process").get(pk=payload["token"])
+    token = ProcessToken.objects.select_related("instance__process__owner").get(pk=payload["token"])
     target = m.ITProcess.objects.get(pk=payload["process"])
+    sender = token.instance.process
     try:
-        if str(target.unit_id) not in unit_line(token.instance.process.unit_id):  # moved since approval
+        if str(target.unit_id) not in unit_line(sender.unit_id):  # moved since approval
             raise ValidationError(OUTSIDE)
+        if problem := consent_problem(sender.owner, target):  # owners and rights change after approval
+            raise ValidationError(problem)
         return correlate(
             None,
             target,
@@ -923,6 +947,8 @@ def _call(token, node):
     called = m.ITProcess.objects.select_for_update().get(pk=call["process"])  # locked by ``signal``
     if str(called.unit_id) not in unit_line(instance.process.unit_id):  # units move after approval
         return _incident(token, Kind.CALL, OUTSIDE)
+    if problem := consent_problem(instance.process.owner, called):  # and owners and rights
+        return _incident(token, Kind.CALL, problem)
     deployment, blocker = _deployment(called, instance.is_test)
     if blocker:
         return _incident(token, Kind.CALL, blocker)
@@ -932,11 +958,19 @@ def _call(token, node):
         return _incident(
             token, Kind.CALL, _("The called process needs exactly one start event without a trigger.")
         )
+    values = _scope_values(instance)
+    try:  # the child gets what the call declares, evaluated here, and nothing else
+        variables = {name: evaluate(text, values) for name, text in call["params"].items()}
+        check_input(variables)
+    except ExpressionError as exc:
+        return _incident(token, Kind.EXPRESSION, str(exc))
+    except ValidationError as exc:
+        return _incident(token, Kind.VARIABLES, exc.messages[0])
     _wait(token, ProcessToken.Wait.CHILD)
     token.child = _start_at(
         deployment,
         begins[0],
-        variables=dict(instance.variables),
+        variables=variables,
         business_key=instance.business_key,
         is_test=instance.is_test,
         parent_token=token,
@@ -956,8 +990,8 @@ def _depth(instance):
 
 def _child_done(token, payload):
     if payload["state"] == ProcessInstance.State.COMPLETED:
-        try:
-            _merge(token.instance, token.child.variables)
+        try:  # only the call's result variable takes anything: the child's variables, as one value
+            _store(token.instance, _graph(token)["nodes"][token.element_id]["call"], token.child.variables)
         except ValidationError as exc:
             return _incident(token, Kind.VARIABLES, exc.messages[0])
         return _leave(token)
@@ -1371,7 +1405,7 @@ def _task_closed(token):
 
 
 def _store(instance, action, value):
-    """The action's ``result`` variable takes ``value``; without one, nothing is kept."""
+    """The ``result`` variable of an action or a call takes ``value``; without one, nothing is kept."""
     if action["result"]:
         _merge(instance, {action["result"]: value})
 

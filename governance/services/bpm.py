@@ -1354,7 +1354,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         if bpms_compile.is_executable(revision.xml):
             if revision.purpose != "TO_BE":
                 raise ValidationError(_("Only a TO BE model can be executable."))
-            bpms_compile.compile_model(revision.xml, unit=cycle.unit)
+            bpms_compile.compile_model(revision.xml, unit=cycle.unit, owner=cycle.process.owner)
         if not cycle.analysis.strip() or not cycle.baseline_evidence.strip():
             raise ValidationError(_("Record the analysis and baseline evidence before review."))
         if revision.purpose == "TO_BE" and not cycle.deliveries.exists():
@@ -1445,7 +1445,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
                 create_process_version(revision)
             if bpms_compile.is_executable(revision.xml):
                 # Compiled again: the records it references may have changed since submission.
-                bpms_compile.deploy(revision, unit=cycle.unit)
+                bpms_compile.deploy(revision, unit=cycle.unit, owner=cycle.process.owner)
         # Sibling models still under review lost their decision; close their tasks.
         _reset_reviews(cycle, notify_authors=False)
     changed(cycle, actor, "BPM_MODEL_" + operation.upper(), revision=str(revision.pk), evidence=evidence)

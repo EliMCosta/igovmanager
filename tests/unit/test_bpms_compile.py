@@ -10,7 +10,13 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from governance.services.bpms_compile import compile_model, is_executable
+from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import another
+from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow, simple
+
+actors = _fixture_actors
+process = _fixture_process
 
 ROOT = Path(__file__).resolve().parents[2]
 MODDLE = ROOT / "node_modules/bpmn-moddle/dist/index.js"
@@ -19,9 +25,9 @@ ERROR = '<bpmn:error id="ERR-0051" name="Refused" errorCode="REFUSED" />'
 TIMER = '<bpmn:timerEventDefinition id="TED_1"><bpmn:timeDuration>{}</bpmn:timeDuration></bpmn:timerEventDefinition>'
 
 
-def errors(xml, unit=None):
+def errors(xml, unit=None, owner=None):
     with pytest.raises(ValidationError) as caught:
-        compile_model(xml, unit=unit)
+        compile_model(xml, unit=unit, owner=owner)
     return caught.value.messages
 
 
@@ -318,6 +324,13 @@ def test_bpmn_js_reads_the_govtic_extension():
                 govtic__performer="starter",
                 govtic__dueIn="P3D",
             ),
+            element(
+                "callActivity",
+                "CA-0003",
+                params(amount="total"),
+                calledElement="CAL",
+                govtic__result="answer",
+            ),
             ("endEvent", "EE-0099"),
         )
     )
@@ -327,9 +340,10 @@ def test_bpmn_js_reads_the_govtic_extension():
         f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/govtic-moddle.json'))}));"
         "let xml = ''; for await (const chunk of process.stdin) xml += chunk;"
         "const { rootElement, warnings } = await new BpmnModdle({ govtic }).fromXML(xml);"
-        "const task = rootElement.rootElements[0].flowElements.find(e => e.id === 'UT-0002');"
+        "const [, task, call] = rootElement.rootElements[0].flowElements;"
+        "const pairs = e => e.extensionElements.values.map(v => [v.$type, v.name, v.value]);"
         "console.log(JSON.stringify({ warnings: warnings.map(w => w.message), performer: task.performer,"
-        " due: task.dueIn, preset: task.extensionElements.values.map(v => [v.$type, v.name, v.value]) }));"
+        " due: task.dueIn, preset: pairs(task), result: call.result, params: pairs(call) }));"
     )
     result = subprocess.run(
         ["node", "--input-type=module", "-e", script], input=xml, capture_output=True, text=True, check=True
@@ -339,6 +353,8 @@ def test_bpmn_js_reads_the_govtic_extension():
         "performer": "starter",
         "due": "P3D",
         "preset": [["govtic:Preset", "priority", "HIGH"]],
+        "result": "answer",
+        "params": [["govtic:Param", "amount", "total"]],
     }
 
 
@@ -403,9 +419,15 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
     def call(called):
         return simple(("callActivity", "CA-0002", {"calledElement": called}))
 
-    assert compile_model(call("SHARED"), unit=unit)["nodes"]["CA-0002"]["call"] == {"process": str(here.pk)}
+    assert compile_model(call("SHARED"), unit=unit)["nodes"]["CA-0002"]["call"] == {
+        "process": str(here.pk),
+        "params": {},
+        "result": None,
+    }
     assert compile_model(call("REMOTE"), unit=unit)["nodes"]["CA-0002"]["call"] == {
-        "process": str(elsewhere.pk)
+        "process": str(elsewhere.pk),
+        "params": {},
+        "result": None,
     }
     assert compile_model(call(f"task-template:{template.pk}"), unit=unit)["nodes"]["CA-0002"]["call"] == {
         "task_template": str(template.pk)
@@ -418,9 +440,7 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
     # A sibling unit's process is out of reach; the one above is resolved.
     outside = "The process REMOTE belongs to a unit outside the process unit, the units above it and the units below it."
     assert errors(call("REMOTE"), sibling) == [f"CA-0002: {outside}"]
-    assert compile_model(call("SHARED"), unit=sibling)["nodes"]["CA-0002"]["call"] == {
-        "process": str(here.pk)
-    }
+    assert compile_model(call("SHARED"), unit=sibling)["nodes"]["CA-0002"]["call"]["process"] == str(here.pk)
     in_line = "Choose the process unit, a unit above it or a unit below it."
     assert errors(task(govtic__unit=str(other_unit.pk)), sibling) == [f"UT-0002: {in_line}"]
     lane = (
@@ -722,3 +742,95 @@ def test_connector_calls_check_connector_method_and_path(unit, other_unit, setti
     found = errors(simple(unknown), unit)
     assert "ST-0020: No active task template has this id." in found
     assert "ST-0020: No active organization unit has this id." in found
+
+
+RESERVED = "These variable names are reserved by the platform: {}."
+
+
+def with_result(snippet, name):
+    return snippet.replace("<bpmn:serviceTask ", f'<bpmn:serviceTask govtic:result="{name}" ', 1)
+
+
+@pytest.mark.parametrize(
+    ("snippet", "names"),
+    [
+        (service("set", record="1"), "record"),
+        (service("set", total="1", starter="2", business_key="3"), "business_key, starter"),
+        (with_result(service("createTask", title='"T"', to="owner"), "record"), "record"),
+        (with_result(service("set", total="1"), "starter"), "starter"),
+    ],
+    ids=["set", "several", "result", "result of set"],
+)
+def test_a_service_task_cannot_write_a_reserved_variable(snippet, names):
+    assert errors(simple(snippet)) == [f"ST-0020: {RESERVED.format(names)}"]
+
+
+def params(**values):
+    entries = "".join(f"<govtic:param name={quoteattr(n)} value={quoteattr(v)} />" for n, v in values.items())
+    return f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>"
+
+
+def message_to(code, inner=""):
+    """A send task SD-0002 messaging the process ``code``."""
+    node = element("sendTask", "SD-0002", inner, messageRef="MSG-0001", govtic__targetProcess=code)
+    return definitions(
+        chain(("startEvent", "SE-0001"), node, ("endEvent", "EE-0099")),
+        root='<bpmn:message id="MSG-0001" name="paid" />',
+    )
+
+
+@pytest.mark.django_db
+def test_a_call_activity_declares_its_parameters_and_one_result(actors, process):
+    callee = another(process, "CAL")
+
+    def call(inner="", **attributes):
+        return simple(element("callActivity", "CA-0002", inner, calledElement="CAL", **attributes))
+
+    declared = compile_model(call(params(amount="total * 2"), govtic__result="answer"), unit=process.unit)
+    assert declared["nodes"]["CA-0002"]["call"] == {
+        "process": str(callee.pk),
+        "params": {"amount": "total * 2"},
+        "result": "answer",
+    }
+    assert errors(call(params(amount="a ** b")), process.unit)[0].startswith("CA-0002: ")
+    assert errors(call(params(**{" ": "1"})), process.unit) == ["CA-0002: Name every preset and parameter."]
+    assert errors(call(params(record="1", starter="2")), process.unit) == [
+        f"CA-0002: {RESERVED.format('record, starter')}"
+    ]
+    assert errors(call(govtic__result="business_key"), process.unit) == [
+        f"CA-0002: {RESERVED.format('business_key')}"
+    ]
+
+
+@pytest.mark.django_db
+def test_a_send_to_a_process_cannot_put_a_reserved_name_in_the_target_payload(actors, process):
+    another(process, "CAL")
+    compile_model(message_to("CAL", params(amount="total")), unit=process.unit)
+    assert errors(message_to("CAL", params(amount="total", record="1")), process.unit) == [
+        f"SD-0002: {RESERVED.format('record')}"
+    ]
+
+
+@pytest.mark.django_db
+def test_a_process_acts_only_on_processes_its_owner_can_operate(actors, process, user_factory):
+    from core.models import OrganizationUnit
+    from governance import models as m
+
+    unit, owner = process.unit, process.owner
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    unit.parent = root
+    unit.save()
+    above, stranger = another(process, "ABOVE"), user_factory(role=None)
+    m.ITProcess.objects.filter(pk=above.pk).update(unit=root, owner=stranger)
+    another(process, "SIBLING")  # the same unit and owner
+    refusal = "The owner of this process can't operate the process “ABOVE”."
+
+    def call(code):
+        return simple(element("callActivity", "CA-0002", calledElement=code))
+
+    assert errors(call("ABOVE"), unit, owner) == [f"CA-0002: {refusal}"]
+    assert errors(message_to("ABOVE"), unit, owner) == [f"SD-0002: {refusal}"]
+    assert compile_model(call("ABOVE"), unit=unit)  # an unknown owner is not checked
+    assert compile_model(call("ABOVE"), unit=unit, owner=stranger)  # its own owner operates it
+    assert compile_model(call("SIBLING"), unit=unit, owner=owner)
+    assert compile_model(message_to("SIBLING"), unit=unit, owner=owner)

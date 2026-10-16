@@ -122,7 +122,9 @@ ExecutionProperties.prototype.getGroups = function (element) {
       add(Attribute, 'method', 'Method', { name: 'method' });
       add(Attribute, 'result', 'Result variable', { name: 'result' });
     }
-    if (sends || is(element, 'bpmn:ServiceTask')) add(Pairs, 'params', 'Parameters', { type: 'govtic:Param', description: 'One name=expression per line.' });
+    const calls = is(element, 'bpmn:CallActivity');
+    if (sends || calls || is(element, 'bpmn:ServiceTask')) add(Pairs, 'params', 'Parameters', { type: 'govtic:Param', description: 'One name=expression per line.' });
+    if (calls) add(Attribute, 'result', 'Result variable', { name: 'result' });
     if (isAny(element, ['bpmn:SendTask', 'bpmn:ReceiveTask']) || definitionOf(element, 'bpmn:MessageEventDefinition')) {
       add(Attribute, 'correlation', 'Correlation', { name: 'correlation', description: 'An expression matching the message to this process instance.' });
     }

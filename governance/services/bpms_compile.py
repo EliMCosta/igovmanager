@@ -18,7 +18,7 @@ from django.utils.translation import gettext as _
 
 from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
-from governance.bpms_models import unit_line, usable_connectors
+from governance.bpms_models import RESERVED_VARIABLES, unit_line, usable_connectors
 from governance.services import bpmn_ids
 from governance.services.bpms_expr import ExpressionError, check, check_timer, next_time
 from work.models import TaskTemplate
@@ -134,31 +134,39 @@ def _unit_problem(unit_id, line):
     return None
 
 
-def _process(code, unit, line):
+def _process(code, unit, line, owner):
     """(ITProcess pk, problem) for a process code of the unit line: this unit's process first, else
-    the only one."""
+    the only one; ``owner`` (when known) must be able to operate it."""
+    from governance.services.bpms_engine import consent_problem  # the engine imports this module
+
     rows = list(
         m.ITProcess.objects.filter(code=code)
         .exclude(lifecycle=m.Lifecycle.RETIRED)
-        .values_list("pk", "unit_id")
+        .only("pk", "code", "unit_id", "owner_id")
     )
     if not rows:
         return None, _("No process has the code %(code)s.") % {"code": code}
     if line is not None:
-        rows = [(pk, unit_id) for pk, unit_id in rows if str(unit_id) in line]
+        rows = [row for row in rows if str(row.unit_id) in line]
         if not rows:
             return None, _(
                 "The process %(code)s belongs to a unit outside the process unit, the units above it and "
                 "the units below it."
             ) % {"code": code}
-    here = [pk for pk, unit_id in rows if unit is not None and unit_id == unit.pk]
+    here = [row for row in rows if unit is not None and row.unit_id == unit.pk]
     if here or len(rows) == 1:
-        return str((here or [rows[0][0]])[0]), None
+        target = (here or rows)[0]
+        if owner is not None and (problem := consent_problem(owner, target)):
+            return None, problem
+        return str(target.pk), None
     return None, _("The process %(code)s exists in several units; use one in this unit.") % {"code": code}
 
 
-def compile_model(xml, *, unit):
-    """The graph of the model's executable process; ValidationError lists every problem found."""
+def compile_model(xml, *, unit, owner=None):
+    """The graph of the model's executable process; ValidationError lists every problem found.
+
+    ``owner`` is the process owner: a process this one calls or messages must be one the owner can
+    operate (not checked when unknown)."""
     root = _parse(xml)
     problems = []
     line = unit_line(unit.pk) if unit is not None else None
@@ -340,15 +348,18 @@ def compile_model(xml, *, unit):
                 else:
                     fail(ident, _("No active task template has this id."))
             else:
-                pk, problem = _process(called, unit, line)
+                pk, problem = _process(called, unit, line, owner)
                 if problem:
                     fail(ident, problem)
-                call = {"process": pk} if pk else None
+                params = _extension(element, "param", fail)  # all the child gets
+                for value in params.values():
+                    expression(ident, value)
+                call = {"process": pk, "params": params, "result": _attr(element, "result")} if pk else None
         send = None
         if kind in {"sendTask", "intermediateThrowEvent"}:
             target = _attr(element, "targetProcess")
             if target:
-                pk, problem = _process(target, unit, line)
+                pk, problem = _process(target, unit, line, owner)
                 if problem:
                     fail(ident, problem)
                 if not (event and event["message"]):  # the receiver waits for a message by name
@@ -356,6 +367,17 @@ def compile_model(xml, *, unit):
                 send = {"target_process": pk} if pk else None
             elif _attr(element, "connector"):
                 send = {"connector": _attr(element, "connector")}
+        written = {action["result"]} if action else set()  # the variables this node writes
+        if action and (action["type"] == "set" or (send and "target_process" in send)):
+            written |= set(action["params"])  # a send's parameters become the target's variables
+        if call and "process" in call:
+            written |= {call["result"], *call["params"]}
+        if reserved := RESERVED_VARIABLES & written:
+            fail(
+                ident,
+                _("These variable names are reserved by the platform: %(names)s.")
+                % {"names": ", ".join(sorted(reserved))},
+            )
         cancel = None
         if kind == "boundaryEvent":
             cancel = element.get("cancelActivity", "true") != "false"
@@ -609,9 +631,9 @@ def _first_due(timer, after=None):
     return due, None if due else _("The start date has passed.")
 
 
-def deploy(revision, *, unit):
+def deploy(revision, *, unit, owner=None):
     """Compiles the approved executable TO BE into its deployment, with one trigger per start event."""
-    graph = compile_model(revision.xml, unit=unit)
+    graph = compile_model(revision.xml, unit=unit, owner=owner)
     deployment = m.ProcessDeployment.objects.create(
         revision=revision, process_id=revision.cycle.process_id, graph=graph, digest=revision.digest
     )
