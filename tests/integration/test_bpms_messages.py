@@ -1,4 +1,5 @@
 import json
+from xml.sax.saxutils import quoteattr
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -248,11 +249,16 @@ def target(actors, process):
     return another(process, "TGT")
 
 
-def sender(actors, process, *, target_code="TGT", correlation=None):
+def sender(actors, process, *, target_code="TGT", correlation=None, **extra):
+    """A send task whose payload is its parameters: ``amount`` computed, and any ``extra`` values."""
+    entries = "".join(
+        f"<govtic:param name={quoteattr(name)} value={quoteattr(text)} />"
+        for name, text in {"amount": "=amount * 2", **extra}.items()
+    )
     send = element(
         "sendTask",
         "SD-0662",
-        '<bpmn:extensionElements><govtic:param name="amount" value="amount * 2" /></bpmn:extensionElements>',
+        f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>",
         messageRef="MSG-0001",
         **({"govtic__targetProcess": target_code} if target_code else {}),
         **({"govtic__correlation": correlation} if correlation else {}),
@@ -272,11 +278,15 @@ def test_a_send_task_delivers_to_another_process_receive_task(actors, process, t
         ),
     )
     waiting = begin(owner, target, variables={"ref": "R-9"})
-    sender(actors, process, correlation="ref")
+    sender(actors, process, correlation="ref", label="Order {ref}", echo="{amount}")
     sent = begin(owner, process, variables={"amount": 5, "ref": "R-9"})
     assert (sent.state, sent.tokens.get(element_id="SD-0662").state) == ("COMPLETED", "DONE")
     waiting.refresh_from_db()
-    assert (waiting.state, waiting.variables) == ("COMPLETED", {"ref": "R-9", "amount": 10})
+    # the payload is the send's parameters: computed, filled in from the case, and a number kept as one
+    assert (waiting.state, waiting.variables) == (
+        "COMPLETED",
+        {"ref": "R-9", "amount": 10, "label": "Order R-9", "echo": 5},
+    )
     assert BackgroundJob.objects.get(unique_key=f"bpms-send:{sent.tokens.get(element_id='SD-0662').pk}")
     accepted = AuditEvent.objects.get(action="WORKFLOW_BPMS_MESSAGE_ACCEPTED")  # a send is the system's
     assert (accepted.object_id, accepted.actor, accepted.metadata) == (

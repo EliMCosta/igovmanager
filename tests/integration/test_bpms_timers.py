@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -9,6 +9,7 @@ from core.models import BackgroundJob
 from governance import models as m
 from governance.services import bpm
 from governance.services import bpms_engine as engine
+from governance.services.bpms_expr import add_months
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
@@ -51,6 +52,8 @@ def states(instance):
     [
         ("duration", "PT2H", {}, timedelta(hours=2)),
         ("duration", "=wait", {"wait": "PT3H"}, timedelta(hours=3)),
+        ("duration", "{wait}", {"wait": "PT3H"}, timedelta(hours=3)),
+        ("duration", "PT{hours}H", {"hours": 2}, timedelta(hours=2)),
         ("date", "2999-01-01T09:00:00Z", {}, None),
         ("date", "2020-01-01T09:00:00Z", {}, timedelta(0)),  # already passed: due at once
     ],
@@ -90,6 +93,32 @@ def test_an_intermediate_timer_waits_until_it_is_due(actors, process, clock, kin
     instance.refresh_from_db()
     subscription.refresh_from_db()
     assert (instance.state, instance.end_element, subscription.active) == ("COMPLETED", "EE-0503", False)
+
+
+def test_a_timer_of_months_waits_a_calendar_month_of_local_time(actors, process, clock):
+    owner = actors[0]
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(
+                ("startEvent", "SE-0501"),
+                element("intermediateCatchEvent", "IC-0502", timer("IC-0502", "duration", "P1M")),
+                ("endEvent", "EE-0503"),
+            )
+        ),
+    )
+    with timezone.override(UTC):
+        clock.now = datetime(2999, 1, 31, 12, tzinfo=UTC)
+        instance = engine.start(owner, process)
+        run_jobs()
+        due = instance.subscriptions.get().due_at
+        assert due == datetime(2999, 2, 28, 12, tzinfo=UTC)  # the month has no 31st
+        clock.tick(days=27, hours=23)
+        assert states(instance)["IC-0502"] == "WAITING"
+        clock.tick(hours=1)
+        instance.refresh_from_db()
+        assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0503")
 
 
 def test_an_interrupting_boundary_cancels_its_task_and_takes_its_path(actors, process, clock):
@@ -290,6 +319,17 @@ def test_a_timer_start_fires_on_each_due_slot_until_its_cycle_ends(actors, proce
     start_timers()
     trigger.refresh_from_db()
     assert process.instances.count() == 2 and trigger.next_due is None
+
+
+def test_a_timer_start_of_months_fires_a_month_after_the_deployment_and_a_month_on(actors, process, clock):
+    deployment = timer_start(actors, process, "cycle", "R3/P1M")
+    trigger = deployment.triggers.get()
+    first = add_months(deployment.created_at, 1)
+    assert trigger.next_due == first
+    clock.now = first
+    start_timers()
+    trigger.refresh_from_db()
+    assert process.instances.count() == 1 and trigger.next_due == add_months(first, 1)
 
 
 def test_a_dated_timer_start_fires_once_and_a_long_gap_fires_once(actors, process, clock):

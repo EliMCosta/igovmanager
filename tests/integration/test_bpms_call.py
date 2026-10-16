@@ -34,7 +34,7 @@ def caller(*extra, call=CALL):
 
 
 def passing(*pairs, **attributes):
-    """A call activity CA-0902 of CAL with the (name, expression) parameters."""
+    """A call activity CA-0902 of CAL with the (name, value) parameters."""
     entries = "".join(f'<govtic:param name="{name}" value="{value}" />' for name, value in pairs)
     inner = f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>"
     return element("callActivity", "CA-0902", inner, calledElement="CAL", **attributes)
@@ -83,7 +83,13 @@ def refreshed(*instances):
 def test_a_called_process_gets_the_declared_parameters_and_hands_one_result_back(actors, process, callee):
     owner = actors[0]
     adopt(actors, callee, WAITS)
-    adopt(actors, process, caller(call=passing(("amount", "total * 2"), govtic__result="answer")))
+    call = passing(
+        ("amount", "=total * 2"),
+        ("label", "Case {business_key}"),
+        ("copy", "{total}"),
+        govtic__result="answer",
+    )
+    adopt(actors, process, caller(call=call))
     parent = begin(owner, process, business_key="P-1", variables={"total": 5, "secret": "kept"})
     child = callee.instances.get()
     token = parent.tokens.get(element_id="CA-0902")
@@ -91,7 +97,7 @@ def test_a_called_process_gets_the_declared_parameters_and_hands_one_result_back
     assert (child.parent, child.parent_token, child.variables, child.business_key, child.is_test) == (
         parent,
         token,
-        {"amount": 10},  # only what the call declares
+        {"amount": 10, "label": "Case P-1", "copy": 5},  # only what the call declares
         "P-1",
         False,
     )
@@ -101,7 +107,11 @@ def test_a_called_process_gets_the_declared_parameters_and_hands_one_result_back
     assert child.state == "COMPLETED"
     assert (parent.state, parent.variables) == (
         "COMPLETED",
-        {"total": 5, "secret": "kept", "answer": {"amount": 10, "approved": True}},
+        {
+            "total": 5,
+            "secret": "kept",
+            "answer": {"amount": 10, "label": "Case P-1", "copy": 5, "approved": True},
+        },
     )
 
 
@@ -121,10 +131,11 @@ def test_a_call_without_parameters_or_result_shares_no_variables(actors, process
 @pytest.mark.parametrize(
     ("pairs", "kind", "message"),
     [
-        ([("a", "1 / 0")], "EXPRESSION", "This expression cannot be evaluated: division by zero"),
-        ([("a", "rec"), ("b", "rec")], "VARIABLES", "Process variables are limited to 256 KB."),
+        ([("a", "=1 / 0")], "EXPRESSION", "This expression cannot be evaluated: division by zero"),
+        ([("a", "{rec}"), ("b", "{rec}")], "VARIABLES", "Process variables are limited to 256 KB."),
+        ([("a", "{big}{big}")], "EXPRESSION", "Texts and lists are limited to 10,000 items."),
     ],
-    ids=["expression", "size"],
+    ids=["expression", "size", "filled text"],
 )
 def test_parameters_that_fail_or_are_too_big_open_an_incident_without_calling(
     actors, process, callee, pairs, kind, message
@@ -132,7 +143,7 @@ def test_parameters_that_fail_or_are_too_big_open_an_incident_without_calling(
     adopt(actors, callee, WAITS)
     adopt(actors, process, caller(call=passing(*pairs)))
     big = {f"k{i}": "x" * 9000 for i in range(22)}  # 198 KB: fine alone, not twice
-    parent = begin(actors[0], process, variables={"rec": big})
+    parent = begin(actors[0], process, variables={"rec": big, "big": "x" * 6000})
     incident = parent.incidents.get()
     assert (incident.kind, incident.element_id, incident.message) == (kind, "CA-0902", message)
     assert not callee.instances.exists()

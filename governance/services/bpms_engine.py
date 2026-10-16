@@ -62,7 +62,16 @@ from governance.bpms_models import (
 from governance.release_models import ReleaseStage
 from governance.services import bpm, bpms_projection
 from governance.services.bpmn_ids import display_code
-from governance.services.bpms_expr import CYCLE, DURATION, ExpressionError, evaluate, next_time
+from governance.services.bpms_expr import (
+    CYCLE,
+    DURATION,
+    ExpressionError,
+    add_months,
+    as_text,
+    evaluate,
+    next_time,
+    value,
+)
 from work.adapters import SourceTaskSpec
 from work.models import Task, TaskOrigin, TaskTemplate
 from work.permissions import eligible_users, required_capability_action
@@ -925,7 +934,7 @@ def _send(token, node):
         return _pass(token, node)
     values, event = _scope_values(instance), node["event"]
     try:
-        payload = {name: evaluate(text, values) for name, text in node["action"]["params"].items()}
+        payload = {name: value(text, values) for name, text in node["action"]["params"].items()}
         key = str(evaluate(event["correlation"], values)) if event["correlation"] else instance.business_key
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
@@ -964,7 +973,7 @@ def _call(token, node):
         )
     values = _scope_values(instance)
     try:  # the child gets what the call declares, evaluated here, and nothing else
-        variables = {name: evaluate(text, values) for name, text in call["params"].items()}
+        variables = {name: value(text, values) for name, text in call["params"].items()}
         check_input(variables)
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
@@ -1015,9 +1024,8 @@ def _merge(instance, values):
 
 
 def _timer_text(instance, timer):
-    """The timer's ISO 8601 value; an expression's result is checked as one by ``next_time``."""
-    text = timer["value"]
-    return str(evaluate(text[1:], _scope_values(instance))) if text.startswith("=") else text
+    """The timer's ISO 8601 value; what a value computes or fills in is checked as one by ``next_time``."""
+    return as_text(value(timer["value"], _scope_values(instance)))
 
 
 def _schedule(subscription, n):
@@ -1319,23 +1327,23 @@ def _people(performer, instance):
     return {"required_capability_id": reference}
 
 
-def _due(text, instance):
-    """Days (and weeks) count working days; hours move the day past midnight, onto a working day."""
-    if text.startswith("="):
-        text = evaluate(text[1:], _scope_values(instance))
-        if not isinstance(text, str):
-            raise ExpressionError(_("Enter a duration such as P3D, PT4H or P2W."))
+def _due(text, values):
+    """Months count calendar months, days (and weeks) working days after them; hours move the day past
+    midnight; a day found by months or hours moves onto a working day."""
+    text = as_text(value(text.strip(), values))
     now = timezone.now()
     next_time("duration", text, now)  # validates the duration
     calendar, today = WorkCalendar.institutional(), timezone.localdate(now)
     parts = DURATION.match(text.strip()).groupdict()
-    day = calendar.add(today, int(parts["weeks"] or 0) * 5 + int(parts["days"] or 0))
+    months = int(parts["years"] or 0) * 12 + int(parts["months"] or 0)
+    day = timezone.localdate(add_months(now, months)) if months else today
+    day = calendar.add(day, int(parts["weeks"] or 0) * 5 + int(parts["days"] or 0))
     offset = timedelta(
         hours=int(parts["hours"] or 0),
         minutes=int(parts["minutes"] or 0),
         seconds=float(parts["seconds"] or 0),
     )
-    if offset:  # the hours move the day as far as they pass midnight, then to a working day
+    if offset or months:  # the hours move the day as far as they pass midnight, then to a working day
         day = calendar.next_working(day + (timezone.localdate(now + offset) - today))
     return day
 
@@ -1351,9 +1359,11 @@ def _task(token, node):
         spec |= {"due_in": None, "presets": {}}
     if spec["unit"] and _left_the_line(spec["unit"], instance.process):  # units move after approval
         return _incident(token, Kind.EXPRESSION, MOVED)
+    values = _scope_values(instance)
     try:
         people = _people(spec["performer"], instance)
-        due = _due(spec["due_in"], instance) if spec["due_in"] else None
+        due = _due(spec["due_in"], values) if spec["due_in"] else None
+        presets = {name: value(text, values) for name, text in spec["presets"].items()}
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
     title = node["name"] or display_code(instance.process, token.element_id)
@@ -1375,7 +1385,7 @@ def _task(token, node):
                 source_url=instance_url(instance),
                 due_date=due,
                 template_id=spec["template"],
-                custom_values=spec["presets"],
+                custom_values=presets,
                 snapshot={"process_unit": str(instance.process.unit_id)},  # who reads it (task adapter)
                 **people,
             )
@@ -1421,7 +1431,7 @@ def _store(instance, action, value):
 
 
 def _text(params, name, values):
-    return str(evaluate(params[name], values)) if params.get(name) else ""
+    return as_text(value(params[name], values)) if params.get(name) else ""
 
 
 def _recipients(performer, instance):
@@ -1444,7 +1454,7 @@ def _recipients(performer, instance):
 
 def _set(token, params):
     values = _scope_values(token.instance)
-    _merge(token.instance, {name: evaluate(text, values) for name, text in params.items()})
+    _merge(token.instance, {name: value(text, values) for name, text in params.items()})
 
 
 def _notify(token, params):
@@ -1472,7 +1482,7 @@ def _create_task(token, params):
     values = _scope_values(instance)
     title = _text(params, "title", values)
     people = _people(params["to"], instance)
-    due = _due(params["due_in"], instance) if params.get("due_in") else None
+    due = _due(params["due_in"], values) if params.get("due_in") else None
     if params.get("unit") and _left_the_line(params["unit"], instance.process):  # units move after approval
         raise ValidationError(MOVED)
     if instance.is_test:
@@ -1508,7 +1518,7 @@ def _update_record(token, params):
     if task is None:
         raise ValidationError(_("This service task updates only the task its process instance is about."))
     values = _scope_values(instance)
-    action = evaluate(params["action"], values)
+    action = value(params["action"], values)
     if not isinstance(action, str) or action not in TASK_ACTIONS:
         raise ValidationError(_("Choose the task action: start, wait, block, done, cancel or reopen."))
     if instance.is_test:
@@ -1621,7 +1631,7 @@ def _request(token, attempt):
             _("The connector is disabled, no longer exists or no longer belongs to the process unit.")
         )
     values = _scope_values(instance)
-    data = {name: evaluate(text, values) for name, text in action["params"].items()}
+    data = {name: value(text, values) for name, text in action["params"].items()}
     if node["kind"] != "serviceTask":  # a message sent through the connector
         event = node["event"]
         key = str(evaluate(event["correlation"], values)) if event["correlation"] else instance.business_key

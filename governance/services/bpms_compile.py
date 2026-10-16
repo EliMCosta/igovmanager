@@ -20,7 +20,14 @@ from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
 from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
 from governance.services import bpmn_ids
-from governance.services.bpms_expr import ExpressionError, check, check_timer, next_time
+from governance.services.bpms_expr import (
+    ExpressionError,
+    check,
+    check_timer,
+    check_value,
+    computed,
+    next_time,
+)
 from work.models import TaskFieldDefinition, TaskTemplate
 from work.task_workflow import ACTIONS as TASK_ACTIONS
 
@@ -335,7 +342,7 @@ def compile_model(xml, *, unit, owner=None):
             task = _task(element, kind, lanes.get(lane(ident)) or {}, fail, line)
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
-            action = _action(element, kind, fail, expression, unit, line)
+            action = _action(element, kind, fail, unit, line)
         call, params, result = None, {}, None
         if kind == "callActivity":
             called = (element.get("calledElement") or "").strip()
@@ -356,8 +363,7 @@ def compile_model(xml, *, unit, owner=None):
                 pk, problem = _process(called, unit, line, owner)
                 if problem:
                     fail(ident, problem)
-                for value in params.values():  # all the child gets
-                    expression(ident, value)
+                _values(ident, params.values(), fail)  # all the child gets
                 call = {"process": pk, "params": params, "result": result} if pk else None
         send, target = None, None
         if kind in {"sendTask", "intermediateThrowEvent"}:
@@ -497,8 +503,13 @@ def _event(element, kind, scope, messages, errors, fail):
             except ValidationError as exc:
                 fail(ident, exc.messages[0])
             else:
-                if start and values[0][1].startswith("="):  # no variables exist before the start
-                    fail(ident, _("A timer start takes a date, a duration or a cycle, not an expression."))
+                if start and computed(values[0][1]):  # no variables exist before the start
+                    fail(
+                        ident,
+                        _(
+                            "A timer start takes a date, a duration or a cycle, not an expression or a placeholder."
+                        ),
+                    )
                 elif start and (problem := _first_due(event["timer"])[1]):
                     fail(ident, problem)
     elif event_type == "conditional":
@@ -528,6 +539,15 @@ def _extension(element, name, fail):
                     fail(element.get("id"), _("Name every preset and parameter."))
                 values[(item.get("name") or "").strip()] = item.get("value") or ""
     return values
+
+
+def _values(ident, texts, fail):
+    """Reports the problem of each typed value in ``texts``: the parameters or presets of an element."""
+    for text in texts:
+        try:
+            check_value(text)
+        except ValidationError as exc:
+            fail(ident, exc.messages[0])
 
 
 def _reserved_fields(template):
@@ -560,12 +580,14 @@ def _task(element, kind, lane, fail, line):
             check_timer("duration", due)
         except ValidationError as exc:
             fail(ident, exc.messages[0])
+    presets = _extension(element, "preset", fail) if kind == "userTask" else {}
+    _values(ident, presets.values(), fail)
     return {
         "performer": performer or lane.get("performer"),
         "unit": unit or lane.get("unit"),
         "template": template,
         "due_in": due,
-        "presets": _extension(element, "preset", fail) if kind == "userTask" else {},
+        "presets": presets,
     }
 
 
@@ -586,11 +608,11 @@ def _path(path):
     return None
 
 
-def _action(element, kind, fail, expression, unit, line):
+def _action(element, kind, fail, unit, line):
     """The action of a service task, send task or message throw.
 
-    Parameters are expressions, except ``to`` (a performer), ``template`` and ``unit`` (ids) and
-    ``due_in`` (a duration, or an =expression).
+    Parameters are values, except ``to`` (a performer), ``template`` and ``unit`` (ids) and ``due_in``
+    (a duration, which may be a value too).
     """
     ident = element.get("id")
     action = _attr(element, "action") if kind == "serviceTask" else None
@@ -598,14 +620,13 @@ def _action(element, kind, fail, expression, unit, line):
         fail(ident, _("Choose what this service task does: set, notify, createTask, updateRecord or http."))
     params = _extension(element, "param", fail)
     plain = {"to", "template", "unit", "due_in"} if action in {"notify", "createTask"} else set()
-    for name, value in params.items():
-        if name not in plain:
-            expression(ident, value)
+    _values(ident, (text for name, text in params.items() if name not in plain), fail)
     missing = [name for name in REQUIRED_PARAMS.get(action, ()) if not params.get(name)]
     if missing:
         fail(ident, _("Set the parameters: %(names)s.") % {"names": ", ".join(missing)})
-    if action == "updateRecord" and params.get("action", "").strip() in TASK_ACTIONS:
-        fail(ident, _("Quote the task action, as in 'done': it is an expression."))
+    chosen = params.get("action") if action == "updateRecord" else None
+    if chosen and not computed(chosen) and chosen not in TASK_ACTIONS:  # a computed one: when the step runs
+        fail(ident, _("Choose the task action: start, wait, block, done, cancel or reopen."))
     if action == "set" and not params:
         fail(ident, _("Set at least one variable as a parameter."))
     if params.get("to") and plain and (problem := _performer(params["to"])):

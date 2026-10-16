@@ -138,7 +138,7 @@ def test_unsupported_elements_name_their_code(snippet, code):
             '<bpmn:message id="MSG-0050" name=" " />',
             "IC-0020",
         ),
-        ((element("intermediateCatchEvent", "IC-0020", TIMER.format("P1M")),), "", "IC-0020"),
+        ((element("intermediateCatchEvent", "IC-0020", TIMER.format("P1Q")),), "", "IC-0020"),
         (
             (element("intermediateCatchEvent", "IC-0020", '<bpmn:timerEventDefinition id="TED_1" />'),),
             "",
@@ -151,7 +151,7 @@ def test_unsupported_elements_name_their_code(snippet, code):
         ((("userTask", "UT-0020"),), "", "UT-0020"),
         ((("manualTask", "MT-0020", {"govtic__performer": "anyone"}),), "", "MT-0020"),
         ((("userTask", "UT-0020", {"govtic__performer": "=2 ** 3"}),), "", "UT-0020"),
-        ((("userTask", "UT-0020", {"govtic__performer": "starter", "govtic__dueIn": "P1Y"}),), "", "UT-0020"),
+        ((("userTask", "UT-0020", {"govtic__performer": "starter", "govtic__dueIn": "P1Q"}),), "", "UT-0020"),
         ((("serviceTask", "ST-0020"),), "", "ST-0020"),
         ((("serviceTask", "ST-0020", {"govtic__action": "shell"}),), "", "ST-0020"),
         ((("callActivity", "CA-0020"),), "", "CA-0020"),
@@ -327,7 +327,7 @@ def test_bpmn_js_reads_the_govtic_extension():
             element(
                 "callActivity",
                 "CA-0003",
-                params(amount="total"),
+                params(amount="{total}"),
                 calledElement="CAL",
                 govtic__result="answer",
             ),
@@ -354,7 +354,7 @@ def test_bpmn_js_reads_the_govtic_extension():
         "due": "P3D",
         "preset": [["govtic:Preset", "priority", "HIGH"]],
         "result": "answer",
-        "params": [["govtic:Param", "amount", "total"]],
+        "params": [["govtic:Param", "amount", "{total}"]],
     }
 
 
@@ -459,7 +459,7 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
     create = element(
         "serviceTask",
         "ST-0002",
-        '<bpmn:extensionElements><govtic:param name="title" value="\'T\'" /><govtic:param name="to" value="owner" />'
+        '<bpmn:extensionElements><govtic:param name="title" value="T" /><govtic:param name="to" value="owner" />'
         f'<govtic:param name="unit" value="{other_unit.pk}" /></bpmn:extensionElements>',
         govtic__action="createTask",
     )
@@ -521,7 +521,7 @@ def test_graph_of_a_sample_model(unit):
             "serviceTask",
             "ST-0006",
             '<bpmn:extensionElements><govtic:param name="to" value="starter" />'
-            '<govtic:param name="title" value="request.subject" /></bpmn:extensionElements>',
+            '<govtic:param name="title" value="{request.subject}" /></bpmn:extensionElements>',
             govtic__action="notify",
         )
         + element("subProcess", "SP-0007", sub)
@@ -588,7 +588,7 @@ def test_graph_of_a_sample_model(unit):
     assert nodes["GX-0004"]["default"] == "SF-0012"
     assert nodes["ST-0006"]["action"] == {
         "type": "notify",
-        "params": {"to": "starter", "title": "request.subject"},
+        "params": {"to": "starter", "title": "{request.subject}"},
         "connector": None,
         "path": None,
         "method": None,
@@ -610,6 +610,10 @@ def test_graph_of_a_sample_model(unit):
         (element("intermediateCatchEvent", "IC-0002", TIMER.format("P3000000D")), "100 years"),
         (element("intermediateCatchEvent", "IC-0002", TIMER.format("PT0S")), "at least one minute"),
         (element("intermediateCatchEvent", "IC-0002", TIMER.format("PT30S")), "at least one minute"),
+        (element("intermediateCatchEvent", "IC-0002", TIMER.format("P101Y")), "100 years"),
+        (element("intermediateCatchEvent", "IC-0002", TIMER.format("P0M")), "at least one minute"),
+        (element("intermediateCatchEvent", "IC-0002", TIMER.format("P1M2Y")), "Enter a duration"),
+        (element("userTask", "UT-0002", govtic__performer="starter", govtic__dueIn="P1201M"), "100 years"),
     ],
 )
 def test_out_of_range_timers_are_reported_under_the_element_code(snippet, message):
@@ -632,10 +636,21 @@ def test_a_timer_start_must_still_fire(timer, value):
     )
 
 
-def test_a_timer_start_takes_no_expression():
-    definition = TIMER.format("=wait")
+@pytest.mark.parametrize("value", ["=wait", "{wait}", "P{months}M"])
+def test_a_timer_start_takes_no_expression_or_placeholder(value):
+    definition = TIMER.format(value)
     xml = definitions(chain(element("startEvent", "SE-0001", definition), ("endEvent", "EE-0099")))
-    assert errors(xml) == ["SE-0001: A timer start takes a date, a duration or a cycle, not an expression."]
+    assert errors(xml) == [
+        "SE-0001: A timer start takes a date, a duration or a cycle, not an expression or a placeholder."
+    ]
+
+
+@pytest.mark.parametrize("value", ["P1M", "P1Y", "P1Y2M10D", "PT1M"])
+def test_a_timer_start_takes_months_and_years(value):
+    definition = TIMER.format(value)
+    compile_model(
+        definitions(chain(element("startEvent", "SE-0001", definition), ("endEvent", "EE-0099"))), unit=None
+    )
 
 
 def service(action=None, /, **params):
@@ -646,25 +661,45 @@ def service(action=None, /, **params):
     return element("serviceTask", "ST-0020", inner, **attributes)
 
 
+ACTION_LIST = "Choose the task action: start, wait, block, done, cancel or reopen."
+BAD_PLACEHOLDER = "is not a valid placeholder"
+
+
 @pytest.mark.parametrize(
     ("snippet", "problem"),
     [
-        (service("set", total="amount * 2"), None),
+        (service("set", total="=amount * 2"), None),
+        (service("set", total="{amount}", label="Case {business_key}", plain="done"), None),
         (service("set"), "Set at least one variable"),
-        (service("set", total="a ** b"), "ST-0020: "),
-        (service("notify", to="starter", title='"Approved"', message="'Case ' + business_key"), None),
-        (service("notify", to="=reviewer", title="subject"), None),
+        (service("set", total="=a ** b"), "ST-0020: "),
+        (service("set", total="{a b}"), BAD_PLACEHOLDER),
+        (service("set", total="{amount + 1}"), BAD_PLACEHOLDER),
+        (service("notify", to="starter", title="Approved", message="Case {business_key}"), None),
+        (service("notify", to="=reviewer", title="{subject}"), None),
         (service("notify", to="starter"), "Set the parameters: title."),
-        (service("notify", title='"Hi"'), "Set the parameters: to."),
-        (service("notify", to="anyone", title='"Hi"'), "Choose the performer"),
-        (service("notify", to="starter", title='"Hi"', message="a ** b"), "ST-0020: "),
-        (service("createTask", title='"Follow up"', to="owner", due_in="P2D", description="note"), None),
-        (service("createTask", title='"Follow up"', to="owner", due_in="=wait"), None),
-        (service("createTask", title='"Follow up"'), "Set the parameters: to."),
-        (service("createTask", title='"Follow up"', to="owner", due_in="P1Y"), "ST-0020: "),
-        (service("updateRecord", action='"done"', justification='"Closed"'), None),
+        (service("notify", title="Hi"), "Set the parameters: to."),
+        (service("notify", to="anyone", title="Hi"), "Choose the performer"),
+        (service("notify", to="starter", title="Hi", message="=a ** b"), "ST-0020: "),
+        (service("notify", to="starter", title="Hi {1}"), BAD_PLACEHOLDER),
+        (service("createTask", title="Follow up", to="owner", due_in="P2D", description="note"), None),
+        (service("createTask", title="Follow up", to="owner", due_in="=wait"), None),
+        (service("createTask", title="Follow up", to="owner", due_in="{wait}"), None),
+        (service("createTask", title="Follow up", to="owner", due_in="P1M"), None),
+        (service("createTask", title="Follow up", to="owner", due_in="P1Y2M10D"), None),
+        (service("createTask", title="Follow up", to="owner", due_in="P101Y"), "100 years"),
+        (service("createTask", title="Follow up", to="owner", due_in="P1Q"), "Enter a duration"),
+        (service("createTask", title="Follow up", to="owner", due_in="{a b}"), "Enter a duration"),
+        (service("createTask", title="Follow up"), "Set the parameters: to."),
+        (service("updateRecord", action="done", justification="Closed"), None),
+        (service("updateRecord", action="reopen"), None),
+        (service("updateRecord", action="=lower(decision)"), None),
+        (service("updateRecord", action="{decision}"), None),
         (service("updateRecord"), "Set the parameters: action."),
-        (service("updateRecord", action="done"), "Quote the task action"),
+        (service("updateRecord", action="finish"), ACTION_LIST),
+        (service("updateRecord", action="Done"), ACTION_LIST),
+        (service("updateRecord", action="'done'"), ACTION_LIST),  # quotes are part of a plain text
+        (service("updateRecord", action=" done "), ACTION_LIST),
+        (service("updateRecord", action="done", justification="{1}"), BAD_PLACEHOLDER),
     ],
 )
 def test_each_service_action_checks_its_parameters(snippet, problem):
@@ -673,6 +708,79 @@ def test_each_service_action_checks_its_parameters(snippet, problem):
         compile_model(xml, unit=None)
     else:
         assert any(m.startswith("ST-0020: ") and problem in m for m in errors(xml))
+
+
+def test_a_literal_task_action_is_refused_with_the_list_of_actions():
+    assert errors(simple(service("updateRecord", action="finish"))) == [f"ST-0020: {ACTION_LIST}"]
+    for action in ("start", "wait", "block", "done", "cancel", "reopen"):
+        compile_model(simple(service("updateRecord", action=action)), unit=None)
+
+
+def test_values_reach_the_graph_as_written():
+    graph = compile_model(
+        simple(service("set", total="=amount * 2", label="Case {business_key}", state="done", n="{amount}")),
+        unit=None,
+    )
+    assert graph["nodes"]["ST-0020"]["action"]["params"] == {
+        "total": "=amount * 2",
+        "label": "Case {business_key}",
+        "state": "done",
+        "n": "{amount}",
+    }
+
+
+@pytest.mark.django_db
+def test_a_preset_follows_the_value_rule():
+    from work.models import TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Intake")
+
+    def user_task(**presets):
+        entries = "".join(
+            f"<govtic:preset name={quoteattr(n)} value={quoteattr(v)} />" for n, v in presets.items()
+        )
+        return simple(
+            element(
+                "userTask",
+                "UT-0002",
+                f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>",
+                govtic__performer="starter",
+                govtic__template=str(template.pk),
+            )
+        )
+
+    graph = compile_model(user_task(risk="High", owner="{record.label}", n="=amount * 2"), unit=None)
+    assert graph["nodes"]["UT-0002"]["task"]["presets"] == {
+        "risk": "High",
+        "owner": "{record.label}",
+        "n": "=amount * 2",
+    }
+    assert errors(user_task(risk="{a b}")) == [
+        "UT-0002: “{a b}” is not a valid placeholder; write the name of a case value, such as {amount} or {record.label}."
+    ]
+    assert errors(user_task(risk="=a ** b"))[0].startswith("UT-0002: ")
+
+
+@pytest.mark.parametrize("due", ["P1M", "P1Y", "{deadline}", "=deadline", "P{n}D"])
+def test_a_due_time_takes_months_years_placeholders_and_expressions(due):
+    compile_model(
+        simple(("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__dueIn": due})), unit=None
+    )
+
+
+def test_a_due_time_that_is_neither_a_duration_nor_a_value_is_refused():
+    xml = simple(("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__dueIn": "next week"}))
+    assert errors(xml) == ["UT-0002: Enter a duration such as P3D, PT4H or P2W."]
+    xml = simple(("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__dueIn": "={a b}"}))
+    assert errors(xml)[0].startswith("UT-0002: ")
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["{deadline}", "=deadline", "P{n}D", "P1M", "P1Y"],
+)
+def test_a_timer_event_takes_months_years_placeholders_and_expressions(value):
+    compile_model(simple(element("intermediateCatchEvent", "IC-0002", TIMER.format(value))), unit=None)
 
 
 @pytest.mark.django_db
@@ -739,7 +847,7 @@ def test_connector_calls_check_connector_method_and_path(unit, other_unit, setti
     for snippet, problem in rejected.items():
         assert any(m.startswith("ST-0020: ") and problem in m for m in errors(simple(snippet), unit)), snippet
     template = TaskTemplate.objects.create(name="Intake", active=False)
-    unknown = service("createTask", title='"T"', to="owner", template=str(template.pk), unit="nope")
+    unknown = service("createTask", title="T", to="owner", template=str(template.pk), unit="nope")
     found = errors(simple(unknown), unit)
     assert "ST-0020: No active task template has this id." in found
     assert "ST-0020: No active organization unit has this id." in found
@@ -757,7 +865,7 @@ def with_result(snippet, name):
     [
         (service("set", record="1"), "record"),
         (service("set", total="1", starter="2", business_key="3"), "business_key, starter"),
-        (with_result(service("createTask", title='"T"', to="owner"), "record"), "record"),
+        (with_result(service("createTask", title="T", to="owner"), "record"), "record"),
         (with_result(service("set", total="1"), "starter"), "starter"),
     ],
     ids=["set", "several", "result", "result of set"],
@@ -787,13 +895,19 @@ def test_a_call_activity_declares_its_parameters_and_one_result(actors, process)
     def call(inner="", **attributes):
         return simple(element("callActivity", "CA-0002", inner, calledElement="CAL", **attributes))
 
-    declared = compile_model(call(params(amount="total * 2"), govtic__result="answer"), unit=process.unit)
+    declared = compile_model(
+        call(
+            params(amount="=total * 2", label="Case {business_key}", copy="{total}"), govtic__result="answer"
+        ),
+        unit=process.unit,
+    )
     assert declared["nodes"]["CA-0002"]["call"] == {
         "process": str(callee.pk),
-        "params": {"amount": "total * 2"},
+        "params": {"amount": "=total * 2", "label": "Case {business_key}", "copy": "{total}"},
         "result": "answer",
     }
-    assert errors(call(params(amount="a ** b")), process.unit)[0].startswith("CA-0002: ")
+    assert errors(call(params(amount="=a ** b")), process.unit)[0].startswith("CA-0002: ")
+    assert BAD_PLACEHOLDER in errors(call(params(amount="{total.}")), process.unit)[0]
     assert errors(call(params(**{" ": "1"})), process.unit) == ["CA-0002: Name every preset and parameter."]
     assert errors(call(params(record="1", starter="2")), process.unit) == [
         f"CA-0002: {RESERVED.format('record, starter')}"
@@ -806,8 +920,8 @@ def test_a_call_activity_declares_its_parameters_and_one_result(actors, process)
 @pytest.mark.django_db
 def test_a_send_to_a_process_cannot_put_a_reserved_name_in_the_target_payload(actors, process):
     another(process, "CAL")
-    compile_model(message_to("CAL", params(amount="total")), unit=process.unit)
-    assert errors(message_to("CAL", params(amount="total", record="1")), process.unit) == [
+    compile_model(message_to("CAL", params(amount="{total}")), unit=process.unit)
+    assert errors(message_to("CAL", params(amount="{total}", record="1")), process.unit) == [
         f"SD-0002: {RESERVED.format('record')}"
     ]
 
@@ -839,7 +953,7 @@ def test_a_task_template_call_takes_no_parameters_or_result():
 
     assert compile_model(call(), unit=None)
     refusal = ["CA-0002: A call of a task template takes no parameters or result."]
-    assert errors(call(params(amount="total"))) == refusal
+    assert errors(call(params(amount="{total}"))) == refusal
     assert errors(call(govtic__result="answer")) == refusal
 
 

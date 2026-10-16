@@ -1,10 +1,22 @@
+import re
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from governance.services.bpms_expr import ExpressionError, check, check_timer, evaluate, next_time
+from governance.services.bpms_expr import (
+    ExpressionError,
+    add_months,
+    check,
+    check_timer,
+    check_value,
+    evaluate,
+    fill,
+    next_time,
+    value,
+)
 
 VARS = {"amount": 120, "status": "open", "tags": ["a", "b"], "request": {"unit": {"code": "IT"}, "n": 2}}
 
@@ -126,10 +138,22 @@ def test_runtime_type_and_size_errors(text):
         ("duration", "P2W"),
         ("duration", "PT1M"),
         ("duration", "PT60S"),
+        ("duration", "P1M"),
+        ("duration", "P1Y"),
+        ("duration", "P1Y2M10D"),
+        ("duration", "P1MT30M"),
+        ("duration", "P100Y"),
+        ("duration", "P1200M"),
+        ("cycle", "R12/P1M"),
+        ("cycle", "R12/2026-01-31T09:00:00Z/P1M"),
         ("cycle", "R3/PT10M"),
         ("cycle", "R1000/2026-11-01T09:00:00Z/P1D"),
         ("duration", "=amount"),
         ("date", " 2026-11-01 "),
+        ("duration", "{wait}"),
+        ("duration", "P{months}M"),
+        ("date", "{record.deadline}"),
+        ("cycle", "R3/{start}/P1M"),
     ],
 )
 def test_valid_timers(kind, text):
@@ -141,15 +165,25 @@ def test_valid_timers(kind, text):
     [
         ("date", "2026-11-01T09:00:00", "time zone"),
         ("date", "tomorrow", "date"),
-        ("duration", "P1Y", "Year and month"),
-        ("duration", "P2M", "Year and month"),
+        ("duration", "P1M2Y", "duration"),  # years come first
+        ("duration", "PT1Y", "duration"),  # no years after the T
+        ("duration", "P1W2M", "duration"),  # weeks stand alone
+        ("duration", "P1.5M", "duration"),
+        ("duration", "P101Y", "100 years"),
+        ("duration", "P1201M", "100 years"),
+        ("duration", "P100Y1D", "100 years"),
+        pytest.param("duration", "P" + "9" * 5000 + "M", "100 years", id="huge-months"),
+        ("duration", "P0M", "at least one minute"),
+        ("duration", "P0Y0M0D", "at least one minute"),
+        ("duration", "{bad name}", "duration"),
         ("duration", "P", "duration"),
         ("duration", "PT", "duration"),
         ("duration", "3 days", "duration"),
         ("cycle", "R/PT1H", "repetitions"),
         ("cycle", "R0/PT1H", "repetitions"),
         ("cycle", "R1001/PT1H", "repetitions"),
-        ("cycle", "R2/P1M", "Year and month"),
+        ("cycle", "R2/P0M", "at least one minute"),
+        ("cycle", "R2/P1Y1W", "duration"),
         ("cycle", "R2/2026-11-01T09:00:00/P1D", "time zone"),
         ("cycle", "PT1H", "cycle"),
         ("duration", "=2 ** 3", "not allowed"),
@@ -238,3 +272,253 @@ def test_deeply_nested_variables_are_an_expression_error():
         deep = [deep]
     with pytest.raises(ExpressionError):
         evaluate("a == b", {"a": deep, "b": [deep][0]})
+
+
+# Values: literal text by default, {placeholders}, =expressions ---------------------------------
+
+CASE = {
+    "amount": 120,
+    "ratio": 2.0,
+    "half": 2.5,
+    "name": "Ana",
+    "paid": True,
+    "late": False,
+    "empty": None,
+    "tags": ["a", "b"],
+    "record": {"label": "Intake", "unit": {"code": "IT"}, "n": 3},
+    "business_key": "K-7",
+}
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Request approved", "Request approved"),
+        ("done", "done"),
+        ("P3D", "P3D"),
+        ("5", "5"),
+        ("amount * 2", "amount * 2"),  # without the = it is only text
+        ("Request {business_key} approved", "Request K-7 approved"),
+        ("{record.label} ({record.unit.code})", "Intake (IT)"),
+        ("{name} {name}", "Ana Ana"),
+        ("Zoë {name} ✓", "Zoë Ana ✓"),  # non-ASCII text goes through as it is
+        ("{amount} items, {ratio} and {half}", "120 items, 2 and 2.5"),
+        ("{paid}/{late}", "true/false"),
+        ("[{empty}]", "[]"),
+        (
+            "[{absent}] [{record.absent}] [{record.absent.deeper}] [{name.first}] [{amount.x}]",
+            "[] [] [] [] []",
+        ),
+        ("{tags}", '["a","b"]'),
+        (
+            "{record}",
+            '{"label":"Intake","n":3,"unit":{"code":"IT"}}',
+        ),  # keys sorted: a database may reorder them
+        ("{tags} and {record.unit}", '["a","b"] and {"code":"IT"}'),
+        ("{{name}}", "{Ana}"),
+        # Braces that are no placeholder stay as written.
+        ("stray { and } braces", "stray { and } braces"),
+        ("{ name } {1x} {a b} {} {a.} {.a} {a-b}", "{ name } {1x} {a b} {} {a.} {.a} {a-b}"),
+        ("{name", "{name"),
+        ("", ""),
+    ],
+)
+def test_fill_inserts_case_values_into_text(text, expected):
+    assert fill(text, CASE) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Literal text by default, never a number or a variable.
+        ("Request approved", "Request approved"),
+        ("done", "done"),
+        ("P3D", "P3D"),
+        ("5", "5"),
+        ("true", "true"),
+        ("amount", "amount"),
+        ("amount * 2", "amount * 2"),
+        ("Case {business_key}", "Case K-7"),
+        ("{amount} items", "120 items"),
+        (" {amount}", " 120"),  # exactly one placeholder: nothing around it
+        ("{amount}{amount}", "120120"),
+        # Exactly one placeholder keeps the kind of the value.
+        ("{amount}", 120),
+        ("{half}", 2.5),
+        ("{ratio}", 2.0),
+        ("{paid}", True),
+        ("{late}", False),
+        ("{name}", "Ana"),
+        ("{tags}", ["a", "b"]),
+        ("{record}", CASE["record"]),
+        ("{record.unit}", {"code": "IT"}),
+        ("{record.n}", 3),
+        ("{empty}", None),
+        ("{absent}", None),
+        ("{record.absent.deeper}", None),
+        ("{name.first}", None),
+        # =expression computes.
+        ("=amount * 2", 240),
+        ("=lower(name) + '!'", "ana!"),
+        ("=record.label", "Intake"),
+        ("= amount > 100", True),
+        ("=amount / 7 > 17", True),
+        ("=absent", None),
+        ("=['x', name]", ["x", "Ana"]),
+        ("='{name}'", "{name}"),  # an expression that holds braces as text
+    ],
+)
+def test_value_is_text_unless_it_is_one_placeholder_or_an_expression(text, expected):
+    result = value(text, CASE)
+    assert result == expected and type(result) is type(expected)
+
+
+@pytest.mark.parametrize("text", ["=a ** b", "=", "= ", "=amount +", "=len(amount)", "=1 / 0", "=__x"])
+def test_a_failing_expression_value_is_an_expression_error(text):
+    with pytest.raises(ExpressionError):
+        value(text, CASE)
+
+
+def test_values_keep_the_bounds_of_expressions():
+    big = {"big": "x" * 6000, "huge": 10**16, "nan": float("nan"), "n": 7}
+    assert fill("{big}", big) == "x" * 6000
+    with pytest.raises(ExpressionError, match="10,000"):
+        fill("{big}{big}", big)  # filled text is bounded as an expression's text is
+    with pytest.raises(ExpressionError, match="10,000"):
+        value("{big}{big}", big)
+    assert value("{big}", big) == "x" * 6000
+    for text in ("{huge}", "{nan}"):  # a lone placeholder gives what the expression `huge` would
+        with pytest.raises(ExpressionError, match="10\\^15"):
+            value(text, big)
+        with pytest.raises(ExpressionError, match="10\\^15"):
+            evaluate(text.strip("{}"), big)
+    assert value("{n}", big) == 7
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Request approved",
+        "",
+        "Case {business_key}",
+        "{record.label}",
+        "{a_1.b2.c_3} and {_hidden}",
+        "{{x}}",  # an inner placeholder between stray braces
+        "stray { brace",
+        "stray } brace",
+        "} then {",
+        "=amount * 2",
+        "=lower(name)",
+        "P{months}M",
+    ],
+)
+def test_check_value_accepts_text_placeholders_and_expressions(text):
+    check_value(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("Case {1}", "{1}"),
+        ("Case {1x}", "{1x}"),
+        ("{a b}", "{a b}"),
+        ("{ name }", "{ name }"),
+        ("{}", "{}"),
+        ("{a.}", "{a.}"),
+        ("{.a}", "{.a}"),
+        ("{a..b}", "{a..b}"),
+        ("{a-b}", "{a-b}"),
+        ('Body {"a": 1}', '{"a": 1}'),
+        ("stray { and } braces", "{ and }"),  # a pair is taken for a placeholder, and refused
+        ("{name} and {amount + 1}", "{amount + 1}"),
+        ("=a ** b", "not allowed"),
+        ("=", "Enter an expression"),
+        ("=amount +", "Invalid expression"),
+        ("x" * 10_001, "10,000"),
+    ],
+)
+def test_check_value_names_what_is_not_allowed(text, message):
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        check_value(text)
+
+
+# Months and years ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def utc():
+    with timezone.override(UTC):
+        yield
+
+
+def at(year, month, day, hour=12):
+    return datetime(year, month, day, hour, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("after", "text", "expected"),
+    [
+        (at(2026, 1, 31), "P1M", at(2026, 2, 28)),  # the day the month lacks becomes its last
+        (at(2028, 1, 31), "P1M", at(2028, 2, 29)),
+        (at(2026, 3, 31), "P1M", at(2026, 4, 30)),
+        (at(2026, 11, 15), "P1M", at(2026, 12, 15)),
+        (at(2026, 12, 15), "P1M", at(2027, 1, 15)),  # into the next year
+        (at(2026, 1, 31), "P13M", at(2027, 2, 28)),
+        (at(2028, 2, 29), "P1Y", at(2029, 2, 28)),  # a leap day, a year on
+        (at(2028, 2, 29), "P4Y", at(2032, 2, 29)),
+        (at(2026, 11, 1), "P1Y2M10D", at(2028, 1, 11)),
+        (at(2026, 1, 31), "P1MT12H", at(2026, 3, 1, 0)),  # months first, then the rest
+        (at(2026, 1, 31), "P6M", at(2026, 7, 31)),
+        (at(2026, 1, 1), "P100Y", at(2126, 1, 1)),
+        # The minute and the month are different units.
+        (at(2026, 1, 31), "PT1M", at(2026, 1, 31) + timedelta(minutes=1)),
+        (at(2026, 1, 31), "P1M", at(2026, 2, 28)),
+        (at(2026, 1, 31), "P1DT1M", at(2026, 2, 1) + timedelta(minutes=1)),
+    ],
+)
+def test_durations_in_months_and_years_follow_the_calendar(utc, after, text, expected):
+    assert next_time("duration", text, after) == expected
+
+
+def test_a_cycle_without_a_start_counts_months_from_now(utc):
+    assert next_time("cycle", "R3/P1M", at(2026, 1, 31)) == at(2026, 2, 28)
+
+
+def test_a_monthly_cycle_counts_every_repetition_from_its_start_and_does_not_drift(utc):
+    cycle, slots, after = "R5/2026-01-31T09:00:00Z/P1M", [], at(2026, 1, 1)
+    while due := next_time("cycle", cycle, after):
+        slots.append(due)
+        after = due
+    assert slots == [at(2026, month, day, 9) for month, day in ((1, 31), (2, 28), (3, 31), (4, 30), (5, 31))]
+    yearly = "R3/2028-02-29T09:00:00Z/P1Y"
+    assert next_time("cycle", yearly, at(2028, 3, 1)) == at(2029, 2, 28, 9)
+    assert next_time("cycle", yearly, at(2029, 3, 1)) == at(2030, 2, 28, 9)
+    assert next_time("cycle", yearly, at(2030, 3, 1)) is None  # three repetitions, used up
+
+
+def test_a_cycle_of_days_still_counts_from_its_start(utc):
+    cycle = "R4/2026-11-01T09:00:00Z/P1D"
+    assert next_time("cycle", cycle, at(2026, 10, 1)) == at(2026, 11, 1, 9)
+    assert next_time("cycle", cycle, at(2026, 11, 1, 9)) == at(2026, 11, 2, 9)  # strictly after
+    assert next_time("cycle", cycle, at(2026, 11, 3, 10)) == at(2026, 11, 4, 9)
+    assert next_time("cycle", cycle, at(2026, 11, 4, 9)) is None
+
+
+def test_add_months_works_in_local_time():
+    """A month on from 1 March at noon in New York is 1 April at noon there, an hour earlier in UTC."""
+    moment = datetime(2026, 3, 1, 17, tzinfo=UTC)  # 12:00 EST
+    with timezone.override(ZoneInfo("America/New_York")):
+        later = add_months(moment, 1)
+        assert (later.year, later.month, later.day, later.hour) == (2026, 4, 1, 12)
+        assert later == datetime(2026, 4, 1, 16, tzinfo=UTC)  # 12:00 EDT
+        assert add_months(datetime(2026, 1, 31, 3, tzinfo=UTC), 1).day == 28  # 22:00 on 30 January there
+    with timezone.override(UTC):
+        assert add_months(moment, 12) == datetime(2027, 3, 1, 17, tzinfo=UTC)
+        assert add_months(moment, 0) == moment
+
+
+def test_months_past_the_end_of_the_calendar_are_an_expression_error(utc):
+    with pytest.raises(ExpressionError, match="calendar"):
+        next_time("duration", "P12M", at(9999, 6, 1))
+    with pytest.raises(ExpressionError, match="calendar"):
+        next_time("cycle", "R1000/9999-06-01T00:00:00Z/P1M", at(9999, 12, 15))

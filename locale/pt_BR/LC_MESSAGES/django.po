@@ -69280,9 +69280,6 @@ msgstr "Só é possível ordenar números com números, ou textos com textos."
 msgid "Arithmetic applies to numbers only (texts and lists can be added)."
 msgstr "A aritmética se aplica só a números (textos e listas podem ser somados)."
 
-msgid "Year and month durations are not supported; use weeks, days or hours."
-msgstr "Durações em anos e meses não são aceitas; use semanas, dias ou horas."
-
 msgid "Enter a duration such as P3D, PT4H or P2W."
 msgstr "Informe uma duração como P3D, PT4H ou P2W."
 
@@ -69692,8 +69689,8 @@ msgstr "Assinaturas de processo"
 msgid "Process timer starts"
 msgstr "Inícios de processo por temporizador"
 
-msgid "A timer start takes a date, a duration or a cycle, not an expression."
-msgstr "Um início por temporizador aceita uma data, uma duração ou um ciclo, não uma expressão."
+msgid "A timer start takes a date, a duration or a cycle, not an expression or a placeholder."
+msgstr "Um início por temporizador aceita uma data, uma duração ou um ciclo, não uma expressão nem um marcador de posição."
 
 msgid "Back to process"
 msgstr "Voltar ao processo"
@@ -69936,9 +69933,6 @@ msgstr "Nenhum conector encontrado."
 msgid "Choose an enabled connector of the process unit."
 msgstr "Escolha um conector habilitado da unidade do processo."
 
-msgid "Quote the task action, as in 'done': it is an expression."
-msgstr "Coloque a ação da tarefa entre aspas, como em 'done': ela é uma expressão."
-
 msgid "The call may have been received; check the receiver, then retry."
 msgstr "A chamada pode ter sido recebida; verifique o destinatário e então tente novamente."
 
@@ -70034,3 +70028,7 @@ msgstr "Renomeie o campo “%(field)s” do modelo “%(template)s”: o nome é
 msgctxt "audit action"
 msgid "Connector secret changed"
 msgstr "Segredo do conector alterado"
+
+#, python-format
+msgid "“%(part)s” is not a valid placeholder; write the name of a case value, such as {amount} or {record.label}."
+msgstr "“%(part)s” não é um marcador de posição válido; escreva o nome de um valor do caso, como {amount} ou {record.label}."

@@ -58,7 +58,7 @@ def model(owner, template):
         + element(
             "serviceTask",
             "ST-0964",
-            '<bpmn:extensionElements><govtic:param name="decision" value="\'granted\'" /></bpmn:extensionElements>',
+            '<bpmn:extensionElements><govtic:param name="decision" value="granted" /></bpmn:extensionElements>',
             name="Record approval",
             govtic__action="set",
         )

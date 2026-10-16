@@ -1,12 +1,18 @@
-"""Safe expressions and timers of executable process models.
+"""Safe expressions, values and timers of executable process models.
 
 An expression is a whitelisted subset of Python syntax evaluated over a dict of variables: no
 attribute access on objects (``a.b`` reads the key ``b`` of the dict ``a``), no imports, no
 lambdas or comprehensions, only the functions in FUNCTIONS, and bounded sizes. Nothing here uses
 eval, compile or getattr.
+
+A value is what a modeler types in a parameter, preset, due time or timer: text as written, with
+each ``{name}`` placeholder replaced by the case value of that name, or ``=expression`` to compute
+it. Conditions and correlation keys are expressions.
 """
 
 import ast
+import calendar
+import json
 import math
 import re
 from datetime import date, datetime, time, timedelta
@@ -236,28 +242,121 @@ def _eval(node, variables):
     return _value(FUNCTIONS[node.func.id](*(_eval(arg, variables) for arg in node.args)))
 
 
+# Values ---------------------------------------------------------------------------------------
+
+PLACEHOLDER = re.compile(r"\{([A-Za-z_]\w*(?:\.\w+)*)\}")
+BRACES = re.compile(r"\{([^{}]*)\}")  # anything between braces, which ``check_value`` takes for a placeholder
+
+
+def computed(text):
+    """Whether a value is worked out from the case when it is used: an ``=expression`` or text with a
+    placeholder."""
+    return text.startswith("=") or bool(PLACEHOLDER.search(text))
+
+
+def _read(path, values):
+    """The case value at a dotted path of record keys; whatever is not there is null."""
+    for key in path.split("."):
+        values = values.get(key) if isinstance(values, dict) else None
+    return values
+
+
+def as_text(item):
+    """A value as it reads inside a text: numbers plain, ``true`` and ``false``, nothing for null, lists
+    and records as compact JSON (keys sorted, as PostgreSQL does not keep their order)."""
+    kind = _kind_of(item)
+    if kind == "null":
+        return ""
+    if kind == "bool":
+        return "true" if item else "false"
+    if kind == "number" and isinstance(item, float) and item.is_integer():
+        return str(int(item))
+    if kind in {"list", "dict"}:
+        return json.dumps(item, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
+    return str(item)
+
+
+def fill(text, values):
+    """``text`` with each ``{name}`` replaced by the case value of that name (``{record.label}`` reads
+    the key ``label`` of the record ``record``); a missing value inserts nothing. Any other brace stays
+    as written."""
+    return _value(PLACEHOLDER.sub(lambda found: as_text(_read(found[1], values)), text))
+
+
+def value(text, values):
+    """What a typed value gives over the case ``values``: ``=expression`` is computed, text that is exactly
+    one ``{name}`` is that case value as it is (a number stays a number, a record a record), and any
+    other text is ``fill``ed."""
+    if text.startswith("="):
+        return evaluate(text[1:], values)
+    if found := PLACEHOLDER.fullmatch(text):
+        return _value(_read(found[1], values))
+    return fill(text, values)
+
+
+def check_value(text):
+    """Raises ValidationError naming what a value may not contain: after an ``=``, a valid expression;
+    otherwise only ``{name}`` placeholders between braces."""
+    if text.startswith("="):
+        check(text[1:])
+    elif len(text) > MAX_SIZE:
+        raise ValidationError(_("Texts and lists are limited to 10,000 items."))
+    else:
+        for found in BRACES.finditer(text):
+            if not PLACEHOLDER.fullmatch(found[0]):
+                raise ValidationError(
+                    _(
+                        "“%(part)s” is not a valid placeholder; "
+                        "write the name of a case value, such as {amount} or {record.label}."
+                    )
+                    % {"part": found[0]}
+                )
+
+
 # Timers ---------------------------------------------------------------------------------------
 
 DURATION = re.compile(
-    r"\AP(?:(?P<weeks>\d+)W|(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?"
-    r"(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?)\Z"
+    r"\AP(?:(?P<weeks>\d+)W|(?:(?P<years>\d+)Y)?(?:(?P<months>\d+)M)?(?:(?P<days>\d+)D)?"
+    r"(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?)\Z"
 )
 CYCLE = re.compile(r"\AR(?P<count>\d{0,4})/(?:(?P<start>[^/]+)/)?(?P<duration>[^/]+)\Z")
+UNITS = {"weeks": 604800, "days": 86400, "hours": 3600, "minutes": 60, "seconds": 1}
+MONTH = 2629800  # seconds of an average month (a year of 365.25 days over 12), for the limits only
+
+
+def add_months(moment, count):
+    """``moment`` (an aware datetime) plus ``count`` months of local time; a day the month lacks becomes
+    its last (31 January plus a month is 28 or 29 February)."""
+    local = timezone.localtime(moment)
+    year, month = divmod(local.year * 12 + local.month - 1 + count, 12)
+    try:
+        return local.replace(
+            year=year, month=month + 1, day=min(local.day, calendar.monthrange(year, month + 1)[1])
+        )
+    except ValueError as exc:  # beyond the year 9999
+        raise OverflowError("date value out of range") from exc
 
 
 def _duration(text):
-    if re.match(r"\AP[^T]*[YM]", text):
-        raise ValidationError(_("Year and month durations are not supported; use weeks, days or hours."))
+    """(months, timedelta) of an ISO 8601 duration: years and months are calendar months, the rest exact."""
     match = DURATION.match(text)
     if not match or text in {"P", "PT"} or text.endswith("T"):
         raise ValidationError(_("Enter a duration such as P3D, PT4H or P2W."))
-    units = {"weeks": 604800, "days": 86400, "hours": 3600, "minutes": 60, "seconds": 1}
-    seconds = sum(float(value) * units[key] for key, value in match.groupdict().items() if value)
-    if seconds > MAX_DURATION.total_seconds():
+    given = {key: float(number) for key, number in match.groupdict().items() if number}
+    months = given.pop("years", 0) * 12 + given.pop("months", 0)
+    seconds = sum(number * UNITS[key] for key, number in given.items())
+    total = seconds + months * MONTH
+    if total > MAX_DURATION.total_seconds():
         raise ValidationError(_("Durations are limited to 100 years."))
-    if seconds < 60:  # a cycle of shorter steps would fire its repetitions in a burst
+    if total < 60:  # a cycle of shorter steps would fire its repetitions in a burst
         raise ValidationError(_("A duration must be at least one minute."))
-    return timedelta(seconds=seconds)
+    return int(months), timedelta(seconds=seconds)
+
+
+def _later(moment, step, times=1):
+    """``moment`` plus ``times`` steps: the months by the calendar, then the rest exactly."""
+    months, exact = step
+    return (add_months(moment, months * times) if months else moment) + exact * times
 
 
 def _moment(text):
@@ -297,12 +396,13 @@ def _timer(kind, text):
 
 
 def check_timer(kind, text):
-    """Timer values are ISO 8601; one starting with ``=`` is an expression."""
+    """Timer values are ISO 8601; one starting with ``=`` is an expression and one with ``{name}``
+    placeholders is completed from the case when the timer is set."""
     text = (text or "").strip()
-    if text.startswith("="):
+    if computed(text):
         if kind not in {"date", "duration", "cycle"}:
             raise ValidationError(_("Unknown timer type."))
-        check(text[1:])
+        check_value(text)
         return
     _timer(kind, text)
 
@@ -311,23 +411,28 @@ def next_time(kind, text, after):
     """The first due moment strictly after ``after``, or None when the timer has no further one.
 
     A duration, and a cycle without a start, count from ``after``; a cycle with a start repeats
-    from it. Expressions are evaluated by the caller and their result passed here.
+    from it, every repetition counted from the start. Values (``=expression`` or ``{name}``) are worked
+    out by the caller and their result passed here.
     """
     if (text or "").strip().startswith("="):
         raise ExpressionError(_("Evaluate the timer expression first."))
     try:
-        value = _timer(kind, text)
+        parsed = _timer(kind, text)
     except ValidationError as exc:
         raise ExpressionError(exc.messages[0]) from exc
     try:
         if kind == "date":
-            return value if value > after else None
+            return parsed if parsed > after else None
         if kind == "duration":
-            return after + value
-        count, start, step = value
+            return _later(after, parsed)
+        count, start, step = parsed
         if not start:
-            return after + step
-        index = 0 if after < start else int((after - start) / step) + 1
-        return start + index * step if index < count else None
+            return _later(after, step)
+        # ponytail: a linear scan of at most 1000 repetitions per call, each counted from the start so that
+        # months do not drift; estimate the repetition from the elapsed time if that limit is ever raised.
+        for index in range(count):
+            if (due := _later(start, step, index)) > after:
+                return due
+        return None
     except OverflowError as exc:
         raise ExpressionError(_("This timer falls outside the calendar.")) from exc

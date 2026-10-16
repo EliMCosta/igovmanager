@@ -31,27 +31,40 @@ The **Execution** group of the properties panel holds what the engine needs: the
 | Parallel gateway | `GP` | Splits into every flow; with several incoming flows it waits for all of them. |
 | Event-based gateway | `GE` | Waits for the events after it; the first to fire wins. |
 | Subprocess | `SP` | Runs its inner flow from its one start event without a trigger. |
-| Call activity | `CA` | Calls another process (by code) as a child instance, or a task template (`task-template:<id>`) as a task performed as its lane says, which takes no parameters or result. The child's variables are the call's parameters (`name=expression`, evaluated over the caller's variables), nothing else; with a result variable, the caller gets all the child's variables as that one variable when it completes, else nothing. |
+| Call activity | `CA` | Calls another process (by code) as a child instance, or a task template (`task-template:<id>`) as a task performed as its lane says, which takes no parameters or result. The child's variables are the call's parameters (`name=value`, see [values and expressions](#values-and-expressions), worked out from the caller's variables), nothing else; with a result variable, the caller gets all the child's variables as that one variable when it completes, else nothing. |
 | End event: none, error | `EE` | Ends its path; an error end throws its error code to the boundaries around it, else the instance fails. |
 
 Gateways other than these, signal, escalation, compensation and link events, and multi-instance activities are refused.
 
-## Expressions
+## Values and expressions
 
-Conditions, correlation keys, parameters and expression performers use one safe expression language, a small subset of Python syntax over the instance variables:
+Every value a modeler types (the parameters of a service task, a message or a call, the presets of a task, due times and timers) is **text as written**. Two marks make it depend on the case:
+
+| Written | Gives |
+| --- | --- |
+| `Request approved`, `done`, `P3D` | That text. `done` is the text "done", not a variable. |
+| `Request {business_key} approved`, `{record.label}` | The text with each `{name}` replaced by the case value of that name; a dot reads a key of a record. A missing value inserts nothing. |
+| `{amount}`, `{record}` | A value that is exactly one placeholder keeps its kind: the number, the record, the list. |
+| `=amount * 2`, `=lower(name)` | The result of the expression after the `=`. |
+
+Inside a text, a number is written plainly (`3`, not `3.0`), a boolean as `true` or `false`, null as nothing, and a list or record as compact JSON. A brace that does not close a placeholder stays as written; approval refuses text between braces that is not a name (`{a b}`, `{1}`), so to write braces as text use an expression, such as `='{"a": 1}'`. Filled text is limited to 10,000 characters.
+
+**Conditions** (of sequence flows and conditional starts) and **correlation keys** are expressions without the `=`: `amount > 1000`, `order_id` (the variable). An expression performer is written `=expression`.
+
+All expressions use one safe expression language, a small subset of Python syntax over the instance variables:
 
 - values: numbers, texts in quotes, `true`, `false`, `null`, lists `[1, 2]`;
 - variables by name; `a.b` and `a["b"]` read the key `b` of the record `a`, `a[0]` a position of a list; a missing key is `null`;
 - operators: `and`, `or`, `not`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not in`, `+`, `-`, `*`, `/`, `%`;
 - functions: `len`, `lower`, `upper`, `today()` (the local date as `YYYY-MM-DD`).
 
-Equality never converts kinds (`1 == true` is false). Only numbers with numbers, or texts with texts, can be ordered. Texts and lists can be added. Expressions are limited to 1,000 characters; numbers to 10^15; texts and lists to 10,000 items. Besides the variables, `business_key` and `starter` (the user id of who started the instance) are available.
+Equality never converts kinds (`1 == true` is false). Only numbers with numbers, or texts with texts, can be ordered. Texts and lists can be added. Expressions are limited to 1,000 characters; numbers to 10^15; texts and lists to 10,000 items. Besides the variables, `business_key` and `starter` (the user id of who started the instance) are available to expressions and placeholders.
 
 The names `record` (the record of a record event), `business_key` and `starter` are reserved for the platform. The variables of a start, a message payload and the parameters of a call are refused when they name one at their top level (the API answers 400), and approval refuses a model that sets one with a `set` parameter, a result variable, the parameters of a call or the parameters of a message to a process, or that uses a task template with an active field of that name (a user task, or a call of the template: rename the field). A done task never writes a reserved name into the variables, whatever its fields hold.
 
-A field written as `=expression` (a performer, a due time, a timer) is evaluated; otherwise it is taken as written. A failing expression opens an incident on its element.
+A failing expression, or a value that cannot be worked out (such as a due time that is no duration), opens an incident on its element.
 
-**Timers and due times** are ISO 8601: a date (`2026-11-01` or `2026-11-01T09:00:00Z`, with a time zone), a duration (`P3D`, `PT4H`, `P2W`) or a cycle (`R3/PT1H`, `R3/2026-11-01T09:00:00Z/P1D`, 1 to 1,000 repetitions). A duration, each step of a cycle and a due time last at least one minute (`PT1M`); a shorter one is refused, so a cycle cannot fire its repetitions in a burst. A task's due time counts working days of the institutional calendar.
+**Timers and due times** are ISO 8601: a date (`2026-11-01` or `2026-11-01T09:00:00Z`, with a time zone), a duration (`P3D`, `PT4H`, `P2W`, `P6M`, `P1Y2M10D`) or a cycle (`R3/PT1H`, `R12/P1M`, `R3/2026-11-01T09:00:00Z/P1D`, 1 to 1,000 repetitions). Before the `T` the `M` is months (`P1M`), after it minutes (`PT1M`). Years and months are calendar months of local time: a day the month lacks becomes its last (31 January plus `P1M` is 28 February, or 29 in a leap year). A cycle with a start date counts every repetition from that start, so a monthly one does not drift (31 January, 28 February, 31 March). A duration, each step of a cycle and a due time last at least one minute (`PT1M`) and at most 100 years; a shorter or longer one is refused, so a cycle cannot fire its repetitions in a burst. A timer or a due time may also be a value, such as `{deadline}`, `P{days}D` or `=deadline`, which gives the ISO 8601 text when the timer is set or the task is created; a timer start takes neither, since no variables exist before it starts. A task's due time adds the months, then counts days (a week is five) as working days of the institutional calendar, and a due time that falls on a day off, through months or hours, moves to the next working day.
 
 ## Performers
 
@@ -88,11 +101,13 @@ An instance started by another process's message counts one hop more than its se
 
 | Action | Parameters | Effect |
 | --- | --- | --- |
-| `set` | One expression per variable | Sets the variables. |
+| `set` | One value per variable | Sets the variables. |
 | `notify` | `to`, `title`, `message` | Notifies the performer: one user, or the eligible users of a role or capability in the instance unit (at most 50). A test run resolves the recipients too, so a pilot fails where a real run would, but notifies only its starter; the tasks of a test run still go to the real performers. |
 | `createTask` | `title`, `to`, `description`, `template`, `unit`, `due_in` | Creates a task as the process owner; its id goes to the result variable. A test run creates none. |
-| `updateRecord` | `action` (quoted, such as `'done'`), `justification` | Moves the task the instance is about (started by a task trigger) as the process owner. A test run moves nothing. |
-| `http` | Any, sent as the JSON body | Calls a connector (`connector`, `method`, relative `path`); a 2xx answer fills the result variable. |
+| `updateRecord` | `action` (written plainly, such as `done`), `justification` | Moves the task the instance is about (started by a task trigger) as the process owner. A test run moves nothing. |
+| `http` | Any values, sent as the JSON body | Calls a connector (`connector`, `method`, relative `path`); a 2xx answer fills the result variable. |
+
+Parameters are [values](#values-and-expressions), except `to` (a performer), `template` and `unit` (ids) and `due_in` (a duration, which may itself be a value). The `action` of `updateRecord` is one of `start`, `wait`, `block`, `done`, `cancel` and `reopen`: approval refuses another plain one, while an `=expression` or a `{placeholder}` is checked as the step runs.
 
 An action that fails is the error `SERVICE`, caught by a boundary with that code or a catch-all boundary, else a SERVICE incident. Calls, their signature (method, request target, timestamp, Idempotency-Key, process id and body) and their errors (`HTTP_<status>`, `HTTP_ERROR`) are described under [process connectors](../reference/integrations.md#process-connectors). Connectors are managed under **Processes → Process instances → Connectors**; their origins must be listed in `BPMS_ALLOWED_ORIGINS`, or `BPMS_ALLOWED_PRIVATE_ORIGINS` for private addresses (see [configuration](../reference/configuration.md)).
 
@@ -139,6 +154,5 @@ What the engine writes in its steps is the system's (origin worker, no user). Th
 - Messages are not buffered: a message that finds nothing waiting is refused.
 - Instances cannot be suspended; only cancelled.
 - Variables belong to the instance; there are no local variables of a subprocess or task.
-- Durations take weeks, days, hours, minutes and seconds, and last at least one minute; years and months are not supported.
 - A record or task event missed while its trigger's observer failed is not replayed from the audit log.
 - Instances started before monitoring was enabled are not observed; maintenance does not rebuild executions from the tokens.

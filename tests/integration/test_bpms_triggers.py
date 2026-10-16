@@ -171,7 +171,7 @@ FOLLOW_UP = definitions(
         element(
             "serviceTask",
             "ST-0803",
-            '<bpmn:extensionElements><govtic:param name="title" value="\'Follow-up\'" />'
+            '<bpmn:extensionElements><govtic:param name="title" value="Follow-up" />'
             '<govtic:param name="to" value="owner" /></bpmn:extensionElements>',
             govtic__action="createTask",
             govtic__result="task",

@@ -68708,9 +68708,6 @@ msgstr "Solo se pueden ordenar números con números, o textos con textos."
 msgid "Arithmetic applies to numbers only (texts and lists can be added)."
 msgstr "La aritmética se aplica solo a números (los textos y las listas se pueden sumar)."
 
-msgid "Year and month durations are not supported; use weeks, days or hours."
-msgstr "Las duraciones en años y meses no se admiten; use semanas, días u horas."
-
 msgid "Enter a duration such as P3D, PT4H or P2W."
 msgstr "Indique una duración como P3D, PT4H o P2W."
 
@@ -69120,8 +69117,8 @@ msgstr "Suscripciones de proceso"
 msgid "Process timer starts"
 msgstr "Inicios de proceso por temporizador"
 
-msgid "A timer start takes a date, a duration or a cycle, not an expression."
-msgstr "Un inicio por temporizador acepta una fecha, una duración o un ciclo, no una expresión."
+msgid "A timer start takes a date, a duration or a cycle, not an expression or a placeholder."
+msgstr "Un inicio por temporizador acepta una fecha, una duración o un ciclo, no una expresión ni un marcador de posición."
 
 msgid "Back to process"
 msgstr "Volver al proceso"
@@ -69364,9 +69361,6 @@ msgstr "No se encontraron conectores."
 msgid "Choose an enabled connector of the process unit."
 msgstr "Elija un conector habilitado de la unidad del proceso."
 
-msgid "Quote the task action, as in 'done': it is an expression."
-msgstr "Ponga la acción de la tarea entre comillas, como en 'done': es una expresión."
-
 msgid "The call may have been received; check the receiver, then retry."
 msgstr "Es posible que la llamada se haya recibido; verifique el destinatario y luego reintente."
 
@@ -69462,3 +69456,7 @@ msgstr "Renombre el campo “%(field)s” de la plantilla “%(template)s”: el
 msgctxt "audit action"
 msgid "Connector secret changed"
 msgstr "Secreto del conector cambiado"
+
+#, python-format
+msgid "“%(part)s” is not a valid placeholder; write the name of a case value, such as {amount} or {record.label}."
+msgstr "“%(part)s” no es un marcador de posición válido; escriba el nombre de un valor del caso, como {amount} o {record.label}."

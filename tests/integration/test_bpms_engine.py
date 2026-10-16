@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -844,12 +845,115 @@ def test_task_signals_read_the_task_status(actors, process):
     ],
 )
 def test_due_dates_count_working_days(moment, text, due):
-    from datetime import datetime
-    from unittest.mock import patch
-
     day, hour = moment
     with patch("django.utils.timezone.now", return_value=timezone.make_aware(datetime(2026, 10, day, hour))):
-        assert engine._due(text, None).day == due
+        assert engine._due(text, {}).day == due
+
+
+@pytest.mark.parametrize(
+    ("moment", "text", "due"),
+    [
+        ((2026, 10, 1, 10), "P1M", date(2026, 11, 2)),  # 1 November is a Sunday
+        ((2026, 10, 16, 23), "P1M", date(2026, 11, 16)),
+        ((2026, 10, 1, 10), "P1M2D", date(2026, 11, 3)),  # the month first, then two working days
+        ((2026, 10, 16, 23), "P1MT2H", date(2026, 11, 17)),  # and the hours past midnight
+        ((2026, 10, 31, 10), "P4M", date(2027, 3, 1)),  # 28 February 2027 is a Sunday
+        ((2026, 1, 31, 10), "P1M", date(2026, 3, 2)),  # 28 February 2026 is a Saturday
+        ((2028, 2, 29, 10), "P1Y", date(2029, 2, 28)),
+        ((2026, 10, 16, 23), "P1Y", date(2027, 10, 18)),  # 16 October 2027 is a Saturday
+    ],
+)
+def test_due_dates_add_calendar_months_then_move_to_a_working_day(moment, text, due):
+    with patch("django.utils.timezone.now", return_value=timezone.make_aware(datetime(*moment))):
+        assert engine._due(text, {}) == due
+
+
+def test_the_due_time_is_a_value_too(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0191"),
+            user_task("UT-0192", "owner", govtic__dueIn="{wait}"),
+            user_task("UT-0193", "owner", govtic__dueIn="=wait"),
+            user_task("UT-0194", "owner", govtic__dueIn="P{days}D"),
+            ("endEvent", "EE-0195"),
+        ),
+    )
+    begin(owner, process, variables={"wait": "P2D", "days": 2})
+    due = {task.due_date for task in Task.objects.filter(source_type=engine.SOURCE)}
+    assert due == {WorkCalendar.institutional().add(timezone.localdate(), 2)}
+
+
+@pytest.mark.parametrize("wait", ["next week", 5, None])
+def test_a_due_time_that_is_no_duration_opens_an_expression_incident(actors, process, wait):
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0191"), user_task("UT-0192", govtic__dueIn="{wait}"), ("endEvent", "EE-0193")
+        ),
+    )
+    incident = begin(actors[0], process, variables={"wait": wait}).incidents.get()
+    assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0192")
+    assert incident.message == "Enter a duration such as P3D, PT4H or P2W."
+    assert not Task.objects.filter(source_type=engine.SOURCE).exists()
+
+
+def test_presets_follow_the_value_rule(actors, process):
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Intake")
+    for key, kind in (
+        ("risk", "TEXT"),
+        ("note", "TEXT"),
+        ("amount", "NUMBER"),
+        ("double", "NUMBER"),
+        ("gap", "TEXT"),
+    ):
+        TaskFieldDefinition.objects.create(template=template, key=key, label=key.title(), field_type=kind)
+    presets = (
+        '<bpmn:extensionElements><govtic:preset name="risk" value="High" />'
+        '<govtic:preset name="note" value="Case {business_key} of {rec.label}" />'
+        '<govtic:preset name="amount" value="{total}" /><govtic:preset name="double" value="=total * 2" />'
+        '<govtic:preset name="gap" value="{absent}" /></bpmn:extensionElements>'
+    )
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0191"),
+            user_task("UT-0192", "owner", presets, govtic__template=str(template.pk)),
+            ("endEvent", "EE-0193"),
+        ),
+    )
+    instance = begin(owner, process, business_key="K1", variables={"total": 12, "rec": {"label": "L"}})
+    # A lone placeholder keeps its kind and a missing one leaves its field empty.
+    assert task_at(instance, "UT-0192").custom_values == {
+        "risk": "High",
+        "note": "Case K1 of L",
+        "amount": 12,
+        "double": 24,
+    }
+
+
+def test_a_preset_that_fails_opens_an_expression_incident_without_a_task(actors, process):
+    template = TaskTemplate.objects.create(name="Intake")
+    TaskFieldDefinition.objects.create(template=template, key="risk", label="Risk")
+    preset = '<bpmn:extensionElements><govtic:preset name="risk" value="=1 / 0" /></bpmn:extensionElements>'
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0191"),
+            user_task("UT-0192", "owner", preset, govtic__template=str(template.pk)),
+            ("endEvent", "EE-0193"),
+        ),
+    )
+    incident = begin(actors[0], process).incidents.get()
+    assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0192")
+    assert incident.message == "This expression cannot be evaluated: division by zero"
+    assert not Task.objects.filter(source_type=engine.SOURCE).exists()
 
 
 def test_a_manager_reassigns_a_process_task(actors, process):
@@ -904,7 +1008,7 @@ def test_owner_adoption_locks_the_graph_before_the_process_row(actors, process):
 SET_SEEN = element(
     "serviceTask",
     "ST-0172",
-    '<bpmn:extensionElements><govtic:param name="seen" value="true" /></bpmn:extensionElements>',
+    '<bpmn:extensionElements><govtic:param name="seen" value="=true" /></bpmn:extensionElements>',
     govtic__action="set",
 )
 

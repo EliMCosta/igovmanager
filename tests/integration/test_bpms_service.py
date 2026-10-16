@@ -112,11 +112,112 @@ def incident(instance):
 
 def test_set_assigns_variables_and_goes_on(actors, process):
     deploy(
-        actors, process, service("ST-0702", "set", params(total="amount * 2", label="'Case ' + business_key"))
+        actors, process, service("ST-0702", "set", params(total="=amount * 2", label="Case {business_key}"))
     )
     instance = begin(actors[0], process, variables={"amount": 4}, business_key="K1")
     assert instance.state == "COMPLETED"
     assert instance.variables == {"amount": 4, "total": 8, "label": "Case K1"}
+
+
+CASE = {
+    "amount": 4,
+    "ratio": 2.5,
+    "who": "ANA",
+    "paid": True,
+    "tags": ["a"],
+    "rec": {"label": "L", "n": 7},
+}
+
+
+def test_a_parameter_is_text_unless_it_holds_placeholders_or_an_expression(actors, process):
+    """Literal by default; ``{name}`` inserts a case value (a lone one keeps its kind); ``=`` computes."""
+    texts = {
+        "plain": "Approved",
+        "word": "done",
+        "iso": "P3D",
+        "digits": "5",
+        "variable": "amount",  # the word, not a lookup of the variable
+        "sentence": "Case {business_key} of {rec.label}",
+        "number": "{amount}",
+        "decimal": "{ratio}",
+        "flag": "{paid}",
+        "list": "{tags}",
+        "copy": "{rec}",
+        "nested": "{rec.n}",
+        "missing": "{absent}",
+        "blank": "Hello {absent}!",
+        "rendered": "{paid} {tags} {rec} {ratio} {absent}.",
+        "computed": "=amount * 2",
+        "lowered": "=lower(who)",
+        "stray": "stray { brace",
+        "quoted": "'done'",
+    }
+    deploy(actors, process, service("ST-0702", "set", params(**texts)))
+    instance = begin(actors[0], process, business_key="K1", variables=CASE)
+    assert instance.state == "COMPLETED"
+    assert instance.variables == CASE | {
+        "plain": "Approved",
+        "word": "done",
+        "iso": "P3D",
+        "digits": "5",
+        "variable": "amount",
+        "sentence": "Case K1 of L",
+        "number": 4,
+        "decimal": 2.5,
+        "flag": True,
+        "list": ["a"],
+        "copy": {"label": "L", "n": 7},
+        "nested": 7,
+        "missing": None,
+        "blank": "Hello !",
+        "rendered": 'true ["a"] {"label":"L","n":7} 2.5 .',
+        "computed": 8,
+        "lowered": "ana",
+        "stray": "stray { brace",
+        "quoted": "'done'",  # the quotes are part of a plain text
+    }
+    assert type(instance.variables["number"]) is int and instance.variables["flag"] is True
+
+
+def test_texts_of_notices_and_tasks_fill_in_case_values(actors, process):
+    owner, starter = actors
+    deploy(
+        actors,
+        process,
+        service(
+            "ST-0702",
+            "notify",
+            params(
+                to="starter",
+                title="Approved",
+                message="Total {amount}, paid {paid}, tags {tags}, by {absent}.",
+            ),
+        ),
+        service(
+            "ST-0703",
+            "createTask",
+            params(title="Review {rec.label}", to="owner", description="Of {business_key}: {rec}"),
+            govtic__result="task",
+        ),
+    )
+    instance = begin(starter, process, business_key="K1", variables=CASE)
+    assert instance.state == "COMPLETED"
+    notice = Notification.objects.get(dedup_key__startswith="bpms-notify:")
+    assert (notice.title, notice.message) == ("Approved", 'Total 4, paid true, tags ["a"], by .')
+    task = Task.objects.get(pk=instance.variables["task"])
+    assert (task.title, task.description) == ("Review L", 'Of K1: {"label":"L","n":7}')
+
+
+def test_a_text_value_that_computes_to_a_bad_result_is_the_error_service(actors, process):
+    deploy(actors, process, service("ST-0702", "notify", params(to="owner", title="=1 / 0")))
+    found = incident(begin(actors[0], process))
+    assert (found.kind, found.message) == ("SERVICE", "This expression cannot be evaluated: division by zero")
+
+
+def test_filled_text_keeps_the_bounds_of_an_expression(actors, process):
+    deploy(actors, process, service("ST-0702", "set", params(both="{big}{big}")))
+    found = incident(begin(actors[0], process, variables={"big": "x" * 6000}))
+    assert (found.kind, found.message) == ("SERVICE", "Texts and lists are limited to 10,000 items.")
 
 
 def test_notify_reaches_the_starter_a_role_and_an_expression(actors, process, user_factory):
@@ -126,9 +227,9 @@ def test_notify_reaches_the_starter_a_role_and_an_expression(actors, process, us
     deploy(
         actors,
         process,
-        service("ST-0702", "notify", params(to="starter", title="'Case ' + business_key", message="'Look'")),
-        service("ST-0703", "notify", params(to=f"role:{role.id}", title="'Team'")),
-        service("ST-0704", "notify", params(to="=clerk", title="'Yours'")),
+        service("ST-0702", "notify", params(to="starter", title="Case {business_key}", message="Look")),
+        service("ST-0703", "notify", params(to=f"role:{role.id}", title="Team")),
+        service("ST-0704", "notify", params(to="=clerk", title="Yours")),
     )
     instance = begin(starter, process, variables={"clerk": clerk.pk}, business_key="K1")
     assert instance.state == "COMPLETED"
@@ -161,7 +262,7 @@ def test_create_task_opens_a_module_task_and_a_test_run_only_pretends(actors, pr
         service(
             "ST-0702",
             "createTask",
-            params(title="'Call ' + business_key", to="starter", description="'Details'", due_in="P2D"),
+            params(title="Call {business_key}", to="starter", description="Details", due_in="P2D"),
             govtic__result="task",
         ),
     )
@@ -186,7 +287,7 @@ def test_create_task_opens_a_module_task_and_a_test_run_only_pretends(actors, pr
 
 @pytest.mark.parametrize(
     ("action", "inner"),
-    [("notify", params(to="=who", title="'Hi'")), ("createTask", params(to="=who", title="'T'"))],
+    [("notify", params(to="=who", title="Hi")), ("createTask", params(to="=who", title="T"))],
 )
 def test_notify_and_create_task_refuse_a_person_outside_the_unit_line(
     actors, process, user_factory, other_unit, action, inner
@@ -207,7 +308,7 @@ def test_a_test_run_resolves_the_recipients_of_a_notify_but_tells_only_its_start
 ):
     """A pilot fails where a real run would; when it does not, only the starter is told."""
     starter = actors[1]
-    deploy(actors, process, service("ST-0702", "notify", params(to="=who", title="'Hi'")))
+    deploy(actors, process, service("ST-0702", "notify", params(to="=who", title="Hi")))
     outsider = user_factory(unit=other_unit)  # holds a role, but in a sibling unit
     refused = incident(begin(starter, process, variables={"who": outsider.pk}, is_test=True))
     assert (refused.kind, refused.message) == (
@@ -227,7 +328,7 @@ def test_a_create_task_unit_that_left_the_unit_line_is_a_service_fault(actors, p
     deploy(
         actors,
         process,
-        service("ST-0702", "createTask", params(title="'T'", to="owner", unit=str(other_unit.pk))),
+        service("ST-0702", "createTask", params(title="T", to="owner", unit=str(other_unit.pk))),
     )
     OrganizationUnit.objects.filter(pk=other_unit.pk).update(parent=None)  # units move after approval
     tasks = Task.objects.count()
@@ -243,7 +344,7 @@ def test_update_record_moves_the_task_the_instance_is_about(actors, process, act
     deploy(
         actors,
         process,
-        service("ST-0702", "updateRecord", params(action=f"'{action}'", justification="'By the process'")),
+        service("ST-0702", "updateRecord", params(action=action, justification="By the process")),
     )
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
     trial = begin(owner, process, subject=subject, is_test=True)
@@ -258,7 +359,7 @@ def test_an_action_failing_is_the_error_service(actors, process, boundary):
     """A record that cannot be updated: caught by the task's own SERVICE or catch-all boundary, else
     a SERVICE incident."""
     owner = actors[0]
-    deploy(actors, process, service("ST-0702", "updateRecord", params(action="'done'")), boundary=boundary)
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action="done")), boundary=boundary)
     instance = begin(owner, process)
     if boundary:
         assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0798")
@@ -275,7 +376,7 @@ def test_a_failed_action_rolls_back_its_own_writes(actors, process):
     deploy(
         actors,
         process,
-        service("ST-0702", "createTask", params(title="'T'", to="owner"), govtic__result="task"),
+        service("ST-0702", "createTask", params(title="T", to="owner"), govtic__result="task"),
     )
     tasks = Task.objects.count()
     instance = begin(actors[0], process, variables={"blob": "x" * (256 * 1024 - 30)})
@@ -291,7 +392,7 @@ def http(ident="ST-0702", **attributes):
     return service(
         ident,
         "http",
-        params(case="business_key", amount="amount"),
+        params(case="{business_key}", amount="{amount}", kind="new"),
         govtic__connector="crm",
         govtic__path="/cases?kind=new",
         **attributes,
@@ -320,7 +421,7 @@ def test_a_2xx_answer_fills_the_result_and_the_request_is_signed(actors, process
     token = instance.tokens.get(element_id="ST-0702")
     assert (request.method, str(request.url)) == ("POST", "https://8.8.8.8/v1/cases?kind=new")
     assert request.headers["Host"] == "api.example" and request.extensions["sni_hostname"] == "api.example"
-    assert json.loads(request.content) == {"case": "K1", "amount": 3}
+    assert json.loads(request.content) == {"case": "K1", "amount": 3, "kind": "new"}  # the number is one
     assert request.headers["Idempotency-Key"] == f"{instance.pk}:{token.pk}:0"
     assert request.headers["Accept-Encoding"] == "identity" and token.note == ""
     assert request.headers["X-GovTIC-Process"] == str(process.pk)
@@ -337,7 +438,7 @@ def test_the_signature_covers_the_encoded_path_httpx_sends(actors, process, conn
         service(
             "ST-0702",
             "http",
-            params(case="business_key"),
+            params(case="{business_key}"),
             govtic__connector="crm",
             govtic__path="/cases/naïve?q=é&amp;r=1",
         ),
@@ -535,16 +636,29 @@ def test_a_connector_of_a_unit_above_is_refused_at_send(actors, process, connect
     assert not sent.called and "no longer belongs to the process unit." in incident(instance).message
 
 
-def test_an_update_record_action_that_is_not_text_is_the_error_service(actors, process):
+@pytest.mark.parametrize("action", ["=['done']", "{tags}", "{decision}", "=upper(decision)", "{absent}"])
+def test_an_update_record_action_that_is_no_task_action_at_run_time_is_the_error_service(
+    actors, process, action
+):
+    """Approval checks a plain action; one computed or filled in from the case is checked as the step runs."""
     owner = actors[0]
-    deploy(actors, process, service("ST-0702", "updateRecord", params(action="['done']")))
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)))
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
-    instance = begin(owner, process, subject=subject)
+    instance = begin(owner, process, subject=subject, variables={"tags": ["done"], "decision": "finish"})
     found = incident(instance)
     assert (found.kind, found.message) == (
         "SERVICE",
         "Choose the task action: start, wait, block, done, cancel or reopen.",
     )
+
+
+@pytest.mark.parametrize(("action", "decision"), [("{decision}", "done"), ("=lower(decision)", "DONE")])
+def test_an_update_record_action_can_come_from_the_case(actors, process, action, decision):
+    owner = actors[0]
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)))
+    subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
+    instance = begin(owner, process, subject=subject, variables={"decision": decision})
+    assert instance.state == "COMPLETED" and Task.objects.get(pk=subject.pk).status == "DONE"
 
 
 def test_a_disabled_connector_calls_nothing(actors, process, connector):
@@ -600,7 +714,7 @@ def test_a_send_through_a_connector_posts_the_message(actors, process, connector
         element(
             "sendTask",
             "SD-0702",
-            params(note="'hello'"),
+            params(note="hello"),
             messageRef="MSG-0903",
             govtic__connector="crm",
             govtic__correlation="'C-' + business_key",
