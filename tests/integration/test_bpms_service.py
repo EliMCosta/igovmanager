@@ -1,6 +1,6 @@
 import itertools
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from xml.sax.saxutils import quoteattr
 
 import httpx
@@ -12,7 +12,7 @@ from django.utils import timezone
 from core.jobs import handlers, load_handlers
 from core.models import AccessRole, BackgroundJob, JobStatus, Notification, OrganizationUnit
 from governance.bpm_views import execution_choices
-from governance.bpms_models import ProcessConnector
+from governance.bpms_models import ProcessConnector, ProcessToken
 from governance.services import bpms_engine as engine
 from integrations.release_transport import signature
 from tests.support.bpm import actors as _fixture_actors
@@ -367,6 +367,40 @@ def test_a_job_run_again_after_marking_its_attempt_does_not_send_it_again(actors
     sent = run_with(httpx.Response(200))
     instance.refresh_from_db()
     assert instance.state == "COMPLETED" and sent.call_args.args[1].headers["Idempotency-Key"].endswith(":1")
+
+
+def test_a_call_cancelled_before_its_marker_is_not_sent(actors, process, connector):
+    owner = actors[0]
+    deploy(actors, process, http())
+    instance = engine.start(owner, process, variables={"amount": 1})
+    load_handlers()
+    handlers["bpms.signal"](BackgroundJob.objects.get(job_type="bpms.signal").payload)
+    job = BackgroundJob.objects.get(job_type="bpms.http")
+    stale = ProcessToken.objects.select_related("instance__deployment", "instance__process").get(
+        pk=job.payload["token"]
+    )
+    engine.cancel(owner, instance, reason="Stop")  # after the job read its token, before the marker
+    resolver, transport = network()
+    with (
+        resolver,
+        transport as sent,
+        patch.object(ProcessToken.objects, "select_related", return_value=Mock(get=Mock(return_value=stale))),
+    ):
+        assert engine.http_call(job.payload) == {"skipped": True}
+    assert not sent.called and ProcessToken.objects.get(pk=stale.pk).note == ""
+
+
+def test_a_token_cancelled_mid_call_drops_its_marker(actors, process, connector):
+    owner = actors[0]
+    deploy(actors, process, http())
+    instance = engine.start(owner, process, variables={"amount": 1})
+    load_handlers()
+    handlers["bpms.signal"](BackgroundJob.objects.get(job_type="bpms.signal").payload)
+    token = instance.tokens.get(element_id="ST-0702")
+    ProcessToken.objects.filter(pk=token.pk).update(note="sending:0")  # the call is in flight
+    engine.cancel(owner, instance, reason="Stop")
+    token.refresh_from_db()
+    assert (token.state, token.note) == ("CANCELLED", "")
 
 
 def test_a_slow_drip_answer_stops_at_the_total_deadline(actors, process, connector):

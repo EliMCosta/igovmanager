@@ -645,7 +645,9 @@ def _move(token, flows, *, at=None):
 def _close(token, state, *, at=None):
     """The single place a token leaves, completes or is cancelled: its subscriptions end with it."""
     token.state, token.wait, token.left_at = state, "", at or timezone.now()
-    token.save(update_fields=["state", "wait", "left_at", "updated_at"])
+    if token.note.startswith("sending:"):  # an HTTPS call's marker ends with it
+        token.note = ""
+    token.save(update_fields=["state", "wait", "left_at", "note", "updated_at"])
     _detach(token)
 
 
@@ -1365,7 +1367,9 @@ def http_call(payload):
     else:
         # Committed before sending (the worker runs handlers outside a transaction), so a re-run
         # never sends this attempt twice.
-        ProcessToken.objects.filter(pk=token.pk).update(note=marker)
+        waiting = ProcessToken.objects.filter(pk=token.pk, state=WAITING, wait=ProcessToken.Wait.HTTP)
+        if not waiting.update(note=marker):  # cancelled since it was read
+            return {"skipped": True}
         try:
             status, body = _request(token, attempt)
         except Exception as exc:  # network, timeout, refused destination, expression: all reported
@@ -1418,6 +1422,7 @@ def _request(token, attempt):
     pinned_url, host_headers, extensions = pinned_request(url, address)
     received = b""
     deadline = monotonic() + HTTP_SECONDS  # httpx's timeout bounds each phase, not the call
+    # Slow response headers are bounded only by httpx's per-phase timeout; the marker prevents re-sends.
     with (
         httpx.Client(timeout=HTTP_SECONDS, follow_redirects=False, trust_env=False) as client,
         client.stream(
