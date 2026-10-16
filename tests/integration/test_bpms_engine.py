@@ -1,0 +1,584 @@
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils import timezone
+
+from core.jobs import handlers
+from core.models import AccessRole, AuditEvent, BackgroundJob, Notification, Role
+from governance import models as m
+from governance.services import bpm
+from governance.services import bpms_engine as engine
+from governance.services.portfolio import retirement_blockers
+from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import planned_critical, release_version, run_stage
+from tests.support.bpm import process as _fixture_process
+from tests.support.bpmn import chain, definitions, element, flow
+from tests.support.bpms import adopt, implement, run_jobs
+from tests.support.planning_helpers import plan_execution
+from work import services as work
+from work.models import Task, TaskFieldDefinition, TaskTemplate
+from work.project_services import WorkCalendar
+
+actors = _fixture_actors
+process = _fixture_process
+
+pytestmark = pytest.mark.django_db
+
+ERRORS = '<bpmn:error id="ERR-0901" errorCode="REFUSED" /><bpmn:error id="ERR-0902" errorCode="OTHER" />'
+
+
+def deploy(actors, process, *parts):
+    return adopt(actors, process, definitions("".join(parts), root=ERRORS))
+
+
+def begin(actor, process, **options):
+    instance = engine.start(actor, process, **options)
+    run_jobs()
+    instance.refresh_from_db()
+    return instance
+
+
+def token(instance, element_id):
+    return instance.tokens.get(element_id=element_id)
+
+
+def task_at(instance, element_id):
+    return Task.objects.get(
+        source_type="governance.processtoken",
+        source_object_id__in=[
+            str(pk) for pk in instance.tokens.filter(element_id=element_id).values_list("pk", flat=True)
+        ],
+        status__in=["TODO", "IN_PROGRESS"],
+    )
+
+
+def complete(actor, instance, element_id):
+    work.transition_task(actor=actor, task=task_at(instance, element_id), action="done")
+    run_jobs()
+    instance.refresh_from_db()
+
+
+def error_end(ident, error):
+    return element(
+        "endEvent", ident, f'<bpmn:errorEventDefinition id="ED_{ident[-4:]}" errorRef="{error}" />'
+    )
+
+
+def user_task(ident, performer="owner", inner="", **attributes):
+    return element("userTask", ident, inner, govtic__performer=performer, **attributes)
+
+
+def audit_actions(instance):
+    return set(
+        AuditEvent.objects.filter(
+            object_type="governance.processinstance", object_id=str(instance.pk)
+        ).values_list("action", flat=True)
+    )
+
+
+def test_a_generic_task_passes_through_and_a_path_without_flows_ends_implicitly(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0101"), ("parallelGateway", "GP-0104"), ("task", "T-0102"), ("task", "T-0103")
+        ),
+        element("endEvent", "EE-0105"),
+        flow("SF-0106", "GP-0104", "EE-0105"),
+    )
+    instance = begin(owner, process, business_key="CASE-1")
+    assert (instance.state, instance.end_element, instance.business_key) == ("COMPLETED", "T-0103", "CASE-1")
+    assert instance.ended_at and instance.started_by == owner and instance.unit == process.unit
+    passed = token(instance, "T-0102")
+    assert (passed.state, passed.via_flow) == ("DONE", "SF-01040102")
+    assert passed.entered_at == passed.left_at
+    assert token(instance, "T-0103").state == "DONE"
+    assert {"WORKFLOW_BPMS_INSTANCE_STARTED", "WORKFLOW_BPMS_INSTANCE_COMPLETED"} <= audit_actions(instance)
+
+
+def test_user_and_manual_tasks_reach_their_performers_and_completion_merges_variables(
+    actors, process, user_factory
+):
+    owner, starter = actors
+    clerk = user_factory(role=None)
+    role = AccessRole.objects.get(pk="BPM_TEST")
+    template = TaskTemplate.objects.create(name="Intake")
+    TaskFieldDefinition.objects.create(template=template, key="risk", label="Risk")
+    branches = {
+        "UT-0111": user_task(
+            "UT-0111",
+            "starter",
+            "<bpmn:documentation>Check the request</bpmn:documentation><bpmn:extensionElements>"
+            '<govtic:preset name="risk" value="High" /></bpmn:extensionElements>',
+            name="Check",
+            govtic__template=str(template.pk),
+            govtic__dueIn="P2D",
+        ),
+        "UT-0112": user_task("UT-0112", "owner"),
+        "UT-0113": user_task("UT-0113", f"user:{clerk.pk}", name="Clerk work"),
+        "UT-0114": user_task("UT-0114", f"role:{role.id}"),
+        "UT-0115": user_task("UT-0115", "capability:portfolio.processes.update"),
+        "UT-0116": user_task("UT-0116", "=assignee"),
+        "MT-0117": element(
+            "manualTask",
+            "MT-0117",
+            "<bpmn:documentation>Sign the paper form</bpmn:documentation>",
+            govtic__performer="owner",
+            name="Sign",
+        ),
+    }
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0118"),
+        element("parallelGateway", "GP-0119"),
+        flow("SF-0120", "SE-0118", "GP-0119"),
+        *branches.values(),
+        *(flow(f"SF-0{121 + n}", "GP-0119", ident) for n, ident in enumerate(branches)),
+        element("endEvent", "EE-0130"),
+        flow("SF-0131", "GP-0119", "EE-0130"),
+    )
+    instance = begin(starter, process, variables={"assignee": clerk.pk}, is_test=True)
+    assert instance.state == "RUNNING"
+    tasks = {ident: task_at(instance, ident) for ident in branches}
+    assert {ident: t.assignee_id for ident, t in tasks.items()} == {
+        "UT-0111": starter.pk,
+        "UT-0112": owner.pk,
+        "UT-0113": clerk.pk,
+        "UT-0114": None,
+        "UT-0115": None,
+        "UT-0116": clerk.pk,
+        "MT-0117": owner.pk,
+    }
+    assert tasks["UT-0114"].required_role_id == "BPM_TEST"
+    assert tasks["UT-0115"].required_capability_id == "portfolio.processes.update"
+    check = tasks["UT-0111"]
+    assert (check.title, check.description, check.template, check.custom_values) == (
+        "Test · Check",
+        "Check the request",
+        template,
+        {"risk": "High"},
+    )
+    assert check.due_date == WorkCalendar.institutional().add(timezone.localdate(), 2)
+    assert check.unit_id == process.unit_id and check.source_url.endswith(f"/{process.pk}/")
+    assert tasks["UT-0112"].title == f"Test · {process.code}.UT-0112"
+    assert tasks["MT-0117"].description == "Confirm when done outside the platform.\n\nSign the paper form"
+    clerk_token = token(instance, "UT-0113")
+    assert (clerk_token.state, clerk_token.wait) == ("WAITING", "TASK")
+    assert Notification.objects.filter(
+        recipient=clerk, dedup_key=f"bpms-task:{clerk_token.pk}:{clerk.pk}"
+    ).exists()
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"bpms-task:{token(instance, 'UT-0114').pk}"
+    ).exists()
+
+    complete(starter, instance, "UT-0111")
+    assert token(instance, "UT-0111").state == "DONE"
+    assert instance.variables == {"assignee": clerk.pk, "risk": "High"}
+    assert instance.state == "RUNNING"
+
+
+def test_an_exclusive_gateway_takes_the_first_true_flow_or_its_default(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0131"),
+        element("exclusiveGateway", "GX-0132"),
+        element("exclusiveGateway", "GX-0133", default="SF-0139"),
+        element("exclusiveGateway", "GX-0134"),
+        *(element("endEvent", ident) for ident in ("EE-0135", "EE-0136", "EE-0137", "EE-0138")),
+        flow("SF-0140", "SE-0131", "GX-0132"),
+        flow("SF-0141", "GX-0132", "GX-0133"),
+        flow("SF-0142", "GX-0133", "EE-0135", "amount &gt; 10"),
+        flow("SF-0143", "GX-0133", "GX-0134", "amount &gt; 5"),
+        flow("SF-0139", "GX-0133", "EE-0138"),
+        flow("SF-0144", "GX-0134", "EE-0136", "urgent"),
+        flow("SF-0145", "GX-0134", "EE-0137", "not urgent and amount &gt; 6"),
+    )
+    assert begin(owner, process, variables={"amount": 20}).end_element == "EE-0135"
+    assert begin(owner, process, variables={"amount": 1}).end_element == "EE-0138"
+    assert begin(owner, process, variables={"amount": 7, "urgent": True}).end_element == "EE-0136"
+    merged = begin(owner, process, variables={"amount": 9}).tokens.get(element_id="GX-0132")
+    assert merged.state == "DONE"
+
+    stuck = begin(owner, process, variables={"amount": 6})
+    incident = stuck.incidents.get()
+    assert (incident.kind, incident.element_id, incident.state) == ("NO_PATH", "GX-0134", "OPEN")
+    assert (token(stuck, "GX-0134").state, token(stuck, "GX-0134").wait) == ("WAITING", "INCIDENT")
+    assert stuck.state == "RUNNING"
+    assert Notification.objects.filter(recipient=owner, dedup_key=f"bpms-incident:{incident.pk}").exists()
+
+    broken = begin(owner, process, variables={"amount": "many"})
+    incident = broken.incidents.get()
+    assert (incident.kind, incident.element_id) == ("EXPRESSION", "GX-0133")
+    assert "ordered" in incident.message
+
+
+def test_parallel_fork_and_join_wait_for_every_incoming_flow(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0151"),
+        element("parallelGateway", "GP-0152"),
+        element("task", "T-0153"),
+        element("task", "T-0154"),
+        user_task("UT-0155"),
+        element("exclusiveGateway", "GX-0156"),
+        element("parallelGateway", "GP-0157"),
+        element("endEvent", "EE-0158"),
+        flow("SF-0159", "SE-0151", "GP-0152"),
+        flow("SF-0160", "GP-0152", "T-0153"),
+        flow("SF-0161", "GP-0152", "T-0154"),
+        flow("SF-0162", "GP-0152", "UT-0155"),
+        flow("SF-0163", "T-0153", "GX-0156"),
+        flow("SF-0164", "T-0154", "GX-0156"),
+        flow("SF-0165", "GX-0156", "GP-0157"),
+        flow("SF-0166", "UT-0155", "GP-0157"),
+        flow("SF-0167", "GP-0157", "EE-0158"),
+    )
+    instance = begin(owner, process)
+    waiting = instance.tokens.filter(element_id="GP-0157")
+    # Two tokens arrived on the same flow: they cannot join each other.
+    assert list(waiting.values_list("state", "wait", "via_flow")) == [("WAITING", "JOIN", "SF-0165")] * 2
+    complete(owner, instance, "UT-0155")
+    assert token(instance, "EE-0158").state == "DONE"
+    assert sorted(waiting.values_list("state", "wait")) == [("DONE", ""), ("DONE", ""), ("WAITING", "JOIN")]
+    # The extra token waits for the next round, so the instance does not end.
+    assert instance.state == "RUNNING"
+
+
+def test_conditional_flows_leave_an_activity_together_or_by_its_default(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0171"),
+        element("task", "T-0172", default="SF-0177"),
+        *(element("endEvent", ident) for ident in ("EE-0173", "EE-0174", "EE-0175")),
+        flow("SF-0176", "SE-0171", "T-0172"),
+        flow("SF-0178", "T-0172", "EE-0173", "a"),
+        flow("SF-0179", "T-0172", "EE-0174", "b"),
+        flow("SF-0177", "T-0172", "EE-0175"),
+    )
+    both = begin(owner, process, variables={"a": True, "b": True})
+    assert both.state == "COMPLETED"
+    assert set(both.tokens.filter(element_id__startswith="EE").values_list("element_id", flat=True)) == {
+        "EE-0173",
+        "EE-0174",
+    }
+    neither = begin(owner, process, variables={"a": False})
+    assert list(neither.tokens.filter(element_id__startswith="EE").values_list("element_id", flat=True)) == [
+        "EE-0175"
+    ]
+
+
+def test_a_subprocess_completes_when_its_scope_empties(actors, process):
+    owner = actors[0]
+    inner = chain(
+        ("startEvent", "SE-0182"),
+        ("userTask", "UT-0183", {"govtic__performer": "owner"}),
+        ("endEvent", "EE-0184"),
+    )
+    deploy(
+        actors,
+        process,
+        chain(("startEvent", "SE-0181"), element("subProcess", "SP-0185", inner), ("endEvent", "EE-0186")),
+    )
+    instance = begin(owner, process)
+    host = token(instance, "SP-0185")
+    assert (host.state, host.wait) == ("WAITING", "SCOPE")
+    assert token(instance, "UT-0183").scope == host
+    complete(owner, instance, "UT-0183")
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0186")
+    assert token(instance, "SP-0185").state == "DONE"
+
+
+def test_an_error_end_is_caught_by_a_boundary_of_its_subprocess_which_cancels_the_scope(actors, process):
+    owner = actors[0]
+    inner = (
+        element("startEvent", "SE-0201")
+        + element("parallelGateway", "GP-0202")
+        + user_task("UT-0203")
+        + element("exclusiveGateway", "GX-0204", default="SF-0209")
+        + error_end("EE-0205", "ERR-0901")
+        + error_end("EE-0206", "ERR-0902")
+        + flow("SF-0207", "SE-0201", "GP-0202")
+        + flow("SF-0208", "GP-0202", "UT-0203")
+        + flow("SF-0210", "GP-0202", "GX-0204")
+        + flow("SF-0211", "GX-0204", "EE-0205", "code == 'refused'")
+        + flow("SF-0209", "GX-0204", "EE-0206")
+    )
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0212"),
+        element("subProcess", "SP-0213", inner),
+        element(
+            "boundaryEvent",
+            "BE-0214",
+            '<bpmn:errorEventDefinition id="ED_0214" errorRef="ERR-0901" />',
+            attachedToRef="SP-0213",
+        ),
+        element(
+            "boundaryEvent", "BE-0215", '<bpmn:errorEventDefinition id="ED_0215" />', attachedToRef="SP-0213"
+        ),
+        *(element("endEvent", ident) for ident in ("EE-0216", "EE-0217", "EE-0218")),
+        flow("SF-0219", "SE-0212", "SP-0213"),
+        flow("SF-0220", "SP-0213", "EE-0216"),
+        flow("SF-0221", "BE-0214", "EE-0217"),
+        flow("SF-0222", "BE-0215", "EE-0218"),
+    )
+    refused = begin(owner, process, variables={"code": "refused"})
+    assert (refused.state, refused.end_element) == ("COMPLETED", "EE-0217")
+    assert token(refused, "SP-0213").state == "CANCELLED"
+    assert token(refused, "UT-0203").state == "CANCELLED"
+    assert Task.objects.get(source_object_id=str(token(refused, "UT-0203").pk)).status == "CANCELLED"
+    assert not refused.incidents.exists()
+
+    other = begin(owner, process, variables={"code": "late"})
+    assert (other.state, other.end_element) == ("COMPLETED", "EE-0218")
+
+
+def test_an_unhandled_error_fails_the_instance(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0231"),
+        element("parallelGateway", "GP-0232"),
+        user_task("UT-0233"),
+        error_end("EE-0234", "ERR-0901"),
+        flow("SF-0235", "SE-0231", "GP-0232"),
+        flow("SF-0236", "GP-0232", "UT-0233"),
+        flow("SF-0237", "GP-0232", "EE-0234"),
+    )
+    instance = begin(owner, process)
+    assert (instance.state, instance.error_code) == ("FAILED", "REFUSED")
+    assert instance.ended_at
+    assert token(instance, "UT-0233").state == "CANCELLED"
+    assert not instance.tokens.filter(state__in=["ACTIVE", "WAITING"]).exists()
+    incident = instance.incidents.get()
+    assert (incident.kind, incident.element_id) == ("UNHANDLED_ERROR", "EE-0234")
+    assert Notification.objects.filter(recipient=owner, dedup_key=f"bpms-incident:{incident.pk}").exists()
+
+
+def test_a_loop_stops_after_a_thousand_steps_with_an_incident(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0241"),
+        element("exclusiveGateway", "GX-0242"),
+        element("task", "T-0243"),
+        element("exclusiveGateway", "GX-0244", default="SF-0248"),
+        element("endEvent", "EE-0245"),
+        flow("SF-0246", "SE-0241", "GX-0242"),
+        flow("SF-0247", "GX-0242", "T-0243"),
+        flow("SF-0249", "T-0243", "GX-0244"),
+        flow("SF-0250", "GX-0244", "GX-0242", "true"),
+        flow("SF-0248", "GX-0244", "EE-0245"),
+    )
+    instance = begin(owner, process)
+    incident = instance.incidents.get()
+    assert incident.kind == "LOOP" and incident.token.wait == "INCIDENT"
+    assert instance.state == "RUNNING"
+    assert instance.tokens.count() == 1001
+
+
+ONE_TASK = chain(
+    ("startEvent", "SE-0261"),
+    ("userTask", "UT-0262", {"govtic__performer": "owner"}),
+    ("endEvent", "EE-0263"),
+)
+
+
+def test_start_blockers_follow_the_lifecycle_and_test_starts_use_the_pilot(actors, process):
+    owner = actors[0]
+    assert engine.start_blocker(process, is_test=False) == "This process has no executable version in force."
+    cycle, _delivery = implement(actors, process, definitions(ONE_TASK))
+    pilot = m.ProcessDeployment.objects.get(revision=cycle.selected)
+    assert engine.pilot_deployment(process) == pilot and engine.live_deployment(process) is None
+    assert engine.start_blocker(process, is_test=True) == ""
+    assert engine.start(owner, process, is_test=True).deployment == pilot
+    m.ITProcess.objects.filter(pk=process.pk).update(lifecycle=m.Lifecycle.PLANNED)
+    process.refresh_from_db()
+    assert engine.start_blocker(process, is_test=True) == ""
+    assert (
+        engine.start_blocker(process, is_test=False)
+        == "A planned process starts only test instances of its pilot version."
+    )
+    for lifecycle in ("SUSPENDED", "RETIRING", "RETIRED"):
+        process.lifecycle = lifecycle
+        assert engine.start_blocker(process, is_test=True) == (
+            "A suspended or retiring process starts no new instances."
+        )
+    m.ITProcess.objects.filter(pk=process.pk).update(lifecycle=m.Lifecycle.SUSPENDED)
+    with pytest.raises(ValidationError, match="starts no new instances"):
+        engine.start(owner, process, is_test=True)
+
+
+def test_a_critical_pilot_needs_its_version_deployed_on_a_test_stage(actors, process, unit, settings):
+    settings.RELEASE_CALLBACK_BASE_URL = ""
+    owner, reviewer = actors
+    cycle = planned_critical(actors, process, unit, xml=definitions(ONE_TASK))
+    assert (
+        engine.start_blocker(process, is_test=True)
+        == "A planned process starts only test instances of its pilot version."
+    )
+    version = m.ItemVersion.objects.get(process_revision=cycle.selected)
+    (pilot, _production), _change = release_version(owner, reviewer, process, version)
+    run_stage(owner, pilot, "Pilot accepted")
+    assert engine.start_blocker(process, is_test=True) == ""
+    assert engine.pilot_deployment(process).revision == cycle.selected
+
+
+def test_running_instances_keep_their_deployment_and_block_retirement(actors, process):
+    owner, reviewer = actors
+    first = deploy(actors, process, ONE_TASK)
+    running = begin(owner, process)
+    assert "process instances still running" in retirement_blockers(process)
+
+    cycle = process.bpm_cycles.get()
+    bpm.transition(
+        reviewer, cycle, "verify", evidence="Case register", version=cycle.version, outcome="EFFECTIVE"
+    )
+    second_xml = definitions(ONE_TASK.replace('id="UT-0262"', 'id="UT-0262" name="Review"'))
+    cycle, delivery = implement(actors, process, second_xml)
+    second = m.ProcessDeployment.objects.get(revision=cycle.selected)
+    assert engine.start(owner, process, is_test=True).deployment == second
+    assert engine.start(owner, process).deployment == first
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=owner, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=owner, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    bpm.transition(owner, cycle, "adopt", evidence="Version 2", version=cycle.version)
+    assert engine.start(owner, process).deployment == second
+    complete(owner, running, "UT-0262")
+    assert (running.deployment, running.state) == (first, "COMPLETED")
+
+
+def test_cancel_terminates_the_instance_and_closes_its_tasks(actors, process, user_factory):
+    owner = actors[0]
+    deploy(actors, process, ONE_TASK)
+    instance = begin(owner, process)
+    with pytest.raises(PermissionDenied):
+        engine.cancel(user_factory(role=Role.VIEWER, unit=process.unit), instance, reason="No")
+    engine.cancel(owner, instance, reason="Opened by mistake")
+    run_jobs()
+    instance.refresh_from_db()
+    assert instance.state == "TERMINATED" and instance.ended_at
+    assert token(instance, "UT-0262").state == "CANCELLED"
+    assert Task.objects.get(source_object_id=str(token(instance, "UT-0262").pk)).status == "CANCELLED"
+    assert not instance.incidents.exists()
+    assert "WORKFLOW_BPMS_INSTANCE_CANCELLED" in audit_actions(instance)
+    with pytest.raises(ValidationError):
+        engine.cancel(owner, instance, reason="Again")
+
+
+def test_a_task_cancelled_by_a_person_opens_an_incident_that_retry_reopens(actors, process):
+    owner = actors[0]
+    deploy(actors, process, ONE_TASK)
+    instance = begin(owner, process)
+    task = task_at(instance, "UT-0262")
+    task.status, task.closed_at = "CANCELLED", timezone.now()
+    task.save()
+    run_jobs()
+    incident = instance.incidents.get()
+    assert (incident.kind, incident.state, incident.token.wait) == ("TASK_CANCELLED", "OPEN", "INCIDENT")
+
+    engine.retry(owner, incident)
+    run_jobs()
+    incident.refresh_from_db()
+    assert (incident.state, incident.resolved_by) == ("RESOLVED", owner)
+    reopened = task_at(instance, "UT-0262")
+    assert reopened.pk != task.pk
+    complete(owner, instance, "UT-0262")
+    assert instance.state == "COMPLETED"
+    with pytest.raises(ValidationError):
+        engine.retry(owner, incident)
+
+
+def test_resolve_ends_the_path_and_retry_enters_the_element_again(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0271"),
+        element("exclusiveGateway", "GX-0272"),
+        element("endEvent", "EE-0273"),
+        flow("SF-0274", "SE-0271", "GX-0272"),
+        flow("SF-0275", "GX-0272", "EE-0273", "amount &gt; 1"),
+        flow("SF-0276", "GX-0272", "EE-0273", "amount &lt; 0"),
+    )
+    resolved = begin(owner, process, variables={"amount": 0})
+    engine.resolve(owner, resolved.incidents.get(), note="Settled by phone")
+    run_jobs()
+    resolved.refresh_from_db()
+    assert resolved.state == "COMPLETED"
+    assert token(resolved, "GX-0272").state == "CANCELLED"
+    assert resolved.incidents.get().details["note"] == "Settled by phone"
+
+    retried = begin(owner, process, variables={"amount": "x"})
+    incident = retried.incidents.get()
+    assert incident.kind == "EXPRESSION"
+    m.ProcessInstance.objects.filter(pk=retried.pk).update(variables={"amount": 5})
+    engine.retry(owner, incident)
+    run_jobs()
+    retried.refresh_from_db()
+    assert (retried.state, retried.end_element) == ("COMPLETED", "EE-0273")
+
+
+def test_a_signal_applies_once(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0291"),
+        element("parallelGateway", "GP-0292"),
+        user_task("UT-0293"),
+        user_task("UT-0294"),
+        element("endEvent", "EE-0295"),
+        flow("SF-0296", "SE-0291", "GP-0292"),
+        flow("SF-0297", "GP-0292", "UT-0293"),
+        flow("SF-0298", "GP-0292", "UT-0294"),
+        flow("SF-0299", "UT-0293", "EE-0295"),
+    )
+    instance = begin(owner, process)
+    complete(owner, instance, "UT-0293")
+    tokens = list(instance.tokens.values_list("pk", "state"))
+    for job in BackgroundJob.objects.filter(job_type="bpms.signal"):
+        handlers["bpms.signal"](job.payload)
+    instance.refresh_from_db()
+    assert instance.state == "RUNNING"
+    assert list(instance.tokens.values_list("pk", "state")) == tokens
+    assert not instance.incidents.exists()
+
+
+def test_only_none_starts_are_started_by_a_person(actors, process, user_factory):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0281"),
+        element(
+            "startEvent",
+            "SE-0282",
+            '<bpmn:timerEventDefinition id="TED_1"><bpmn:timeCycle>R2/PT1H</bpmn:timeCycle></bpmn:timerEventDefinition>',
+        ),
+        element("endEvent", "EE-0283"),
+        flow("SF-0284", "SE-0281", "EE-0283"),
+        flow("SF-0285", "SE-0282", "EE-0283"),
+    )
+    with pytest.raises(ValidationError):
+        engine.start(owner, process, element_id="SE-0282")
+    with pytest.raises(ValidationError):
+        engine.start(owner, process, variables={"blob": "x" * 300_000})
+    with pytest.raises(PermissionDenied):
+        engine.start(user_factory(role=Role.VIEWER, unit=process.unit), process)
+    assert engine.start(owner, process, element_id="SE-0281").tokens.get().element_id == "SE-0281"
+    assert BackgroundJob.objects.filter(unique_key__startswith="bpms-start:").count() == 1
+    assert timezone.now() - m.ProcessInstance.objects.get().started_at < timedelta(minutes=1)

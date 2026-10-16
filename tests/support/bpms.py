@@ -1,0 +1,49 @@
+"""Executable process shortcuts for engine tests: a deployment in force and the engine job runner."""
+
+from core.jobs import handlers, load_handlers
+from core.models import BackgroundJob, JobStatus
+from governance import models as m
+from governance.services import bpm
+from tests.support.bpm import approve, start
+from tests.support.planning_helpers import plan_execution
+from work import services as work
+
+
+def implement(actors, process, xml):
+    """A new improvement cycle whose approved executable TO BE is ``xml``: (cycle, delivery), implementing."""
+    author, reviewer = actors
+    cycle = start(author, process)
+    if as_is := cycle.revisions.filter(purpose="AS_IS").first():  # a process with a baseline has none
+        approve(author, reviewer, as_is)
+        cycle.refresh_from_db()
+    delivery = bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    revision = cycle.revisions.get(purpose="TO_BE")
+    revision = bpm.save_revision(author, revision, xml=xml, version=revision.version)
+    approve(author, reviewer, revision)
+    cycle.refresh_from_db()
+    return cycle, delivery
+
+
+def adopt(actors, process, xml):
+    """``xml`` approved and adopted by the process owner (the non-critical path): its deployment is live."""
+    author = actors[0]
+    cycle, delivery = implement(actors, process, xml)
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
+    return m.ProcessDeployment.objects.get(revision=cycle.selected)
+
+
+def run_jobs():
+    """Runs the pending engine jobs through their handler, as the worker would, until none is left."""
+    load_handlers()
+    results = []
+    pending = BackgroundJob.objects.filter(job_type="bpms.signal", status=JobStatus.PENDING)
+    while job := pending.order_by("created_at", "pk").first():
+        job.result = handlers["bpms.signal"](job.payload) or {}
+        job.status = JobStatus.SUCCEEDED
+        job.save(update_fields=["result", "status", "updated_at"])
+        results.append(job.result)
+    return results

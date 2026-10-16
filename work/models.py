@@ -887,10 +887,12 @@ class Task(TimeStampedUUIDModel):
 
     @property
     def completion_managed_by_source(self) -> bool:
-        # Flow steps and risk mitigation actions are executed here; their source observes completion.
+        # Flow steps, risk mitigation actions and process instance tasks are executed here; their
+        # source observes completion.
         return self.source_managed and self.source_type not in {
             "work.flowrun",
             "governance.risktreatmentaction",
+            "governance.processtoken",
         }
 
     @property

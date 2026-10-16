@@ -435,6 +435,7 @@ def test_graph_of_a_sample_model(unit):
         + element(
             "userTask",
             "UT-0002",
+            "<bpmn:documentation>Check the request</bpmn:documentation>"
             '<bpmn:extensionElements><govtic:preset name="priority" value="HIGH" /></bpmn:extensionElements>',
             name="Check",
             govtic__dueIn="P2D",
@@ -487,6 +488,7 @@ def test_graph_of_a_sample_model(unit):
     assert nodes["UT-0002"] == {
         "kind": "userTask",
         "name": "Check",
+        "doc": "Check the request",
         "scope": None,
         "lane": "LN-0091",
         "in": ["SF-0010"],

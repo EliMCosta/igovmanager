@@ -1,0 +1,615 @@
+"""Token engine of executable process deployments.
+
+Service functions (start, cancel, retry, resolve) write rows and enqueue a ``bpms.signal`` job;
+the job (``signal``) applies the signal and moves the instance's ACTIVE tokens until none is left.
+Every element kind is entered through ``_enter`` and every activity leaves through ``_leave``; an
+expression or path problem opens an incident on its token instead of failing the job.
+"""
+
+import json
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from core.models import AccessRole, BackgroundJob, CapabilityCode, NotificationSeverity
+from core.permissions import has_action_capability
+from core.review import notify, record_transition
+from governance import models as m
+from governance.bpms_models import ProcessIncident, ProcessInstance, ProcessToken
+from governance.release_models import ReleaseStage
+from governance.services import bpm
+from governance.services.bpmn_ids import display_code
+from governance.services.bpms_expr import DURATION, ExpressionError, evaluate, next_time
+from work.adapters import SourceTaskSpec
+from work.models import Task
+from work.project_services import WorkCalendar, lock_graph
+from work.services import close_source_task, upsert_source_task
+
+JOB = "bpms.signal"
+SOURCE = "governance.processtoken"
+MAX_STEPS = 1000
+MAX_VARIABLES = 256 * 1024
+RUNNING, ACTIVE, WAITING, DONE, CANCELLED = "RUNNING", "ACTIVE", "WAITING", "DONE", "CANCELLED"
+LIVE = (ACTIVE, WAITING)
+Kind = ProcessIncident.Kind
+
+
+def instance_url(instance):
+    # Phase 4 links the instance page here.
+    return reverse("management:process-detail", args=[instance.process_id])
+
+
+# Where an instance may start ---------------------------------------------------------------
+
+
+def live_deployment(process):
+    revision = bpm.latest_baseline(process)
+    return m.ProcessDeployment.objects.filter(revision=revision).first() if revision else None
+
+
+def pilot_deployment(process):
+    """The deployment of the version the open cycle implements; a critical one also on a test stage."""
+    cycle = process.bpm_cycles.filter(state="IMPLEMENT").first()
+    deployment = cycle and m.ProcessDeployment.objects.filter(revision_id=cycle.selected_id).first()
+    if deployment and bpm.cycle_requires_change(cycle):
+        staged = ReleaseStage.objects.filter(
+            target__environment="TEST",
+            state__in=[ReleaseStage.State.DEPLOYED, ReleaseStage.State.ACCEPTED],
+            stage_items__item__version__process_revision=cycle.selected_id,
+        )
+        return deployment if staged.exists() else None
+    return deployment
+
+
+def _deployment(process, is_test):
+    """(deployment, "") of a start, or (None, why it cannot start)."""
+    if process.lifecycle in {m.Lifecycle.SUSPENDED, m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+        return None, _("A suspended or retiring process starts no new instances.")
+    pilot = pilot_deployment(process) if is_test else None
+    if process.lifecycle == m.Lifecycle.PLANNED:
+        return (
+            (pilot, "")
+            if pilot
+            else (None, _("A planned process starts only test instances of its pilot version."))
+        )
+    deployment = pilot or live_deployment(process)
+    return (deployment, "") if deployment else (None, _("This process has no executable version in force."))
+
+
+def start_blocker(process, *, is_test) -> str:
+    return _deployment(process, is_test)[1]
+
+
+def can_start_manually(user, process) -> bool:
+    """The process owner, or whoever operates processes in its unit; also who may cancel and settle incidents."""
+    return bool(user and user.is_active) and (
+        user.pk == process.owner_id
+        or has_action_capability(
+            user, CapabilityCode.PROCESSES_MANAGE, "execute", unit_id=str(process.unit_id)
+        )
+    )
+
+
+def _require_operator(user, process):
+    if not can_start_manually(user, process):
+        raise PermissionDenied(_("Only the process owner or its managers can operate its instances."))
+
+
+# Service functions -------------------------------------------------------------------------
+
+
+def _enqueue(key, **payload):
+    BackgroundJob.enqueue(JOB, payload, unique_key=key)
+
+
+def _check_size(variables):
+    try:
+        size = len(json.dumps(variables).encode())
+    except (TypeError, ValueError) as exc:
+        raise ValidationError(_("Process variables must be a record of named values.")) from exc
+    if size > MAX_VARIABLES:
+        raise ValidationError(_("Process variables are limited to 256 KB."))
+
+
+@transaction.atomic
+def start(actor, process, *, element_id=None, variables=None, business_key="", is_test=False, subject=None):
+    """A person (or an API client) starts the process at one of its start events without a trigger."""
+    lock_graph()
+    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    _require_operator(actor, process)
+    deployment, blocker = _deployment(process, is_test)
+    if blocker:
+        raise ValidationError(blocker)
+    nodes = deployment.graph["nodes"]
+    manual = [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
+    if element_id is None and len(manual) == 1:
+        element_id = manual[0]
+    if element_id not in manual:
+        raise ValidationError(_("Choose one of the start events that a person starts."))
+    return _start_at(
+        deployment,
+        element_id,
+        actor=actor,
+        variables=variables,
+        business_key=business_key,
+        is_test=is_test,
+        subject=subject,
+    )
+
+
+def _start_at(
+    deployment, element_id, *, actor=None, variables=None, business_key="", is_test=False, subject=None
+):
+    """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks."""
+    variables = {} if variables is None else variables
+    if not isinstance(variables, dict):
+        raise ValidationError(_("Process variables must be a record of named values."))
+    _check_size(variables)
+    process = deployment.process
+    instance = ProcessInstance.objects.create(
+        deployment=deployment,
+        process=process,
+        unit_id=process.unit_id,
+        business_key=business_key,
+        subject_type=subject._meta.label_lower if subject is not None else "",
+        subject_id=str(subject.pk) if subject is not None else "",
+        variables=variables,
+        is_test=is_test,
+        started_by=actor,
+    )
+    ProcessToken.objects.create(instance=instance, element_id=element_id)
+    record_transition(
+        instance, actor, "BPMS_INSTANCE_STARTED", metadata={"element": element_id, "test": is_test}
+    )
+    _enqueue(f"bpms-start:{instance.pk}", kind="start", instance=str(instance.pk))
+    return instance
+
+
+def _locked(instance):
+    lock_graph()
+    return ProcessInstance.objects.select_for_update().get(pk=instance.pk)
+
+
+@transaction.atomic
+def cancel(actor, instance, *, reason):
+    """Terminates a running instance; its job cancels the tokens, their tasks and the called instances."""
+    instance = _locked(instance)
+    _require_operator(actor, instance.process)
+    if instance.state != RUNNING:
+        raise ValidationError(_("Only a running instance can be cancelled."))
+    _finish(instance, ProcessInstance.State.TERMINATED, actor, reason=reason)
+    _enqueue(f"bpms-cancel:{instance.pk}", kind="cancel", instance=str(instance.pk))
+    return instance
+
+
+def _settle(actor, incident, **details):
+    instance = _locked(incident.instance)
+    incident = ProcessIncident.objects.get(pk=incident.pk)
+    _require_operator(actor, instance.process)
+    if incident.state != ProcessIncident.State.OPEN:
+        raise ValidationError(_("This incident is already resolved."))
+    incident.state, incident.resolved_by, incident.resolved_at = (
+        ProcessIncident.State.RESOLVED,
+        actor,
+        timezone.now(),
+    )
+    incident.details = {**incident.details, **details}
+    incident.save()
+    token = incident.token
+    live = instance.state == RUNNING and token is not None and token.state == WAITING
+    return instance, incident, token if live else None
+
+
+@transaction.atomic
+def retry(actor, incident):
+    """Enters the incident's element again with a fresh token: a token's task signals only once."""
+    instance, incident, token = _settle(actor, incident)
+    if token is None:
+        raise ValidationError(_("Only an incident of a running instance can be retried."))
+    _close(token, CANCELLED)
+    ProcessToken.objects.create(
+        instance=instance, element_id=token.element_id, scope=token.scope, via_flow=token.via_flow
+    )
+    _enqueue(f"bpms-retry:{incident.pk}", kind="retry", instance=str(instance.pk))
+    return incident
+
+
+@transaction.atomic
+def resolve(actor, incident, *, note):
+    """A person settled the incident by hand: its path ends there, and its scope may complete."""
+    instance, incident, token = _settle(actor, incident, note=note)
+    if token is not None:
+        _cancel([token])
+        _enqueue(
+            f"bpms-resolve:{incident.pk}", kind="resolve", instance=str(instance.pk), token=str(token.pk)
+        )
+    return incident
+
+
+# The job --------------------------------------------------------------------------------------
+
+
+@transaction.atomic
+def signal(payload):
+    lock_graph()
+    instance_id = payload.get("instance") or ProcessToken.objects.values_list("instance_id", flat=True).get(
+        pk=payload["token"]
+    )
+    instance = ProcessInstance.objects.select_for_update().get(pk=instance_id)
+    kind = payload["kind"]
+    if kind == "cancel":
+        _cancel(instance.tokens.filter(state__in=LIVE))
+    elif instance.state == RUNNING and kind == "task":
+        token = instance.tokens.get(pk=payload["token"])
+        if token.state == WAITING and token.wait == ProcessToken.Wait.TASK:
+            _task_closed(token, payload["status"])
+    elif instance.state == RUNNING and kind == "resolve":
+        _scope_done(instance, instance.tokens.get(pk=payload["token"]).scope)
+    _run(instance)
+    return {"state": instance.state}
+
+
+def _run(instance):
+    active = instance.tokens.filter(state=ACTIVE).order_by("created_at", "pk")
+    for _step in range(MAX_STEPS):
+        token = active.first() if instance.state == RUNNING else None
+        if token is None:
+            return
+        _enter(token)
+    if instance.state == RUNNING and (token := active.first()):
+        _incident(token, Kind.LOOP, _("The instance took 1,000 steps at once; check the model for a loop."))
+
+
+# Entering and leaving elements ----------------------------------------------------------------
+
+
+def _graph(token):
+    return token.instance.deployment.graph
+
+
+def _scope_values(instance):
+    return {**instance.variables, "business_key": instance.business_key, "starter": instance.started_by_id}
+
+
+def _holds(flow, instance):
+    return bool(evaluate(instance.deployment.graph["flows"][flow]["cond"], _scope_values(instance)))
+
+
+def _enter(token):
+    node = _graph(token)["nodes"][token.element_id]
+    ENTER.get(node["kind"], _later)(token, node)
+
+
+def _leave(token, node=None, *, at=None):
+    """Every unconditional flow and every true conditional one, else the default flow."""
+    node = node or _graph(token)["nodes"][token.element_id]
+    if not node["out"]:
+        return _end(token)
+    flows = _graph(token)["flows"]
+    try:
+        taken = [
+            flow
+            for flow in node["out"]
+            if flow != node["default"] and (not flows[flow]["cond"] or _holds(flow, token.instance))
+        ]
+    except ExpressionError as exc:
+        return _incident(token, Kind.EXPRESSION, str(exc))
+    taken = taken or [flow for flow in [node["default"]] if flow]
+    if not taken:
+        return _incident(token, Kind.NO_PATH, _("No outgoing flow holds and there is no default flow."))
+    _move(token, taken, at=at)
+
+
+def _move(token, flows, *, at=None):
+    graph = _graph(token)
+    for flow in flows:
+        ProcessToken.objects.create(
+            instance=token.instance, element_id=graph["flows"][flow]["dst"], scope=token.scope, via_flow=flow
+        )
+    _close(token, DONE, at=at)
+
+
+def _close(token, state, *, at=None):
+    token.state, token.wait, token.left_at = state, "", at or timezone.now()
+    token.save(update_fields=["state", "wait", "left_at", "updated_at"])
+
+
+def _wait(token, wait):
+    token.state, token.wait = WAITING, wait
+    token.save(update_fields=["state", "wait", "updated_at"])
+
+
+def _pass(token, node):
+    _leave(token, node, at=token.entered_at)
+
+
+def _exclusive(token, node):
+    if len(node["out"]) <= 1:  # a merge
+        return _leave(token, node)
+    try:
+        chosen = next(
+            (flow for flow in node["out"] if flow != node["default"] and _holds(flow, token.instance)),
+            node["default"],
+        )
+    except ExpressionError as exc:
+        return _incident(token, Kind.EXPRESSION, str(exc))
+    if not chosen:
+        return _incident(token, Kind.NO_PATH, _("No outgoing flow holds and there is no default flow."))
+    _move(token, [chosen])
+
+
+def _parallel(token, node):
+    if len(node["in"]) > 1:
+        _wait(token, ProcessToken.Wait.JOIN)
+        first = {}
+        for waiting in token.instance.tokens.filter(
+            element_id=token.element_id, scope=token.scope_id, state=WAITING, wait=ProcessToken.Wait.JOIN
+        ).order_by("created_at", "pk"):
+            first.setdefault(waiting.via_flow, waiting)
+        if set(first) != set(node["in"]):
+            return
+        *joined, token = first.values()
+        for done in joined:
+            _close(done, DONE)
+    _leave(token, node)
+
+
+def _subprocess(token, node):
+    _wait(token, ProcessToken.Wait.SCOPE)
+    nodes = _graph(token)["nodes"]
+    begin = next(i for i, n in nodes.items() if n["scope"] == token.element_id and n["kind"] == "startEvent")
+    ProcessToken.objects.create(instance=token.instance, element_id=begin, scope=token)
+
+
+def _end(token, node=None):
+    event = node and node["event"]
+    instance = token.instance
+    _close(token, DONE)
+    if event and event["type"] == "error":
+        return _throw(token, event["error_code"])
+    if token.scope_id is None:
+        instance.end_element = token.element_id
+    _scope_done(instance, token.scope)
+
+
+def _later(token, node):
+    _incident(token, Kind.SERVICE, _("This kind of element is available in a later phase."))
+
+
+# Scopes, errors and endings -----------------------------------------------------------------
+
+
+def _scope_done(instance, scope):
+    """A scope without live tokens completes: its subprocess token leaves, or the instance ends."""
+    if instance.tokens.filter(scope=scope, state__in=LIVE).exists():
+        return
+    if scope is None:
+        _finish(instance, ProcessInstance.State.COMPLETED, end=instance.end_element)
+    elif scope.state == WAITING:
+        _leave(scope)
+
+
+def _inside(scope):
+    tokens = list(scope.instance.tokens.filter(scope=scope, state__in=LIVE))
+    return tokens + [
+        inner for token in tokens if token.wait == ProcessToken.Wait.SCOPE for inner in _inside(token)
+    ]
+
+
+def _throw(token, code):
+    """The nearest error boundary of an enclosing subprocess catches ``code``, else the instance fails."""
+    instance, graph = token.instance, _graph(token)
+    host = token.scope
+    while host is not None:
+        catches = [
+            ident
+            for ident in graph["boundaries"].get(host.element_id, [])
+            if (event := graph["nodes"][ident]["event"])
+            and event["type"] == "error"
+            and event["error_code"] in (code, None)
+        ]
+        if catches:
+            catches.sort(key=lambda ident: graph["nodes"][ident]["event"]["error_code"] is None)
+            _cancel(_inside(host))
+            _close(host, CANCELLED)
+            ProcessToken.objects.create(instance=instance, element_id=catches[0], scope=host.scope)
+            return
+        host = host.scope
+    # Phase 5: a called instance (instance.parent_token set) hands the error to its call activity here.
+    instance.error_code = code
+    _cancel(instance.tokens.filter(state__in=LIVE))
+    _finish(instance, ProcessInstance.State.FAILED, error=code)
+    _open(
+        instance,
+        token,
+        Kind.UNHANDLED_ERROR,
+        _("No boundary event catches the error %(code)s.") % {"code": code},
+    )
+
+
+def _cancel(tokens):
+    """Cancels the tokens, closing their tasks and terminating the instances they called."""
+    tokens = list(tokens)
+    for token in tokens:
+        had_task = token.wait == ProcessToken.Wait.TASK
+        _close(token, CANCELLED)
+        if had_task:
+            close_source_task(source_key=_task_key(token), cancelled=True)
+    for child in ProcessInstance.objects.filter(parent_token__in=tokens, state=RUNNING):
+        _finish(child, ProcessInstance.State.TERMINATED)
+        _cancel(child.tokens.filter(state__in=LIVE))
+
+
+ENDINGS = {"COMPLETED": "COMPLETED", "FAILED": "FAILED", "TERMINATED": "CANCELLED"}
+
+
+def _finish(instance, state, actor=None, **metadata):
+    """The single place an instance ends; phase 5 signals the calling instance from here."""
+    instance.state, instance.ended_at = state, timezone.now()
+    instance.save()
+    record_transition(instance, actor, f"BPMS_INSTANCE_{ENDINGS[state]}", metadata=metadata)
+
+
+# Incidents ----------------------------------------------------------------------------------
+
+
+def _incident(token, kind, message):
+    _wait(token, ProcessToken.Wait.INCIDENT)
+    _open(token.instance, token, kind, message)
+
+
+def _open(instance, token, kind, message):
+    incident = ProcessIncident.objects.create(
+        instance=instance, token=token, element_id=token.element_id, kind=kind, message=message
+    )
+    notify(
+        instance.process.owner,
+        key=f"bpms-incident:{incident.pk}",
+        title=format_lazy(
+            gettext_lazy("Process incident: {value0}"),
+            value0=display_code(instance.process, token.element_id),
+        ),
+        message=message,
+        link=instance_url(instance),
+        severity=NotificationSeverity.WARNING,
+    )
+    return incident
+
+
+# Platform tasks ----------------------------------------------------------------------------
+
+
+def _task_key(token):
+    return f"{SOURCE}:{token.pk}:{token.element_id}"
+
+
+def _user(value):
+    pk = value if isinstance(value, int) and not isinstance(value, bool) else str(value or "")
+    user = get_user_model().objects.filter(pk=pk, is_active=True).first() if str(pk).isdigit() else None
+    if user is None:
+        raise ExpressionError(_("No active user has this id."))
+    return user.pk
+
+
+def _people(performer, instance):
+    """SourceTaskSpec fields naming who performs the task."""
+    if performer == "starter":
+        return {"assignee_id": instance.started_by_id or instance.process.owner_id}
+    if performer == "owner":
+        return {"assignee_id": instance.process.owner_id}
+    if performer.startswith("="):
+        return {"assignee_id": _user(evaluate(performer[1:], _scope_values(instance)))}
+    kind, _sep, reference = performer.partition(":")
+    if kind == "user":
+        return {"assignee_id": _user(reference)}
+    if kind == "role":
+        role = AccessRole.objects.filter(id=reference, active=True).values_list("pk", flat=True).first()
+        if role is None:
+            raise ExpressionError(_("No active access role has this id."))
+        return {"required_role_id": role}
+    return {"required_capability_id": reference}
+
+
+def _due(text, instance):
+    """``PnD`` (and weeks) count working days; a duration with hours moves to the next working day."""
+    if text.startswith("="):
+        text = evaluate(text[1:], _scope_values(instance))
+        if not isinstance(text, str):
+            raise ExpressionError(_("Enter a duration such as P3D, PT4H or P2W."))
+    now = timezone.now()
+    moment = next_time("duration", text, now)
+    calendar, today = WorkCalendar.institutional(), timezone.localdate(now)
+    parts = DURATION.match(text.strip()).groupdict()
+    if not any(parts[key] for key in ("hours", "minutes", "seconds")):
+        return calendar.add(today, int(parts["weeks"] or 0) * 5 + int(parts["days"] or 0))
+    day = timezone.localdate(moment)
+    return day if day == today else calendar.next_working(day)
+
+
+def _task(token, node):
+    instance, spec = token.instance, node["task"]
+    try:
+        people = _people(spec["performer"], instance)
+        due = _due(spec["due_in"], instance) if spec["due_in"] else None
+    except ExpressionError as exc:
+        return _incident(token, Kind.EXPRESSION, str(exc))
+    title = node["name"] or display_code(instance.process, token.element_id)
+    description = node.get("doc", "")
+    if node["kind"] == "manualTask":
+        prompt = gettext_lazy("Confirm when done outside the platform.")
+        description = format_lazy("{}\n\n{}", prompt, description) if description else prompt
+    try:
+        task, _state = upsert_source_task(
+            SourceTaskSpec(
+                source_type=SOURCE,
+                source_object_id=str(token.pk),
+                responsibility_key=token.element_id,
+                title=format_lazy(gettext_lazy("Test · {value0}"), value0=title)
+                if instance.is_test
+                else title,
+                description=description,
+                unit_id=str(spec["unit"] or instance.unit_id),
+                source_url=instance_url(instance),
+                due_date=due,
+                template_id=spec["template"],
+                custom_values=spec["presets"],
+                **people,
+            )
+        )
+    except ValidationError as exc:  # presets the template no longer accepts
+        return _incident(token, Kind.VARIABLES, " ".join(exc.messages))
+    _wait(token, ProcessToken.Wait.TASK)
+    if task.assignee_id:
+        notify(
+            task.assignee,
+            key=f"bpms-task:{token.pk}:{task.assignee_id}",
+            title=format_lazy(gettext_lazy("Process task: {value0}"), value0=task.title_text),
+            message=instance.process.name,
+            link=reverse("management:task-detail", args=[task.pk]),
+            about=token,
+        )
+
+
+def _task_closed(token, status):
+    if status != "DONE":
+        return _incident(
+            token,
+            Kind.TASK_CANCELLED,
+            _("The task was cancelled: retry to open it again, or resolve the incident to end this path."),
+        )
+    instance = token.instance
+    variables = {**instance.variables, **Task.objects.get(source_key=_task_key(token)).custom_values}
+    try:
+        _check_size(variables)
+    except ValidationError as exc:
+        return _incident(token, Kind.VARIABLES, exc.messages[0])
+    instance.variables = variables
+    instance.save()
+    _leave(token)
+
+
+ENTER = {
+    "startEvent": _leave,
+    "boundaryEvent": _leave,
+    "task": _pass,
+    "userTask": _task,
+    "manualTask": _task,
+    "exclusiveGateway": _exclusive,
+    "parallelGateway": _parallel,
+    "subProcess": _subprocess,
+    "endEvent": _end,
+    # Phases 3b, 5 and 6 replace these.
+    "serviceTask": _later,
+    "sendTask": _later,
+    "receiveTask": _later,
+    "callActivity": _later,
+    "intermediateCatchEvent": _later,
+    "intermediateThrowEvent": _later,
+    "eventBasedGateway": _later,
+}

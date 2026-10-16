@@ -58,7 +58,13 @@ from governance.bpm_models import (  # noqa: F401
     ProcessElementReference,
     ProcessModelRevision,
 )
-from governance.bpms_models import ProcessDeployment, ProcessStartTrigger  # noqa: F401
+from governance.bpms_models import (  # noqa: F401
+    ProcessDeployment,
+    ProcessIncident,
+    ProcessInstance,
+    ProcessStartTrigger,
+    ProcessToken,
+)
 from governance.execution_models import (  # noqa: F401
     ActivityOccurrence,
     ActivityTarget,

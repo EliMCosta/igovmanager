@@ -85,6 +85,8 @@ def retirement_blockers(item) -> list[str]:
             blockers.append(gettext("active indicators"))
         if item.continuity_plans.exclude(status="RETIRED").exists():
             blockers.append(gettext("continuity plans not withdrawn"))
+        if item.instances.filter(state="RUNNING").exists():
+            blockers.append(gettext("process instances still running"))
         from governance.release_models import Release, ReleaseStage
 
         if (

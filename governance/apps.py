@@ -6,7 +6,13 @@ class GovernanceConfig(AppConfig):
     name = "governance"
 
     def ready(self) -> None:
-        from . import flow_types, release_signals, service_management_signals, signals  # noqa: F401
+        from . import (  # noqa: F401
+            bpms_signals,
+            flow_types,
+            release_signals,
+            service_management_signals,
+            signals,
+        )
 
         flow_types.register()
 

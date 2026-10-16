@@ -321,3 +321,23 @@ class FlowStepAdapter:
 
 
 register_adapter(FlowStepAdapter())
+
+
+class ProcessTokenAdapter:
+    """User and manual tasks of a running process instance, completed here."""
+
+    source_type = "governance.processtoken"
+
+    def can_view(self, *, user, task) -> bool:
+        from governance.services import bpm
+
+        return task.assignee_id == user.pk or (
+            bpm.processes(user).filter(instances__tokens__pk=task.source_object_id).exists()
+        )
+
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
+        # Local reassignment and pool claims are allowed: the token only waits for completion.
+        return None
+
+
+register_adapter(ProcessTokenAdapter())

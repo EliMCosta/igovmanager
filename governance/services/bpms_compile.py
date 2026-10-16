@@ -338,6 +338,7 @@ def compile_model(xml, *, unit):
         graph_nodes[ident] = {
             "kind": kind,
             "name": element.get("name", ""),
+            "doc": _text(element.find("b:documentation", NS)),
             "scope": scope_of[ident],
             "lane": lane(ident),
             "in": incoming[ident],

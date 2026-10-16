@@ -69570,3 +69570,115 @@ msgstr "Este temporizador cai fora do calendário."
 
 msgid "The start date has passed."
 msgstr "A data de início já passou."
+
+msgid "Terminated"
+msgstr "Encerrada"
+
+msgid "Process instance"
+msgstr "Instância de processo"
+
+msgid "Process instances"
+msgstr "Instâncias de processo"
+
+msgid "Parallel paths"
+msgstr "Caminhos paralelos"
+
+msgid "Subprocess"
+msgstr "Subprocesso"
+
+msgid "Called process"
+msgstr "Processo chamado"
+
+msgid "Process token"
+msgstr "Marcador de processo"
+
+msgid "Process tokens"
+msgstr "Marcadores de processo"
+
+msgid "No path"
+msgstr "Sem caminho"
+
+msgid "Loop"
+msgstr "Repetição sem fim"
+
+msgid "Unhandled error"
+msgstr "Erro não tratado"
+
+msgid "Variables"
+msgstr "Variáveis"
+
+msgid "Resolved"
+msgstr "Resolvido"
+
+msgid "Process incident"
+msgstr "Incidente de processo"
+
+msgid "Process incidents"
+msgstr "Incidentes de processo"
+
+msgid "A suspended or retiring process starts no new instances."
+msgstr "Um processo suspenso ou em desativação não inicia novas instâncias."
+
+msgid "A planned process starts only test instances of its pilot version."
+msgstr "Um processo planejado inicia apenas instâncias de teste da sua versão piloto."
+
+msgid "This process has no executable version in force."
+msgstr "Este processo não tem versão executável vigente."
+
+msgid "Only the process owner or its managers can operate its instances."
+msgstr "Somente o dono do processo ou seus gestores podem operar suas instâncias."
+
+msgid "Process variables must be a record of named values."
+msgstr "As variáveis do processo devem ser um registro de valores nomeados."
+
+msgid "Process variables are limited to 256 KB."
+msgstr "As variáveis do processo são limitadas a 256 KB."
+
+msgid "Choose one of the start events that a person starts."
+msgstr "Escolha um dos eventos de início que uma pessoa inicia."
+
+msgid "Only a running instance can be cancelled."
+msgstr "Somente uma instância em execução pode ser cancelada."
+
+msgid "This incident is already resolved."
+msgstr "Este incidente já foi resolvido."
+
+msgid "Only an incident of a running instance can be retried."
+msgstr "Somente o incidente de uma instância em execução pode ser tentado novamente."
+
+msgid "The instance took 1,000 steps at once; check the model for a loop."
+msgstr "A instância deu 1.000 passos de uma vez; verifique se o modelo tem uma repetição sem fim."
+
+msgid "No outgoing flow holds and there is no default flow."
+msgstr "Nenhum fluxo de saída se aplica e não há fluxo padrão."
+
+msgid "This kind of element is available in a later phase."
+msgstr "Este tipo de elemento estará disponível em uma fase posterior."
+
+#, python-format
+msgid "No boundary event catches the error %(code)s."
+msgstr "Nenhum evento de borda captura o erro %(code)s."
+
+#, python-brace-format
+msgid "Process incident: {value0}"
+msgstr "Incidente de processo: {value0}"
+
+msgid "Confirm when done outside the platform."
+msgstr "Confirme quando concluir fora da plataforma."
+
+#, python-brace-format
+msgid "Test · {value0}"
+msgstr "Teste · {value0}"
+
+#, python-brace-format
+msgid "Process task: {value0}"
+msgstr "Tarefa de processo: {value0}"
+
+msgid "The task was cancelled: retry to open it again, or resolve the incident to end this path."
+msgstr "A tarefa foi cancelada: tente novamente para reabri-la ou resolva o incidente para encerrar este caminho."
+
+msgid "process instances still running"
+msgstr "instâncias do processo ainda em execução"
+
+msgid "Process instance step"
+msgstr "Passo de instância de processo"

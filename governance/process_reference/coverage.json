@@ -461,7 +461,8 @@
     "compliance.externalauditdiligenceextension": "audit-diligence-review-decide",
     "compliance.compliancefinding": "finding-response-record-assign",
     "governance.governancerisk": "risk-assessment-approval-decide",
-    "release": "release-delivery-execute-request"
+    "release": "release-delivery-execute-request",
+    "governance.processtoken": "task-execution-prepare-reconcile"
   },
   "workflow_handlers": {
     "work.reconcile": "task-execution-prepare-reconcile",
@@ -498,7 +499,8 @@
     "compliance.catalog.import": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
     "contract.import_batch": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
     "contract.stage_import": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
-    "export.generate": "Platform export mechanics; the report contents belong to the business process of the exported records."
+    "export.generate": "Platform export mechanics; the report contents belong to the business process of the exported records.",
+    "bpms.signal": "Runtime of executable process models; each deployed model documents its own workflow."
   },
   "internal_exclusions": [
     {

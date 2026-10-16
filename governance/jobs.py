@@ -14,6 +14,7 @@ from django.utils.translation import gettext, ngettext
 from core.jobs import job_handler
 from core.localization import organization_locale, organization_settings, user_language
 from core.models import EmailState, Notification
+from core.module_access import current_availability
 from governance.models import ExportRequest, GRCReport, ICTPlanRevision, ImportBatch
 from governance.services.contracts import schedule_renewal_alerts
 from governance.services.exports import generate_export
@@ -257,6 +258,15 @@ def acquisition_item_compatibility(payload):
     from governance.services.acquisitions import reconcile_item
 
     return reconcile_item(payload["item_id"])
+
+
+@job_handler("bpms.signal")
+def bpms_signal(payload):
+    if not current_availability().enabled("processes"):
+        return {"skipped": "processes disabled"}
+    from governance.services.bpms_engine import signal
+
+    return signal(payload)
 
 
 @job_handler("process_monitoring.maintain")

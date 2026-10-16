@@ -1,7 +1,9 @@
 """Executable process models: a compiled, immutable deployment of an approved TO BE and how it starts."""
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
@@ -65,3 +67,118 @@ class ProcessStartTrigger(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(fields=["deployment", "element_id"], name="uniq_bpms_trigger_element")
         ]
+
+
+class ProcessInstance(TimeStampedUUIDModel):
+    """One run of a deployment; it keeps running on that deployment whatever version is adopted later."""
+
+    class State(models.TextChoices):
+        RUNNING = "RUNNING", _("Running")
+        COMPLETED = "COMPLETED", _("Completed")
+        TERMINATED = "TERMINATED", _("Terminated")
+        FAILED = "FAILED", _("Failed")
+
+    deployment = models.ForeignKey(ProcessDeployment, on_delete=models.PROTECT, related_name="instances")
+    process = models.ForeignKey("governance.ITProcess", on_delete=models.PROTECT, related_name="instances")
+    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT, related_name="+")
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="children"
+    )
+    parent_token = models.ForeignKey(
+        "governance.ProcessToken", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    business_key = models.CharField(max_length=120, blank=True)
+    subject_type = models.CharField(max_length=100, blank=True)
+    subject_id = models.CharField(max_length=80, blank=True)
+    variables = models.JSONField(default=dict, blank=True)
+    is_test = models.BooleanField(default=False)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.RUNNING)
+    end_element = models.CharField(max_length=255, blank=True)
+    error_code = models.CharField(max_length=255, blank=True)
+    started_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    started_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("Process instance")
+        verbose_name_plural = _("Process instances")
+        ordering = ["-started_at", "pk"]
+        indexes = [models.Index(fields=["process", "state"], name="bpms_instance_process_state")]
+
+
+class ProcessToken(TimeStampedUUIDModel):
+    """Where an instance is: one token per path; finished tokens stay as its history."""
+
+    class State(models.TextChoices):
+        ACTIVE = "ACTIVE", _("Active")
+        WAITING = "WAITING", _("Waiting")
+        DONE = "DONE", _("Done")
+        CANCELLED = "CANCELLED", _("Cancelled")
+
+    class Wait(models.TextChoices):
+        TASK = "TASK", _("Task")
+        JOIN = "JOIN", _("Parallel paths")
+        SCOPE = "SCOPE", _("Subprocess")
+        INCIDENT = "INCIDENT", _("Incident")
+        EVENT = "EVENT", _("Event")
+        CHILD = "CHILD", _("Called process")
+        HTTP = "HTTP", _("HTTP call")
+
+    instance = models.ForeignKey(ProcessInstance, on_delete=models.PROTECT, related_name="tokens")
+    element_id = models.CharField(max_length=255)
+    # The token of the enclosing subprocess.
+    scope = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    via_flow = models.CharField(max_length=255, blank=True)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.ACTIVE)
+    wait = models.CharField(max_length=10, choices=Wait.choices, blank=True)
+    child = models.ForeignKey(
+        ProcessInstance, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    entered_at = models.DateTimeField(default=timezone.now)
+    left_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("Process token")
+        verbose_name_plural = _("Process tokens")
+        ordering = ["created_at", "pk"]
+        indexes = [models.Index(fields=["instance", "state"], name="bpms_token_instance_state")]
+
+
+class ProcessIncident(TimeStampedUUIDModel):
+    """A step the engine could not take; the token waits until someone retries or resolves it."""
+
+    class Kind(models.TextChoices):
+        EXPRESSION = "EXPRESSION", _("Expression")
+        NO_PATH = "NO_PATH", _("No path")
+        SERVICE = "SERVICE", _("Service")
+        HTTP = "HTTP", _("HTTP call")
+        CALL = "CALL", _("Called process")
+        LOOP = "LOOP", _("Loop")
+        UNHANDLED_ERROR = "UNHANDLED_ERROR", _("Unhandled error")
+        TASK_CANCELLED = "TASK_CANCELLED", _("Task cancelled")
+        VARIABLES = "VARIABLES", _("Variables")
+
+    class State(models.TextChoices):
+        OPEN = "OPEN", _("Open")
+        RESOLVED = "RESOLVED", _("Resolved")
+
+    instance = models.ForeignKey(ProcessInstance, on_delete=models.PROTECT, related_name="incidents")
+    token = models.ForeignKey(
+        ProcessToken, on_delete=models.PROTECT, null=True, blank=True, related_name="incidents"
+    )
+    element_id = models.CharField(max_length=255)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    message = models.TextField()
+    details = models.JSONField(default=dict, blank=True)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.OPEN)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("Process incident")
+        verbose_name_plural = _("Process incidents")
+        ordering = ["-created_at", "pk"]
