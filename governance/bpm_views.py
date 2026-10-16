@@ -23,7 +23,7 @@ from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit
 from core.permissions import has_action_capability, scope_queryset
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
-from governance.bpms_models import ProcessConnector
+from governance.bpms_models import usable_connectors
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
 from governance.services import bpm, bpmn_ids, bpms_compile, process_execution
@@ -122,7 +122,7 @@ EDITOR_TEXTS = (
 )
 
 
-def execution_choices(actor):
+def execution_choices(actor, process):
     """What the editor's Execution properties offer, as [id, label] pairs."""
     units = scope_queryset(OrganizationUnit.objects.filter(active=True), actor, field="pk", roles=(bpm.CAP,))
     return {
@@ -134,7 +134,7 @@ def execution_choices(actor):
             [row.code, f"{row.code} — {row.name}"]
             for row in bpm.processes(actor).exclude(lifecycle=m.Lifecycle.RETIRED).order_by("code")
         ],
-        "connectors": [[row.code, row.name] for row in ProcessConnector.objects.filter(enabled=True)],
+        "connectors": [[row.code, row.name] for row in usable_connectors(process.unit_id)],
     }
 
 
@@ -1320,7 +1320,7 @@ def model(request, pk):
                 "next_seq": cycle.process.next_element_seq,
                 "process_code": cycle.process.code,
                 "prefixes": bpmn_ids.PREFIXES,
-                "choices": execution_choices(request.user) if editable else {},
+                "choices": execution_choices(request.user, cycle.process) if editable else {},
             },
         },
     )

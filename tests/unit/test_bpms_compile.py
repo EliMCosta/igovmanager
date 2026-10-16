@@ -604,6 +604,7 @@ def service(action=None, /, **params):
         (service("createTask", title='"Follow up"', to="owner", due_in="P1Y"), "ST-0020: "),
         (service("updateRecord", action='"done"', justification='"Closed"'), None),
         (service("updateRecord"), "Set the parameters: action."),
+        (service("updateRecord", action="done"), "Quote the task action"),
     ],
 )
 def test_each_service_action_checks_its_parameters(snippet, problem):
@@ -615,13 +616,23 @@ def test_each_service_action_checks_its_parameters(snippet, problem):
 
 
 @pytest.mark.django_db
-def test_connector_calls_check_connector_method_and_path(unit, settings):
+def test_connector_calls_check_connector_method_and_path(unit, other_unit, settings):
+    from core.models import OrganizationUnit
     from governance.bpms_models import ProcessConnector
     from work.models import TaskTemplate
 
     settings.BPMS_ALLOWED_ORIGINS = {"https://api.example"}
     ProcessConnector.objects.create(
         code="crm", name="CRM", unit=unit, base_url="https://api.example", secret="s" * 32
+    )
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    unit.parent = root
+    unit.save()
+    ProcessConnector.objects.create(
+        code="hq", name="HQ", unit=root, base_url="https://api.example", secret="s" * 32
+    )
+    ProcessConnector.objects.create(
+        code="adm", name="ADM", unit=other_unit, base_url="https://api.example", secret="s" * 32
     )
     ProcessConnector.objects.create(
         code="old", name="Old", unit=unit, base_url="https://api.example", secret="s" * 32, enabled=False
@@ -635,6 +646,7 @@ def test_connector_calls_check_connector_method_and_path(unit, settings):
         call(govtic__connector="crm"),
         call(govtic__connector="crm", govtic__method="GET", govtic__path="/cases?status=open"),
         call(govtic__connector="crm", govtic__path="cases/2026"),
+        call(govtic__connector="hq"),
         call("sendTask", govtic__connector="crm", govtic__path="/inbox"),
         call("intermediateThrowEvent", govtic__connector="crm").replace(
             "></bpmn:intermediateThrowEvent>",
@@ -644,10 +656,11 @@ def test_connector_calls_check_connector_method_and_path(unit, settings):
     for snippet in accepted:
         compile_model(simple(snippet), unit=unit)
     rejected = {
-        call(): "Choose an enabled connector.",
-        call(govtic__connector="nope"): "Choose an enabled connector.",
-        call(govtic__connector="old"): "Choose an enabled connector.",
-        call("sendTask", govtic__connector="old"): "Choose an enabled connector.",
+        call(): "Choose an enabled connector of the process unit",
+        call(govtic__connector="nope"): "Choose an enabled connector of the process unit",
+        call(govtic__connector="old"): "Choose an enabled connector of the process unit",
+        call(govtic__connector="adm"): "Choose an enabled connector of the process unit",
+        call("sendTask", govtic__connector="old"): "Choose an enabled connector of the process unit",
         call(govtic__connector="crm", govtic__method="TRACE"): "Choose the method",
         **{
             call(govtic__connector="crm", govtic__path=path): "Enter a path relative to the connector"

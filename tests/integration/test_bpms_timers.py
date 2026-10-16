@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta
-from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
@@ -12,41 +11,16 @@ from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import adopt, boundary, run_jobs, timer
+from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task
 
 actors = _fixture_actors
+clock = _fixture_clock
 process = _fixture_process
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture
-def clock():
-    """Engine time once a test sets ``now`` (real time while None); jobs run once their run_at is reached."""
-    real = timezone.now
-
-    class Clock:
-        now = None
-
-        def tick(self, **delta):
-            self.now = (self.now or real()) + timedelta(**delta)
-            run_jobs()
-
-    clock = Clock()
-    with patch("django.utils.timezone.now", side_effect=lambda: clock.now or real()):
-        yield clock
-
-
-def timer(ident, kind, value):
-    tag = {"date": "timeDate", "duration": "timeDuration", "cycle": "timeCycle"}[kind]
-    return f'<bpmn:timerEventDefinition id="TED_{ident[-4:]}"><bpmn:{tag}>{value}</bpmn:{tag}></bpmn:timerEventDefinition>'
-
-
-def boundary(ident, host, kind, value, *, cancel=True):
-    options = {} if cancel else {"cancelActivity": "false"}
-    return element("boundaryEvent", ident, timer(ident, kind, value), attachedToRef=host, **options)
 
 
 def user_task(ident):

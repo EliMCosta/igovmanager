@@ -1,5 +1,10 @@
-"""Executable process shortcuts for engine tests: a deployment in force and the engine job runner."""
+"""Executable process shortcuts for engine tests: a deployment in force, the engine job runner, an
+engine clock and timer elements."""
 
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
 from django.utils import timezone
 
 from core.jobs import handlers, load_handlers
@@ -7,6 +12,7 @@ from core.models import BackgroundJob, JobStatus
 from governance import models as m
 from governance.services import bpm
 from tests.support.bpm import approve, start
+from tests.support.bpmn import element
 from tests.support.planning_helpers import plan_execution
 from work import services as work
 
@@ -52,3 +58,30 @@ def run_jobs():
         job.save(update_fields=["result", "status", "updated_at"])
         results.append(job.result)
     return results
+
+
+@pytest.fixture
+def clock():
+    """Engine time once a test sets ``now`` (real time while None); jobs run once their run_at is reached."""
+    real = timezone.now
+
+    class Clock:
+        now = None
+
+        def tick(self, **delta):
+            self.now = (self.now or real()) + timedelta(**delta)
+            run_jobs()
+
+    clock = Clock()
+    with patch("django.utils.timezone.now", side_effect=lambda: clock.now or real()):
+        yield clock
+
+
+def timer(ident, kind, value):
+    tag = {"date": "timeDate", "duration": "timeDuration", "cycle": "timeCycle"}[kind]
+    return f'<bpmn:timerEventDefinition id="TED_{ident[-4:]}"><bpmn:{tag}>{value}</bpmn:{tag}></bpmn:timerEventDefinition>'
+
+
+def boundary(ident, host, kind, value, *, cancel=True):
+    options = {} if cancel else {"cancelActivity": "false"}
+    return element("boundaryEvent", ident, timer(ident, kind, value), attachedToRef=host, **options)

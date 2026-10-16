@@ -14,6 +14,7 @@ import json
 import logging
 import time
 from datetime import timedelta
+from time import monotonic
 
 import httpx
 from django.apps import apps
@@ -44,11 +45,11 @@ from core.permissions import has_action_capability
 from core.review import notify, record_transition
 from governance import models as m
 from governance.bpms_models import (
-    ProcessConnector,
     ProcessIncident,
     ProcessInstance,
     ProcessSubscription,
     ProcessToken,
+    usable_connectors,
 )
 from governance.release_models import ReleaseStage
 from governance.services import bpm
@@ -56,7 +57,7 @@ from governance.services.bpmn_ids import display_code
 from governance.services.bpms_expr import CYCLE, DURATION, ExpressionError, evaluate, next_time
 from work.adapters import SourceTaskSpec
 from work.models import Task, TaskOrigin, TaskTemplate
-from work.permissions import eligible_users
+from work.permissions import eligible_users, required_capability_action
 from work.project_services import WorkCalendar, lock_graph
 from work.services import close_source_task, create_task, transition_task, upsert_source_task
 from work.task_workflow import ACTIONS as TASK_ACTIONS
@@ -69,6 +70,7 @@ MAX_VARIABLES = 256 * 1024
 MAX_DEPTH = 10
 MAX_RECIPIENTS = 50
 MAX_RESPONSE = 64 * 1024
+HTTP_SECONDS = 10
 HTTP_JOB = "bpms.http"
 DRY_RUN = {"dry_run": True}
 RUNNING, ACTIVE, WAITING, DONE, CANCELLED = "RUNNING", "ACTIVE", "WAITING", "DONE", "CANCELLED"
@@ -1121,13 +1123,13 @@ def _due(text, instance):
     calendar, today = WorkCalendar.institutional(), timezone.localdate(now)
     parts = DURATION.match(text.strip()).groupdict()
     day = calendar.add(today, int(parts["weeks"] or 0) * 5 + int(parts["days"] or 0))
-    time = timedelta(
+    offset = timedelta(
         hours=int(parts["hours"] or 0),
         minutes=int(parts["minutes"] or 0),
         seconds=float(parts["seconds"] or 0),
     )
-    if time:  # the hours move the day as far as they pass midnight, then to a working day
-        day = calendar.next_working(day + (timezone.localdate(now + time) - today))
+    if offset:  # the hours move the day as far as they pass midnight, then to a working day
+        day = calendar.next_working(day + (timezone.localdate(now + offset) - today))
     return day
 
 
@@ -1227,8 +1229,8 @@ def _recipients(performer, instance):
         users = eligible_users({unit}).filter(pk__in=holders.values("user_id"))
     else:
         code = people["required_capability_id"]
-        users = eligible_users({unit}, capability=code, action=code.rsplit(".", 1)[-1])
-    return list(users[:MAX_RECIPIENTS])
+        users = eligible_users({unit}, capability=code, action=required_capability_action(code))
+    return list(users.order_by("pk")[:MAX_RECIPIENTS])
 
 
 def _set(token, params):
@@ -1292,7 +1294,7 @@ def _update_record(token, params):
         raise ValidationError(_("This service task updates only the task its process instance is about."))
     values = _scope_values(instance)
     action = evaluate(params["action"], values)
-    if action not in TASK_ACTIONS:
+    if not isinstance(action, str) or action not in TASK_ACTIONS:
         raise ValidationError(_("Choose the task action: start, wait, block, done, cancel or reopen."))
     if instance.is_test:
         return DRY_RUN
@@ -1351,14 +1353,23 @@ def http_call(payload):
 
     It never raises: the queue retries a raised job, which would send the call again.
     """
-    token = ProcessToken.objects.select_related("instance__deployment").get(pk=payload["token"])
+    token = ProcessToken.objects.select_related("instance__deployment", "instance__process").get(
+        pk=payload["token"]
+    )
     if token.state != WAITING or token.wait != ProcessToken.Wait.HTTP:
         return {"skipped": True}
     attempt = payload["attempt"]
-    try:
-        status, body = _request(token, attempt)
-    except Exception as exc:  # network, timeout, refused destination, expression: all reported
-        status, body = None, _reason(exc)
+    marker = f"sending:{attempt}"
+    if token.note == marker:  # a crash or an expired lease ran this job again: maybe sent already
+        status, body = None, _("The call may have been received; check the receiver, then retry.")
+    else:
+        # Committed before sending (the worker runs handlers outside a transaction), so a re-run
+        # never sends this attempt twice.
+        ProcessToken.objects.filter(pk=token.pk).update(note=marker)
+        try:
+            status, body = _request(token, attempt)
+        except Exception as exc:  # network, timeout, refused destination, expression: all reported
+            status, body = None, _reason(exc)
     _enqueue(
         f"bpms-http-done:{token.pk}:{attempt}",
         kind="http",
@@ -1376,9 +1387,13 @@ def _request(token, attempt):
     instance = token.instance
     node = instance.deployment.graph["nodes"][token.element_id]
     action = node["action"]
-    connector = ProcessConnector.objects.filter(code=action["connector"], enabled=True).first()
+    connector = usable_connectors(instance.process.unit_id).filter(code=action["connector"]).first()
     if connector is None:
-        raise ValidationError(_("The connector is disabled or no longer exists."))
+        raise ValidationError(
+            _(
+                "The connector is disabled, no longer exists or no longer belongs to the process unit or one above it."
+            )
+        )
     values = _scope_values(instance)
     data = {name: evaluate(text, values) for name, text in action["params"].items()}
     if node["kind"] != "serviceTask":  # a message sent through the connector
@@ -1386,7 +1401,7 @@ def _request(token, attempt):
         key = str(evaluate(event["correlation"], values)) if event["correlation"] else instance.business_key
         data |= {"message": event["message"] or "", "correlation_key": key}
     method, path = action["method"] or "POST", action["path"] or ""
-    url = connector.base_url.rstrip("/") + ("/" + path.lstrip("/") if path else "")
+    url = connector.base_url.rstrip("/") + "/" + path.lstrip("/") if path else connector.base_url
     bare = url.split("?", 1)[0]  # origins take no query
     if normalized_origin(bare) != normalized_origin(connector.base_url):
         raise ValidationError(_("The path leaves the connector's origin."))
@@ -1402,8 +1417,9 @@ def _request(token, attempt):
     timestamp = str(int(time.time()))
     pinned_url, host_headers, extensions = pinned_request(url, address)
     received = b""
+    deadline = monotonic() + HTTP_SECONDS  # httpx's timeout bounds each phase, not the call
     with (
-        httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as client,
+        httpx.Client(timeout=HTTP_SECONDS, follow_redirects=False, trust_env=False) as client,
         client.stream(
             method,
             pinned_url,
@@ -1412,17 +1428,30 @@ def _request(token, attempt):
             headers={
                 **host_headers,
                 "Content-Type": "application/json",
+                "Accept-Encoding": "identity",  # the size cap counts the bytes received
                 "Idempotency-Key": f"{instance.pk}:{token.pk}:{attempt}",
                 "X-GovTIC-Timestamp": timestamp,
                 "X-GovTIC-Signature": signature(connector.secret, body, timestamp),
             },
         ) as response,
     ):
-        for chunk in response.iter_bytes():
+        declared = response.headers.get("Content-Length", "")
+        if declared and not declared.isdigit():
+            raise ValidationError(_("The response declared an invalid length."))
+        if declared and int(declared) > MAX_RESPONSE:
+            raise ValidationError(_("The response exceeds 64 KB."))
+        _in_time(deadline)
+        for chunk in response.iter_raw():
             received += chunk
             if len(received) > MAX_RESPONSE:
                 raise ValidationError(_("The response exceeds 64 KB."))
+            _in_time(deadline)
     return response.status_code, received.decode(errors="replace")
+
+
+def _in_time(deadline):
+    if monotonic() > deadline:
+        raise ValidationError(_("The call took longer than 10 seconds."))
 
 
 def _http_done(token, payload):
@@ -1430,6 +1459,8 @@ def _http_done(token, payload):
     (HTTP_ERROR when no answer came)."""
     status, body = payload["status"], payload["body"]
     node = _graph(token)["nodes"][token.element_id]
+    token.note = ""  # the sending marker: the outcome arrived
+    token.save(update_fields=["note", "updated_at"])
     if status and 200 <= status < 300:
         try:
             value = json.loads(body)

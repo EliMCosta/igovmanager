@@ -76,9 +76,9 @@ Use the callback schema in [release transport](../../integrations/release_transp
 
 ## Process connectors
 
-Executable processes call external systems only through process connectors (**Processes → Process instances → Connectors**; global process management). A connector holds the HTTPS base URL and the secret; models name it by code. Its origin must be in `BPMS_ALLOWED_ORIGINS`, or in `BPMS_ALLOWED_PRIVATE_ORIGINS` to reach private or loopback addresses. The origin is checked when the connector is saved and again before each call.
+Executable processes call external systems only through process connectors (**Processes → Process instances → Connectors**; global process management). A connector holds the HTTPS base URL and the secret; models name it by code. A process may use only connectors of its own unit or a unit above it, checked in the modeler, at approval and at each call. Its origin must be in `BPMS_ALLOWED_ORIGINS`, or in `BPMS_ALLOWED_PRIVATE_ORIGINS` to reach private or loopback addresses. The origin is checked when the connector is saved and again before each call.
 
-A service task with the `http` action, or a send task or message throw with a connector, sends one request per attempt: JSON body of its parameters (a send adds `message` and `correlation_key`; GET and DELETE send no body), no redirects followed, a 10-second timeout and at most 64 KB read back. Test instances call nothing.
+A service task with the `http` action, or a send task or message throw with a connector, sends one request per attempt: JSON body of its parameters (a send adds `message` and `correlation_key`; GET and DELETE send no body), no redirects followed, 10 seconds in total and at most 64 KB read back (`Accept-Encoding: identity`; a larger declared `Content-Length` is refused). Test instances call nothing. The attempt is marked on its token before it is sent: a job run again after a worker crash or an expired lease sends nothing and reports that the call may have been received, so only an incident retry sends again.
 
 | Header | Contract |
 | --- | --- |

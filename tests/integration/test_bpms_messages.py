@@ -6,14 +6,13 @@ from core.jobs import handlers
 from core.models import BackgroundJob, Role
 from governance import models as m
 from governance.services import bpms_engine as engine
-from tests.integration.test_bpms_timers import clock as _fixture_clock
-from tests.integration.test_bpms_timers import timer
 from tests.support.access_tokens import bearer, service_token
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import adopt, run_jobs, timer
+from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task
 

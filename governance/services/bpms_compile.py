@@ -18,10 +18,11 @@ from django.utils.translation import gettext as _
 
 from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
-from governance.bpms_models import ProcessConnector
+from governance.bpms_models import usable_connectors
 from governance.services import bpmn_ids
 from governance.services.bpms_expr import ExpressionError, check, check_timer, next_time
 from work.models import TaskTemplate
+from work.task_workflow import ACTIONS as TASK_ACTIONS
 
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
 GOVTIC = "https://govtic.org/schema/bpmn/1.0"
@@ -304,7 +305,7 @@ def compile_model(xml, *, unit):
             task = _task(element, kind, lanes.get(lane(ident)) or {}, fail)
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
-            action = _action(element, kind, fail, expression)
+            action = _action(element, kind, fail, expression, unit)
         call = None
         if kind == "callActivity":
             called = (element.get("calledElement") or "").strip()
@@ -528,7 +529,7 @@ def _path(path):
     return None
 
 
-def _action(element, kind, fail, expression):
+def _action(element, kind, fail, expression, unit):
     """The action of a service task, send task or message throw.
 
     Parameters are expressions, except ``to`` (a performer), ``template`` and ``unit`` (ids) and
@@ -546,6 +547,8 @@ def _action(element, kind, fail, expression):
     missing = [name for name in REQUIRED_PARAMS.get(action, ()) if not params.get(name)]
     if missing:
         fail(ident, _("Set the parameters: %(names)s.") % {"names": ", ".join(missing)})
+    if action == "updateRecord" and params.get("action", "").strip() in TASK_ACTIONS:
+        fail(ident, _("Quote the task action, as in 'done': it is an expression."))
     if action == "set" and not params:
         fail(ident, _("Set at least one variable as a parameter."))
     if params.get("to") and plain and (problem := _performer(params["to"])):
@@ -562,8 +565,8 @@ def _action(element, kind, fail, expression):
                 fail(ident, exc.messages[0])
     connector = _attr(element, "connector")
     if action == "http" or (connector and kind != "serviceTask"):
-        if not _exists(ProcessConnector, code=connector or "", enabled=True):
-            fail(ident, _("Choose an enabled connector."))
+        if not usable_connectors(unit and unit.pk).filter(code=connector or "").exists():
+            fail(ident, _("Choose an enabled connector of the process unit or a unit above it."))
         if (_attr(element, "method") or "POST") not in METHODS:
             fail(ident, _("Choose the method: GET, POST, PUT, PATCH or DELETE."))
         if (path := _attr(element, "path")) and (problem := _path(path)):

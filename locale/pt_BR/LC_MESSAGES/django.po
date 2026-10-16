@@ -69884,9 +69884,6 @@ msgstr "Defina os parâmetros: %(names)s."
 msgid "Set at least one variable as a parameter."
 msgstr "Defina ao menos uma variável como parâmetro."
 
-msgid "Choose an enabled connector."
-msgstr "Escolha um conector habilitado."
-
 msgid "Choose the method: GET, POST, PUT, PATCH or DELETE."
 msgstr "Escolha o método: GET, POST, PUT, PATCH ou DELETE."
 
@@ -69895,9 +69892,6 @@ msgstr "Esta tarefa de serviço atualiza apenas a tarefa à qual a instância do
 
 msgid "Choose the task action: start, wait, block, done, cancel or reopen."
 msgstr "Escolha a ação da tarefa: start, wait, block, done, cancel ou reopen."
-
-msgid "The connector is disabled or no longer exists."
-msgstr "O conector está desabilitado ou não existe mais."
 
 msgid "The path leaves the connector's origin."
 msgstr "O caminho sai da origem do conector."
@@ -69940,3 +69934,21 @@ msgstr "Conectores"
 
 msgid "No connectors found."
 msgstr "Nenhum conector encontrado."
+
+msgid "Choose an enabled connector of the process unit or a unit above it."
+msgstr "Escolha um conector habilitado da unidade do processo ou de uma unidade acima dela."
+
+msgid "Quote the task action, as in 'done': it is an expression."
+msgstr "Coloque a ação da tarefa entre aspas, como em 'done': ela é uma expressão."
+
+msgid "The call may have been received; check the receiver, then retry."
+msgstr "A chamada pode ter sido recebida; verifique o destinatário e então tente novamente."
+
+msgid "The connector is disabled, no longer exists or no longer belongs to the process unit or one above it."
+msgstr "O conector está desabilitado, não existe mais ou não pertence mais à unidade do processo nem a uma unidade acima dela."
+
+msgid "The response declared an invalid length."
+msgstr "A resposta declarou um tamanho inválido."
+
+msgid "The call took longer than 10 seconds."
+msgstr "A chamada levou mais de 10 segundos."

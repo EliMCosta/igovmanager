@@ -1,3 +1,4 @@
+import itertools
 import json
 from unittest.mock import patch
 from xml.sax.saxutils import quoteattr
@@ -8,7 +9,8 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AccessRole, BackgroundJob, Notification
+from core.jobs import handlers, load_handlers
+from core.models import AccessRole, BackgroundJob, JobStatus, Notification, OrganizationUnit
 from governance.bpm_views import execution_choices
 from governance.bpms_models import ProcessConnector
 from governance.services import bpms_engine as engine
@@ -76,11 +78,20 @@ def begin(actor, process, **options):
     return instance
 
 
+def streamed(response):
+    """A transport's answer is a stream not yet read (a built Response with bytes is already read)."""
+    if not isinstance(response, httpx.Response) or not response.is_stream_consumed:
+        return response
+    return httpx.Response(response.status_code, headers=response.headers, content=iter([response.content]))
+
+
 def network(*responses):
     """The resolver and the transport mocked: each call answers the next response (or raises it)."""
     return (
         patch("core.outbound.socket.getaddrinfo", return_value=RESOLVED),
-        patch("httpx.HTTPTransport.handle_request", autospec=True, side_effect=list(responses)),
+        patch(
+            "httpx.HTTPTransport.handle_request", autospec=True, side_effect=[streamed(r) for r in responses]
+        ),
     )
 
 
@@ -245,6 +256,7 @@ def test_a_2xx_answer_fills_the_result_and_the_request_is_signed(actors, process
     assert request.headers["Host"] == "api.example" and request.extensions["sni_hostname"] == "api.example"
     assert json.loads(request.content) == {"case": "K1", "amount": 3}
     assert request.headers["Idempotency-Key"] == f"{instance.pk}:{token.pk}:0"
+    assert request.headers["Accept-Encoding"] == "identity" and token.note == ""
     assert request.headers["X-GovTIC-Signature"] == signature(
         "s" * 32, request.content, request.headers["X-GovTIC-Timestamp"]
     )
@@ -305,13 +317,98 @@ def test_a_redirect_is_not_followed(actors, process, connector):
     assert sent.call_count == 1 and incident(instance).details["status"] == 302
 
 
-def test_an_answer_over_64_kb_is_refused(actors, process, connector):
+@pytest.mark.parametrize(
+    "content",
+    [b"x" * (64 * 1024 + 1), iter([b"x" * 40_000, b"x" * 40_000])],
+    ids=["declared length", "streamed"],
+)
+def test_an_answer_over_64_kb_is_refused(actors, process, connector, content):
     deploy(actors, process, http(govtic__result="answer"))
     instance = engine.start(actors[0], process, variables={"amount": 1})
-    run_with(httpx.Response(200, content=b"x" * (64 * 1024 + 1)))
+    run_with(httpx.Response(200, content=content))
     instance.refresh_from_db()
     assert incident(instance).message == "The call failed: The response exceeds 64 KB."
     assert "answer" not in instance.variables
+
+
+def test_a_job_run_again_after_marking_its_attempt_does_not_send_it_again(actors, process, connector):
+    """A worker that died (or lost its lease) after marking the attempt may have sent it: the re-run
+    reports that instead of sending, and only an explicit retry sends a new attempt."""
+    owner = actors[0]
+    deploy(actors, process, http())
+    instance = engine.start(owner, process, variables={"amount": 1})
+    marked = []
+
+    def answer(transport, request):
+        marked.append(instance.tokens.get(element_id="ST-0702").note)
+        return streamed(httpx.Response(200))
+
+    load_handlers()
+    for job_type in ("bpms.signal", "bpms.http"):  # the start step, then this call's job (run by hand)
+        job = BackgroundJob.objects.get(job_type=job_type)
+        BackgroundJob.objects.filter(pk=job.pk).update(status=JobStatus.SUCCEEDED)
+        if job_type == "bpms.signal":
+            handlers[job_type](job.payload)
+    resolver, transport = network()
+    with resolver, transport as sent:
+        sent.side_effect = answer
+        handlers["bpms.http"](job.payload)  # the first run: marked, then sent (its result is lost)
+        BackgroundJob.objects.filter(unique_key__startswith="bpms-http-done:").delete()
+        assert handlers["bpms.http"](job.payload) == {"status": None}  # the re-run sends nothing
+    assert marked == ["sending:0"] and sent.call_count == 1
+    run_jobs()
+    instance.refresh_from_db()
+    found = incident(instance)
+    assert (
+        found.message == "The call failed: The call may have been received; check the receiver, then retry."
+    )
+
+    engine.retry(owner, found)
+    sent = run_with(httpx.Response(200))
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED" and sent.call_args.args[1].headers["Idempotency-Key"].endswith(":1")
+
+
+def test_a_slow_drip_answer_stops_at_the_total_deadline(actors, process, connector):
+    deploy(actors, process, http())
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    with patch("governance.services.bpms_engine.monotonic", side_effect=itertools.count(0, 6)):
+        run_with(httpx.Response(200, content=iter([b"a", b"b", b"c"])))
+    instance.refresh_from_db()
+    assert incident(instance).message == "The call failed: The call took longer than 10 seconds."
+
+
+def test_a_connector_outside_the_process_unit_line_is_refused_at_send(actors, process, connector, other_unit):
+    deploy(actors, process, http())
+    connector.unit = other_unit
+    connector.save()
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    sent = run_with()
+    instance.refresh_from_db()
+    assert not sent.called and "no longer belongs to the process unit" in incident(instance).message
+
+
+def test_the_modeler_offers_the_connectors_of_the_process_unit_and_above(
+    actors, process, connector, other_unit, unit
+):
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    unit.parent = root
+    unit.save()
+    ProcessConnector.objects.create(code="hq", name="HQ", unit=root, base_url=ORIGIN, secret="s" * 32)
+    ProcessConnector.objects.create(code="adm", name="ADM", unit=other_unit, base_url=ORIGIN, secret="s" * 32)
+    assert execution_choices(actors[0], process)["connectors"] == [["crm", "CRM"], ["hq", "HQ"]]
+
+
+def test_an_update_record_action_that_is_not_text_is_the_error_service(actors, process):
+    owner = actors[0]
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action="['done']")))
+    subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
+    instance = begin(owner, process, subject=subject)
+    found = incident(instance)
+    assert (found.kind, found.message) == (
+        "SERVICE",
+        "Choose the task action: start, wait, block, done, cancel or reopen.",
+    )
 
 
 def test_a_disabled_connector_calls_nothing(actors, process, connector):
@@ -390,7 +487,7 @@ def manager(user_factory):
 
 
 def test_connector_pages_create_and_edit_without_showing_the_secret(
-    client, user_factory, actors, settings, unit
+    process, client, user_factory, actors, settings, unit
 ):
     settings.BPMS_ALLOWED_ORIGINS = {ORIGIN}
     user = manager(user_factory)
@@ -410,7 +507,9 @@ def test_connector_pages_create_and_edit_without_showing_the_secret(
     assert response.status_code == 302, response.context["form"].errors
     connector = ProcessConnector.objects.get(code="crm")
     assert connector.secret == secret and connector.enabled
-    assert execution_choices(user)["connectors"] == [["crm", "CRM"]]  # the modeler's connector select
+    assert execution_choices(user, process)["connectors"] == [
+        ["crm", "CRM"]
+    ]  # the modeler's connector select
 
     listing = client.get(reverse("management:process-connector-list")).content.decode()
     edit_url = reverse("management:process-connector-edit", args=[connector.pk])
@@ -428,7 +527,7 @@ def test_connector_pages_create_and_edit_without_showing_the_secret(
         secret,
         False,
     )
-    assert execution_choices(user)["connectors"] == []
+    assert execution_choices(user, process)["connectors"] == []
 
     refused = client.post(
         reverse("management:process-connector-create"),

@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from core.encryption import EncryptedTextField
 from core.models import TimeStampedUUIDModel
 from core.outbound import normalized_origin
+from core.permissions import unit_tree
 
 
 class ProcessDeployment(TimeStampedUUIDModel):
@@ -292,3 +293,9 @@ class ProcessConnector(TimeStampedUUIDModel):
             )
         if len(self.secret or "") < 32:
             raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
+
+
+def usable_connectors(unit_id):
+    """The enabled connectors a process of ``unit_id`` may call: its unit's or an ancestor unit's."""
+    units = [str(unit_id), *unit_tree().ancestor_ids(unit_id)] if unit_id else []
+    return ProcessConnector.objects.filter(enabled=True, unit_id__in=units)

@@ -1,13 +1,12 @@
 import pytest
 
 from governance.services import bpms_engine as engine
-from tests.integration.test_bpms_timers import boundary
-from tests.integration.test_bpms_timers import clock as _fixture_clock
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, implement, run_jobs
+from tests.support.bpms import adopt, boundary, implement, run_jobs
+from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task, TaskTemplate
 
