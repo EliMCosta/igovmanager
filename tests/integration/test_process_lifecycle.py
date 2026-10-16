@@ -141,3 +141,17 @@ def test_critical_process_retires_by_an_implemented_normal_change(actors, proces
     process = transition_lifecycle(process, owner, m.Lifecycle.RETIRED, reason="Replaced", change=change)
     assert process.lifecycle == m.Lifecycle.RETIRED
     assert not m.ChangeAssessment.objects.filter(owner_authorized_process=process).exists()
+
+
+@pytest.mark.postgres
+def test_a_lifecycle_change_locks_the_graph_before_the_process_row(actors, process):
+    """graph → process row, as the process engine: retiring (which records the owner's change) never
+    waits for the graph while holding the row."""
+    from tests.support.lock_order import GRAPH_LOCK, advisory, requested_in_order, row_lock
+
+    owner = actors[0]
+    with requested_in_order(
+        advisory(GRAPH_LOCK), row_lock("governance_itprocess"), "process row locked before the graph"
+    ):
+        process = transition_lifecycle(process, owner, m.Lifecycle.RETIRING, reason="Merged")
+        transition_lifecycle(process, owner, m.Lifecycle.RETIRED, reason="Merged")

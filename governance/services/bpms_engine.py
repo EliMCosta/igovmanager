@@ -347,6 +347,8 @@ def retry(actor, incident):
     if token is None:  # its instance ended, or its path went on (a refused send)
         raise ValidationError(_("This incident can only be resolved."))
     _close(token, CANCELLED)
+    # A task the token still had open (e.g. an INTERNAL incident while it waited) gives way to the new one.
+    close_source_task(source_key=_task_key(token), cancelled=True)
     ProcessToken.objects.create(
         instance=instance, element_id=token.element_id, scope_id=token.scope_id, via_flow=token.via_flow
     )
@@ -566,12 +568,12 @@ def _triggered(payload):
 
 
 def _sees(process, unit_id):
-    """A record event reaches the process of its unit or a unit above it; a root unit's process sees
-    every record, also those without a unit."""
+    """A record event reaches the process of its unit or a unit above it; a root unit's process also
+    sees records without a unit."""
     tree = unit_tree()
-    if not tree.parent.get(str(process.unit_id)):
-        return True
-    return bool(unit_id) and str(unit_id) in tree.descendant_ids([process.unit_id])
+    if unit_id:
+        return str(unit_id) in tree.descendant_ids([process.unit_id])
+    return not tree.parent.get(str(process.unit_id))
 
 
 # The job --------------------------------------------------------------------------------------
@@ -876,6 +878,7 @@ def _call(token, node):
         business_key=instance.business_key,
         is_test=instance.is_test,
         parent_token=token,
+        hops=instance.hops,  # a call and message loop counts its sends across calls
     )
     token.save(update_fields=["child", "updated_at"])
 

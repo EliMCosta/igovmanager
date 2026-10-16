@@ -237,3 +237,21 @@ def test_a_called_process_moved_out_of_the_unit_line_is_a_call_incident(actors, 
     incident = parent.incidents.get()
     assert (incident.kind, incident.element_id) == ("CALL", "CA-0902")
     assert "outside the process unit" in incident.message and not callee.instances.exists()
+
+
+def test_a_call_keeps_the_hop_count_so_a_call_and_message_loop_stops(actors, process, callee):
+    """P (message start) calls C, C messages P's start: the hops carry through the call, the 11th
+    start in a row is refused on C's send."""
+    from governance import models as m
+
+    start = element(
+        "startEvent", "SE-0921", '<bpmn:messageEventDefinition id="MED_2" messageRef="MSG-0001" />'
+    )
+    adopt(actors, process, xml(chain(start, CALL, ("endEvent", "EE-0923"))))
+    back = element("sendTask", "SD-0932", messageRef="MSG-0001", govtic__targetProcess="BPM")
+    adopt(actors, callee, xml(chain(("startEvent", "SE-0931"), back, ("endEvent", "EE-0933"))))
+    engine.correlate(None, process, name="approved", key="K", payload={})
+    run_jobs()
+    assert sorted(process.instances.values_list("hops", flat=True)) == list(range(11))
+    incident = m.ProcessIncident.objects.get()
+    assert (incident.instance.process, incident.instance.hops, incident.element_id) == (callee, 10, "SD-0932")

@@ -257,3 +257,17 @@ def test_a_trigger_starts_only_for_records_of_its_unit_or_below(actors, process,
         task.save()
     assert run_jobs().count({"skipped": True}) == 3
     assert process.instances.get().subject_id == str(Task.objects.get(unit=below).pk)
+
+
+def test_a_root_unit_process_sees_no_record_of_another_root(actors, process, other_unit):
+    """Several roots: a process of one root sees its tree and records without a unit, not another
+    root's records."""
+    adopt(actors, process, PRIORITY_RAISED)
+    for where in (other_unit, None):
+        task = Task.objects.create(title=f"Request {where}", unit=where, assignee=actors[0])
+        task.priority = "HIGH"
+        task.save()
+    assert run_jobs().count({"skipped": True}) == 1
+    assert process.instances.get().subject_id == str(
+        Task.objects.get(unit=None, title__startswith="Request").pk
+    )

@@ -74,9 +74,9 @@ A task without its own performer takes its lane's (or the enclosing lane's); a t
 | `task.created` | A message start with this trigger starts when a platform task is created, optionally only for one task template. |
 | `record.created`, `record.updated` | A conditional start for tasks, projects, change assessments or contracts. The record's fields are the `record` variable. With a condition, an update starts the process only when the condition turns from false to true. |
 
-Starts run as jobs after the triggering operation commits. Only the triggers of the version in force count, and none of a suspended, retiring or retired process. A record event starts a process of the record's unit or of a unit above it; a process of a root unit sees every record, also those without a unit. Records created or changed by the engine (its own tasks, `createTask`, `updateRecord`) never start processes: a process starts another by sending it a message.
+Starts run as jobs after the triggering operation commits. Only the triggers of the version in force count, and none of a suspended, retiring or retired process. A record event starts a process of the record's unit or of a unit above it; a root unit's process also sees records without a unit. Records created or changed by the engine (its own tasks, `createTask`, `updateRecord`) never start processes: a process starts another by sending it a message.
 
-An instance started by another process's message counts one hop more than its sender. The eleventh start in a row is refused, with a SERVICE incident on the sender, so processes that message each other cannot loop. API `Idempotency-Key` values starting with `govtic:` are reserved for these internal sends and refused with 400.
+An instance started by another process's message counts one hop more than its sender, and a called instance as many as its caller. The eleventh start in a row is refused, with a SERVICE incident on the sender, so processes that message each other cannot loop. API `Idempotency-Key` values starting with `govtic:` are reserved for these internal sends and refused with 400.
 
 ## Service actions and connectors
 

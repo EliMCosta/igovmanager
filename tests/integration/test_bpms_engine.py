@@ -843,3 +843,26 @@ def test_an_unexpected_error_in_a_step_is_an_internal_incident_and_the_job_succe
     engine.retry(actors[0], incident)
     run_jobs()
     assert Task.objects.filter(source_type=engine.SOURCE, title="Review").exists()
+
+
+def test_retry_after_an_internal_incident_on_a_task_token_closes_its_open_task(actors, process, monkeypatch):
+    from core.jobs import load_handlers
+
+    adopt(actors, process, REVIEWED)
+    instance = begin(actors[0], process)
+    token = instance.tokens.get(element_id="UT-0162")
+    first = Task.objects.get(source_type=engine.SOURCE)
+
+    def broken(token):
+        raise LookupError("no such row")
+
+    monkeypatch.setattr(engine, "_task_closed", broken)
+    load_handlers()
+    handlers["bpms.signal"]({"kind": "task", "token": str(token.pk), "status": "TODO"})
+    incident = instance.incidents.get(kind="INTERNAL")
+    monkeypatch.undo()
+    engine.retry(actors[0], incident)
+    run_jobs()
+    first.refresh_from_db()
+    assert first.status == "CANCELLED"
+    assert Task.objects.filter(source_type=engine.SOURCE).exclude(status="CANCELLED").count() == 1
