@@ -379,5 +379,9 @@ class ProcessTokenAdapter:
             )
         return visible, Q(pk__in=[])
 
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
+        # Local reassignment and pool claims are allowed: the token only waits for completion.
+        return None
+
 
 register_adapter(ProcessTokenAdapter())

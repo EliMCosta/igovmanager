@@ -666,6 +666,8 @@ def test_pool_members_see_the_task_without_process_rights(actors, process, user_
         assert {t for t in (by_role, by_capability) if can_view_task(user, t)} == visible
         listed = task_queryset_for_user(user).filter(source_type="governance.processtoken")
         assert set(listed) == visible
+    claimed = work.claim_task(actor=role_member, task=by_role)
+    assert claimed.assignee == role_member
 
 
 def test_an_error_raised_by_an_activity_is_caught_by_its_own_boundary(actors, process):
@@ -758,3 +760,15 @@ def test_due_dates_count_working_days(moment, text, due):
     day, hour = moment
     with patch("django.utils.timezone.now", return_value=timezone.make_aware(datetime(2026, 10, day, hour))):
         assert engine._due(text, None).day == due
+
+
+def test_a_manager_reassigns_a_process_task(actors, process):
+    owner, reviewer = actors
+    deploy(actors, process, ONE_TASK)
+    instance = begin(owner, process)
+    task = work.assign_task(
+        actor=owner, task=task_at(instance, "UT-0262"), assignee=reviewer, reason="Holiday"
+    )
+    assert task.assignee == reviewer
+    complete(reviewer, instance, "UT-0262")
+    assert instance.state == "COMPLETED"
