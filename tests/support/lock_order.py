@@ -44,6 +44,35 @@ def advisory_lock_before_rows(table: str, key: int):
     )
 
 
+def advisory(key: int):
+    """Matches a request of advisory lock ``key``."""
+    return lambda sql, params: "pg_advisory_xact_lock" in sql and list(params or ()) == [key]
+
+
+def row_lock(table: str):
+    """Matches a lock of a ``table`` row (SELECT ... FOR UPDATE or UPDATE)."""
+    return lambda sql, params: f'"{table}"' in sql and ("FOR UPDATE" in sql or sql.startswith("UPDATE"))
+
+
+@contextmanager
+def requested_in_order(first, then, what: str):
+    """Fail unless, inside the block, a statement matching ``first`` ran before each one matching
+    ``then``. It compares requests, not held locks, so it holds inside the test-wide transaction,
+    where the locks the setup took are still held."""
+    seen, order = [False], []
+
+    def check(execute, sql, params, many, context):
+        if first(sql, params):
+            seen[0] = True
+        elif then(sql, params):
+            order.append(seen[0])
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(check):
+        yield
+    assert order and all(order), f"{what}: {order}"
+
+
 def graph_before_audit():
     """Fail unless the task-graph lock is already held whenever the audit-trail lock is requested."""
     return _held_when(

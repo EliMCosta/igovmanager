@@ -69071,9 +69071,6 @@ msgstr "Solo se puede cancelar una instancia en ejecución."
 msgid "This incident is already resolved."
 msgstr "Este incidente ya está resuelto."
 
-msgid "Only an incident of a running instance can be retried."
-msgstr "Solo se puede reintentar el incidente de una instancia en ejecución."
-
 msgid "The instance took 1,000 steps at once; check the model for a loop."
 msgstr "La instancia dio 1.000 pasos de una vez; revise si el modelo tiene un bucle."
 
@@ -69395,3 +69392,29 @@ msgstr "Procesos ejecutables"
 
 msgid "The version in force, as the platform executes it. Badges show the instances waiting in each activity."
 msgstr "La versión vigente, tal como la plataforma la ejecuta. Las insignias muestran las instancias que esperan en cada actividad."
+
+msgid "Choose the process unit, a unit above it or a unit below it."
+msgstr "Elija la unidad del proceso, una unidad superior o una unidad inferior."
+
+#, python-format
+msgid "The process %(code)s belongs to a unit outside the process unit, the units above it and the units below it."
+msgstr "El proceso %(code)s pertenece a una unidad fuera de la unidad del proceso, de las unidades superiores y de las unidades inferiores."
+
+msgid "The other process now belongs to a unit outside the process unit, the units above it and the units below it."
+msgstr "El otro proceso ahora pertenece a una unidad fuera de la unidad del proceso, de las unidades superiores y de las unidades inferiores."
+
+msgid "Keys starting with “govtic:” are reserved for the platform."
+msgstr "Las claves que empiezan por “govtic:” están reservadas para la plataforma."
+
+msgid "The values are nested too deeply or are too large to evaluate."
+msgstr "Los valores están anidados a demasiada profundidad o son demasiado grandes para evaluarlos."
+
+msgid "Processes started each other by messages more than 10 times in a row."
+msgstr "Los procesos se iniciaron unos a otros por mensajes más de 10 veces seguidas."
+
+msgid "Internal error"
+msgstr "Error interno"
+
+#, python-format
+msgid "Unexpected error: %(error)s"
+msgstr "Error inesperado: %(error)s"

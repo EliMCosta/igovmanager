@@ -76,7 +76,7 @@ Use the callback schema in [release transport](../../integrations/release_transp
 
 ## Process connectors
 
-Executable processes call external systems only through process connectors (**Processes → Process instances → Connectors**; global process management). A connector holds the HTTPS base URL and the secret; models name it by code. A process may use only connectors of its own unit or a unit above it, checked in the modeler, at approval and at each call. Its origin must be in `BPMS_ALLOWED_ORIGINS`, or in `BPMS_ALLOWED_PRIVATE_ORIGINS` to reach private or loopback addresses. The origin is checked when the connector is saved and again before each call.
+Executable processes call external systems only through process connectors (**Processes → Process instances → Connectors**; global process management). A connector holds the HTTPS base URL and the secret; models name it by code. A process may use only connectors of its own unit or a unit above it, checked in the modeler, at approval and at each call (other references follow its [unit line](../workflows/executable-processes.md#modeling-an-executable-to-be)). Its origin must be in `BPMS_ALLOWED_ORIGINS`, or in `BPMS_ALLOWED_PRIVATE_ORIGINS` to reach private or loopback addresses. The origin is checked when the connector is saved and again before each call.
 
 A service task with the `http` action, or a send task or message throw with a connector, sends one request per attempt: JSON body of its parameters (a send adds `message` and `correlation_key`; GET and DELETE send no body), no redirects followed, 10 seconds in total and at most 64 KB read back (`Accept-Encoding: identity`; a larger declared `Content-Length` is refused). Test instances call nothing. The attempt is marked on its token before it is sent: a job run again after a worker crash or an expired lease sends nothing and reports that the call may have been received, so only an incident retry sends again.
 
@@ -84,7 +84,15 @@ A service task with the `http` action, or a send task or message throw with a co
 | --- | --- |
 | `Idempotency-Key` | `<instance>:<token>:<attempt>`; a retried incident is a new attempt. |
 | `X-GovTIC-Timestamp` | Unix seconds. |
-| `X-GovTIC-Signature` | `sha256=` plus HMAC-SHA256 of **timestamp + `.` + exact body**, as for release executors. |
+| `X-GovTIC-Signature` | `sha256=` plus hex HMAC-SHA256, keyed by the connector secret, of **method + `\n` + path with query + `\n` + timestamp + `.` + exact body**. |
+
+The signed path is the request target as sent, such as `/v1/cases?kind=new` (`/` without a path); GET and DELETE sign an empty body. A receiver recomputes the HMAC over what it received, compares it in constant time and rejects old timestamps:
+
+```python
+def process_connector_signature(secret, method, target, timestamp, body):
+    message = f"{method}\n{target}\n{timestamp}.".encode() + body
+    return "sha256=" + hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+```
 
 A 2xx answer fills the task's result variable (JSON, else text). Any other status is the error `HTTP_<status>` (`HTTP_ERROR` without an answer): an error boundary with that code, or a catch-all, takes it; otherwise the instance shows an HTTP incident with the status and the first 500 characters of the answer.
 

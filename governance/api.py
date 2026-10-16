@@ -799,6 +799,10 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
         idempotency_key = request.headers.get("Idempotency-Key", "").strip()
         if len(idempotency_key) > 120:
             raise serializers.ValidationError({"Idempotency-Key": gettext("Use at most 120 characters.")})
+        if idempotency_key.startswith(bpms_engine.INTERNAL_KEY):
+            raise serializers.ValidationError(
+                {"Idempotency-Key": gettext("Keys starting with “govtic:” are reserved for the platform.")}
+            )
         try:
             result = bpms_engine.correlate(
                 request.user,
@@ -885,7 +889,7 @@ class ProcessIncidentViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         queryset = _readable_processes(
-            ProcessIncident.objects.select_related("instance__process", "instance__deployment"),
+            ProcessIncident.objects.select_related("instance__process", "instance__deployment", "token"),
             self.request.user,
             "instance__process__unit_id",
         )

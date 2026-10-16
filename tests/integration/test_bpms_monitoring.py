@@ -129,8 +129,8 @@ def test_failed_and_terminated_instances_are_cancelled_executions_with_their_out
     assert list(observed.events.values_list("code", flat=True)) == [
         "STARTED",
         "ENTERED",
-        "TERMINATED",
         "LEFT",
+        "TERMINATED",
     ]
     assert not observed.occurrences.filter(exited_at__isnull=True).exists()
 
@@ -200,11 +200,33 @@ def test_monitoring_pages_render_for_an_executable_process(client, actors, proce
     )
 
 
-def test_a_reader_outside_the_process_unit_cannot_monitor_it(client, actors, process, user_factory):
+def test_a_reader_outside_the_process_unit_cannot_monitor_it(
+    client, actors, process, user_factory, unit, other_unit
+):
+    """A process reviewer of a sibling unit reads neither the process's monitoring nor its executions."""
+    from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit, RoleAssignment
+
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    OrganizationUnit.objects.filter(pk__in=[unit.pk, other_unit.pk]).update(parent=root)
     adopt(actors, process, ONE_TASK)
+    observed = execution(begin(actors[0], process))
     key = f"itprocess:{process.pk}"
-    outsider = user_factory(role=None)
+    role = AccessRole.objects.create(code="PROC_REVIEW", name="Process review")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=[CapabilityCode.PROCESSES_REVIEW, "portfolio.processes.read"])
+    )
+    reviewer, outsider = user_factory(role=None), user_factory(role=None)
+    RoleAssignment.objects.create(user=reviewer, role=role, unit=unit)
+    RoleAssignment.objects.create(user=outsider, role=role, unit=other_unit)
+    pages = (
+        reverse("management:process-monitoring-detail", args=[key]),
+        reverse("management:process-execution-detail", args=[observed.pk]),
+    )
+    client.force_login(reviewer)
+    assert [client.get(page).status_code for page in pages] == [200, 200]
     assert key not in monitoring.readable_processes(outsider)
+    client.force_login(outsider)
+    assert [client.get(page).status_code for page in pages] == [403, 404]
 
 
 def test_targets_alert_the_assignee_and_escalate_to_the_owner(actors, process, user_factory):

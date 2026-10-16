@@ -10,6 +10,8 @@ Mark the process **Executable** in the modeler of the TO BE. Approving the model
 
 **Element codes.** Every element gets a readable code: a type prefix and a number of the process sequence, such as `UT-0003` for a user task or `GX-0007` for an exclusive gateway. The server assigns the codes and keeps them while the element stays in the model's lineage, so a number is never reused. The modeler shows the code read-only; the id field cannot be edited. Incidents, tasks, monitoring and the API name elements by code, shown with the process code (`BPM.UT-0003`).
 
+**Unit line.** A process reaches only its unit line: its unit, the units above it and the units below it; sibling and cousin units are out of reach. The units of tasks and lanes, the `unit` of `createTask`, the processes a call activity calls and the target process of a message must belong to it. The modeler offers only those, approval refuses others, and each call and send checks again, since units can move: a called process outside the line is a CALL incident, a message target outside it a SERVICE incident of the sender. Connectors are those of the process unit or a unit above it.
+
 The **Execution** group of the properties panel holds what the engine needs: the performer of a task, its unit, task template and due time, the trigger of a start event, the action of a service task, the connector of a call, and so on.
 
 | Element | Prefix | What the engine does |
@@ -53,10 +55,10 @@ A user task, a manual task, a lane, or the `to` parameter of `notify` and `creat
 
 | Performer | Who |
 | --- | --- |
-| `starter` | The user who started the instance (else the process owner). |
+| `starter` | The user who started the instance; the process owner when nobody did or an API service account did. |
 | `owner` | The process owner. |
 | `user:<id>` | That active user. |
-| `role:<code>` | Anyone holding the access role in the task unit (a pool task). |
+| `role:<id>` | Anyone holding the access role, named by its id (UUID), in the task unit (a pool task). |
 | `capability:<code>` | Anyone holding the capability in the task unit (a pool task). |
 | `=expression` | The active user whose id the expression gives. |
 
@@ -72,7 +74,9 @@ A task without its own performer takes its lane's (or the enclosing lane's); a t
 | `task.created` | A message start with this trigger starts when a platform task is created, optionally only for one task template. |
 | `record.created`, `record.updated` | A conditional start for tasks, projects, change assessments or contracts. The record's fields are the `record` variable. With a condition, an update starts the process only when the condition turns from false to true. |
 
-Starts run as jobs after the triggering operation commits. Tasks created by the engine never start processes.
+Starts run as jobs after the triggering operation commits. Only the triggers of the version in force count, and none of a suspended, retiring or retired process. A record event starts a process of the record's unit or of a unit above it; a process of a root unit sees every record, also those without a unit. Records created or changed by the engine (its own tasks, `createTask`, `updateRecord`) never start processes: a process starts another by sending it a message.
+
+An instance started by another process's message counts one hop more than its sender. The eleventh start in a row is refused, with a SERVICE incident on the sender, so processes that message each other cannot loop. API `Idempotency-Key` values starting with `govtic:` are reserved for these internal sends and refused with 400.
 
 ## Service actions and connectors
 
@@ -84,7 +88,7 @@ Starts run as jobs after the triggering operation commits. Tasks created by the 
 | `updateRecord` | `action` (quoted, such as `'done'`), `justification` | Moves the task the instance is about (started by a task trigger) as the process owner. A test run moves nothing. |
 | `http` | Any, sent as the JSON body | Calls a connector (`connector`, `method`, relative `path`); a 2xx answer fills the result variable. |
 
-An action that fails is the error `SERVICE`, caught by a boundary with that code or a catch-all boundary, else a SERVICE incident. Calls and their errors (`HTTP_<status>`, `HTTP_ERROR`) are described under [process connectors](../reference/integrations.md#process-connectors). Connectors are managed under **Processes → Process instances → Connectors**; their origins must be listed in `BPMS_ALLOWED_ORIGINS`, or `BPMS_ALLOWED_PRIVATE_ORIGINS` for private addresses (see [configuration](../reference/configuration.md)).
+An action that fails is the error `SERVICE`, caught by a boundary with that code or a catch-all boundary, else a SERVICE incident. Calls, their signature (method, path with query, timestamp and body) and their errors (`HTTP_<status>`, `HTTP_ERROR`) are described under [process connectors](../reference/integrations.md#process-connectors). Connectors are managed under **Processes → Process instances → Connectors**; their origins must be listed in `BPMS_ALLOWED_ORIGINS`, or `BPMS_ALLOWED_PRIVATE_ORIGINS` for private addresses (see [configuration](../reference/configuration.md)).
 
 ## Governance
 
@@ -98,13 +102,15 @@ Before it goes live, the version can be piloted with **test runs** (the **Test r
 - A process cannot be **retired** while it has running instances.
 - Each instance runs to its end on the deployment it started with, whatever version is adopted later.
 
-Operators (the process owner or process managers of its unit) cancel instances and settle incidents on the instance page: **Retry** enters the element again, **Resolve** ends that path.
+Operators (the process owner or process managers of its unit) cancel instances and settle incidents on the instance page: **Retry** enters the element again, **Resolve** ends that path. The API lists incidents with `retryable`, true when Retry is offered. An unexpected error in a step (a bug or a missing record) rolls that step back and opens an INTERNAL incident, with the error logged in full; the instance keeps running otherwise.
 
 ## Monitoring
 
 Each real instance is an observed execution of its process, keyed `itprocess:<process id>`, written by the engine in the same transaction as the move. Its stays are the user, manual and receive tasks, call activities, subprocesses and intermediate catch events; the responsible of a task stay is the task assignee. The execution is completed when the instance completes and cancelled when it is terminated or fails, with that end as its outcome. A monitoring write that fails is logged and never stops the engine.
 
 The process page links to **Monitoring**, and the process appears under **Executable processes** in the monitoring panel next to the GovTIC workflows. Queues, stays, targets, late-work alerts (escalated to the process owner) and indicators prepared from observed executions work as for the [instrumented workflows](process-execution-monitoring.md). Executions of an executable process cannot be corrected: the engine's tokens are the record.
+
+The audit trail records each instance write with a sha256 digest of its variables (`sha256:<hex>` of their JSON with sorted keys) instead of their values: it shows when they changed without keeping payloads or personal data.
 
 ## Limits of this version
 

@@ -125,7 +125,9 @@ def allowed_lifecycle_targets(item) -> list[tuple[str, str, bool]]:
 def transition_lifecycle(item, actor, target: str, *, reason: str = "", change=None):
     """``change`` is the implemented normal change authorizing a critical process's retirement."""
     from core.review import record_transition
+    from work.project_services import lock_graph
 
+    lock_graph()  # graph → rows, as the process engine: a process row is never waited for first
     model = type(item)
     item = model.objects.select_for_update(of=("self",)).get(pk=item.pk)
     if not has_action_capability(actor, LIFECYCLE_CAPABILITIES[model], "update", unit_id=str(item.unit_id)):

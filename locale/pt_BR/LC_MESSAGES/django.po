@@ -69643,9 +69643,6 @@ msgstr "Somente uma instância em execução pode ser cancelada."
 msgid "This incident is already resolved."
 msgstr "Este incidente já foi resolvido."
 
-msgid "Only an incident of a running instance can be retried."
-msgstr "Somente o incidente de uma instância em execução pode ser tentado novamente."
-
 msgid "The instance took 1,000 steps at once; check the model for a loop."
 msgstr "A instância deu 1.000 passos de uma vez; verifique se o modelo tem uma repetição sem fim."
 
@@ -69967,3 +69964,29 @@ msgstr "Processos executáveis"
 
 msgid "The version in force, as the platform executes it. Badges show the instances waiting in each activity."
 msgstr "A versão em vigor, como a plataforma a executa. Os marcadores mostram as instâncias aguardando em cada atividade."
+
+msgid "Choose the process unit, a unit above it or a unit below it."
+msgstr "Escolha a unidade do processo, uma unidade acima dela ou uma unidade abaixo dela."
+
+#, python-format
+msgid "The process %(code)s belongs to a unit outside the process unit, the units above it and the units below it."
+msgstr "O processo %(code)s pertence a uma unidade fora da unidade do processo, das unidades acima dela e das unidades abaixo dela."
+
+msgid "The other process now belongs to a unit outside the process unit, the units above it and the units below it."
+msgstr "O outro processo agora pertence a uma unidade fora da unidade do processo, das unidades acima dela e das unidades abaixo dela."
+
+msgid "Keys starting with “govtic:” are reserved for the platform."
+msgstr "Chaves iniciadas por “govtic:” são reservadas à plataforma."
+
+msgid "The values are nested too deeply or are too large to evaluate."
+msgstr "Os valores estão aninhados em profundidade excessiva ou são grandes demais para avaliar."
+
+msgid "Processes started each other by messages more than 10 times in a row."
+msgstr "Processos iniciaram uns aos outros por mensagens mais de 10 vezes seguidas."
+
+msgid "Internal error"
+msgstr "Erro interno"
+
+#, python-format
+msgid "Unexpected error: %(error)s"
+msgstr "Erro inesperado: %(error)s"

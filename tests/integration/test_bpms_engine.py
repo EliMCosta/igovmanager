@@ -742,3 +742,104 @@ def test_a_manager_reassigns_a_process_task(actors, process):
     assert task.assignee == reviewer
     complete(reviewer, instance, "UT-0262")
     assert instance.state == "COMPLETED"
+
+
+REVIEWED = definitions(
+    chain(
+        ("startEvent", "SE-0161"),
+        ("userTask", "UT-0162", {"govtic__performer": "owner", "name": "Review"}),
+        ("endEvent", "EE-0163"),
+    )
+)
+
+
+def graph_before_process_row():
+    from tests.support.lock_order import GRAPH_LOCK, advisory, requested_in_order, row_lock
+
+    return requested_in_order(
+        advisory(GRAPH_LOCK), row_lock("governance_itprocess"), "process row locked before the graph"
+    )
+
+
+@pytest.mark.postgres
+def test_an_engine_start_locks_the_graph_before_the_process_row(actors, process):
+    adopt(actors, process, REVIEWED)
+    with graph_before_process_row():
+        engine.start(actors[0], process)
+        run_jobs()
+
+
+@pytest.mark.postgres
+def test_owner_adoption_locks_the_graph_before_the_process_row(actors, process):
+    owner = actors[0]
+    cycle, delivery = implement(actors, process, REVIEWED)
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=owner, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=owner, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    with graph_before_process_row():
+        bpm.transition(owner, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
+
+
+def test_the_audit_trail_keeps_a_digest_of_the_variables_not_their_values(actors, process):
+    import hashlib
+    import json
+
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0171"),
+            element(
+                "serviceTask",
+                "ST-0172",
+                '<bpmn:extensionElements><govtic:param name="seen" value="true" /></bpmn:extensionElements>',
+                govtic__action="set",
+            ),
+            ("endEvent", "EE-0173"),
+        ),
+    )
+    instance = begin(actors[0], process, variables={"taxpayer": "123.456.789-00"})
+    events = AuditEvent.objects.filter(object_type="governance.processinstance", object_id=str(instance.pk))
+    assert "123.456.789-00" not in json.dumps([[event.before, event.after] for event in events])
+
+    def digest(values):
+        return "sha256:" + hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+    assert events.get(action="CREATE").after["variables"] == digest({"taxpayer": "123.456.789-00"})
+    merged = next(
+        event
+        for event in events.filter(action="UPDATE")
+        if event.after["variables"] != event.before["variables"]
+    )
+    assert (merged.before["variables"], merged.after["variables"]) == (
+        digest({"taxpayer": "123.456.789-00"}),
+        digest({"taxpayer": "123.456.789-00", "seen": True}),
+    )
+
+
+def test_an_unexpected_error_in_a_step_is_an_internal_incident_and_the_job_succeeds(
+    actors, process, monkeypatch, caplog
+):
+    adopt(actors, process, REVIEWED)
+
+    def broken(token, node):
+        m.ProcessToken.objects.filter(pk=token.pk).update(note="half done")  # rolled back
+        raise LookupError("no such row")
+
+    monkeypatch.setitem(engine.ENTER, "userTask", broken)
+    instance = begin(actors[0], process)  # run_jobs: the job returns, as it would succeed
+    assert instance.state == "RUNNING"
+    incident = instance.incidents.get()
+    assert (incident.kind, incident.element_id, incident.message) == (
+        "INTERNAL",
+        "UT-0162",
+        "Unexpected error: LookupError",
+    )
+    token = instance.tokens.get(element_id="UT-0162")
+    assert (token.state, token.wait, token.note) == ("WAITING", "INCIDENT", "")
+    assert "no such row" in caplog.text
+    monkeypatch.undo()
+    engine.retry(actors[0], incident)
+    run_jobs()
+    assert Task.objects.filter(source_type=engine.SOURCE, title="Review").exists()

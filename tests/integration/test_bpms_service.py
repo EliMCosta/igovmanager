@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import itertools
 import json
 from unittest.mock import Mock, patch
@@ -14,7 +16,6 @@ from core.models import AccessRole, BackgroundJob, JobStatus, Notification, Orga
 from governance.bpm_views import execution_choices
 from governance.bpms_models import ProcessConnector, ProcessToken
 from governance.services import bpms_engine as engine
-from integrations.release_transport import signature
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
@@ -257,9 +258,10 @@ def test_a_2xx_answer_fills_the_result_and_the_request_is_signed(actors, process
     assert json.loads(request.content) == {"case": "K1", "amount": 3}
     assert request.headers["Idempotency-Key"] == f"{instance.pk}:{token.pk}:0"
     assert request.headers["Accept-Encoding"] == "identity" and token.note == ""
-    assert request.headers["X-GovTIC-Signature"] == signature(
-        "s" * 32, request.content, request.headers["X-GovTIC-Timestamp"]
-    )
+    # method, path with query, timestamp and body: a receiver checks what was asked, not only the body
+    signed = f"POST\n/v1/cases?kind=new\n{request.headers['X-GovTIC-Timestamp']}.".encode() + request.content
+    expected = "sha256=" + hmac.new(b"s" * 32, signed, hashlib.sha256).hexdigest()
+    assert request.headers["X-GovTIC-Signature"] == expected
     assert BackgroundJob.objects.get(unique_key=f"bpms-http:{token.pk}:0").job_type == "bpms.http"
 
 
@@ -578,3 +580,20 @@ def test_connector_pages_need_the_global_process_manage_capability(client, actor
         reverse("management:process-connector-edit", args=[connector.pk]),
     ):
         assert client.get(url).status_code == 403
+
+
+def test_the_modeler_offers_units_and_processes_of_the_process_unit_line(actors, process, unit, other_unit):
+    from core.models import RoleAssignment
+    from governance import models as m
+    from tests.support.bpm import another
+
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    below = OrganizationUnit.objects.create(code="LOW", name="Below", parent=unit)
+    OrganizationUnit.objects.filter(pk__in=[unit.pk, other_unit.pk]).update(parent=root)  # siblings
+    assignment = actors[0].role_assignments.get()
+    RoleAssignment.objects.create(user=actors[0], role=assignment.role, unit=root)  # reaches them all
+    for code, where in (("SIB", other_unit), ("DEEP", below), ("TOP", root)):
+        m.ITProcess.objects.filter(pk=another(process, code).pk).update(unit=where)
+    choices = execution_choices(actors[0], process)
+    assert {pk for pk, _label in choices["units"]} == {str(root.pk), str(unit.pk), str(below.pk)}
+    assert [code for code, _label in choices["processes"]] == ["BPM", "DEEP", "TOP"]

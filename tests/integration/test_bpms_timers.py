@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
@@ -319,6 +320,8 @@ def test_a_timer_start_is_skipped_while_suspended_or_no_longer_live(actors, proc
     clock.now = None
     timer_start(actors, process, "date", "2999-01-01T09:00:00Z")  # a new version in force
     clock.now = due
-    start_timers()
+    with patch.object(engine, "lock_graph") as locked:  # nothing live is due: no lock taken
+        start_timers()
     trigger.refresh_from_db()
     assert not process.instances.exists() and trigger.next_due == due
+    assert not locked.called

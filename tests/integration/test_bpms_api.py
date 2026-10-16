@@ -101,6 +101,7 @@ def test_cancel_and_incident_retry_and_resolve(client, actors, process, live, us
     incidents = {row["instance"]: row for row in client.get(INCIDENTS, {"state": "OPEN"}).json()["results"]}
     assert incidents.keys() == {first, second}
     assert incidents[first]["kind"] == "TASK_CANCELLED" and incidents[first]["element"] == "Review"
+    assert incidents[first]["retryable"] is True  # its token waits, as the instance page offers Retry
     assert client.get(f"{INSTANCES}{first}/").json()["open_incidents"] == 1
 
     viewer = user_factory(role=Role.VIEWER, unit=process.unit)
@@ -109,6 +110,7 @@ def test_cancel_and_incident_retry_and_resolve(client, actors, process, live, us
     client.force_login(actors[0])
     retried = client.post(f"{INCIDENTS}{incidents[first]['id']}/retry/")
     assert retried.status_code == 200 and retried.json()["state"] == "RESOLVED"
+    assert retried.json()["retryable"] is False
     run_jobs()
     resolve = f"{INCIDENTS}{incidents[second]['id']}/resolve/"
     assert client.post(resolve, {}, content_type="application/json").status_code == 400

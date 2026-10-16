@@ -224,3 +224,11 @@ def test_non_text_expressions_are_refused(text):
         check(text)
     with pytest.raises(ExpressionError):
         evaluate(text, {})
+
+
+def test_deeply_nested_variables_are_an_expression_error():
+    deep = []
+    for _level in range(100_000):
+        deep = [deep]
+    with pytest.raises(ExpressionError):
+        evaluate("a == b", {"a": deep, "b": [deep][0]})

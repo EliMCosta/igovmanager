@@ -232,8 +232,12 @@ def reviews_waiting(user):
 def _lock(cycle):
     # Reuse the existing cross-module lock order before row locks.
     from work.catalog_links import lock_catalog_links
+    from work.project_services import lock_graph
 
+    # access → architecture → graph → rows → release/audit: the engine also takes the graph before
+    # the process row.
     architecture.lock()
+    lock_graph()
     lock_catalog_links()
     return (
         ProcessCycle.objects.select_for_update(of=("self",))

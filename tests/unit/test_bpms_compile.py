@@ -293,7 +293,12 @@ def test_lane_performer_is_inherited():
         "</bpmn:childLaneSet></bpmn:lane></bpmn:laneSet>"
     )
     xml = definitions(
-        lanes + chain(("startEvent", "SE-0001"), ("userTask", "UT-0002"), ("endEvent", "EE-0099"))
+        lanes
+        + chain(
+            ("startEvent", "SE-0001"),
+            ("userTask", "UT-0002", {"govtic__performer": "owner"}),
+            ("endEvent", "EE-0099"),
+        )
     )
     graph = compile_model(xml, unit=None)
     assert graph["nodes"]["UT-0002"]["lane"] == "LN-0008"
@@ -389,6 +394,9 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
             next_review=timezone.localdate() + timedelta(days=90),
         )
 
+    other_unit.parent = unit  # below the process unit: in its line
+    other_unit.save()
+    sibling = OrganizationUnit.objects.create(code="SIB", name="Sibling", parent=unit)
     here, there = process("SHARED", unit), process("SHARED", other_unit)
     elsewhere = process("REMOTE", other_unit)
 
@@ -402,11 +410,41 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
     assert compile_model(call(f"task-template:{template.pk}"), unit=unit)["nodes"]["CA-0002"]["call"] == {
         "task_template": str(template.pk)
     }
-    third = OrganizationUnit.objects.create(code="THIRD", name="Third")
+    third = OrganizationUnit.objects.create(code="THIRD", name="Third", parent=other_unit)
     assert errors(call("SHARED"), third) == [
         "CA-0002: The process SHARED exists in several units; use one in this unit."
     ]
     assert errors(call("MISSING"), unit) == ["CA-0002: No process has the code MISSING."]
+    # A sibling unit's process is out of reach; the one above is resolved.
+    outside = "The process REMOTE belongs to a unit outside the process unit, the units above it and the units below it."
+    assert errors(call("REMOTE"), sibling) == [f"CA-0002: {outside}"]
+    assert compile_model(call("SHARED"), unit=sibling)["nodes"]["CA-0002"]["call"] == {
+        "process": str(here.pk)
+    }
+    in_line = "Choose the process unit, a unit above it or a unit below it."
+    assert errors(task(govtic__unit=str(other_unit.pk)), sibling) == [f"UT-0002: {in_line}"]
+    lane = (
+        f'<bpmn:laneSet id="LS_1"><bpmn:lane id="LN-0003" govtic:unit="{other_unit.pk}">'
+        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+    )
+    laned = definitions(
+        lane
+        + chain(
+            ("startEvent", "SE-0001"),
+            ("userTask", "UT-0002", {"govtic__performer": "owner"}),
+            ("endEvent", "EE-0099"),
+        )
+    )
+    assert errors(laned, sibling) == [f"LN-0003: {in_line}"]
+    create = element(
+        "serviceTask",
+        "ST-0002",
+        '<bpmn:extensionElements><govtic:param name="title" value="\'T\'" /><govtic:param name="to" value="owner" />'
+        f'<govtic:param name="unit" value="{other_unit.pk}" /></bpmn:extensionElements>',
+        govtic__action="createTask",
+    )
+    assert errors(simple(create), sibling) == [f"ST-0002: {in_line}"]
+    assert compile_model(simple(create), unit=unit)
     assert errors(call("task-template:00000000-0000-0000-0000-000000000000"), unit)[0].startswith("CA-0002: ")
 
     def send(kind="sendTask", inner="", root='<bpmn:message id="MSG-0001" name="paid" />', **attributes):
@@ -418,6 +456,7 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
     }
     throw = '<bpmn:messageEventDefinition id="MED_1" messageRef="MSG-0001" />'
     assert compile_model(send("intermediateThrowEvent", throw), unit=unit)["nodes"]["SD-0002"]["send"]
+    assert errors(send(messageRef="MSG-0001"), sibling) == [f"SD-0002: {outside}"]
     for unnamed in (
         send(),  # no message
         send(messageRef="MSG-0001", root='<bpmn:message id="MSG-0001" name=" " />'),

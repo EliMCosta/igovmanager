@@ -125,6 +125,8 @@ def evaluate(text, variables):
         return _value(_eval(tree.body, variables))
     except (TypeError, ZeroDivisionError, OverflowError) as exc:
         raise ExpressionError(_("This expression cannot be evaluated: %(error)s") % {"error": exc}) from exc
+    except (RecursionError, MemoryError) as exc:  # e.g. comparing values nested thousands deep
+        raise ExpressionError(_("The values are nested too deeply or are too large to evaluate.")) from exc
 
 
 def _value(value):

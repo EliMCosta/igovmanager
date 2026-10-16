@@ -207,3 +207,33 @@ def test_a_test_caller_calls_the_pilot_version_and_a_real_one_cannot(actors, pro
     real = begin(owner, process)
     incident = real.incidents.get()
     assert (incident.kind, incident.message) == ("CALL", "This process has no executable version in force.")
+
+
+@pytest.mark.postgres
+def test_a_call_locks_the_called_process_row_before_any_audited_write(actors, process, callee):
+    """graph → instance → called process row → audit: a call cannot race a retirement, and the row
+    is never waited for while the audit trail is held."""
+    from core.jobs import handlers, load_handlers
+    from core.models import BackgroundJob
+    from tests.support.lock_order import AUDIT_LOCK, advisory, requested_in_order, row_lock
+
+    adopt(actors, callee, WAITS)
+    adopt(actors, process, caller())
+    instance = engine.start(actors[0], process)
+    load_handlers()
+    job = BackgroundJob.objects.get(unique_key=f"bpms-start:{instance.pk}")
+    with requested_in_order(row_lock("governance_itprocess"), advisory(AUDIT_LOCK), "audit before the row"):
+        handlers["bpms.signal"](job.payload)
+    assert callee.instances.count() == 1
+
+
+def test_a_called_process_moved_out_of_the_unit_line_is_a_call_incident(actors, process, callee, other_unit):
+    from governance import models as m
+
+    adopt(actors, callee, WAITS)
+    adopt(actors, process, caller())
+    m.ITProcess.objects.filter(pk=callee.pk).update(unit=other_unit)
+    parent = begin(actors[0], process)
+    incident = parent.incidents.get()
+    assert (incident.kind, incident.element_id) == ("CALL", "CA-0902")
+    assert "outside the process unit" in incident.message and not callee.instances.exists()

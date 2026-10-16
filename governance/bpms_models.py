@@ -95,6 +95,8 @@ class ProcessInstance(TimeStampedUUIDModel):
     subject_id = models.CharField(max_length=80, blank=True)
     variables = models.JSONField(default=dict, blank=True)
     is_test = models.BooleanField(default=False)
+    # How many internal sends in a row led to this instance through message starts.
+    hops = models.PositiveSmallIntegerField(default=0)
     state = models.CharField(max_length=12, choices=State.choices, default=State.RUNNING)
     end_element = models.CharField(max_length=255, blank=True)
     error_code = models.CharField(max_length=255, blank=True)
@@ -103,6 +105,8 @@ class ProcessInstance(TimeStampedUUIDModel):
     )
     started_at = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)
+
+    audit_digest_fields = {"variables"}  # the audit trail keeps their sha256 digest, not their content
 
     class Meta:
         verbose_name = _("Process instance")
@@ -196,6 +200,7 @@ class ProcessIncident(TimeStampedUUIDModel):
         UNHANDLED_ERROR = "UNHANDLED_ERROR", _("Unhandled error")
         TASK_CANCELLED = "TASK_CANCELLED", _("Task cancelled")
         VARIABLES = "VARIABLES", _("Variables")
+        INTERNAL = "INTERNAL", _("Internal error")
 
     class State(models.TextChoices):
         OPEN = "OPEN", _("Open")
@@ -299,3 +304,9 @@ def usable_connectors(unit_id):
     """The enabled connectors a process of ``unit_id`` may call: its unit's or an ancestor unit's."""
     units = [str(unit_id), *unit_tree().ancestor_ids(unit_id)] if unit_id else []
     return ProcessConnector.objects.filter(enabled=True, unit_id__in=units)
+
+
+def unit_line(unit_id):
+    """What a process of ``unit_id`` reaches: its unit, the units above it and the units below it."""
+    tree = unit_tree()
+    return {str(unit_id), *tree.ancestor_ids(unit_id), *tree.descendant_ids([unit_id])}

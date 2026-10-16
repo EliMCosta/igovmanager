@@ -23,7 +23,7 @@ from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit
 from core.permissions import has_action_capability, scope_queryset
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
-from governance.bpms_models import usable_connectors
+from governance.bpms_models import unit_line, usable_connectors
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
 from governance.services import bpm, bpmn_ids, bpms_compile, process_execution
@@ -123,8 +123,12 @@ EDITOR_TEXTS = (
 
 
 def execution_choices(actor, process):
-    """What the editor's Execution properties offer, as [id, label] pairs."""
-    units = scope_queryset(OrganizationUnit.objects.filter(active=True), actor, field="pk", roles=(bpm.CAP,))
+    """What the editor's Execution properties offer, as [id, label] pairs: units and processes of the
+    process unit line."""
+    line = unit_line(process.unit_id)
+    units = scope_queryset(
+        OrganizationUnit.objects.filter(active=True, pk__in=line), actor, field="pk", roles=(bpm.CAP,)
+    )
     return {
         "roles": [[str(role.id), role.display_name] for role in AccessRole.objects.filter(active=True)],
         "capabilities": [[row.code, row.display_name] for row in Capability.objects.all()],
@@ -132,7 +136,10 @@ def execution_choices(actor, process):
         "units": [[str(unit.pk), str(unit)] for unit in units],
         "processes": [
             [row.code, f"{row.code} — {row.name}"]
-            for row in bpm.processes(actor).exclude(lifecycle=m.Lifecycle.RETIRED).order_by("code")
+            for row in bpm.processes(actor)
+            .filter(unit_id__in=line)
+            .exclude(lifecycle=m.Lifecycle.RETIRED)
+            .order_by("code")
         ],
         "connectors": [[row.code, row.name] for row in usable_connectors(process.unit_id)],
     }

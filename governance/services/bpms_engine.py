@@ -10,19 +10,22 @@ so a value a parallel path of the caller changed meanwhile is overwritten by the
 """
 
 import hashlib
+import hmac
 import json
 import logging
 import time
+from contextvars import ContextVar
 from datetime import timedelta
 from time import monotonic
+from urllib.parse import urlsplit
 
 import httpx
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
-from django.db import transaction
-from django.db.models import Q
+from django.db import OperationalError, transaction
+from django.db.models import OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -39,9 +42,10 @@ from core.models import (
     NotificationSeverity,
     OrganizationUnit,
     RoleAssignment,
+    ServiceAccount,
 )
 from core.outbound import normalized_origin, pinned_request, resolve_destination
-from core.permissions import has_action_capability
+from core.permissions import has_action_capability, unit_tree
 from core.review import notify, record_transition
 from governance import models as m
 from governance.bpms_models import (
@@ -49,6 +53,7 @@ from governance.bpms_models import (
     ProcessInstance,
     ProcessSubscription,
     ProcessToken,
+    unit_line,
     usable_connectors,
 )
 from governance.release_models import ReleaseStage
@@ -68,15 +73,20 @@ SOURCE = "governance.processtoken"
 MAX_STEPS = 1000
 MAX_VARIABLES = 256 * 1024
 MAX_DEPTH = 10
+MAX_HOPS = 10
 MAX_RECIPIENTS = 50
 MAX_RESPONSE = 64 * 1024
 HTTP_SECONDS = 10
 HTTP_JOB = "bpms.http"
 DRY_RUN = {"dry_run": True}
+INTERNAL_KEY = "govtic:"  # idempotency keys of internal sends; refused from clients
 RUNNING, ACTIVE, WAITING, DONE, CANCELLED = "RUNNING", "ACTIVE", "WAITING", "DONE", "CANCELLED"
 LIVE = (ACTIVE, WAITING)
 Kind = ProcessIncident.Kind
 Starts = m.ProcessStartTrigger.Kind
+STOPPED = (m.Lifecycle.SUSPENDED, m.Lifecycle.RETIRING, m.Lifecycle.RETIRED)
+# Set while a signal job runs: the records the engine creates or changes never start processes.
+ENGINE_WRITING = ContextVar("bpms_engine_writing", default=False)
 
 
 def instance_url(instance):
@@ -105,9 +115,20 @@ def pilot_deployment(process):
     return deployment
 
 
+def live_triggers():
+    """Start triggers of the deployments in force (their revision is the process's latest adoption,
+    as ``bpm.latest_baseline`` orders them) of processes that start instances."""
+    latest = m.ProcessBaselineAdoption.objects.filter(process=OuterRef("deployment__process")).order_by(
+        "-created_at", "pk"
+    )
+    return m.ProcessStartTrigger.objects.filter(
+        deployment__revision=Subquery(latest.values("revision")[:1])
+    ).exclude(deployment__process__lifecycle__in=STOPPED)
+
+
 def _deployment(process, is_test):
     """(deployment, "") of a start, or (None, why it cannot start)."""
-    if process.lifecycle in {m.Lifecycle.SUSPENDED, m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+    if process.lifecycle in STOPPED:
         return None, _("A suspended or retiring process starts no new instances.")
     pilot = pilot_deployment(process) if is_test else None
     if process.lifecycle == m.Lifecycle.PLANNED:
@@ -193,6 +214,7 @@ def _start_at(
     key=None,
     parent_token=None,
     digest=None,
+    hops=0,
 ):
     """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks."""
     variables = {} if variables is None else variables
@@ -212,6 +234,7 @@ def _start_at(
         started_by=actor,
         parent=parent_token and parent_token.instance,
         parent_token=parent_token,
+        hops=hops,
     )
     ProcessToken.objects.create(instance=instance, element_id=element_id)
     record_transition(
@@ -233,13 +256,12 @@ def start_timers():
 
     A trigger due long ago (the worker was down) fires once and moves to its next future time.
     """
-    lock_graph()
     now, started = timezone.now(), []
-    # ponytail: triggers of deployments no longer live stay due and are re-read each minute; filter
-    # them in the query if old timer deployments pile up.
-    for trigger in m.ProcessStartTrigger.objects.filter(kind=Starts.TIMER, next_due__lte=now).select_related(
-        "deployment"
-    ):
+    due = live_triggers().filter(kind=Starts.TIMER, next_due__lte=now)
+    if not due.exists():  # the usual minute: no lock taken
+        return {"started": started}
+    lock_graph()
+    for trigger in due.select_related("deployment"):
         try:
             with transaction.atomic():  # one broken trigger does not hold the others back
                 if instance := _start_timer(trigger, now):
@@ -296,8 +318,8 @@ def cancel(actor, instance, *, reason):
 
 
 def _terminate(instance, actor=None, **metadata):
+    _cancel(instance.tokens.filter(state__in=LIVE))  # monitoring records the stays left, then the end
     _finish(instance, ProcessInstance.State.TERMINATED, actor, **metadata)
-    _cancel(instance.tokens.filter(state__in=LIVE))
 
 
 def _settle(actor, incident, **details):
@@ -348,13 +370,14 @@ def resolve(actor, incident, *, note):
 
 
 @transaction.atomic
-def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_test=False):
+def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_test=False, hops=0):
     """Delivers a message to the one waiting element of ``process`` (test instances only take test
     messages), else starts an instance at a message start; messages are not buffered.
 
     Refusals are ValidationErrors coded "missing" (nothing waits), "ambiguous", "blocked" or
     "reused" (the idempotency key came with another message). A repeated ``idempotency_key``
-    returns the first result: the enqueued job's key and payload keep it.
+    returns the first result: the enqueued job's key and payload keep it. ``hops`` counts the internal
+    sends in a row that led here; a start past ``MAX_HOPS`` is refused ("blocked").
     """
     lock_graph()
     if not isinstance(payload, dict):
@@ -405,6 +428,10 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_te
         raise ValidationError(_("No process instance is waiting for this message."), code="missing")
     if blocker := start_blocker(process, is_test=is_test):  # without one, it starts ``deployment``
         raise ValidationError(blocker, code="blocked")
+    if hops > MAX_HOPS:
+        raise ValidationError(
+            _("Processes started each other by messages more than 10 times in a row."), code="blocked"
+        )
     instance = _start_at(
         deployment,
         trigger.element_id,
@@ -414,23 +441,33 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_te
         is_test=is_test,
         key=job_key,
         digest=digest,
+        hops=hops,
     )
     return {"instance": str(instance.pk), "started": True}
+
+
+OUTSIDE = gettext_lazy(
+    "The other process now belongs to a unit outside the process unit, the units above it and the units below it."
+)
 
 
 def _deliver(payload):
     """A send job: the message goes to the target process; a refusal is an incident of the sender,
     whose instance this job does not lock. Run again, it delivers nothing twice."""
-    token = ProcessToken.objects.select_related("instance").get(pk=payload["token"])
+    token = ProcessToken.objects.select_related("instance__process").get(pk=payload["token"])
+    target = m.ITProcess.objects.get(pk=payload["process"])
     try:
+        if str(target.unit_id) not in unit_line(token.instance.process.unit_id):  # moved since approval
+            raise ValidationError(OUTSIDE)
         return correlate(
             None,
-            m.ITProcess.objects.get(pk=payload["process"]),
+            target,
             name=payload["name"],
             key=payload["correlation"],
             payload=payload["payload"],
-            idempotency_key=f"send:{token.pk}",
+            idempotency_key=f"{INTERNAL_KEY}send:{token.pk}",
             is_test=token.instance.is_test,
+            hops=token.instance.hops + 1,
         )
     except ValidationError as exc:
         if not ProcessIncident.objects.filter(token=token, kind=Kind.SERVICE).exists():
@@ -481,16 +518,14 @@ def observe(event):
     evaluates conditions and enqueues jobs. If it fails, ``core.audit`` keeps the audit row and the
     start is missed: v1 does not replay triggers from the audit log.
     """
-    if (event.object_type, event.action) not in TRIGGER_EVENTS:
-        return
-    if event.after.get("source_type") == SOURCE:  # the engine's own tasks never start processes
+    if (event.object_type, event.action) not in TRIGGER_EVENTS or ENGINE_WRITING.get():
+        return  # records the engine creates or changes never start processes
+    if event.after.get("source_type") == SOURCE:  # nor do its own tasks
         return
     kinds = Q(kind=RECORD_KINDS[event.action], object_type=event.object_type)
     if event.object_type == "work.task" and event.action == "CREATE":
         kinds |= Q(kind=Starts.TASK_CREATED)
-    # ponytail: triggers of deployments no longer live are read too and skipped by the job; filter
-    # them here if old deployments pile up.
-    for trigger in m.ProcessStartTrigger.objects.filter(kinds):
+    for trigger in live_triggers().filter(kinds):
         if trigger.filter.get("template") not in (None, event.after.get("template")):
             continue
         if trigger.condition and not (
@@ -511,7 +546,9 @@ def _triggered(payload):
     trigger = m.ProcessStartTrigger.objects.select_related("deployment").get(pk=payload["trigger"])
     event = AuditEvent.objects.select_related("actor").get(pk=payload["audit_event"])
     process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
-    if _deployment(process, is_test=False)[0] != trigger.deployment:
+    if _deployment(process, is_test=False)[0] != trigger.deployment or not _sees(
+        process, event.after.get("unit")
+    ):
         return {"skipped": True}
     key = f"bpms-trigger-start:{trigger.pk}:{event.pk}"
     if started := BackgroundJob.objects.filter(unique_key=key).values_list("payload", flat=True).first():
@@ -528,12 +565,29 @@ def _triggered(payload):
     return {"instance": str(instance.pk)}
 
 
+def _sees(process, unit_id):
+    """A record event reaches the process of its unit or a unit above it; a root unit's process sees
+    every record, also those without a unit."""
+    tree = unit_tree()
+    if not tree.parent.get(str(process.unit_id)):
+        return True
+    return bool(unit_id) and str(unit_id) in tree.descendant_ids([process.unit_id])
+
+
 # The job --------------------------------------------------------------------------------------
 
 
 @transaction.atomic
 def signal(payload):
     lock_graph()
+    writing = ENGINE_WRITING.set(True)
+    try:
+        return _signal(payload)
+    finally:
+        ENGINE_WRITING.reset(writing)
+
+
+def _signal(payload):
     kind = payload["kind"]
     if kind == "send":
         return _deliver(payload)
@@ -543,19 +597,18 @@ def signal(payload):
         pk=payload["token"]
     )
     instance = ProcessInstance.objects.select_for_update().get(pk=instance_id)
+    # The processes it calls are locked before any write (graph → instance → process rows → audit):
+    # a call cannot race their retirement, nor wait for a row while it holds the audit trail.
+    nodes = instance.deployment.graph["nodes"].values()
+    called = {node["call"]["process"] for node in nodes if (node["call"] or {}).get("process")}
+    if called and instance.state == RUNNING:
+        list(m.ITProcess.objects.select_for_update().filter(pk__in=called).order_by("pk").values_list("pk"))
     outcome = {}
-    if instance.state == RUNNING and kind in {"task", "child", "http"}:
-        token = instance.tokens.get(pk=payload["token"])
-        if token.state == WAITING and token.wait == ProcessToken.Wait.TASK and kind == "task":
-            _task_closed(token)
-        elif token.state == WAITING and token.wait == ProcessToken.Wait.CHILD and kind == "child":
-            _child_done(token, payload)
-        elif token.state == WAITING and token.wait == ProcessToken.Wait.HTTP and kind == "http":
-            _http_done(token, payload)
-    elif instance.state == RUNNING and kind == "resolve":
-        _scope_done(instance, _scope_of(instance.tokens.get(pk=payload["token"])))
+    if instance.state == RUNNING and kind in {"task", "child", "http", "resolve"}:
+        _guarded(instance, payload["token"], _apply, instance, kind, payload)
     elif instance.state == RUNNING and kind in {"timer", "message"}:
-        fired = _fire(instance, instance.subscriptions.get(pk=payload["subscription"]), payload)
+        subscription = instance.subscriptions.get(pk=payload["subscription"])
+        fired = _guarded(instance, subscription.token_id, _fire, instance, subscription, payload)
         outcome = fired if isinstance(fired, dict) else {}
     elif instance.state == RUNNING and kind == "cancel":
         _terminate(instance)
@@ -566,13 +619,47 @@ def signal(payload):
     return {"state": state, **outcome}
 
 
+def _apply(instance, kind, payload):
+    """The signal a waiting token receives: its task closed, its called instance ended, its call
+    answered, or its incident resolved."""
+    token = instance.tokens.get(pk=payload["token"])
+    if kind == "resolve":
+        _scope_done(instance, _scope_of(token))
+    elif token.state == WAITING and token.wait == ProcessToken.Wait.TASK and kind == "task":
+        _task_closed(token)
+    elif token.state == WAITING and token.wait == ProcessToken.Wait.CHILD and kind == "child":
+        _child_done(token, payload)
+    elif token.state == WAITING and token.wait == ProcessToken.Wait.HTTP and kind == "http":
+        _http_done(token, payload)
+
+
+def _guarded(instance, token_id, step, *args):
+    """One step in its own savepoint. An unexpected error rolls it back, is logged with its
+    traceback and opens an INTERNAL incident on the token, so the job succeeds; a lock wait or
+    deadlock (OperationalError) still fails the job, which runs again."""
+    try:
+        with transaction.atomic():
+            return step(*args)
+    except OperationalError:
+        raise
+    except Exception as exc:
+        token = instance.tokens.get(pk=token_id)
+        if token.state not in LIVE:  # e.g. a resolved incident's token: nothing to hold it on
+            raise
+        logger.exception("Process instance %s failed unexpectedly at token %s.", instance.pk, token_id)
+        instance.refresh_from_db()  # its rolled-back changes
+        error = _("Unexpected error: %(error)s") % {"error": type(exc).__name__}
+        _incident(token, Kind.INTERNAL, error)
+        return None
+
+
 def _run(instance):
     active = instance.tokens.filter(state=ACTIVE).order_by("created_at", "pk")
     for _step in range(MAX_STEPS):
         token = active.first() if instance.state == RUNNING else None
         if token is None:
             return
-        _enter(token)
+        _guarded(instance, token.pk, _enter, token)
     if instance.state == RUNNING and (token := active.first()):
         _incident(token, Kind.LOOP, _("The instance took 1,000 steps at once; check the model for a loop."))
 
@@ -769,7 +856,10 @@ def _call(token, node):
         return _task(token, node)
     if _depth(instance) >= MAX_DEPTH:
         return _incident(token, Kind.CALL, _("Processes call each other more than 10 levels deep."))
-    deployment, blocker = _deployment(m.ITProcess.objects.get(pk=call["process"]), instance.is_test)
+    called = m.ITProcess.objects.select_for_update().get(pk=call["process"])  # locked by ``signal``
+    if str(called.unit_id) not in unit_line(instance.process.unit_id):  # units move after approval
+        return _incident(token, Kind.CALL, OUTSIDE)
+    deployment, blocker = _deployment(called, instance.is_test)
     if blocker:
         return _incident(token, Kind.CALL, blocker)
     nodes = deployment.graph["nodes"]
@@ -1102,8 +1192,11 @@ def _user(value):
 
 def _people(performer, instance):
     """SourceTaskSpec fields naming who performs the task."""
-    if performer == "starter":
-        return {"assignee_id": instance.started_by_id or instance.process.owner_id}
+    if performer == "starter":  # a service account (an API client) performs nothing: the owner does
+        starter = instance.started_by_id
+        if starter and not ServiceAccount.objects.filter(user_id=starter).exists():
+            return {"assignee_id": starter}
+        return {"assignee_id": instance.process.owner_id}
     if performer == "owner":
         return {"assignee_id": instance.process.owner_id}
     if performer.startswith("="):
@@ -1390,9 +1483,20 @@ def http_call(payload):
     return {"status": status}
 
 
-def _request(token, attempt):
-    from integrations.release_transport import signature
+def signature(secret, method, target, timestamp, body):
+    """``sha256=`` and the HMAC-SHA256 of ``method``, the path with its query and the timestamp, one
+    per line, then ``.`` and the exact body: a receiver checks what was asked of it, not only the body."""
+    message = f"{method}\n{target}\n{timestamp}.".encode() + body
+    return "sha256=" + hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
+
+def _target(url):
+    """The path with its query, as signed."""
+    parts = urlsplit(url)
+    return (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+
+
+def _request(token, attempt):
     instance = token.instance
     node = instance.deployment.graph["nodes"][token.element_id]
     action = node["action"]
@@ -1441,7 +1545,7 @@ def _request(token, attempt):
                 "Accept-Encoding": "identity",  # the size cap counts the bytes received
                 "Idempotency-Key": f"{instance.pk}:{token.pk}:{attempt}",
                 "X-GovTIC-Timestamp": timestamp,
-                "X-GovTIC-Signature": signature(connector.secret, body, timestamp),
+                "X-GovTIC-Signature": signature(connector.secret, method, _target(url), timestamp, body),
             },
         ) as response,
     ):

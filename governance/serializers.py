@@ -2302,6 +2302,7 @@ class ProcessInstanceSerializer(serializers.ModelSerializer):
 
 class ProcessIncidentSerializer(serializers.ModelSerializer):
     element = serializers.SerializerMethodField()
+    retryable = serializers.SerializerMethodField()
 
     class Meta:
         model = ProcessIncident
@@ -2317,11 +2318,17 @@ class ProcessIncidentSerializer(serializers.ModelSerializer):
             "created_at",
             "resolved_by",
             "resolved_at",
+            "retryable",
         )
         read_only_fields = fields
 
     def get_element(self, incident) -> str:
         return incident.instance.element_name(incident.element_id)
+
+    def get_retryable(self, incident) -> bool:
+        """As the instance page offers Retry: an open incident whose token still waits (not, e.g., a
+        refused send whose path went on)."""
+        return incident.state == "OPEN" and incident.token is not None and incident.token.state == "WAITING"
 
 
 class ProcessMessageSerializer(serializers.Serializer):

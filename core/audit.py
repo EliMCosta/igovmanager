@@ -3,6 +3,8 @@ from __future__ import annotations
 import contextvars
 import datetime
 import decimal
+import hashlib
+import json
 import logging
 import uuid
 from collections.abc import Callable
@@ -54,8 +56,15 @@ def json_value(value: Any) -> Any:
 
 
 def serialize_instance(instance: models.Model) -> dict[str, Any]:
+    """The audited values of a record. A model's ``audit_digest_fields`` are kept as a sha256 digest
+    of their JSON: tamper evidence without their content (payloads, personal data)."""
     data: dict[str, Any] = {}
+    digested = getattr(instance, "audit_digest_fields", ())
     for field in instance._meta.concrete_fields:
+        if field.name in digested:
+            value = json.dumps(json_value(field.value_from_object(instance)), sort_keys=True)
+            data[field.name] = "sha256:" + hashlib.sha256(value.encode()).hexdigest()
+            continue
         if isinstance(field, models.FileField):
             value = field.value_from_object(instance)
             data[field.name] = "<protected file>" if value else ""

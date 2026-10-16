@@ -11,8 +11,10 @@ def signal_process_token(sender, instance, raw=False, **kwargs) -> None:
     """Only enqueues the engine job; the job reads and moves the instance."""
     if raw or instance.source_type != "governance.processtoken" or not instance.is_terminal:
         return
+    # Each closure is its own signal: a task reopened and completed again moves its token.
+    closed = instance.closed_at.isoformat() if instance.closed_at else ""
     BackgroundJob.enqueue(
         "bpms.signal",
         {"kind": "task", "token": instance.source_object_id, "status": instance.status},
-        unique_key=f"bpms-task:{instance.source_object_id}",
+        unique_key=f"bpms-task:{instance.source_object_id}:{closed}",
     )

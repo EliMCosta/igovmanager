@@ -18,7 +18,7 @@ from django.utils.translation import gettext as _
 
 from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
-from governance.bpms_models import usable_connectors
+from governance.bpms_models import unit_line, usable_connectors
 from governance.services import bpmn_ids
 from governance.services.bpms_expr import ExpressionError, check, check_timer, next_time
 from work.models import TaskTemplate
@@ -121,18 +121,39 @@ def _performer(value):
     return None if _exists(model, **lookup) else missing
 
 
-def _process(code, unit):
-    """(ITProcess pk, problem) for a process code: this unit's process first, else the only one."""
+def _unit_problem(unit_id, line):
+    """The problem with a unit reference, or None: an active unit of the process unit line."""
+    try:
+        pk = OrganizationUnit.objects.filter(pk=unit_id, active=True).values_list("pk", flat=True).first()
+    except (ValueError, ValidationError):  # a malformed id
+        pk = None
+    if pk is None:
+        return _("No active organization unit has this id.")
+    if line is not None and str(pk) not in line:
+        return _("Choose the process unit, a unit above it or a unit below it.")
+    return None
+
+
+def _process(code, unit, line):
+    """(ITProcess pk, problem) for a process code of the unit line: this unit's process first, else
+    the only one."""
     rows = list(
         m.ITProcess.objects.filter(code=code)
         .exclude(lifecycle=m.Lifecycle.RETIRED)
         .values_list("pk", "unit_id")
     )
+    if not rows:
+        return None, _("No process has the code %(code)s.") % {"code": code}
+    if line is not None:
+        rows = [(pk, unit_id) for pk, unit_id in rows if str(unit_id) in line]
+        if not rows:
+            return None, _(
+                "The process %(code)s belongs to a unit outside the process unit, the units above it and "
+                "the units below it."
+            ) % {"code": code}
     here = [pk for pk, unit_id in rows if unit is not None and unit_id == unit.pk]
     if here or len(rows) == 1:
         return str((here or [rows[0][0]])[0]), None
-    if not rows:
-        return None, _("No process has the code %(code)s.") % {"code": code}
     return None, _("The process %(code)s exists in several units; use one in this unit.") % {"code": code}
 
 
@@ -140,6 +161,7 @@ def compile_model(xml, *, unit):
     """The graph of the model's executable process; ValidationError lists every problem found."""
     root = _parse(xml)
     problems = []
+    line = unit_line(unit.pk) if unit is not None else None
 
     def fail(code, message):
         problems.append(f"{code}: {message}")
@@ -220,8 +242,8 @@ def compile_model(xml, *, unit):
             own_performer, own_unit = _attr(lane, "performer"), _attr(lane, "unit")
             if own_performer and (problem := _performer(own_performer)):
                 fail(ident, problem)
-            if own_unit and not _exists(OrganizationUnit, pk=own_unit, active=True):
-                fail(ident, _("No active organization unit has this id."))
+            if own_unit and (problem := _unit_problem(own_unit, line)):
+                fail(ident, problem)
             performer, lane_unit_here = own_performer or performer, own_unit or lane_unit
             lanes[ident] = {"name": lane.get("name", ""), "performer": performer, "unit": lane_unit_here}
             for ref in lane.findall("b:flowNodeRef", NS):
@@ -302,10 +324,10 @@ def compile_model(xml, *, unit):
 
         task = None
         if kind in {"userTask", "manualTask"}:
-            task = _task(element, kind, lanes.get(lane(ident)) or {}, fail)
+            task = _task(element, kind, lanes.get(lane(ident)) or {}, fail, line)
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
-            action = _action(element, kind, fail, expression, unit)
+            action = _action(element, kind, fail, expression, unit, line)
         call = None
         if kind == "callActivity":
             called = (element.get("calledElement") or "").strip()
@@ -318,7 +340,7 @@ def compile_model(xml, *, unit):
                 else:
                     fail(ident, _("No active task template has this id."))
             else:
-                pk, problem = _process(called, unit)
+                pk, problem = _process(called, unit, line)
                 if problem:
                     fail(ident, problem)
                 call = {"process": pk} if pk else None
@@ -326,7 +348,7 @@ def compile_model(xml, *, unit):
         if kind in {"sendTask", "intermediateThrowEvent"}:
             target = _attr(element, "targetProcess")
             if target:
-                pk, problem = _process(target, unit)
+                pk, problem = _process(target, unit, line)
                 if problem:
                     fail(ident, problem)
                 if not (event and event["message"]):  # the receiver waits for a message by name
@@ -487,15 +509,15 @@ def _extension(element, name, fail):
     return values
 
 
-def _task(element, kind, lane, fail):
+def _task(element, kind, lane, fail, line):
     ident = element.get("id")
     performer, unit, template, due = (_attr(element, a) for a in ("performer", "unit", "template", "dueIn"))
     if performer and (problem := _performer(performer)):
         fail(ident, problem)
     if not (performer or lane.get("performer")):
         fail(ident, _("Choose who performs this task."))
-    if unit and not _exists(OrganizationUnit, pk=unit, active=True):
-        fail(ident, _("No active organization unit has this id."))
+    if unit and (problem := _unit_problem(unit, line)):
+        fail(ident, problem)
     if template and (kind != "userTask" or not _exists(TaskTemplate, pk=template, active=True)):
         fail(ident, _("No active task template has this id."))
     if due:
@@ -529,7 +551,7 @@ def _path(path):
     return None
 
 
-def _action(element, kind, fail, expression, unit):
+def _action(element, kind, fail, expression, unit, line):
     """The action of a service task, send task or message throw.
 
     Parameters are expressions, except ``to`` (a performer), ``template`` and ``unit`` (ids) and
@@ -556,8 +578,8 @@ def _action(element, kind, fail, expression, unit):
     if action == "createTask":
         if params.get("template") and not _exists(TaskTemplate, pk=params["template"], active=True):
             fail(ident, _("No active task template has this id."))
-        if params.get("unit") and not _exists(OrganizationUnit, pk=params["unit"], active=True):
-            fail(ident, _("No active organization unit has this id."))
+        if params.get("unit") and (problem := _unit_problem(params["unit"], line)):
+            fail(ident, problem)
         if params.get("due_in"):
             try:
                 check_timer("duration", params["due_in"])

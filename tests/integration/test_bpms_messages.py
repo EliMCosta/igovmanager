@@ -482,3 +482,63 @@ def test_a_reused_idempotency_key_with_another_message_is_refused(client, actors
     other = post(client, process, "k", name="paid", correlation_key="K-1", payload={"x": 2})
     assert other.status_code == 422
     assert process.instances.count() == 1
+
+
+def test_a_send_to_a_process_moved_out_of_the_unit_line_is_refused(actors, process, target, other_unit):
+    deploy(
+        actors, target, chain(element("startEvent", "SE-0681", message("SE-0681")), ("endEvent", "EE-0682"))
+    )
+    sender(actors, process)
+    m.ITProcess.objects.filter(pk=target.pk).update(unit=other_unit)
+    refused = begin(actors[0], process, business_key="B-3", variables={"amount": 2})
+    incident = refused.incidents.get()
+    assert (incident.kind, incident.element_id) == ("SERVICE", "SD-0662")
+    assert "outside the process unit" in incident.message and not target.instances.exists()
+
+
+def test_a_client_idempotency_key_cannot_take_the_engine_namespace(client, actors, process):
+    deploy(actors, process, MESSAGE_START)
+    client.force_login(actors[0])
+    response = post(client, process, f"{engine.INTERNAL_KEY}send:x", name="paid", correlation_key="K-1")
+    assert response.status_code == 400 and "Idempotency-Key" in response.json()["error"]["detail"]
+    assert not process.instances.exists()
+
+
+def test_the_starter_task_of_a_service_account_start_goes_to_the_process_owner(
+    client, actors, process, user_factory
+):
+    review = ("userTask", "UT-0693", {"govtic__performer": "starter", "name": "Review"})
+    deploy(
+        actors,
+        process,
+        chain(element("startEvent", "SE-0691", message("SE-0691")), review, ("endEvent", "EE-0692")),
+    )
+    admin = user_factory(role=Role.ADMIN)
+    token, raw = service_token(admin, role=Role.VIEWER, allow_write=True)
+    m.ITProcess.objects.filter(pk=process.pk).update(owner=admin)
+    response = client.post(
+        f"/api/v1/portfolio/processes/{process.pk}/messages/",
+        {"name": "paid", "correlation_key": "S-2"},
+        content_type="application/json",
+        **bearer(raw),
+    )
+    assert response.status_code == 202, response.content
+    run_jobs()
+    assert process.instances.get().started_by == token.user  # the bot started it
+    assert Task.objects.get(source_type=engine.SOURCE).assignee == admin
+
+
+def test_a_chain_of_sends_to_message_starts_stops_after_10_hops(actors, process):
+    """A process that messages its own message start: the 11th start in a row is refused."""
+    again = element("sendTask", "SD-0702", messageRef="MSG-0001", govtic__targetProcess="BPM")
+    deploy(
+        actors,
+        process,
+        chain(element("startEvent", "SE-0701", message("SE-0701")), again, ("endEvent", "EE-0703")),
+    )
+    engine.correlate(None, process, name="paid", key="K", payload={})
+    run_jobs()
+    assert sorted(process.instances.values_list("hops", flat=True)) == list(range(11))
+    incident = m.ProcessIncident.objects.get()
+    assert (incident.instance.hops, incident.kind, incident.element_id) == (10, "SERVICE", "SD-0702")
+    assert "more than 10 times in a row" in incident.message
