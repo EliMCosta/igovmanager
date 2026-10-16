@@ -520,10 +520,10 @@ def _action(element, kind, fail, expression):
     }
 
 
-def _first_due(timer):
-    """(first due time, problem) of a timer start."""
+def _first_due(timer, after=None):
+    """(first due time after ``after``, by default now, problem) of a timer start."""
     try:
-        due = next_time(timer["kind"], timer["value"], timezone.now())
+        due = next_time(timer["kind"], timer["value"], after or timezone.now())
     except ExpressionError as exc:
         return None, str(exc)
     return due, None if due else _("The start date has passed.")
@@ -546,7 +546,8 @@ def deploy(revision, *, unit):
         elif event["type"] == "message":
             values = {"kind": m.ProcessStartTrigger.Kind.MESSAGE, "message_name": event["message"]}
         elif event["type"] == "timer":
-            due, problem = _first_due(event["timer"])
+            # bpms_engine._next_start counts a cycle without a start from the deployment's creation.
+            due, problem = _first_due(event["timer"], deployment.created_at)
             if problem:  # time passed since the compilation
                 raise ValidationError([f"{ident}: {problem}"])
             values = {"kind": m.ProcessStartTrigger.Kind.TIMER, "next_due": due}

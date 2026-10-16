@@ -196,7 +196,12 @@ def test_a_non_interrupting_cycle_runs_a_parallel_path_three_times_while_the_hos
     instance = begin(owner, process)
     subscription = instance.subscriptions.get()
     assert subscription.repeats_left == 3
-    for _hour in range(4):
+    clock.tick(hours=1)
+    first = BackgroundJob.objects.get(unique_key=f"bpms-timer:{subscription.pk}:0")
+    handlers["bpms.signal"](first.payload)  # delivered again: the worker crashed before recording it
+    subscription.refresh_from_db()
+    assert (instance.tokens.filter(element_id="BE-0504").count(), subscription.repeats_left) == (1, 2)
+    for _hour in range(3):
         clock.tick(hours=1)
     paths = instance.tokens.filter(element_id="BE-0504")
     assert list(paths.values_list("state", "scope")) == [("DONE", None)] * 3
@@ -213,6 +218,33 @@ def test_a_non_interrupting_cycle_runs_a_parallel_path_three_times_while_the_hos
     run_jobs()
     instance.refresh_from_db()
     assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0503")
+
+
+def test_a_task_done_before_its_interrupting_timer_is_due_completes_even_if_its_job_lags(
+    actors, process, clock
+):
+    owner = actors[0]
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(("startEvent", "SE-0501"), user_task("UT-0502"), ("endEvent", "EE-0503"))
+            + boundary("BE-0504", "UT-0502", "duration", "PT1H")
+            + element("endEvent", "EE-0505")
+            + flow("SF-0506", "BE-0504", "EE-0505")
+        ),
+    )
+    instance = begin(owner, process)
+    clock.now = timezone.now() + timedelta(minutes=30)
+    work.transition_task(actor=owner, task=task_at(instance, "UT-0502"), action="done")
+    lagging = BackgroundJob.objects.filter(unique_key__startswith="bpms-task:")
+    assert lagging.update(status="RETRY") == 1  # the module was disabled when it ran
+    clock.tick(hours=1)
+    assert states(instance) == {"SE-0501": "DONE", "UT-0502": "DONE", "EE-0503": "DONE"}
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0503")
+    lagging.update(status="PENDING")
+    run_jobs()
+    assert states(instance)["UT-0502"] == "DONE" and not instance.incidents.exists()
 
 
 def test_a_host_that_completes_first_or_a_cancelled_instance_leaves_its_timer_without_effect(

@@ -7,6 +7,7 @@ expression or path problem opens an incident on its token instead of failing the
 """
 
 import json
+import logging
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -32,6 +33,7 @@ from work.models import Task
 from work.project_services import WorkCalendar, lock_graph
 from work.services import close_source_task, upsert_source_task
 
+logger = logging.getLogger(__name__)
 JOB = "bpms.signal"
 SOURCE = "governance.processtoken"
 MAX_STEPS = 1000
@@ -193,14 +195,26 @@ def start_timers():
     for trigger in m.ProcessStartTrigger.objects.filter(
         kind=m.ProcessStartTrigger.Kind.TIMER, next_due__lte=now
     ).select_related("deployment"):
-        process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
-        if _deployment(process, is_test=False)[0] != trigger.deployment:
-            continue  # suspended, retiring or no longer live: kept for when it is live again
-        key = f"bpms-start-timer:{trigger.pk}:{trigger.next_due.isoformat()}"
-        m.ProcessStartTrigger.objects.filter(pk=trigger.pk).update(next_due=_next_start(trigger, now))
-        if not BackgroundJob.objects.filter(unique_key=key).exists():
-            started.append(str(_start_at(trigger.deployment, trigger.element_id, key=key).pk))
+        try:
+            with transaction.atomic():  # one broken trigger does not hold the others back
+                if instance := _start_timer(trigger, now):
+                    started.append(str(instance.pk))
+        except Exception:
+            logger.exception(
+                "Timer start %s of deployment %s failed.", trigger.element_id, trigger.deployment_id
+            )
     return {"started": started}
+
+
+def _start_timer(trigger, now):
+    process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
+    if _deployment(process, is_test=False)[0] != trigger.deployment:
+        return None  # suspended, retiring or no longer live: kept for when it is live again
+    key = f"bpms-start-timer:{trigger.pk}:{trigger.next_due.isoformat()}"
+    m.ProcessStartTrigger.objects.filter(pk=trigger.pk).update(next_due=_next_start(trigger, now))
+    if BackgroundJob.objects.filter(unique_key=key).exists():
+        return None
+    return _start_at(trigger.deployment, trigger.element_id, key=key)
 
 
 def _next_start(trigger, after):
@@ -211,6 +225,7 @@ def _next_start(trigger, after):
     if kind == "duration":
         return None
     if kind == "cycle" and not (cycle := CYCLE.match(text))["start"]:
+        # The first slot, as bpms_compile.deploy set it: one duration after the deployment's creation.
         first = next_time("duration", cycle["duration"], trigger.deployment.created_at)
         text = f"R{cycle['count']}/{first.isoformat()}/{cycle['duration']}"
     try:
@@ -298,7 +313,7 @@ def signal(payload):
     elif instance.state == RUNNING and kind == "resolve":
         _scope_done(instance, _scope_of(instance.tokens.get(pk=payload["token"])))
     elif instance.state == RUNNING and kind == "timer":
-        _fire(instance, instance.subscriptions.get(pk=payload["subscription"]), payload["n"])
+        _fire(instance, instance.subscriptions.get(pk=payload["subscription"]), payload)
     _run(instance)
     return {"state": ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)}
 
@@ -482,6 +497,7 @@ def _schedule(subscription, n):
         instance=str(subscription.instance_id),
         subscription=str(subscription.pk),
         n=n,
+        due=subscription.due_at.isoformat(),  # a job delivered again after the next firing is stale
     )
 
 
@@ -505,21 +521,26 @@ def _subscribe_timer(token, element_id, event):
     )
 
 
-def _fire(instance, subscription, n):
-    """The ``n``-th firing of an active subscription: its catch event leaves, or its boundary runs."""
+def _fire(instance, subscription, payload):
+    """A due firing of an active subscription: its catch event leaves, or its boundary runs."""
     token = instance.tokens.get(pk=subscription.token_id)
-    if not subscription.active or token.state != WAITING:
+    if not subscription.active or token.state != WAITING or payload["due"] != subscription.due_at.isoformat():
         return
     node = instance.deployment.graph["nodes"][subscription.element_id]
     if node["kind"] != "boundaryEvent":  # the token waits at the catch event itself
         if token.wait == ProcessToken.Wait.EVENT:
+            _detach(token)
             _leave(token, node)
         return
+    if node["cancel"] and token.wait == ProcessToken.Wait.TASK:
+        task = Task.objects.get(source_key=_task_key(token))
+        if task.status == "DONE" and task.closed_at <= subscription.due_at:  # done in time; its job lags
+            return _task_closed(token)
     if node["cancel"]:
         # Phase 5 also cancels a called instance here; _cancel already terminates it.
         _cancel([*_inside(token), token])
     else:
-        _repeat(instance, subscription, n)
+        _repeat(instance, subscription, payload["n"])
     ProcessToken.objects.create(
         instance=instance, element_id=subscription.element_id, scope_id=token.scope_id
     )
