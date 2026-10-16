@@ -178,7 +178,7 @@ def listed(instances):
         instances.select_related("process", "deployment__revision", "started_by")
         .annotate(open_incidents=models.Count("incidents", filter=models.Q(incidents__state="OPEN")))
         .order_by("-started_at", "pk")
-        .defer("deployment__revision__xml")  # lists never draw the diagram
+        .defer("deployment__revision__xml", "variables")  # lists never draw the diagram nor show the data
         .prefetch_related(
             models.Prefetch(
                 "tokens", queryset=ProcessToken.objects.filter(state__in=LIVE_STATES), to_attr="live_tokens"

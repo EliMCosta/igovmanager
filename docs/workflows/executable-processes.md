@@ -96,6 +96,8 @@ An executable TO BE goes live as any process version: a **critical** process thr
 
 Before it goes live, the version can be piloted with **test runs** (the **Test run** box on the process page, or `test: true` in the API): a planned process starts only test instances of its pilot version, and a critical one only once that version is deployed on a test stage. Test instances are marked as such, their tasks are titled "Test", they notify only their starter, create and move no records, call nothing, exchange messages only with other test instances, and are not counted by monitoring.
 
+The owner and the unit of a process decide who operates its instances and whom the engine acts as (the owner creates `createTask` tasks, moves tasks, performs `owner` tasks and gets the incident notices). Once a process has a deployment they change only by its owner or whoever executes processes in its unit: the edit page disables the two fields for anyone else and the API answers 403. A process never deployed keeps changing them as before.
+
 ## Lifecycle effects
 
 - A **suspended** or **retiring** process starts no new instances; running instances continue.
@@ -103,6 +105,12 @@ Before it goes live, the version can be piloted with **test runs** (the **Test r
 - Each instance runs to its end on the deployment it started with, whatever version is adopted later.
 
 Operators (the process owner or process managers of its unit) cancel instances and settle incidents on the instance page: **Retry** enters the element again, **Resolve** ends that path. The API lists incidents with `retryable`, true when Retry is offered. An unexpected error in a step (a bug or a missing record) rolls that step back and opens an INTERNAL incident, with the error logged in full; the instance keeps running otherwise.
+
+## Who sees instance data
+
+The data an instance holds (its variables, which copy record fields, task fields, message payloads and call answers, and the details of its incidents, such as a call's answer or a resolution note) is shown only to its **operators**: the process owner and whoever executes processes in the process unit. Everyone who reads the process, readers and auditors included, sees the instance's state, version, business key, history and waits, and each incident's kind, message and state. A person performing a task sees only the fields of that task. The message of an HTTP incident gives the status alone (`The call answered HTTP 404.`); the first 500 characters of the answer stay in its details.
+
+The API follows the page. Instance lists and the response of a start carry no variables; an instance's own `GET` returns them as `variables` to operators and `null` to the others, and incident `details` are `{}` for the others (MCP reads through the same API). A service account acts on its own roles, not on its owner's: to start instances or send messages it needs the process execute permission itself, for example through the governance manager role. The processing queue masks message payloads and call answers (`payload`, `body`) on its job pages.
 
 ## Monitoring
 

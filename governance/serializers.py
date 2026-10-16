@@ -2270,7 +2270,7 @@ class PlanningNeedDispositionSerializer(ImmutableParentSerializerMixin, serializ
 
 
 class ProcessInstanceSerializer(serializers.ModelSerializer):
-    """An instance as ``bpms_models.listed`` loads it."""
+    """An instance as ``bpms_models.listed`` loads it, without the data it holds."""
 
     version = serializers.CharField(source="deployment.revision.semver", read_only=True)
     subject = serializers.SerializerMethodField()
@@ -2287,7 +2287,6 @@ class ProcessInstanceSerializer(serializers.ModelSerializer):
             "is_test",
             "business_key",
             "subject",
-            "variables",
             "started_at",
             "started_by",
             "ended_at",
@@ -2298,6 +2297,26 @@ class ProcessInstanceSerializer(serializers.ModelSerializer):
 
     def get_subject(self, instance) -> dict | None:
         return {"type": instance.subject_type, "id": instance.subject_id} if instance.subject_type else None
+
+
+def _operates(serializer, process) -> bool:
+    """Instance data is for whoever operates the process; the others read state and history."""
+    from governance.services.bpms_engine import can_start_manually
+
+    return can_start_manually(serializer.context["request"].user, process)
+
+
+class ProcessInstanceDetailSerializer(ProcessInstanceSerializer):
+    """An instance's own page: its variables too, but only for the operators of its process."""
+
+    variables = serializers.SerializerMethodField()
+
+    class Meta(ProcessInstanceSerializer.Meta):
+        fields = (*ProcessInstanceSerializer.Meta.fields, "variables")
+        read_only_fields = fields
+
+    def get_variables(self, instance) -> dict | None:
+        return instance.variables if _operates(self, instance.process) else None
 
 
 class ProcessIncidentSerializer(serializers.ModelSerializer):
@@ -2321,6 +2340,12 @@ class ProcessIncidentSerializer(serializers.ModelSerializer):
             "retryable",
         )
         read_only_fields = fields
+
+    def to_representation(self, incident):
+        data = super().to_representation(incident)
+        if not _operates(self, incident.instance.process):
+            data["details"] = {}  # an answer excerpt, a note: kept for the operators
+        return data
 
     def get_element(self, incident) -> str:
         return incident.instance.element_name(incident.element_id)

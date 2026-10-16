@@ -119,6 +119,29 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
 
 
 @pytest.mark.django_db
+def test_job_views_mask_process_message_payloads_and_http_answers(client, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    grant_job_operation(admin)
+    jobs = [
+        BackgroundJob.objects.create(job_type="bpms.signal", payload=payload, status=JobStatus.SUCCEEDED)
+        for payload in (
+            {"kind": "message", "name": "paid", "payload": {"taxpayer": "TAXPAYER-4411"}},
+            {"kind": "http", "status": 200, "body": "ANSWER-9021"},
+        )
+    ]
+    client.force_login(admin)
+    masked = [
+        {"kind": "message", "name": "paid", "payload": "[protected]"},
+        {"kind": "http", "status": 200, "body": "[protected]"},
+    ]  # the rest of the job stays readable
+    for job, expected in zip(jobs, masked, strict=True):
+        response = client.get(f"/manage/operation/queue/{job.pk}/")
+        assert response.context["sanitized_payload"] == expected
+        page = response.content.decode()
+        assert "TAXPAYER-4411" not in page and "ANSWER-9021" not in page
+
+
+@pytest.mark.django_db
 def test_dead_job_retry_requires_justification(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
     grant_job_operation(admin)

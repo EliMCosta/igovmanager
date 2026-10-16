@@ -18,7 +18,6 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
 from core.models import (
     AccessRole,
-    AccessTokenKind,
     AssignmentSource,
     AuditEvent,
     BackgroundJob,
@@ -206,6 +205,7 @@ from governance.serializers import (
     PlanningTeamMemberSerializer,
     PositionSerializer,
     ProcessIncidentSerializer,
+    ProcessInstanceDetailSerializer,
     ProcessInstanceSerializer,
     ProcessMessageSerializer,
     ProcessStartSerializer,
@@ -733,6 +733,14 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
 
     def perform_update(self, serializer):
         self._check_services(serializer)
+        process, data = serializer.instance, serializer.validated_data
+        moved = ("owner" in data and data["owner"].pk != process.owner_id) or (
+            "unit" in data and data["unit"].pk != process.unit_id
+        )
+        # ponytail: read without locking the process, so a first deployment committed right after lets
+        # one change through; lock the row here if that ever matters.
+        if moved and not bpms_engine.can_change_owner(self.request.user, process):
+            raise PermissionDenied(bpms_engine.OWNER_LOCKED)
         super().perform_update(serializer)
 
     @extend_schema(
@@ -785,15 +793,7 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     def messages(self, request, pk=None):
         """Delivers a message to the instance waiting for it, or starts one at a message start."""
         process = self.get_object()
-        token = getattr(request, "access_token", None)
-        owner = token.user.service_account.owner if token and token.kind == AccessTokenKind.SERVICE else None
-        if not (
-            bpms_engine.can_start_manually(request.user, process)
-            or (owner and bpms_engine.can_start_manually(owner, process))
-        ):
-            raise PermissionDenied(
-                gettext("Only the process owner or its managers can operate its instances.")
-            )
+        bpms_engine.require_operator(request.user, process)  # a service account acts on its own roles
         payload = ProcessMessageSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         idempotency_key = request.headers.get("Idempotency-Key", "").strip()
@@ -857,6 +857,9 @@ class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
     # Whoever reads the instance reaches the action; the engine decides who may operate it.
     action_permission_names = {"cancel": "read"}
+
+    def get_serializer_class(self):
+        return ProcessInstanceDetailSerializer if self.action == "retrieve" else ProcessInstanceSerializer
 
     def get_queryset(self):
         queryset = listed(

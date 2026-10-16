@@ -8,7 +8,7 @@ import pytest
 from django.utils import timezone
 
 from core.jobs import handlers, load_handlers
-from core.models import BackgroundJob, JobStatus
+from core.models import AccessRole, BackgroundJob, Capability, JobStatus, RoleAssignment
 from governance import models as m
 from governance.services import bpm
 from tests.support.bpm import approve, start
@@ -42,6 +42,18 @@ def adopt(actors, process, xml):
     cycle.refresh_from_db()
     bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
     return m.ProcessDeployment.objects.get(revision=cycle.selected)
+
+
+def process_editor(user_factory, *units):
+    """A user who reads and updates processes in ``units`` but cannot execute them: not an operator."""
+    role = AccessRole.objects.create(code="PROCESS_EDIT_ONLY", name="Edit processes")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.update"])
+    )
+    editor = user_factory(role=None)
+    for unit in units:
+        RoleAssignment.objects.create(user=editor, role=role, unit=unit)
+    return editor
 
 
 def run_jobs():

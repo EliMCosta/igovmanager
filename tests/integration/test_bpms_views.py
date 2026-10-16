@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from django.forms.models import model_to_dict
 from django.urls import reverse
 from django.utils import timezone
 
@@ -8,9 +9,10 @@ from core.models import Role
 from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions
-from tests.support.bpms import adopt, implement, run_jobs
+from tests.support.bpms import adopt, implement, process_editor, run_jobs
 from work.models import Task
 
 actors = _fixture_actors
@@ -179,6 +181,33 @@ def test_instances_follow_process_visibility_and_operator_rights(
     assert instance.state == "RUNNING"
 
 
+def test_instance_data_is_shown_only_to_operators(client, actors, process, user_factory):
+    owner, manager = actors
+    adopt(actors, process, flow_of(REVIEW))
+    instance = begin(owner, process, business_key="CASE-9", variables={"taxpayer": "TAXPAYER-4411"})
+    m.ProcessIncident.objects.create(
+        instance=instance,
+        token=instance.tokens.get(element_id="UT-0602"),
+        element_id="UT-0602",
+        kind="HTTP",
+        message="The call answered HTTP 502.",
+        details={"status": 502, "response": "ANSWER-9021", "note": "NOTE-5530"},
+    )
+    page_url = reverse("management:process-instance-detail", args=[instance.pk])
+    data = ("TAXPAYER-4411", "ANSWER-9021", "NOTE-5530")
+
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    page = client.get(page_url).content.decode()
+    assert "CASE-9" in page and "Running" in page  # the state and the business key
+    assert "The call answered HTTP 502." in page and "BPM.UT-0602" in page  # the incident, where it is
+    assert not any(value in page for value in data) and 'id="variables-heading"' not in page
+
+    for operator in (owner, manager):  # the process owner, and whoever executes processes in its unit
+        client.force_login(operator)
+        page = client.get(page_url).content.decode()
+        assert all(value in page for value in data) and 'id="variables-heading"' in page
+
+
 def test_the_instance_list_filters_by_process_state_and_test(client, actors, process):
     owner = actors[0]
     adopt(actors, process, flow_of(REVIEW))
@@ -227,3 +256,38 @@ def test_another_unit_cannot_settle_incidents(client, actors, process, user_fact
         )
     incident.refresh_from_db()
     assert incident.state == "OPEN"
+
+
+def test_the_owner_and_unit_of_an_executable_process_change_only_through_its_operators(
+    client, actors, process, user_factory, other_unit
+):
+    owner, manager = actors
+    unit = process.unit
+    editor = process_editor(user_factory, unit, other_unit)
+    documentary = another(process, "DOC")  # never deployed
+    adopt(actors, process, flow_of(REVIEW))
+
+    def edit(user, target, **changes):
+        client.force_login(user)
+        url = reverse("management:process-edit", args=[target.pk])
+        target.refresh_from_db()
+        data = {key: value for key, value in model_to_dict(target).items() if value is not None}
+        return client.get(url), client.post(url, {**data, "name": "Renamed", **changes})
+
+    page, posted = edit(editor, process, owner=editor.pk, unit=other_unit.pk)
+    fields = page.context["form"].fields
+    assert fields["owner"].disabled and fields["unit"].disabled
+    assert "change the owner and unit of a process the platform executes" in page.content.decode()
+    process.refresh_from_db()
+    assert posted.status_code == 302 and process.name == "Renamed"  # the rest of the form still saves
+    assert (process.owner, process.unit) == (owner, unit)
+
+    page, posted = edit(editor, documentary, owner=editor.pk, unit=other_unit.pk)
+    fields = page.context["form"].fields
+    assert not fields["owner"].disabled and not fields["unit"].disabled
+    documentary.refresh_from_db()
+    assert (documentary.owner, documentary.unit) == (editor, other_unit)  # as before, when never deployed
+
+    page, posted = edit(manager, process, owner=manager.pk)  # executes processes in the unit
+    process.refresh_from_db()
+    assert not page.context["form"].fields["owner"].disabled and process.owner == manager

@@ -160,6 +160,17 @@ def require_operator(user, process):
         raise PermissionDenied(_("Only the process owner or its managers can operate its instances."))
 
 
+OWNER_LOCKED = gettext_lazy(
+    "Only the process owner or its managers can change the owner and unit of a process the platform executes."
+)
+
+
+def can_change_owner(user, process) -> bool:
+    """The owner and the unit of a process the platform executes decide who operates it (and who the
+    engine acts as): only its operators change them. A process never deployed is documentary."""
+    return not process.deployments.exists() or can_start_manually(user, process)
+
+
 # Service functions -------------------------------------------------------------------------
 
 
@@ -1588,9 +1599,9 @@ def _http_done(token, payload):
         except ValidationError as exc:
             return _incident(token, Kind.VARIABLES, exc.messages[0])
         return _leave(token, node)
-    response = body[:500]
+    response = body[:500]  # only the incident's details keep it: the message is notified to the owner
     message = (
-        _("The call answered HTTP %(status)s: %(response)s") % {"status": status, "response": response}
+        _("The call answered HTTP %(status)s.") % {"status": status}
         if status
         else _("The call failed: %(reason)s") % {"reason": response}
     )

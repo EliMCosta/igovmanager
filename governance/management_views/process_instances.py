@@ -215,11 +215,11 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
             "live": live,
             "history": [token for token in tokens if token.state not in LIVE_STATES],
-            "variables": _variables(instance.variables),
+            "variables": _variables(instance.variables) if can_operate else None,
             "waits": waits,
             "incidents": incidents,
             "can_cancel": can_operate and instance.state == ProcessInstance.State.RUNNING,
-            "can_settle": can_operate,
+            "can_operate": can_operate,  # instance data and incident details are for the operators
             "editor_config": {
                 "xml": instance.deployment.revision.xml,
                 "editable": False,

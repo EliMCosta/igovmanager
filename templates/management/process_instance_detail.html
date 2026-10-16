@@ -73,8 +73,11 @@
   <div class="border-l-2 pl-3 mb-3">
     <p><strong>{{ incident.get_kind_display }}</strong> · {{ incident.code|record_code }}{% if incident.name != incident.code %} · {{ incident.name }}{% endif %} · <span class="ui-badge ui-tone-{% if incident.state == 'OPEN' %}danger{% else %}secondary{% endif %}">{{ incident.get_state_display }}</span> · {{ incident.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
     <p class="preline">{{ incident.message }}</p>
+    {% if can_operate %}
+    {% if incident.details.status and incident.details.response %}<p class="text-muted preline">{% translate "Response" %}: {{ incident.details.response }}</p>{% endif %}
     {% if incident.details.note %}<p class="text-muted">{% translate "Note" %}: {{ incident.details.note }}</p>{% endif %}
-    {% if can_settle and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">
+    {% endif %}
+    {% if can_operate and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">
       {% if incident.retryable %}<form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Retry" %}</button></form>{% endif %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-secondary">{% translate "Resolve" %}</summary>
@@ -100,6 +103,7 @@
 </section>
 {% endif %}
 
+{% if can_operate %}
 <section class="panel mb-4" aria-labelledby="variables-heading">
   <h2 id="variables-heading">{% translate "Variables" %}</h2>
   {% if variables %}
@@ -111,6 +115,7 @@
   </table></div>
   {% else %}<p>{% translate "No variables." %}</p>{% endif %}
 </section>
+{% endif %}
 
 <details class="panel mb-4"{% if history|length <= 5 %} open{% endif %}>
   <summary>{% translate "History" %} ({{ history|length }})</summary>

@@ -318,6 +318,7 @@ SPECTACULAR_SETTINGS = {
         "GRCReportKindEnum": "governance.grc_models.REPORT_KINDS",
         "TaskActionEnum": ["start", "wait", "block", "done", "cancel", "reopen"],
         "FindingDispositionDecisionEnum": ["CORRECT", "REPLAN", "KEEP"],
+        "ProcessInstanceStateEnum": "governance.bpms_models.ProcessInstance.State",
     },
 }
 

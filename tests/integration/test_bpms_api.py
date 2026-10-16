@@ -4,9 +4,10 @@ from django.utils import timezone
 from core.models import Role
 from governance import models as m
 from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import adopt, process_editor, run_jobs
 from work.models import Task
 
 actors = _fixture_actors
@@ -36,23 +37,26 @@ def start(client, process, **payload):
     )
 
 
-def test_start_with_variables_lists_and_retrieves_the_instance(client, actors, process, live):
+def test_start_with_variables_lists_and_retrieves_the_instance(client, actors, process, live, user_factory):
     client.force_login(actors[0])
     response = start(client, process, business_key="API-1", variables={"amount": 3}, test=True)
     assert response.status_code == 201, response.content
     data = response.json()
-    assert (data["business_key"], data["variables"], data["is_test"], data["state"]) == (
-        "API-1",
-        {"amount": 3},
-        True,
-        "RUNNING",
-    )
+    assert (data["business_key"], data["is_test"], data["state"]) == ("API-1", True, "RUNNING")
+    assert "variables" not in data  # only an instance's own page carries them
     assert data["version"] == live.revision.semver and data["process"] == str(process.pk)
     run_jobs()
     item = client.get(f"{INSTANCES}{data['id']}/").json()
     assert item["current_elements"] == ["Review"] and item["open_incidents"] == 0
+    assert item["variables"] == {"amount": 3}
     listed = client.get(f"/api/v1/portfolio/processes/{process.pk}/instances/").json()
     assert [row["id"] for row in listed["results"]] == [data["id"]]
+    rows = listed["results"] + client.get(INSTANCES).json()["results"]
+    assert len(rows) == 2 and all("variables" not in row for row in rows)
+
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))  # reads the instance, not its data
+    seen = client.get(f"{INSTANCES}{data['id']}/").json()
+    assert (seen["business_key"], seen["state"], seen["variables"]) == ("API-1", "RUNNING", None)
 
 
 def test_start_refusals(client, actors, process, live, user_factory):
@@ -117,6 +121,14 @@ def test_cancel_and_incident_retry_and_resolve(client, actors, process, live, us
     resolved = client.post(resolve, {"note": "Settled"}, content_type="application/json")
     assert resolved.status_code == 200 and resolved.json()["details"]["note"] == "Settled"
     assert client.post(resolve, {"note": "Again"}, content_type="application/json").status_code == 400
+    assert client.get(f"{INCIDENTS}{incidents[second]['id']}/").json()["details"] == {"note": "Settled"}
+
+    client.force_login(viewer)  # sees the incident, not its details
+    seen = client.get(f"{INCIDENTS}{incidents[second]['id']}/").json()
+    assert (seen["kind"], seen["state"], seen["details"]) == ("TASK_CANCELLED", "RESOLVED", {})
+    rows = client.get(INCIDENTS).json()["results"]
+    assert len(rows) == 2 and all(row["details"] == {} for row in rows)
+    client.force_login(actors[0])
 
     cancel = f"{INSTANCES}{first}/cancel/"
     assert client.post(cancel, {}, content_type="application/json").status_code == 400
@@ -166,3 +178,36 @@ def test_another_unit_cannot_reach_instances_or_incidents(
         assert client.post(url, body, content_type="application/json").status_code == 404, url
     incident.refresh_from_db()
     assert incident.state == "OPEN"
+
+
+def test_the_owner_and_unit_of_an_executable_process_change_only_through_its_operators(
+    client, actors, process, live, user_factory, other_unit
+):
+    owner, manager = actors
+    unit = process.unit
+    editor = process_editor(user_factory, unit, other_unit)  # reads and updates, cannot execute
+    documentary = another(process, "DOC")  # never deployed
+
+    def patch(user, target, **changes):
+        client.force_login(user)
+        return client.patch(
+            f"/api/v1/portfolio/processes/{target.pk}/", changes, content_type="application/json"
+        )
+
+    for changes in ({"owner": editor.pk}, {"unit": str(other_unit.pk)}):
+        assert patch(editor, process, **changes).status_code == 403, changes
+    process.refresh_from_db()
+    assert (process.owner, process.unit) == (owner, unit)
+    # Values that stay the same are no change: a full update by the editor goes through.
+    same = patch(editor, process, name="Renamed", owner=owner.pk, unit=str(unit.pk))
+    assert same.status_code == 200, same.content
+
+    changed = patch(editor, documentary, owner=editor.pk, unit=str(other_unit.pk))
+    documentary.refresh_from_db()
+    assert changed.status_code == 200 and (documentary.owner, documentary.unit) == (editor, other_unit)
+
+    assert patch(manager, process, owner=manager.pk).status_code == 200  # executes processes in the unit
+    m.ITProcess.objects.filter(pk=process.pk).update(owner=editor)
+    assert patch(editor, process, unit=str(other_unit.pk)).status_code == 200  # the owner operates it
+    process.refresh_from_db()
+    assert (process.owner, process.unit) == (editor, other_unit)

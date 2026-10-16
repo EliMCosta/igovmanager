@@ -69896,8 +69896,9 @@ msgstr "O caminho sai da origem do conector."
 msgid "The response exceeds 64 KB."
 msgstr "A resposta excede 64 KB."
 
-msgid "The call answered HTTP %(status)s: %(response)s"
-msgstr "A chamada respondeu HTTP %(status)s: %(response)s"
+#, python-format
+msgid "The call answered HTTP %(status)s."
+msgstr "A chamada respondeu HTTP %(status)s."
 
 msgid "The call failed: %(reason)s"
 msgstr "A chamada falhou: %(reason)s"
@@ -69990,3 +69991,6 @@ msgstr "Erro interno"
 #, python-format
 msgid "Unexpected error: %(error)s"
 msgstr "Erro inesperado: %(error)s"
+
+msgid "Only the process owner or its managers can change the owner and unit of a process the platform executes."
+msgstr "Somente o dono do processo ou seus gestores podem alterar o responsável e a unidade de um processo executado pela plataforma."

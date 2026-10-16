@@ -64,7 +64,7 @@ from governance.models import (
     net_financial_amount,
 )
 from governance.process_catalog import platform_process_groups
-from governance.services import process_execution
+from governance.services import bpms_engine, process_execution
 from governance.services.contracts import scoped_suppliers
 from governance.services.objectives import objective_catalog
 from governance.services.portfolio import allowed_lifecycle_targets, hide_retired_choices
@@ -272,6 +272,10 @@ def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> IT
     )
     _limit_form_units(form, request.user, CapabilityCode.PROCESSES_MANAGE, action=action)
     hide_retired_choices(form, ("services", "parent"))
+    if instance and not bpms_engine.can_change_owner(request.user, instance):
+        for name in ("owner", "unit"):
+            form.fields[name].disabled = True
+            form.fields[name].help_text = bpms_engine.OWNER_LOCKED
     return form
 
 

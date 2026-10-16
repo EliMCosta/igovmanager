@@ -289,8 +289,10 @@ def test_a_404_without_boundary_is_an_incident_and_retry_calls_again(actors, pro
     instance.refresh_from_db()
     found = incident(instance)
     assert (instance.state, found.kind) == ("RUNNING", "HTTP")
-    assert found.details == {"status": 404, "response": "x" * 500}
-    assert found.message == f"The call answered HTTP 404: {'x' * 500}"
+    assert found.details == {"status": 404, "response": "x" * 500}  # the answer stays with the operators
+    assert found.message == "The call answered HTTP 404."
+    # What reaches the owner's notice (and email) is the message alone.
+    assert Notification.objects.get(dedup_key=f"bpms-incident:{found.pk}").message == found.message
 
     engine.retry(owner, found)
     sent = run_with(httpx.Response(200, json=[1]))

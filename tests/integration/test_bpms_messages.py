@@ -320,20 +320,27 @@ def test_the_messages_api_is_idempotent_and_answers_404_409_and_403(client, acto
     assert post(client, process, name="paid", correlation_key="K-3").status_code == 403
 
 
-def test_a_service_token_sends_messages_with_its_owner_rights(client, actors, process, user_factory):
+@pytest.mark.parametrize(
+    ("role", "expected"), [(Role.VIEWER, 403), (Role.GOVERNANCE_MANAGER, 202)], ids=["viewer", "manager"]
+)
+def test_a_service_account_sends_messages_with_its_own_rights(
+    client, actors, process, user_factory, role, expected
+):
     deploy(actors, process, MESSAGE_START)
     admin = user_factory(role=Role.ADMIN)
-    _token, raw = service_token(admin, role=Role.VIEWER, allow_write=True)
-    m.ITProcess.objects.filter(pk=process.pk).update(owner=admin)  # the token's owner may start it
+    _token, raw = service_token(admin, role=role, allow_write=True)
+    # Its owner operates the process, but the account acts on what its own roles allow.
+    m.ITProcess.objects.filter(pk=process.pk).update(owner=admin)
     response = client.post(
         f"/api/v1/portfolio/processes/{process.pk}/messages/",
         {"name": "paid", "correlation_key": "S-1"},
         content_type="application/json",
         **bearer(raw),
     )
-    assert response.status_code == 202, response.content
+    assert response.status_code == expected, response.content
     run_jobs()
-    assert process.instances.get().state == "COMPLETED"
+    assert process.instances.count() == (1 if expected == 202 else 0)  # started, and ran to its end
+    assert not process.instances.exclude(state="COMPLETED").exists()
 
 
 def test_the_process_page_shows_where_a_message_start_is_posted(client, actors, process):
@@ -514,7 +521,7 @@ def test_the_starter_task_of_a_service_account_start_goes_to_the_process_owner(
         chain(element("startEvent", "SE-0691", message("SE-0691")), review, ("endEvent", "EE-0692")),
     )
     admin = user_factory(role=Role.ADMIN)
-    token, raw = service_token(admin, role=Role.VIEWER, allow_write=True)
+    token, raw = service_token(admin, role=Role.GOVERNANCE_MANAGER, allow_write=True)
     m.ITProcess.objects.filter(pk=process.pk).update(owner=admin)
     response = client.post(
         f"/api/v1/portfolio/processes/{process.pk}/messages/",
