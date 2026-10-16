@@ -349,6 +349,8 @@ BPMS_ALLOWED_ORIGINS = set(filter(None, os.getenv("BPMS_ALLOWED_ORIGINS", "").sp
 BPMS_ALLOWED_PRIVATE_ORIGINS = set(filter(None, os.getenv("BPMS_ALLOWED_PRIVATE_ORIGINS", "").split(",")))
 # Days a finished process instance keeps its variables, incident details, message keys, jobs and notices.
 BPMS_RETENTION_DAYS = int(os.getenv("BPMS_RETENTION_DAYS", "365"))
+if BPMS_RETENTION_DAYS < 1:  # a typo must not wipe every finished instance and engine job on the next run
+    raise ImproperlyConfigured("BPMS_RETENTION_DAYS must be at least 1")
 
 # Recoverable credentials use independently provisioned keys, never SECRET_KEY.
 _encryption_inline = os.getenv("CREDENTIAL_ENCRYPTION_KEYS", "").strip()

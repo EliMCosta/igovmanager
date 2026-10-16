@@ -702,18 +702,14 @@ def purge():
     is the one real exception: it is remembered for the retention period only.
     """
     cutoff = timezone.now() - timedelta(days=settings.BPMS_RETENTION_DAYS)
-    # The worker runs this outside a transaction, so each delete commits alone and never holds job rows
-    # while it waits for the graph lock: the job page's retry takes them in that order.
-    jobs = BackgroundJob.objects.filter(
-        job_type__startswith="bpms.", status__in=[JobStatus.SUCCEEDED, JobStatus.DEAD], finished_at__lt=cutoff
-    ).delete()[0]
-    notices = Notification.objects.filter(dedup_key__startswith="bpms-", created_at__lt=cutoff).delete()[0]
+    # ponytail: the updates run as one transaction under the graph lock (300 ended instances took 0.35 s on
+    # PostgreSQL) and the deletes load every matching row, because the audit post_delete receiver
+    # (``audit_delete``, core/signals.py) disables Django's fast delete; batch by pk if a first run after a
+    # long gap, a long backlog or a lowered BPMS_RETENTION_DAYS makes either large.
     with transaction.atomic():
         lock_graph()  # before the instance rows, as every engine write
         ended = ProcessInstance.objects.filter(ended_at__lt=cutoff)
-        # ponytail: all ended instances in one transaction under the graph lock (300 took 0.35 s on
-        # PostgreSQL), batch by pk if a first run after a long gap is large
-        return {
+        cleared = {
             "instances": ended.exclude(variables={}).update(variables={}),
             "incidents": ProcessIncident.objects.filter(instance__in=ended)
             .exclude(details={})
@@ -721,9 +717,15 @@ def purge():
             "waits": ProcessSubscription.objects.filter(instance__in=ended)
             .exclude(correlation="")
             .update(correlation=""),
-            "jobs": jobs,
-            "notices": notices,
         }
+    # After the case data above, so a slow delete never holds it back. The worker runs this outside a
+    # transaction, so each delete commits alone and never holds job rows while it waits for the graph
+    # lock: the job page's retry takes them in that order.
+    jobs = BackgroundJob.objects.filter(
+        job_type__startswith="bpms.", status__in=[JobStatus.SUCCEEDED, JobStatus.DEAD], finished_at__lt=cutoff
+    ).delete()[0]
+    notices = Notification.objects.filter(dedup_key__startswith="bpms-", created_at__lt=cutoff).delete()[0]
+    return {**cleared, "jobs": jobs, "notices": notices}
 
 
 # Entering and leaving elements ----------------------------------------------------------------

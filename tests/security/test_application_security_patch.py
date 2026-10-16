@@ -412,6 +412,9 @@ def test_webhook_provisioning_secret_is_returned_only_on_create(client, user_fac
     assert client.post(url, {"connection": str(glpi.pk), "item_type": "Ticket"}).status_code == 403
 
 
+RETENTION_SCENARIOS = {"retention_zero": "0", "retention_negative": "-30", "retention_configured": "30"}
+
+
 @pytest.mark.parametrize(
     "scenario",
     [
@@ -422,6 +425,7 @@ def test_webhook_provisioning_secret_is_returned_only_on_create(client, user_fac
         "plain_ldap",
         "valid_default",
         "explicit_development",
+        *RETENTION_SCENARIOS,
     ],
 )
 def test_security_configuration_fails_closed_in_subprocess(scenario):
@@ -451,6 +455,8 @@ def test_security_configuration_fails_closed_in_subprocess(scenario):
         env["LDAP_URI"] = "ldap://directory.example"
     elif scenario == "explicit_development":
         env.update(DJANGO_DEBUG="true", LDAP_URI="ldap://directory.example")
+    elif scenario in RETENTION_SCENARIOS:  # below a day, the next purge would wipe every finished instance
+        env["BPMS_RETENTION_DAYS"] = RETENTION_SCENARIOS[scenario]
     result = subprocess.run(
         [sys.executable, "-c", "from config import settings; print(settings.DEBUG)"],
         env=env,
@@ -458,7 +464,7 @@ def test_security_configuration_fails_closed_in_subprocess(scenario):
         text=True,
         timeout=10,
     )
-    if scenario in {"valid_default", "explicit_development"}:
+    if scenario in {"valid_default", "explicit_development", "retention_configured"}:
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == str(scenario == "explicit_development")
     else:

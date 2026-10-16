@@ -209,6 +209,26 @@ def test_a_client_idempotency_key_is_remembered_for_the_retention_period(actors,
     assert forgotten.value.code == "missing"
 
 
+def test_the_purge_job_runs_while_the_processes_module_is_disabled(actors, process, settings):
+    """Retention applies to the data already held, so unlike its bpms.* neighbours the job is not gated."""
+    from core.jobs import handlers, load_handlers
+    from core.models import ModuleConfiguration
+
+    settings.BPMS_RETENTION_DAYS = DAYS
+    deploy(actors, process)
+    old = ended(actors[0], process, "A")
+    age(DAYS + 1)
+    load_handlers()
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+
+    with pytest.raises(RuntimeError, match="processes module is disabled"):
+        handlers["bpms.signal"]({"kind": "start", "instance": str(old.pk)})  # the module is off
+    assert handlers["bpms.purge"]({})["instances"] == 1
+
+    old.refresh_from_db()
+    assert old.variables == {}
+
+
 @pytest.mark.postgres
 def test_the_purge_locks_the_graph_before_the_instance_rows(actors, process, settings):
     from tests.support.lock_order import GRAPH_LOCK, advisory, requested_in_order, row_lock

@@ -107,7 +107,7 @@ Sources: [worker](../../core/management/commands/runworker.py), [heartbeat](../.
 | `RELEASE_ALLOWED_PRIVATE_ORIGINS` | Empty | Additional private executor origin permission. |
 | `BPMS_ALLOWED_ORIGINS` | Empty | HTTPS origins process connectors may call (service tasks and sends). |
 | `BPMS_ALLOWED_PRIVATE_ORIGINS` | Empty | Process connector origins that may resolve to private or loopback addresses. |
-| `BPMS_RETENTION_DAYS` | `365` | Days a finished process instance keeps its variables, incident details and message keys, and the engine keeps its finished jobs and notices; a daily purge then clears them. State, history and the audit trail stay; backups keep their own copies under their own retention. See [retention](../workflows/executable-processes.md#retention-of-finished-instances). |
+| `BPMS_RETENTION_DAYS` | `365` | Days (at least 1; startup refuses less) a finished process instance keeps its variables, incident details and message keys, and the engine keeps its finished jobs and notices; a daily purge then clears them. State, history and the audit trail stay; backups keep their own copies under their own retention. See [retention](../workflows/executable-processes.md#retention-of-finished-instances). |
 | `RELEASE_CALLBACK_BASE_URL` | Empty | Public base URL used for release callbacks/artifact links. |
 
 Connection/executor tokens and webhook secrets live in encrypted application records, not a single global environment token. See [integration contracts](integrations.md).
