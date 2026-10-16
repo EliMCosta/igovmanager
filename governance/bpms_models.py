@@ -152,6 +152,8 @@ class ProcessToken(TimeStampedUUIDModel):
     )
     entered_at = models.DateTimeField(default=timezone.now)
     left_at = models.DateTimeField(null=True, blank=True)
+    # What happened that the state does not say, e.g. a message recorded but delivered outside.
+    note = models.CharField(max_length=255, blank=True)
 
     class Meta:
         verbose_name = _("Process token")

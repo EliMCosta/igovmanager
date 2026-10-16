@@ -69248,3 +69248,33 @@ msgstr "Ejecutado fuera de la plataforma; una versión piloto está en prueba"
 
 msgid "The diagram could not be displayed."
 msgstr "No se pudo mostrar el diagrama."
+
+msgid "A message payload must be a record of named values."
+msgstr "El contenido de un mensaje debe ser un registro de valores con nombre."
+
+msgid "More than one process instance waits for this message; use a more specific correlation key."
+msgstr "Más de una instancia de proceso espera este mensaje; use una clave de correlación más específica."
+
+msgid "No process instance is waiting for this message."
+msgstr "Ninguna instancia de proceso espera este mensaje."
+
+msgid "Recorded, delivered outside the platform."
+msgstr "Registrado; entregado fuera de la plataforma."
+
+msgid "Processes call each other more than 10 levels deep."
+msgstr "Los procesos se llaman entre sí en más de 10 niveles."
+
+msgid "The called process needs exactly one start event without a trigger."
+msgstr "El proceso llamado necesita exactamente un evento de inicio sin disparador."
+
+msgid "The called process instance was terminated."
+msgstr "La instancia del proceso llamado fue terminada."
+
+msgid "A correlation key is limited to 120 characters."
+msgstr "Una clave de correlación tiene como máximo 120 caracteres."
+
+msgid "Choose who performs this task in the lane."
+msgstr "Elija en el carril quién realiza esta tarea."
+
+msgid "Use at most 120 characters."
+msgstr "Use como máximo 120 caracteres."

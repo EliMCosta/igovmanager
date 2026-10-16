@@ -11,13 +11,14 @@ from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext, gettext_lazy
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
 from core.models import (
     AccessRole,
+    AccessTokenKind,
     AssignmentSource,
     AuditEvent,
     BackgroundJob,
@@ -206,6 +207,7 @@ from governance.serializers import (
     PositionSerializer,
     ProcessIncidentSerializer,
     ProcessInstanceSerializer,
+    ProcessMessageSerializer,
     ProcessStartSerializer,
     PublicationSerializer,
     ReferenceValueSerializer,
@@ -709,7 +711,7 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     serializer_class = ITProcessSerializer
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
     # Whoever reads the process reaches its instances; the engine decides who may start one.
-    action_permission_names = {"instances": "read"}
+    action_permission_names = {"instances": "read", "messages": "read"}
 
     def _check_services(self, serializer):
         allowed = scope_queryset(
@@ -766,10 +768,57 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
             status=status.HTTP_201_CREATED,
         )
 
+    @extend_schema(
+        request=ProcessMessageSerializer,
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=False)],
+        responses={
+            202: inline_serializer(
+                "ProcessMessageResult",
+                {"instance": serializers.UUIDField(), "started": serializers.BooleanField()},
+            )
+        },
+    )
+    @decorators.action(detail=True, methods=["post"])
+    def messages(self, request, pk=None):
+        """Delivers a message to the instance waiting for it, or starts one at a message start."""
+        process = self.get_object()
+        token = getattr(request, "access_token", None)
+        owner = token.user.service_account.owner if token and token.kind == AccessTokenKind.SERVICE else None
+        if not (
+            bpms_engine.can_start_manually(request.user, process)
+            or (owner and bpms_engine.can_start_manually(owner, process))
+        ):
+            raise PermissionDenied(
+                gettext("Only the process owner or its managers can operate its instances.")
+            )
+        payload = ProcessMessageSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+        if len(idempotency_key) > 120:
+            raise serializers.ValidationError({"Idempotency-Key": gettext("Use at most 120 characters.")})
+        try:
+            result = bpms_engine.correlate(
+                request.user,
+                process,
+                name=payload.validated_data["name"],
+                key=payload.validated_data["correlation_key"],
+                payload=payload.validated_data["payload"],
+                idempotency_key=idempotency_key or None,
+            )
+        except DjangoValidationError as exc:
+            refusal = NothingWaiting if exc.code == "missing" else StartBlocked
+            raise refusal(exc.messages[0]) from exc
+        return response.Response(result, status=status.HTTP_202_ACCEPTED)
+
 
 class StartBlocked(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "start_blocked"
+
+
+class NothingWaiting(APIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_code = "not_waiting"
 
 
 def _readable_processes(queryset, user, field):

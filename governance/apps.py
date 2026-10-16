@@ -17,7 +17,9 @@ class GovernanceConfig(AppConfig):
         flow_types.register()
 
         from core.audit import audit_observers
+        from governance.services.bpms_engine import observe as start_triggered_processes
         from governance.services.process_execution import observe
 
-        if observe not in audit_observers:
-            audit_observers.append(observe)
+        for observer in (observe, start_triggered_processes):
+            if observer not in audit_observers:
+                audit_observers.append(observer)

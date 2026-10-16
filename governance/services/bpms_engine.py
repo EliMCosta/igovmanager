@@ -10,16 +10,18 @@ import json
 import logging
 from datetime import timedelta
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.models import AccessRole, BackgroundJob, CapabilityCode, NotificationSeverity
+from core.models import AccessRole, AuditEvent, BackgroundJob, CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
 from governance import models as m
@@ -38,9 +40,11 @@ JOB = "bpms.signal"
 SOURCE = "governance.processtoken"
 MAX_STEPS = 1000
 MAX_VARIABLES = 256 * 1024
+MAX_DEPTH = 10
 RUNNING, ACTIVE, WAITING, DONE, CANCELLED = "RUNNING", "ACTIVE", "WAITING", "DONE", "CANCELLED"
 LIVE = (ACTIVE, WAITING)
 Kind = ProcessIncident.Kind
+Starts = m.ProcessStartTrigger.Kind
 
 
 def instance_url(instance):
@@ -155,6 +159,7 @@ def _start_at(
     is_test=False,
     subject=None,
     key=None,
+    parent_token=None,
 ):
     """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks."""
     variables = {} if variables is None else variables
@@ -172,6 +177,8 @@ def _start_at(
         variables=variables,
         is_test=is_test,
         started_by=actor,
+        parent=parent_token and parent_token.instance,
+        parent_token=parent_token,
     )
     ProcessToken.objects.create(instance=instance, element_id=element_id)
     record_transition(
@@ -191,9 +198,9 @@ def start_timers():
     now, started = timezone.now(), []
     # ponytail: triggers of deployments no longer live stay due and are re-read each minute; filter
     # them in the query if old timer deployments pile up.
-    for trigger in m.ProcessStartTrigger.objects.filter(
-        kind=m.ProcessStartTrigger.Kind.TIMER, next_due__lte=now
-    ).select_related("deployment"):
+    for trigger in m.ProcessStartTrigger.objects.filter(kind=Starts.TIMER, next_due__lte=now).select_related(
+        "deployment"
+    ):
         try:
             with transaction.atomic():  # one broken trigger does not hold the others back
                 if instance := _start_timer(trigger, now):
@@ -245,9 +252,13 @@ def cancel(actor, instance, *, reason):
     require_operator(actor, instance.process)
     if instance.state != RUNNING:
         raise ValidationError(_("Only a running instance can be cancelled."))
-    _finish(instance, ProcessInstance.State.TERMINATED, actor, reason=reason)
-    _cancel(instance.tokens.filter(state__in=LIVE))
+    _terminate(instance, actor, reason=reason)
     return instance
+
+
+def _terminate(instance, actor=None, **metadata):
+    _finish(instance, ProcessInstance.State.TERMINATED, actor, **metadata)
+    _cancel(instance.tokens.filter(state__in=LIVE))
 
 
 def _settle(actor, incident, **details):
@@ -294,25 +305,190 @@ def resolve(actor, incident, *, note):
     return incident
 
 
+# Messages -----------------------------------------------------------------------------------
+
+
+@transaction.atomic
+def correlate(actor, process, *, name, key, payload, idempotency_key=None):
+    """Delivers a message to the one instance of ``process`` waiting for it, else starts one at a
+    message start of its live deployment; messages are not buffered.
+
+    Refusals are ValidationErrors coded "missing" (nothing waits), "ambiguous" or "blocked". A
+    repeated ``idempotency_key`` returns the first result: the enqueued job's key and payload keep it.
+    """
+    lock_graph()
+    if not isinstance(payload, dict):
+        raise ValidationError(_("A message payload must be a record of named values."))
+    check_variables_size(payload)
+    _check_key(key)
+    job_key = idempotency_key and f"bpms-msg:{process.pk}:{idempotency_key}"
+    done = (
+        job_key and BackgroundJob.objects.filter(unique_key=job_key).values_list("payload", flat=True).first()
+    )
+    if done:
+        return {"instance": done["instance"], "started": done["kind"] == "start"}
+    waiting = list(
+        ProcessSubscription.objects.filter(
+            kind=ProcessSubscription.Kind.MESSAGE,
+            active=True,
+            message_name=name,
+            correlation=key,
+            instance__process=process,
+            instance__state=RUNNING,
+        )[:2]
+    )
+    if len(waiting) > 1:
+        raise ValidationError(
+            _("More than one process instance waits for this message; use a more specific correlation key."),
+            code="ambiguous",
+        )
+    if waiting:
+        instance = str(waiting[0].instance_id)
+        _enqueue(job_key, kind="message", instance=instance, subscription=str(waiting[0].pk), payload=payload)
+        return {"instance": instance, "started": False}
+    deployment = live_deployment(process)
+    trigger = deployment and deployment.triggers.filter(kind=Starts.MESSAGE, message_name=name).first()
+    if not trigger:
+        raise ValidationError(_("No process instance is waiting for this message."), code="missing")
+    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    if blocker := start_blocker(process, is_test=False):
+        raise ValidationError(blocker, code="blocked")
+    instance = _start_at(
+        deployment, trigger.element_id, actor=actor, variables=payload, business_key=key, key=job_key
+    )
+    return {"instance": str(instance.pk), "started": True}
+
+
+def _deliver(payload):
+    """A send job: the message goes to the target process; a refusal is an incident of the sender,
+    whose instance this job does not lock."""
+    token = ProcessToken.objects.select_related("instance").get(pk=payload["token"])
+    try:
+        return correlate(
+            None,
+            m.ITProcess.objects.get(pk=payload["process"]),
+            name=payload["name"],
+            key=payload["correlation"],
+            payload=payload["payload"],
+        )
+    except ValidationError as exc:
+        _open(token.instance, token, Kind.SERVICE, exc.messages[0])
+        return {"refused": exc.messages[0]}
+
+
+# Application-event and conditional starts ---------------------------------------------------
+
+# What a record event hands to the process it starts (``record`` variable) and its condition.
+TRIGGER_FIELDS = {
+    "work.task": [
+        *("title", "status", "priority", "kind", "unit", "project", "template", "assignee"),
+        *("start_date", "due_date"),
+    ],
+    "work.project": [
+        *("code", "title", "status", "priority", "unit", "manager", "planned_start", "planned_end"),
+        "completed_at",
+    ],
+    "governance.changeassessment": [
+        *("title", "status", "unit", "change_type", "owner", "requester", "likelihood", "impact_score"),
+        *("planned_start", "planned_end"),
+    ],
+    "governance.contract": [
+        *("number", "year", "object", "status", "phase", "unit", "supplier", "current_value"),
+        *("current_end_date", "active"),
+    ],
+}
+RECORD_KINDS = {"CREATE": "record.created", "UPDATE": "record.updated"}
+TRIGGER_EVENTS = {(object_type, action) for object_type in TRIGGER_FIELDS for action in RECORD_KINDS}
+
+
+def _record(object_type, values):
+    return {field: values.get(field) for field in TRIGGER_FIELDS[object_type]}
+
+
+def _condition(trigger, object_type, values):
+    try:
+        return bool(evaluate(trigger.condition, {"record": _record(object_type, values)}))
+    except ExpressionError:
+        return False
+
+
+def observe(event):
+    """Audit observer: enqueues the starts an audited record event triggers.
+
+    It runs inside the writer's transaction, so it only reads one indexed query of triggers,
+    evaluates conditions and enqueues jobs. If it fails, ``core.audit`` keeps the audit row and the
+    start is missed: v1 does not replay triggers from the audit log.
+    """
+    if (event.object_type, event.action) not in TRIGGER_EVENTS:
+        return
+    if event.after.get("source_type") == SOURCE:  # the engine's own tasks never start processes
+        return
+    kinds = Q(kind=RECORD_KINDS[event.action], object_type=event.object_type)
+    if event.object_type == "work.task" and event.action == "CREATE":
+        kinds |= Q(kind=Starts.TASK_CREATED)
+    # ponytail: triggers of deployments no longer live are read too and skipped by the job; filter
+    # them here if old deployments pile up.
+    for trigger in m.ProcessStartTrigger.objects.filter(kinds):
+        if trigger.filter.get("template") not in (None, event.after.get("template")):
+            continue
+        if trigger.condition and not (
+            _condition(trigger, event.object_type, event.after)
+            and (event.action == "CREATE" or not _condition(trigger, event.object_type, event.before))
+        ):
+            continue
+        _enqueue(
+            f"bpms-trigger:{trigger.pk}:{event.pk}",
+            kind="trigger",
+            trigger=str(trigger.pk),
+            audit_event=event.pk,
+        )
+
+
+def _triggered(payload):
+    """A trigger job starts its instance while the trigger's deployment is still live and startable."""
+    trigger = m.ProcessStartTrigger.objects.select_related("deployment").get(pk=payload["trigger"])
+    event = AuditEvent.objects.select_related("actor").get(pk=payload["audit_event"])
+    process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
+    if _deployment(process, is_test=False)[0] != trigger.deployment:
+        return {"skipped": True}
+    instance = _start_at(
+        trigger.deployment,
+        trigger.element_id,
+        actor=event.actor,
+        variables={"record": _record(event.object_type, event.after)},
+        business_key=event.object_id,
+        subject=apps.get_model(event.object_type).objects.filter(pk=event.object_id).first(),
+    )
+    return {"instance": str(instance.pk)}
+
+
 # The job --------------------------------------------------------------------------------------
 
 
 @transaction.atomic
 def signal(payload):
     lock_graph()
+    kind = payload["kind"]
+    if kind == "send":
+        return _deliver(payload)
+    if kind == "trigger":
+        return _triggered(payload)
     instance_id = payload.get("instance") or ProcessToken.objects.values_list("instance_id", flat=True).get(
         pk=payload["token"]
     )
     instance = ProcessInstance.objects.select_for_update().get(pk=instance_id)
-    kind = payload["kind"]
-    if instance.state == RUNNING and kind == "task":
+    if instance.state == RUNNING and kind in {"task", "child"}:
         token = instance.tokens.get(pk=payload["token"])
-        if token.state == WAITING and token.wait == ProcessToken.Wait.TASK:
+        if token.state == WAITING and token.wait == ProcessToken.Wait.TASK and kind == "task":
             _task_closed(token)
+        elif token.state == WAITING and token.wait == ProcessToken.Wait.CHILD and kind == "child":
+            _child_done(token, payload)
     elif instance.state == RUNNING and kind == "resolve":
         _scope_done(instance, _scope_of(instance.tokens.get(pk=payload["token"])))
-    elif instance.state == RUNNING and kind == "timer":
+    elif instance.state == RUNNING and kind in {"timer", "message"}:
         _fire(instance, instance.subscriptions.get(pk=payload["subscription"]), payload)
+    elif instance.state == RUNNING and kind == "cancel":
+        _terminate(instance)
     _run(instance)
     return {"state": ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)}
 
@@ -469,14 +645,103 @@ def _later(token, node):
 
 
 def _catch(token, node):
-    subscribe = SUBSCRIBE.get(node["event"]["type"])
-    if subscribe is None:  # phase 5: messages
-        return _later(token, node)
+    """A catch event or receive task waits for its event; an event-based gateway for each of its
+    targets' events, the first to fire winning."""
+    graph = _graph(token)
+    targets = [token.element_id]
+    if node["kind"] == "eventBasedGateway":
+        targets = [graph["flows"][flow]["dst"] for flow in node["out"]]
     try:
-        subscribe(token, token.element_id, node["event"])
+        for ident in targets:
+            event = graph["nodes"][ident]["event"]
+            SUBSCRIBE[event["type"]](token, ident, event)
     except ExpressionError as exc:
+        _detach(token)
         return _incident(token, Kind.EXPRESSION, str(exc))
     _wait(token, ProcessToken.Wait.EVENT)
+
+
+def _send(token, node):
+    """A message to another process leaves through a job; without a target it is only recorded."""
+    send, instance = node["send"], token.instance
+    if send and send.get("connector"):
+        return _later(token, node)  # phase 6: HTTP connectors
+    if not send:
+        token.note = _("Recorded, delivered outside the platform.")
+        token.save(update_fields=["note", "updated_at"])
+        return _pass(token, node)
+    values, event = _scope_values(instance), node["event"]
+    try:
+        payload = {name: evaluate(text, values) for name, text in node["action"]["params"].items()}
+        key = str(evaluate(event["correlation"], values)) if event["correlation"] else instance.business_key
+    except ExpressionError as exc:
+        return _incident(token, Kind.EXPRESSION, str(exc))
+    _enqueue(
+        f"bpms-send:{token.pk}",
+        kind="send",
+        token=str(token.pk),
+        process=send["target_process"],
+        name=event["message"] or "",
+        correlation=key,
+        payload=payload,
+    )
+    _leave(token, node)
+
+
+def _call(token, node):
+    """A called process runs as a child instance the token waits for; a task template as a task."""
+    call, instance = node["call"], token.instance
+    if call.get("task_template"):
+        return _task(token, node)
+    if _depth(instance) >= MAX_DEPTH:
+        return _incident(token, Kind.CALL, _("Processes call each other more than 10 levels deep."))
+    deployment, blocker = _deployment(m.ITProcess.objects.get(pk=call["process"]), instance.is_test)
+    if blocker:
+        return _incident(token, Kind.CALL, blocker)
+    nodes = deployment.graph["nodes"]
+    begins = [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
+    if len(begins) != 1:
+        return _incident(
+            token, Kind.CALL, _("The called process needs exactly one start event without a trigger.")
+        )
+    _wait(token, ProcessToken.Wait.CHILD)
+    token.child = _start_at(
+        deployment,
+        begins[0],
+        variables=dict(instance.variables),
+        business_key=instance.business_key,
+        is_test=instance.is_test,
+        parent_token=token,
+    )
+    token.save(update_fields=["child", "updated_at"])
+
+
+def _depth(instance):
+    """How many instances call this one, counted up to one past the limit."""
+    depth, parent = 0, instance.parent_id
+    while parent and depth <= MAX_DEPTH:
+        depth += 1
+        parent = ProcessInstance.objects.values_list("parent_id", flat=True).get(pk=parent)
+    return depth
+
+
+def _child_done(token, payload):
+    if payload["state"] == ProcessInstance.State.COMPLETED:
+        try:
+            _merge(token.instance, token.child.variables)
+        except ValidationError as exc:
+            return _incident(token, Kind.VARIABLES, exc.messages[0])
+        return _leave(token)
+    if payload["error_code"]:
+        return _throw(token, payload["error_code"], raised_by_activity=True)
+    _incident(token, Kind.CALL, _("The called process instance was terminated."))
+
+
+def _merge(instance, values):
+    variables = {**instance.variables, **values}
+    check_variables_size(variables)
+    instance.variables = variables
+    instance.save()
 
 
 # Subscriptions ------------------------------------------------------------------------------
@@ -497,6 +762,28 @@ def _schedule(subscription, n):
         subscription=str(subscription.pk),
         n=n,
         due=subscription.due_at.isoformat(),  # a job delivered again after the next firing is stale
+    )
+
+
+def _check_key(key, error=ValidationError):
+    """A correlation key fits a business key: a message start makes it the new instance's."""
+    if len(key) > 120:
+        raise error(_("A correlation key is limited to 120 characters."))
+
+
+def _subscribe_message(token, element_id, event):
+    """A message waits for its correlation key, evaluated now; by default the business key."""
+    instance = token.instance
+    expression = event["correlation"]
+    key = str(evaluate(expression, _scope_values(instance))) if expression else instance.business_key
+    _check_key(key, ExpressionError)
+    ProcessSubscription.objects.create(
+        instance=instance,
+        token=token,
+        element_id=element_id,
+        kind=ProcessSubscription.Kind.MESSAGE,
+        message_name=event["message"],
+        correlation=key,
     )
 
 
@@ -521,24 +808,44 @@ def _subscribe_timer(token, element_id, event):
 
 
 def _fire(instance, subscription, payload):
-    """A due firing of an active subscription: its catch event leaves, or its boundary runs."""
+    """A due timer or a message of an active subscription: its catch event (or event-based gateway)
+    leaves, or its boundary runs."""
     token = instance.tokens.get(pk=subscription.token_id)
-    if not subscription.active or token.state != WAITING or payload["due"] != subscription.due_at.isoformat():
+    timer = subscription.kind == ProcessSubscription.Kind.TIMER
+    if not subscription.active or token.state != WAITING:
         return
-    node = instance.deployment.graph["nodes"][subscription.element_id]
-    if node["kind"] != "boundaryEvent":  # the token waits at the catch event itself
-        if token.wait == ProcessToken.Wait.EVENT:
-            _detach(token)
-            _leave(token, node)
+    if timer and payload["due"] != subscription.due_at.isoformat():
         return
-    if node["cancel"] and token.wait == ProcessToken.Wait.TASK:
+    graph = instance.deployment.graph
+    node = graph["nodes"][subscription.element_id]
+    catch = node["kind"] != "boundaryEvent"
+    if catch and token.wait != ProcessToken.Wait.EVENT:
+        return
+    if not catch and node["cancel"] and token.wait == ProcessToken.Wait.TASK and timer:
         task = Task.objects.get(source_key=_task_key(token))
         if task.status == "DONE" and task.closed_at <= subscription.due_at:  # done in time; its job lags
             return _task_closed(token)
+    if not timer:
+        try:
+            _merge(instance, payload["payload"])
+        except ValidationError as exc:  # the message is refused; the token keeps waiting
+            return _open(instance, token, Kind.VARIABLES, exc.messages[0])
+    if catch and token.element_id != subscription.element_id:  # an event-based gateway: first wins
+        flow = next(
+            f
+            for f in graph["nodes"][token.element_id]["out"]
+            if graph["flows"][f]["dst"] == subscription.element_id
+        )
+        _close(token, DONE)  # its other subscriptions end with it
+        token = ProcessToken.objects.create(
+            instance=instance, element_id=subscription.element_id, scope_id=token.scope_id, via_flow=flow
+        )
+    if catch:  # the event already happened: the token leaves without waiting again
+        _detach(token)
+        return _leave(token, node)
     if node["cancel"]:
-        # Phase 5 also cancels a called instance here; _cancel already terminates it.
-        _cancel([*_inside(token), token])
-    else:
+        _cancel([*_inside(token), token])  # a called instance is cancelled through its own job
+    elif timer:
         _repeat(instance, subscription, payload["n"])
     ProcessToken.objects.create(
         instance=instance, element_id=subscription.element_id, scope_id=token.scope_id
@@ -562,7 +869,7 @@ def _repeat(instance, subscription, n):
         _schedule(subscription, n + 1)
 
 
-SUBSCRIBE = {"timer": _subscribe_timer}  # phase 5 adds "message"
+SUBSCRIBE = {"timer": _subscribe_timer, "message": _subscribe_message}
 
 
 # Scopes, errors and endings -----------------------------------------------------------------
@@ -607,20 +914,21 @@ def _throw(token, code, *, raised_by_activity=False):
             ProcessToken.objects.create(instance=instance, element_id=catches[0], scope_id=host.scope_id)
             return
         host = _scope_of(host)
-    # Phase 5: a called instance (instance.parent_token set) hands the error to its call activity here.
     instance.error_code = code
     _cancel(instance.tokens.filter(state__in=LIVE))
-    _finish(instance, ProcessInstance.State.FAILED, error=code)
-    _open(
-        instance,
-        token,
-        Kind.UNHANDLED_ERROR,
-        _("No boundary event catches the error %(code)s.") % {"code": code},
-    )
+    _finish(instance, ProcessInstance.State.FAILED, error=code)  # a called one hands it to its caller
+    if instance.parent_token_id is None:
+        _open(
+            instance,
+            token,
+            Kind.UNHANDLED_ERROR,
+            _("No boundary event catches the error %(code)s.") % {"code": code},
+        )
 
 
 def _cancel(tokens):
-    """Cancels the tokens, closing their tasks and incidents and terminating the instances they called."""
+    """Cancels the tokens, closing their tasks and incidents; the instances they called are
+    terminated by their own jobs (no instance locks another)."""
     tokens = list(tokens)
     for token in tokens:
         had_task = token.wait == ProcessToken.Wait.TASK
@@ -631,20 +939,29 @@ def _cancel(tokens):
         incident.state, incident.resolved_at = ProcessIncident.State.RESOLVED, timezone.now()
         incident.details = {**incident.details, "closed": "token cancelled"}
         incident.save()
-    for child in ProcessInstance.objects.filter(parent_token__in=tokens, state=RUNNING):
-        _finish(child, ProcessInstance.State.TERMINATED)
-        _cancel(child.tokens.filter(state__in=LIVE))
+    for child in ProcessInstance.objects.filter(parent_token__in=tokens, state=RUNNING).values_list(
+        "pk", flat=True
+    ):
+        _enqueue(f"bpms-cancel:{child}", kind="cancel", instance=str(child))
 
 
 ENDINGS = {"COMPLETED": "COMPLETED", "FAILED": "FAILED", "TERMINATED": "CANCELLED"}
 
 
 def _finish(instance, state, actor=None, **metadata):
-    """The single place an instance ends; phase 5 signals the calling instance from here."""
+    """The single place an instance ends; a called instance signals its calling token from here."""
     instance.state, instance.ended_at = state, timezone.now()
     instance.save()
     instance.subscriptions.filter(active=True).update(active=False)
     record_transition(instance, actor, f"BPMS_INSTANCE_{ENDINGS[state]}", metadata=metadata)
+    if instance.parent_token_id:
+        _enqueue(
+            f"bpms-child-done:{instance.pk}",
+            kind="child",
+            token=str(instance.parent_token_id),
+            state=state,
+            error_code=instance.error_code,
+        )
 
 
 # Incidents ----------------------------------------------------------------------------------
@@ -730,6 +1047,13 @@ def _due(text, instance):
 
 def _task(token, node):
     instance, spec = token.instance, node["task"]
+    if spec is None:  # a call activity of a global task template, performed as its lane says
+        lane = _graph(token)["lanes"].get(node["lane"]) or {}
+        if not lane.get("performer"):
+            return _incident(token, Kind.EXPRESSION, _("Choose who performs this task in the lane."))
+        template = node["call"]["task_template"]
+        spec = {"performer": lane["performer"], "unit": lane["unit"], "template": template}
+        spec |= {"due_in": None, "presets": {}}
     try:
         people = _people(spec["performer"], instance)
         due = _due(spec["due_in"], instance) if spec["due_in"] else None
@@ -783,14 +1107,10 @@ def _task_closed(token):
             Kind.TASK_CANCELLED,
             _("The task was cancelled: retry to open it again, or resolve the incident to end this path."),
         )
-    instance = token.instance
-    variables = {**instance.variables, **task.custom_values}
     try:
-        check_variables_size(variables)
+        _merge(token.instance, task.custom_values)
     except ValidationError as exc:
         return _incident(token, Kind.VARIABLES, exc.messages[0])
-    instance.variables = variables
-    instance.save()
     _leave(token)
 
 
@@ -804,12 +1124,11 @@ ENTER = {
     "parallelGateway": _parallel,
     "subProcess": _subprocess,
     "endEvent": _end,
-    # Phases 5 and 6 replace these.
-    "serviceTask": _later,
-    "sendTask": _later,
-    "receiveTask": _later,
-    "callActivity": _later,
+    "sendTask": _send,
+    "receiveTask": _catch,
+    "callActivity": _call,
     "intermediateCatchEvent": _catch,
-    "intermediateThrowEvent": _later,
-    "eventBasedGateway": _later,
+    "intermediateThrowEvent": _send,
+    "eventBasedGateway": _catch,
+    "serviceTask": _later,  # phase 6
 }

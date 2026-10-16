@@ -44,6 +44,22 @@ def process(actors, unit):
     )
 
 
+def another(process, code):
+    """A second process of the same unit and owner, e.g. one that ``process`` calls or messages."""
+    return m.ITProcess.objects.create(
+        code=code,
+        name=f"{code} handling",
+        description=process.description,
+        purpose=process.purpose,
+        inputs=process.inputs,
+        outputs=process.outputs,
+        unit=process.unit,
+        owner=process.owner,
+        category=process.category,
+        next_review=process.next_review,
+    )
+
+
 def start(actor, process):
     cycle = bpm.start(
         actor,

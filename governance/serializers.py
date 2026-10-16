@@ -2324,6 +2324,21 @@ class ProcessIncidentSerializer(serializers.ModelSerializer):
         return incident.instance.element_name(incident.element_id)
 
 
+class ProcessMessageSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=255)
+    correlation_key = serializers.CharField(max_length=120, allow_blank=True)
+    payload = serializers.DictField(required=False, default=dict)
+
+    def validate_payload(self, value):
+        from governance.services.bpms_engine import check_variables_size
+
+        try:
+            check_variables_size(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return value
+
+
 class ProcessStartSerializer(serializers.Serializer):
     business_key = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     variables = serializers.DictField(required=False, default=dict)

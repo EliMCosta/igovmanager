@@ -71,6 +71,8 @@ def execution_context(user, process):
     triggers = list(deployment.triggers.all()) if deployment else []
     for trigger in triggers:
         trigger.detail = _trigger_detail(trigger)
+        if trigger.kind == ProcessStartTrigger.Kind.MESSAGE:  # where external senders post it
+            trigger.endpoint = reverse("itprocess-messages", args=[process.pk])
     # ponytail: the start events offered are the live (else pilot) version's; a pilot with other
     # start events gets the engine's "choose a start event" error on a test run.
     starts = [
