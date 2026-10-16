@@ -2328,12 +2328,13 @@ class ProcessStartSerializer(serializers.Serializer):
     business_key = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     variables = serializers.DictField(required=False, default=dict)
     test = serializers.BooleanField(required=False, default=False)
+    element = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
     def validate_variables(self, value):
-        from governance.services.bpms_engine import _check_size
+        from governance.services.bpms_engine import check_variables_size
 
         try:
-            _check_size(value)
+            check_variables_size(value)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return value

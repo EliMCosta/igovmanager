@@ -17,12 +17,14 @@ from django.views.decorators.http import require_POST
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.navigation import navigation_read_required
 from core.permissions import scope_queryset
+from core.unit_scope import scope_url
 from governance.bpms_models import LIVE_STATES, ProcessIncident, ProcessInstance, ProcessStartTrigger, listed
 from governance.management_views.common import _page
 from governance.models import ITProcess
 from governance.services import bpms_engine as engine
 from governance.services.audit_presentation import record_url
 from governance.services.bpmn_ids import display_code
+from governance.services.grc_journey import journey_url
 from work.models import Task, TaskTemplate
 
 # A process runs partly outside the platform when its model keeps steps the engine only passes through.
@@ -54,7 +56,9 @@ def execution_context(user, process):
     live, pilot = engine.live_deployment(process), engine.pilot_deployment(process)
     if pilot == live:
         pilot = None
-    if live is None:
+    if live is None and pilot:
+        mode = gettext("Executed outside the platform; a pilot version is being tested")
+    elif live is None:
         mode = gettext("Executed outside the platform")
     elif any(
         node["kind"] in DOCUMENTARY or (node["kind"] in SENDS and node["send"] is None)
@@ -203,7 +207,9 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
                 "overlays": dict(Counter(token.element_id for token in live)),
                 "done": list(dict.fromkeys(token.element_id for token in tokens if token.state == "DONE")),
                 "links": {
-                    token.element_id: reverse("management:task-detail", args=[token.task.pk])
+                    token.element_id: journey_url(
+                        request, scope_url(request, reverse("management:task-detail", args=[token.task.pk]))
+                    )
                     for token in live
                     if token.task
                 },

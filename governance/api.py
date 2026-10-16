@@ -748,7 +748,7 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
         if request.method == "GET":
             page = self.paginate_queryset(listed(process.instances.all()))
             return self.get_paginated_response(ProcessInstanceSerializer(page, many=True).data)
-        bpms_engine._require_operator(request.user, process)  # 403 before any 400 or 409
+        bpms_engine.require_operator(request.user, process)  # 403 before any 400 or 409
         payload = ProcessStartSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         if blocker := bpms_engine.start_blocker(process, is_test=payload.validated_data["test"]):
@@ -756,6 +756,7 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
         instance = bpms_engine.start(
             request.user,
             process,
+            element_id=payload.validated_data["element"] or None,
             variables=payload.validated_data["variables"],
             business_key=payload.validated_data["business_key"],
             is_test=payload.validated_data["test"],

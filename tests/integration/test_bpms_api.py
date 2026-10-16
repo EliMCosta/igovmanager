@@ -5,7 +5,7 @@ from core.models import Role
 from governance import models as m
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
-from tests.support.bpmn import chain, definitions
+from tests.support.bpmn import chain, definitions, element, flow
 from tests.support.bpms import adopt, run_jobs
 from work.models import Task
 
@@ -121,3 +121,46 @@ def test_cancel_and_incident_retry_and_resolve(client, actors, process, live, us
     response = client.post(cancel, {"reason": "Duplicate"}, content_type="application/json")
     assert response.status_code == 200 and response.json()["state"] == "TERMINATED"
     assert client.post(cancel, {"reason": "Again"}, content_type="application/json").status_code == 400
+
+
+def test_a_start_event_is_chosen_when_several_take_no_trigger(client, actors, process):
+    adopt(
+        actors,
+        process,
+        definitions(
+            element("startEvent", "SE-0711")
+            + element("startEvent", "SE-0712")
+            + element("endEvent", "EE-0713")
+            + flow("SF-0714", "SE-0711", "EE-0713")
+            + flow("SF-0715", "SE-0712", "EE-0713")
+        ),
+    )
+    client.force_login(actors[0])
+    assert start(client, process).status_code == 400
+    response = start(client, process, element="SE-0712")
+    assert response.status_code == 201, response.content
+    assert m.ProcessToken.objects.get(instance_id=response.json()["id"]).element_id == "SE-0712"
+
+
+def test_another_unit_cannot_reach_instances_or_incidents(
+    client, actors, process, live, user_factory, other_unit
+):
+    client.force_login(actors[0])
+    instance = start(client, process).json()["id"]
+    run_jobs()
+    token = m.ProcessToken.objects.get(instance_id=instance, element_id="UT-0702")
+    task = Task.objects.get(source_object_id=str(token.pk))
+    task.status, task.closed_at = "CANCELLED", timezone.now()
+    task.save()
+    run_jobs()
+    incident = m.ProcessIncident.objects.get()
+    client.force_login(user_factory(role=Role.VIEWER, unit=other_unit))
+    body = {"reason": "No", "note": "No"}
+    for url in (
+        f"{INSTANCES}{instance}/cancel/",
+        f"{INCIDENTS}{incident.pk}/retry/",
+        f"{INCIDENTS}{incident.pk}/resolve/",
+    ):
+        assert client.post(url, body, content_type="application/json").status_code == 404, url
+    incident.refresh_from_db()
+    assert incident.state == "OPEN"

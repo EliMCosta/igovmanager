@@ -69814,3 +69814,9 @@ msgstr "Esperas"
 
 msgid "With open incidents"
 msgstr "Com incidentes abertos"
+
+msgid "Executed outside the platform; a pilot version is being tested"
+msgstr "Executado fora da plataforma; uma versão piloto está em teste"
+
+msgid "The diagram could not be displayed."
+msgstr "Não foi possível exibir o diagrama."

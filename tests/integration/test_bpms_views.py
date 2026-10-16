@@ -10,7 +10,7 @@ from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions
-from tests.support.bpms import adopt, run_jobs
+from tests.support.bpms import adopt, implement, run_jobs
 from work.models import Task
 
 actors = _fixture_actors
@@ -197,3 +197,33 @@ def test_the_instance_list_filters_by_process_state_and_test(client, actors, pro
     assert keys(state="TERMINATED") == {"TEST-1"}
     assert keys(test="real") == {"REAL-1"}
     assert keys(test="test") == {"TEST-1"}
+
+
+def test_a_planned_process_with_a_pilot_offers_only_test_runs(client, actors, process):
+    implement(actors, process, flow_of(REVIEW))
+    m.ITProcess.objects.filter(pk=process.pk).update(lifecycle=m.Lifecycle.PLANNED)
+    client.force_login(actors[0])
+    page = detail(client, process)
+    assert "Executed outside the platform; a pilot version is being tested" in page
+    assert 'name="test" checked required' in page
+    assert "A planned process starts only test instances of its pilot version." in page
+    client.post(reverse("management:process-instance-start", args=[process.pk]), {"test": "on"})
+    assert m.ProcessInstance.objects.get().is_test
+
+
+def test_another_unit_cannot_settle_incidents(client, actors, process, user_factory, other_unit):
+    owner = actors[0]
+    adopt(actors, process, flow_of(REVIEW))
+    instance = begin(owner, process)
+    task = Task.objects.get(source_object_id=str(instance.tokens.get(element_id="UT-0602").pk))
+    task.status, task.closed_at = "CANCELLED", timezone.now()
+    task.save()
+    run_jobs()
+    incident = instance.incidents.get()
+    client.force_login(user_factory(role=Role.VIEWER, unit=other_unit))
+    for name in ("process-incident-retry", "process-incident-resolve"):
+        assert (
+            client.post(reverse(f"management:{name}", args=[incident.pk]), {"note": "No"}).status_code == 404
+        )
+    incident.refresh_from_db()
+    assert incident.state == "OPEN"

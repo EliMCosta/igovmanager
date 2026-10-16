@@ -98,7 +98,7 @@ def can_start_manually(user, process) -> bool:
     )
 
 
-def _require_operator(user, process):
+def require_operator(user, process):
     if not can_start_manually(user, process):
         raise PermissionDenied(_("Only the process owner or its managers can operate its instances."))
 
@@ -110,7 +110,7 @@ def _enqueue(key, run_at=None, **payload):
     BackgroundJob.enqueue(JOB, payload, unique_key=key, run_at=run_at)
 
 
-def _check_size(variables):
+def check_variables_size(variables):
     try:
         size = len(json.dumps(variables).encode())
     except (TypeError, ValueError) as exc:
@@ -124,7 +124,7 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
     """A person (or an API client) starts the process at one of its start events without a trigger."""
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
-    _require_operator(actor, process)
+    require_operator(actor, process)
     deployment, blocker = _deployment(process, is_test)
     if blocker:
         raise ValidationError(blocker)
@@ -160,7 +160,7 @@ def _start_at(
     variables = {} if variables is None else variables
     if not isinstance(variables, dict):
         raise ValidationError(_("Process variables must be a record of named values."))
-    _check_size(variables)
+    check_variables_size(variables)
     process = deployment.process
     instance = ProcessInstance.objects.create(
         deployment=deployment,
@@ -242,7 +242,7 @@ def _locked(instance):
 def cancel(actor, instance, *, reason):
     """Terminates a running instance with its tokens, their tasks and the instances they called."""
     instance = _locked(instance)
-    _require_operator(actor, instance.process)
+    require_operator(actor, instance.process)
     if instance.state != RUNNING:
         raise ValidationError(_("Only a running instance can be cancelled."))
     _finish(instance, ProcessInstance.State.TERMINATED, actor, reason=reason)
@@ -253,7 +253,7 @@ def cancel(actor, instance, *, reason):
 def _settle(actor, incident, **details):
     instance = _locked(incident.instance)
     incident = ProcessIncident.objects.get(pk=incident.pk)
-    _require_operator(actor, instance.process)
+    require_operator(actor, instance.process)
     if incident.state != ProcessIncident.State.OPEN:
         raise ValidationError(_("This incident is already resolved."))
     incident.state, incident.resolved_by, incident.resolved_at = (
@@ -786,7 +786,7 @@ def _task_closed(token):
     instance = token.instance
     variables = {**instance.variables, **task.custom_values}
     try:
-        _check_size(variables)
+        check_variables_size(variables)
     except ValidationError as exc:
         return _incident(token, Kind.VARIABLES, exc.messages[0])
     instance.variables = variables
