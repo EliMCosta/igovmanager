@@ -17,9 +17,15 @@ class GovernanceConfig(AppConfig):
         flow_types.register()
 
         from core.audit import audit_observers
-        from governance.services.bpms_engine import observe as start_triggered_processes
-        from governance.services.process_execution import observe
 
-        for observer in (observe, start_triggered_processes):
-            if observer not in audit_observers:
-                audit_observers.append(observer)
+        if observe_audit not in audit_observers:
+            audit_observers.append(observe_audit)
+
+
+def observe_audit(event) -> None:
+    """Governance's one audit observer (one savepoint per audited write): execution monitoring,
+    then the processes the event starts."""
+    from governance.services import bpms_engine, process_execution
+
+    process_execution.observe(event)
+    bpms_engine.observe(event)

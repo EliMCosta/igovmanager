@@ -2328,6 +2328,7 @@ class ProcessMessageSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255)
     correlation_key = serializers.CharField(max_length=120, allow_blank=True)
     payload = serializers.DictField(required=False, default=dict)
+    test = serializers.BooleanField(required=False, default=False)
 
     def validate_payload(self, value):
         from governance.services.bpms_engine import check_variables_size

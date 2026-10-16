@@ -69824,8 +69824,8 @@ msgstr "Não foi possível exibir o diagrama."
 msgid "A message payload must be a record of named values."
 msgstr "O conteúdo de uma mensagem deve ser um registro de valores nomeados."
 
-msgid "More than one process instance waits for this message; use a more specific correlation key."
-msgstr "Mais de uma instância de processo aguarda esta mensagem; use uma chave de correlação mais específica."
+msgid "More than one waiting element matches this message; use a more specific correlation key."
+msgstr "Mais de um elemento em espera corresponde a esta mensagem; use uma chave de correlação mais específica."
 
 msgid "No process instance is waiting for this message."
 msgstr "Nenhuma instância de processo aguarda esta mensagem."
@@ -69850,3 +69850,9 @@ msgstr "Escolha na raia quem executa esta tarefa."
 
 msgid "Use at most 120 characters."
 msgstr "Use no máximo 120 caracteres."
+
+msgid "This incident can only be resolved."
+msgstr "Este incidente só pode ser resolvido."
+
+msgid "This idempotency key was already used for another message."
+msgstr "Esta chave de idempotência já foi usada para outra mensagem."

@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext, gettext_lazy
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import decorators, permissions, response, serializers, status, viewsets
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -775,7 +775,10 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
             202: inline_serializer(
                 "ProcessMessageResult",
                 {"instance": serializers.UUIDField(), "started": serializers.BooleanField()},
-            )
+            ),
+            404: OpenApiResponse(description="No process instance is waiting for this message."),
+            409: OpenApiResponse(description="Several waiting elements match, or the process cannot start."),
+            422: OpenApiResponse(description="The Idempotency-Key was already used for another message."),
         },
     )
     @decorators.action(detail=True, methods=["post"])
@@ -804,10 +807,15 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
                 key=payload.validated_data["correlation_key"],
                 payload=payload.validated_data["payload"],
                 idempotency_key=idempotency_key or None,
+                is_test=payload.validated_data["test"],
             )
         except DjangoValidationError as exc:
-            refusal = NothingWaiting if exc.code == "missing" else StartBlocked
-            raise refusal(exc.messages[0]) from exc
+            refusals = {
+                "missing": NothingWaiting,
+                "ambiguous": AmbiguousMessage,
+                "reused": IdempotencyKeyReused,
+            }
+            raise refusals.get(exc.code, StartBlocked)(exc.messages[0]) from exc
         return response.Response(result, status=status.HTTP_202_ACCEPTED)
 
 
@@ -819,6 +827,16 @@ class StartBlocked(APIException):
 class NothingWaiting(APIException):
     status_code = status.HTTP_404_NOT_FOUND
     default_code = "not_waiting"
+
+
+class AmbiguousMessage(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "ambiguous_message"
+
+
+class IdempotencyKeyReused(APIException):
+    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+    default_code = "idempotency_key_reused"
 
 
 def _readable_processes(queryset, user, field):

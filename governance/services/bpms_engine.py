@@ -4,8 +4,12 @@ Service functions (start, cancel, retry, resolve) write rows and enqueue a ``bpm
 the job (``signal``) applies the signal and moves the instance's ACTIVE tokens until none is left.
 Every element kind is entered through ``_enter`` and every activity leaves through ``_leave``; an
 expression or path problem opens an incident on its token instead of failing the job.
+
+Accepted limit: a called instance's variables are merged whole into its caller's when it completes,
+so a value a parallel path of the caller changed meanwhile is overwritten by the child's copy.
 """
 
+import hashlib
 import json
 import logging
 from datetime import timedelta
@@ -17,6 +21,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -160,6 +165,7 @@ def _start_at(
     subject=None,
     key=None,
     parent_token=None,
+    digest=None,
 ):
     """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks."""
     variables = {} if variables is None else variables
@@ -184,7 +190,12 @@ def _start_at(
     record_transition(
         instance, actor, "BPMS_INSTANCE_STARTED", metadata={"element": element_id, "test": is_test}
     )
-    _enqueue(key or f"bpms-start:{instance.pk}", kind="start", instance=str(instance.pk))
+    _enqueue(
+        key or f"bpms-start:{instance.pk}",
+        kind="start",
+        instance=str(instance.pk),
+        **({"digest": digest} if digest else {}),
+    )
     return instance
 
 
@@ -283,8 +294,8 @@ def _settle(actor, incident, **details):
 def retry(actor, incident):
     """Enters the incident's element again with a fresh token: a token's task signals only once."""
     instance, incident, token = _settle(actor, incident)
-    if token is None:
-        raise ValidationError(_("Only an incident of a running instance can be retried."))
+    if token is None:  # its instance ended, or its path went on (a refused send)
+        raise ValidationError(_("This incident can only be resolved."))
     _close(token, CANCELLED)
     ProcessToken.objects.create(
         instance=instance, element_id=token.element_id, scope_id=token.scope_id, via_flow=token.via_flow
@@ -309,12 +320,13 @@ def resolve(actor, incident, *, note):
 
 
 @transaction.atomic
-def correlate(actor, process, *, name, key, payload, idempotency_key=None):
-    """Delivers a message to the one instance of ``process`` waiting for it, else starts one at a
-    message start of its live deployment; messages are not buffered.
+def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_test=False):
+    """Delivers a message to the one waiting element of ``process`` (test instances only take test
+    messages), else starts an instance at a message start; messages are not buffered.
 
-    Refusals are ValidationErrors coded "missing" (nothing waits), "ambiguous" or "blocked". A
-    repeated ``idempotency_key`` returns the first result: the enqueued job's key and payload keep it.
+    Refusals are ValidationErrors coded "missing" (nothing waits), "ambiguous", "blocked" or
+    "reused" (the idempotency key came with another message). A repeated ``idempotency_key``
+    returns the first result: the enqueued job's key and payload keep it.
     """
     lock_graph()
     if not isinstance(payload, dict):
@@ -322,9 +334,12 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None):
     check_variables_size(payload)
     _check_key(key)
     job_key = idempotency_key and f"bpms-msg:{process.pk}:{idempotency_key}"
+    digest = hashlib.sha256(json.dumps([name, key, payload, is_test], sort_keys=True).encode()).hexdigest()
     done = (
         job_key and BackgroundJob.objects.filter(unique_key=job_key).values_list("payload", flat=True).first()
     )
+    if done and done.get("digest") != digest:
+        raise ValidationError(_("This idempotency key was already used for another message."), code="reused")
     if done:
         return {"instance": done["instance"], "started": done["kind"] == "start"}
     waiting = list(
@@ -335,33 +350,49 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None):
             correlation=key,
             instance__process=process,
             instance__state=RUNNING,
+            instance__is_test=is_test,
         )[:2]
     )
     if len(waiting) > 1:
         raise ValidationError(
-            _("More than one process instance waits for this message; use a more specific correlation key."),
+            _("More than one waiting element matches this message; use a more specific correlation key."),
             code="ambiguous",
         )
     if waiting:
         instance = str(waiting[0].instance_id)
-        _enqueue(job_key, kind="message", instance=instance, subscription=str(waiting[0].pk), payload=payload)
+        _enqueue(
+            job_key,
+            kind="message",
+            instance=instance,
+            subscription=str(waiting[0].pk),
+            payload=payload,
+            at=timezone.now().isoformat(),  # an interrupted task done before this stays done
+            digest=digest,
+        )
         return {"instance": instance, "started": False}
-    deployment = live_deployment(process)
+    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    deployment = (is_test and pilot_deployment(process)) or live_deployment(process)
     trigger = deployment and deployment.triggers.filter(kind=Starts.MESSAGE, message_name=name).first()
     if not trigger:
         raise ValidationError(_("No process instance is waiting for this message."), code="missing")
-    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
-    if blocker := start_blocker(process, is_test=False):
+    if blocker := start_blocker(process, is_test=is_test):  # without one, it starts ``deployment``
         raise ValidationError(blocker, code="blocked")
     instance = _start_at(
-        deployment, trigger.element_id, actor=actor, variables=payload, business_key=key, key=job_key
+        deployment,
+        trigger.element_id,
+        actor=actor,
+        variables=payload,
+        business_key=key,
+        is_test=is_test,
+        key=job_key,
+        digest=digest,
     )
     return {"instance": str(instance.pk), "started": True}
 
 
 def _deliver(payload):
     """A send job: the message goes to the target process; a refusal is an incident of the sender,
-    whose instance this job does not lock."""
+    whose instance this job does not lock. Run again, it delivers nothing twice."""
     token = ProcessToken.objects.select_related("instance").get(pk=payload["token"])
     try:
         return correlate(
@@ -370,9 +401,12 @@ def _deliver(payload):
             name=payload["name"],
             key=payload["correlation"],
             payload=payload["payload"],
+            idempotency_key=f"send:{token.pk}",
+            is_test=token.instance.is_test,
         )
     except ValidationError as exc:
-        _open(token.instance, token, Kind.SERVICE, exc.messages[0])
+        if not ProcessIncident.objects.filter(token=token, kind=Kind.SERVICE).exists():
+            _open(token.instance, token, Kind.SERVICE, exc.messages[0])
         return {"refused": exc.messages[0]}
 
 
@@ -451,6 +485,9 @@ def _triggered(payload):
     process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
     if _deployment(process, is_test=False)[0] != trigger.deployment:
         return {"skipped": True}
+    key = f"bpms-trigger-start:{trigger.pk}:{event.pk}"
+    if started := BackgroundJob.objects.filter(unique_key=key).values_list("payload", flat=True).first():
+        return {"instance": started["instance"]}  # the job ran again after its start committed
     instance = _start_at(
         trigger.deployment,
         trigger.element_id,
@@ -458,6 +495,7 @@ def _triggered(payload):
         variables={"record": _record(event.object_type, event.after)},
         business_key=event.object_id,
         subject=apps.get_model(event.object_type).objects.filter(pk=event.object_id).first(),
+        key=key,
     )
     return {"instance": str(instance.pk)}
 
@@ -477,6 +515,7 @@ def signal(payload):
         pk=payload["token"]
     )
     instance = ProcessInstance.objects.select_for_update().get(pk=instance_id)
+    outcome = {}
     if instance.state == RUNNING and kind in {"task", "child"}:
         token = instance.tokens.get(pk=payload["token"])
         if token.state == WAITING and token.wait == ProcessToken.Wait.TASK and kind == "task":
@@ -486,11 +525,15 @@ def signal(payload):
     elif instance.state == RUNNING and kind == "resolve":
         _scope_done(instance, _scope_of(instance.tokens.get(pk=payload["token"])))
     elif instance.state == RUNNING and kind in {"timer", "message"}:
-        _fire(instance, instance.subscriptions.get(pk=payload["subscription"]), payload)
+        fired = _fire(instance, instance.subscriptions.get(pk=payload["subscription"]), payload)
+        outcome = fired if isinstance(fired, dict) else {}
     elif instance.state == RUNNING and kind == "cancel":
         _terminate(instance)
+    elif kind == "message":  # the instance ended before its message
+        outcome = {"dropped": payload["subscription"]}
     _run(instance)
-    return {"state": ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)}
+    state = ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)
+    return {"state": state, **outcome}
 
 
 def _run(instance):
@@ -809,27 +852,30 @@ def _subscribe_timer(token, element_id, event):
 
 def _fire(instance, subscription, payload):
     """A due timer or a message of an active subscription: its catch event (or event-based gateway)
-    leaves, or its boundary runs."""
+    leaves, or its boundary runs. A message that finds nothing to do says so in the job result."""
     token = instance.tokens.get(pk=subscription.token_id)
     timer = subscription.kind == ProcessSubscription.Kind.TIMER
+    dropped = None if timer else {"dropped": str(subscription.pk)}
     if not subscription.active or token.state != WAITING:
-        return
+        return dropped
     if timer and payload["due"] != subscription.due_at.isoformat():
-        return
+        return None
     graph = instance.deployment.graph
     node = graph["nodes"][subscription.element_id]
     catch = node["kind"] != "boundaryEvent"
     if catch and token.wait != ProcessToken.Wait.EVENT:
-        return
-    if not catch and node["cancel"] and token.wait == ProcessToken.Wait.TASK and timer:
+        return dropped
+    if not catch and node["cancel"] and token.wait == ProcessToken.Wait.TASK:
         task = Task.objects.get(source_key=_task_key(token))
-        if task.status == "DONE" and task.closed_at <= subscription.due_at:  # done in time; its job lags
-            return _task_closed(token)
+        limit = subscription.due_at if timer else parse_datetime(payload["at"])
+        if task.status == "DONE" and task.closed_at <= limit:  # done before the event; its job lags
+            _task_closed(token)
+            return dropped
     if not timer:
         try:
             _merge(instance, payload["payload"])
         except ValidationError as exc:  # the message is refused; the token keeps waiting
-            return _open(instance, token, Kind.VARIABLES, exc.messages[0])
+            return {"refused": exc.messages[0]}
     if catch and token.element_id != subscription.element_id:  # an event-based gateway: first wins
         flow = next(
             f

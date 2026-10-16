@@ -2,6 +2,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
+from core.jobs import handlers
 from core.models import BackgroundJob, Role
 from governance import models as m
 from governance.services import bpms_engine as engine
@@ -13,6 +14,7 @@ from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
 from tests.support.bpms import adopt, run_jobs
+from work import services as work
 from work.models import Task
 
 actors = _fixture_actors
@@ -340,3 +342,144 @@ def test_the_process_page_shows_where_a_message_start_is_posted(client, actors, 
     client.force_login(actors[0])
     page = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
     assert f"paid (<code>POST /api/v1/portfolio/processes/{process.pk}/messages/</code>)" in page
+
+
+ONE_TASK_WITH_BOUNDARY = (
+    chain(
+        ("startEvent", "SE-0701"),
+        ("userTask", "UT-0702", {"govtic__performer": "owner"}),
+        ("endEvent", "EE-0703"),
+    ),
+    element("boundaryEvent", "BE-0704", message("BE-0704"), attachedToRef="UT-0702"),
+    element("endEvent", "EE-0705"),
+    flow("SF-0706", "BE-0704", "EE-0705"),
+)
+
+
+def test_a_task_done_before_its_interrupting_message_stays_done(actors, process):
+    owner = actors[0]
+    deploy(actors, process, *ONE_TASK_WITH_BOUNDARY)
+    instance = begin(owner, process, business_key="L")
+    task = Task.objects.get(source_object_id=str(instance.tokens.get(element_id="UT-0702").pk))
+    work.transition_task(actor=owner, task=task, action="done")  # its job has not run yet
+    engine.correlate(None, process, name="paid", key="L", payload={"late": True})
+    message_job = BackgroundJob.objects.get(job_type="bpms.signal", payload__kind="message")
+    subscription = instance.subscriptions.get()
+    assert handlers["bpms.signal"](message_job.payload) == {
+        "state": "COMPLETED",
+        "dropped": str(subscription.pk),
+    }
+    instance.refresh_from_db()
+    task.refresh_from_db()
+    assert (instance.end_element, task.status, instance.variables) == ("EE-0703", "DONE", {})
+
+
+def test_a_second_message_for_a_consumed_catch_is_dropped(actors, process):
+    owner = actors[0]
+    deploy(actors, process, chain(("startEvent", "SE-0711"), catch("IC-0712"), ("endEvent", "EE-0713")))
+    instance = begin(owner, process, business_key="D")
+    engine.correlate(None, process, name="paid", key="D", payload={"n": 1})
+    engine.correlate(None, process, name="paid", key="D", payload={"n": 2})
+    subscription = instance.subscriptions.get()
+    assert run_jobs() == [{"state": "COMPLETED"}, {"state": "COMPLETED", "dropped": str(subscription.pk)}]
+    instance.refresh_from_db()
+    assert instance.variables == {"n": 1}
+
+
+def test_an_oversized_message_is_refused_without_an_incident(actors, process):
+    owner = actors[0]
+    deploy(actors, process, chain(("startEvent", "SE-0721"), catch("IC-0722"), ("endEvent", "EE-0723")))
+    instance = begin(owner, process, business_key="O", variables={"blob": "x" * (256 * 1024 - 100)})
+    engine.correlate(None, process, name="paid", key="O", payload={"more": "y" * 200})
+    assert run_jobs() == [{"state": "RUNNING", "refused": "Process variables are limited to 256 KB."}]
+    assert not instance.incidents.exists() and instance.subscriptions.get().active
+    deliver(process, "paid", "O", {"ok": 1})
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED"
+
+
+def test_two_waits_in_one_instance_make_a_message_ambiguous(client, actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0731"),
+        element("parallelGateway", "GP-0732"),
+        catch("IC-0733"),
+        catch("IC-0734"),
+        flow("SF-0735", "SE-0731", "GP-0732"),
+        flow("SF-0736", "GP-0732", "IC-0733"),
+        flow("SF-0737", "GP-0732", "IC-0734"),
+        element("endEvent", "EE-0738"),
+        flow("SF-0739", "IC-0733", "EE-0738"),
+        flow("SF-0740", "IC-0734", "EE-0738"),
+    )
+    begin(owner, process, business_key="A")
+    client.force_login(owner)
+    response = post(client, process, name="paid", correlation_key="A")
+    assert response.status_code == 409
+    assert "More than one waiting element matches this message" in str(response.json())
+
+
+def test_test_and_real_messages_stay_apart(client, actors, process, target):
+    owner = actors[0]
+    deploy(
+        actors,
+        target,
+        chain(
+            ("startEvent", "SE-0741"),
+            element("receiveTask", "RC-0742", messageRef="MSG-0001"),
+            ("endEvent", "EE-0743"),
+        ),
+    )
+    real = begin(owner, target, business_key="K")
+    sender(actors, process)
+    test_sender = begin(owner, process, business_key="K", variables={"amount": 1}, is_test=True)
+    real.refresh_from_db()
+    assert real.state == "RUNNING" and real.subscriptions.get().active  # a test send reaches no real instance
+    assert test_sender.incidents.get().message == "No process instance is waiting for this message."
+
+    real_sender = begin(owner, process, business_key="K", variables={"amount": 1})
+    real.refresh_from_db()
+    assert real.state == "COMPLETED" and not real_sender.incidents.exists()
+
+    test_receiver = begin(owner, target, business_key="T", is_test=True)
+    client.force_login(owner)
+    assert post(client, target, name="paid", correlation_key="T").status_code == 404
+    assert post(client, target, name="paid", correlation_key="T", test=True).status_code == 202
+    run_jobs()
+    test_receiver.refresh_from_db()
+    assert test_receiver.state == "COMPLETED"
+
+
+def test_a_send_job_run_again_delivers_nothing_twice_and_its_refusal_is_only_resolved(
+    actors, process, target
+):
+    owner = actors[0]
+    deploy(
+        actors, target, chain(element("startEvent", "SE-0751", message("SE-0751")), ("endEvent", "EE-0752"))
+    )
+    sender(actors, process)
+    sent = begin(owner, process, business_key="R-1", variables={"amount": 1})
+    job = BackgroundJob.objects.get(unique_key__startswith="bpms-send:")
+    first = target.instances.get()
+    assert handlers["bpms.signal"](job.payload) == {"instance": str(first.pk), "started": True}
+    assert target.instances.count() == 1
+
+    m.ITProcess.objects.filter(pk=target.pk).update(lifecycle=m.Lifecycle.SUSPENDED)
+    refused = begin(owner, process, business_key="R-2", variables={"amount": 1})
+    job = BackgroundJob.objects.get(unique_key=f"bpms-send:{refused.tokens.get(element_id='SD-0662').pk}")
+    handlers["bpms.signal"](job.payload)
+    incident = refused.incidents.get()  # still one
+    with pytest.raises(ValidationError, match="This incident can only be resolved."):
+        engine.retry(owner, incident)
+    assert sent.state == "COMPLETED"
+
+
+def test_a_reused_idempotency_key_with_another_message_is_refused(client, actors, process):
+    deploy(actors, process, MESSAGE_START)
+    client.force_login(actors[0])
+    assert post(client, process, "k", name="paid", correlation_key="K-1", payload={"x": 1}).status_code == 202
+    other = post(client, process, "k", name="paid", correlation_key="K-1", payload={"x": 2})
+    assert other.status_code == 422
+    assert process.instances.count() == 1

@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import pytest
 
 from core.audit import audit_actor_id
+from core.jobs import handlers
 from core.models import AuditEvent, BackgroundJob
 from governance import models as m
 from governance.services import bpms_engine as engine
@@ -127,3 +128,15 @@ def test_the_observer_reads_nothing_for_unrelated_events(actors, process, django
     with django_assert_num_queries(1):  # one indexed read of the triggers
         engine.observe(AuditEvent(object_type="work.project", action="UPDATE", after={}, before={}))
     assert not BackgroundJob.objects.filter(unique_key__startswith="bpms-trigger:").exists()
+
+
+def test_a_trigger_job_run_again_starts_no_second_instance(actors, process):
+    adopt(actors, process, PRIORITY_RAISED)
+    task = new_task(actors[0], title="Request")
+    task.priority = "HIGH"
+    task.save()
+    run_jobs()
+    instance = process.instances.get()
+    job = BackgroundJob.objects.get(unique_key__startswith="bpms-trigger:")
+    assert handlers["bpms.signal"](job.payload) == {"instance": str(instance.pk)}
+    assert process.instances.count() == 1

@@ -75,7 +75,7 @@
     <p class="preline">{{ incident.message }}</p>
     {% if incident.details.note %}<p class="text-muted">{% translate "Note" %}: {{ incident.details.note }}</p>{% endif %}
     {% if can_settle and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">
-      <form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Retry" %}</button></form>
+      {% if incident.retryable %}<form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Retry" %}</button></form>{% endif %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-secondary">{% translate "Resolve" %}</summary>
         <form method="post" action="{% scope_link %}{% url 'management:process-incident-resolve' incident.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}

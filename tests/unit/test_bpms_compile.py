@@ -407,8 +407,22 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
     ]
     assert errors(call("MISSING"), unit) == ["CA-0002: No process has the code MISSING."]
     assert errors(call("task-template:00000000-0000-0000-0000-000000000000"), unit)[0].startswith("CA-0002: ")
-    send = simple(("sendTask", "SD-0002", {"govtic__targetProcess": "REMOTE"}))
-    assert compile_model(send, unit=unit)["nodes"]["SD-0002"]["send"] == {"target_process": str(elsewhere.pk)}
+
+    def send(kind="sendTask", inner="", root='<bpmn:message id="MSG-0001" name="paid" />', **attributes):
+        node = element(kind, "SD-0002", inner, govtic__targetProcess="REMOTE", **attributes)
+        return definitions(chain(("startEvent", "SE-0001"), node, ("endEvent", "EE-0099")), root=root)
+
+    assert compile_model(send(messageRef="MSG-0001"), unit=unit)["nodes"]["SD-0002"]["send"] == {
+        "target_process": str(elsewhere.pk)
+    }
+    throw = '<bpmn:messageEventDefinition id="MED_1" messageRef="MSG-0001" />'
+    assert compile_model(send("intermediateThrowEvent", throw), unit=unit)["nodes"]["SD-0002"]["send"]
+    for unnamed in (
+        send(),  # no message
+        send(messageRef="MSG-0001", root='<bpmn:message id="MSG-0001" name=" " />'),
+        send("intermediateThrowEvent", '<bpmn:messageEventDefinition id="MED_1" />'),
+    ):
+        assert errors(unnamed, unit) == ["SD-0002: Choose a message with a name."]
     assert there.pk
 
 

@@ -177,9 +177,11 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
         token.task = tasks.get(str(token.pk)) if token.wait == "TASK" else None
     live = [token for token in tokens if token.state in LIVE_STATES]
     incidents = list(instance.incidents.order_by("-created_at"))
+    waiting = {token.pk for token in live if token.state == "WAITING"}
     for incident in incidents:
         incident.code = display_code(process, incident.element_id)
         incident.name = instance.element_name(incident.element_id)
+        incident.retryable = incident.token_id in waiting  # e.g. not a refused send: its path went on
     waits = list(instance.subscriptions.filter(active=True))
     for wait in waits:
         wait.code = display_code(process, wait.element_id)

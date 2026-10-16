@@ -324,6 +324,8 @@ def compile_model(xml, *, unit):
                 pk, problem = _process(target, unit)
                 if problem:
                     fail(ident, problem)
+                if not (event and event["message"]):  # the receiver waits for a message by name
+                    fail(ident, _("Choose a message with a name."))
                 send = {"target_process": pk} if pk else None
             elif _attr(element, "connector"):
                 send = {"connector": _attr(element, "connector")}
