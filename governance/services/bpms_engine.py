@@ -7,6 +7,7 @@ expression or path problem opens an incident on its token instead of failing the
 """
 
 import json
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -178,13 +179,13 @@ def _locked(instance):
 
 @transaction.atomic
 def cancel(actor, instance, *, reason):
-    """Terminates a running instance; its job cancels the tokens, their tasks and the called instances."""
+    """Terminates a running instance with its tokens, their tasks and the instances they called."""
     instance = _locked(instance)
     _require_operator(actor, instance.process)
     if instance.state != RUNNING:
         raise ValidationError(_("Only a running instance can be cancelled."))
     _finish(instance, ProcessInstance.State.TERMINATED, actor, reason=reason)
-    _enqueue(f"bpms-cancel:{instance.pk}", kind="cancel", instance=str(instance.pk))
+    _cancel(instance.tokens.filter(state__in=LIVE))
     return instance
 
 
@@ -201,7 +202,7 @@ def _settle(actor, incident, **details):
     )
     incident.details = {**incident.details, **details}
     incident.save()
-    token = incident.token
+    token = instance.tokens.filter(pk=incident.token_id).first()
     live = instance.state == RUNNING and token is not None and token.state == WAITING
     return instance, incident, token if live else None
 
@@ -214,7 +215,7 @@ def retry(actor, incident):
         raise ValidationError(_("Only an incident of a running instance can be retried."))
     _close(token, CANCELLED)
     ProcessToken.objects.create(
-        instance=instance, element_id=token.element_id, scope=token.scope, via_flow=token.via_flow
+        instance=instance, element_id=token.element_id, scope_id=token.scope_id, via_flow=token.via_flow
     )
     _enqueue(f"bpms-retry:{incident.pk}", kind="retry", instance=str(instance.pk))
     return incident
@@ -243,16 +244,14 @@ def signal(payload):
     )
     instance = ProcessInstance.objects.select_for_update().get(pk=instance_id)
     kind = payload["kind"]
-    if kind == "cancel":
-        _cancel(instance.tokens.filter(state__in=LIVE))
-    elif instance.state == RUNNING and kind == "task":
+    if instance.state == RUNNING and kind == "task":
         token = instance.tokens.get(pk=payload["token"])
         if token.state == WAITING and token.wait == ProcessToken.Wait.TASK:
-            _task_closed(token, payload["status"])
+            _task_closed(token)
     elif instance.state == RUNNING and kind == "resolve":
-        _scope_done(instance, instance.tokens.get(pk=payload["token"]).scope)
+        _scope_done(instance, _scope_of(instance.tokens.get(pk=payload["token"])))
     _run(instance)
-    return {"state": instance.state}
+    return {"state": ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)}
 
 
 def _run(instance):
@@ -271,6 +270,11 @@ def _run(instance):
 
 def _graph(token):
     return token.instance.deployment.graph
+
+
+def _scope_of(token):
+    """The enclosing subprocess token, read through the instance so every token shares its object."""
+    return token.instance.tokens.get(pk=token.scope_id) if token.scope_id else None
 
 
 def _scope_values(instance):
@@ -310,7 +314,10 @@ def _move(token, flows, *, at=None):
     graph = _graph(token)
     for flow in flows:
         ProcessToken.objects.create(
-            instance=token.instance, element_id=graph["flows"][flow]["dst"], scope=token.scope, via_flow=flow
+            instance=token.instance,
+            element_id=graph["flows"][flow]["dst"],
+            scope_id=token.scope_id,
+            via_flow=flow,
         )
     _close(token, DONE, at=at)
 
@@ -373,9 +380,10 @@ def _end(token, node=None):
     _close(token, DONE)
     if event and event["type"] == "error":
         return _throw(token, event["error_code"])
-    if token.scope_id is None:
+    if token.scope_id is None:  # kept for a completion a later job may reach
         instance.end_element = token.element_id
-    _scope_done(instance, token.scope)
+        instance.save(update_fields=["end_element", "updated_at"])
+    _scope_done(instance, _scope_of(token))
 
 
 def _later(token, node):
@@ -402,10 +410,14 @@ def _inside(scope):
     ]
 
 
-def _throw(token, code):
-    """The nearest error boundary of an enclosing subprocess catches ``code``, else the instance fails."""
+def _throw(token, code, *, raised_by_activity=False):
+    """The nearest error boundary catches ``code``, else the instance fails.
+
+    An error end throws from its scope outward; an activity raising an error (a service task, a
+    call activity) is itself the first host whose boundaries are checked.
+    """
     instance, graph = token.instance, _graph(token)
-    host = token.scope
+    host = token if raised_by_activity else _scope_of(token)
     while host is not None:
         catches = [
             ident
@@ -416,11 +428,10 @@ def _throw(token, code):
         ]
         if catches:
             catches.sort(key=lambda ident: graph["nodes"][ident]["event"]["error_code"] is None)
-            _cancel(_inside(host))
-            _close(host, CANCELLED)
-            ProcessToken.objects.create(instance=instance, element_id=catches[0], scope=host.scope)
+            _cancel([*_inside(host), host])
+            ProcessToken.objects.create(instance=instance, element_id=catches[0], scope_id=host.scope_id)
             return
-        host = host.scope
+        host = _scope_of(host)
     # Phase 5: a called instance (instance.parent_token set) hands the error to its call activity here.
     instance.error_code = code
     _cancel(instance.tokens.filter(state__in=LIVE))
@@ -434,13 +445,17 @@ def _throw(token, code):
 
 
 def _cancel(tokens):
-    """Cancels the tokens, closing their tasks and terminating the instances they called."""
+    """Cancels the tokens, closing their tasks and incidents and terminating the instances they called."""
     tokens = list(tokens)
     for token in tokens:
         had_task = token.wait == ProcessToken.Wait.TASK
         _close(token, CANCELLED)
         if had_task:
             close_source_task(source_key=_task_key(token), cancelled=True)
+    for incident in ProcessIncident.objects.filter(token__in=tokens, state=ProcessIncident.State.OPEN):
+        incident.state, incident.resolved_at = ProcessIncident.State.RESOLVED, timezone.now()
+        incident.details = {**incident.details, "closed": "token cancelled"}
+        incident.save()
     for child in ProcessInstance.objects.filter(parent_token__in=tokens, state=RUNNING):
         _finish(child, ProcessInstance.State.TERMINATED)
         _cancel(child.tokens.filter(state__in=LIVE))
@@ -517,19 +532,24 @@ def _people(performer, instance):
 
 
 def _due(text, instance):
-    """``PnD`` (and weeks) count working days; a duration with hours moves to the next working day."""
+    """Days (and weeks) count working days; hours move the day past midnight, onto a working day."""
     if text.startswith("="):
         text = evaluate(text[1:], _scope_values(instance))
         if not isinstance(text, str):
             raise ExpressionError(_("Enter a duration such as P3D, PT4H or P2W."))
     now = timezone.now()
-    moment = next_time("duration", text, now)
+    next_time("duration", text, now)  # validates the duration
     calendar, today = WorkCalendar.institutional(), timezone.localdate(now)
     parts = DURATION.match(text.strip()).groupdict()
-    if not any(parts[key] for key in ("hours", "minutes", "seconds")):
-        return calendar.add(today, int(parts["weeks"] or 0) * 5 + int(parts["days"] or 0))
-    day = timezone.localdate(moment)
-    return day if day == today else calendar.next_working(day)
+    day = calendar.add(today, int(parts["weeks"] or 0) * 5 + int(parts["days"] or 0))
+    time = timedelta(
+        hours=int(parts["hours"] or 0),
+        minutes=int(parts["minutes"] or 0),
+        seconds=float(parts["seconds"] or 0),
+    )
+    if time:  # the hours move the day as far as they pass midnight, then to a working day
+        day = calendar.next_working(day + (timezone.localdate(now + time) - today))
+    return day
 
 
 def _task(token, node):
@@ -559,6 +579,7 @@ def _task(token, node):
                 due_date=due,
                 template_id=spec["template"],
                 custom_values=spec["presets"],
+                snapshot={"process_unit": str(instance.process.unit_id)},  # who reads it (task adapter)
                 **people,
             )
         )
@@ -576,15 +597,18 @@ def _task(token, node):
         )
 
 
-def _task_closed(token, status):
-    if status != "DONE":
+def _task_closed(token):
+    task = Task.objects.get(source_key=_task_key(token))
+    if not task.is_terminal:  # reopened before the job ran
+        return None
+    if task.status != "DONE":
         return _incident(
             token,
             Kind.TASK_CANCELLED,
             _("The task was cancelled: retry to open it again, or resolve the incident to end this path."),
         )
     instance = token.instance
-    variables = {**instance.variables, **Task.objects.get(source_key=_task_key(token)).custom_values}
+    variables = {**instance.variables, **task.custom_values}
     try:
         _check_size(variables)
     except ValidationError as exc:

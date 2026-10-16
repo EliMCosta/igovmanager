@@ -324,20 +324,60 @@ register_adapter(FlowStepAdapter())
 
 
 class ProcessTokenAdapter:
-    """User and manual tasks of a running process instance, completed here."""
+    """User and manual tasks of a running process instance, completed here.
+
+    Seen by the assignee, by members of the task's pool, and by whoever reads processes in the
+    process unit (kept in the snapshot when the task is created).
+    """
 
     source_type = "governance.processtoken"
+    READERS = (CapabilityCode.PROCESSES_MANAGE, CapabilityCode.PROCESSES_REVIEW)
 
     def can_view(self, *, user, task) -> bool:
-        from governance.services import bpm
+        from .permissions import user_meets_task_requirement
 
-        return task.assignee_id == user.pk or (
-            bpm.processes(user).filter(instances__tokens__pk=task.source_object_id).exists()
+        unit = task.source_snapshot.get("process_unit")
+        return (
+            task.assignee_id == user.pk
+            or bool(
+                (task.required_role_id or task.required_capability_id)
+                and user_meets_task_requirement(user, task)
+            )
+            or bool(unit)
+            and any(has_action_capability(user, code, "read", unit_id=unit) for code in self.READERS)
         )
 
-    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
-        # Local reassignment and pool claims are allowed: the token only waits for completion.
-        return None
+    def visibility_q(self, *, user, grants):
+        """SQL twin of can_view."""
+        from django.db.models import Exists, OuterRef
+
+        from core.models import RoleAssignment
+
+        from .models import Task
+        from .permissions import required_capability_action
+
+        role_holder = RoleAssignment.objects.filter(
+            Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
+            user=user,
+            role_id=OuterRef("required_role_id"),
+            role__active=True,
+        )
+        visible = Q(assignee_id=user.pk) | (Q(required_role__isnull=False) & Exists(role_holder))
+        for capability in (
+            Task.objects.filter(source_type=self.source_type, required_role__isnull=True)
+            .exclude(required_capability__isnull=True)
+            .order_by()
+            .values_list("required_capability_id", flat=True)
+            .distinct()
+        ):
+            visible |= Q(required_role__isnull=True, required_capability_id=capability) & grants.scope_q(
+                capability, required_capability_action(capability)
+            )
+        for code in self.READERS:
+            visible |= Q(source_snapshot__has_key="process_unit") & grants.scope_q(
+                code, "read", field="source_snapshot__process_unit"
+            )
+        return visible, Q(pk__in=[])
 
 
 register_adapter(ProcessTokenAdapter())

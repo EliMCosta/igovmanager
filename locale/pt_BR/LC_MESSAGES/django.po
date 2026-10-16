@@ -69682,3 +69682,6 @@ msgstr "instâncias do processo ainda em execução"
 
 msgid "Process instance step"
 msgstr "Passo de instância de processo"
+
+msgid "The processes module is disabled; re-run this job once it is enabled."
+msgstr "O módulo de processos está desativado; execute este trabalho novamente quando ele for ativado."

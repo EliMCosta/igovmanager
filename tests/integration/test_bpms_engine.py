@@ -440,6 +440,7 @@ def test_running_instances_keep_their_deployment_and_block_retirement(actors, pr
     owner, reviewer = actors
     first = deploy(actors, process, ONE_TASK)
     running = begin(owner, process)
+    assert engine.start(owner, process, is_test=True).deployment == first  # no pilot: the live one
     assert "process instances still running" in retirement_blockers(process)
 
     cycle = process.bpm_cycles.get()
@@ -468,12 +469,20 @@ def test_cancel_terminates_the_instance_and_closes_its_tasks(actors, process, us
     with pytest.raises(PermissionDenied):
         engine.cancel(user_factory(role=Role.VIEWER, unit=process.unit), instance, reason="No")
     engine.cancel(owner, instance, reason="Opened by mistake")
-    run_jobs()
     instance.refresh_from_db()
     assert instance.state == "TERMINATED" and instance.ended_at
     assert token(instance, "UT-0262").state == "CANCELLED"
     assert Task.objects.get(source_object_id=str(token(instance, "UT-0262").pk)).status == "CANCELLED"
+    run_jobs()
     assert not instance.incidents.exists()
+
+    stuck = begin(owner, process)
+    task = task_at(stuck, "UT-0262")
+    task.status, task.closed_at = "CANCELLED", timezone.now()
+    task.save()
+    run_jobs()
+    engine.cancel(owner, stuck, reason="Abandoned")
+    assert stuck.incidents.get().state == "RESOLVED"
     assert "WORKFLOW_BPMS_INSTANCE_CANCELLED" in audit_actions(instance)
     with pytest.raises(ValidationError):
         engine.cancel(owner, instance, reason="Again")
@@ -508,9 +517,13 @@ def test_resolve_ends_the_path_and_retry_enters_the_element_again(actors, proces
         actors,
         process,
         element("startEvent", "SE-0271"),
+        element("parallelGateway", "GP-0277"),
         element("exclusiveGateway", "GX-0272"),
         element("endEvent", "EE-0273"),
-        flow("SF-0274", "SE-0271", "GX-0272"),
+        element("endEvent", "EE-0278"),
+        flow("SF-0274", "SE-0271", "GP-0277"),
+        flow("SF-0279", "GP-0277", "EE-0278"),
+        flow("SF-0280", "GP-0277", "GX-0272"),
         flow("SF-0275", "GX-0272", "EE-0273", "amount &gt; 1"),
         flow("SF-0276", "GX-0272", "EE-0273", "amount &lt; 0"),
     )
@@ -518,7 +531,8 @@ def test_resolve_ends_the_path_and_retry_enters_the_element_again(actors, proces
     engine.resolve(owner, resolved.incidents.get(), note="Settled by phone")
     run_jobs()
     resolved.refresh_from_db()
-    assert resolved.state == "COMPLETED"
+    # The other path ended in the earlier job: its end is the instance's end.
+    assert (resolved.state, resolved.end_element) == ("COMPLETED", "EE-0278")
     assert token(resolved, "GX-0272").state == "CANCELLED"
     assert resolved.incidents.get().details["note"] == "Settled by phone"
 
@@ -582,3 +596,165 @@ def test_only_none_starts_are_started_by_a_person(actors, process, user_factory)
     assert engine.start(owner, process, element_id="SE-0281").tokens.get().element_id == "SE-0281"
     assert BackgroundJob.objects.filter(unique_key__startswith="bpms-start:").count() == 1
     assert timezone.now() - m.ProcessInstance.objects.get().started_at < timedelta(minutes=1)
+
+
+def test_a_disabled_module_fails_the_job_so_it_can_be_run_again(actors, process):
+    from core.jobs import load_handlers
+    from core.models import ModuleConfiguration
+
+    owner = actors[0]
+    deploy(actors, process, ONE_TASK)
+    instance = engine.start(owner, process)
+    load_handlers()
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+    job = BackgroundJob.objects.get(unique_key=f"bpms-start:{instance.pk}")
+    with pytest.raises(RuntimeError, match="processes module is disabled"):
+        handlers["bpms.signal"](job.payload)
+    ModuleConfiguration.objects.filter(pk=1).update(disabled_keys=[])
+    run_jobs()
+    assert (token(instance, "UT-0262").state, token(instance, "UT-0262").wait) == ("WAITING", "TASK")
+
+
+def test_pool_members_see_the_task_without_process_rights(actors, process, user_factory):
+    from core.models import Capability, RoleAssignment
+    from work.models import TaskPoolPolicy
+    from work.permissions import can_view_task, task_queryset_for_user
+
+    owner = actors[0]
+
+    def member(code, *capabilities):
+        role = AccessRole.objects.create(code=code, name=code.title())
+        role.capabilities.add(
+            *Capability.objects.filter(
+                code__in=["management.tasks.read", "management.tasks.assign", *capabilities]
+            )
+        )
+        user = user_factory(role=None)
+        RoleAssignment.objects.create(user=user, role=role, unit=process.unit)
+        return role, user
+
+    pool_role, role_member = member("POOL")
+    _role, capability_member = member("CONTRACTS", "contracts.records.read", "contracts.records.update")
+    _role, outsider = member("READER")
+    # Pools are claimed by their members (the existing pool behaviour): enable it for both pools.
+    for requirement in ({"required_role": pool_role}, {"required_capability_id": "contracts.records.update"}):
+        TaskPoolPolicy.objects.create(
+            unit=process.unit, self_claim_enabled=True, configured_by=owner, **requirement
+        )
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0301"),
+        element("parallelGateway", "GP-0302"),
+        user_task("UT-0303", f"role:{pool_role.id}"),
+        user_task("UT-0304", "capability:contracts.records.update"),
+        element("endEvent", "EE-0305"),
+        flow("SF-0306", "SE-0301", "GP-0302"),
+        flow("SF-0307", "GP-0302", "UT-0303"),
+        flow("SF-0308", "GP-0302", "UT-0304"),
+        flow("SF-0309", "GP-0302", "EE-0305"),
+    )
+    instance = begin(owner, process)
+    by_role, by_capability = task_at(instance, "UT-0303"), task_at(instance, "UT-0304")
+    expected = {
+        role_member: {by_role},
+        capability_member: {by_capability},
+        outsider: set(),
+        owner: {by_role, by_capability},
+    }
+    for user, visible in expected.items():
+        assert {t for t in (by_role, by_capability) if can_view_task(user, t)} == visible
+        listed = task_queryset_for_user(user).filter(source_type="governance.processtoken")
+        assert set(listed) == visible
+
+
+def test_an_error_raised_by_an_activity_is_caught_by_its_own_boundary(actors, process):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0311"),
+        user_task("UT-0312"),
+        element(
+            "boundaryEvent",
+            "BE-0313",
+            '<bpmn:errorEventDefinition id="ED_0313" errorRef="ERR-0901" />',
+            attachedToRef="UT-0312",
+        ),
+        element("endEvent", "EE-0314"),
+        element("endEvent", "EE-0315"),
+        flow("SF-0316", "SE-0311", "UT-0312"),
+        flow("SF-0317", "UT-0312", "EE-0314"),
+        flow("SF-0318", "BE-0313", "EE-0315"),
+    )
+    instance = begin(owner, process)
+    raised = instance.tokens.get(element_id="UT-0312")
+    # No element raises an error from an activity yet (phases 5 and 6 will); drive the seam directly.
+    engine._throw(raised, "REFUSED", raised_by_activity=True)
+    engine._run(instance)
+    instance.refresh_from_db()
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0315")
+    assert token(instance, "UT-0312").state == "CANCELLED"
+    assert Task.objects.get(source_object_id=str(raised.pk)).status == "CANCELLED"
+
+
+def test_an_error_propagates_through_nested_subprocesses(actors, process):
+    owner = actors[0]
+    inner = (
+        element("startEvent", "SE-0324")
+        + element("parallelGateway", "GP-0331")
+        + user_task("UT-0325")
+        + error_end("EE-0326", "ERR-0901")
+        + flow("SF-0332", "SE-0324", "GP-0331")
+        + flow("SF-0333", "GP-0331", "UT-0325")
+        + flow("SF-0334", "GP-0331", "EE-0326")
+    )
+    outer = chain(("startEvent", "SE-0322"), element("subProcess", "SP-0323", inner), ("endEvent", "EE-0327"))
+    deploy(
+        actors,
+        process,
+        chain(("startEvent", "SE-0320"), element("subProcess", "SP-0321", outer), ("endEvent", "EE-0330")),
+        element(
+            "boundaryEvent", "BE-0328", '<bpmn:errorEventDefinition id="ED_0328" />', attachedToRef="SP-0321"
+        ),
+        element("endEvent", "EE-0329"),
+        flow("SF-0335", "BE-0328", "EE-0329"),
+    )
+    instance = begin(owner, process)
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0329")
+    for ident in ("SP-0321", "SP-0323", "UT-0325"):
+        assert token(instance, ident).state == "CANCELLED"
+    assert Task.objects.get(source_object_id=str(token(instance, "UT-0325").pk)).status == "CANCELLED"
+    assert not instance.incidents.exists()
+
+
+def test_task_signals_read_the_task_status(actors, process):
+    owner = actors[0]
+    deploy(actors, process, ONE_TASK)
+    instance = begin(owner, process)
+    task = task_at(instance, "UT-0262")
+    task.status, task.closed_at = "DONE", timezone.now()
+    task.save()
+    Task.objects.filter(pk=task.pk).update(status="TODO", closed_at=None)  # reopened before the job ran
+    run_jobs()
+    assert (token(instance, "UT-0262").state, token(instance, "UT-0262").wait) == ("WAITING", "TASK")
+    assert not instance.incidents.exists()
+
+
+@pytest.mark.parametrize(
+    ("moment", "text", "due"),
+    [
+        ((16, 23), "P2D", 20),  # Friday 23:00: two working days
+        ((16, 23), "PT30M", 16),  # still today
+        ((16, 23), "PT2H", 19),  # past midnight into Saturday: Monday
+        ((16, 23), "P1DT2H", 20),  # one working day (Monday), then past midnight: Tuesday
+        ((17, 10), "PT1H", 19),  # Saturday: Monday
+    ],
+)
+def test_due_dates_count_working_days(moment, text, due):
+    from datetime import datetime
+    from unittest.mock import patch
+
+    day, hour = moment
+    with patch("django.utils.timezone.now", return_value=timezone.make_aware(datetime(2026, 10, day, hour))):
+        assert engine._due(text, None).day == due

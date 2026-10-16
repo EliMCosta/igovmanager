@@ -263,7 +263,8 @@ def acquisition_item_compatibility(payload):
 @job_handler("bpms.signal")
 def bpms_signal(payload):
     if not current_availability().enabled("processes"):
-        return {"skipped": "processes disabled"}
+        # Each signal is a one-time fact: fail (retry, then dead) so it can be re-run once enabled.
+        raise RuntimeError(gettext("The processes module is disabled; re-run this job once it is enabled."))
     from governance.services.bpms_engine import signal
 
     return signal(payload)
