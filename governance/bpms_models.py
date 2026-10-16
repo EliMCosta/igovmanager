@@ -7,7 +7,9 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
+from core.encryption import EncryptedTextField
 from core.models import TimeStampedUUIDModel
+from core.outbound import normalized_origin
 
 
 class ProcessDeployment(TimeStampedUUIDModel):
@@ -248,3 +250,45 @@ class ProcessSubscription(TimeStampedUUIDModel):
                 name="bpms_sub_message",
             ),
         ]
+
+
+class ProcessConnector(TimeStampedUUIDModel):
+    """An allowlisted HTTPS destination of service tasks and sends; models name it by code, never
+    holding its URL or secret. Disabled instead of deleted: deployments keep naming it."""
+
+    code = models.SlugField(_("Code"), unique=True)
+    name = models.CharField(_("Name"), max_length=120)
+    unit = models.ForeignKey(
+        "core.OrganizationUnit", on_delete=models.PROTECT, related_name="+", verbose_name=_("Unit")
+    )
+    base_url = models.URLField(_("Base URL"))
+    secret = EncryptedTextField(_("Secret"))
+    enabled = models.BooleanField(_("Enabled"), default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = _("Process connector")
+        verbose_name_plural = _("Process connectors")
+        ordering = ["code"]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        try:
+            origin = normalized_origin(self.base_url)
+        except ValidationError as exc:
+            raise ValidationError({"base_url": exc.messages}) from exc
+        allowed = settings.BPMS_ALLOWED_ORIGINS | settings.BPMS_ALLOWED_PRIVATE_ORIGINS
+        if origin not in {normalized_origin(value) for value in allowed}:
+            raise ValidationError(
+                {
+                    "base_url": gettext(
+                        "This origin is not in BPMS_ALLOWED_ORIGINS or BPMS_ALLOWED_PRIVATE_ORIGINS."
+                    )
+                }
+            )
+        if len(self.secret or "") < 32:
+            raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})

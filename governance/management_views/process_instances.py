@@ -1,4 +1,5 @@
-"""Executions of executable processes: the process page's section, the instance pages and their actions."""
+"""Executions of executable processes: the process page's section, the instance pages and their
+actions, and the connectors their HTTPS calls go through."""
 
 import json
 from collections import Counter
@@ -8,18 +9,28 @@ from django import forms
 from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
-from core.permissions import scope_queryset
+from core.permissions import has_action_capability, scope_queryset
 from core.unit_scope import scope_url
-from governance.bpms_models import LIVE_STATES, ProcessIncident, ProcessInstance, ProcessStartTrigger, listed
-from governance.management_views.common import _page
+from governance.bpms_models import (
+    LIVE_STATES,
+    ProcessConnector,
+    ProcessIncident,
+    ProcessInstance,
+    ProcessStartTrigger,
+    listed,
+)
+from governance.forms import StyledModelForm
+from governance.management_views.common import _page, global_capabilities_required
 from governance.models import ITProcess
 from governance.services import bpms_engine as engine
 from governance.services.audit_presentation import record_url
@@ -135,6 +146,9 @@ def instance_list(request: HttpRequest) -> HttpResponse:
             "page": page,
             "can_read_catalog": True,
             "reference_tab": "instances",
+            "can_manage_connectors": has_action_capability(
+                request.user, CapabilityCode.PROCESSES_MANAGE, "update", unit_id=""
+            ),
             **list_filter_context(
                 clear_url=reverse("management:process-instance-list"),
                 total=page.paginator.count,
@@ -291,3 +305,94 @@ def incident_resolve(request: HttpRequest, pk) -> HttpResponse:
     engine.resolve(request.user, incident, note=note)
     messages.success(request, gettext("Incident resolved."))
     return _back(incident.instance)
+
+
+# Connectors ----------------------------------------------------------------------------------
+
+manage_connectors = global_capabilities_required(CapabilityCode.PROCESSES_MANAGE, action="update")
+
+
+class ProcessConnectorForm(StyledModelForm):
+    """The secret is written, never shown: left blank on edit, the current one stays."""
+
+    secret = forms.CharField(
+        label=gettext_lazy("Secret"),
+        required=False,
+        widget=forms.PasswordInput(render_value=False),
+        help_text=gettext_lazy("Signs each call (HMAC-SHA256); at least 32 characters."),
+    )
+
+    class Meta:
+        model = ProcessConnector
+        fields = ["code", "name", "unit", "base_url", "secret", "enabled"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        if not self.instance._state.adding:
+            self.fields["code"].disabled = True  # deployed models name the connector by its code
+            self.fields["secret"].widget.attrs["placeholder"] = gettext(
+                "Already set up — Leave blank to keep"
+            )
+        else:
+            self.fields["secret"].required = True
+
+    def clean_secret(self):
+        return self.cleaned_data["secret"] or self.instance.secret
+
+
+@manage_connectors
+def connector_list(request: HttpRequest) -> HttpResponse:
+    values = {key: request.GET.get(key, "").strip() for key in ("q", "status")}
+    statuses = [("enabled", gettext("Enabled")), ("disabled", gettext("Disabled"))]
+    controls = [
+        search_filter("q", gettext("Code or name"), values["q"]),
+        choice_filter("status", gettext("Status"), values["status"], statuses),
+    ]
+    connectors = ProcessConnector.objects.select_related("unit")
+    if values["q"]:
+        connectors = connectors.filter(Q(code__icontains=values["q"]) | Q(name__icontains=values["q"]))
+    if values["status"] in dict(statuses):
+        connectors = connectors.filter(enabled=values["status"] == "enabled")
+    page = _page(request, connectors)
+    return render(
+        request,
+        "management/process_connector_list.html",
+        {
+            "page": page,
+            **list_filter_context(
+                clear_url=reverse("management:process-connector-list"),
+                total=page.paginator.count,
+                filter_id="process-connector-filters",
+                controls=controls,
+                active_labels=[
+                    gettext("search: “{value0}”").format(value0=values["q"]) if values["q"] else None,
+                    dict(statuses).get(values["status"]),
+                ],
+            ),
+        },
+    )
+
+
+@manage_connectors
+def connector_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    connector = get_object_or_404(ProcessConnector, pk=pk) if pk else None
+    form = ProcessConnectorForm(request.POST or None, instance=connector)
+    if request.method == "POST" and form.is_valid():
+        form.instance.created_by = form.instance.created_by or request.user
+        form.save()
+        messages.success(request, gettext("Connector saved."))
+        return redirect("management:process-connector-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext_lazy("Process connector"),
+            "eyebrow": gettext("Processes"),
+            "description": gettext(
+                "An HTTPS destination that service tasks and sends call by its code; disable it instead of deleting it."
+            ),
+            "cancel_url": reverse("management:process-connector-list"),
+        },
+    )

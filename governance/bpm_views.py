@@ -23,6 +23,7 @@ from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit
 from core.permissions import has_action_capability, scope_queryset
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
+from governance.bpms_models import ProcessConnector
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
 from governance.services import bpm, bpmn_ids, bpms_compile, process_execution
@@ -133,6 +134,7 @@ def execution_choices(actor):
             [row.code, f"{row.code} — {row.name}"]
             for row in bpm.processes(actor).exclude(lifecycle=m.Lifecycle.RETIRED).order_by("code")
         ],
+        "connectors": [[row.code, row.name] for row in ProcessConnector.objects.filter(enabled=True)],
     }
 
 

@@ -1430,6 +1430,28 @@ urlpatterns = [
         label_source="execution.subject_label",
     ),
     nav_path(
+        "portfolio/processes/connectors/",
+        process_instances.connector_list,
+        name="process-connector-list",
+        item="processes",
+        label=gettext_lazy("Process connectors"),
+        list_destination=True,
+    ),
+    nav_path(
+        "portfolio/processes/connectors/create/",
+        process_instances.connector_edit,
+        name="process-connector-create",
+        item="processes",
+        label=gettext_lazy("New connector"),
+    ),
+    nav_path(
+        "portfolio/processes/connectors/<uuid:pk>/edit/",
+        process_instances.connector_edit,
+        name="process-connector-edit",
+        item="processes",
+        label=gettext_lazy("Process connector"),
+    ),
+    nav_path(
         "portfolio/processes/instances/",
         process_instances.instance_list,
         name="process-instance-list",

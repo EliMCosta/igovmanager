@@ -12,11 +12,14 @@ so a value a parallel path of the caller changed meanwhile is overwritten by the
 import hashlib
 import json
 import logging
+import time
 from datetime import timedelta
 
+import httpx
 from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
@@ -26,19 +29,37 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.models import AccessRole, AuditEvent, BackgroundJob, CapabilityCode, NotificationSeverity
+from core.models import (
+    AccessRole,
+    AuditEvent,
+    BackgroundJob,
+    Capability,
+    CapabilityCode,
+    NotificationSeverity,
+    OrganizationUnit,
+    RoleAssignment,
+)
+from core.outbound import normalized_origin, pinned_request, resolve_destination
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
 from governance import models as m
-from governance.bpms_models import ProcessIncident, ProcessInstance, ProcessSubscription, ProcessToken
+from governance.bpms_models import (
+    ProcessConnector,
+    ProcessIncident,
+    ProcessInstance,
+    ProcessSubscription,
+    ProcessToken,
+)
 from governance.release_models import ReleaseStage
 from governance.services import bpm
 from governance.services.bpmn_ids import display_code
 from governance.services.bpms_expr import CYCLE, DURATION, ExpressionError, evaluate, next_time
 from work.adapters import SourceTaskSpec
-from work.models import Task
+from work.models import Task, TaskOrigin, TaskTemplate
+from work.permissions import eligible_users
 from work.project_services import WorkCalendar, lock_graph
-from work.services import close_source_task, upsert_source_task
+from work.services import close_source_task, create_task, transition_task, upsert_source_task
+from work.task_workflow import ACTIONS as TASK_ACTIONS
 
 logger = logging.getLogger(__name__)
 JOB = "bpms.signal"
@@ -46,6 +67,10 @@ SOURCE = "governance.processtoken"
 MAX_STEPS = 1000
 MAX_VARIABLES = 256 * 1024
 MAX_DEPTH = 10
+MAX_RECIPIENTS = 50
+MAX_RESPONSE = 64 * 1024
+HTTP_JOB = "bpms.http"
+DRY_RUN = {"dry_run": True}
 RUNNING, ACTIVE, WAITING, DONE, CANCELLED = "RUNNING", "ACTIVE", "WAITING", "DONE", "CANCELLED"
 LIVE = (ACTIVE, WAITING)
 Kind = ProcessIncident.Kind
@@ -516,12 +541,14 @@ def signal(payload):
     )
     instance = ProcessInstance.objects.select_for_update().get(pk=instance_id)
     outcome = {}
-    if instance.state == RUNNING and kind in {"task", "child"}:
+    if instance.state == RUNNING and kind in {"task", "child", "http"}:
         token = instance.tokens.get(pk=payload["token"])
         if token.state == WAITING and token.wait == ProcessToken.Wait.TASK and kind == "task":
             _task_closed(token)
         elif token.state == WAITING and token.wait == ProcessToken.Wait.CHILD and kind == "child":
             _child_done(token, payload)
+        elif token.state == WAITING and token.wait == ProcessToken.Wait.HTTP and kind == "http":
+            _http_done(token, payload)
     elif instance.state == RUNNING and kind == "resolve":
         _scope_done(instance, _scope_of(instance.tokens.get(pk=payload["token"])))
     elif instance.state == RUNNING and kind in {"timer", "message"}:
@@ -578,7 +605,7 @@ def _enter(token):
         _detach(token)
         return _incident(token, Kind.EXPRESSION, str(exc))
     node = graph["nodes"][token.element_id]
-    ENTER.get(node["kind"], _later)(token, node)
+    ENTER[node["kind"]](token, node)
 
 
 def _leave(token, node=None, *, at=None):
@@ -683,10 +710,6 @@ def _end(token, node=None):
     _scope_done(instance, _scope_of(token))
 
 
-def _later(token, node):
-    _incident(token, Kind.SERVICE, _("This kind of element is available in a later phase."))
-
-
 def _catch(token, node):
     """A catch event or receive task waits for its event; an event-based gateway for each of its
     targets' events, the first to fire winning."""
@@ -708,7 +731,7 @@ def _send(token, node):
     """A message to another process leaves through a job; without a target it is only recorded."""
     send, instance = node["send"], token.instance
     if send and send.get("connector"):
-        return _later(token, node)  # phase 6: HTTP connectors
+        return _http(token, node)
     if not send:
         token.note = _("Recorded, delivered outside the platform.")
         token.save(update_fields=["note", "updated_at"])
@@ -947,15 +970,7 @@ def _throw(token, code, *, raised_by_activity=False):
     instance, graph = token.instance, _graph(token)
     host = token if raised_by_activity else _scope_of(token)
     while host is not None:
-        catches = [
-            ident
-            for ident in graph["boundaries"].get(host.element_id, [])
-            if (event := graph["nodes"][ident]["event"])
-            and event["type"] == "error"
-            and event["error_code"] in (code, None)
-        ]
-        if catches:
-            catches.sort(key=lambda ident: graph["nodes"][ident]["event"]["error_code"] is None)
+        if catches := _catches(graph, host.element_id, code):
             _cancel([*_inside(host), host])
             ProcessToken.objects.create(instance=instance, element_id=catches[0], scope_id=host.scope_id)
             return
@@ -970,6 +985,26 @@ def _throw(token, code, *, raised_by_activity=False):
             Kind.UNHANDLED_ERROR,
             _("No boundary event catches the error %(code)s.") % {"code": code},
         )
+
+
+def _catches(graph, element_id, code):
+    """The element's error boundaries catching ``code``: those of that code first, then catch-alls."""
+    catches = [
+        ident
+        for ident in graph["boundaries"].get(element_id, [])
+        if (event := graph["nodes"][ident]["event"])
+        and event["type"] == "error"
+        and event["error_code"] in (code, None)
+    ]
+    return sorted(catches, key=lambda ident: graph["nodes"][ident]["event"]["error_code"] is None)
+
+
+def _fault(token, code, kind, message, **details):
+    """An error the activity raised itself: its own error boundary catching ``code`` takes the path,
+    else an incident that a retry runs again."""
+    if _catches(_graph(token), token.element_id, code):
+        return _throw(token, code, raised_by_activity=True)
+    _incident(token, kind, message, **details)
 
 
 def _cancel(tokens):
@@ -1013,14 +1048,19 @@ def _finish(instance, state, actor=None, **metadata):
 # Incidents ----------------------------------------------------------------------------------
 
 
-def _incident(token, kind, message):
+def _incident(token, kind, message, **details):
     _wait(token, ProcessToken.Wait.INCIDENT)
-    _open(token.instance, token, kind, message)
+    _open(token.instance, token, kind, message, **details)
 
 
-def _open(instance, token, kind, message):
+def _open(instance, token, kind, message, **details):
     incident = ProcessIncident.objects.create(
-        instance=instance, token=token, element_id=token.element_id, kind=kind, message=message
+        instance=instance,
+        token=token,
+        element_id=token.element_id,
+        kind=kind,
+        message=message,
+        details=details,
     )
     notify(
         instance.process.owner,
@@ -1160,6 +1200,262 @@ def _task_closed(token):
     _leave(token)
 
 
+# Service tasks and HTTPS calls ---------------------------------------------------------------
+
+
+def _store(instance, action, value):
+    """The action's ``result`` variable takes ``value``; without one, nothing is kept."""
+    if action["result"]:
+        _merge(instance, {action["result"]: value})
+
+
+def _text(params, name, values):
+    return str(evaluate(params[name], values)) if params.get(name) else ""
+
+
+def _recipients(performer, instance):
+    """Who a notice goes to: one user, or the eligible users of a role or capability in the
+    instance unit (at most 50)."""
+    people = _people(performer, instance)
+    if "assignee_id" in people:
+        return list(get_user_model().objects.filter(pk=people["assignee_id"], is_active=True))
+    unit = instance.unit_id
+    if "required_role_id" in people:
+        holders = RoleAssignment.objects.filter(role_id=people["required_role_id"]).filter(
+            Q(unit__isnull=True) | Q(unit_id=unit)
+        )
+        users = eligible_users({unit}).filter(pk__in=holders.values("user_id"))
+    else:
+        code = people["required_capability_id"]
+        users = eligible_users({unit}, capability=code, action=code.rsplit(".", 1)[-1])
+    return list(users[:MAX_RECIPIENTS])
+
+
+def _set(token, params):
+    values = _scope_values(token.instance)
+    _merge(token.instance, {name: evaluate(text, values) for name, text in params.items()})
+
+
+def _notify(token, params):
+    """A test run tells only its starter."""
+    instance = token.instance
+    values = _scope_values(instance)
+    title, message = _text(params, "title", values), _text(params, "message", values)
+    for user in _recipients("starter" if instance.is_test else params["to"], instance):
+        notify(
+            user,
+            key=f"bpms-notify:{token.pk}:{user.pk}",
+            title=title[:180],
+            message=message,
+            link=instance_url(instance),
+        )
+
+
+def _create_task(token, params):
+    """A task of the process owner's making, as a module creates one; a test run creates none."""
+    instance = token.instance
+    values = _scope_values(instance)
+    title = _text(params, "title", values)
+    people = _people(params["to"], instance)
+    due = _due(params["due_in"], instance) if params.get("due_in") else None
+    if instance.is_test:
+        return DRY_RUN
+    # ponytail: no ``about``: a request notice settles only when a task sourced from its record
+    # closes, and this task is a normal one.
+    task = create_task(
+        actor=instance.process.owner,
+        title=title,
+        **({"description": _text(params, "description", values)} if params.get("description") else {}),
+        unit=OrganizationUnit.objects.get(pk=params.get("unit") or instance.unit_id),
+        template=TaskTemplate.objects.get(pk=params["template"]) if params.get("template") else None,
+        due_date=due,
+        assignee=get_user_model().objects.get(pk=people["assignee_id"]) if "assignee_id" in people else None,
+        required_role=AccessRole.objects.get(pk=people["required_role_id"])
+        if "required_role_id" in people
+        else None,
+        required_capability=Capability.objects.get(pk=people["required_capability_id"])
+        if "required_capability_id" in people
+        else None,
+        origin=TaskOrigin.MODULE,
+        enforce_required=False,  # generated work: its executor fills the template's required fields
+    )
+    return str(task.pk)
+
+
+def _update_record(token, params):
+    """Moves the task the instance is about, as the process owner; a test run moves nothing."""
+    instance = token.instance
+    task = (
+        Task.objects.filter(pk=instance.subject_id).first() if instance.subject_type == "work.task" else None
+    )
+    if task is None:
+        raise ValidationError(_("This service task updates only the task its process instance is about."))
+    values = _scope_values(instance)
+    action = evaluate(params["action"], values)
+    if action not in TASK_ACTIONS:
+        raise ValidationError(_("Choose the task action: start, wait, block, done, cancel or reopen."))
+    if instance.is_test:
+        return DRY_RUN
+    transition_task(
+        actor=instance.process.owner,
+        task=task,
+        action=action,
+        justification=_text(params, "justification", values),
+    )
+    return None
+
+
+SERVICES = {"set": _set, "notify": _notify, "createTask": _create_task, "updateRecord": _update_record}
+
+
+def _service(token, node):
+    """An internal action runs in its own savepoint; its failure is the error SERVICE."""
+    action = node["action"]
+    if action["type"] == "http":
+        return _http(token, node)
+    try:
+        with transaction.atomic():
+            value = SERVICES[action["type"]](token, action["params"])
+            if value is not None:
+                _store(token.instance, action, value)
+    except (PermissionDenied, ValidationError, ExpressionError, ObjectDoesNotExist) as exc:
+        return _fault(token, "SERVICE", Kind.SERVICE, _reason(exc))
+    _leave(token, node)
+
+
+def _reason(exc):
+    return " ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc) or type(exc).__name__
+
+
+def _http(token, node):
+    """A call through a connector waits for its job; a test run calls nothing and goes on."""
+    instance = token.instance
+    if instance.is_test:
+        try:
+            _store(instance, node["action"], DRY_RUN)
+        except ValidationError as exc:
+            return _incident(token, Kind.VARIABLES, exc.messages[0])
+        return _leave(token, node)
+    # Each retry of an incident here is a new, explicit attempt (and Idempotency-Key).
+    attempt = ProcessIncident.objects.filter(
+        instance=instance, element_id=token.element_id, kind=Kind.HTTP
+    ).count()
+    _wait(token, ProcessToken.Wait.HTTP)
+    BackgroundJob.enqueue(
+        HTTP_JOB, {"token": str(token.pk), "attempt": attempt}, unique_key=f"bpms-http:{token.pk}:{attempt}"
+    )
+
+
+def http_call(payload):
+    """The bpms.http job: one HTTPS call outside the instance lock, its outcome handed to a signal.
+
+    It never raises: the queue retries a raised job, which would send the call again.
+    """
+    token = ProcessToken.objects.select_related("instance__deployment").get(pk=payload["token"])
+    if token.state != WAITING or token.wait != ProcessToken.Wait.HTTP:
+        return {"skipped": True}
+    attempt = payload["attempt"]
+    try:
+        status, body = _request(token, attempt)
+    except Exception as exc:  # network, timeout, refused destination, expression: all reported
+        status, body = None, _reason(exc)
+    _enqueue(
+        f"bpms-http-done:{token.pk}:{attempt}",
+        kind="http",
+        token=str(token.pk),
+        attempt=attempt,
+        status=status,
+        body=body,
+    )
+    return {"status": status}
+
+
+def _request(token, attempt):
+    from integrations.release_transport import signature
+
+    instance = token.instance
+    node = instance.deployment.graph["nodes"][token.element_id]
+    action = node["action"]
+    connector = ProcessConnector.objects.filter(code=action["connector"], enabled=True).first()
+    if connector is None:
+        raise ValidationError(_("The connector is disabled or no longer exists."))
+    values = _scope_values(instance)
+    data = {name: evaluate(text, values) for name, text in action["params"].items()}
+    if node["kind"] != "serviceTask":  # a message sent through the connector
+        event = node["event"]
+        key = str(evaluate(event["correlation"], values)) if event["correlation"] else instance.business_key
+        data |= {"message": event["message"] or "", "correlation_key": key}
+    method, path = action["method"] or "POST", action["path"] or ""
+    url = connector.base_url.rstrip("/") + ("/" + path.lstrip("/") if path else "")
+    bare = url.split("?", 1)[0]  # origins take no query
+    if normalized_origin(bare) != normalized_origin(connector.base_url):
+        raise ValidationError(_("The path leaves the connector's origin."))
+    address = resolve_destination(
+        bare, allowed=settings.BPMS_ALLOWED_ORIGINS, private=settings.BPMS_ALLOWED_PRIVATE_ORIGINS
+    )
+    # ponytail: GET and DELETE carry no body (their parameters are not sent); add a query from them if needed.
+    body = (
+        b""
+        if method in {"GET", "DELETE"}
+        else json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    )
+    timestamp = str(int(time.time()))
+    pinned_url, host_headers, extensions = pinned_request(url, address)
+    received = b""
+    with (
+        httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as client,
+        client.stream(
+            method,
+            pinned_url,
+            content=body,
+            extensions=extensions,
+            headers={
+                **host_headers,
+                "Content-Type": "application/json",
+                "Idempotency-Key": f"{instance.pk}:{token.pk}:{attempt}",
+                "X-GovTIC-Timestamp": timestamp,
+                "X-GovTIC-Signature": signature(connector.secret, body, timestamp),
+            },
+        ) as response,
+    ):
+        for chunk in response.iter_bytes():
+            received += chunk
+            if len(received) > MAX_RESPONSE:
+                raise ValidationError(_("The response exceeds 64 KB."))
+    return response.status_code, received.decode(errors="replace")
+
+
+def _http_done(token, payload):
+    """A 2xx answer fills the result variable (JSON, else text); any other is the error HTTP_<status>
+    (HTTP_ERROR when no answer came)."""
+    status, body = payload["status"], payload["body"]
+    node = _graph(token)["nodes"][token.element_id]
+    if status and 200 <= status < 300:
+        try:
+            value = json.loads(body)
+        except ValueError:
+            value = body
+        try:
+            _store(token.instance, node["action"], value)
+        except ValidationError as exc:
+            return _incident(token, Kind.VARIABLES, exc.messages[0])
+        return _leave(token, node)
+    response = body[:500]
+    message = (
+        _("The call answered HTTP %(status)s: %(response)s") % {"status": status, "response": response}
+        if status
+        else _("The call failed: %(reason)s") % {"reason": response}
+    )
+    _fault(
+        token,
+        f"HTTP_{status}" if status else "HTTP_ERROR",
+        Kind.HTTP,
+        message,
+        status=status,
+        response=response,
+    )
+
+
 ENTER = {
     "startEvent": _leave,
     "boundaryEvent": _leave,
@@ -1176,5 +1472,5 @@ ENTER = {
     "intermediateCatchEvent": _catch,
     "intermediateThrowEvent": _send,
     "eventBasedGateway": _catch,
-    "serviceTask": _later,  # phase 6
+    "serviceTask": _service,
 }

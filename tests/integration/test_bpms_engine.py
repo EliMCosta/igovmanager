@@ -670,36 +670,6 @@ def test_pool_members_see_the_task_without_process_rights(actors, process, user_
     assert claimed.assignee == role_member
 
 
-def test_an_error_raised_by_an_activity_is_caught_by_its_own_boundary(actors, process):
-    owner = actors[0]
-    deploy(
-        actors,
-        process,
-        element("startEvent", "SE-0311"),
-        user_task("UT-0312"),
-        element(
-            "boundaryEvent",
-            "BE-0313",
-            '<bpmn:errorEventDefinition id="ED_0313" errorRef="ERR-0901" />',
-            attachedToRef="UT-0312",
-        ),
-        element("endEvent", "EE-0314"),
-        element("endEvent", "EE-0315"),
-        flow("SF-0316", "SE-0311", "UT-0312"),
-        flow("SF-0317", "UT-0312", "EE-0314"),
-        flow("SF-0318", "BE-0313", "EE-0315"),
-    )
-    instance = begin(owner, process)
-    raised = instance.tokens.get(element_id="UT-0312")
-    # A user task as the raising activity (phase 6 service tasks raise this way); drive the seam.
-    engine._throw(raised, "REFUSED", raised_by_activity=True)
-    engine._run(instance)
-    instance.refresh_from_db()
-    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0315")
-    assert token(instance, "UT-0312").state == "CANCELLED"
-    assert Task.objects.get(source_object_id=str(raised.pk)).status == "CANCELLED"
-
-
 def test_an_error_propagates_through_nested_subprocesses(actors, process):
     owner = actors[0]
     inner = (

@@ -1,0 +1,447 @@
+import json
+from unittest.mock import patch
+from xml.sax.saxutils import quoteattr
+
+import httpx
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import AccessRole, BackgroundJob, Notification
+from governance.bpm_views import execution_choices
+from governance.bpms_models import ProcessConnector
+from governance.services import bpms_engine as engine
+from integrations.release_transport import signature
+from tests.support.bpm import actors as _fixture_actors
+from tests.support.bpm import process as _fixture_process
+from tests.support.bpmn import chain, definitions, element, flow
+from tests.support.bpms import adopt, run_jobs
+from work import services as work
+from work.models import Task
+from work.project_services import WorkCalendar
+
+actors = _fixture_actors
+process = _fixture_process
+
+pytestmark = pytest.mark.django_db
+
+ORIGIN = "https://api.example"
+ERRORS = (
+    '<bpmn:error id="ERR-0901" errorCode="SERVICE" /><bpmn:error id="ERR-0902" errorCode="HTTP_500" />'
+    '<bpmn:message id="MSG-0903" name="Case opened" />'
+)
+RESOLVED = [(0, 0, 0, "", ("8.8.8.8", 443))]
+
+
+@pytest.fixture
+def connector(settings, unit, actors):
+    settings.BPMS_ALLOWED_ORIGINS = {ORIGIN}
+    settings.BPMS_ALLOWED_PRIVATE_ORIGINS = set()
+    return ProcessConnector.objects.create(
+        code="crm", name="CRM", unit=unit, base_url=f"{ORIGIN}/v1", secret="s" * 32, created_by=actors[0]
+    )
+
+
+def params(**values):
+    entries = "".join(f"<govtic:param name={quoteattr(n)} value={quoteattr(v)} />" for n, v in values.items())
+    return f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>"
+
+
+def service(ident, action, inner="", **attributes):
+    return element("serviceTask", ident, inner, govtic__action=action, **attributes)
+
+
+def deploy(actors, process, *middle, boundary=None):
+    """Start SE-0701 → ``middle`` → EE-0799; ``boundary`` (error ref) on the first middle element
+    leads to EE-0798."""
+    body = chain(element("startEvent", "SE-0701"), *middle, element("endEvent", "EE-0799"))
+    if boundary:
+        host = middle[0].split('id="', 1)[1].split('"', 1)[0]
+        reference = f' errorRef="{boundary}"' if boundary != "any" else ""
+        body += element(
+            "boundaryEvent",
+            "BE-0797",
+            f'<bpmn:errorEventDefinition id="ED_0797"{reference} />',
+            attachedToRef=host,
+        )
+        body += element("endEvent", "EE-0798") + flow("SF-0796", "BE-0797", "EE-0798")
+    return adopt(actors, process, definitions(body, root=ERRORS))
+
+
+def begin(actor, process, **options):
+    instance = engine.start(actor, process, **options)
+    run_jobs()
+    instance.refresh_from_db()
+    return instance
+
+
+def network(*responses):
+    """The resolver and the transport mocked: each call answers the next response (or raises it)."""
+    return (
+        patch("core.outbound.socket.getaddrinfo", return_value=RESOLVED),
+        patch("httpx.HTTPTransport.handle_request", autospec=True, side_effect=list(responses)),
+    )
+
+
+def run_with(*responses):
+    resolver, transport = network(*responses)
+    with resolver, transport as sent:
+        run_jobs()
+    return sent
+
+
+def incident(instance):
+    return instance.incidents.get(state="OPEN")
+
+
+# Internal actions ----------------------------------------------------------------------------
+
+
+def test_set_assigns_variables_and_goes_on(actors, process):
+    deploy(
+        actors, process, service("ST-0702", "set", params(total="amount * 2", label="'Case ' + business_key"))
+    )
+    instance = begin(actors[0], process, variables={"amount": 4}, business_key="K1")
+    assert instance.state == "COMPLETED"
+    assert instance.variables == {"amount": 4, "total": 8, "label": "Case K1"}
+
+
+def test_notify_reaches_the_starter_a_role_and_an_expression(actors, process, user_factory):
+    owner, starter = actors
+    clerk = user_factory(role=None)
+    role = AccessRole.objects.get(pk="BPM_TEST")
+    deploy(
+        actors,
+        process,
+        service("ST-0702", "notify", params(to="starter", title="'Case ' + business_key", message="'Look'")),
+        service("ST-0703", "notify", params(to=f"role:{role.id}", title="'Team'")),
+        service("ST-0704", "notify", params(to="=clerk", title="'Yours'")),
+    )
+    instance = begin(starter, process, variables={"clerk": clerk.pk}, business_key="K1")
+    assert instance.state == "COMPLETED"
+    sent = Notification.objects.filter(dedup_key__startswith="bpms-notify:")
+    by_title = {(n.title, n.recipient_id) for n in sent}
+    assert by_title == {
+        ("Case K1", starter.pk),
+        ("Team", owner.pk),
+        ("Team", starter.pk),
+        ("Yours", clerk.pk),
+    }
+    notice = sent.get(title="Case K1")
+    assert notice.message == "Look" and notice.link == engine.instance_url(instance)
+    assert notice.dedup_key == f"bpms-notify:{instance.tokens.get(element_id='ST-0702').pk}:{starter.pk}"
+
+    sent.delete()
+    begin(starter, process, variables={"clerk": clerk.pk}, is_test=True)
+    assert {(n.title, n.recipient_id) for n in sent.all()} == {
+        ("Case ", starter.pk),
+        ("Team", starter.pk),
+        ("Yours", starter.pk),
+    }
+
+
+def test_create_task_opens_a_module_task_and_a_test_run_only_pretends(actors, process):
+    owner, starter = actors
+    deploy(
+        actors,
+        process,
+        service(
+            "ST-0702",
+            "createTask",
+            params(title="'Call ' + business_key", to="starter", description="'Details'", due_in="P2D"),
+            govtic__result="task",
+        ),
+    )
+    instance = begin(starter, process, business_key="K1")
+    assert instance.state == "COMPLETED"
+    task = Task.objects.get(pk=instance.variables["task"])
+    assert (task.title, task.description, task.assignee, task.unit, task.origin, task.created_by) == (
+        "Call K1",
+        "Details",
+        starter,
+        process.unit,
+        "MODULE",
+        owner,
+    )
+    assert task.due_date == WorkCalendar.institutional().add(timezone.localdate(), 2)
+    assert not task.source_type
+
+    tasks = Task.objects.count()
+    trial = begin(starter, process, business_key="K2", is_test=True)
+    assert trial.variables["task"] == {"dry_run": True} and Task.objects.count() == tasks
+
+
+@pytest.mark.parametrize(("action", "status"), [("done", "DONE"), ("cancel", "CANCELLED")])
+def test_update_record_moves_the_task_the_instance_is_about(actors, process, action, status):
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        service("ST-0702", "updateRecord", params(action=f"'{action}'", justification="'By the process'")),
+    )
+    subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
+    trial = begin(owner, process, subject=subject, is_test=True)
+    assert trial.state == "COMPLETED" and Task.objects.get(pk=subject.pk).status == "TODO"
+    instance = begin(owner, process, subject=subject)
+    assert instance.state == "COMPLETED"
+    assert Task.objects.get(pk=subject.pk).status == status
+
+
+@pytest.mark.parametrize("boundary", [None, "ERR-0901", "any"])
+def test_an_action_failing_is_the_error_service(actors, process, boundary):
+    """A record that cannot be updated: caught by the task's own SERVICE or catch-all boundary, else
+    a SERVICE incident."""
+    owner = actors[0]
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action="'done'")), boundary=boundary)
+    instance = begin(owner, process)
+    if boundary:
+        assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0798")
+        assert instance.tokens.get(element_id="ST-0702").state == "CANCELLED"
+    else:
+        assert instance.state == "RUNNING"
+        found = incident(instance)
+        assert (found.kind, found.element_id) == ("SERVICE", "ST-0702")
+        assert found.message == "This service task updates only the task its process instance is about."
+
+
+def test_a_failed_action_rolls_back_its_own_writes(actors, process):
+    """The task is created, then its id overflows the variables: the savepoint drops the task."""
+    deploy(
+        actors,
+        process,
+        service("ST-0702", "createTask", params(title="'T'", to="owner"), govtic__result="task"),
+    )
+    tasks = Task.objects.count()
+    instance = begin(actors[0], process, variables={"blob": "x" * (256 * 1024 - 30)})
+    found = incident(instance)
+    assert (found.kind, found.message) == ("SERVICE", "Process variables are limited to 256 KB.")
+    assert Task.objects.count() == tasks and "task" not in instance.variables
+
+
+# HTTPS calls ---------------------------------------------------------------------------------
+
+
+def http(ident="ST-0702", **attributes):
+    return service(
+        ident,
+        "http",
+        params(case="business_key", amount="amount"),
+        govtic__connector="crm",
+        govtic__path="/cases?kind=new",
+        **attributes,
+    )
+
+
+def test_a_2xx_answer_fills_the_result_and_the_request_is_signed(actors, process, connector):
+    deploy(actors, process, http(govtic__result="answer"))
+    instance = engine.start(actors[0], process, business_key="K1", variables={"amount": 3})
+    sent = run_with(httpx.Response(201, json={"id": 7}))
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED" and instance.variables["answer"] == {"id": 7}
+    request = sent.call_args.args[1]
+    token = instance.tokens.get(element_id="ST-0702")
+    assert (request.method, str(request.url)) == ("POST", "https://8.8.8.8/v1/cases?kind=new")
+    assert request.headers["Host"] == "api.example" and request.extensions["sni_hostname"] == "api.example"
+    assert json.loads(request.content) == {"case": "K1", "amount": 3}
+    assert request.headers["Idempotency-Key"] == f"{instance.pk}:{token.pk}:0"
+    assert request.headers["X-GovTIC-Signature"] == signature(
+        "s" * 32, request.content, request.headers["X-GovTIC-Timestamp"]
+    )
+    assert BackgroundJob.objects.get(unique_key=f"bpms-http:{token.pk}:0").job_type == "bpms.http"
+
+
+def test_a_text_answer_is_kept_as_text(actors, process, connector):
+    deploy(actors, process, http(govtic__result="answer"))
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    run_with(httpx.Response(200, text="accepted"))
+    instance.refresh_from_db()
+    assert instance.variables["answer"] == "accepted"
+
+
+def test_a_500_is_caught_by_its_http_500_boundary(actors, process, connector):
+    deploy(actors, process, http(), boundary="ERR-0902")
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    run_with(httpx.Response(500, text="down"))
+    instance.refresh_from_db()
+    assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0798")
+
+
+def test_a_404_without_boundary_is_an_incident_and_retry_calls_again(actors, process, connector):
+    owner = actors[0]
+    deploy(actors, process, http(govtic__result="answer"), boundary="ERR-0902")
+    instance = engine.start(owner, process, variables={"amount": 1})
+    run_with(httpx.Response(404, text="x" * 600))
+    instance.refresh_from_db()
+    found = incident(instance)
+    assert (instance.state, found.kind) == ("RUNNING", "HTTP")
+    assert found.details == {"status": 404, "response": "x" * 500}
+    assert found.message == f"The call answered HTTP 404: {'x' * 500}"
+
+    engine.retry(owner, found)
+    sent = run_with(httpx.Response(200, json=[1]))
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED" and instance.variables["answer"] == [1]
+    retried = instance.tokens.filter(element_id="ST-0702").order_by("created_at").last()
+    assert sent.call_args.args[1].headers["Idempotency-Key"] == f"{instance.pk}:{retried.pk}:1"
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout("timeout"), RuntimeError("boom")])
+def test_a_failed_call_never_raises_from_its_job(actors, process, connector, failure):
+    deploy(actors, process, http())
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    run_with(failure)
+    instance.refresh_from_db()
+    found = incident(instance)
+    assert found.kind == "HTTP" and found.details["status"] is None
+    assert BackgroundJob.objects.get(job_type="bpms.http").result == {"status": None}
+
+
+def test_a_redirect_is_not_followed(actors, process, connector):
+    deploy(actors, process, http())
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    sent = run_with(httpx.Response(302, headers={"Location": "https://other.example/"}))
+    instance.refresh_from_db()
+    assert sent.call_count == 1 and incident(instance).details["status"] == 302
+
+
+def test_an_answer_over_64_kb_is_refused(actors, process, connector):
+    deploy(actors, process, http(govtic__result="answer"))
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    run_with(httpx.Response(200, content=b"x" * (64 * 1024 + 1)))
+    instance.refresh_from_db()
+    assert incident(instance).message == "The call failed: The response exceeds 64 KB."
+    assert "answer" not in instance.variables
+
+
+def test_a_disabled_connector_calls_nothing(actors, process, connector):
+    deploy(actors, process, http())
+    connector.enabled = False
+    connector.save()
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    sent = run_with()
+    instance.refresh_from_db()
+    assert not sent.called and incident(instance).message.startswith(
+        "The call failed: The connector is disabled"
+    )
+
+
+def test_an_origin_outside_the_allowlist_is_refused_at_save_and_at_send(
+    actors, process, connector, settings, unit
+):
+    outside = ProcessConnector(
+        code="other", name="Other", unit=unit, base_url="https://other.example", secret="s" * 32
+    )
+    with pytest.raises(ValidationError) as refused:
+        outside.full_clean()
+    assert "base_url" in refused.value.message_dict
+    deploy(actors, process, http())
+    settings.BPMS_ALLOWED_ORIGINS = set()
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    sent = run_with()
+    instance.refresh_from_db()
+    assert (
+        not sent.called
+        and incident(instance).message == "The call failed: HTTPS destination is not approved."
+    )
+
+
+def test_a_test_run_calls_nothing(actors, process, connector):
+    deploy(actors, process, http(govtic__result="answer"))
+    instance = engine.start(actors[0], process, variables={"amount": 1}, is_test=True)
+    sent = run_with()
+    instance.refresh_from_db()
+    assert not sent.called and instance.state == "COMPLETED"
+    assert instance.variables["answer"] == {"dry_run": True}
+
+
+def test_a_send_through_a_connector_posts_the_message(actors, process, connector):
+    deploy(
+        actors,
+        process,
+        element(
+            "sendTask",
+            "SD-0702",
+            params(note="'hello'"),
+            messageRef="MSG-0903",
+            govtic__connector="crm",
+            govtic__correlation="'C-' + business_key",
+        ),
+    )
+    instance = engine.start(actors[0], process, business_key="K1")
+    sent = run_with(httpx.Response(202))
+    instance.refresh_from_db()
+    assert instance.state == "COMPLETED"
+    request = sent.call_args.args[1]
+    assert str(request.url) == "https://8.8.8.8/v1"
+    assert json.loads(request.content) == {
+        "note": "hello",
+        "message": "Case opened",
+        "correlation_key": "C-K1",
+    }
+
+
+# Connector pages -----------------------------------------------------------------------------
+
+
+def manager(user_factory):
+    """A person managing processes everywhere (a global grant)."""
+    return user_factory(role="BPM_TEST", unit=None)
+
+
+def test_connector_pages_create_and_edit_without_showing_the_secret(
+    client, user_factory, actors, settings, unit
+):
+    settings.BPMS_ALLOWED_ORIGINS = {ORIGIN}
+    user = manager(user_factory)
+    client.force_login(user)
+    secret = "k" * 40
+    response = client.post(
+        reverse("management:process-connector-create"),
+        {
+            "code": "crm",
+            "name": "CRM",
+            "unit": unit.pk,
+            "base_url": f"{ORIGIN}/v1",
+            "secret": secret,
+            "enabled": "on",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    connector = ProcessConnector.objects.get(code="crm")
+    assert connector.secret == secret and connector.enabled
+    assert execution_choices(user)["connectors"] == [["crm", "CRM"]]  # the modeler's connector select
+
+    listing = client.get(reverse("management:process-connector-list")).content.decode()
+    edit_url = reverse("management:process-connector-edit", args=[connector.pk])
+    page = client.get(edit_url).content.decode()
+    assert "CRM" in listing and secret not in listing and secret not in page
+
+    response = client.post(
+        edit_url, {"name": "CRM v2", "unit": unit.pk, "base_url": f"{ORIGIN}/v2", "secret": ""}
+    )
+    assert response.status_code == 302
+    connector.refresh_from_db()
+    assert (connector.name, connector.code, connector.secret, connector.enabled) == (
+        "CRM v2",
+        "crm",
+        secret,
+        False,
+    )
+    assert execution_choices(user)["connectors"] == []
+
+    refused = client.post(
+        reverse("management:process-connector-create"),
+        {"code": "x", "name": "X", "unit": unit.pk, "base_url": "https://other.example", "secret": secret},
+    )
+    assert refused.status_code == 200 and not ProcessConnector.objects.filter(code="x").exists()
+
+
+def test_connector_pages_need_the_global_process_manage_capability(client, actors, connector):
+    client.force_login(actors[0])  # manages processes in its unit only
+    for url in (
+        reverse("management:process-connector-list"),
+        reverse("management:process-connector-create"),
+        reverse("management:process-connector-edit", args=[connector.pk]),
+    ):
+        assert client.get(url).status_code == 403

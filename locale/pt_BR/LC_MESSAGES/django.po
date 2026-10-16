@@ -69856,3 +69856,87 @@ msgstr "Este incidente só pode ser resolvido."
 
 msgid "This idempotency key was already used for another message."
 msgstr "Esta chave de idempotência já foi usada para outra mensagem."
+
+msgid "Base URL"
+msgstr "URL base"
+
+msgid "Enabled"
+msgstr "Habilitado"
+
+msgid "Disabled"
+msgstr "Desabilitado"
+
+msgid "Process connector"
+msgstr "Conector de processo"
+
+msgid "Process connectors"
+msgstr "Conectores de processo"
+
+msgid "This origin is not in BPMS_ALLOWED_ORIGINS or BPMS_ALLOWED_PRIVATE_ORIGINS."
+msgstr "Esta origem não está em BPMS_ALLOWED_ORIGINS nem em BPMS_ALLOWED_PRIVATE_ORIGINS."
+
+msgid "Enter a path relative to the connector, such as /cases?status=open."
+msgstr "Informe um caminho relativo ao conector, como /cases?status=open."
+
+msgid "Set the parameters: %(names)s."
+msgstr "Defina os parâmetros: %(names)s."
+
+msgid "Set at least one variable as a parameter."
+msgstr "Defina ao menos uma variável como parâmetro."
+
+msgid "Choose an enabled connector."
+msgstr "Escolha um conector habilitado."
+
+msgid "Choose the method: GET, POST, PUT, PATCH or DELETE."
+msgstr "Escolha o método: GET, POST, PUT, PATCH ou DELETE."
+
+msgid "This service task updates only the task its process instance is about."
+msgstr "Esta tarefa de serviço atualiza apenas a tarefa à qual a instância do processo se refere."
+
+msgid "Choose the task action: start, wait, block, done, cancel or reopen."
+msgstr "Escolha a ação da tarefa: start, wait, block, done, cancel ou reopen."
+
+msgid "The connector is disabled or no longer exists."
+msgstr "O conector está desabilitado ou não existe mais."
+
+msgid "The path leaves the connector's origin."
+msgstr "O caminho sai da origem do conector."
+
+msgid "The response exceeds 64 KB."
+msgstr "A resposta excede 64 KB."
+
+msgid "The call answered HTTP %(status)s: %(response)s"
+msgstr "A chamada respondeu HTTP %(status)s: %(response)s"
+
+msgid "The call failed: %(reason)s"
+msgstr "A chamada falhou: %(reason)s"
+
+msgid "Process HTTPS call"
+msgstr "Chamada HTTPS de processo"
+
+msgid "Signs each call (HMAC-SHA256); at least 32 characters."
+msgstr "Assina cada chamada (HMAC-SHA256); no mínimo 32 caracteres."
+
+msgid "Connector saved."
+msgstr "Conector salvo."
+
+msgid "An HTTPS destination that service tasks and sends call by its code; disable it instead of deleting it."
+msgstr "Um destino HTTPS que tarefas de serviço e envios chamam pelo código; desabilite-o em vez de excluí-lo."
+
+msgid "New connector"
+msgstr "Novo conector"
+
+msgid "HTTPS destinations that service tasks and sends call by their code. Their secrets never appear in models."
+msgstr "Destinos HTTPS que tarefas de serviço e envios chamam pelo código. Seus segredos nunca aparecem nos modelos."
+
+msgid "No connectors yet."
+msgstr "Nenhum conector ainda."
+
+msgid "Add a connector before a service task or send calls an external system."
+msgstr "Adicione um conector antes que uma tarefa de serviço ou um envio chame um sistema externo."
+
+msgid "Connectors"
+msgstr "Conectores"
+
+msgid "No connectors found."
+msgstr "Nenhum conector encontrado."

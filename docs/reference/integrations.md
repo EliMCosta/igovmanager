@@ -74,6 +74,20 @@ def release_signature(secret, body, timestamp):
 
 Use the callback schema in [release transport](../../integrations/release_transport.py), including execution/state and item preconditions. Callback digest and state validation govern replay handling; do not transfer GLPI assumptions to this protocol. Artifact access requires an active execution, membership in its payload, a valid signature, authorized source, and verified artifact integrity. See [release coverage](../../tests/integration/test_releases_deployment.py).
 
+## Process connectors
+
+Executable processes call external systems only through process connectors (**Processes → Process instances → Connectors**; global process management). A connector holds the HTTPS base URL and the secret; models name it by code. Its origin must be in `BPMS_ALLOWED_ORIGINS`, or in `BPMS_ALLOWED_PRIVATE_ORIGINS` to reach private or loopback addresses. The origin is checked when the connector is saved and again before each call.
+
+A service task with the `http` action, or a send task or message throw with a connector, sends one request per attempt: JSON body of its parameters (a send adds `message` and `correlation_key`; GET and DELETE send no body), no redirects followed, a 10-second timeout and at most 64 KB read back. Test instances call nothing.
+
+| Header | Contract |
+| --- | --- |
+| `Idempotency-Key` | `<instance>:<token>:<attempt>`; a retried incident is a new attempt. |
+| `X-GovTIC-Timestamp` | Unix seconds. |
+| `X-GovTIC-Signature` | `sha256=` plus HMAC-SHA256 of **timestamp + `.` + exact body**, as for release executors. |
+
+A 2xx answer fills the task's result variable (JSON, else text). Any other status is the error `HTTP_<status>` (`HTTP_ERROR` without an answer): an error boundary with that code, or a catch-all, takes it; otherwise the instance shows an HTTP incident with the status and the first 500 characters of the answer.
+
 ## Object storage
 
 Optional. With `MEDIA_S3_BUCKET` set, private media is stored in an S3-compatible bucket (RustFS, MinIO, AWS S3) using path-style addressing and verified TLS (`MEDIA_S3_CA_BUNDLE` for a private CA). Web and worker read and write objects with a key scoped to that bucket; objects are never public or presigned, and downloads are authorized and streamed by Django. Existing names are never overwritten. The bucket must be private with versioning enabled; see [configuration](configuration.md) and [backup/recovery](../operations/backup-recovery.md). The acceptance stack uses a disposable RustFS container.

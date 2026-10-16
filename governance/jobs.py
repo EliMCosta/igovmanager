@@ -270,6 +270,16 @@ def bpms_signal(payload):
     return signal(payload)
 
 
+@job_handler("bpms.http")
+def bpms_http(payload):
+    if not current_availability().enabled("processes"):
+        # Nothing was sent yet: failing lets it be re-run once the module is enabled.
+        raise RuntimeError(gettext("The processes module is disabled; re-run this job once it is enabled."))
+    from governance.services.bpms_engine import http_call
+
+    return http_call(payload)
+
+
 @job_handler("bpms.start_timers")
 def bpms_start_timers(payload):
     if not current_availability().enabled("processes"):

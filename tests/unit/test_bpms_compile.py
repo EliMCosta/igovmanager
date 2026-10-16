@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from datetime import timedelta
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -460,7 +461,8 @@ def test_graph_of_a_sample_model(unit):
         + element(
             "serviceTask",
             "ST-0006",
-            '<bpmn:extensionElements><govtic:param name="to" value="request.email" /></bpmn:extensionElements>',
+            '<bpmn:extensionElements><govtic:param name="to" value="starter" />'
+            '<govtic:param name="title" value="request.subject" /></bpmn:extensionElements>',
             govtic__action="notify",
         )
         + element("subProcess", "SP-0007", sub)
@@ -527,7 +529,7 @@ def test_graph_of_a_sample_model(unit):
     assert nodes["GX-0004"]["default"] == "SF-0012"
     assert nodes["ST-0006"]["action"] == {
         "type": "notify",
-        "params": {"to": "request.email"},
+        "params": {"to": "starter", "title": "request.subject"},
         "connector": None,
         "path": None,
         "method": None,
@@ -574,3 +576,97 @@ def test_a_timer_start_takes_no_expression():
     definition = TIMER.format("=wait")
     xml = definitions(chain(element("startEvent", "SE-0001", definition), ("endEvent", "EE-0099")))
     assert errors(xml) == ["SE-0001: A timer start takes a date, a duration or a cycle, not an expression."]
+
+
+def service(action=None, /, **params):
+    """A service task ST-0020 with the action and its govtic:param entries."""
+    entries = "".join(f"<govtic:param name={quoteattr(n)} value={quoteattr(v)} />" for n, v in params.items())
+    inner = f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>" if params else ""
+    attributes = {"govtic__action": action} if action else {}
+    return element("serviceTask", "ST-0020", inner, **attributes)
+
+
+@pytest.mark.parametrize(
+    ("snippet", "problem"),
+    [
+        (service("set", total="amount * 2"), None),
+        (service("set"), "Set at least one variable"),
+        (service("set", total="a ** b"), "ST-0020: "),
+        (service("notify", to="starter", title='"Approved"', message="'Case ' + business_key"), None),
+        (service("notify", to="=reviewer", title="subject"), None),
+        (service("notify", to="starter"), "Set the parameters: title."),
+        (service("notify", title='"Hi"'), "Set the parameters: to."),
+        (service("notify", to="anyone", title='"Hi"'), "Choose the performer"),
+        (service("notify", to="starter", title='"Hi"', message="a ** b"), "ST-0020: "),
+        (service("createTask", title='"Follow up"', to="owner", due_in="P2D", description="note"), None),
+        (service("createTask", title='"Follow up"', to="owner", due_in="=wait"), None),
+        (service("createTask", title='"Follow up"'), "Set the parameters: to."),
+        (service("createTask", title='"Follow up"', to="owner", due_in="P1Y"), "ST-0020: "),
+        (service("updateRecord", action='"done"', justification='"Closed"'), None),
+        (service("updateRecord"), "Set the parameters: action."),
+    ],
+)
+def test_each_service_action_checks_its_parameters(snippet, problem):
+    xml = simple(snippet)
+    if problem is None:
+        compile_model(xml, unit=None)
+    else:
+        assert any(m.startswith("ST-0020: ") and problem in m for m in errors(xml))
+
+
+@pytest.mark.django_db
+def test_connector_calls_check_connector_method_and_path(unit, settings):
+    from governance.bpms_models import ProcessConnector
+    from work.models import TaskTemplate
+
+    settings.BPMS_ALLOWED_ORIGINS = {"https://api.example"}
+    ProcessConnector.objects.create(
+        code="crm", name="CRM", unit=unit, base_url="https://api.example", secret="s" * 32
+    )
+    ProcessConnector.objects.create(
+        code="old", name="Old", unit=unit, base_url="https://api.example", secret="s" * 32, enabled=False
+    )
+
+    def call(kind="serviceTask", **attributes):
+        action = {"govtic__action": "http"} if kind == "serviceTask" else {}
+        return element(kind, "ST-0020", **action, **attributes)
+
+    accepted = [
+        call(govtic__connector="crm"),
+        call(govtic__connector="crm", govtic__method="GET", govtic__path="/cases?status=open"),
+        call(govtic__connector="crm", govtic__path="cases/2026"),
+        call("sendTask", govtic__connector="crm", govtic__path="/inbox"),
+        call("intermediateThrowEvent", govtic__connector="crm").replace(
+            "></bpmn:intermediateThrowEvent>",
+            '><bpmn:messageEventDefinition id="MD_1" /></bpmn:intermediateThrowEvent>',
+        ),
+    ]
+    for snippet in accepted:
+        compile_model(simple(snippet), unit=unit)
+    rejected = {
+        call(): "Choose an enabled connector.",
+        call(govtic__connector="nope"): "Choose an enabled connector.",
+        call(govtic__connector="old"): "Choose an enabled connector.",
+        call("sendTask", govtic__connector="old"): "Choose an enabled connector.",
+        call(govtic__connector="crm", govtic__method="TRACE"): "Choose the method",
+        **{
+            call(govtic__connector="crm", govtic__path=path): "Enter a path relative to the connector"
+            for path in (
+                "https://evil.example/x",
+                "//evil.example/x",
+                "/a/../admin",
+                "/a/%2e%2e/admin",
+                "/a#frag",
+                "/a?b=1?c=2",
+                "/a b",
+                "\\\\evil",
+            )
+        },
+    }
+    for snippet, problem in rejected.items():
+        assert any(m.startswith("ST-0020: ") and problem in m for m in errors(simple(snippet), unit)), snippet
+    template = TaskTemplate.objects.create(name="Intake", active=False)
+    unknown = service("createTask", title='"T"', to="owner", template=str(template.pk), unit="nope")
+    found = errors(simple(unknown), unit)
+    assert "ST-0020: No active task template has this id." in found
+    assert "ST-0020: No active organization unit has this id." in found

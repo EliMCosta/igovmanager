@@ -115,7 +115,7 @@ ExecutionProperties.prototype.getGroups = function (element) {
     const sends = isAny(element, ['bpmn:SendTask', 'bpmn:IntermediateThrowEvent']);
     if (sends) add(Attribute, 'target', 'Target process', { name: 'targetProcess', options: options(choices.processes, 'None') });
     if (sends || (is(element, 'bpmn:ServiceTask') && read(element, 'action') === 'http')) {
-      add(Attribute, 'connector', 'Connector', { name: 'connector' });
+      add(Attribute, 'connector', 'Connector', { name: 'connector', options: options(choices.connectors, sends ? 'None' : 'Choose') });
     }
     if (is(element, 'bpmn:ServiceTask') && read(element, 'action') === 'http') {
       add(Attribute, 'path', 'Path', { name: 'path' });

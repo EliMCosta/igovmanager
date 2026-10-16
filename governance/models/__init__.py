@@ -59,6 +59,7 @@ from governance.bpm_models import (  # noqa: F401
     ProcessModelRevision,
 )
 from governance.bpms_models import (  # noqa: F401
+    ProcessConnector,
     ProcessDeployment,
     ProcessIncident,
     ProcessInstance,

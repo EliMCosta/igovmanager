@@ -6,6 +6,7 @@ each problem is reported with the code of the element it concerns (``UT-0003: â€
 """
 
 from collections import defaultdict
+from urllib.parse import unquote, urlsplit
 from xml.etree.ElementTree import ParseError
 
 from defusedxml.common import DefusedXmlException
@@ -17,6 +18,7 @@ from django.utils.translation import gettext as _
 
 from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
+from governance.bpms_models import ProcessConnector
 from governance.services import bpmn_ids
 from governance.services.bpms_expr import ExpressionError, check, check_timer, next_time
 from work.models import TaskTemplate
@@ -53,6 +55,8 @@ TIMERS = {"timeDate": "date", "timeDuration": "duration", "timeCycle": "cycle"}
 RECORD_TRIGGERS = {"record.created", "record.updated"}
 OBJECT_TYPES = {"work.task", "work.project", "governance.changeassessment", "governance.contract"}
 ACTIONS = {"set", "notify", "createTask", "updateRecord", "http"}
+REQUIRED_PARAMS = {"notify": ("to", "title"), "createTask": ("title", "to"), "updateRecord": ("action",)}
+METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 TASK_TEMPLATE = "task-template:"
 
 
@@ -507,14 +511,63 @@ def _task(element, kind, lane, fail):
     }
 
 
+def _path(path):
+    """The problem with a connector path, or None: relative, without host, ``..`` or fragment."""
+    parts = urlsplit(path)
+    if (
+        parts.scheme
+        or parts.netloc
+        or path.startswith("//")
+        or "\\" in path
+        or "#" in path
+        or path.count("?") > 1
+        or any(char.isspace() or ord(char) < 32 for char in path)
+        or ".." in unquote(parts.path).split("/")
+    ):
+        return _("Enter a path relative to the connector, such as /cases?status=open.")
+    return None
+
+
 def _action(element, kind, fail, expression):
+    """The action of a service task, send task or message throw.
+
+    Parameters are expressions, except ``to`` (a performer), ``template`` and ``unit`` (ids) and
+    ``due_in`` (a duration, or an =expression).
+    """
     ident = element.get("id")
     action = _attr(element, "action") if kind == "serviceTask" else None
     if kind == "serviceTask" and action not in ACTIONS:
         fail(ident, _("Choose what this service task does: set, notify, createTask, updateRecord or http."))
     params = _extension(element, "param", fail)
-    for value in params.values():
-        expression(ident, value)
+    plain = {"to", "template", "unit", "due_in"} if action in {"notify", "createTask"} else set()
+    for name, value in params.items():
+        if name not in plain:
+            expression(ident, value)
+    missing = [name for name in REQUIRED_PARAMS.get(action, ()) if not params.get(name)]
+    if missing:
+        fail(ident, _("Set the parameters: %(names)s.") % {"names": ", ".join(missing)})
+    if action == "set" and not params:
+        fail(ident, _("Set at least one variable as a parameter."))
+    if params.get("to") and plain and (problem := _performer(params["to"])):
+        fail(ident, problem)
+    if action == "createTask":
+        if params.get("template") and not _exists(TaskTemplate, pk=params["template"], active=True):
+            fail(ident, _("No active task template has this id."))
+        if params.get("unit") and not _exists(OrganizationUnit, pk=params["unit"], active=True):
+            fail(ident, _("No active organization unit has this id."))
+        if params.get("due_in"):
+            try:
+                check_timer("duration", params["due_in"])
+            except ValidationError as exc:
+                fail(ident, exc.messages[0])
+    connector = _attr(element, "connector")
+    if action == "http" or (connector and kind != "serviceTask"):
+        if not _exists(ProcessConnector, code=connector or "", enabled=True):
+            fail(ident, _("Choose an enabled connector."))
+        if (_attr(element, "method") or "POST") not in METHODS:
+            fail(ident, _("Choose the method: GET, POST, PUT, PATCH or DELETE."))
+        if (path := _attr(element, "path")) and (problem := _path(path)):
+            fail(ident, problem)
     return {
         "type": action,
         "params": params,

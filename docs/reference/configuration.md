@@ -105,6 +105,8 @@ Sources: [worker](../../core/management/commands/runworker.py), [heartbeat](../.
 | `GLPI_SYNC_MAX_SECONDS` | `300` | Synchronization duration bound. |
 | `RELEASE_ALLOWED_ORIGINS` | Empty | Application executor origin allowlist. |
 | `RELEASE_ALLOWED_PRIVATE_ORIGINS` | Empty | Additional private executor origin permission. |
+| `BPMS_ALLOWED_ORIGINS` | Empty | HTTPS origins process connectors may call (service tasks and sends). |
+| `BPMS_ALLOWED_PRIVATE_ORIGINS` | Empty | Process connector origins that may resolve to private or loopback addresses. |
 | `RELEASE_CALLBACK_BASE_URL` | Empty | Public base URL used for release callbacks/artifact links. |
 
 Connection/executor tokens and webhook secrets live in encrypted application records, not a single global environment token. See [integration contracts](integrations.md).
