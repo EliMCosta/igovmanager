@@ -485,7 +485,9 @@ def _event(element, kind, scope, messages, errors, fail):
     }
     if event_type == "message":
         reference = definition.get("messageRef")
-        event["message"] = messages.get(reference) or None
+        # A send names its message in govtic:message, else through a BPMN message.
+        sent = _attr(element, "message") if kind in {"sendTask", "intermediateThrowEvent"} else None
+        event["message"] = sent or messages.get(reference) or None
         if (
             kind in {"startEvent", "intermediateCatchEvent", "boundaryEvent", "receiveTask"}
             and not event["message"]

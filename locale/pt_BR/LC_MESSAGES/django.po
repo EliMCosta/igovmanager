@@ -69478,9 +69478,6 @@ msgstr "Responsável pelo processo"
 msgid "Expression"
 msgstr "Expressão"
 
-msgid "User id"
-msgstr "Identificador do usuário"
-
 msgid "Choose"
 msgstr "Escolha"
 
@@ -69493,14 +69490,11 @@ msgstr "Unidade do processo"
 msgid "Due in"
 msgstr "Prazo"
 
-msgid "ISO 8601 duration, for example P3D or PT4H."
-msgstr "Duração ISO 8601, por exemplo P3D ou PT4H."
+msgid "Days are working days (P3D is three working days, a week is five); months are calendar months."
+msgstr "Os dias são dias úteis (P3D são três dias úteis, uma semana são cinco); os meses são meses do calendário."
 
-msgid "Presets"
-msgstr "Valores predefinidos"
-
-msgid "One name=value per line."
-msgstr "Um nome=valor por linha."
+msgid "Initial values"
+msgstr "Valores iniciais"
 
 msgid "Set variables"
 msgstr "Definir variáveis"
@@ -69529,8 +69523,8 @@ msgstr "Método"
 msgid "Result variable"
 msgstr "Variável de resultado"
 
-msgid "One name=expression per line."
-msgstr "Um nome=expressão por linha."
+msgid "One name=value per line. Text is taken as written; {name} inserts a value; start with = to compute."
+msgstr "Um nome=valor por linha. O texto vale como escrito; {name} insere um valor; comece com = para calcular."
 
 msgid "Correlation"
 msgstr "Correlação"
@@ -70032,3 +70026,69 @@ msgstr "Segredo do conector alterado"
 #, python-format
 msgid "“%(part)s” is not a valid placeholder; write the name of a case value, such as {amount} or {record.label}."
 msgstr "“%(part)s” não é um marcador de posição válido; escreva o nome de um valor do caso, como {amount} ou {record.label}."
+
+msgid "Run on the platform"
+msgstr "Executar na plataforma"
+
+msgid "The platform runs this process once the model is approved."
+msgstr "A plataforma executa este processo depois que o modelo for aprovado."
+
+msgid "Expression (advanced)"
+msgstr "Expressão (avançada)"
+
+msgid "Time unit"
+msgstr "Unidade de tempo"
+
+msgid "weeks"
+msgstr "semanas"
+
+msgid "months"
+msgstr "meses"
+
+msgid "Other value (advanced)"
+msgstr "Outro valor (avançado)"
+
+msgid "Text; {name} inserts a value."
+msgstr "Texto; {name} insere um valor."
+
+msgid "Task action"
+msgstr "Ação na tarefa"
+
+msgid "The message the target process waits for."
+msgstr "A mensagem que o processo de destino aguarda."
+
+msgid "Request body"
+msgstr "Corpo da requisição"
+
+msgid "Calls"
+msgstr "Chama"
+
+msgid "Task template · {name}"
+msgstr "Modelo de tarefa · {name}"
+
+msgid "When"
+msgstr "Quando"
+
+msgid "After a duration"
+msgstr "Após um período"
+
+msgid "On a date"
+msgstr "Em uma data"
+
+msgid "Repeat every"
+msgstr "Repetir a cada"
+
+msgid "Wait for"
+msgstr "Aguardar"
+
+msgid "For example 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone), or a {name} holding a date."
+msgstr "Por exemplo 2026-11-01 ou 2026-11-01T09:00:00Z (com fuso horário), ou um {name} que contenha uma data."
+
+msgid "Every"
+msgstr "A cada"
+
+msgid "Times"
+msgstr "Vezes"
+
+msgid "From 1 to 1,000 repetitions."
+msgstr "De 1 a 1.000 repetições."

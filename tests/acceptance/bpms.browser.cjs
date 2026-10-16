@@ -1,5 +1,5 @@
 // One executable process journey, in steps the test runs the engine's jobs between:
-// start (the modeler's codes and Execution group, then a start from the process page),
+// start (the modeler's codes and Execution group, saving an initial value, then a start from the process page),
 // task (complete the task with its custom field), result (instance page and monitoring).
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -25,17 +25,26 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     if (data.step === 'start') {
       await go(data.model);
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
+      // The process runs on the platform: the Execution group comes first, open, instead of the library's checkbox.
+      const execution = page.locator('[data-bpm-properties] [data-group-id="group-govtic-execution"]');
+      await expect(execution.locator('[data-entry-id="govtic-executable"] input')).toBeChecked();
+      await expect(page.locator('[data-bpm-properties] [data-entry-id="isExecutable"]')).toHaveCount(0);
       await page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]').click();
       // The code is shown read-only; the panel has no id field.
       await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.UT-0962');
       await expect(page.locator('[data-bpm-properties] [data-entry-id="id"]')).toHaveCount(0);
-      const execution = page.locator('[data-bpm-properties] [data-group-id="group-govtic-execution"]');
-      await expect(execution).toBeVisible();
-      const performer = execution.locator('[data-entry-id="govtic-performer"] select');
-      if (!(await performer.isVisible())) await execution.locator('.bio-properties-panel-group-header').click();
-      await expect(performer).toHaveValue('user');
-      await expect(execution.locator('[data-entry-id="govtic-performer-user"] input')).toHaveValue(String(data.owner));
+      await expect(page.locator('[data-bpm-properties] [data-group-id]').first()).toHaveAttribute('data-group-id', 'group-govtic-execution');
+      await expect(execution.locator('[data-entry-id="govtic-performer"] select')).toHaveValue('user');
+      // The performer is a person chosen from a list, not an id.
+      await expect(execution.locator('[data-entry-id="govtic-performer-user"] select')).toHaveValue(String(data.owner));
+      // The task template's fields take their initial values; the test checks the saved model.
+      await page.locator('[data-group-id="group-govtic-presets"] [data-entry-id="govtic-preset-approved"] select').selectOption('yes');
       await page.screenshot({ path: `${data.artifacts}/modeler-execution.png`, fullPage: true });
+      await page.locator('[data-bpm-canvas] [data-element-id="ST-0964"]').click();
+      await expect(execution.locator('[data-entry-id="govtic-action"] select')).toHaveValue('set');
+      await expect(execution.getByLabel('Variables')).toHaveValue('decision=granted');
+      await page.locator('[data-bpm-save]').click();
+      await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
 
       await go(data.process);
       const section = page.locator('#execution');

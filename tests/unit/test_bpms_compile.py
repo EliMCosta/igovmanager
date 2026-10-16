@@ -333,6 +333,7 @@ def test_bpmn_js_reads_the_govtic_extension():
                 calledElement="CAL",
                 govtic__result="answer",
             ),
+            ("sendTask", "SD-0004", {"govtic__targetProcess": "CAL", "govtic__message": "paid"}),
             ("endEvent", "EE-0099"),
         )
     )
@@ -342,10 +343,11 @@ def test_bpmn_js_reads_the_govtic_extension():
         f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/govtic-moddle.json'))}));"
         "let xml = ''; for await (const chunk of process.stdin) xml += chunk;"
         "const { rootElement, warnings } = await new BpmnModdle({ govtic }).fromXML(xml);"
-        "const [, task, call] = rootElement.rootElements[0].flowElements;"
+        "const [, task, call, send] = rootElement.rootElements[0].flowElements;"
         "const pairs = e => e.extensionElements.values.map(v => [v.$type, v.name, v.value]);"
         "console.log(JSON.stringify({ warnings: warnings.map(w => w.message), performer: task.performer,"
-        " due: task.dueIn, preset: pairs(task), result: call.result, params: pairs(call) }));"
+        " due: task.dueIn, preset: pairs(task), result: call.result, params: pairs(call),"
+        " message: send.get('govtic:message') }));"
     )
     result = subprocess.run(
         ["node", "--input-type=module", "-e", script], input=xml, capture_output=True, text=True, check=True
@@ -357,7 +359,29 @@ def test_bpmn_js_reads_the_govtic_extension():
         "preset": [["govtic:Preset", "priority", "HIGH"]],
         "result": "answer",
         "params": [["govtic:Param", "amount", "{total}"]],
+        "message": "paid",
     }
+
+
+@pytest.mark.django_db
+def test_a_send_names_its_message_in_govtic_message(actors, process):
+    another(process, "CAL")
+
+    def sent(kind="sendTask", inner="", **attributes):
+        """The message name the engine delivers: the one the compiled send carries."""
+        node = element(kind, "SD-0002", inner, govtic__targetProcess="CAL", **attributes)
+        xml = definitions(
+            chain(("startEvent", "SE-0001"), node, ("endEvent", "EE-0099")),
+            root='<bpmn:message id="MSG-0001" name="paid" />',
+        )
+        return compile_model(xml, unit=process.unit)["nodes"]["SD-0002"]["event"]["message"]
+
+    throw = '<bpmn:messageEventDefinition id="MED_1" />'
+    assert sent(govtic__message="approved") == "approved"
+    assert sent("intermediateThrowEvent", throw, govtic__message="approved") == "approved"
+    # It wins over a BPMN message, which still names the message without it.
+    assert sent(govtic__message="approved", messageRef="MSG-0001") == "approved"
+    assert sent(messageRef="MSG-0001") == "paid"
 
 
 @pytest.mark.django_db

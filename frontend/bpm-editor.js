@@ -31,7 +31,8 @@ if (root) {
   const translate = (template, replacements = {}) =>
     (texts[template] || template).replace(/{([^}]+)}/g, (match, key) => replacements[key] ?? match);
   // New elements get the readable code of their type (UT-0003) from the process sequence; the server
-  // confirms or recodes it on save. Codes are not editable, so the panel hides the id fields.
+  // confirms or recodes it on save. Codes are not editable, so the panel hides the id fields; "Run on
+  // the platform" in the Execution group replaces the library's Executable checkbox.
   let nextCode = config.next_seq || 1;
   const codePrefix = type => {
     const name = type.startsWith('bpmn:') ? type.slice(5) : '';
@@ -51,7 +52,7 @@ if (root) {
   ReadOnlyCodes.$inject = ['propertiesPanel'];
   ReadOnlyCodes.prototype.getGroups = () => groups => {
     const general = groups.find(group => group.id === 'general');
-    if (general) general.entries = general.entries.filter(entry => !['id', 'processId'].includes(entry.id));
+    if (general) general.entries = general.entries.filter(entry => !['id', 'processId', 'isExecutable'].includes(entry.id));
     return groups;
   };
   // The govtic: attributes of executable models; only the editor gets their properties group.
@@ -59,7 +60,7 @@ if (root) {
   const modeler = config.editable ? new Modeler({ container: root.querySelector('[data-bpm-canvas]'),
     propertiesPanel: { parent: root.querySelector('[data-bpm-properties]') }, moddleExtensions,
     additionalModules: [BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, lintModule,
-      { translate: ['value', translate], bpmnFactory: ['type', CodedBpmnFactory], govticChoices: ['value', config.choices || {}],
+      { translate: ['value', translate], bpmnFactory: ['type', CodedBpmnFactory], govticConfig: ['value', config],
         __init__: ['readOnlyCodes', 'executionProperties'], readOnlyCodes: ['type', ReadOnlyCodes],
         executionProperties: ['type', ExecutionProperties] }], linting })
     : new Viewer({ container: root.querySelector('[data-bpm-canvas]'), moddleExtensions });

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from django.urls import reverse
 
+from governance.services.bpms_compile import compile_model
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another, approve, start
 from tests.support.bpm import process as _fixture_process
@@ -142,6 +143,9 @@ def test_bpms_browser(actors, process, client, live_server):
         "executions": reverse("management:process-execution-list", args=[key]),
     }
     browse(payload, "start")
+    to_be.refresh_from_db()  # the model saved from the panel compiles, with the template field's initial value
+    task = compile_model(to_be.xml, unit=drafted.unit)["nodes"]["UT-0962"]["task"]
+    assert (task["performer"], task["presets"]) == (f"user:{owner.pk}", {"approved": "yes"})
     instance = m.ProcessInstance.objects.get(process=process)
     assert (instance.business_key, instance.is_test) == ("ACC-1", False)
     run_jobs()

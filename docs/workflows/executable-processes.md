@@ -6,7 +6,7 @@ An organizational process can be **executed by the platform**: its approved TO B
 
 ## Modeling an executable TO BE
 
-Mark the process **Executable** in the modeler of the TO BE. Approving the model compiles it. Every problem is reported with the code of the element it concerns, such as `UT-0003: Choose who performs this task.`, and blocks the approval. A model holds one executable process; draw it in an expanded pool when the model has a collaboration.
+Check **Run on the platform** on the process (or its pool) in the modeler of the TO BE. Approving the model compiles it. Every problem is reported with the code of the element it concerns, such as `UT-0003: Choose who performs this task.`, and blocks the approval. A model holds one executable process; draw it in an expanded pool when the model has a collaboration.
 
 **Element codes.** Every element gets a readable code: a type prefix and a number of the process sequence, such as `UT-0003` for a user task or `GX-0007` for an exclusive gateway. The server assigns the codes and keeps them while the element stays in the model's lineage, so a number is never reused. The modeler shows the code read-only; the id field cannot be edited. Incidents, tasks, monitoring and the API name elements by code, shown with the process code (`BPM.UT-0003`).
 
@@ -14,16 +14,25 @@ Mark the process **Executable** in the modeler of the TO BE. Approving the model
 
 **Consent between processes.** A process calls or messages another only if its owner can operate the target (is its owner, or executes processes in its unit), the rule an API caller faces. Approval refuses a model that calls or messages a process its owner cannot operate, and each call and send checks again, since owners and rights change: a refused call is a CALL incident, a refused message a SERVICE incident of the sender.
 
-The **Execution** group of the properties panel holds what the engine needs: the performer of a task, its unit, task template and due time, the trigger of a start event, the action of a service task, the connector of a call, and so on.
+The **Execution** group comes first in the properties panel and holds what the engine needs, chosen from lists and plain fields rather than typed as syntax:
+
+- the performer of a task or lane: a **Person** (up to 500 people of the unit line who carry out tasks; a role or capability reaches more), a role, a capability, the starter or the owner; its unit, task template and due time, and the **Initial values** of the template's fields (choosing another template clears them);
+- the action of a service task, with one field per parameter (`to`, `title`, `message`, `template`, `unit`, `due_in`, `description`, `action`, `justification`); `set` and the body of `http` take one `name=value` per line;
+- what a call activity **Calls**: a process of the unit line, whose parameters and result variable follow, or a task template;
+- the target process of a send task or message throw and the **Message** it sends (`govtic:message`): a list of the messages the target's live or pilot version waits for, else typed (a connector, or a target not deployed yet);
+- when a timer fires: **After a duration**, **On a date**, or **Repeat every** a duration a number of **Times** (1 to 1,000);
+- the trigger of a start event, the correlation of a message, the condition of a flow.
+
+A duration is a number and a unit; for a due time the days are working days. **Other value (advanced)** takes any ISO 8601 duration or a [value](#values-and-expressions). The modeler offers only the processes the process owner can operate.
 
 | Element | Prefix | What the engine does |
 | --- | --- | --- |
 | Start event: none, message, timer, conditional | `SE` | Starts an instance: by a person or the API (none), a message, a timer, or a record event. A start inside a subprocess takes no trigger. |
-| User task | `UT` | Creates a platform task for its performer, with an optional task template, presets (`govtic:preset`) and due time. Completing the task merges the task's custom fields into the instance variables. |
+| User task | `UT` | Creates a platform task for its performer, with an optional task template, initial values of the template's fields (`govtic:preset`) and due time. Completing the task merges the task's custom fields into the instance variables. |
 | Manual task | `MT` | Like a user task, confirmed when done outside the platform. |
 | Task (generic) | `T` | Passes through: it documents a step done outside the platform. |
 | Service task | `ST` | Runs its action (`set`, `notify`, `createTask`, `updateRecord`, `http`). |
-| Send task, message throw event | `SD`, `IT` | Sends a message to another process, or calls a connector; without a target it is only recorded. |
+| Send task, message throw event | `SD`, `IT` | Sends a message, named by `govtic:message` (else by its BPMN message), to another process, or calls a connector; without a target it is only recorded. |
 | Receive task, message catch event | `RC`, `IC` | Waits for a message, matched by name and correlation key. |
 | Timer catch event | `IC` | Waits for a date, a duration or a cycle. |
 | Boundary event: timer, message, error | `BE` | Interrupts its activity (or not, for timers and messages); an error boundary always interrupts. |

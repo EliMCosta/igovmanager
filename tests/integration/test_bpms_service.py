@@ -867,3 +867,84 @@ def test_the_modeler_offers_units_and_processes_of_the_process_unit_line(actors,
     choices = execution_choices(actors[0], process)
     assert {pk for pk, _label in choices["units"]} == {str(root.pk), str(unit.pk), str(below.pk)}
     assert [code for code, _label in choices["processes"]] == ["BPM", "DEEP", "TOP"]
+
+
+def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_processes(
+    actors, process, unit, other_unit, user_factory
+):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from core.forms import picker_label
+    from governance import models as m
+    from tests.support.bpm import another
+    from tests.support.bpms import process_editor
+    from work.models import TaskFieldDefinition, TaskTemplate
+
+    below = OrganizationUnit.objects.create(code="LOW", name="Below", parent=unit)
+    deep = user_factory(role="BPM_TEST", unit=below)  # in the unit line
+    outsider = user_factory(role="BPM_TEST", unit=other_unit)
+    editor = process_editor(user_factory, unit)  # in the line, but carries out no tasks
+    template = TaskTemplate.objects.create(name="Approval")
+    TaskFieldDefinition.objects.create(
+        template=template, key="approved", label="Approved", field_type="CHOICE", options="yes\nno"
+    )
+    TaskFieldDefinition.objects.create(template=template, key="old", label="Old", active=False)
+    retired = TaskTemplate.objects.create(name="Retired", active=False)
+    TaskFieldDefinition.objects.create(template=retired, key="note", label="Note")
+    # The live version of TGT waits for "paid"; its task-created start takes no message by name.
+    adopt(
+        actors,
+        another(process, "TGT"),
+        definitions(
+            chain(
+                ("startEvent", "SE-0711"),
+                element("receiveTask", "RC-0712", messageRef="MSG-0001", govtic__correlation="ref"),
+                ("endEvent", "EE-0713"),
+            )
+            + chain(
+                element(
+                    "startEvent",
+                    "SE-0714",
+                    '<bpmn:messageEventDefinition id="MED_1" messageRef="MSG-0002" />',
+                    govtic__trigger="task.created",
+                ),
+                ("endEvent", "EE-0715"),
+            ),
+            root='<bpmn:message id="MSG-0001" name="paid" /><bpmn:message id="MSG-0002" name="task opened" />',
+        ),
+    )
+    # Processes of the line the owner (actors[0]) cannot operate are not offered: approval refuses them.
+    m.ITProcess.objects.filter(pk=another(process, "ALN").pk).update(owner=actors[1], unit=below)
+    m.ITProcess.objects.filter(pk=another(process, "MAT").pk).update(owner=actors[1])
+
+    choices = execution_choices(actors[0], process)
+    assert set(choices) == {
+        *("roles", "capabilities", "templates", "fields", "units", "users"),
+        *("processes", "messages", "connectors", "task_actions"),
+    }
+    offered = dict(choices["users"])  # with global role holders, such as the planner ``adopt`` creates
+    assert {str(actors[0].pk), str(actors[1].pk), str(deep.pk)} <= set(offered)
+    assert str(outsider.pk) not in offered and str(editor.pk) not in offered
+    assert offered[str(deep.pk)] == picker_label(deep)
+    assert choices["fields"][str(template.pk)] == [["approved", "Approved", "CHOICE", ["yes", "no"]]]
+    assert str(retired.pk) not in choices["fields"]
+    assert choices["messages"] == {"TGT": ["paid"]}
+    assert [code for code, _label in choices["processes"]] == ["BPM", "MAT", "TGT"]
+    assert choices["task_actions"] == [
+        ["start", "Start / resume"],
+        ["wait", "Wait"],
+        ["block", "Block"],
+        ["done", "Finish"],
+        ["cancel", "Cancel"],
+        ["reopen", "Reopen"],
+    ]
+
+    # The owner's rights are read once, not once per process.
+    with CaptureQueriesContext(connection) as few:
+        execution_choices(actors[0], process)
+    for code in ("MA2", "MA3", "MA4"):
+        m.ITProcess.objects.filter(pk=another(process, code).pk).update(owner=actors[1])
+    with CaptureQueriesContext(connection) as more:
+        assert len(execution_choices(actors[0], process)["processes"]) == 6
+    assert len(more.captured_queries) == len(few.captured_queries)

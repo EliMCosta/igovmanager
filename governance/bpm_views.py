@@ -9,6 +9,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import F, OuterRef, Prefetch, Q, Subquery
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -19,16 +20,18 @@ from django.views.decorators.http import require_http_methods
 
 from core.forms import person_label, picker_label
 from core.issues import Issue
-from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit
-from core.permissions import has_action_capability, scope_queryset
+from core.models import AccessRole, AuditEvent, Capability, CapabilityCode, OrganizationUnit
+from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
 from governance import models as m
-from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
+from governance.bpm_models import ProcessBaselineAdoption, ProcessCycle, ProcessDelivery, ProcessModelRevision
 from governance.bpms_models import unit_line, usable_connectors
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
-from governance.services import bpm, bpmn_ids, bpms_compile, process_execution
+from governance.services import bpm, bpmn_ids, bpms_compile, bpms_engine, process_execution
 from governance.templatetags.semantic_versions import semver_order
-from work.models import TaskTemplate
+from work.board_views import ACTION_LABELS
+from work.models import TaskFieldDefinition, TaskTemplate
+from work.permissions import eligible_users
 
 
 def can_cycle_action(actor, cycle, action):
@@ -42,7 +45,6 @@ EDITOR_TEXTS = (
     gettext_noop("Documentation"),
     gettext_noop("Name"),
     gettext_noop("ID"),
-    gettext_noop("Executable"),
     gettext_noop("Process name"),
     gettext_noop("Element documentation"),
     gettext_noop("Process documentation"),
@@ -74,7 +76,10 @@ EDITOR_TEXTS = (
     gettext_noop("Process is missing start event"),
     gettext_noop("Process is missing end event"),
     gettext_noop("Execution"),
+    gettext_noop("Run on the platform"),
+    gettext_noop("The platform runs this process once the model is approved."),
     gettext_noop("Performer"),
+    gettext_noop("Recipient"),
     gettext_noop("Inherit from lane"),
     gettext_noop("None"),
     gettext_noop("Starter"),
@@ -82,30 +87,53 @@ EDITOR_TEXTS = (
     gettext_noop("User"),
     gettext_noop("Role"),
     gettext_noop("Capability"),
+    gettext_noop("Expression (advanced)"),
     gettext_noop("Expression"),
-    gettext_noop("User id"),
+    gettext_noop("Person"),
     gettext_noop("Choose"),
     gettext_noop("An expression giving the user id."),
     gettext_noop("Unit"),
     gettext_noop("Process unit"),
     gettext_noop("Task template"),
     gettext_noop("Due in"),
-    gettext_noop("ISO 8601 duration, for example P3D or PT4H."),
-    gettext_noop("Presets"),
-    gettext_noop("One name=value per line."),
+    gettext_noop("Time unit"),
+    gettext_noop("minutes"),
+    gettext_noop("hours"),
+    gettext_noop("days"),
+    gettext_noop("working days"),
+    gettext_noop("weeks"),
+    gettext_noop("months"),
+    gettext_noop("Other value (advanced)"),
+    gettext_noop(
+        "Days are working days (P3D is three working days, a week is five); months are calendar months."
+    ),
+    gettext_noop("Initial values"),
+    gettext_noop("Text; {name} inserts a value."),
     gettext_noop("Action"),
     gettext_noop("Set variables"),
     gettext_noop("Notify"),
     gettext_noop("Create task"),
     gettext_noop("Update record"),
     gettext_noop("HTTP call"),
+    gettext_noop("Variables"),
+    gettext_noop("Title"),
+    gettext_noop("Message"),
+    gettext_noop("Description"),
+    gettext_noop("Task action"),
+    gettext_noop("Justification"),
     gettext_noop("Target process"),
+    gettext_noop("The message the target process waits for."),
     gettext_noop("Connector"),
     gettext_noop("Path"),
     gettext_noop("Method"),
     gettext_noop("Result variable"),
+    gettext_noop("Request body"),
     gettext_noop("Parameters"),
-    gettext_noop("One name=expression per line."),
+    gettext_noop(
+        "One name=value per line. Text is taken as written; {name} inserts a value; start with = to compute."
+    ),
+    gettext_noop("Calls"),
+    gettext_noop("Task template · {name}"),
     gettext_noop("Correlation"),
     gettext_noop("An expression matching the message to this process instance."),
     gettext_noop("Start trigger"),
@@ -119,29 +147,77 @@ EDITOR_TEXTS = (
     gettext_noop("Any"),
     gettext_noop("Condition expression"),
     gettext_noop('For example: amount > 1000 and status == "open"'),
+    gettext_noop("When"),
+    gettext_noop("After a duration"),
+    gettext_noop("On a date"),
+    gettext_noop("Repeat every"),
+    gettext_noop("Wait for"),
+    gettext_noop("Date"),
+    gettext_noop(
+        "For example 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone), or a {name} holding a date."
+    ),
+    gettext_noop("Every"),
+    gettext_noop("Times"),
+    gettext_noop("From 1 to 1,000 repetitions."),
 )
 
 
+def waited_messages(processes):
+    """{process code: [message names]} the live or pilot deployment of each process waits for."""
+    latest = ProcessBaselineAdoption.objects.filter(process=OuterRef("process")).order_by("-created_at", "pk")
+    deployments = m.ProcessDeployment.objects.filter(process__in=processes).filter(
+        Q(revision=Subquery(latest.values("revision")[:1]))
+        | Q(revision__cycle__state="IMPLEMENT", revision__cycle__selected=F("revision"))
+    )
+    names = {}
+    for code, graph in deployments.values_list("process__code", "graph"):
+        for node in graph["nodes"].values():
+            event = node["event"] or {}
+            # A start with a trigger waits for its record or task event, not for a message by name.
+            if (
+                node["kind"] in {"startEvent", "receiveTask", "intermediateCatchEvent", "boundaryEvent"}
+                and event.get("type") == "message"
+                and event.get("message")
+                and not event.get("trigger")
+            ):
+                names.setdefault(code, set()).add(event["message"])
+    return {code: sorted(found) for code, found in names.items()}
+
+
 def execution_choices(actor, process):
-    """What the editor's Execution properties offer, as [id, label] pairs: units and processes of the
-    process unit line."""
+    """What the editor's Execution properties offer, as [id, label] pairs: the people, units and processes
+    of the process unit line (the processes its owner can operate, as approval requires), the active fields
+    of each task template, the messages each process waits for and the task actions."""
     line = unit_line(process.unit_id)
     units = scope_queryset(
         OrganizationUnit.objects.filter(active=True, pk__in=line), actor, field="pk", roles=(bpm.CAP,)
     )
+    templates = TaskTemplate.objects.filter(active=True).prefetch_related(
+        Prefetch("task_fields", TaskFieldDefinition.objects.filter(active=True), to_attr="active_fields")
+    )
+    candidates = (
+        bpm.processes(actor).filter(unit_id__in=line).exclude(lifecycle=m.Lifecycle.RETIRED).order_by("code")
+    )
+    owner = process.owner
+    with unit_tree_scope(), read_capability_snapshot(owner):  # the owner's grants are read once
+        processes = [row for row in candidates if bpms_engine.can_start_manually(owner, row)]
+    # ponytail: 500 people; beyond that use a role or capability pool
+    people = eligible_users(line, capability=CapabilityCode.TASKS_MANAGE, action="execute")[:500]
     return {
         "roles": [[str(role.id), role.display_name] for role in AccessRole.objects.filter(active=True)],
         "capabilities": [[row.code, row.display_name] for row in Capability.objects.all()],
-        "templates": [[str(row.pk), row.name] for row in TaskTemplate.objects.filter(active=True)],
+        "templates": [[str(row.pk), row.name] for row in templates],
+        "fields": {
+            str(row.pk): [[f.key, f.label, f.field_type, f.option_list] for f in row.active_fields]
+            for row in templates
+            if row.active_fields
+        },
         "units": [[str(unit.pk), str(unit)] for unit in units],
-        "processes": [
-            [row.code, f"{row.code} — {row.name}"]
-            for row in bpm.processes(actor)
-            .filter(unit_id__in=line)
-            .exclude(lifecycle=m.Lifecycle.RETIRED)
-            .order_by("code")
-        ],
+        "users": [[str(user.pk), picker_label(user)] for user in people],
+        "processes": [[row.code, f"{row.code} — {row.name}"] for row in processes],
+        "messages": waited_messages(processes),
         "connectors": [[row.code, row.name] for row in usable_connectors(process.unit_id)],
+        "task_actions": [[action, str(label)] for action, label in ACTION_LABELS.items()],
     }
 
 
@@ -1326,6 +1402,7 @@ def model(request, pk):
                 "baseline": comparison.xml if comparison else None,
                 "next_seq": cycle.process.next_element_seq,
                 "process_code": cycle.process.code,
+                "purpose": revision.purpose,
                 "prefixes": bpmn_ids.PREFIXES,
                 "choices": execution_choices(request.user, cycle.process) if editable else {},
             },
