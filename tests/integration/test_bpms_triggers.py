@@ -140,3 +140,17 @@ def test_a_trigger_job_run_again_starts_no_second_instance(actors, process):
     job = BackgroundJob.objects.get(unique_key__startswith="bpms-trigger:")
     assert handlers["bpms.signal"](job.payload) == {"instance": str(instance.pk)}
     assert process.instances.count() == 1
+
+
+def test_a_monitoring_failure_does_not_drop_a_trigger(actors, process, monkeypatch):
+    from governance.services import process_execution
+
+    def broken(event):
+        raise RuntimeError("monitoring down")
+
+    template = TaskTemplate.objects.create(name="Intake")
+    adopt(actors, process, task_created(template))
+    monkeypatch.setattr(process_execution, "OBSERVED", process_execution.OBSERVED | {("work.task", "CREATE")})
+    monkeypatch.setattr(process_execution, "observe", broken)
+    new_task(actors[0], title="Request", template=template)
+    assert BackgroundJob.objects.filter(unique_key__startswith="bpms-trigger:").count() == 1
