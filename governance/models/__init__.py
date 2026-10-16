@@ -63,6 +63,7 @@ from governance.bpms_models import (  # noqa: F401
     ProcessIncident,
     ProcessInstance,
     ProcessStartTrigger,
+    ProcessSubscription,
     ProcessToken,
 )
 from governance.execution_models import (  # noqa: F401

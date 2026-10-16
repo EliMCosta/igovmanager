@@ -270,6 +270,15 @@ def bpms_signal(payload):
     return signal(payload)
 
 
+@job_handler("bpms.start_timers")
+def bpms_start_timers(payload):
+    if not current_availability().enabled("processes"):
+        return {"skipped": "processes module disabled"}  # due triggers fire once it is enabled
+    from governance.services.bpms_engine import start_timers
+
+    return start_timers()
+
+
 @job_handler("process_monitoring.maintain")
 def process_monitoring_maintain(payload):
     from governance.services.process_execution import maintain

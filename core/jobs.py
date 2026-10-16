@@ -40,6 +40,7 @@ JOB_TYPE_LABELS = {
     "acquisition.import": gettext_lazy("Acquisition catalog import"),
     "acquisition.item_compatibility": gettext_lazy("Acquisition item compatibility check"),
     "bpms.signal": gettext_lazy("Process instance step"),
+    "bpms.start_timers": gettext_lazy("Process timer starts"),
     "compliance.catalog.import": gettext_lazy("Control catalog import"),
     "compliance.catalog.validate": gettext_lazy("Control catalog validation"),
     "compliance.report.generate": gettext_lazy("Compliance report generation"),

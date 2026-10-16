@@ -69685,3 +69685,15 @@ msgstr "Passo de instância de processo"
 
 msgid "The processes module is disabled; re-run this job once it is enabled."
 msgstr "O módulo de processos está desativado; execute este trabalho novamente quando ele for ativado."
+
+msgid "Process subscription"
+msgstr "Assinatura de processo"
+
+msgid "Process subscriptions"
+msgstr "Assinaturas de processo"
+
+msgid "Process timer starts"
+msgstr "Inícios de processo por temporizador"
+
+msgid "A timer start takes a date, a duration or a cycle, not an expression."
+msgstr "Um início por temporizador aceita uma data, uma duração ou um ciclo, não uma expressão."

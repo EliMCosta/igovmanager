@@ -156,6 +156,7 @@ def should_audit(instance) -> bool:
         "governance.operationalevent",
         # Engine tokens: the instance and its incidents carry the audited history.
         "governance.processtoken",
+        "governance.processsubscription",
     }:
         return False
     if instance._meta.model_name in {"topologyreachability", "importrow"}:

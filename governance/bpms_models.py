@@ -182,3 +182,35 @@ class ProcessIncident(TimeStampedUUIDModel):
         verbose_name = _("Process incident")
         verbose_name_plural = _("Process incidents")
         ordering = ["-created_at", "pk"]
+
+
+class ProcessSubscription(TimeStampedUUIDModel):
+    """A token waiting for a timer or a message: at a catch event, or at a boundary of its activity."""
+
+    class Kind(models.TextChoices):
+        MESSAGE = "MESSAGE", _("Message")
+        TIMER = "TIMER", _("Timer")
+
+    instance = models.ForeignKey(ProcessInstance, on_delete=models.PROTECT, related_name="subscriptions")
+    # The waiting token of a catch event, or the host's token of a boundary.
+    token = models.ForeignKey(ProcessToken, on_delete=models.PROTECT, related_name="subscriptions")
+    element_id = models.CharField(max_length=255)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    message_name = models.CharField(max_length=255, blank=True)
+    correlation = models.CharField(max_length=255, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    repeats_left = models.PositiveIntegerField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = _("Process subscription")
+        verbose_name_plural = _("Process subscriptions")
+        ordering = ["created_at", "pk"]
+        indexes = [
+            models.Index(fields=["kind", "active", "due_at"], name="bpms_sub_kind_active_due"),
+            models.Index(
+                fields=["kind", "message_name", "correlation"],
+                condition=models.Q(active=True),
+                name="bpms_sub_message",
+            ),
+        ]

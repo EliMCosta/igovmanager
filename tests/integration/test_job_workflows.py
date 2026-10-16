@@ -618,15 +618,18 @@ def test_scheduler_enqueues_each_periodic_key_once_with_a_registered_handler():
     from core.scheduler import schedule_periodic_jobs
 
     GLPIConnection.objects.create(name="Schedule", base_url="https://glpi.example", version=GLPIVersion.V10)
-    first = schedule_periodic_jobs()
-    assert schedule_periodic_jobs() == 0
+    now = timezone.now()
+    with patch("django.utils.timezone.now", return_value=now):  # one per-minute slot
+        first = schedule_periodic_jobs()
+        assert schedule_periodic_jobs() == 0
     job_types = list(BackgroundJob.objects.values_list("job_type", flat=True))
     assert first == len(job_types) == len(set(job_types))
     load_handlers()
     # schedule_releases enqueues release.dispatch through start_execution.
     assert set(job_types) | {"release.dispatch"} <= set(handlers)
 
-    tomorrow = timezone.now() + timedelta(days=1)
+    assert "bpms.start_timers" in job_types
+    tomorrow = now + timedelta(days=1)
     with patch("django.utils.timezone.now", return_value=tomorrow):
         # The GLPI sync is still pending.
         assert schedule_periodic_jobs() == first - 1

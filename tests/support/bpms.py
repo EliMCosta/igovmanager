@@ -1,5 +1,7 @@
 """Executable process shortcuts for engine tests: a deployment in force and the engine job runner."""
 
+from django.utils import timezone
+
 from core.jobs import handlers, load_handlers
 from core.models import BackgroundJob, JobStatus
 from governance import models as m
@@ -37,11 +39,11 @@ def adopt(actors, process, xml):
 
 
 def run_jobs():
-    """Runs the pending engine jobs through their handler, as the worker would, until none is left."""
+    """Runs the due engine jobs through their handler, as the worker would, until none is left."""
     load_handlers()
     results = []
     pending = BackgroundJob.objects.filter(job_type="bpms.signal", status=JobStatus.PENDING)
-    while job := pending.order_by("created_at", "pk").first():
+    while job := pending.filter(run_at__lte=timezone.now()).order_by("run_at", "created_at", "pk").first():
         job.result = handlers["bpms.signal"](job.payload) or {}
         job.status = JobStatus.SUCCEEDED
         job.save(update_fields=["result", "status", "updated_at"])

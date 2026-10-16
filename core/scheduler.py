@@ -45,6 +45,13 @@ def schedule_periodic_jobs() -> int:
         priority=47,
     )
     created += int(was_created)
+    # Every minute: starts the instances of the timer start events that are due.
+    _, was_created = BackgroundJob.enqueue(
+        "bpms.start_timers",
+        unique_key=f"bpms-start-timers:{int(timezone.now().timestamp() // 60)}",
+        priority=45,
+    )
+    created += int(was_created)
     _, was_created = BackgroundJob.enqueue(
         "process_monitoring.alerts", unique_key=f"process-monitoring-alerts:{today}", priority=43
     )

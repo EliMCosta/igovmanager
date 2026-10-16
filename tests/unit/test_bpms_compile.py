@@ -554,3 +554,9 @@ def test_a_timer_start_must_still_fire(timer, value):
     compile_model(
         definitions(chain(element("startEvent", "SE-0001", future), ("endEvent", "EE-0099"))), unit=None
     )
+
+
+def test_a_timer_start_takes_no_expression():
+    definition = TIMER.format("=wait")
+    xml = definitions(chain(element("startEvent", "SE-0001", definition), ("endEvent", "EE-0099")))
+    assert errors(xml) == ["SE-0001: A timer start takes a date, a duration or a cycle, not an expression."]

@@ -441,12 +441,15 @@ def _event(element, kind, scope, messages, errors, fail):
             fail(ident, _("Set when this timer fires."))
         else:
             event["timer"] = {"kind": values[0][0], "value": values[0][1]}
+            start = kind == "startEvent" and not scope
             try:
                 check_timer(*values[0])
             except ValidationError as exc:
                 fail(ident, exc.messages[0])
             else:
-                if kind == "startEvent" and not scope and (problem := _first_due(event["timer"])[1]):
+                if start and values[0][1].startswith("="):  # no variables exist before the start
+                    fail(ident, _("A timer start takes a date, a duration or a cycle, not an expression."))
+                elif start and (problem := _first_due(event["timer"])[1]):
                     fail(ident, problem)
     elif event_type == "conditional":
         event["condition"] = _text(definition.find("b:condition", NS)) or None
@@ -518,9 +521,7 @@ def _action(element, kind, fail, expression):
 
 
 def _first_due(timer):
-    """(first due time, problem) of a timer start; an expression's is set when the runtime evaluates it."""
-    if timer["value"].startswith("="):
-        return None, None
+    """(first due time, problem) of a timer start."""
     try:
         due = next_time(timer["kind"], timer["value"], timezone.now())
     except ExpressionError as exc:

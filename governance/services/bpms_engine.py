@@ -22,11 +22,11 @@ from core.models import AccessRole, BackgroundJob, CapabilityCode, NotificationS
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
 from governance import models as m
-from governance.bpms_models import ProcessIncident, ProcessInstance, ProcessToken
+from governance.bpms_models import ProcessIncident, ProcessInstance, ProcessSubscription, ProcessToken
 from governance.release_models import ReleaseStage
 from governance.services import bpm
 from governance.services.bpmn_ids import display_code
-from governance.services.bpms_expr import DURATION, ExpressionError, evaluate, next_time
+from governance.services.bpms_expr import CYCLE, DURATION, ExpressionError, evaluate, next_time
 from work.adapters import SourceTaskSpec
 from work.models import Task
 from work.project_services import WorkCalendar, lock_graph
@@ -105,8 +105,8 @@ def _require_operator(user, process):
 # Service functions -------------------------------------------------------------------------
 
 
-def _enqueue(key, **payload):
-    BackgroundJob.enqueue(JOB, payload, unique_key=key)
+def _enqueue(key, run_at=None, **payload):
+    BackgroundJob.enqueue(JOB, payload, unique_key=key, run_at=run_at)
 
 
 def _check_size(variables):
@@ -145,7 +145,15 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
 
 
 def _start_at(
-    deployment, element_id, *, actor=None, variables=None, business_key="", is_test=False, subject=None
+    deployment,
+    element_id,
+    *,
+    actor=None,
+    variables=None,
+    business_key="",
+    is_test=False,
+    subject=None,
+    key=None,
 ):
     """An instance waiting to leave ``element_id``, any start of the deployment; the caller holds the locks."""
     variables = {} if variables is None else variables
@@ -168,8 +176,47 @@ def _start_at(
     record_transition(
         instance, actor, "BPMS_INSTANCE_STARTED", metadata={"element": element_id, "test": is_test}
     )
-    _enqueue(f"bpms-start:{instance.pk}", kind="start", instance=str(instance.pk))
+    _enqueue(key or f"bpms-start:{instance.pk}", kind="start", instance=str(instance.pk))
     return instance
+
+
+@transaction.atomic
+def start_timers():
+    """Starts the instances of the live timer starts that are due, once per due time.
+
+    A trigger due long ago (the worker was down) fires once and moves to its next future time.
+    """
+    lock_graph()
+    now, started = timezone.now(), []
+    # ponytail: triggers of deployments no longer live stay due and are re-read each minute; filter
+    # them in the query if old timer deployments pile up.
+    for trigger in m.ProcessStartTrigger.objects.filter(
+        kind=m.ProcessStartTrigger.Kind.TIMER, next_due__lte=now
+    ).select_related("deployment"):
+        process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
+        if _deployment(process, is_test=False)[0] != trigger.deployment:
+            continue  # suspended, retiring or no longer live: kept for when it is live again
+        key = f"bpms-start-timer:{trigger.pk}:{trigger.next_due.isoformat()}"
+        m.ProcessStartTrigger.objects.filter(pk=trigger.pk).update(next_due=_next_start(trigger, now))
+        if not BackgroundJob.objects.filter(unique_key=key).exists():
+            started.append(str(_start_at(trigger.deployment, trigger.element_id, key=key).pk))
+    return {"started": started}
+
+
+def _next_start(trigger, after):
+    """The next due time of a timer start: a duration fires once, a cycle without a start repeats
+    from its deployment."""
+    timer = trigger.deployment.graph["nodes"][trigger.element_id]["event"]["timer"]
+    kind, text = timer["kind"], timer["value"].strip()
+    if kind == "duration":
+        return None
+    if kind == "cycle" and not (cycle := CYCLE.match(text))["start"]:
+        first = next_time("duration", cycle["duration"], trigger.deployment.created_at)
+        text = f"R{cycle['count']}/{first.isoformat()}/{cycle['duration']}"
+    try:
+        return next_time(kind, text, after)
+    except ExpressionError:  # beyond the calendar
+        return None
 
 
 def _locked(instance):
@@ -250,6 +297,8 @@ def signal(payload):
             _task_closed(token)
     elif instance.state == RUNNING and kind == "resolve":
         _scope_done(instance, _scope_of(instance.tokens.get(pk=payload["token"])))
+    elif instance.state == RUNNING and kind == "timer":
+        _fire(instance, instance.subscriptions.get(pk=payload["subscription"]), payload["n"])
     _run(instance)
     return {"state": ProcessInstance.objects.values_list("state", flat=True).get(pk=instance.pk)}
 
@@ -286,7 +335,16 @@ def _holds(flow, instance):
 
 
 def _enter(token):
-    node = _graph(token)["nodes"][token.element_id]
+    graph = _graph(token)
+    try:  # boundaries listen from the moment their activity is entered
+        for ident in graph["boundaries"].get(token.element_id, []):
+            event = graph["nodes"][ident]["event"]
+            if event["type"] in SUBSCRIBE:
+                SUBSCRIBE[event["type"]](token, ident, event)
+    except ExpressionError as exc:
+        _detach(token)
+        return _incident(token, Kind.EXPRESSION, str(exc))
+    node = graph["nodes"][token.element_id]
     ENTER.get(node["kind"], _later)(token, node)
 
 
@@ -323,8 +381,14 @@ def _move(token, flows, *, at=None):
 
 
 def _close(token, state, *, at=None):
+    """The single place a token leaves, completes or is cancelled: its subscriptions end with it."""
     token.state, token.wait, token.left_at = state, "", at or timezone.now()
     token.save(update_fields=["state", "wait", "left_at", "updated_at"])
+    _detach(token)
+
+
+def _detach(token):
+    token.subscriptions.filter(active=True).update(active=False)
 
 
 def _wait(token, wait):
@@ -388,6 +452,97 @@ def _end(token, node=None):
 
 def _later(token, node):
     _incident(token, Kind.SERVICE, _("This kind of element is available in a later phase."))
+
+
+def _catch(token, node):
+    subscribe = SUBSCRIBE.get(node["event"]["type"])
+    if subscribe is None:  # phase 5: messages
+        return _later(token, node)
+    try:
+        subscribe(token, token.element_id, node["event"])
+    except ExpressionError as exc:
+        return _incident(token, Kind.EXPRESSION, str(exc))
+    _wait(token, ProcessToken.Wait.EVENT)
+
+
+# Subscriptions ------------------------------------------------------------------------------
+
+
+def _timer_text(instance, timer):
+    """The timer's ISO 8601 value; an expression's result is checked as one by ``next_time``."""
+    text = timer["value"]
+    return str(evaluate(text[1:], _scope_values(instance))) if text.startswith("=") else text
+
+
+def _schedule(subscription, n):
+    _enqueue(
+        f"bpms-timer:{subscription.pk}:{n}",
+        run_at=subscription.due_at,
+        kind="timer",
+        instance=str(subscription.instance_id),
+        subscription=str(subscription.pk),
+        n=n,
+    )
+
+
+def _subscribe_timer(token, element_id, event):
+    """A timer due at its first time after now; a date already passed is due at once."""
+    now = timezone.now()
+    timer = event["timer"]
+    text = _timer_text(token.instance, timer)
+    due = next_time(timer["kind"], text, now) or now
+    cycle = CYCLE.match(text.strip()) if timer["kind"] == "cycle" else None
+    _schedule(
+        ProcessSubscription.objects.create(
+            instance=token.instance,
+            token=token,
+            element_id=element_id,
+            kind=ProcessSubscription.Kind.TIMER,
+            due_at=due,
+            repeats_left=int(cycle["count"]) if cycle else None,
+        ),
+        0,
+    )
+
+
+def _fire(instance, subscription, n):
+    """The ``n``-th firing of an active subscription: its catch event leaves, or its boundary runs."""
+    token = instance.tokens.get(pk=subscription.token_id)
+    if not subscription.active or token.state != WAITING:
+        return
+    node = instance.deployment.graph["nodes"][subscription.element_id]
+    if node["kind"] != "boundaryEvent":  # the token waits at the catch event itself
+        if token.wait == ProcessToken.Wait.EVENT:
+            _leave(token, node)
+        return
+    if node["cancel"]:
+        # Phase 5 also cancels a called instance here; _cancel already terminates it.
+        _cancel([*_inside(token), token])
+    else:
+        _repeat(instance, subscription, n)
+    ProcessToken.objects.create(
+        instance=instance, element_id=subscription.element_id, scope_id=token.scope_id
+    )
+
+
+def _repeat(instance, subscription, n):
+    """A non-interrupting timer: a cycle fires again while repetitions are left, anything else ends."""
+    timer = instance.deployment.graph["nodes"][subscription.element_id]["event"]["timer"]
+    if subscription.repeats_left:
+        subscription.repeats_left -= 1
+    try:
+        due = subscription.repeats_left and next_time(
+            "cycle", _timer_text(instance, timer), subscription.due_at
+        )
+    except ExpressionError:  # ponytail: a cycle expression that no longer evaluates ends the cycle
+        due = None
+    subscription.active, subscription.due_at = bool(due), due or subscription.due_at
+    subscription.save(update_fields=["repeats_left", "active", "due_at", "updated_at"])
+    if due:
+        _schedule(subscription, n + 1)
+
+
+SUBSCRIBE = {"timer": _subscribe_timer}  # phase 5 adds "message"
 
 
 # Scopes, errors and endings -----------------------------------------------------------------
@@ -468,6 +623,7 @@ def _finish(instance, state, actor=None, **metadata):
     """The single place an instance ends; phase 5 signals the calling instance from here."""
     instance.state, instance.ended_at = state, timezone.now()
     instance.save()
+    instance.subscriptions.filter(active=True).update(active=False)
     record_transition(instance, actor, f"BPMS_INSTANCE_{ENDINGS[state]}", metadata=metadata)
 
 
@@ -628,12 +784,12 @@ ENTER = {
     "parallelGateway": _parallel,
     "subProcess": _subprocess,
     "endEvent": _end,
-    # Phases 3b, 5 and 6 replace these.
+    # Phases 5 and 6 replace these.
     "serviceTask": _later,
     "sendTask": _later,
     "receiveTask": _later,
     "callActivity": _later,
-    "intermediateCatchEvent": _later,
+    "intermediateCatchEvent": _catch,
     "intermediateThrowEvent": _later,
     "eventBasedGateway": _later,
 }
