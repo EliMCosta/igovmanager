@@ -18,10 +18,10 @@ from django.utils.translation import gettext as _
 
 from core.models import AccessRole, Capability, OrganizationUnit
 from governance import models as m
-from governance.bpms_models import RESERVED_VARIABLES, unit_line, usable_connectors
+from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
 from governance.services import bpmn_ids
 from governance.services.bpms_expr import ExpressionError, check, check_timer, next_time
-from work.models import TaskTemplate
+from work.models import TaskFieldDefinition, TaskTemplate
 from work.task_workflow import ACTIONS as TASK_ACTIONS
 
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -336,26 +336,30 @@ def compile_model(xml, *, unit, owner=None):
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
             action = _action(element, kind, fail, expression, unit, line)
-        call = None
+        call, params, result = None, {}, None
         if kind == "callActivity":
             called = (element.get("calledElement") or "").strip()
+            params, result = _extension(element, "param", fail), _attr(element, "result")
             if not called:
                 fail(ident, _("Choose the process or task template this activity calls."))
             elif called.startswith(TASK_TEMPLATE):
                 template = called.removeprefix(TASK_TEMPLATE)
+                if params or result:
+                    fail(ident, _("A call of a task template takes no parameters or result."))
                 if _exists(TaskTemplate, pk=template, active=True):
                     call = {"task_template": template}
+                    for problem in _reserved_fields(template):
+                        fail(ident, problem)
                 else:
                     fail(ident, _("No active task template has this id."))
             else:
                 pk, problem = _process(called, unit, line, owner)
                 if problem:
                     fail(ident, problem)
-                params = _extension(element, "param", fail)  # all the child gets
-                for value in params.values():
+                for value in params.values():  # all the child gets
                     expression(ident, value)
-                call = {"process": pk, "params": params, "result": _attr(element, "result")} if pk else None
-        send = None
+                call = {"process": pk, "params": params, "result": result} if pk else None
+        send, target = None, None
         if kind in {"sendTask", "intermediateThrowEvent"}:
             target = _attr(element, "targetProcess")
             if target:
@@ -367,17 +371,12 @@ def compile_model(xml, *, unit, owner=None):
                 send = {"target_process": pk} if pk else None
             elif _attr(element, "connector"):
                 send = {"connector": _attr(element, "connector")}
-        written = {action["result"]} if action else set()  # the variables this node writes
-        if action and (action["type"] == "set" or (send and "target_process" in send)):
+        # The variables this node writes, whether or not its call or send target resolved.
+        written = {action["result"]} if action else set()
+        if action and (action["type"] == "set" or target):
             written |= set(action["params"])  # a send's parameters become the target's variables
-        if call and "process" in call:
-            written |= {call["result"], *call["params"]}
-        if reserved := RESERVED_VARIABLES & written:
-            fail(
-                ident,
-                _("These variable names are reserved by the platform: %(names)s.")
-                % {"names": ", ".join(sorted(reserved))},
-            )
+        if problem := reserved_problem(written | {result, *params}):  # and a call's result and parameters
+            fail(ident, problem)
         cancel = None
         if kind == "boundaryEvent":
             cancel = element.get("cancelActivity", "true") != "false"
@@ -531,6 +530,17 @@ def _extension(element, name, fail):
     return values
 
 
+def _reserved_fields(template):
+    """The problems with the active fields of a task template named like a reserved variable: the
+    fields of a done task are merged into the instance variables."""
+    fields = TaskFieldDefinition.objects.filter(template_id=template, active=True, key__in=RESERVED_VARIABLES)
+    return [
+        _("Rename the field “%(field)s” of the template “%(template)s”: the name is reserved.")
+        % {"field": field.key, "template": field.template.name}
+        for field in fields.select_related("template").order_by("key")
+    ]
+
+
 def _task(element, kind, lane, fail, line):
     ident = element.get("id")
     performer, unit, template, due = (_attr(element, a) for a in ("performer", "unit", "template", "dueIn"))
@@ -542,6 +552,9 @@ def _task(element, kind, lane, fail, line):
         fail(ident, problem)
     if template and (kind != "userTask" or not _exists(TaskTemplate, pk=template, active=True)):
         fail(ident, _("No active task template has this id."))
+    elif template:
+        for problem in _reserved_fields(template):
+            fail(ident, problem)
     if due:
         try:
             check_timer("duration", due)
@@ -610,7 +623,7 @@ def _action(element, kind, fail, expression, unit, line):
     connector = _attr(element, "connector")
     if action == "http" or (connector and kind != "serviceTask"):
         if not usable_connectors(unit and unit.pk).filter(code=connector or "").exists():
-            fail(ident, _("Choose an enabled connector of the process unit or a unit above it."))
+            fail(ident, _("Choose an enabled connector of the process unit."))
         if (_attr(element, "method") or "POST") not in METHODS:
             fail(ident, _("Choose the method: GET, POST, PUT, PATCH or DELETE."))
         if (path := _attr(element, "path")) and (problem := _path(path)):

@@ -68990,8 +68990,8 @@ msgstr "Expresión de la condición"
 msgid "Durations are limited to 100 years."
 msgstr "Las duraciones están limitadas a 100 años."
 
-msgid "A duration must be longer than zero."
-msgstr "Una duración debe ser mayor que cero."
+msgid "A duration must be at least one minute."
+msgstr "Una duración debe ser de al menos un minuto."
 
 msgid "This timer falls outside the calendar."
 msgstr "Este temporizador cae fuera del calendario."
@@ -69361,8 +69361,8 @@ msgstr "Conectores"
 msgid "No connectors found."
 msgstr "No se encontraron conectores."
 
-msgid "Choose an enabled connector of the process unit or a unit above it."
-msgstr "Elija un conector habilitado de la unidad del proceso o de una unidad superior."
+msgid "Choose an enabled connector of the process unit."
+msgstr "Elija un conector habilitado de la unidad del proceso."
 
 msgid "Quote the task action, as in 'done': it is an expression."
 msgstr "Ponga la acción de la tarea entre comillas, como en 'done': es una expresión."
@@ -69370,8 +69370,8 @@ msgstr "Ponga la acción de la tarea entre comillas, como en 'done': es una expr
 msgid "The call may have been received; check the receiver, then retry."
 msgstr "Es posible que la llamada se haya recibido; verifique el destinatario y luego reintente."
 
-msgid "The connector is disabled, no longer exists or no longer belongs to the process unit or one above it."
-msgstr "El conector está deshabilitado, ya no existe o ya no pertenece a la unidad del proceso ni a una unidad superior."
+msgid "The connector is disabled, no longer exists or no longer belongs to the process unit."
+msgstr "El conector está deshabilitado, ya no existe o ya no pertenece a la unidad del proceso."
 
 msgid "The response declared an invalid length."
 msgstr "La respuesta declaró una longitud no válida."
@@ -69445,3 +69445,20 @@ msgstr "El responsable de este proceso no puede operar el proceso “%(code)s”
 #, python-format
 msgid "These variable names are reserved by the platform: %(names)s."
 msgstr "Estos nombres de variables están reservados por la plataforma: %(names)s."
+
+msgid "This user isn't an active person of this process's units."
+msgstr "Este usuario no es una persona activa de las unidades de este proceso."
+
+msgid "This task's unit is no longer in the process's units."
+msgstr "La unidad de esta tarea ya no está entre las unidades del proceso."
+
+msgid "A call of a task template takes no parameters or result."
+msgstr "La llamada a una plantilla de tarea no admite parámetros ni resultado."
+
+#, python-format
+msgid "Rename the field “%(field)s” of the template “%(template)s”: the name is reserved."
+msgstr "Renombre el campo “%(field)s” de la plantilla “%(template)s”: el nombre está reservado."
+
+msgctxt "audit action"
+msgid "Connector secret changed"
+msgstr "Secreto del conector cambiado"

@@ -255,8 +255,8 @@ def _duration(text):
     seconds = sum(float(value) * units[key] for key, value in match.groupdict().items() if value)
     if seconds > MAX_DURATION.total_seconds():
         raise ValidationError(_("Durations are limited to 100 years."))
-    if seconds <= 0:
-        raise ValidationError(_("A duration must be longer than zero."))
+    if seconds < 60:  # a cycle of shorter steps would fire its repetitions in a burst
+        raise ValidationError(_("A duration must be at least one minute."))
     return timedelta(seconds=seconds)
 
 

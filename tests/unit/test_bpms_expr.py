@@ -124,7 +124,8 @@ def test_runtime_type_and_size_errors(text):
         ("duration", "PT4H30M"),
         ("duration", "P1DT2H"),
         ("duration", "P2W"),
-        ("duration", "PT0.5S"),
+        ("duration", "PT1M"),
+        ("duration", "PT60S"),
         ("cycle", "R3/PT10M"),
         ("cycle", "R1000/2026-11-01T09:00:00Z/P1D"),
         ("duration", "=amount"),
@@ -159,8 +160,13 @@ def test_valid_timers(kind, text):
         ("duration", "P3000000D", "100 years"),
         ("cycle", "R5/P99999999999D", "100 years"),
         pytest.param("cycle", "R" + "9" * 5000 + "/PT1H", "repetitions", id="huge-count"),
-        ("duration", "PT0S", "longer than zero"),
-        ("cycle", "R1000/PT0S", "longer than zero"),
+        ("duration", "PT0S", "at least one minute"),
+        ("cycle", "R1000/PT0S", "at least one minute"),
+        # Under a minute: a cycle would fire its 1,000 repetitions in a burst.
+        ("duration", "PT0.5S", "at least one minute"),
+        ("duration", "PT30S", "at least one minute"),
+        ("duration", "PT59.9S", "at least one minute"),
+        ("cycle", "R1000/PT30S", "at least one minute"),
     ],
 )
 def test_invalid_timers(kind, text, message):

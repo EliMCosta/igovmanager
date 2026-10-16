@@ -14,7 +14,7 @@ import time
 from contextvars import ContextVar
 from datetime import timedelta
 from time import monotonic
-from urllib.parse import urlsplit
+from uuid import UUID
 
 import httpx
 from django.apps import apps
@@ -55,6 +55,7 @@ from governance.bpms_models import (
     ProcessInstance,
     ProcessSubscription,
     ProcessToken,
+    reserved_problem,
     unit_line,
     usable_connectors,
 )
@@ -203,11 +204,8 @@ def check_input(values):
     if not isinstance(values, dict):
         raise ValidationError(_("Process variables must be a record of named values."))
     check_variables_size(values)
-    if reserved := RESERVED_VARIABLES.intersection(values):
-        raise ValidationError(
-            _("These variable names are reserved by the platform: %(names)s.")
-            % {"names": ", ".join(sorted(reserved))}
-        )
+    if problem := reserved_problem(values):
+        raise ValidationError(problem)
 
 
 @transaction.atomic
@@ -491,6 +489,12 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_te
 OUTSIDE = gettext_lazy(
     "The other process now belongs to a unit outside the process unit, the units above it and the units below it."
 )
+MOVED = gettext_lazy("This task's unit is no longer in the process's units.")
+
+
+def _left_the_line(unit, process):
+    """Whether the unit a model names (an id in any spelling) is no longer in the unit line of ``process``."""
+    return str(UUID(str(unit))) not in unit_line(process.unit_id)
 
 
 def _deliver(payload):
@@ -1281,11 +1285,15 @@ def _task_key(token):
     return f"{SOURCE}:{token.pk}:{token.element_id}"
 
 
-def _user(value):
+def _user(value, instance):
+    """The id of the person ``value`` names, who must be an active person of the process unit line: a role
+    in it or a global role, no technical account."""
     pk = value if isinstance(value, int) and not isinstance(value, bool) else str(value or "")
-    user = get_user_model().objects.filter(pk=pk, is_active=True).first() if str(pk).isdigit() else None
-    if user is None:
+    if not str(pk).isdigit():
         raise ExpressionError(_("No active user has this id."))
+    user = eligible_users(unit_line(instance.process.unit_id)).filter(pk=pk).first()
+    if user is None:
+        raise ExpressionError(_("This user isn't an active person of this process's units."))
     return user.pk
 
 
@@ -1299,10 +1307,10 @@ def _people(performer, instance):
     if performer == "owner":
         return {"assignee_id": instance.process.owner_id}
     if performer.startswith("="):
-        return {"assignee_id": _user(evaluate(performer[1:], _scope_values(instance)))}
+        return {"assignee_id": _user(evaluate(performer[1:], _scope_values(instance)), instance)}
     kind, _sep, reference = performer.partition(":")
     if kind == "user":
-        return {"assignee_id": _user(reference)}
+        return {"assignee_id": _user(reference, instance)}
     if kind == "role":
         role = AccessRole.objects.filter(id=reference, active=True).values_list("pk", flat=True).first()
         if role is None:
@@ -1341,6 +1349,8 @@ def _task(token, node):
         template = node["call"]["task_template"]
         spec = {"performer": lane["performer"], "unit": lane["unit"], "template": template}
         spec |= {"due_in": None, "presets": {}}
+    if spec["unit"] and _left_the_line(spec["unit"], instance.process):  # units move after approval
+        return _incident(token, Kind.EXPRESSION, MOVED)
     try:
         people = _people(spec["performer"], instance)
         due = _due(spec["due_in"], instance) if spec["due_in"] else None
@@ -1394,8 +1404,8 @@ def _task_closed(token):
             Kind.TASK_CANCELLED,
             _("The task was cancelled: retry to open it again, or resolve the incident to end this path."),
         )
-    try:
-        _merge(token.instance, task.custom_values)
+    try:  # a template field named like a reserved variable (added or kept since approval) writes nothing
+        _merge(token.instance, {k: v for k, v in task.custom_values.items() if k not in RESERVED_VARIABLES})
     except ValidationError as exc:
         return _incident(token, Kind.VARIABLES, exc.messages[0])
     _leave(token)
@@ -1459,6 +1469,8 @@ def _create_task(token, params):
     title = _text(params, "title", values)
     people = _people(params["to"], instance)
     due = _due(params["due_in"], instance) if params.get("due_in") else None
+    if params.get("unit") and _left_the_line(params["unit"], instance.process):  # units move after approval
+        raise ValidationError(MOVED)
     if instance.is_test:
         return DRY_RUN
     # ponytail: no ``about``: a request notice settles only when a task sourced from its record
@@ -1582,17 +1594,17 @@ def http_call(payload):
     return {"status": status}
 
 
-def signature(secret, method, target, timestamp, body):
-    """``sha256=`` and the HMAC-SHA256 of ``method``, the path with its query and the timestamp, one
-    per line, then ``.`` and the exact body: a receiver checks what was asked of it, not only the body."""
-    message = f"{method}\n{target}\n{timestamp}.".encode() + body
+def signature(secret, method, target, timestamp, key, process, body):
+    """``sha256=`` and the HMAC-SHA256 of ``method``, the request target, the timestamp, the
+    Idempotency-Key and the process id, one per line, then the exact body: a receiver checks what was
+    asked of it, which attempt and for which process, not only the body."""
+    message = f"{method}\n{target}\n{timestamp}\n{key}\n{process}\n".encode() + body
     return "sha256=" + hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
 def _target(url):
-    """The path with its query, as signed."""
-    parts = urlsplit(url)
-    return (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    """The request target httpx sends: the encoded path with its query."""
+    return httpx.URL(url).raw_path.decode("ascii")
 
 
 def _request(token, attempt):
@@ -1602,9 +1614,7 @@ def _request(token, attempt):
     connector = usable_connectors(instance.process.unit_id).filter(code=action["connector"]).first()
     if connector is None:
         raise ValidationError(
-            _(
-                "The connector is disabled, no longer exists or no longer belongs to the process unit or one above it."
-            )
+            _("The connector is disabled, no longer exists or no longer belongs to the process unit.")
         )
     values = _scope_values(instance)
     data = {name: evaluate(text, values) for name, text in action["params"].items()}
@@ -1626,7 +1636,8 @@ def _request(token, attempt):
         if method in {"GET", "DELETE"}
         else json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
     )
-    timestamp = str(int(time.time()))
+    timestamp, process = str(int(time.time())), str(instance.process_id)
+    idempotency_key = f"{instance.pk}:{token.pk}:{attempt}"
     pinned_url, host_headers, extensions = pinned_request(url, address)
     received = b""
     deadline = monotonic() + HTTP_SECONDS  # httpx's timeout bounds each phase, not the call
@@ -1642,9 +1653,12 @@ def _request(token, attempt):
                 **host_headers,
                 "Content-Type": "application/json",
                 "Accept-Encoding": "identity",  # the size cap counts the bytes received
-                "Idempotency-Key": f"{instance.pk}:{token.pk}:{attempt}",
+                "Idempotency-Key": idempotency_key,
+                "X-GovTIC-Process": process,
                 "X-GovTIC-Timestamp": timestamp,
-                "X-GovTIC-Signature": signature(connector.secret, method, _target(url), timestamp, body),
+                "X-GovTIC-Signature": signature(
+                    connector.secret, method, _target(url), timestamp, idempotency_key, process, body
+                ),
             },
         ) as response,
     ):

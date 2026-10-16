@@ -608,7 +608,8 @@ def test_graph_of_a_sample_model(unit):
             "100 years",
         ),
         (element("intermediateCatchEvent", "IC-0002", TIMER.format("P3000000D")), "100 years"),
-        (element("intermediateCatchEvent", "IC-0002", TIMER.format("PT0S")), "longer than zero"),
+        (element("intermediateCatchEvent", "IC-0002", TIMER.format("PT0S")), "at least one minute"),
+        (element("intermediateCatchEvent", "IC-0002", TIMER.format("PT30S")), "at least one minute"),
     ],
 )
 def test_out_of_range_timers_are_reported_under_the_element_code(snippet, message):
@@ -705,7 +706,6 @@ def test_connector_calls_check_connector_method_and_path(unit, other_unit, setti
         call(govtic__connector="crm"),
         call(govtic__connector="crm", govtic__method="GET", govtic__path="/cases?status=open"),
         call(govtic__connector="crm", govtic__path="cases/2026"),
-        call(govtic__connector="hq"),
         call("sendTask", govtic__connector="crm", govtic__path="/inbox"),
         call("intermediateThrowEvent", govtic__connector="crm").replace(
             "></bpmn:intermediateThrowEvent>",
@@ -715,11 +715,12 @@ def test_connector_calls_check_connector_method_and_path(unit, other_unit, setti
     for snippet in accepted:
         compile_model(simple(snippet), unit=unit)
     rejected = {
-        call(): "Choose an enabled connector of the process unit",
-        call(govtic__connector="nope"): "Choose an enabled connector of the process unit",
-        call(govtic__connector="old"): "Choose an enabled connector of the process unit",
-        call(govtic__connector="adm"): "Choose an enabled connector of the process unit",
-        call("sendTask", govtic__connector="old"): "Choose an enabled connector of the process unit",
+        call(): "Choose an enabled connector of the process unit.",
+        call(govtic__connector="nope"): "Choose an enabled connector of the process unit.",
+        call(govtic__connector="old"): "Choose an enabled connector of the process unit.",
+        call(govtic__connector="adm"): "Choose an enabled connector of the process unit.",
+        call(govtic__connector="hq"): "Choose an enabled connector of the process unit.",  # the unit above's
+        call("sendTask", govtic__connector="old"): "Choose an enabled connector of the process unit.",
         call(govtic__connector="crm", govtic__method="TRACE"): "Choose the method",
         **{
             call(govtic__connector="crm", govtic__path=path): "Enter a path relative to the connector"
@@ -809,6 +810,59 @@ def test_a_send_to_a_process_cannot_put_a_reserved_name_in_the_target_payload(ac
     assert errors(message_to("CAL", params(amount="total", record="1")), process.unit) == [
         f"SD-0002: {RESERVED.format('record')}"
     ]
+
+
+@pytest.mark.django_db
+def test_reserved_names_are_listed_with_the_other_problems_when_the_target_does_not_resolve(actors, process):
+    call = element(
+        "callActivity", "CA-0002", params(record="1"), calledElement="MISSING", govtic__result="starter"
+    )
+    assert errors(simple(call), process.unit) == [
+        "CA-0002: No process has the code MISSING.",
+        f"CA-0002: {RESERVED.format('record, starter')}",
+    ]
+    assert errors(message_to("MISSING", params(business_key="1")), process.unit) == [
+        "SD-0002: No process has the code MISSING.",
+        f"SD-0002: {RESERVED.format('business_key')}",
+    ]
+
+
+@pytest.mark.django_db
+def test_a_task_template_call_takes_no_parameters_or_result():
+    from work.models import TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Intake")
+
+    def call(inner="", **attributes):
+        called = f"task-template:{template.pk}"
+        return simple(element("callActivity", "CA-0002", inner, calledElement=called, **attributes))
+
+    assert compile_model(call(), unit=None)
+    refusal = ["CA-0002: A call of a task template takes no parameters or result."]
+    assert errors(call(params(amount="total"))) == refusal
+    assert errors(call(govtic__result="answer")) == refusal
+
+
+@pytest.mark.django_db
+def test_a_task_template_with_a_reserved_field_key_is_refused_for_a_task_and_for_a_call():
+    from work.models import TaskFieldDefinition, TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Intake")
+    for key in ("record", "starter"):
+        TaskFieldDefinition.objects.create(template=template, key=key, label=key.title())
+    TaskFieldDefinition.objects.create(template=template, key="business_key", label="Key", active=False)
+    task = simple(
+        ("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__template": str(template.pk)})
+    )
+    call = simple(element("callActivity", "CA-0002", calledElement=f"task-template:{template.pk}"))
+
+    def rename(key):
+        return f"Rename the field “{key}” of the template “Intake”: the name is reserved."
+
+    assert errors(task) == [f"UT-0002: {rename('record')}", f"UT-0002: {rename('starter')}"]
+    assert errors(call) == [f"CA-0002: {rename('record')}", f"CA-0002: {rename('starter')}"]
+    TaskFieldDefinition.objects.filter(template=template).update(active=False)  # kept values only
+    assert compile_model(task, unit=None) and compile_model(call, unit=None)
 
 
 @pytest.mark.django_db

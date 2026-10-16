@@ -1,11 +1,20 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
 from core.jobs import handlers
-from core.models import AccessRole, AuditEvent, BackgroundJob, Notification, Role
+from core.models import (
+    AccessRole,
+    AuditEvent,
+    BackgroundJob,
+    Notification,
+    OrganizationUnit,
+    Role,
+    UserIdentity,
+)
 from governance import models as m
 from governance.services import bpm
 from governance.services import bpms_engine as engine
@@ -102,7 +111,7 @@ def test_user_and_manual_tasks_reach_their_performers_and_completion_merges_vari
     actors, process, user_factory
 ):
     owner, starter = actors
-    clerk = user_factory(role=None)
+    clerk = user_factory(unit=process.unit)  # a person of the unit line, as a user performer must be
     role = AccessRole.objects.get(pk="BPM_TEST")
     template = TaskTemplate.objects.create(name="Intake")
     TaskFieldDefinition.objects.create(template=template, key="risk", label="Risk")
@@ -178,6 +187,105 @@ def test_user_and_manual_tasks_reach_their_performers_and_completion_merges_vari
     assert token(instance, "UT-0111").state == "DONE"
     assert instance.variables == {"assignee": clerk.pk, "risk": "High"}
     assert instance.state == "RUNNING"
+
+
+@pytest.mark.parametrize(
+    ("who", "eligible"),
+    [
+        ("unit", True),
+        ("below", True),
+        ("global role", True),
+        ("sibling unit", False),
+        ("no role", False),
+        ("inactive", False),
+        ("technical account", False),
+    ],
+)
+def test_an_expression_performer_must_be_an_active_person_of_the_unit_line(
+    actors, process, user_factory, unit, other_unit, who, eligible
+):
+    below = OrganizationUnit.objects.create(code="LOW", name="Below", parent=unit)
+    place = {"below": below, "sibling unit": other_unit, "global role": None}.get(who, unit)
+    person = user_factory(role=None if who == "no role" else Role.VIEWER, unit=place)
+    get_user_model().objects.filter(pk=person.pk).update(is_active=who != "inactive")
+    UserIdentity.objects.filter(user=person).update(technical_account=who == "technical account")
+    deploy(actors, process, ONE_TASK.replace('"owner"', '"=who"'))
+    instance = begin(actors[0], process, variables={"who": person.pk})
+    if eligible:
+        assert instance.state == "RUNNING" and not instance.incidents.exists()
+        assert task_at(instance, "UT-0262").assignee_id == person.pk
+    else:
+        incident = instance.incidents.get()
+        assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0262")
+        assert incident.message == "This user isn't an active person of this process's units."
+        assert not Task.objects.filter(source_type="governance.processtoken").exists()
+
+
+def test_a_user_performer_outside_the_unit_line_opens_an_expression_incident(
+    actors, process, user_factory, other_unit
+):
+    outsider = user_factory(unit=other_unit)  # holds a role, but in a sibling unit
+    deploy(actors, process, ONE_TASK.replace('"owner"', f'"user:{outsider.pk}"'))
+    incident = begin(actors[0], process).incidents.get()
+    assert (incident.kind, incident.message) == (
+        "EXPRESSION",
+        "This user isn't an active person of this process's units.",
+    )
+    assert not Task.objects.filter(assignee=outsider).exists()
+
+
+def test_a_performer_expression_that_is_no_id_opens_an_expression_incident(actors, process):
+    deploy(actors, process, ONE_TASK.replace('"owner"', '"=who"'))
+    incident = begin(actors[0], process, variables={"who": "Ana"}).incidents.get()
+    assert (incident.kind, incident.message) == ("EXPRESSION", "No active user has this id.")
+
+
+def test_a_task_whose_unit_left_the_unit_line_opens_an_expression_incident(actors, process, unit, other_unit):
+    other_unit.parent = unit  # below the process unit: in its line when the model is approved
+    other_unit.save()
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0261"),
+            ("userTask", "UT-0262", {"govtic__performer": "owner", "govtic__unit": str(other_unit.pk)}),
+            ("endEvent", "EE-0263"),
+        ),
+    )
+    OrganizationUnit.objects.filter(pk=other_unit.pk).update(parent=None)  # units move after approval
+    instance = begin(actors[0], process)
+    incident = instance.incidents.get()
+    assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0262")
+    assert incident.message == "This task's unit is no longer in the process's units."
+    assert not Task.objects.filter(source_type="governance.processtoken").exists()
+    assert token(instance, "UT-0262").wait == "INCIDENT"
+
+
+def test_a_unit_id_in_capitals_is_still_a_unit_of_the_line(actors, process, unit, other_unit):
+    other_unit.parent = unit
+    other_unit.save()
+    task = ("userTask", "UT-0262", {"govtic__performer": "owner", "govtic__unit": str(other_unit.pk).upper()})
+    deploy(actors, process, chain(("startEvent", "SE-0261"), task, ("endEvent", "EE-0263")))
+    instance = begin(actors[0], process)
+    assert not instance.incidents.exists()
+    assert task_at(instance, "UT-0262").unit_id == other_unit.pk
+
+
+def test_a_done_task_never_writes_a_reserved_variable(actors, process):
+    """Approval refuses a template field named like a reserved variable; one added afterwards is still not
+    merged into the variables when the task is done."""
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Intake")
+    TaskFieldDefinition.objects.create(template=template, key="risk", label="Risk")
+    deploy(actors, process, ONE_TASK.replace('"owner"', f'"owner" govtic:template="{template.pk}"'))
+    for key in ("record", "starter", "business_key"):
+        TaskFieldDefinition.objects.create(template=template, key=key, label=key)
+    instance = begin(owner, process, business_key="K1")
+    task = task_at(instance, "UT-0262")
+    work.update_task(actor=owner, task=task, custom_values={"risk": "High", "record": "a", "starter": "b"})
+    assert task_at(instance, "UT-0262").custom_values == {"risk": "High", "record": "a", "starter": "b"}
+    complete(owner, instance, "UT-0262")
+    assert instance.state == "COMPLETED" and instance.variables == {"risk": "High"}
 
 
 def test_an_exclusive_gateway_takes_the_first_true_flow_or_its_default(actors, process):
@@ -600,7 +708,7 @@ def test_only_none_starts_are_started_by_a_person(actors, process, user_factory)
     assert timezone.now() - m.ProcessInstance.objects.get().started_at < timedelta(minutes=1)
 
 
-def test_input_is_limited_in_size_and_depth_and_leaves_the_reserved_names_alone():
+def test_input_is_limited_in_size_and_depth_and_refuses_reserved_names_at_its_top_level_only():
     deep = []
     for _level in range(100_000):  # deeper than JSON encodes
         deep = [deep]

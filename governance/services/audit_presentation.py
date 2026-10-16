@@ -70,6 +70,7 @@ ACTION_LABELS = {
     "WORKFLOW_BPMS_INCIDENT_RETRIED": pgettext_lazy("audit action", "Incident retried"),
     "WORKFLOW_BPMS_INCIDENT_RESOLVED": pgettext_lazy("audit action", "Incident resolved"),
     "WORKFLOW_BPMS_MESSAGE_ACCEPTED": pgettext_lazy("audit action", "Message accepted"),
+    "WORKFLOW_BPMS_CONNECTOR_SECRET_CHANGED": pgettext_lazy("audit action", "Connector secret changed"),
 }
 
 # The last word of a code (PLANNING_NEEDS_CLOSE, settings.user.created...) names what happened;

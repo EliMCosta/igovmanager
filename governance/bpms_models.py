@@ -309,10 +309,19 @@ class ProcessConnector(TimeStampedUUIDModel):
 RESERVED_VARIABLES = frozenset({"record", "business_key", "starter"})
 
 
+def reserved_problem(names):
+    """Why variables named ``names`` may not be written, or None when none of them is reserved."""
+    if reserved := RESERVED_VARIABLES.intersection(names):
+        return gettext("These variable names are reserved by the platform: %(names)s.") % {
+            "names": ", ".join(sorted(reserved))
+        }
+    return None
+
+
 def usable_connectors(unit_id):
-    """The enabled connectors a process of ``unit_id`` may call: its unit's or an ancestor unit's."""
-    units = [str(unit_id), *unit_tree().ancestor_ids(unit_id)] if unit_id else []
-    return ProcessConnector.objects.filter(enabled=True, unit_id__in=units)
+    """The enabled connectors a process of ``unit_id`` may call: those of its own unit, so that separate
+    units hold separate secrets and a receiver can tell them apart."""
+    return ProcessConnector.objects.filter(enabled=True, unit_id=unit_id)
 
 
 def unit_line(unit_id):

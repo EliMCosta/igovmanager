@@ -3,9 +3,10 @@ from django.core.exceptions import ValidationError
 
 from core.models import OrganizationUnit
 from governance import models as m
+from governance.services import bpm
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
-from tests.support.bpm import another
+from tests.support.bpm import another, approve, start
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
 from tests.support.bpms import adopt, boundary, implement, process_editor, run_jobs
@@ -311,6 +312,30 @@ def test_a_process_cannot_be_approved_calling_one_its_owner_cannot_operate(
     ):
         adopt(actors, process, caller())
     assert not process.deployments.exists()
+
+
+def test_rights_lost_between_submission_and_approval_refuse_the_approval(
+    actors, process, callee, unit, user_factory
+):
+    """The model compiled when it was submitted; the approval compiles it again and decides."""
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    unit.parent = root
+    unit.save()
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    revision = cycle.revisions.get(purpose="TO_BE")
+    revision = bpm.save_revision(author, revision, xml=caller(), version=revision.version)
+    revision = bpm.model_decision(author, revision, "submit", "", revision.version)  # the owner operates CAL
+    m.ITProcess.objects.filter(pk=callee.pk).update(unit=root, owner=user_factory(role=None))
+    with pytest.raises(
+        ValidationError, match="CA-0902: The owner of this process can't operate the process “CAL”."
+    ):
+        bpm.model_decision(reviewer, revision, "approve", "Reviewed with the participants", revision.version)
+    revision.refresh_from_db()
+    assert revision.state == "REVIEW" and not process.deployments.exists()
 
 
 def test_a_call_whose_process_owner_can_no_longer_operate_the_callee_is_a_call_incident(

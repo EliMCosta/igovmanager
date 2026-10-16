@@ -9,6 +9,7 @@ from django import forms
 from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,6 +21,7 @@ from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability, scope_queryset
+from core.review import record_transition
 from core.unit_scope import scope_url
 from governance.bpms_models import (
     LIVE_STATES,
@@ -331,7 +333,10 @@ class ProcessConnectorForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
         if not self.instance._state.adding:
-            self.fields["code"].disabled = True  # deployed models name the connector by its code
+            # Deployed models name the connector by its code, and its unit and URL are where it sends and
+            # whose processes it serves: another destination is another connector.
+            for name in ("code", "unit", "base_url"):
+                self.fields[name].disabled = True
             self.fields["secret"].widget.attrs["placeholder"] = gettext(
                 "Already set up — Leave blank to keep"
             )
@@ -378,10 +383,14 @@ def connector_list(request: HttpRequest) -> HttpResponse:
 @manage_connectors
 def connector_edit(request: HttpRequest, pk=None) -> HttpResponse:
     connector = get_object_or_404(ProcessConnector, pk=pk) if pk else None
+    stored = connector.secret if connector else None  # read before validation, which overwrites it
     form = ProcessConnectorForm(request.POST or None, instance=connector)
     if request.method == "POST" and form.is_valid():
         form.instance.created_by = form.instance.created_by or request.user
-        form.save()
+        with transaction.atomic():
+            form.save()
+            if connector and form.instance.secret != stored:  # the generic trail masks every secret
+                record_transition(form.instance, request.user, "BPMS_CONNECTOR_SECRET_CHANGED")
         messages.success(request, gettext("Connector saved."))
         return redirect("management:process-connector-list")
     return render(

@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.jobs import handlers, load_handlers
-from core.models import AccessRole, BackgroundJob, JobStatus, Notification, OrganizationUnit
+from core.models import AccessRole, AuditEvent, BackgroundJob, JobStatus, Notification, OrganizationUnit
 from governance.bpm_views import execution_choices
 from governance.bpms_models import ProcessConnector, ProcessToken
 from governance.services import bpms_engine as engine
@@ -121,7 +121,7 @@ def test_set_assigns_variables_and_goes_on(actors, process):
 
 def test_notify_reaches_the_starter_a_role_and_an_expression(actors, process, user_factory):
     owner, starter = actors
-    clerk = user_factory(role=None)
+    clerk = user_factory(unit=process.unit)  # a person of the unit line, as a recipient must be
     role = AccessRole.objects.get(pk="BPM_TEST")
     deploy(
         actors,
@@ -182,6 +182,40 @@ def test_create_task_opens_a_module_task_and_a_test_run_only_pretends(actors, pr
     tasks = Task.objects.count()
     trial = begin(starter, process, business_key="K2", is_test=True)
     assert trial.variables["task"] == {"dry_run": True} and Task.objects.count() == tasks
+
+
+@pytest.mark.parametrize(
+    ("action", "inner"),
+    [("notify", params(to="=who", title="'Hi'")), ("createTask", params(to="=who", title="'T'"))],
+)
+def test_notify_and_create_task_refuse_a_person_outside_the_unit_line(
+    actors, process, user_factory, other_unit, action, inner
+):
+    outsider = user_factory(unit=other_unit)  # holds a role, but in a sibling unit
+    deploy(actors, process, service("ST-0702", action, inner))
+    found = incident(begin(actors[0], process, variables={"who": outsider.pk}))
+    assert (found.kind, found.message) == (
+        "SERVICE",
+        "This user isn't an active person of this process's units.",
+    )
+    assert not Notification.objects.filter(recipient=outsider).exists()
+    assert not Task.objects.filter(assignee=outsider).exists()
+
+
+def test_a_create_task_unit_that_left_the_unit_line_is_a_service_fault(actors, process, unit, other_unit):
+    other_unit.parent = unit  # below the process unit: in its line when the model is approved
+    other_unit.save()
+    deploy(
+        actors,
+        process,
+        service("ST-0702", "createTask", params(title="'T'", to="owner", unit=str(other_unit.pk))),
+    )
+    OrganizationUnit.objects.filter(pk=other_unit.pk).update(parent=None)  # units move after approval
+    tasks = Task.objects.count()
+    found = incident(begin(actors[0], process))
+    assert (found.kind, found.element_id) == ("SERVICE", "ST-0702")
+    assert found.message == "This task's unit is no longer in the process's units."
+    assert Task.objects.count() == tasks
 
 
 @pytest.mark.parametrize(("action", "status"), [("done", "DONE"), ("cancel", "CANCELLED")])
@@ -245,6 +279,18 @@ def http(ident="ST-0702", **attributes):
     )
 
 
+def signed(request, target):
+    """The signature a receiver computes from what it received: one line per field, then the body."""
+    headers = request.headers
+    lines = [
+        request.method,
+        target,
+        *(headers[name] for name in ("X-GovTIC-Timestamp", "Idempotency-Key", "X-GovTIC-Process")),
+    ]
+    message = "".join(f"{line}\n" for line in lines).encode() + request.content
+    return "sha256=" + hmac.new(b"s" * 32, message, hashlib.sha256).hexdigest()
+
+
 def test_a_2xx_answer_fills_the_result_and_the_request_is_signed(actors, process, connector):
     deploy(actors, process, http(govtic__result="answer"))
     instance = engine.start(actors[0], process, business_key="K1", variables={"amount": 3})
@@ -258,11 +304,30 @@ def test_a_2xx_answer_fills_the_result_and_the_request_is_signed(actors, process
     assert json.loads(request.content) == {"case": "K1", "amount": 3}
     assert request.headers["Idempotency-Key"] == f"{instance.pk}:{token.pk}:0"
     assert request.headers["Accept-Encoding"] == "identity" and token.note == ""
-    # method, path with query, timestamp and body: a receiver checks what was asked, not only the body
-    signed = f"POST\n/v1/cases?kind=new\n{request.headers['X-GovTIC-Timestamp']}.".encode() + request.content
-    expected = "sha256=" + hmac.new(b"s" * 32, signed, hashlib.sha256).hexdigest()
-    assert request.headers["X-GovTIC-Signature"] == expected
+    assert request.headers["X-GovTIC-Process"] == str(process.pk)
+    # method, target, timestamp, key, process and body: a receiver checks what was asked, by whom and
+    # which attempt, not only the body
+    assert request.headers["X-GovTIC-Signature"] == signed(request, "/v1/cases?kind=new")
     assert BackgroundJob.objects.get(unique_key=f"bpms-http:{token.pk}:0").job_type == "bpms.http"
+
+
+def test_the_signature_covers_the_encoded_path_httpx_sends(actors, process, connector):
+    deploy(
+        actors,
+        process,
+        service(
+            "ST-0702",
+            "http",
+            params(case="business_key"),
+            govtic__connector="crm",
+            govtic__path="/cases/naïve?q=é&amp;r=1",
+        ),
+    )
+    engine.start(actors[0], process)
+    request = run_with(httpx.Response(204)).call_args.args[1]
+    target = request.url.raw_path.decode("ascii")  # the request line, percent-encoded
+    assert target == "/v1/cases/na%C3%AFve?q=%C3%A9&r=1"
+    assert request.headers["X-GovTIC-Signature"] == signed(request, target)
 
 
 def test_a_text_answer_is_kept_as_text(actors, process, connector):
@@ -426,7 +491,7 @@ def test_a_connector_outside_the_process_unit_line_is_refused_at_send(actors, pr
     assert not sent.called and "no longer belongs to the process unit" in incident(instance).message
 
 
-def test_the_modeler_offers_the_connectors_of_the_process_unit_and_above(
+def test_the_modeler_offers_only_the_connectors_of_the_process_unit(
     actors, process, connector, other_unit, unit
 ):
     root = OrganizationUnit.objects.create(code="ROOT", name="Root")
@@ -434,7 +499,21 @@ def test_the_modeler_offers_the_connectors_of_the_process_unit_and_above(
     unit.save()
     ProcessConnector.objects.create(code="hq", name="HQ", unit=root, base_url=ORIGIN, secret="s" * 32)
     ProcessConnector.objects.create(code="adm", name="ADM", unit=other_unit, base_url=ORIGIN, secret="s" * 32)
-    assert execution_choices(actors[0], process)["connectors"] == [["crm", "CRM"], ["hq", "HQ"]]
+    assert execution_choices(actors[0], process)["connectors"] == [["crm", "CRM"]]
+
+
+def test_a_connector_of_a_unit_above_is_refused_at_send(actors, process, connector, unit):
+    """A deployment approved when the connector was the unit's: it moves up, and the call is refused."""
+    deploy(actors, process, http())
+    root = OrganizationUnit.objects.create(code="ROOT", name="Root")
+    unit.parent = root
+    unit.save()
+    connector.unit = root
+    connector.save()
+    instance = engine.start(actors[0], process, variables={"amount": 1})
+    sent = run_with()
+    instance.refresh_from_db()
+    assert not sent.called and "no longer belongs to the process unit." in incident(instance).message
 
 
 def test_an_update_record_action_that_is_not_text_is_the_error_service(actors, process):
@@ -525,7 +604,7 @@ def manager(user_factory):
 
 
 def test_connector_pages_create_and_edit_without_showing_the_secret(
-    process, client, user_factory, actors, settings, unit
+    process, client, user_factory, actors, settings, unit, other_unit
 ):
     settings.BPMS_ALLOWED_ORIGINS = {ORIGIN}
     user = manager(user_factory)
@@ -551,21 +630,47 @@ def test_connector_pages_create_and_edit_without_showing_the_secret(
 
     listing = client.get(reverse("management:process-connector-list")).content.decode()
     edit_url = reverse("management:process-connector-edit", args=[connector.pk])
-    page = client.get(edit_url).content.decode()
+    edit = client.get(edit_url)
+    page = edit.content.decode()
     assert "CRM" in listing and secret not in listing and secret not in page
+    # The destination is the connector's identity: its code, unit and URL are shown but never change
+    # (a new connector is the way to move it), and a blank secret keeps the stored one.
+    assert {name for name, field in edit.context["form"].fields.items() if field.disabled} == {
+        "code",
+        "unit",
+        "base_url",
+    }
 
     response = client.post(
-        edit_url, {"name": "CRM v2", "unit": unit.pk, "base_url": f"{ORIGIN}/v2", "secret": ""}
+        edit_url, {"name": "CRM v2", "unit": other_unit.pk, "base_url": f"{ORIGIN}/v2", "secret": ""}
     )
     assert response.status_code == 302
     connector.refresh_from_db()
-    assert (connector.name, connector.code, connector.secret, connector.enabled) == (
+    assert (connector.name, connector.code, connector.unit, connector.base_url) == (
         "CRM v2",
         "crm",
-        secret,
-        False,
+        unit,
+        f"{ORIGIN}/v1",
     )
+    assert (connector.secret, connector.enabled) == (secret, False)
     assert execution_choices(user, process)["connectors"] == []
+    changed = "WORKFLOW_BPMS_CONNECTOR_SECRET_CHANGED"
+    assert not AuditEvent.objects.filter(action=changed).exists()  # a blank secret changes nothing
+
+    # A new secret is its own audit event (the generic trail masks every secret), a repeated one is not.
+    renewed = "n" * 40
+    client.post(edit_url, {"name": "CRM v2", "secret": renewed, "enabled": "on"})
+    client.post(edit_url, {"name": "CRM v3", "secret": renewed, "enabled": "on"})
+    connector.refresh_from_db()
+    assert (connector.name, connector.secret, connector.enabled) == ("CRM v3", renewed, True)
+    event = AuditEvent.objects.get(action=changed)
+    assert (event.object_type, event.object_id, event.actor) == (
+        "governance.processconnector",
+        str(connector.pk),
+        user,
+    )
+    trail = str(list(AuditEvent.objects.filter(object_id=str(connector.pk)).values()))
+    assert secret not in trail and renewed not in trail
 
     refused = client.post(
         reverse("management:process-connector-create"),
