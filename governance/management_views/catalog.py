@@ -48,6 +48,7 @@ from governance.management_views.common import (
     capabilities_required,
     global_capabilities_required,
 )
+from governance.management_views.process_instances import execution_context
 from governance.models import (
     ContinuityPlan,
     FinancialEntryType,
@@ -589,6 +590,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/process_detail.html",
         {
             **process_monitoring.workspace(request.user, process),
+            **execution_context(request.user, process),
             **(
                 document_context(process.reference_snapshot, request, process)
                 if process.reference_key

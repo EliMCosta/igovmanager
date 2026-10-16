@@ -69697,3 +69697,120 @@ msgstr "Inícios de processo por temporizador"
 
 msgid "A timer start takes a date, a duration or a cycle, not an expression."
 msgstr "Um início por temporizador aceita uma data, uma duração ou um ciclo, não uma expressão."
+
+msgid "Back to process"
+msgstr "Voltar ao processo"
+
+msgid "Business key"
+msgstr "Chave de negócio"
+
+msgid "Called instance"
+msgstr "Instância chamada"
+
+msgid "Calling instance"
+msgstr "Instância chamadora"
+
+msgid "Cancel instance"
+msgstr "Cancelar instância"
+
+msgid "Cancelling ends the instance and its open tasks."
+msgstr "Cancelar encerra a instância e suas tarefas abertas."
+
+msgid "Deployment in force"
+msgstr "Implantação vigente"
+
+msgid "Executed by the platform"
+msgstr "Executado pela plataforma"
+
+msgid "Executed outside the platform"
+msgstr "Executado fora da plataforma"
+
+msgid "Incident resolved."
+msgstr "Incidente resolvido."
+
+msgid "Incidents"
+msgstr "Incidentes"
+
+msgid "Instances appear when a process executed by the platform starts."
+msgstr "As instâncias aparecem quando um processo executado pela plataforma é iniciado."
+
+msgid "Latest instances"
+msgstr "Instâncias mais recentes"
+
+msgid "Mode"
+msgstr "Modo"
+
+msgid "No incidents."
+msgstr "Nenhum incidente."
+
+msgid "No instances found."
+msgstr "Nenhuma instância encontrada."
+
+msgid "No instances yet."
+msgstr "Nenhuma instância ainda."
+
+msgid "No variables."
+msgstr "Nenhuma variável."
+
+msgid "Nothing is running."
+msgstr "Nada em execução."
+
+msgid "Open incidents"
+msgstr "Incidentes abertos"
+
+msgid "Partially executed by the platform"
+msgstr "Executado em parte pela plataforma"
+
+msgid "Pilot deployment"
+msgstr "Implantação piloto"
+
+msgid "Process instance cancelled."
+msgstr "Instância de processo cancelada."
+
+msgid "Process instance started."
+msgstr "Instância de processo iniciada."
+
+msgid "Real runs"
+msgstr "Execuções reais"
+
+msgid "Resolve"
+msgstr "Resolver"
+
+msgid "Resolving ends this path here, as settled by hand."
+msgstr "Resolver encerra este caminho aqui, como concluído manualmente."
+
+msgid "Runs"
+msgstr "Execuções"
+
+msgid "Runs of the processes executed by the platform."
+msgstr "Execuções dos processos executados pela plataforma."
+
+msgid "Start event"
+msgstr "Evento de início"
+
+msgid "Start instance"
+msgstr "Iniciar instância"
+
+msgid "Start triggers"
+msgstr "Gatilhos de início"
+
+msgid "Started by"
+msgstr "Iniciado por"
+
+msgid "Test run"
+msgstr "Execução de teste"
+
+msgid "Test runs"
+msgstr "Execuções de teste"
+
+msgid "The step runs again."
+msgstr "A etapa será executada novamente."
+
+msgid "Waiting for"
+msgstr "Aguardando"
+
+msgid "Waits"
+msgstr "Esperas"
+
+msgid "With open incidents"
+msgstr "Com incidentes abertos"

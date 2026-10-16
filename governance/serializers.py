@@ -32,6 +32,7 @@ from core.permissions import (
 )
 from core.semver_api import SemVerSerializerMixin
 from core.sod import conflicting_pairs
+from governance.bpms_models import ProcessIncident, ProcessInstance
 from governance.models import (
     Application,
     ChangeAssessment,
@@ -2266,3 +2267,73 @@ class PlanningNeedDispositionSerializer(ImmutableParentSerializerMixin, serializ
         model = PlanningNeedDisposition
         fields = "__all__"
         read_only_fields = ("visibility", "created_at", "updated_at")
+
+
+class ProcessInstanceSerializer(serializers.ModelSerializer):
+    """An instance as ``bpms_models.listed`` loads it."""
+
+    version = serializers.CharField(source="deployment.revision.semver", read_only=True)
+    subject = serializers.SerializerMethodField()
+    current_elements = serializers.ListField(child=serializers.CharField(), read_only=True)
+    open_incidents = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = ProcessInstance
+        fields = (
+            "id",
+            "process",
+            "version",
+            "state",
+            "is_test",
+            "business_key",
+            "subject",
+            "variables",
+            "started_at",
+            "started_by",
+            "ended_at",
+            "current_elements",
+            "open_incidents",
+        )
+        read_only_fields = fields
+
+    def get_subject(self, instance) -> dict | None:
+        return {"type": instance.subject_type, "id": instance.subject_id} if instance.subject_type else None
+
+
+class ProcessIncidentSerializer(serializers.ModelSerializer):
+    element = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProcessIncident
+        fields = (
+            "id",
+            "instance",
+            "element_id",
+            "element",
+            "kind",
+            "message",
+            "details",
+            "state",
+            "created_at",
+            "resolved_by",
+            "resolved_at",
+        )
+        read_only_fields = fields
+
+    def get_element(self, incident) -> str:
+        return incident.instance.element_name(incident.element_id)
+
+
+class ProcessStartSerializer(serializers.Serializer):
+    business_key = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    variables = serializers.DictField(required=False, default=dict)
+    test = serializers.BooleanField(required=False, default=False)
+
+    def validate_variables(self, value):
+        from governance.services.bpms_engine import _check_size
+
+        try:
+            _check_size(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return value

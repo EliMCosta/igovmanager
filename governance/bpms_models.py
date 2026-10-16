@@ -107,6 +107,20 @@ class ProcessInstance(TimeStampedUUIDModel):
         ordering = ["-started_at", "pk"]
         indexes = [models.Index(fields=["process", "state"], name="bpms_instance_process_state")]
 
+    def element_name(self, element_id):
+        from governance.services.bpmn_ids import display_code
+
+        node = self.deployment.graph["nodes"].get(element_id) or {}
+        return node.get("name") or display_code(self.process, element_id)
+
+    @property
+    def current_elements(self):
+        """Names of the elements its live tokens are at (``listed`` prefetches the tokens)."""
+        tokens = getattr(self, "live_tokens", None)
+        if tokens is None:
+            tokens = self.tokens.filter(state__in=LIVE_STATES)
+        return [self.element_name(token.element_id) for token in tokens]
+
 
 class ProcessToken(TimeStampedUUIDModel):
     """Where an instance is: one token per path; finished tokens stay as its history."""
@@ -144,6 +158,23 @@ class ProcessToken(TimeStampedUUIDModel):
         verbose_name_plural = _("Process tokens")
         ordering = ["created_at", "pk"]
         indexes = [models.Index(fields=["instance", "state"], name="bpms_token_instance_state")]
+
+
+LIVE_STATES = (ProcessToken.State.ACTIVE, ProcessToken.State.WAITING)
+
+
+def listed(instances):
+    """Instances as lists show them: process, version, current elements and open incidents."""
+    return (
+        instances.select_related("process", "deployment__revision", "started_by")
+        .annotate(open_incidents=models.Count("incidents", filter=models.Q(incidents__state="OPEN")))
+        .order_by("-started_at", "pk")
+        .prefetch_related(
+            models.Prefetch(
+                "tokens", queryset=ProcessToken.objects.filter(state__in=LIVE_STATES), to_attr="live_tokens"
+            )
+        )
+    )
 
 
 class ProcessIncident(TimeStampedUUIDModel):

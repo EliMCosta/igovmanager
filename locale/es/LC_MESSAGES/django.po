@@ -69125,3 +69125,120 @@ msgstr "Inicios de proceso por temporizador"
 
 msgid "A timer start takes a date, a duration or a cycle, not an expression."
 msgstr "Un inicio por temporizador acepta una fecha, una duración o un ciclo, no una expresión."
+
+msgid "Back to process"
+msgstr "Volver al proceso"
+
+msgid "Business key"
+msgstr "Clave de negocio"
+
+msgid "Called instance"
+msgstr "Instancia llamada"
+
+msgid "Calling instance"
+msgstr "Instancia llamadora"
+
+msgid "Cancel instance"
+msgstr "Cancelar instancia"
+
+msgid "Cancelling ends the instance and its open tasks."
+msgstr "Cancelar termina la instancia y sus tareas abiertas."
+
+msgid "Deployment in force"
+msgstr "Despliegue vigente"
+
+msgid "Executed by the platform"
+msgstr "Ejecutado por la plataforma"
+
+msgid "Executed outside the platform"
+msgstr "Ejecutado fuera de la plataforma"
+
+msgid "Incident resolved."
+msgstr "Incidente resuelto."
+
+msgid "Incidents"
+msgstr "Incidentes"
+
+msgid "Instances appear when a process executed by the platform starts."
+msgstr "Las instancias aparecen cuando se inicia un proceso ejecutado por la plataforma."
+
+msgid "Latest instances"
+msgstr "Instancias más recientes"
+
+msgid "Mode"
+msgstr "Modo"
+
+msgid "No incidents."
+msgstr "Ningún incidente."
+
+msgid "No instances found."
+msgstr "No se encontraron instancias."
+
+msgid "No instances yet."
+msgstr "Aún no hay instancias."
+
+msgid "No variables."
+msgstr "Ninguna variable."
+
+msgid "Nothing is running."
+msgstr "Nada en ejecución."
+
+msgid "Open incidents"
+msgstr "Incidentes abiertos"
+
+msgid "Partially executed by the platform"
+msgstr "Ejecutado en parte por la plataforma"
+
+msgid "Pilot deployment"
+msgstr "Despliegue piloto"
+
+msgid "Process instance cancelled."
+msgstr "Instancia de proceso cancelada."
+
+msgid "Process instance started."
+msgstr "Instancia de proceso iniciada."
+
+msgid "Real runs"
+msgstr "Ejecuciones reales"
+
+msgid "Resolve"
+msgstr "Resolver"
+
+msgid "Resolving ends this path here, as settled by hand."
+msgstr "Resolver termina este camino aquí, como concluido manualmente."
+
+msgid "Runs"
+msgstr "Ejecuciones"
+
+msgid "Runs of the processes executed by the platform."
+msgstr "Ejecuciones de los procesos ejecutados por la plataforma."
+
+msgid "Start event"
+msgstr "Evento de inicio"
+
+msgid "Start instance"
+msgstr "Iniciar instancia"
+
+msgid "Start triggers"
+msgstr "Disparadores de inicio"
+
+msgid "Started by"
+msgstr "Iniciado por"
+
+msgid "Test run"
+msgstr "Ejecución de prueba"
+
+msgid "Test runs"
+msgstr "Ejecuciones de prueba"
+
+msgid "The step runs again."
+msgstr "El paso se ejecutará de nuevo."
+
+msgid "Waiting for"
+msgstr "Esperando"
+
+msgid "Waits"
+msgstr "Esperas"
+
+msgid "With open incidents"
+msgstr "Con incidentes abiertos"

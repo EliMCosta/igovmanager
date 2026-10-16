@@ -1,0 +1,139 @@
+{% extends "management/base.html" %}
+{% load i18n static govtic %}
+{% block title %}{{ process.name }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ process.code|record_code }}</span>
+    <h1>{{ process.name }}</h1>
+    <div class="detail-header-meta">
+      {% include "management/_process_instance_state.html" %}
+      <span>{% translate "Version" %} {{ instance.deployment.revision.semver|record_code }}</span>
+      {% if instance.business_key %}<span>{% translate "Business key" %}: {{ instance.business_key }}</span>{% endif %}
+      <span>{% translate "Started" %} {{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}{% if instance.started_by %} · {{ instance.started_by|person_label }}{% endif %}</span>
+      {% if instance.ended_at %}<span>{% translate "Ended" %} {{ instance.ended_at|date:"SHORT_DATETIME_FORMAT" }}</span>{% endif %}
+      {% if subject_url %}<a href="{% scope_link %}{{ subject_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endif %}
+      {% if parent %}<a href="{% scope_link %}{% url 'management:process-instance-detail' parent.pk %}{% endscope_link %}">{% translate "Calling instance" %}</a>{% endif %}
+      {% for child in children %}<a href="{% scope_link %}{% url 'management:process-instance-detail' child.pk %}{% endscope_link %}">{% translate "Called instance" %} {{ child.started_at|date:"SHORT_DATETIME_FORMAT" }}</a>{% endfor %}
+    </div>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#execution{% endscope_link %}">{% translate "Back to process" %}</a>
+    {% if can_cancel %}<details class="workflow-action">
+      <summary class="ui-button ui-button-secondary">{% translate "Cancel instance" %}</summary>
+      <form method="post" action="{% scope_link %}{% url 'management:process-instance-cancel' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
+        <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
+        <p class="text-muted">{% translate "Cancelling ends the instance and its open tasks." %}</p>
+        <button class="ui-button ui-button-primary">{% translate "Cancel instance" %}</button>
+      </form>
+    </details>{% endif %}
+  </div>
+</header>
+
+{{ editor_config|json_script:"bpm-config" }}
+<section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'Could not open the diagram. The BPMN file and text view remain available below.' %}">
+  <h2>{% translate "BPMN 2.0 diagram" %}</h2>
+  <div class="flex flex-wrap gap-2 my-4">
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% translate "Zoom in" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% translate "Zoom out" %}</button>
+  </div>
+  <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
+  <div class="bpm-model-layout">
+    <div class="bpm-canvas" data-bpm-canvas role="region" aria-label="{% translate 'BPMN diagram' %}" tabindex="0">
+    </div>
+  </div>
+</section>
+
+<section class="panel mb-4" aria-labelledby="current-heading">
+  <h2 id="current-heading">{% translate "Current activity" %}</h2>
+  {% if live %}
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="current-heading">
+    <thead>
+      <tr><th>{% translate "Element" %}</th><th>{% translate "Waiting for" %}</th><th>{% translate "Entered" %}</th><th>{% translate "Task" %}</th></tr>
+    </thead>
+    <tbody>
+      {% for token in live %}
+      <tr>
+        <td>{{ token.code|record_code }}{% if token.name != token.code %} · {{ token.name }}{% endif %}</td>
+        <td>{{ token.get_wait_display|default:"—" }}</td>
+        <td>{{ token.entered_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+        <td>{% if token.task %}<a href="{% scope_link %}{% url 'management:task-detail' token.task.pk %}{% endscope_link %}">{{ token.task.display_title }}</a>{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("Nothing is running.") variant="compact" %}{% endif %}
+</section>
+
+<section class="panel mb-4" aria-labelledby="incidents-heading">
+  <h2 id="incidents-heading">{% translate "Incidents" %} ({{ incidents|length }})</h2>
+  {% for incident in incidents %}
+  <div class="border-l-2 pl-3 mb-3">
+    <p><strong>{{ incident.get_kind_display }}</strong> · {{ incident.code|record_code }}{% if incident.name != incident.code %} · {{ incident.name }}{% endif %} · <span class="ui-badge ui-tone-{% if incident.state == 'OPEN' %}danger{% else %}secondary{% endif %}">{{ incident.get_state_display }}</span> · {{ incident.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+    <p class="preline">{{ incident.message }}</p>
+    {% if incident.details.note %}<p class="text-muted">{% translate "Note" %}: {{ incident.details.note }}</p>{% endif %}
+    {% if can_settle and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">
+      <form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Retry" %}</button></form>
+      <details class="workflow-action">
+        <summary class="ui-button ui-button-secondary">{% translate "Resolve" %}</summary>
+        <form method="post" action="{% scope_link %}{% url 'management:process-incident-resolve' incident.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
+          <label class="ui-label">{% translate "Note" %}<textarea class="ui-input" name="note" rows="3" required></textarea></label>
+          <p class="text-muted">{% translate "Resolving ends this path here, as settled by hand." %}</p>
+          <button class="ui-button ui-button-primary">{% translate "Resolve" %}</button>
+        </form>
+      </details>
+    </div>{% endif %}
+  </div>
+  {% empty %}
+  <p>{% translate "No incidents." %}</p>
+  {% endfor %}
+</section>
+
+{% if waits %}
+<section class="panel mb-4" aria-labelledby="waits-heading">
+  <h2 id="waits-heading">{% translate "Waits" %}</h2>
+  <ul>
+    {% for wait in waits %}<li class="py-2">{{ wait.get_kind_display }} · {{ wait.code|record_code }} · {% if wait.due_at %}{{ wait.due_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{{ wait.message_name }}{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="panel mb-4" aria-labelledby="variables-heading">
+  <h2 id="variables-heading">{% translate "Variables" %}</h2>
+  {% if variables %}
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="variables-heading">
+    <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Value" %}</th></tr></thead>
+    <tbody>
+      {% for key, value in variables %}<tr><td><code>{{ key }}</code></td><td><code>{{ value|truncatechars:120 }}</code></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p>{% translate "No variables." %}</p>{% endif %}
+</section>
+
+<details class="panel mb-4"{% if history|length <= 5 %} open{% endif %}>
+  <summary>{% translate "History" %} ({{ history|length }})</summary>
+  {% if history %}
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table">
+    <thead>
+      <tr><th>{% translate "Element" %}</th><th>{% translate "Status" %}</th><th>{% translate "Entered" %}</th><th>{% translate "Left" %}</th><th>{% translate "Duration" %}</th></tr>
+    </thead>
+    <tbody>
+      {% for token in history %}
+      <tr>
+        <td>{{ token.code|record_code }}{% if token.name != token.code %} · {{ token.name }}{% endif %}</td>
+        <td>{{ token.get_state_display }}</td>
+        <td>{{ token.entered_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+        <td>{{ token.left_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</td>
+        <td>{% if token.left_at %}{{ token.entered_at|timesince:token.left_at }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</details>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endblock %}

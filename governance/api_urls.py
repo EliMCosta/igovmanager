@@ -64,6 +64,8 @@ from governance.api import (
     PlanningTacticalObjectiveViewSet,
     PlanningTeamMemberViewSet,
     PositionViewSet,
+    ProcessIncidentViewSet,
+    ProcessInstanceViewSet,
     ProductViewSet,
     PublicationViewSet,
     ReferenceValueViewSet,
@@ -171,6 +173,8 @@ router.register("portfolio/services", ServiceViewSet)
 router.register("portfolio/products", ProductViewSet)
 router.register("portfolio/applications", ApplicationViewSet)
 router.register("portfolio/configuration-items", ConfigurationItemViewSet)
+router.register("portfolio/processes/instances", ProcessInstanceViewSet, basename="process-instance")
+router.register("portfolio/processes/incidents", ProcessIncidentViewSet, basename="process-incident")
 router.register("portfolio/processes", ITProcessViewSet)
 router.register("portfolio/suppliers", SupplierViewSet)
 router.register("portfolio/contracts/instruments", InstrumentViewSet)
@@ -311,7 +315,11 @@ router.register("management/releases", release_api.ReleaseViewSet, basename="rel
 for resource, viewset, basename in (
     ("acquisition-catalogs/profiles", acquisition_api.ProfileViewSet, "acquisition-profile"),
     ("acquisition-catalogs/versions", acquisition_api.VersionViewSet, "acquisition-version"),
-    ("acquisition-catalogs/classifications", acquisition_api.ClassificationViewSet, "acquisition-classification"),
+    (
+        "acquisition-catalogs/classifications",
+        acquisition_api.ClassificationViewSet,
+        "acquisition-classification",
+    ),
     ("acquisition-catalogs/items", acquisition_api.CatalogItemViewSet, "acquisition-catalog-item"),
     ("acquisition-catalogs", acquisition_api.CatalogViewSet, "acquisition-catalog"),
     ("acquisition-items/compatibilities", acquisition_api.CompatibilityViewSet, "acquisition-compatibility"),

@@ -44,8 +44,7 @@ Kind = ProcessIncident.Kind
 
 
 def instance_url(instance):
-    # Phase 4 links the instance page here.
-    return reverse("management:process-detail", args=[instance.process_id])
+    return reverse("management:process-instance-detail", args=[instance.pk])
 
 
 # Where an instance may start ---------------------------------------------------------------

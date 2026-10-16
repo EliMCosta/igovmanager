@@ -155,6 +155,8 @@ if (root) {
       modeler.get('overlays').add(id, { position: { top: -10, right: 10 }, html: badge, scale: { min: 1 } });
       modeler.get('canvas').addMarker(id, 'bpm-overlay-active');
     }
+    // Elements a process instance has already passed through.
+    for (const id of config.done || []) if (registry.get(id)) modeler.get('canvas').addMarker(id, 'bpm-overlay-done');
     initialView();
     if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
     announce(root.dataset.ready);

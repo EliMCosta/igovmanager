@@ -1,0 +1,69 @@
+{% load i18n govtic %}
+<section id="execution" class="panel mb-4" aria-labelledby="execution-title">
+  <div class="panel-heading">
+    <h2 id="execution-title">{% translate "Execution" %}</h2>
+    {% if bpms.live or bpms.pilot %}{% module_link "management:process-instance-list" %}<a href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ process.pk }}{% endscope_link %}">{% translate "View all" %}</a>{% endmodule_link %}{% endif %}
+  </div>
+  <dl class="detail-grid">
+    <div><dt>{% translate "Mode" %}</dt><dd>{{ bpms.mode }}</dd></div>
+    <div>
+      <dt>{% translate "Deployment in force" %}</dt>
+      <dd>{% if bpms.live %}{% module_link "management:bpm-model" %}<a href="{% scope_link %}{% url 'management:bpm-model' bpms.live.revision_id %}{% endscope_link %}">{{ bpms.live.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}—{% endif %}</dd>
+    </div>
+    {% if bpms.pilot %}<div>
+      <dt>{% translate "Pilot deployment" %}</dt>
+      <dd>{% module_link "management:bpm-model" %}<a href="{% scope_link %}{% url 'management:bpm-model' bpms.pilot.revision_id %}{% endscope_link %}">{{ bpms.pilot.revision.semver|record_code }}</a>{% endmodule_link %}</dd>
+    </div>{% endif %}
+    {% if bpms.live or bpms.pilot %}<div>
+      <dt>{% translate "Open incidents" %}</dt>
+      <dd>{% if bpms.open_incidents %}{% module_link "management:process-instance-list" %}<a href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ process.pk }}&amp;incident=open{% endscope_link %}">{{ bpms.open_incidents }}</a>{% endmodule_link %}{% else %}0{% endif %}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Start triggers" %}</dt>
+      <dd>{% for trigger in bpms.triggers %}{{ trigger.get_kind_display }}{% if trigger.detail %}: {{ trigger.detail }}{% endif %}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</dd>
+    </div>{% endif %}
+  </dl>
+  {% if bpms.can_start %}
+  {% if bpms.blocker %}
+  <p class="mt-4"><button class="ui-button ui-button-primary" type="button" disabled>{% translate "Start instance" %}</button> <span class="text-muted">{{ bpms.blocker }}</span></p>
+  {% else %}
+  <form method="post" action="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}" class="grid gap-2 mt-4 max-w-md">{% csrf_token %}
+    {% if bpms.starts|length > 1 %}<label class="ui-label">{% translate "Start event" %}<select class="ui-select" name="element" required>
+      <option value="">{% translate "Select…" %}</option>
+      {% for value, label in bpms.starts %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select></label>{% endif %}
+    <label class="ui-label">{% translate "Business key" %}<input class="ui-input" name="business_key" maxlength="120"></label>
+    {% if bpms.allow_test %}<label class="flex items-center gap-2"><input type="checkbox" name="test"{% if bpms.test_only %} checked required{% endif %}> {% translate "Test run" %}</label>{% endif %}
+    {% if bpms.test_only %}<p class="text-muted">{{ bpms.test_only }}</p>{% endif %}
+    <div><button class="ui-button ui-button-primary">{% translate "Start instance" %}</button></div>
+  </form>
+  {% endif %}
+  {% endif %}
+  {% if bpms.live or bpms.pilot %}
+  <h3 class="mt-4" id="latest-instances">{% translate "Latest instances" %}</h3>
+  {% if bpms.instances %}
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="latest-instances">
+    <thead>
+      <tr>
+        <th>{% translate "Started" %}</th>
+        <th>{% translate "Status" %}</th>
+        <th>{% translate "Business key" %}</th>
+        <th>{% translate "Started by" %}</th>
+        <th>{% translate "Current activity" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for instance in bpms.instances %}
+      <tr>
+        <td><a class="record-link" href="{% scope_link %}{% url 'management:process-instance-detail' instance.pk %}{% endscope_link %}">{{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}</a></td>
+        <td>{% include "management/_process_instance_state.html" %}</td>
+        <td>{{ instance.business_key|default:"—" }}</td>
+        <td>{{ instance.started_by|person_label|default:"—" }}</td>
+        <td>{{ instance.current_elements|join:", "|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No instances yet.") variant="compact" %}{% endif %}
+  {% endif %}
+</section>

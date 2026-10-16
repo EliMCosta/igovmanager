@@ -162,7 +162,7 @@ def test_user_and_manual_tasks_reach_their_performers_and_completion_merges_vari
         {"risk": "High"},
     )
     assert check.due_date == WorkCalendar.institutional().add(timezone.localdate(), 2)
-    assert check.unit_id == process.unit_id and check.source_url.endswith(f"/{process.pk}/")
+    assert check.unit_id == process.unit_id and check.source_url.endswith(f"/instances/{instance.pk}/")
     assert tasks["UT-0112"].title == f"Test · {process.code}.UT-0112"
     assert tasks["MT-0117"].description == "Confirm when done outside the platform.\n\nSign the paper form"
     clerk_token = token(instance, "UT-0113")

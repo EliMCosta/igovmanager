@@ -33,6 +33,7 @@ from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
     apply_active_unit_scope,
+    authorized_queryset,
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
@@ -40,6 +41,7 @@ from core.permissions import (
 )
 from core.review import record_transition, reviewer_queryset
 from core.sod import assignment_conflicts, users_with_activation_conflict, users_with_conflict
+from governance.bpms_models import ProcessIncident, ProcessInstance, listed
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -202,6 +204,9 @@ from governance.serializers import (
     PlanningTacticalObjectiveSerializer,
     PlanningTeamMemberSerializer,
     PositionSerializer,
+    ProcessIncidentSerializer,
+    ProcessInstanceSerializer,
+    ProcessStartSerializer,
     PublicationSerializer,
     ReferenceValueSerializer,
     ResponsibleSerializer,
@@ -214,6 +219,7 @@ from governance.serializers import (
     TopologyEdgeSerializer,
     TopologyNodeSerializer,
 )
+from governance.services import bpms_engine
 from governance.services.contracts import (
     close_contract,
     close_contract_warnings,
@@ -702,6 +708,8 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     queryset = ITProcess.objects.select_related("unit", "owner", "category", "parent")
     serializer_class = ITProcessSerializer
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
+    # Whoever reads the process reaches its instances; the engine decides who may start one.
+    action_permission_names = {"instances": "read"}
 
     def _check_services(self, serializer):
         allowed = scope_queryset(
@@ -724,6 +732,115 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     def perform_update(self, serializer):
         self._check_services(serializer)
         super().perform_update(serializer)
+
+    @extend_schema(
+        methods=["GET"],
+        operation_id="api_v1_portfolio_processes_process_instances_list",
+        responses=ProcessInstanceSerializer(many=True),
+    )
+    @extend_schema(
+        methods=["POST"], request=ProcessStartSerializer, responses={201: ProcessInstanceSerializer}
+    )
+    @decorators.action(detail=True, methods=["get", "post"])
+    def instances(self, request, pk=None):
+        """The process's instances; POST starts one at its start event without a trigger."""
+        process = self.get_object()
+        if request.method == "GET":
+            page = self.paginate_queryset(listed(process.instances.all()))
+            return self.get_paginated_response(ProcessInstanceSerializer(page, many=True).data)
+        bpms_engine._require_operator(request.user, process)  # 403 before any 400 or 409
+        payload = ProcessStartSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        if blocker := bpms_engine.start_blocker(process, is_test=payload.validated_data["test"]):
+            raise StartBlocked(blocker)
+        instance = bpms_engine.start(
+            request.user,
+            process,
+            variables=payload.validated_data["variables"],
+            business_key=payload.validated_data["business_key"],
+            is_test=payload.validated_data["test"],
+        )
+        return response.Response(
+            ProcessInstanceSerializer(listed(ProcessInstance.objects.filter(pk=instance.pk)).get()).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class StartBlocked(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "start_blocked"
+
+
+def _readable_processes(queryset, user, field):
+    """Rows of the processes the user reads, the scope ``ITProcessViewSet`` lists."""
+    return authorized_queryset(
+        queryset, user, field, roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read")
+    )
+
+
+class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = ProcessInstance.objects.all()  # narrowed in get_queryset
+    serializer_class = ProcessInstanceSerializer
+    permission_classes = [RolePermission]
+    write_roles = (CapabilityCode.PROCESSES_MANAGE,)
+    # Whoever reads the instance reaches the action; the engine decides who may operate it.
+    action_permission_names = {"cancel": "read"}
+
+    def get_queryset(self):
+        queryset = listed(
+            _readable_processes(ProcessInstance.objects.all(), self.request.user, "process__unit_id")
+        )
+        params = self.request.query_params
+        if params.get("process"):
+            queryset = queryset.filter(process_id=serializers.UUIDField().run_validation(params["process"]))
+        if params.get("state"):
+            state = serializers.ChoiceField(ProcessInstance.State.choices).run_validation(params["state"])
+            queryset = queryset.filter(state=state)
+        if params.get("is_test"):
+            queryset = queryset.filter(is_test=serializers.BooleanField().run_validation(params["is_test"]))
+        return queryset
+
+    @extend_schema(request=inline_serializer("ProcessInstanceCancel", {"reason": serializers.CharField()}))
+    @decorators.action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        bpms_engine.cancel(request.user, self.get_object(), reason=_request_reason(request))
+        return response.Response(self.get_serializer(self.get_object()).data)
+
+
+class ProcessIncidentViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = ProcessIncident.objects.all()  # narrowed in get_queryset
+    serializer_class = ProcessIncidentSerializer
+    permission_classes = [RolePermission]
+    write_roles = (CapabilityCode.PROCESSES_MANAGE,)
+    # Whoever reads the incident reaches the actions; the engine decides who may settle it.
+    action_permission_names = {"retry": "read", "resolve": "read"}
+
+    def get_queryset(self):
+        queryset = _readable_processes(
+            ProcessIncident.objects.select_related("instance__process", "instance__deployment"),
+            self.request.user,
+            "instance__process__unit_id",
+        )
+        params = self.request.query_params
+        if params.get("process"):
+            process = serializers.UUIDField().run_validation(params["process"])
+            queryset = queryset.filter(instance__process_id=process)
+        if params.get("state"):
+            state = serializers.ChoiceField(ProcessIncident.State.choices).run_validation(params["state"])
+            queryset = queryset.filter(state=state)
+        return queryset
+
+    @extend_schema(request=None)
+    @decorators.action(detail=True, methods=["post"])
+    def retry(self, request, pk=None):
+        bpms_engine.retry(request.user, self.get_object())
+        return response.Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(request=inline_serializer("ProcessIncidentResolve", {"note": serializers.CharField()}))
+    @decorators.action(detail=True, methods=["post"])
+    def resolve(self, request, pk=None):
+        bpms_engine.resolve(request.user, self.get_object(), note=_request_reason(request, "note"))
+        return response.Response(self.get_serializer(self.get_object()).data)
 
 
 class SupplierViewSet(viewsets.ModelViewSet):

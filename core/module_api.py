@@ -73,6 +73,8 @@ API_MODULES = {
     "governance.api.ConfigurationItemViewSet": ("configuration-items",),
     "governance.api.ServiceViewSet": ("services",),
     "governance.api.ITProcessViewSet": ("processes",),
+    "governance.api.ProcessInstanceViewSet": ("processes",),
+    "governance.api.ProcessIncidentViewSet": ("processes",),
     "governance.api.SupplierViewSet": ("suppliers",),
     "governance.api.ContractViewSet": ("contracts-register",),
     "governance.api.InstrumentViewSet": ("contracts-register",),
