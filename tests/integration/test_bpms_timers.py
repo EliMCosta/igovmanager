@@ -9,7 +9,6 @@ from core.models import BackgroundJob
 from governance import models as m
 from governance.services import bpm
 from governance.services import bpms_engine as engine
-from governance.services.bpms_expr import add_months
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
@@ -224,6 +223,106 @@ def test_a_non_interrupting_cycle_runs_a_parallel_path_three_times_while_the_hos
     assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0503")
 
 
+def test_a_boundary_cycle_of_months_counts_every_repetition_from_when_its_task_began(actors, process, clock):
+    owner = actors[0]
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(("startEvent", "SE-0501"), user_task("UT-0502"), ("endEvent", "EE-0503"))
+            + boundary("BE-0504", "UT-0502", "cycle", "R4/P1M", cancel=False)
+            + element("endEvent", "EE-0505")
+            + flow("SF-0506", "BE-0504", "EE-0505")
+        ),
+    )
+    with timezone.override(UTC):
+        clock.now = datetime(2999, 1, 31, 12, tzinfo=UTC)
+        instance = begin(owner, process)
+        subscription = instance.subscriptions.get()
+        assert subscription.created_at == clock.now
+        fired = []
+        for _slot in range(5):  # the cycle has four
+            if not subscription.active:
+                break
+            fired.append(subscription.due_at)
+            clock.now = subscription.due_at
+            run_jobs()
+            subscription.refresh_from_db()
+    assert fired == [
+        datetime(2999, month, day, 12, tzinfo=UTC) for month, day in ((2, 28), (3, 31), (4, 30), (5, 31))
+    ]
+    assert instance.tokens.filter(element_id="EE-0505", state="DONE").count() == 4
+    assert (subscription.repeats_left, instance.state) == (0, "RUNNING")
+
+
+def test_every_slot_of_a_boundary_cycle_is_its_creation_plus_that_many_steps(actors, process, clock):
+    """The first slot and the later ones come from the same anchor, to the microsecond, so no slot is found
+    twice."""
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(("startEvent", "SE-0501"), user_task("UT-0502"), ("endEvent", "EE-0503"))
+            + boundary("BE-0504", "UT-0502", "cycle", "R3/PT1H", cancel=False)
+            + element("endEvent", "EE-0505")
+            + flow("SF-0506", "BE-0504", "EE-0505")
+        ),
+    )
+    instance = begin(actors[0], process)
+    subscription = instance.subscriptions.get()
+    created = subscription.created_at
+    assert subscription.due_at == created + timedelta(hours=1)
+    clock.now = subscription.due_at
+    run_jobs()
+    subscription.refresh_from_db()
+    assert subscription.due_at == created + timedelta(hours=2)
+    clock.now = subscription.due_at
+    run_jobs()
+    subscription.refresh_from_db()
+    assert (subscription.due_at, subscription.repeats_left) == (created + timedelta(hours=3), 1)
+
+
+@pytest.mark.parametrize(
+    ("kind", "value", "variables", "message"),
+    [
+        ("duration", "{wait}", {"wait": "next week"}, "Enter a duration such as P3D, PT4H or P2W."),
+        (
+            "date",
+            "{when}",
+            {"when": "soon"},
+            "Enter a timer date such as 2026-11-01 or 2026-11-01T09:00:00Z.",
+        ),
+        ("cycle", "R{count}/PT1H", {}, "A cycle takes between 1 and 1,000 repetitions (R1 to R1000)."),
+        (
+            "cycle",
+            "R{count}/PT1H",
+            {"count": 1001},
+            "A cycle takes between 1 and 1,000 repetitions (R1 to R1000).",
+        ),
+        ("duration", "P{n}M", {"n": 10**6}, "Durations are limited to 100 years."),
+    ],
+)
+def test_a_timer_value_that_is_no_timer_opens_an_expression_incident_and_waits_for_nothing(
+    actors, process, clock, kind, value, variables, message
+):
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(
+                ("startEvent", "SE-0501"),
+                element("intermediateCatchEvent", "IC-0502", timer("IC-0502", kind, value)),
+                ("endEvent", "EE-0503"),
+            )
+        ),
+    )
+    instance = begin(actors[0], process, variables=variables)
+    incident = instance.incidents.get()
+    assert (incident.kind, incident.element_id, incident.message) == ("EXPRESSION", "IC-0502", message)
+    assert not instance.subscriptions.filter(active=True).exists()
+    assert not BackgroundJob.objects.filter(unique_key__startswith="bpms-timer:").exists()
+
+
 def test_a_task_done_before_its_interrupting_timer_is_due_completes_even_if_its_job_lags(
     actors, process, clock
 ):
@@ -321,15 +420,59 @@ def test_a_timer_start_fires_on_each_due_slot_until_its_cycle_ends(actors, proce
     assert process.instances.count() == 2 and trigger.next_due is None
 
 
-def test_a_timer_start_of_months_fires_a_month_after_the_deployment_and_a_month_on(actors, process, clock):
-    deployment = timer_start(actors, process, "cycle", "R3/P1M")
-    trigger = deployment.triggers.get()
-    first = add_months(deployment.created_at, 1)
-    assert trigger.next_due == first
-    clock.now = first
+def rearm(deployment, created_at, next_due):
+    """The deployment as if it had been created at ``created_at``, its trigger due at ``next_due``."""
+    m.ProcessDeployment.objects.filter(pk=deployment.pk).update(created_at=created_at)
+    m.ProcessStartTrigger.objects.filter(deployment=deployment).update(next_due=next_due)
+    return deployment.triggers.get()
+
+
+def test_a_timer_start_cycle_counts_every_slot_from_its_deployment_and_does_not_drift(actors, process, clock):
+    with timezone.override(UTC):
+        deployment = timer_start(actors, process, "cycle", "R4/P1M")
+        trigger = rearm(
+            deployment, datetime(2999, 1, 31, 12, tzinfo=UTC), datetime(2999, 2, 28, 12, tzinfo=UTC)
+        )
+        fired = []
+        for _slot in range(5):  # the cycle has four
+            if not trigger.next_due:
+                break
+            fired.append(trigger.next_due)
+            clock.now = trigger.next_due
+            start_timers()
+            trigger.refresh_from_db()
+    assert fired == [
+        datetime(2999, month, day, 12, tzinfo=UTC) for month, day in ((2, 28), (3, 31), (4, 30), (5, 31))
+    ]
+    assert process.instances.count() == 4
+
+
+def test_a_timer_start_cycle_skips_the_slots_a_long_gap_passed_and_keeps_counting_from_the_deployment(
+    actors, process, clock
+):
+    with timezone.override(UTC):
+        deployment = timer_start(actors, process, "cycle", "R12/P1M")
+        trigger = rearm(
+            deployment, datetime(2999, 1, 31, 12, tzinfo=UTC), datetime(2999, 2, 28, 12, tzinfo=UTC)
+        )
+        clock.now = datetime(2999, 3, 15, tzinfo=UTC)  # the slot of 28 February is behind it
+        start_timers()
+        trigger.refresh_from_db()
+    assert process.instances.count() == 1
+    assert trigger.next_due == datetime(2999, 3, 31, 12, tzinfo=UTC)
+
+
+def test_a_duration_timer_start_fires_once_a_duration_after_the_deployment(actors, process, clock):
+    trigger = timer_start(actors, process, "duration", "PT2H").triggers.get()
+    assert trigger.next_due == trigger.deployment.created_at + timedelta(hours=2)
+    clock.now = trigger.next_due - timedelta(seconds=1)
+    assert start_timers() == {"started": []}
+    clock.now = trigger.next_due
     start_timers()
     trigger.refresh_from_db()
-    assert process.instances.count() == 1 and trigger.next_due == add_months(first, 1)
+    assert process.instances.count() == 1 and trigger.next_due is None
+    clock.now = clock.now + timedelta(days=1)
+    assert start_timers() == {"started": []}
 
 
 def test_a_dated_timer_start_fires_once_and_a_long_gap_fires_once(actors, process, clock):

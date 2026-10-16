@@ -62,6 +62,7 @@ from governance.bpms_models import (
 from governance.release_models import ReleaseStage
 from governance.services import bpm, bpms_projection
 from governance.services.bpmn_ids import display_code
+from governance.services.bpms_compile import start_due
 from governance.services.bpms_expr import (
     CYCLE,
     DURATION,
@@ -328,20 +329,10 @@ def _start_timer(trigger, now):
 
 
 def _next_start(trigger, after):
-    """The next due time of a timer start: a duration fires once, a cycle without a start repeats
-    from its deployment."""
+    """The next due time of a timer start after ``after``; none once a date or duration has fired or a
+    cycle has run out."""
     timer = trigger.deployment.graph["nodes"][trigger.element_id]["event"]["timer"]
-    kind, text = timer["kind"], timer["value"].strip()
-    if kind == "duration":
-        return None
-    if kind == "cycle" and not (cycle := CYCLE.match(text))["start"]:
-        # The first slot, as bpms_compile.deploy set it: one duration after the deployment's creation.
-        first = next_time("duration", cycle["duration"], trigger.deployment.created_at)
-        text = f"R{cycle['count']}/{first.isoformat()}/{cycle['duration']}"
-    try:
-        return next_time(kind, text, after)
-    except ExpressionError:  # beyond the calendar
-        return None
+    return start_due(timer, trigger.deployment, after)[0]
 
 
 def _locked(instance):
@@ -1063,23 +1054,19 @@ def _subscribe_message(token, element_id, event):
 
 
 def _subscribe_timer(token, element_id, event):
-    """A timer due at its first time after now; a date already passed is due at once."""
-    now = timezone.now()
+    """A timer due at its first time after the subscription is created; a date already passed is due at
+    once. A cycle without a start counts every repetition from that creation (``_repeat``)."""
     timer = event["timer"]
     text = _timer_text(token.instance, timer)
-    due = next_time(timer["kind"], text, now) or now
-    cycle = CYCLE.match(text.strip()) if timer["kind"] == "cycle" else None
-    _schedule(
-        ProcessSubscription.objects.create(
-            instance=token.instance,
-            token=token,
-            element_id=element_id,
-            kind=ProcessSubscription.Kind.TIMER,
-            due_at=due,
-            repeats_left=int(cycle["count"]) if cycle else None,
-        ),
-        0,
+    subscription = ProcessSubscription.objects.create(
+        instance=token.instance, token=token, element_id=element_id, kind=ProcessSubscription.Kind.TIMER
     )
+    created = subscription.created_at  # the anchor of every repetition
+    subscription.due_at = next_time(timer["kind"], text, created) or created
+    if timer["kind"] == "cycle":  # a valid cycle, or the line above has raised
+        subscription.repeats_left = int(CYCLE.match(text.strip())["count"])
+    subscription.save(update_fields=["due_at", "repeats_left", "updated_at"])
+    _schedule(subscription, 0)
 
 
 def _fire(instance, subscription, payload):
@@ -1137,7 +1124,7 @@ def _repeat(instance, subscription, n):
         subscription.repeats_left -= 1
     try:
         due = subscription.repeats_left and next_time(
-            "cycle", _timer_text(instance, timer), subscription.due_at
+            "cycle", _timer_text(instance, timer), subscription.due_at, subscription.created_at
         )
     except ExpressionError:  # ponytail: a cycle expression that no longer evaluates ends the cycle
         due = None
@@ -1334,14 +1321,14 @@ def _due(text, values):
     now = timezone.now()
     next_time("duration", text, now)  # validates the duration
     calendar, today = WorkCalendar.institutional(), timezone.localdate(now)
-    parts = DURATION.match(text.strip()).groupdict()
-    months = int(parts["years"] or 0) * 12 + int(parts["months"] or 0)
+    # Floats, as ``bpms_expr`` reads a duration: the validation above bounded them to 100 years, and int() of
+    # the digits would refuse more than 4,300 of them (leading zeros included).
+    parts = {key: float(n) for key, n in DURATION.match(text.strip()).groupdict().items() if n}
+    months = int(parts.get("years", 0) * 12 + parts.get("months", 0))
     day = timezone.localdate(add_months(now, months)) if months else today
-    day = calendar.add(day, int(parts["weeks"] or 0) * 5 + int(parts["days"] or 0))
+    day = calendar.add(day, int(parts.get("weeks", 0) * 5 + parts.get("days", 0)))
     offset = timedelta(
-        hours=int(parts["hours"] or 0),
-        minutes=int(parts["minutes"] or 0),
-        seconds=float(parts["seconds"] or 0),
+        hours=parts.get("hours", 0), minutes=parts.get("minutes", 0), seconds=parts.get("seconds", 0)
     )
     if offset or months:  # the hours move the day as far as they pass midnight, then to a working day
         day = calendar.next_working(day + (timezone.localdate(now + offset) - today))

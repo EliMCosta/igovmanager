@@ -279,8 +279,19 @@ def as_text(item):
 def fill(text, values):
     """``text`` with each ``{name}`` replaced by the case value of that name (``{record.label}`` reads
     the key ``label`` of the record ``record``); a missing value inserts nothing. Any other brace stays
-    as written."""
-    return _value(PLACEHOLDER.sub(lambda found: as_text(_read(found[1], values)), text))
+    as written. What is inserted is counted as it goes, so a text that would pass the size limit is
+    refused at the placeholder that passes it instead of being built."""
+    inserted = 0
+
+    def insert(found):
+        nonlocal inserted
+        piece = as_text(_read(found[1], values))
+        inserted += len(piece)
+        if inserted > MAX_SIZE:
+            raise ExpressionError(_("Texts and lists are limited to 10,000 items."))
+        return piece
+
+    return _value(PLACEHOLDER.sub(insert, text))
 
 
 def value(text, values):
@@ -407,12 +418,14 @@ def check_timer(kind, text):
     _timer(kind, text)
 
 
-def next_time(kind, text, after):
+def next_time(kind, text, after, anchor=None):
     """The first due moment strictly after ``after``, or None when the timer has no further one.
 
-    A duration, and a cycle without a start, count from ``after``; a cycle with a start repeats
-    from it, every repetition counted from the start. Values (``=expression`` or ``{name}``) are worked
-    out by the caller and their result passed here.
+    A duration, and a cycle without a start, count from ``anchor`` (by default ``after``, the moment
+    the timer is set); a cycle with a start counts from that start. Every repetition of a cycle is
+    counted from there, never from the previous one, so a monthly cycle does not drift (31 January,
+    28 February, 31 March). Values (``=expression`` or ``{name}``) are worked out by the caller and
+    their result passed here.
     """
     if (text or "").strip().startswith("="):
         raise ExpressionError(_("Evaluate the timer expression first."))
@@ -420,18 +433,18 @@ def next_time(kind, text, after):
         parsed = _timer(kind, text)
     except ValidationError as exc:
         raise ExpressionError(exc.messages[0]) from exc
+    anchor = after if anchor is None else anchor
     try:
         if kind == "date":
             return parsed if parsed > after else None
         if kind == "duration":
-            return _later(after, parsed)
+            return due if (due := _later(anchor, parsed)) > after else None
         count, start, step = parsed
-        if not start:
-            return _later(after, step)
-        # ponytail: a linear scan of at most 1000 repetitions per call, each counted from the start so that
+        base, first = (start, 0) if start else (anchor, 1)
+        # ponytail: a linear scan of at most 1000 repetitions per call, each counted from its base so that
         # months do not drift; estimate the repetition from the elapsed time if that limit is ever raised.
-        for index in range(count):
-            if (due := _later(start, step, index)) > after:
+        for index in range(first, first + count):
+            if (due := _later(base, step, index)) > after:
                 return due
         return None
     except OverflowError as exc:

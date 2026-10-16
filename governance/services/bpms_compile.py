@@ -510,7 +510,7 @@ def _event(element, kind, scope, messages, errors, fail):
                             "A timer start takes a date, a duration or a cycle, not an expression or a placeholder."
                         ),
                     )
-                elif start and (problem := _first_due(event["timer"])[1]):
+                elif start and (problem := start_due(event["timer"])[1]):
                     fail(ident, problem)
     elif event_type == "conditional":
         event["condition"] = _text(definition.find("b:condition", NS)) or None
@@ -656,10 +656,16 @@ def _action(element, kind, fail, unit, line):
     }
 
 
-def _first_due(timer, after=None):
-    """(first due time after ``after``, by default now, problem) of a timer start."""
+def start_due(timer, deployment=None, after=None):
+    """(due time, problem) of a timer start: its first one after ``after``, by default after it is armed.
+
+    A start is armed when its deployment is created (now, when a model is only being checked). A duration
+    and a cycle without a start count from that moment, each repetition being the arming plus that many
+    steps. ``deploy`` and ``bpms_engine._next_start`` both come through here, so the anchor is set only here.
+    """
+    anchor = deployment.created_at if deployment else timezone.now()
     try:
-        due = next_time(timer["kind"], timer["value"], after or timezone.now())
+        due = next_time(timer["kind"], timer["value"], after or anchor, anchor)
     except ExpressionError as exc:
         return None, str(exc)
     return due, None if due else _("The start date has passed.")
@@ -682,8 +688,7 @@ def deploy(revision, *, unit, owner=None):
         elif event["type"] == "message":
             values = {"kind": m.ProcessStartTrigger.Kind.MESSAGE, "message_name": event["message"]}
         elif event["type"] == "timer":
-            # bpms_engine._next_start counts a cycle without a start from the deployment's creation.
-            due, problem = _first_due(event["timer"], deployment.created_at)
+            due, problem = start_due(event["timer"], deployment)
             if problem:  # time passed since the compilation
                 raise ValidationError([f"{ident}: {problem}"])
             values = {"kind": m.ProcessStartTrigger.Kind.TIMER, "next_due": due}

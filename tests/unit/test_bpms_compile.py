@@ -1,15 +1,17 @@
 import json
 import shutil
 import subprocess
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 from xml.sax.saxutils import quoteattr
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from governance.services.bpms_compile import compile_model, is_executable
+from governance.services.bpms_compile import compile_model, is_executable, start_due
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
@@ -634,6 +636,28 @@ def test_a_timer_start_must_still_fire(timer, value):
     compile_model(
         definitions(chain(element("startEvent", "SE-0001", future), ("endEvent", "EE-0099"))), unit=None
     )
+
+
+def test_a_timer_start_is_counted_from_its_arming_by_one_helper():
+    """A duration and a cycle without a start count from the creation of the deployment, or from now when
+    a model is only being checked; every repetition is that moment plus that many steps."""
+
+    def at(*args):
+        return datetime(*args, tzinfo=UTC)
+
+    deployment = SimpleNamespace(created_at=at(2026, 1, 31, 12))
+    cycle, duration = {"kind": "cycle", "value": "R3/P1M"}, {"kind": "duration", "value": "P1M"}
+    with timezone.override(UTC):
+        assert start_due(cycle, deployment) == (at(2026, 2, 28, 12), None)
+        assert start_due(cycle, deployment, at(2026, 2, 28, 12)) == (at(2026, 3, 31, 12), None)
+        assert start_due(cycle, deployment, at(2026, 3, 31, 12)) == (at(2026, 4, 30, 12), None)
+        assert start_due(cycle, deployment, at(2026, 4, 30, 12)) == (None, "The start date has passed.")
+        assert start_due(duration, deployment) == (at(2026, 2, 28, 12), None)
+        assert start_due(duration, deployment, at(2026, 2, 28, 12)) == (None, "The start date has passed.")
+        with patch("django.utils.timezone.now", return_value=at(2026, 5, 31, 8)):
+            assert start_due(cycle) == (at(2026, 6, 30, 8), None)  # checking a model: from now
+        beyond = {"kind": "duration", "value": "P12M"}
+        assert start_due(beyond, SimpleNamespace(created_at=at(9999, 6, 1)))[0] is None
 
 
 @pytest.mark.parametrize("value", ["=wait", "{wait}", "P{months}M"])

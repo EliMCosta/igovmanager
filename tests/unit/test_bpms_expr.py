@@ -1,4 +1,5 @@
 import re
+import tracemalloc
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -396,6 +397,34 @@ def test_values_keep_the_bounds_of_expressions():
 
 
 @pytest.mark.parametrize(
+    "big", ["x" * 20_000, {"k": ["x" * 20_000]}, ["x" * 20_000]], ids=["text", "record", "list"]
+)
+def test_a_huge_amplification_is_refused_at_the_first_placeholder_instead_of_being_built(big):
+    """3,333 placeholders pass the check of the template (9,999 characters), but of a 20 KB value they
+    would build a 66 MB text, and a record would be encoded 3,333 times, before the limit applied."""
+    template, values = "{b}" * 3333, {"b": big}
+    check_value(template)
+    tracemalloc.start()
+    try:
+        with pytest.raises(ExpressionError, match="10,000"):
+            fill(template, values)
+        with pytest.raises(ExpressionError, match="10,000"):
+            value(template, values)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000  # one value at most, not 3,333
+
+
+def test_what_is_inserted_is_counted_across_placeholders():
+    values = {"a": "x" * 4000, "none": None}
+    assert fill("{a}{a}", values) == "x" * 8000
+    assert fill("{a}{a}{none}{none}", values) == "x" * 8000  # nothing inserted counts for nothing
+    with pytest.raises(ExpressionError, match="10,000"):
+        fill("{a}{a}{a}", values)  # each is within the limit, their sum is not
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "Request approved",
@@ -482,6 +511,30 @@ def test_durations_in_months_and_years_follow_the_calendar(utc, after, text, exp
 
 def test_a_cycle_without_a_start_counts_months_from_now(utc):
     assert next_time("cycle", "R3/P1M", at(2026, 1, 31)) == at(2026, 2, 28)
+
+
+def test_a_cycle_without_a_start_counts_every_repetition_from_its_anchor_and_does_not_drift(utc):
+    anchor, slots, after = at(2026, 1, 31), [], at(2026, 1, 31)
+    while due := next_time("cycle", "R5/P1M", after, anchor):
+        slots.append(due)
+        after = due  # each is found from the previous one, and still counted from the anchor
+    assert slots == [at(2026, month, day) for month, day in ((2, 28), (3, 31), (4, 30), (5, 31), (6, 30))]
+    assert next_time("cycle", "R5/P1M", at(2026, 3, 1), anchor) == at(2026, 3, 31)  # missed slots are skipped
+    assert next_time("cycle", "R5/P1M", at(2026, 6, 30), anchor) is None  # five repetitions, used up
+    # From a leap day, the fourth year is a leap day again; counting on from 28 February would miss it.
+    assert next_time("cycle", "R4/P1Y", at(2031, 3, 1), at(2028, 2, 29)) == at(2032, 2, 29)
+    assert next_time("cycle", "R3/PT1H", at(2026, 1, 31, 12), at(2026, 1, 31, 10)) == at(2026, 1, 31, 13)
+
+
+def test_a_duration_counts_from_its_anchor_and_a_start_or_a_date_ignores_it(utc):
+    anchor = at(2026, 1, 31)
+    assert next_time("duration", "P1M", anchor, anchor) == at(2026, 2, 28)
+    assert next_time("duration", "P1M", at(2026, 2, 27), anchor) == at(2026, 2, 28)
+    assert next_time("duration", "P1M", at(2026, 2, 28), anchor) is None  # that moment has come: once only
+    assert next_time("duration", "P1M", anchor, None) == at(2026, 2, 28)
+    cycle, far = "R3/2026-01-31T09:00:00Z/P1M", at(2030, 1, 1)
+    assert next_time("cycle", cycle, at(2026, 1, 1), far) == at(2026, 1, 31, 9)
+    assert next_time("date", "2026-12-01T09:00:00Z", anchor, far) == at(2026, 12, 1, 9)
 
 
 def test_a_monthly_cycle_counts_every_repetition_from_its_start_and_does_not_drift(utc):

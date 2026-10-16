@@ -861,6 +861,10 @@ def test_due_dates_count_working_days(moment, text, due):
         ((2026, 1, 31, 10), "P1M", date(2026, 3, 2)),  # 28 February 2026 is a Saturday
         ((2028, 2, 29, 10), "P1Y", date(2029, 2, 28)),
         ((2026, 10, 16, 23), "P1Y", date(2027, 10, 18)),  # 16 October 2027 is a Saturday
+        # The digits of a number are no limit on it: int() of more than 4,300 of them would be a ValueError.
+        pytest.param((2026, 10, 1, 10), "P" + "0" * 5000 + "1M", date(2026, 11, 2), id="5000 zeros then 1M"),
+        pytest.param((2026, 10, 16, 23), "P" + "0" * 5000 + "2D", date(2026, 10, 20), id="5000 zeros, 2D"),
+        pytest.param((2026, 10, 16, 23), "PT" + "0" * 5000 + "90.5S", date(2026, 10, 16), id="5000 zeros, S"),
     ],
 )
 def test_due_dates_add_calendar_months_then_move_to_a_working_day(moment, text, due):
@@ -868,26 +872,35 @@ def test_due_dates_add_calendar_months_then_move_to_a_working_day(moment, text, 
         assert engine._due(text, {}) == due
 
 
-def test_the_due_time_is_a_value_too(actors, process):
-    owner = actors[0]
+@pytest.mark.parametrize("due_in", ["{wait}", "=wait", "P{days}D", "P{plan.days}D"], ids=str)
+def test_the_due_time_is_a_value_too(actors, process, due_in):
     deploy(
         actors,
         process,
         chain(
             ("startEvent", "SE-0191"),
-            user_task("UT-0192", "owner", govtic__dueIn="{wait}"),
-            user_task("UT-0193", "owner", govtic__dueIn="=wait"),
-            user_task("UT-0194", "owner", govtic__dueIn="P{days}D"),
-            ("endEvent", "EE-0195"),
+            user_task("UT-0192", "owner", govtic__dueIn=due_in),
+            ("endEvent", "EE-0193"),
         ),
     )
-    begin(owner, process, variables={"wait": "P2D", "days": 2})
-    due = {task.due_date for task in Task.objects.filter(source_type=engine.SOURCE)}
-    assert due == {WorkCalendar.institutional().add(timezone.localdate(), 2)}
+    variables = {"wait": "P2D", "days": 2, "plan": {"days": 2}}
+    task = task_at(begin(actors[0], process, variables=variables), "UT-0192")
+    assert task.due_date == WorkCalendar.institutional().add(timezone.localdate(), 2)
 
 
-@pytest.mark.parametrize("wait", ["next week", 5, None])
-def test_a_due_time_that_is_no_duration_opens_an_expression_incident(actors, process, wait):
+@pytest.mark.parametrize(
+    ("wait", "message"),
+    [
+        ("next week", "Enter a duration such as P3D, PT4H or P2W."),
+        (5, "Enter a duration such as P3D, PT4H or P2W."),
+        (None, "Enter a duration such as P3D, PT4H or P2W."),
+        # A number no float holds, and one that is out of range.
+        pytest.param("P" + "9" * 5000 + "M", "Durations are limited to 100 years.", id="5000 nines"),
+        pytest.param("P" + "9" * 40 + "D", "Durations are limited to 100 years.", id="40 nines"),
+        pytest.param("PT0S", "A duration must be at least one minute.", id="zero"),
+    ],
+)
+def test_a_due_time_that_is_no_duration_opens_an_expression_incident(actors, process, wait, message):
     deploy(
         actors,
         process,
@@ -897,7 +910,7 @@ def test_a_due_time_that_is_no_duration_opens_an_expression_incident(actors, pro
     )
     incident = begin(actors[0], process, variables={"wait": wait}).incidents.get()
     assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0192")
-    assert incident.message == "Enter a duration such as P3D, PT4H or P2W."
+    assert incident.message == message
     assert not Task.objects.filter(source_type=engine.SOURCE).exists()
 
 
