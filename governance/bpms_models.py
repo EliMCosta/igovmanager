@@ -287,6 +287,19 @@ class ProcessConnector(TimeStampedUUIDModel):
         return self.name
 
     def clean(self):
+        # The origin is vetted for a new destination only: each call checks it again, so a connector whose
+        # origin was withdrawn can still be disabled or have its secret rotated.
+        stored = (
+            None
+            if self._state.adding
+            else type(self).objects.filter(pk=self.pk).values_list("base_url", flat=True).first()
+        )
+        if self.base_url != stored:
+            self._check_origin()
+        if len(self.secret or "") < 32:
+            raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
+
+    def _check_origin(self):
         try:
             origin = normalized_origin(self.base_url)
         except ValidationError as exc:
@@ -300,8 +313,6 @@ class ProcessConnector(TimeStampedUUIDModel):
                     )
                 }
             )
-        if len(self.secret or "") < 32:
-            raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
 
 
 # What the platform provides to expressions (the trigger's record, the business key, the starter): clients,

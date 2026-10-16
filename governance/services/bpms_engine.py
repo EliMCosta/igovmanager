@@ -1448,11 +1448,15 @@ def _set(token, params):
 
 
 def _notify(token, params):
-    """A test run tells only its starter."""
+    """A test run resolves the recipients too, so that a pilot fails where a real run would, but tells
+    only its starter."""
     instance = token.instance
     values = _scope_values(instance)
     title, message = _text(params, "title", values), _text(params, "message", values)
-    for user in _recipients("starter" if instance.is_test else params["to"], instance):
+    recipients = _recipients(params["to"], instance)
+    if instance.is_test:
+        recipients = _recipients("starter", instance)
+    for user in recipients:
         notify(
             user,
             key=f"bpms-notify:{token.pk}:{user.pk}",

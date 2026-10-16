@@ -202,6 +202,25 @@ def test_notify_and_create_task_refuse_a_person_outside_the_unit_line(
     assert not Task.objects.filter(assignee=outsider).exists()
 
 
+def test_a_test_run_resolves_the_recipients_of_a_notify_but_tells_only_its_starter(
+    actors, process, user_factory, other_unit
+):
+    """A pilot fails where a real run would; when it does not, only the starter is told."""
+    starter = actors[1]
+    deploy(actors, process, service("ST-0702", "notify", params(to="=who", title="'Hi'")))
+    outsider = user_factory(unit=other_unit)  # holds a role, but in a sibling unit
+    refused = incident(begin(starter, process, variables={"who": outsider.pk}, is_test=True))
+    assert (refused.kind, refused.message) == (
+        "SERVICE",
+        "This user isn't an active person of this process's units.",
+    )
+    notices = Notification.objects.filter(dedup_key__startswith="bpms-notify:")
+    assert not notices.exists()
+    clerk = user_factory(unit=process.unit)
+    assert begin(starter, process, variables={"who": clerk.pk}, is_test=True).state == "COMPLETED"
+    assert [notice.recipient for notice in notices] == [starter]
+
+
 def test_a_create_task_unit_that_left_the_unit_line_is_a_service_fault(actors, process, unit, other_unit):
     other_unit.parent = unit  # below the process unit: in its line when the model is approved
     other_unit.save()
@@ -549,6 +568,11 @@ def test_an_origin_outside_the_allowlist_is_refused_at_save_and_at_send(
     with pytest.raises(ValidationError) as refused:
         outside.full_clean()
     assert "base_url" in refused.value.message_dict
+    moved = ProcessConnector.objects.get(pk=connector.pk)
+    moved.base_url = "https://other.example"  # a changed destination is vetted as a new one
+    with pytest.raises(ValidationError) as changed:
+        moved.full_clean()
+    assert "base_url" in changed.value.message_dict
     deploy(actors, process, http())
     settings.BPMS_ALLOWED_ORIGINS = set()
     instance = engine.start(actors[0], process, variables={"amount": 1})
@@ -677,6 +701,31 @@ def test_connector_pages_create_and_edit_without_showing_the_secret(
         {"code": "x", "name": "X", "unit": unit.pk, "base_url": "https://other.example", "secret": secret},
     )
     assert refused.status_code == 200 and not ProcessConnector.objects.filter(code="x").exists()
+
+
+@pytest.mark.parametrize("state", ["unit deactivated", "origin withdrawn"])
+def test_a_connector_can_still_be_disabled_and_have_its_secret_rotated(
+    client, user_factory, connector, unit, settings, state
+):
+    """The unit and the URL are read-only on the edit page; neither may stop the page from saving the rest."""
+    if state == "unit deactivated":
+        OrganizationUnit.objects.filter(pk=unit.pk).update(active=False)
+    else:
+        settings.BPMS_ALLOWED_ORIGINS = set()  # each call checks the origin again
+    client.force_login(manager(user_factory))
+    edit_url = reverse("management:process-connector-edit", args=[connector.pk])
+    assert f'value="{unit.pk}" selected' in client.get(edit_url).content.decode()  # still shown as its unit
+    renewed = "n" * 40
+    assert client.post(edit_url, {"name": "CRM", "secret": renewed, "enabled": "on"}).status_code == 302
+    assert client.post(edit_url, {"name": "CRM", "secret": ""}).status_code == 302  # enabled left out: off
+    connector.refresh_from_db()
+    assert (connector.secret, connector.enabled, connector.unit, connector.base_url) == (
+        renewed,
+        False,
+        unit,
+        f"{ORIGIN}/v1",
+    )
+    assert AuditEvent.objects.filter(action="WORKFLOW_BPMS_CONNECTOR_SECRET_CHANGED").count() == 1
 
 
 def test_connector_pages_need_the_global_process_manage_capability(client, actors, connector):

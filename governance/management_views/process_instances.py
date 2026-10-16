@@ -337,6 +337,10 @@ class ProcessConnectorForm(StyledModelForm):
             # whose processes it serves: another destination is another connector.
             for name in ("code", "unit", "base_url"):
                 self.fields[name].disabled = True
+            # Read-only, so it stays what it was even when the unit was deactivated since.
+            self.fields["unit"].queryset = OrganizationUnit.objects.filter(
+                Q(active=True) | Q(pk=self.instance.unit_id)
+            )
             self.fields["secret"].widget.attrs["placeholder"] = gettext(
                 "Already set up — Leave blank to keep"
             )
