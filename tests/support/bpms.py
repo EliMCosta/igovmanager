@@ -66,8 +66,8 @@ def run_jobs():
     )
     while job := pending.filter(run_at__lte=timezone.now()).order_by("run_at", "created_at", "pk").first():
         job.result = handlers[job.job_type](job.payload) or {}
-        job.status = JobStatus.SUCCEEDED
-        job.save(update_fields=["result", "status", "updated_at"])
+        job.status, job.finished_at = JobStatus.SUCCEEDED, timezone.now()
+        job.save(update_fields=["result", "status", "finished_at", "updated_at"])
         results.append(job.result)
     return results
 

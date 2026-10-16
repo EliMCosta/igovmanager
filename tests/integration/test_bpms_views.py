@@ -5,7 +5,7 @@ from django.forms.models import model_to_dict
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Role
+from core.models import AuditEvent, Role
 from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
@@ -139,6 +139,12 @@ def test_incidents_are_retried_and_resolved_and_instances_cancelled(client, acto
     run_jobs()
     incident.refresh_from_db()
     assert incident.state == "RESOLVED" and first.tokens.filter(state="WAITING", wait="TASK").exists()
+    retried = AuditEvent.objects.get(action="WORKFLOW_BPMS_INCIDENT_RETRIED")
+    assert (retried.object_type, retried.object_id, retried.actor) == (
+        "governance.processincident",
+        str(incident.pk),
+        owner,
+    )
 
     other = second.incidents.get()
     client.post(reverse("management:process-incident-resolve", args=[other.pk]), {"note": ""})
@@ -148,6 +154,13 @@ def test_incidents_are_retried_and_resolved_and_instances_cancelled(client, acto
     run_jobs()
     other.refresh_from_db()
     assert (other.state, other.details["note"]) == ("RESOLVED", "Done by phone")
+    resolved = AuditEvent.objects.get(action="WORKFLOW_BPMS_INCIDENT_RESOLVED")
+    assert (resolved.object_type, resolved.object_id, resolved.actor, resolved.metadata) == (
+        "governance.processincident",
+        str(other.pk),
+        owner,
+        {"reason": "Done by phone"},
+    )
 
     cancel = reverse("management:process-instance-cancel", args=[first.pk])
     client.post(cancel, {"reason": " "})

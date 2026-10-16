@@ -69994,3 +69994,18 @@ msgstr "Erro inesperado: %(error)s"
 
 msgid "Only the process owner or its managers can change the owner and unit of a process the platform executes."
 msgstr "Somente o dono do processo ou seus gestores podem alterar o responsável e a unidade de um processo executado pela plataforma."
+
+msgid "Process data purge"
+msgstr "Limpeza de dados dos processos"
+
+msgctxt "audit action"
+msgid "Incident retried"
+msgstr "Nova tentativa do incidente"
+
+msgctxt "audit action"
+msgid "Incident resolved"
+msgstr "Incidente resolvido"
+
+msgctxt "audit action"
+msgid "Message accepted"
+msgstr "Mensagem aceita"

@@ -33,12 +33,16 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from core.audit import audit_actor_id
+from core.audit import digest as audit_digest
 from core.models import (
     AccessRole,
     AuditEvent,
     BackgroundJob,
     Capability,
     CapabilityCode,
+    JobStatus,
+    Notification,
     NotificationSeverity,
     OrganizationUnit,
     RoleAssignment,
@@ -363,6 +367,7 @@ def retry(actor, incident):
     ProcessToken.objects.create(
         instance=instance, element_id=token.element_id, scope_id=token.scope_id, via_flow=token.via_flow
     )
+    record_transition(incident, actor, "BPMS_INCIDENT_RETRIED")
     _enqueue(f"bpms-retry:{incident.pk}", kind="retry", instance=str(instance.pk))
     return incident
 
@@ -371,6 +376,7 @@ def retry(actor, incident):
 def resolve(actor, incident, *, note):
     """A person settled the incident by hand: its path ends there, and its scope may complete."""
     instance, incident, token = _settle(actor, incident, note=note)
+    record_transition(incident, actor, "BPMS_INCIDENT_RESOLVED", metadata={"reason": note})
     if token is not None:
         _cancel([token])
         _enqueue(
@@ -398,7 +404,7 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_te
     check_variables_size(payload)
     _check_key(key)
     job_key = idempotency_key and f"bpms-msg:{process.pk}:{idempotency_key}"
-    digest = hashlib.sha256(json.dumps([name, key, payload, is_test], sort_keys=True).encode()).hexdigest()
+    digest = audit_digest([name, key, payload, is_test])  # keyed: the job keeps it, not the message
     done = (
         job_key and BackgroundJob.objects.filter(unique_key=job_key).values_list("payload", flat=True).first()
     )
@@ -433,6 +439,8 @@ def correlate(actor, process, *, name, key, payload, idempotency_key=None, is_te
             at=timezone.now().isoformat(),  # an interrupted task done before this stays done
             digest=digest,
         )
+        # Its name only: the payload (and the key) are case data, and the trail cannot be erased.
+        record_transition(waiting[0].instance, actor, "BPMS_MESSAGE_ACCEPTED", metadata={"message": name})
         return {"instance": instance, "started": False}
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     deployment = (is_test and pilot_deployment(process)) or live_deployment(process)
@@ -593,11 +601,14 @@ def _sees(process, unit_id):
 @transaction.atomic
 def signal(payload):
     lock_graph()
-    writing = ENGINE_WRITING.set(True)
+    # What the engine writes is the system's, not that of whoever started the chain of jobs: the people
+    # involved stay named in their own events and in the records' own fields.
+    actor, writing = audit_actor_id.set(None), ENGINE_WRITING.set(True)
     try:
         return _signal(payload)
     finally:
         ENGINE_WRITING.reset(writing)
+        audit_actor_id.reset(actor)
 
 
 def _signal(payload):
@@ -675,6 +686,44 @@ def _run(instance):
         _guarded(instance, token.pk, _enter, token)
     if instance.state == RUNNING and (token := active.first()):
         _incident(token, Kind.LOOP, _("The instance took 1,000 steps at once; check the model for a loop."))
+
+
+# Retention ------------------------------------------------------------------------------------
+
+
+def purge():
+    """The daily bpms.purge job: instances that ended ``BPMS_RETENTION_DAYS`` ago lose their variables,
+    incident details and wait keys, and the engine's finished jobs and notices of that age go too. The
+    instances, their history, the incidents' kind and message and the audit trail stay.
+
+    A finished job only keeps its deduplication key. Each key names its own token, incident, subscription,
+    instance, trigger event or time slot, so a live instance never asks for one twice (a later save of a
+    closed task asks for its signal again and finds its token gone on: a no-op). A client's Idempotency-Key
+    is the one real exception: it is remembered for the retention period only.
+    """
+    cutoff = timezone.now() - timedelta(days=settings.BPMS_RETENTION_DAYS)
+    # The worker runs this outside a transaction, so each delete commits alone and never holds job rows
+    # while it waits for the graph lock: the job page's retry takes them in that order.
+    jobs = BackgroundJob.objects.filter(
+        job_type__startswith="bpms.", status__in=[JobStatus.SUCCEEDED, JobStatus.DEAD], finished_at__lt=cutoff
+    ).delete()[0]
+    notices = Notification.objects.filter(dedup_key__startswith="bpms-", created_at__lt=cutoff).delete()[0]
+    with transaction.atomic():
+        lock_graph()  # before the instance rows, as every engine write
+        ended = ProcessInstance.objects.filter(ended_at__lt=cutoff)
+        # ponytail: all ended instances in one transaction under the graph lock (300 took 0.35 s on
+        # PostgreSQL), batch by pk if a first run after a long gap is large
+        return {
+            "instances": ended.exclude(variables={}).update(variables={}),
+            "incidents": ProcessIncident.objects.filter(instance__in=ended)
+            .exclude(details={})
+            .update(details={}),
+            "waits": ProcessSubscription.objects.filter(instance__in=ended)
+            .exclude(correlation="")
+            .update(correlation=""),
+            "jobs": jobs,
+            "notices": notices,
+        }
 
 
 # Entering and leaving elements ----------------------------------------------------------------

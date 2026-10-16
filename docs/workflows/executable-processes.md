@@ -69,7 +69,7 @@ A task without its own performer takes its lane's (or the enclosing lane's); a t
 | Start | How it starts |
 | --- | --- |
 | None | A person with the process operate permission (the owner, or process managers of its unit) on the process page, section **Execution**, or `POST /api/v1/portfolio/processes/<id>/instances/` (with `element`, `variables`, `business_key` and `test`). |
-| Message | `POST /api/v1/portfolio/processes/<id>/messages/` with `name`, `correlation_key`, `payload` and optionally `test`. The message goes to the one element waiting for that name and key, else starts an instance at the message start (the key becomes its business key and the payload its variables). An `Idempotency-Key` header makes a repeated call return the first result; the same key with another message is refused with 422. Several waiting elements answer 409, nothing waiting 404. |
+| Message | `POST /api/v1/portfolio/processes/<id>/messages/` with `name`, `correlation_key`, `payload` and optionally `test`. The message goes to the one element waiting for that name and key, else starts an instance at the message start (the key becomes its business key and the payload its variables). An `Idempotency-Key` header makes a repeated call return the first result (the key is remembered for the [retention period](#retention-of-finished-instances)); the same key with another message is refused with 422. Several waiting elements answer 409, nothing waiting 404. |
 | Timer | At its date, after its duration from the deployment, or on each cycle repetition. A start missed while the worker was down fires once and moves to its next time. |
 | `task.created` | A message start with this trigger starts when a platform task is created, optionally only for one task template. |
 | `record.created`, `record.updated` | A conditional start for tasks, projects, change assessments or contracts. The record's fields are the `record` variable. With a condition, an update starts the process only when the condition turns from false to true. |
@@ -104,7 +104,7 @@ The owner and the unit of a process decide who operates its instances and whom t
 - A process cannot be **retired** while it has running instances.
 - Each instance runs to its end on the deployment it started with, whatever version is adopted later.
 
-Operators (the process owner or process managers of its unit) cancel instances and settle incidents on the instance page: **Retry** enters the element again, **Resolve** ends that path. The API lists incidents with `retryable`, true when Retry is offered. An unexpected error in a step (a bug or a missing record) rolls that step back and opens an INTERNAL incident, with the error logged in full; the instance keeps running otherwise.
+Operators (the process owner or process managers of its unit) cancel instances and settle incidents on the instance page: **Retry** enters the element again, **Resolve** ends that path. Each is its own audit event, naming who did it: the cancellation with its reason, the retry, and the resolution with its note as the reason. A message accepted by a waiting instance is one too, recorded by its name and never its payload. The API lists incidents with `retryable`, true when Retry is offered. An unexpected error in a step (a bug or a missing record) rolls that step back and opens an INTERNAL incident, with the error logged in full; the instance keeps running otherwise.
 
 ## Who sees instance data
 
@@ -112,13 +112,21 @@ The data an instance holds (its variables, which copy record fields, task fields
 
 The API follows the page. Instance lists and the response of a start carry no variables; an instance's own `GET` returns them as `variables` to operators and `null` to the others, and incident `details` are `{}` for the others (MCP reads through the same API). A service account acts on its own roles, not on its owner's: to start instances or send messages it needs the process execute permission itself, for example through the governance manager role. The processing queue masks message payloads and call answers (`payload`, `body`) on its job pages.
 
+## Retention of finished instances
+
+A daily purge clears the data of the instances that ended more than `BPMS_RETENTION_DAYS` days ago (365 by default, see [configuration](../reference/configuration.md)): their variables, the details of their incidents and the correlation keys of their waits. It also deletes the engine's finished jobs older than that, whose payloads hold message payloads and call answers, and its notices (the process task, notify and incident notices). The instance with its state, business key and history, the incidents with their kind, message and state, and the audit trail stay. A running instance keeps its variables however long it runs. The purge runs while the processes module is disabled too, and backups keep their own copies under their own retention.
+
+A client's `Idempotency-Key` lives in its message job, so it is remembered for the same period: repeated later, the call is a new message. A failed job is deleted that long after it failed, so re-run failed jobs from the processing queue before.
+
 ## Monitoring
 
 Each real instance is an observed execution of its process, keyed `itprocess:<process id>`, written by the engine in the same transaction as the move. Its stays are the user, manual and receive tasks, call activities, subprocesses and intermediate catch events; the responsible of a task stay is the task assignee. The execution is completed when the instance completes and cancelled when it is terminated or fails, with that end as its outcome. A monitoring write that fails is logged and never stops the engine.
 
 The process page links to **Monitoring**, and the process appears under **Executable processes** in the monitoring panel next to the GovTIC workflows. Queues, stays, targets, late-work alerts (escalated to the process owner) and indicators prepared from observed executions work as for the [instrumented workflows](process-execution-monitoring.md). Executions of an executable process cannot be corrected: the engine's tokens are the record.
 
-The audit trail records each instance write with a sha256 digest of its variables (`sha256:<hex>` of their JSON with sorted keys) instead of their values: it shows when they changed without keeping payloads or personal data.
+The audit trail records each instance write with a keyed digest (`hmac-sha256:<hex>`: the HMAC-SHA256 of the JSON with sorted keys, keyed by `DJANGO_SECRET_KEY`) of the instance's variables and business key and of an incident's details instead of their values: it shows when they changed without keeping payloads, personal data or call answers, and nobody without the key can confirm a guess of a value. Rotating `DJANGO_SECRET_KEY` changes the digests once: unchanged values show one apparent change at the rotation, and the hash chain is unaffected (a repeated message `Idempotency-Key` still within the retention period is then refused with 422, as another message).
+
+What the engine writes in its steps is the system's (origin worker, no user). The people involved stay named in their own audit events (start, cancellation, retry, resolution) and in the records' own fields, such as the creator of a task.
 
 ## Limits of this version
 

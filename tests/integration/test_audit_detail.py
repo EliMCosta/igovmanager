@@ -233,6 +233,20 @@ def test_link_controls_audit_action_is_translated():
     assert action_label("WORKFLOW_LINK_CONTROLS") == "Controls linked"
 
 
+def test_process_engine_audit_actions_are_told_apart_in_words():
+    from django.utils.translation import override
+
+    labels = {
+        "WORKFLOW_BPMS_INCIDENT_RETRIED": ("Incident retried", "Nova tentativa do incidente"),
+        "WORKFLOW_BPMS_INCIDENT_RESOLVED": ("Incident resolved", "Incidente resolvido"),
+        "WORKFLOW_BPMS_MESSAGE_ACCEPTED": ("Message accepted", "Mensagem aceita"),
+    }
+    for action, (english, portuguese) in labels.items():
+        assert action_label(action) == english
+        with override("pt-br"):
+            assert action_label(action) == portuguese
+
+
 def test_audit_summary_resolves_the_record_name_for_several_ids(client, unit, user_factory):
     auditor = user_factory(role=Role.AUDITOR)
     supplier = Supplier.objects.create(legal_name="Summary Supplier")

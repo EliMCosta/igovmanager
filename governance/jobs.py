@@ -289,6 +289,14 @@ def bpms_start_timers(payload):
     return start_timers()
 
 
+@job_handler("bpms.purge")
+def bpms_purge(payload):
+    # Not gated on the processes module: retention applies to the data already held while it is disabled.
+    from governance.services.bpms_engine import purge
+
+    return purge()
+
+
 @job_handler("process_monitoring.maintain")
 def process_monitoring_maintain(payload):
     from governance.services.process_execution import maintain

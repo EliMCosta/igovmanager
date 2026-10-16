@@ -56,6 +56,9 @@ def schedule_periodic_jobs() -> int:
         "process_monitoring.alerts", unique_key=f"process-monitoring-alerts:{today}", priority=43
     )
     created += int(was_created)
+    # Daily: finished process instances lose their data once the retention period has passed.
+    _, was_created = BackgroundJob.enqueue("bpms.purge", unique_key=f"bpms-purge:{today}", priority=49)
+    created += int(was_created)
     _, was_created = BackgroundJob.enqueue(
         "contract.renewal_alerts",
         unique_key=f"contract-renewal-alerts:{today}",

@@ -14,7 +14,7 @@ from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import planned_critical, release_version, run_stage
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, implement, run_jobs
+from tests.support.bpms import adopt, implement, run_jobs, timer
 from tests.support.planning_helpers import plan_execution
 from work import services as work
 from work.models import Task, TaskFieldDefinition, TaskTemplate
@@ -781,32 +781,39 @@ def test_owner_adoption_locks_the_graph_before_the_process_row(actors, process):
         bpm.transition(owner, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
 
 
-def test_the_audit_trail_keeps_a_digest_of_the_variables_not_their_values(actors, process):
+SET_SEEN = element(
+    "serviceTask",
+    "ST-0172",
+    '<bpmn:extensionElements><govtic:param name="seen" value="true" /></bpmn:extensionElements>',
+    govtic__action="set",
+)
+
+
+def test_the_audit_trail_keeps_a_keyed_digest_of_the_variables_and_business_key_not_their_values(
+    actors, process
+):
     import hashlib
     import json
 
-    deploy(
-        actors,
-        process,
-        chain(
-            ("startEvent", "SE-0171"),
-            element(
-                "serviceTask",
-                "ST-0172",
-                '<bpmn:extensionElements><govtic:param name="seen" value="true" /></bpmn:extensionElements>',
-                govtic__action="set",
-            ),
-            ("endEvent", "EE-0173"),
-        ),
+    from django.utils.crypto import salted_hmac
+
+    deploy(actors, process, chain(("startEvent", "SE-0171"), SET_SEEN, ("endEvent", "EE-0173")))
+    instance = begin(
+        actors[0], process, variables={"taxpayer": "123.456.789-00"}, business_key="TAXPAYER-4411"
     )
-    instance = begin(actors[0], process, variables={"taxpayer": "123.456.789-00"})
     events = AuditEvent.objects.filter(object_type="governance.processinstance", object_id=str(instance.pk))
-    assert "123.456.789-00" not in json.dumps([[event.before, event.after] for event in events])
+    trail = json.dumps([[event.before, event.after, event.metadata] for event in events])
+    assert "123.456.789-00" not in trail and "TAXPAYER-4411" not in trail
 
-    def digest(values):
-        return "sha256:" + hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+    def digest(values):  # keyed with the secret key, so a guessed value cannot be confirmed without it
+        text = json.dumps(values, sort_keys=True)
+        return "hmac-sha256:" + salted_hmac("core.audit.digest", text, algorithm="sha256").hexdigest()
 
-    assert events.get(action="CREATE").after["variables"] == digest({"taxpayer": "123.456.789-00"})
+    created = events.get(action="CREATE").after
+    assert created["variables"] == digest({"taxpayer": "123.456.789-00"})
+    assert created["business_key"] == digest("TAXPAYER-4411")
+    plain = hashlib.sha256(json.dumps({"taxpayer": "123.456.789-00"}, sort_keys=True).encode())
+    assert plain.hexdigest() not in trail
     merged = next(
         event
         for event in events.filter(action="UPDATE")
@@ -816,6 +823,39 @@ def test_the_audit_trail_keeps_a_digest_of_the_variables_not_their_values(actors
         digest({"taxpayer": "123.456.789-00"}),
         digest({"taxpayer": "123.456.789-00", "seen": True}),
     )
+
+
+def test_engine_writes_are_the_systems_not_those_of_who_started_the_job_chain(actors, process):
+    from core.audit import audit_actor_id
+
+    owner = actors[0]
+    deploy(
+        actors,
+        process,
+        chain(
+            ("startEvent", "SE-0181"),
+            SET_SEEN,
+            element("intermediateCatchEvent", "IC-0183", timer("IC-0183", "duration", "PT1H")),
+            ("endEvent", "EE-0184"),
+        ),
+    )
+    request = audit_actor_id.set(owner.pk)  # the owner's request starts the instance, the worker runs it
+    try:
+        instance = engine.start(owner, process)
+        run_jobs()
+        assert audit_actor_id.get() == owner.pk  # the step restores who was current
+    finally:
+        audit_actor_id.reset(request)
+    events = AuditEvent.objects.filter(object_type="governance.processinstance", object_id=str(instance.pk))
+    assert [events.get(action=action).actor for action in ("CREATE", "WORKFLOW_BPMS_INSTANCE_STARTED")] == [
+        owner,
+        owner,
+    ]  # written by the start itself
+    moved = events.filter(action="UPDATE")
+    assert moved.exists() and not moved.exclude(actor=None).exists()
+    # What the engine enqueues carries no actor either; the job it answers keeps who asked.
+    assert BackgroundJob.objects.get(unique_key=f"bpms-start:{instance.pk}").actor_id == owner.pk
+    assert BackgroundJob.objects.get(unique_key__startswith="bpms-timer:").actor_id is None
 
 
 def test_an_unexpected_error_in_a_step_is_an_internal_incident_and_the_job_succeeds(

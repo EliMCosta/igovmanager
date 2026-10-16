@@ -106,7 +106,9 @@ class ProcessInstance(TimeStampedUUIDModel):
     started_at = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)
 
-    audit_digest_fields = {"variables"}  # the audit trail keeps their sha256 digest, not their content
+    # The audit trail can never be erased, so it keeps a keyed digest of the data, never the data: a
+    # business key is a reference typed by people and may identify a person.
+    audit_digest_fields = {"variables", "business_key"}
 
     class Meta:
         verbose_name = _("Process instance")
@@ -219,6 +221,8 @@ class ProcessIncident(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     resolved_at = models.DateTimeField(null=True, blank=True)
+
+    audit_digest_fields = {"details"}  # a call's answer excerpt and the operator's note
 
     class Meta:
         verbose_name = _("Process incident")

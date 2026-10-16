@@ -347,6 +347,8 @@ RELEASE_CALLBACK_BASE_URL = os.getenv("RELEASE_CALLBACK_BASE_URL", "")
 # Destinations of process connectors (service tasks and sends calling out over HTTPS).
 BPMS_ALLOWED_ORIGINS = set(filter(None, os.getenv("BPMS_ALLOWED_ORIGINS", "").split(",")))
 BPMS_ALLOWED_PRIVATE_ORIGINS = set(filter(None, os.getenv("BPMS_ALLOWED_PRIVATE_ORIGINS", "").split(",")))
+# Days a finished process instance keeps its variables, incident details, message keys, jobs and notices.
+BPMS_RETENTION_DAYS = int(os.getenv("BPMS_RETENTION_DAYS", "365"))
 
 # Recoverable credentials use independently provisioned keys, never SECRET_KEY.
 _encryption_inline = os.getenv("CREDENTIAL_ENCRYPTION_KEYS", "").strip()

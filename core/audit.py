@@ -3,7 +3,6 @@ from __future__ import annotations
 import contextvars
 import datetime
 import decimal
-import hashlib
 import json
 import logging
 import uuid
@@ -11,6 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from django.db import models, transaction
+from django.utils.crypto import salted_hmac
 from django.utils.functional import Promise
 
 audit_actor_id: contextvars.ContextVar[int | None] = contextvars.ContextVar("audit_actor_id", default=None)
@@ -55,15 +55,21 @@ def json_value(value: Any) -> Any:
     return value
 
 
+def digest(value: Any) -> str:
+    """A keyed digest (HMAC-SHA256 under the secret key) of the JSON of ``value``: it shows that a value
+    changed or stayed, and without the key nobody can confirm a guess of it, however little entropy it has."""
+    text = json.dumps(json_value(value), sort_keys=True)
+    return "hmac-sha256:" + salted_hmac("core.audit.digest", text, algorithm="sha256").hexdigest()
+
+
 def serialize_instance(instance: models.Model) -> dict[str, Any]:
-    """The audited values of a record. A model's ``audit_digest_fields`` are kept as a sha256 digest
-    of their JSON: tamper evidence without their content (payloads, personal data)."""
+    """The audited values of a record. A model's ``audit_digest_fields`` are kept as a keyed digest of
+    their JSON: tamper evidence without their content (payloads, personal data)."""
     data: dict[str, Any] = {}
     digested = getattr(instance, "audit_digest_fields", ())
     for field in instance._meta.concrete_fields:
         if field.name in digested:
-            value = json.dumps(json_value(field.value_from_object(instance)), sort_keys=True)
-            data[field.name] = "sha256:" + hashlib.sha256(value.encode()).hexdigest()
+            data[field.name] = digest(field.value_from_object(instance))
             continue
         if isinstance(field, models.FileField):
             value = field.value_from_object(instance)

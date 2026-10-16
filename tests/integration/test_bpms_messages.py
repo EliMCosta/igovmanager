@@ -1,9 +1,11 @@
+import json
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from core.jobs import handlers
-from core.models import BackgroundJob, Role
+from core.models import AuditEvent, BackgroundJob, Role
 from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.access_tokens import bearer, service_token
@@ -100,6 +102,28 @@ def test_a_receive_task_and_a_catch_event_take_their_messages_by_business_key_or
         {"order": 42, "amount": 10, "carrier": "Post"},
     )
     assert not instance.subscriptions.filter(active=True).exists()
+
+
+def test_an_accepted_message_is_recorded_with_its_name_and_never_its_payload(actors, process):
+    owner = actors[0]
+    deploy(actors, process, chain(("startEvent", "SE-0661"), catch("IC-0662"), ("endEvent", "EE-0663")))
+    instance = begin(owner, process, business_key="TAXPAYER-4411")
+    message = {"name": "paid", "key": "TAXPAYER-4411", "payload": {"card": "CARD-9021"}}
+    first = engine.correlate(owner, process, idempotency_key="K-1", **message)
+    run_jobs()
+    accepted = AuditEvent.objects.filter(action="WORKFLOW_BPMS_MESSAGE_ACCEPTED")
+    event = accepted.get()
+    assert (event.object_type, event.object_id, event.actor, event.metadata) == (
+        "governance.processinstance",
+        str(instance.pk),
+        owner,
+        {"message": "paid"},
+    )
+    assert engine.correlate(owner, process, idempotency_key="K-1", **message) == first
+    assert accepted.count() == 1  # a repeated Idempotency-Key is not a second acceptance
+    events = AuditEvent.objects.filter(object_id=str(instance.pk))
+    trail = json.dumps(list(events.values_list("before", "after", "metadata")))
+    assert "CARD-9021" not in trail and "TAXPAYER-4411" not in trail
 
 
 def test_two_waiting_instances_make_a_message_ambiguous(actors, process):
@@ -254,6 +278,12 @@ def test_a_send_task_delivers_to_another_process_receive_task(actors, process, t
     waiting.refresh_from_db()
     assert (waiting.state, waiting.variables) == ("COMPLETED", {"ref": "R-9", "amount": 10})
     assert BackgroundJob.objects.get(unique_key=f"bpms-send:{sent.tokens.get(element_id='SD-0662').pk}")
+    accepted = AuditEvent.objects.get(action="WORKFLOW_BPMS_MESSAGE_ACCEPTED")  # a send is the system's
+    assert (accepted.object_id, accepted.actor, accepted.metadata) == (
+        str(waiting.pk),
+        None,
+        {"message": "paid"},
+    )
 
 
 def test_a_send_starts_another_process_at_its_message_start_and_a_refusal_is_an_incident(

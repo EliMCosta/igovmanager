@@ -49,7 +49,7 @@
     "governance/services/execution_authority.py#guard_source_save": "6a1bcb890dc197375eefa530103a104ec992e017b68394d2ad1734745a6c3242"
   },
   "audit-inspection": {
-    "core/audit.py": "938fd1dc7f3ff8033e3ae5382c095c483684dc1db047708aaec4f4f6bf01b630",
+    "core/audit.py": "6364ed1a9d3c6395db59e96935b6a5362bf870d2a52b414153ad7d616ba8163f",
     "core/management/commands/verify_audit.py": "35ee1095e6cfaed6557e3c93f0c5a601eefd601a5a9778639261f9ce61da6180"
   },
   "budget-appropriations": {
