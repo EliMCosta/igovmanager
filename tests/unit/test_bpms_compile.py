@@ -1589,12 +1589,15 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
     # connectors.
     with django_assert_num_queries(7):
         rows = describe(graph, unit=unit)
+    # In flow order, breadth-first from the starts: the boundary event after its task, the gateway's paths
+    # in the order they are tried.
     assert [(row["code"], row["kind"], row["settings"]) for row in rows] == [
         (
             "SE-0001",
             "Conditional Start Event",
             [("Starts on", "Task · created"), ("Task template", "Intake")],
         ),
+        ("SE-0023", "Start Event", [("Starts on", "A person or the API"), ("Start form", "Intake")]),
         (
             "UT-0002",
             "User Task",
@@ -1616,6 +1619,7 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
             "Exclusive Gateway",
             [("→ Register (ST-0005)", "amount > 10"), ("→ Tell (ST-0006)", "otherwise")],
         ),
+        ("EE-0013", "End Event", []),
         (
             "ST-0005",
             "Service Task · HTTP call",
@@ -1647,7 +1651,6 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
             [("Event", "Task · Status becomes · Completed"), ("Record", "case")],
         ),
         ("IC-0009", "Timer Intermediate Catch Event", [("When", "Every 1 month, 12 times")]),
-        ("EE-0013", "End Event", []),
         (
             "CA-0014",
             "Call Activity",
@@ -1657,9 +1660,37 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
                 ("Unit", str(unit)),
             ],
         ),
-        ("SE-0023", "Start Event", [("Starts on", "A person or the API"), ("Start form", "Intake")]),
     ]
-    assert rows[1]["name"] == "Check"
+    assert rows[2]["name"] == "Check"
+
+
+@pytest.mark.django_db
+def test_the_run_summary_follows_the_flow_whatever_the_codes_say():
+    """Change element recodes an element on save, so codes need not follow the flow: the rows go breadth-first
+    from the starts, a subprocess's steps and then an activity's boundary events right after it, and what no
+    path reaches last, by code."""
+    from governance.services.bpms_summary import describe
+
+    inner = chain(("startEvent", "SE-0002"), ("task", "T-0001"), ("endEvent", "EE-0003"))
+    body = (
+        element("startEvent", "SE-0010")
+        + element("subProcess", "SP-0020", inner)
+        + element("userTask", "UT-0005", govtic__performer="starter")
+        + element("boundaryEvent", "BE-0006", TIMER.format("P2D"), attachedToRef="UT-0005")
+        + element("endEvent", "EE-0004")
+        + element("endEvent", "EE-0007")
+        + element("task", "T-0099")  # reached by nothing, which approval refuses
+        + flow("SF-0011", "SE-0010", "SP-0020")
+        + flow("SF-0012", "SP-0020", "UT-0005")
+        + flow("SF-0013", "UT-0005", "EE-0004")
+        + flow("SF-0014", "BE-0006", "EE-0007")
+    )
+    graph, found = compiled(definitions(body), unit=None)
+    assert [problem["element"] for problem in found] == ["T-0099"]
+    assert [row["code"] for row in describe(graph, unit=None)] == [
+        *("SE-0010", "SP-0020", "SE-0002", "T-0001", "EE-0003"),
+        *("UT-0005", "BE-0006", "EE-0004", "EE-0007", "T-0099"),
+    ]
 
 
 @pytest.mark.django_db

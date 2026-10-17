@@ -3,6 +3,7 @@ compiled graph for the people who approve, adopt and operate it (a module apart 
 validates, while this only says what the graph holds)."""
 
 import re
+from collections import deque
 
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext as _
@@ -182,9 +183,9 @@ def describe(graph, *, unit):
     """What the deployment of ``graph`` does, step by step: one row per element with its code, name, kind
     and settings, (label, value) pairs in the panel's words, of the process unit ``unit``.
 
-    Rows follow the elements' codes, the order they were drawn in (a stored graph keeps no order); records
-    are named, not given by id; a value is shown as the model writes it and never as an instance has it,
-    and what an HTTP call, a send or a call passes, or a set writes, only by its names."""
+    Rows follow the flow (``_flow_order``); records are named, not given by id; a value is shown as the model
+    writes it and never as an instance has it, and what an HTTP call, a send or a call passes, or a set
+    writes, only by its names."""
     names = _names(graph)
     return [
         {
@@ -193,10 +194,38 @@ def describe(graph, *, unit):
             "kind": _kind(graph["nodes"][ident]),
             "settings": _settings(graph, ident, names, unit),
         }
-        for ident in sorted(
-            graph["nodes"], key=lambda ident: (code_number(ident) is None, code_number(ident) or 0)
-        )
+        for ident in _flow_order(graph)
     ]
+
+
+def _flow_order(graph):
+    """The element ids breadth-first from the starts along the flows (a gateway's in the order they are tried),
+    each subprocess's steps and then each activity's boundary events right after it; what no path reaches
+    last, by code. Codes need not follow the flow: Change element recodes an element on save. A stored graph
+    keeps the order of its lists only (starts, flows out, boundary events), never of its nodes."""
+    nodes, flows = graph["nodes"], graph["flows"]
+    by_code = sorted(nodes, key=lambda ident: (code_number(ident) is None, code_number(ident) or 0))
+    order = {}  # the ids met, in order
+
+    def walk(queue):
+        queue = deque(queue)
+        while queue:
+            ident = queue.popleft()
+            if ident in order or ident not in nodes:
+                continue
+            for step in (ident, *graph["boundaries"].get(ident, ())):
+                node = order[step] = nodes[step]
+                if node["kind"] == "subProcess":
+                    walk(
+                        inner
+                        for inner in by_code
+                        if nodes[inner]["scope"] == step and nodes[inner]["kind"] == "startEvent"
+                    )
+                out = sorted(node["out"], key=lambda flow: flow == node["default"])  # the default last
+                queue.extend(flows[flow]["dst"] for flow in out)
+
+    walk(graph["starts"])
+    return [*order, *(ident for ident in by_code if ident not in order)]
 
 
 def _performer(value, names, lane=None):
