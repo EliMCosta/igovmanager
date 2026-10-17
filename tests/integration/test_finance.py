@@ -11,9 +11,13 @@ from core.models import AccessRole, Role, RoleAssignment
 from governance import models as m
 from governance.services import finance, finance_imports
 from governance.templatetags.govtic import record_code
+from tests.integration.test_contract_plan_budget import charged as _charged
+from tests.support.contract_integrity import contract_case as _contract_case
 from tests.support.contract_integrity import financial_entry, month_period
 from tests.support.planning_workspace import planning_case as _planning_case
 
+charged = _charged
+contract_case = _contract_case
 planning_case = _planning_case
 
 pytestmark = pytest.mark.django_db
@@ -1350,3 +1354,88 @@ def test_contract_page_treats_a_non_ascii_digit_year_as_no_year(unit, user_facto
 
 def test_ledger_filter_ignores_a_non_ascii_digit_year():
     assert list(finance.filter_entries(m.FinancialEntry.objects.all(), year="²")) == []
+
+
+def test_blank_entry_type_on_a_direct_expense_is_a_form_error(unit, user_factory, client):
+    appropriation = _appropriation(unit, code="BLANK-1")
+    supplier = m.Supplier.objects.create(legal_name="Blank type supplier")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    response = client.post(
+        reverse("management:finance-entry-create"),
+        {
+            "entry_type": "",
+            "supplier": str(supplier.pk),
+            "description": "Licences",
+            "appropriation": str(appropriation.pk),
+            "reference": "NE-BLANK",
+            "amount": "100",
+            "fiscal_year": str(YEAR),
+            "occurred_on": TODAY.isoformat(),
+        },
+    )
+    assert response.status_code == 200
+    assert "entry_type" in response.context["form"].errors
+    assert not m.FinancialEntry.objects.exists()
+
+
+def test_blank_entry_type_on_a_direct_expense_is_a_form_error_in_admin(unit, user_factory, client):
+    appropriation = _appropriation(unit, code="BLANK-2")
+    supplier = m.Supplier.objects.create(legal_name="Blank admin supplier")
+    staff = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    staff.is_staff = True
+    staff.save(update_fields=["is_staff"])
+    client.force_login(staff)
+    response = client.post(
+        reverse("admin:governance_financialentry_add"),
+        {
+            "contract": "",
+            "entry_type": "",
+            "supplier": str(supplier.pk),
+            "description": "Licences",
+            "appropriation": str(appropriation.pk),
+            "reference": "NE-BLANK-ADMIN",
+            "amount": "100",
+            "fiscal_year": str(YEAR),
+            "occurred_on": TODAY.isoformat(),
+            "process_reference": "",
+            "notes": "",
+        },
+    )
+    assert response.status_code == 200
+    assert "entry_type" in response.context["adminform"].form.errors
+    assert not m.FinancialEntry.objects.exists()
+
+
+def test_blank_entry_type_on_a_contract_with_a_plan_item_is_a_form_error(charged, client):
+    manager, approver, revision, action, item, contract = charged
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:financial-create", args=[contract.pk]),
+        {
+            "entry_type": "",
+            "budget_item": str(item.pk),
+            "reference": "NE-BLANK-ITEM",
+            "amount": "100",
+            "fiscal_year": str(item.fiscal_year),
+            "occurred_on": TODAY.isoformat(),
+        },
+    )
+    assert response.status_code == 200
+    assert "entry_type" in response.context["form"].errors
+    assert not m.FinancialEntry.objects.filter(reference="NE-BLANK-ITEM").exists()
+
+
+def test_unknown_entry_type_is_a_validation_error_not_a_crash(unit):
+    entry = m.FinancialEntry(
+        supplier=m.Supplier.objects.create(legal_name="Unknown type supplier"),
+        appropriation=_appropriation(unit, code="UNKNOWN-1"),
+        description="Licences",
+        entry_type="BOGUS",
+        amount=Decimal("10"),
+        reference="NE-UNKNOWN",
+        occurred_on=TODAY,
+        fiscal_year=YEAR,
+    )
+    with pytest.raises(ValidationError) as exc:
+        entry.full_clean()
+    assert "entry_type" in exc.value.message_dict

@@ -847,6 +847,9 @@ class FinancialEntry(TimeStampedUUIDModel):
         from governance.models import budget_item_lineage, current_budget_item
 
         super().clean()
+        # A blank or unknown type is already a field error, and no rule below can read it.
+        if self.entry_type not in FinancialEntryType.values:
+            return
         # Legacy adjustments retain their balance effect; reversals identify their original entry.
         if self.amount is not None and (
             self.amount == 0 if self.entry_type == FinancialEntryType.ADJUSTMENT else self.amount <= 0
