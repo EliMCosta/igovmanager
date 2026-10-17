@@ -14,6 +14,7 @@ from core.models import (
     Notification,
     OrganizationUnit,
     Role,
+    RoleAssignment,
     UserIdentity,
 )
 from governance import models as m
@@ -111,9 +112,17 @@ def test_a_generic_task_passes_through_and_a_path_without_flows_ends_implicitly(
 def test_user_and_manual_tasks_reach_their_performers_and_completion_merges_variables(
     actors, process, user_factory
 ):
+    from work.models import TaskPoolPolicy
+
     owner, starter = actors
-    clerk = user_factory(unit=process.unit)  # a person of the unit line, as a user performer must be
+    # A person of the unit line who carries out tasks in the task unit, as a user performer must be.
+    clerk = user_factory(role=Role.GOVERNANCE_MANAGER, unit=process.unit)
     role = AccessRole.objects.get(pk="BPM_TEST")
+    # Adoption needs the pools the process gives tasks to open.
+    for requirement in ({"required_role": role}, {"required_capability_id": "portfolio.processes.update"}):
+        TaskPoolPolicy.objects.create(
+            unit=process.unit, self_claim_enabled=True, configured_by=owner, **requirement
+        )
     template = TaskTemplate.objects.create(name="Intake")
     TaskFieldDefinition.objects.create(template=template, key="risk", label="Risk")
     branches = {
@@ -225,8 +234,10 @@ def test_an_expression_performer_must_be_an_active_person_of_the_unit_line(
 def test_a_user_performer_outside_the_unit_line_opens_an_expression_incident(
     actors, process, user_factory, other_unit
 ):
-    outsider = user_factory(unit=other_unit)  # holds a role, but in a sibling unit
+    outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=process.unit)
     deploy(actors, process, ONE_TASK.replace('"owner"', f'"user:{outsider.pk}"'))
+    # Approval took a person who carries out tasks in the unit; their role moved to a sibling unit since.
+    RoleAssignment.objects.filter(user=outsider).update(unit=other_unit)
     incident = begin(actors[0], process).incidents.get()
     assert (incident.kind, incident.message) == (
         "EXPRESSION",

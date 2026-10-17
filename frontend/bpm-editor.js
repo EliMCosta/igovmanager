@@ -22,9 +22,20 @@ if (root) {
   const status = root.querySelector('[data-bpm-status]');
   const saveButton = root.querySelector('[data-bpm-save]');
   const source = root.querySelector('[data-bpm-source]');
+  // What approval would refuse in the saved model, each { element, text }, from the server; null when the
+  // model does not run on the platform.
+  let problems = config.problems || [];
+  const processOf = node => { while (node && node.$type !== 'bpmn:Process') node = node.$parent; return node; };
   const rules = { 'start-event-required': startEvent, 'end-event-required': endEvent,
-    'no-disconnected': noDisconnected, 'label-required': labelRequired };
-  const linting = { bpmnlint: { config: { rules: Object.fromEntries(Object.keys(rules).map(key => [key, 'warn'])) },
+    'no-disconnected': noDisconnected, 'label-required': labelRequired,
+    // The server's problems as badges on their elements; the linter runs the rules again on each change.
+    platform: () => ({ check(node, reporter) {
+      for (const problem of problems) if (problem.element === node.id) reporter.report(node.id, problem.text);
+    } }),
+    'typed-task': () => ({ check(node, reporter) {
+      if (node.$type === 'bpmn:Task' && processOf(node)?.isExecutable) reporter.report(node.id, 'Only recorded: a generic task does nothing on the platform.');
+    } }) };
+  const linting = { bpmnlint: { config: { rules: Object.fromEntries(Object.keys(rules).map(key => [key, key === 'platform' ? 'error' : 'warn'])) },
     resolver: { resolveRule(pkg, name) { if (pkg !== 'bpmnlint' || !rules[name]) throw new Error('Unknown modeling rule'); return rules[name]; } } }, active: true };
   // The properties panel and linter read their texts through `translate`; the page supplies them translated.
   const texts = JSON.parse(document.getElementById('bpm-translations')?.textContent || '{}');
@@ -110,6 +121,7 @@ if (root) {
       if (!result.ok) throw new Error(data.error || root.dataset.failed);
       config.version = data.version;
       document.querySelectorAll('[data-bpm-decision] [name=version], [data-bpm-version]').forEach(input => { input.value = data.version; });
+      showProblems(data.problems);
       dirty = sequence !== atSave;
       if (data.xml && !dirty) {
         // The server coded some elements: show its version, keeping the view.
@@ -119,11 +131,36 @@ if (root) {
         modeler.get('canvas').viewbox(viewbox);
         if (source) source.value = data.xml;
       } else if (source && !dirty) source.value = xml;
+      modeler.get('linting').update();
       announce(dirty ? root.dataset.unsaved : root.dataset.saved);
       return !dirty;
     } catch (error) { announce(`${root.dataset.failed} ${error.message}`, true); return false; }
     finally { busy = false; saveButton.disabled = !dirty; }
   };
+  // The problem list under the diagram: each item selects its element and scrolls it into view.
+  const problemList = root.querySelector('[data-bpm-problems]');
+  const showProblems = list => {
+    problems = list || [];
+    if (!problemList) return;
+    problemList.hidden = !list;
+    const items = problemList.querySelector('ul');
+    items.replaceChildren(...problems.map(({ element, text }) => {
+      const item = document.createElement('li');
+      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'bpm-problem', textContent: text });
+      button.dataset.element = element || '';
+      item.append(button);
+      return item;
+    }));
+    items.hidden = !problems.length;
+    problemList.querySelector('[data-bpm-problems-none]').hidden = !!problems.length;
+  };
+  problemList?.addEventListener('click', event => {
+    const element = loaded && modeler.get('elementRegistry').get(event.target.closest('[data-element]')?.dataset.element || '');
+    if (!element) return;
+    modeler.get('selection').select(element);
+    modeler.get('canvas').scrollToElement(element);
+    root.querySelector('[data-bpm-canvas]').scrollIntoView({ block: 'nearest' });
+  });
   // Numbering continues after the highest code in the diagram (a reload, an imported file).
   modeler.on('import.parse.complete', ({ elementsById = {} }) => {
     for (const id of Object.keys(elementsById)) nextCode = Math.max(nextCode, (Number(/^[A-Z]{1,3}-(\d{4,})$/.exec(id)?.[1]) || 0) + 1);

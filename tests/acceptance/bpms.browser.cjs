@@ -1,6 +1,6 @@
 // One executable process journey, in steps the test runs the engine's jobs between:
 // start (the modeler's codes and Execution group, saving an initial value and a record-event start, also
-// after the replace menu, then a start from the process page),
+// after the replace menu, a problem shown on the diagram and in the list, then a start from the process page),
 // task (complete the task with its custom field), result (instance page and monitoring).
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -77,8 +77,28 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.SE-0961');
       await expect(startsOn).toHaveValue('work.task');
       await page.screenshot({ path: `${data.artifacts}/modeler-record-start.png`, fullPage: true });
+      // A draft saves with its problems: a badge on the element and an item of the list, which selects it.
+      const task = page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]');
+      await task.click();
+      const performer = execution.locator('[data-entry-id="govtic-performer"] select');
+      await performer.selectOption('');
       await page.locator('[data-bpm-save]').click();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
+      const problem = 'Approve request (UT-0962): Choose who performs this task.';
+      const badge = page.locator('.djs-overlays[data-container-id="UT-0962"] .bjsl-overlay');
+      await badge.hover();
+      await expect(badge.locator('li[data-rule="platform"] .message')).toHaveText(problem);
+      await expect(badge.locator('li[data-rule="platform"] .rule')).toBeHidden();
+      await page.screenshot({ path: `${data.artifacts}/modeler-problems.png`, fullPage: true });
+      await startEvent.click();
+      await page.locator('[data-bpm-problems]').getByRole('button', { name: problem }).click();
+      await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.UT-0962');
+      await performer.selectOption('user');
+      await execution.locator('[data-entry-id="govtic-performer-user"] select').selectOption(String(data.owner));
+      await page.locator('[data-bpm-save]').click();
+      await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
+      await expect(badge.locator('li[data-rule="platform"]')).toHaveCount(0);  // the library's own warnings stay
+      await expect(page.locator('[data-bpm-problems-none]')).toBeVisible();
 
       await go(data.process);
       const section = page.locator('#execution');

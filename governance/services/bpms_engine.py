@@ -145,6 +145,23 @@ def deployments(processes):
     )
 
 
+def waited_messages(processes):
+    """{process code: [message names]} the live or pilot deployment of each process waits for: what a send to
+    it may name. A process without either is absent; one whose versions wait for no message maps to []."""
+    names = {}
+    for code, graph in deployments(processes).values_list("process__code", "graph"):
+        found = names.setdefault(code, set())
+        for node in graph["nodes"].values():
+            event = node["event"] or {}
+            if (
+                node["kind"] in {"startEvent", "receiveTask", "intermediateCatchEvent", "boundaryEvent"}
+                and event.get("type") == "message"
+                and event.get("message")
+            ):
+                found.add(event["message"])
+    return {code: sorted(found) for code, found in names.items()}
+
+
 def live_triggers():
     """Start triggers of the deployments in force of processes that start instances."""
     return m.ProcessStartTrigger.objects.filter(
@@ -688,9 +705,9 @@ def _refusal(trigger, process, record, values):
 
 def _unlike(trigger, record):
     """Why a record started by hand is not one its event describes, or "": it has the person or the state its
-    event names (any record was created), and a date event skips an ended record as the daily job does, but
-    not one whose day is past: a recovery may come late."""
-    kind = trigger.message_name.partition(":")[0]
+    event names (any record was created), and a date event needs its date and skips an ended record as the
+    daily job does, but not one whose day is past: a recovery may come late."""
+    kind, _sep, rest = trigger.message_name.partition(":")
     if kind in {"received", "state"} and not bpms_events.holds(
         trigger.object_type, trigger.message_name, serialize_instance(record)
     ):
@@ -698,6 +715,11 @@ def _unlike(trigger, record):
             "event": bpms_events.describe(trigger.object_type, trigger.message_name)
         }
     if kind == "date":
+        field = rest.partition(":")[0]
+        if getattr(record, field) is None:
+            return _("The record has no “%(field)s”.") % {
+                "field": capfirst(record._meta.get_field(field).verbose_name)
+            }
         for name, states in bpms_events.CATALOG[trigger.object_type].ended.items():
             if getattr(record, name) in states:
                 return _("Date events skip ended records (%(field)s: %(value)s).") % {
@@ -756,8 +778,12 @@ def in_reach(process):
 
 
 def startable(trigger, records):
-    """``records`` without those a start of ``trigger`` refuses for what they are: the engine's own tasks and,
-    when the trigger is limited to a task template, the tasks of another one."""
+    """``records`` without those a start of ``trigger`` refuses for what they are: the engine's own tasks,
+    when the trigger is limited to a task template, the tasks of another one and, for a date event, the
+    records without its date."""
+    kind, _sep, rest = trigger.message_name.partition(":")
+    if kind == "date":
+        records = records.filter(**{f"{rest.partition(':')[0]}__isnull": False})
     if trigger.object_type == "work.task":
         records = records.exclude(source_type=SOURCE)
         if template := trigger.filter.get("template"):

@@ -9,9 +9,10 @@ from django.utils import timezone
 
 from core.models import AccessRole, AuditEvent, Capability, OrganizationUnit, Role, RoleAssignment
 from governance import models as m
+from governance.management_views.process_instances import start_records
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
-from tests.support.bpm import another
+from tests.support.bpm import another, approve, start
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element
 from tests.support.bpms import (
@@ -514,3 +515,65 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     assert not any("Purchase request" in page for page in pages)
     assert all("<th>Business key</th>" in page and f"<td>{task.pk}</td>" in page for page in pages[:2])
     assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]
+
+
+def test_a_draft_saves_with_its_problems_which_the_page_lists_and_a_submission_names_one_by_one(
+    client, actors, process
+):
+    owner, reviewer = actors
+    cycle = start(owner, process)
+    approve(owner, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    revision = cycle.revisions.get(purpose="TO_BE")
+    client.force_login(owner)
+    endpoint = reverse("management:bpm-model-data", args=[revision.pk])
+
+    def save(xml):
+        revision.refresh_from_db()
+        body = json.dumps({"version": revision.version, "xml": xml})
+        response = client.post(endpoint, body, content_type="application/json")
+        assert response.status_code == 200, response.content
+        return response.json()["problems"]
+
+    unassigned = ("userTask", "UT-0602", {"name": "Review"})
+    performer = "Review (UT-0602): Choose who performs this task."
+    action = "ST-0603: Choose the action of this service task."
+    assert save(flow_of(unassigned, ("serviceTask", "ST-0603"))) == [
+        {"element": "UT-0602", "text": performer},
+        {"element": "ST-0603", "text": action},
+    ]
+    page = client.get(reverse("management:bpm-model", args=[revision.pk]))
+    assert [p["element"] for p in page.context["editor_config"]["problems"]] == ["UT-0602", "ST-0603"]
+    assert (
+        f'<button type="button" class="bpm-problem" data-element="UT-0602">{performer}</button>' in page.text
+    )
+    # Approval refuses the same problems, each its own item.
+    revision.refresh_from_db()
+    refused = client.post(
+        reverse("management:bpm-model", args=[revision.pk]),
+        {"operation": "submit", "version": revision.version},
+    ).text
+    assert f"<li>{performer}</li>" in refused and f"<li>{action}</li>" in refused
+    assert save(flow_of(REVIEW)) == []
+    page = client.get(reverse("management:bpm-model", args=[revision.pk])).text
+    assert "<p data-bpm-problems-none>No problems in the saved model.</p>" in page
+    assert save(flow_of(REVIEW).replace('isExecutable="true"', 'isExecutable="false"')) is None
+
+
+def test_a_date_event_starts_by_hand_only_for_a_record_with_its_date(actors, process):
+    owner = actors[0]
+    dated = element(
+        "startEvent",
+        "SE-0802",
+        conditional("SE-0802"),
+        govtic__objectType="work.task",
+        govtic__trigger="date:due_date:0",
+    )
+    adopt(actors, process, definitions(chain(dated, ("endEvent", "EE-0819"))))
+    undated = new_task(owner, title="Undated request")
+    due = new_task(owner, title="Due request", due_date=timezone.localdate())
+    trigger = m.ProcessStartTrigger.objects.get(element_id="SE-0802")
+    offered = set(start_records(owner, process, trigger))
+    assert due in offered and undated not in offered  # the picker offers only dated records
+    with pytest.raises(ValidationError, match="The record has no “Due date”."):
+        engine.start(owner, process, element_id="SE-0802", subject=undated)
+    assert not process.instances.exists()

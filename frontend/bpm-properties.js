@@ -62,6 +62,10 @@ function Duration({ element, id, label, description, debounce, getValue, setValu
   ] });
 }
 
+// A button entry, such as "Remove unknown initial values".
+const Action = ({ id, label, onClick }) => jsx('div', { class: 'bio-properties-panel-entry', 'data-entry-id': id,
+  children: jsx('button', { type: 'button', class: 'ui-button ui-button-secondary', onClick, children: label }) });
+
 export default function ExecutionProperties(propertiesPanel, translate, config, modeling, bpmnFactory, commandStack, debounceInput) {
   propertiesPanel.registerProvider(500, this);
   Object.assign(this, { translate, modeling, bpmnFactory, commandStack, debounceInput,
@@ -159,12 +163,20 @@ ExecutionProperties.prototype.getGroups = function (element) {
       if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask'])) add('due', 'Due in', { ...attr('dueIn'), ...due });
       if (is(element, 'bpmn:UserTask')) {
         const start = entries.length;
-        for (const [key, label, type, values] of choices.fields?.[bo.get('govtic:template')] || []) {
+        const fields = choices.fields?.[bo.get('govtic:template')] || [];
+        for (const [key, label, type, values] of fields) {
           // The template's own field labels, not translated.
           add(`preset-${key}`, '', { ...param(key, 'govtic:Preset'), label, ...(type === 'CHOICE'
             ? { options: options(values.map(option => [option, option]), 'None') } : type === 'TEXT' ? { description: TEXT } : {}) });
         }
         presets = entries.splice(start);
+        // Values of fields the template no longer has active stay in the model, which approval refuses.
+        const known = new Set(fields.map(([key]) => key));
+        const kept = extensions('govtic:Preset').filter(item => known.has(item.name)).map(({ name, value }) => ({ name, value }));
+        if (kept.length < extensions('govtic:Preset').length) {
+          presets.push({ id: 'govtic-preset-unknown', component: Action, label: t('Remove unknown initial values'),
+            onClick: () => writeExtensions('govtic:Preset', kept) });
+        }
       }
       const action = is(element, 'bpmn:ServiceTask') && bo.get('govtic:action');
       if (is(element, 'bpmn:ServiceTask')) {

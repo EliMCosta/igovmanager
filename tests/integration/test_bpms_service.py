@@ -56,12 +56,22 @@ def service(ident, action, inner="", **attributes):
     return element("serviceTask", ident, inner, govtic__action=action, **attributes)
 
 
-def deploy(actors, process, *middle, boundary=None):
+def deploy(actors, process, *middle, boundary=None, task_start=False):
     """Start SE-0701 → ``middle`` → EE-0799; ``boundary`` (error ref) on the first middle element
-    leads to EE-0798."""
+    leads to EE-0798; ``task_start`` adds a start SE-0700 on a task event before the first one, which an
+    update record needs (no task of these tests becomes blocked, so ``begin`` makes the subject)."""
     body = chain(element("startEvent", "SE-0701"), *middle, element("endEvent", "EE-0799"))
+    first = middle[0].split('id="', 1)[1].split('"', 1)[0] if middle else None
+    if task_start:
+        body += element(
+            "startEvent",
+            "SE-0700",
+            '<bpmn:conditionalEventDefinition id="CED_0700" />',
+            govtic__objectType="work.task",
+            govtic__trigger="state:status:BLOCKED",
+        ) + flow("SF-0700", "SE-0700", first)
     if boundary:
-        host = middle[0].split('id="', 1)[1].split('"', 1)[0]
+        host = first
         reference = f' errorRef="{boundary}"' if boundary != "any" else ""
         body += element(
             "boundaryEvent",
@@ -352,6 +362,7 @@ def test_update_record_moves_the_task_the_instance_is_about(actors, process, act
         actors,
         process,
         service("ST-0702", "updateRecord", params(action=action, justification="By the process")),
+        task_start=True,
     )
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
     trial = begin(owner, process, about=subject, is_test=True)
@@ -366,7 +377,13 @@ def test_an_action_failing_is_the_error_service(actors, process, boundary):
     """A record that cannot be updated: caught by the task's own SERVICE or catch-all boundary, else
     a SERVICE incident."""
     owner = actors[0]
-    deploy(actors, process, service("ST-0702", "updateRecord", params(action="done")), boundary=boundary)
+    deploy(
+        actors,
+        process,
+        service("ST-0702", "updateRecord", params(action="done")),
+        boundary=boundary,
+        task_start=True,
+    )
     instance = begin(owner, process)
     if boundary:
         assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0798")
@@ -649,7 +666,7 @@ def test_an_update_record_action_that_is_no_task_action_at_run_time_is_the_error
 ):
     """Approval checks a plain action; one computed or filled in from the case is checked as the step runs."""
     owner = actors[0]
-    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)))
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)), task_start=True)
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
     instance = begin(owner, process, about=subject, variables={"tags": ["done"], "decision": "finish"})
     found = incident(instance)
@@ -662,7 +679,7 @@ def test_an_update_record_action_that_is_no_task_action_at_run_time_is_the_error
 @pytest.mark.parametrize(("action", "decision"), [("{decision}", "done"), ("=lower(decision)", "DONE")])
 def test_an_update_record_action_can_come_from_the_case(actors, process, action, decision):
     owner = actors[0]
-    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)))
+    deploy(actors, process, service("ST-0702", "updateRecord", params(action=action)), task_start=True)
     subject = work.create_task(actor=owner, title="Subject", assignee=owner, unit=process.unit)
     instance = begin(owner, process, about=subject, variables={"decision": decision})
     assert instance.state == "COMPLETED" and Task.objects.get(pk=subject.pk).status == "DONE"

@@ -1852,7 +1852,7 @@ def test_an_invalid_executable_model_lists_its_problems_at_submission(actors, pr
     _cycle, _delivery, revision = _design_executable(actors, process, _executable(performer=None))
     with pytest.raises(ValidationError) as caught:
         bpm.model_decision(author, revision, "submit", "", revision.version)
-    assert caught.value.messages == ["UT-0955: Choose who performs this task."]
+    assert caught.value.messages == ["Handle (UT-0955): Choose who performs this task."]
     revision.refresh_from_db()
     assert revision.state == "DRAFT"
 
@@ -1892,6 +1892,42 @@ def test_approving_an_executable_to_be_deploys_it_live_from_owner_adoption(actor
     cycle.refresh_from_db()
     bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
     assert deployment.is_live
+
+
+def test_adoption_waits_for_the_task_pools_the_version_gives_tasks_to_to_be_open(actors, process, client):
+    from urllib.parse import urlencode
+
+    from work.models import TaskPoolPolicy
+
+    author, reviewer = actors
+    role = AccessRole.objects.get(pk="BPM_TEST")
+    cycle, delivery, revision = _design_executable(actors, process, _executable(performer=f"role:{role.id}"))
+    approve(author, reviewer, revision)
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    closed = (
+        f"Open the task pool {process.unit.code} · {role.display_name}: the process gives it tasks that nobody "
+        "can take while it is closed."
+    )
+    query = urlencode({"unit": process.unit_id, "required_role": role.pk})
+    assert [(issue, issue.url) for issue in bpm.readiness(cycle, viewer=author)] == [
+        (closed, f"{reverse('management:pool-policy-create')}?{query}")
+    ]
+    with pytest.raises(ValidationError, match="Open the task pool"):
+        bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
+    client.force_login(author)
+    page = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).text
+    assert escape(closed) in page
+    # A policy that keeps self-claim off is edited to open the pool.
+    policy = TaskPoolPolicy.objects.create(unit=process.unit, required_role=role, configured_by=author)
+    edit = reverse("management:pool-policy-edit", args=[policy.pk])
+    assert [issue.url for issue in bpm.readiness(cycle, viewer=author)] == [edit]
+    TaskPoolPolicy.objects.filter(pk=policy.pk).update(self_claim_enabled=True)
+    assert bpm.readiness(cycle) == []
+    bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)
+    assert m.ProcessDeployment.objects.get(revision=revision).is_live
 
 
 def test_a_documentary_model_is_not_deployed(actors, process, client):

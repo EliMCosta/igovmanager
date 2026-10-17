@@ -69316,8 +69316,8 @@ msgstr "Esta expressão não pode ser avaliada: %(error)s"
 msgid "“in” needs a text, a list or a record on its right."
 msgstr "“in” exige um texto, uma lista ou um registro à direita."
 
-msgid "Choose the performer: starter, owner, user:, role:, capability: or an =expression."
-msgstr "Escolha o executor: starter, owner, user:, role:, capability: ou uma =expressão."
+msgid "Choose the recipient."
+msgstr "Escolha o destinatário."
 
 msgid "No active user has this id."
 msgstr "Nenhum usuário ativo tem este identificador."
@@ -69347,8 +69347,8 @@ msgstr "Nenhuma unidade organizacional ativa tem este identificador."
 msgid "No active task template has this id."
 msgstr "Nenhum modelo de tarefa ativo tem este identificador."
 
-msgid "Choose what this service task does: set, notify, createTask, updateRecord or http."
-msgstr "Escolha o que esta tarefa de serviço faz: set, notify, createTask, updateRecord ou http."
+msgid "Choose the action of this service task."
+msgstr "Escolha a ação desta tarefa de serviço."
 
 #, python-format
 msgid "No process has the code %(code)s."
@@ -69381,8 +69381,8 @@ msgstr "Só eventos de registro têm tipo de registro."
 msgid "Choose a message with a name."
 msgstr "Escolha uma mensagem com nome."
 
-msgid "event subprocess"
-msgstr "subprocesso de evento"
+msgid "An event subprocess can't run on the platform; use boundary events."
+msgstr "Um subprocesso de evento não pode ser executado na plataforma; use eventos de borda."
 
 msgid "The default flow takes no condition."
 msgstr "O fluxo padrão não tem condição."
@@ -69409,8 +69409,8 @@ msgstr "“%(element)s” não é aceito em um processo executável."
 msgid "Give this flow a condition or make it the default."
 msgstr "Dê uma condição a este fluxo ou torne-o o padrão."
 
-msgid "Name every preset and parameter."
-msgstr "Dê nome a cada valor predefinido e parâmetro."
+msgid "Name every parameter."
+msgstr "Dê nome a cada parâmetro."
 
 msgid "Flows leaving a parallel gateway take no condition."
 msgstr "Fluxos que saem de um gateway paralelo não têm condição."
@@ -69855,8 +69855,8 @@ msgstr "Esta origem não está em BPMS_ALLOWED_ORIGINS nem em BPMS_ALLOWED_PRIVA
 msgid "Enter a path relative to the connector, such as /cases?status=open."
 msgstr "Informe um caminho relativo ao conector, como /cases?status=open."
 
-msgid "Set the parameters: %(names)s."
-msgstr "Defina os parâmetros: %(names)s."
+msgid "Initial values need a task template: choose one or remove them."
+msgstr "Valores iniciais precisam de um modelo de tarefa: escolha um ou remova-os."
 
 msgid "Set at least one variable as a parameter."
 msgstr "Defina ao menos uma variável como parâmetro."
@@ -70248,3 +70248,70 @@ msgstr "Eventos de data ignoram registros encerrados (%(field)s: %(value)s)."
 
 msgid "This start event does not start the process for records of this type."
 msgstr "Este evento de início não inicia o processo para registros deste tipo."
+
+msgid "An inclusive gateway can't run on the platform; use exclusive or parallel gateways."
+msgstr "Um gateway inclusivo não pode ser executado na plataforma; use gateways exclusivos ou paralelos."
+
+msgid "A complex gateway can't run on the platform; use exclusive or parallel gateways."
+msgstr "Um gateway complexo não pode ser executado na plataforma; use gateways exclusivos ou paralelos."
+
+msgid "A signal event can't run on the platform; use a message event."
+msgstr "Um evento de sinal não pode ser executado na plataforma; use um evento de mensagem."
+
+msgid "An escalation event can't run on the platform; use an error event."
+msgstr "Um evento de escalonamento não pode ser executado na plataforma; use um evento de erro."
+
+msgid "A compensation event can't run on the platform."
+msgstr "Um evento de compensação não pode ser executado na plataforma."
+
+msgid "A link event can't run on the platform; connect the elements with a flow."
+msgstr "Um evento de link não pode ser executado na plataforma; conecte os elementos com um fluxo."
+
+msgid "A script task can't run on the platform; use a service task."
+msgstr "Uma tarefa de script não pode ser executada na plataforma; use uma tarefa de serviço."
+
+msgid "A business rule task can't run on the platform; use a service task."
+msgstr "Uma tarefa de regra de negócio não pode ser executada na plataforma; use uma tarefa de serviço."
+
+msgid "A multi-instance marker can't run on the platform; remove it."
+msgstr "Um marcador de múltiplas instâncias não pode ser executado na plataforma; remova-o."
+
+msgid "A loop marker can't run on the platform; draw the loop with a gateway."
+msgstr "Um marcador de repetição não pode ser executado na plataforma; desenhe a repetição com um gateway."
+
+msgid "Choose the task action."
+msgstr "Escolha a ação na tarefa."
+
+msgid "Name every initial value."
+msgstr "Dê nome a cada valor inicial."
+
+#, python-format
+msgid "Remove the initial value “%(field)s”: the template has no such active field."
+msgstr "Remova o valor inicial “%(field)s”: o modelo não tem esse campo ativo."
+
+msgid "Update record needs the process to start from a task event."
+msgstr "Atualizar registro exige que o processo comece por um evento de tarefa."
+
+#, python-format
+msgid "The process “%(code)s” doesn't wait for the message “%(message)s”."
+msgstr "O processo “%(code)s” não aguarda a mensagem “%(message)s”."
+
+#, python-format
+msgid "The record has no “%(field)s”."
+msgstr "O registro não tem “%(field)s”."
+
+#, python-format
+msgid "Open the task pool %(pool)s: the process gives it tasks that nobody can take while it is closed."
+msgstr "Abra a fila de tarefas %(pool)s: o processo envia a ela tarefas que ninguém pode assumir enquanto estiver fechada."
+
+msgid "Problems in the saved model"
+msgstr "Problemas no modelo salvo"
+
+msgid "No problems in the saved model."
+msgstr "Nenhum problema no modelo salvo."
+
+msgid "Remove unknown initial values"
+msgstr "Remover valores iniciais desconhecidos"
+
+msgid "Only recorded: a generic task does nothing on the platform."
+msgstr "Apenas registrada: uma tarefa genérica não faz nada na plataforma."

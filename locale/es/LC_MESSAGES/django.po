@@ -68744,8 +68744,8 @@ msgstr "Esta expresión no se puede evaluar: %(error)s"
 msgid "“in” needs a text, a list or a record on its right."
 msgstr "“in” requiere un texto, una lista o un registro a su derecha."
 
-msgid "Choose the performer: starter, owner, user:, role:, capability: or an =expression."
-msgstr "Elija el ejecutor: starter, owner, user:, role:, capability: o una =expresión."
+msgid "Choose the recipient."
+msgstr "Elija el destinatario."
 
 msgid "No active user has this id."
 msgstr "Ningún usuario activo tiene este identificador."
@@ -68775,8 +68775,8 @@ msgstr "Ninguna unidad organizativa activa tiene este identificador."
 msgid "No active task template has this id."
 msgstr "Ninguna plantilla de tarea activa tiene este identificador."
 
-msgid "Choose what this service task does: set, notify, createTask, updateRecord or http."
-msgstr "Elija qué hace esta tarea de servicio: set, notify, createTask, updateRecord o http."
+msgid "Choose the action of this service task."
+msgstr "Elija la acción de esta tarea de servicio."
 
 #, python-format
 msgid "No process has the code %(code)s."
@@ -68809,8 +68809,8 @@ msgstr "Solo los eventos de registro tienen tipo de registro."
 msgid "Choose a message with a name."
 msgstr "Elija un mensaje con nombre."
 
-msgid "event subprocess"
-msgstr "subproceso de evento"
+msgid "An event subprocess can't run on the platform; use boundary events."
+msgstr "Un subproceso de evento no puede ejecutarse en la plataforma; use eventos de borde."
 
 msgid "The default flow takes no condition."
 msgstr "El flujo predeterminado no tiene condición."
@@ -68837,8 +68837,8 @@ msgstr "“%(element)s” no se admite en un proceso ejecutable."
 msgid "Give this flow a condition or make it the default."
 msgstr "Asigne una condición a este flujo o hágalo el predeterminado."
 
-msgid "Name every preset and parameter."
-msgstr "Asigne nombre a cada valor predefinido y parámetro."
+msgid "Name every parameter."
+msgstr "Asigne nombre a cada parámetro."
 
 msgid "Flows leaving a parallel gateway take no condition."
 msgstr "Los flujos que salen de una compuerta paralela no tienen condición."
@@ -69283,8 +69283,8 @@ msgstr "Este origen no está en BPMS_ALLOWED_ORIGINS ni en BPMS_ALLOWED_PRIVATE_
 msgid "Enter a path relative to the connector, such as /cases?status=open."
 msgstr "Indique una ruta relativa al conector, como /cases?status=open."
 
-msgid "Set the parameters: %(names)s."
-msgstr "Defina los parámetros: %(names)s."
+msgid "Initial values need a task template: choose one or remove them."
+msgstr "Los valores iniciales necesitan una plantilla de tarea: elija una o quítelos."
 
 msgid "Set at least one variable as a parameter."
 msgstr "Defina al menos una variable como parámetro."
@@ -69676,3 +69676,70 @@ msgstr "Los eventos de fecha omiten los registros finalizados (%(field)s: %(valu
 
 msgid "This start event does not start the process for records of this type."
 msgstr "Este evento de inicio no inicia el proceso para registros de este tipo."
+
+msgid "An inclusive gateway can't run on the platform; use exclusive or parallel gateways."
+msgstr "Una compuerta inclusiva no puede ejecutarse en la plataforma; use compuertas exclusivas o paralelas."
+
+msgid "A complex gateway can't run on the platform; use exclusive or parallel gateways."
+msgstr "Una compuerta compleja no puede ejecutarse en la plataforma; use compuertas exclusivas o paralelas."
+
+msgid "A signal event can't run on the platform; use a message event."
+msgstr "Un evento de señal no puede ejecutarse en la plataforma; use un evento de mensaje."
+
+msgid "An escalation event can't run on the platform; use an error event."
+msgstr "Un evento de escalamiento no puede ejecutarse en la plataforma; use un evento de error."
+
+msgid "A compensation event can't run on the platform."
+msgstr "Un evento de compensación no puede ejecutarse en la plataforma."
+
+msgid "A link event can't run on the platform; connect the elements with a flow."
+msgstr "Un evento de enlace no puede ejecutarse en la plataforma; conecte los elementos con un flujo."
+
+msgid "A script task can't run on the platform; use a service task."
+msgstr "Una tarea de script no puede ejecutarse en la plataforma; use una tarea de servicio."
+
+msgid "A business rule task can't run on the platform; use a service task."
+msgstr "Una tarea de regla de negocio no puede ejecutarse en la plataforma; use una tarea de servicio."
+
+msgid "A multi-instance marker can't run on the platform; remove it."
+msgstr "Un marcador de instancias múltiples no puede ejecutarse en la plataforma; quítelo."
+
+msgid "A loop marker can't run on the platform; draw the loop with a gateway."
+msgstr "Un marcador de bucle no puede ejecutarse en la plataforma; dibuje el bucle con una compuerta."
+
+msgid "Choose the task action."
+msgstr "Elija la acción sobre la tarea."
+
+msgid "Name every initial value."
+msgstr "Asigne nombre a cada valor inicial."
+
+#, python-format
+msgid "Remove the initial value “%(field)s”: the template has no such active field."
+msgstr "Quite el valor inicial “%(field)s”: la plantilla no tiene ese campo activo."
+
+msgid "Update record needs the process to start from a task event."
+msgstr "Actualizar registro requiere que el proceso comience por un evento de tarea."
+
+#, python-format
+msgid "The process “%(code)s” doesn't wait for the message “%(message)s”."
+msgstr "El proceso “%(code)s” no espera el mensaje “%(message)s”."
+
+#, python-format
+msgid "The record has no “%(field)s”."
+msgstr "El registro no tiene “%(field)s”."
+
+#, python-format
+msgid "Open the task pool %(pool)s: the process gives it tasks that nobody can take while it is closed."
+msgstr "Abra la bolsa de tareas %(pool)s: el proceso le asigna tareas que nadie puede tomar mientras esté cerrada."
+
+msgid "Problems in the saved model"
+msgstr "Problemas en el modelo guardado"
+
+msgid "No problems in the saved model."
+msgstr "Ningún problema en el modelo guardado."
+
+msgid "Remove unknown initial values"
+msgstr "Quitar valores iniciales desconocidos"
+
+msgid "Only recorded: a generic task does nothing on the platform."
+msgstr "Solo se registra: una tarea genérica no hace nada en la plataforma."

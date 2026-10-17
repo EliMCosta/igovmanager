@@ -11,7 +11,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from governance.services.bpms_compile import compile_model, is_executable, start_due
+from governance.services.bpms_compile import compile_model, is_executable, problems, start_due
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
@@ -530,11 +530,11 @@ def test_a_send_names_its_message_in_govtic_message(actors, process):
 
 @pytest.mark.django_db
 def test_references_are_resolved_against_the_database(user_factory, unit, other_unit):
-    from core.models import AccessRole, OrganizationUnit
+    from core.models import AccessRole, OrganizationUnit, Role
     from governance import models as m
     from work.models import TaskTemplate
 
-    active, inactive = user_factory(role=None), user_factory(role=None)
+    active, inactive = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), user_factory(role=None)
     type(inactive).objects.filter(pk=inactive.pk).update(is_active=False)
     role = AccessRole.objects.create(code="DESK", name="Desk")
     template = TaskTemplate.objects.create(name="Intake")
@@ -658,9 +658,10 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
 
 @pytest.mark.django_db
 def test_graph_of_a_sample_model(unit):
-    from work.models import TaskTemplate
+    from work.models import TaskFieldDefinition, TaskTemplate
 
     template = TaskTemplate.objects.create(name="Intake")
+    TaskFieldDefinition.objects.create(template=template, key="priority", label="Priority")
     lanes = (
         '<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0091" name="Desk" govtic:performer="starter">'
         "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
@@ -684,6 +685,7 @@ def test_graph_of_a_sample_model(unit):
             '<bpmn:extensionElements><govtic:preset name="priority" value="HIGH" /></bpmn:extensionElements>',
             name="Check",
             govtic__dueIn="P2D",
+            govtic__template=str(template.pk),
         )
         + element("boundaryEvent", "BE-0003", TIMER.format("P3D"), attachedToRef="UT-0002")
         + element("exclusiveGateway", "GX-0004", default="SF-0012")
@@ -745,7 +747,7 @@ def test_graph_of_a_sample_model(unit):
         "task": {
             "performer": "starter",
             "unit": None,
-            "template": None,
+            "template": str(template.pk),
             "due_in": "P2D",
             "presets": {"priority": "HIGH"},
         },
@@ -849,6 +851,16 @@ def test_a_timer_start_takes_months_and_years(value):
     )
 
 
+TASK_START = element(
+    "startEvent", "SE-0001", CONDITIONAL, govtic__objectType="work.task", govtic__trigger="created"
+)
+
+
+def started_by(start, *middle):
+    """``start`` → ``middle`` → the end EE-0099."""
+    return definitions(chain(start, *middle, ("endEvent", "EE-0099")))
+
+
 def service(action=None, /, **params):
     """A service task ST-0020 with the action and its govtic:param entries."""
     entries = "".join(f"<govtic:param name={quoteattr(n)} value={quoteattr(v)} />" for n, v in params.items())
@@ -857,7 +869,7 @@ def service(action=None, /, **params):
     return element("serviceTask", "ST-0020", inner, **attributes)
 
 
-ACTION_LIST = "Choose the task action: start, wait, block, done, cancel or reopen."
+ACTION_LIST = "Choose the task action."
 BAD_PLACEHOLDER = "is not a valid placeholder"
 
 
@@ -872,9 +884,9 @@ BAD_PLACEHOLDER = "is not a valid placeholder"
         (service("set", total="{amount + 1}"), BAD_PLACEHOLDER),
         (service("notify", to="starter", title="Approved", message="Case {business_key}"), None),
         (service("notify", to="=reviewer", title="{subject}"), None),
-        (service("notify", to="starter"), "Set the parameters: title."),
-        (service("notify", title="Hi"), "Set the parameters: to."),
-        (service("notify", to="anyone", title="Hi"), "Choose the performer"),
+        (service("notify", to="starter"), "Fill in: Title."),
+        (service("notify", title="Hi"), "Fill in: Recipient."),
+        (service("notify", to="anyone", title="Hi"), "Choose the recipient."),
         (service("notify", to="starter", title="Hi", message="=a ** b"), "ST-0020: "),
         (service("notify", to="starter", title="Hi {1}"), BAD_PLACEHOLDER),
         (service("createTask", title="Follow up", to="owner", due_in="P2D", description="note"), None),
@@ -885,12 +897,12 @@ BAD_PLACEHOLDER = "is not a valid placeholder"
         (service("createTask", title="Follow up", to="owner", due_in="P101Y"), "100 years"),
         (service("createTask", title="Follow up", to="owner", due_in="P1Q"), "Enter a duration"),
         (service("createTask", title="Follow up", to="owner", due_in="{a b}"), "Enter a duration"),
-        (service("createTask", title="Follow up"), "Set the parameters: to."),
+        (service("createTask", title="Follow up"), "Fill in: Performer."),
         (service("updateRecord", action="done", justification="Closed"), None),
         (service("updateRecord", action="reopen"), None),
         (service("updateRecord", action="=lower(decision)"), None),
         (service("updateRecord", action="{decision}"), None),
-        (service("updateRecord"), "Set the parameters: action."),
+        (service("updateRecord"), "Fill in: Task action."),
         (service("updateRecord", action="finish"), ACTION_LIST),
         (service("updateRecord", action="Done"), ACTION_LIST),
         (service("updateRecord", action="'done'"), ACTION_LIST),  # quotes are part of a plain text
@@ -899,17 +911,18 @@ BAD_PLACEHOLDER = "is not a valid placeholder"
     ],
 )
 def test_each_service_action_checks_its_parameters(snippet, problem):
-    xml = simple(snippet)
+    xml = started_by(TASK_START, snippet)  # an update record moves the task a task event starts on
     if problem is None:
         compile_model(xml, unit=None)
     else:
         assert any(m.startswith("ST-0020: ") and problem in m for m in errors(xml))
 
 
-def test_a_literal_task_action_is_refused_with_the_list_of_actions():
-    assert errors(simple(service("updateRecord", action="finish"))) == [f"ST-0020: {ACTION_LIST}"]
+def test_a_literal_task_action_is_one_of_the_task_actions():
+    update = service("updateRecord", action="finish")
+    assert errors(started_by(TASK_START, update)) == [f"ST-0020: {ACTION_LIST}"]
     for action in ("start", "wait", "block", "done", "cancel", "reopen"):
-        compile_model(simple(service("updateRecord", action=action)), unit=None)
+        compile_model(started_by(TASK_START, service("updateRecord", action=action)), unit=None)
 
 
 def test_values_reach_the_graph_as_written():
@@ -927,9 +940,11 @@ def test_values_reach_the_graph_as_written():
 
 @pytest.mark.django_db
 def test_a_preset_follows_the_value_rule():
-    from work.models import TaskTemplate
+    from work.models import TaskFieldDefinition, TaskTemplate
 
     template = TaskTemplate.objects.create(name="Intake")
+    for key in ("risk", "owner", "n"):
+        TaskFieldDefinition.objects.create(template=template, key=key, label=key.title())
 
     def user_task(**presets):
         entries = "".join(
@@ -1104,7 +1119,7 @@ def test_a_call_activity_declares_its_parameters_and_one_result(actors, process)
     }
     assert errors(call(params(amount="=a ** b")), process.unit)[0].startswith("CA-0002: ")
     assert BAD_PLACEHOLDER in errors(call(params(amount="{total.}")), process.unit)[0]
-    assert errors(call(params(**{" ": "1"})), process.unit) == ["CA-0002: Name every preset and parameter."]
+    assert errors(call(params(**{" ": "1"})), process.unit) == ["CA-0002: Name every parameter."]
     assert errors(call(params(record="1", starter="2")), process.unit) == [
         f"CA-0002: {RESERVED.format('record, starter')}"
     ]
@@ -1198,3 +1213,156 @@ def test_a_process_acts_only_on_processes_its_owner_can_operate(actors, process,
     assert compile_model(call("ABOVE"), unit=unit, owner=stranger)  # its own owner operates it
     assert compile_model(call("SIBLING"), unit=unit, owner=owner)
     assert compile_model(message_to("SIBLING"), unit=unit, owner=owner)
+
+
+def test_problems_are_collected_and_labelled_with_the_element_name_and_code():
+    xml = simple(("userTask", "UT-0002", {"name": "Review&#10;request"}), ("serviceTask", "ST-0003"))
+    expected = [
+        {"element": "UT-0002", "text": "Review request (UT-0002): Choose who performs this task."},
+        {"element": "ST-0003", "text": "ST-0003: Choose the action of this service task."},
+    ]
+    assert problems(xml, unit=None) == expected
+    assert errors(xml) == [problem["text"] for problem in expected]  # approval reads the same labels
+    assert problems(simple(), unit=None) == []
+
+
+@pytest.mark.parametrize(
+    ("snippet", "message"),
+    [
+        (("userTask", "UT-0020", {"govtic__performer": "role:"}), "Choose who performs this task."),
+        (element("serviceTask", "ST-0020"), "Choose the action of this service task."),
+        (service("notify"), "Fill in: Recipient, Title."),
+        (service("notify", to="user:", title="Hi"), "Choose the recipient."),
+        (service("createTask"), "Fill in: Title, Performer."),
+        (service("updateRecord"), "Fill in: Task action."),
+        (
+            element("inclusiveGateway", "GI-0020"),
+            "An inclusive gateway can't run on the platform; use exclusive or parallel gateways.",
+        ),
+        (
+            element("subProcess", "SP-0020", triggeredByEvent="true"),
+            "An event subprocess can't run on the platform; use boundary events.",
+        ),
+        (
+            element("userTask", "UT-0020", "<bpmn:standardLoopCharacteristics />", govtic__performer="owner"),
+            "A loop marker can't run on the platform; draw the loop with a gateway.",
+        ),
+        (element("transaction", "A-0020"), "“transaction” is not supported in an executable process."),
+    ],
+)
+def test_problems_use_the_words_of_the_panel(snippet, message):
+    code = snippet[1] if isinstance(snippet, tuple) else snippet.split('id="', 1)[1].split('"', 1)[0]
+    assert f"{code}: {message}" in errors(started_by(TASK_START, snippet))
+
+
+@pytest.mark.django_db
+def test_a_person_who_performs_a_task_carries_out_tasks_in_its_unit(user_factory, unit, other_unit):
+    from core.forms import person_label
+    from core.models import Role
+
+    worker, reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), user_factory(unit=unit)
+    other_unit.parent = unit  # below the process unit: in its line
+    other_unit.save()
+
+    def task(person=None, **attributes):
+        performer = {"govtic__performer": f"user:{person.pk}"} if person else {}
+        return simple(("userTask", "UT-0002", {"name": "Review", **performer, **attributes}))
+
+    compile_model(task(worker), unit=unit)
+    assert errors(task(reader), unit) == [
+        f"Review (UT-0002): {person_label(reader)} cannot carry out tasks in {unit}."
+    ]
+    # The task's own unit counts, and so does the performer it takes from its lane.
+    assert errors(task(worker, govtic__unit=str(other_unit.pk)), unit) == [
+        f"Review (UT-0002): {person_label(worker)} cannot carry out tasks in {other_unit}."
+    ]
+    lane = (
+        f'<bpmn:laneSet id="LS_1"><bpmn:lane id="LN-0003" govtic:performer="user:{reader.pk}">'
+        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+    )
+    laned = definitions(
+        lane + chain(("startEvent", "SE-0001"), ("userTask", "UT-0002"), ("endEvent", "EE-0099"))
+    )
+    assert errors(laned, unit) == [f"UT-0002: {person_label(reader)} cannot carry out tasks in {unit}."]
+
+
+@pytest.mark.django_db
+def test_initial_values_fill_the_active_fields_of_the_task_template():
+    from work.models import TaskFieldDefinition, TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Intake")
+    TaskFieldDefinition.objects.create(template=template, key="risk", label="Risk")
+    TaskFieldDefinition.objects.create(template=template, key="old", label="Old", active=False)
+
+    def user_task(template=None, **presets):
+        entries = "".join(
+            f"<govtic:preset name={quoteattr(n)} value={quoteattr(v)} />" for n, v in presets.items()
+        )
+        chosen = {"govtic__template": str(template.pk)} if template else {}
+        return simple(
+            element(
+                "userTask",
+                "UT-0002",
+                f"<bpmn:extensionElements>{entries}</bpmn:extensionElements>",
+                govtic__performer="starter",
+                **chosen,
+            )
+        )
+
+    assert compile_model(user_task(template, risk="High"), unit=None)["nodes"]["UT-0002"]["task"][
+        "presets"
+    ] == {"risk": "High"}
+    # A field deactivated or removed after the value was set leaves it in the model: approval names it.
+    assert errors(user_task(template, risk="High", old="x", gone="y")) == [
+        "UT-0002: Remove the initial value “old”: the template has no such active field.",
+        "UT-0002: Remove the initial value “gone”: the template has no such active field.",
+    ]
+    assert errors(user_task(risk="High")) == [
+        "UT-0002: Initial values need a task template: choose one or remove them."
+    ]
+
+
+def test_update_record_needs_a_start_from_a_task_event():
+    update = service("updateRecord", action="done")
+    refusal = "ST-0020: Update record needs the process to start from a task event."
+    assert errors(simple(update)) == [refusal]
+    contract = element(
+        "startEvent",
+        "SE-0001",
+        CONDITIONAL,
+        govtic__objectType="governance.contract",
+        govtic__trigger="state:renewal_decision:RENEW",
+    )
+    assert errors(started_by(contract, update)) == [refusal]  # its instances are about a contract
+    assert compile_model(started_by(TASK_START, update), unit=None)
+
+
+@pytest.mark.django_db
+def test_a_send_to_a_deployed_process_names_a_message_it_waits_for(actors, process):
+    from tests.support.bpms import implement
+
+    target = another(process, "TGT")
+
+    def send(message):
+        return started_by(
+            ("startEvent", "SE-0001"),
+            element(
+                "sendTask", "SD-0002", name="Notify", govtic__targetProcess="TGT", govtic__message=message
+            ),
+        )
+
+    # Not deployed yet: the two processes are designed together.
+    assert compile_model(send("shipped"), unit=process.unit, owner=process.owner)
+    receive = element("receiveTask", "RC-0011", messageRef="MSG-0010")
+    implement(
+        actors,
+        target,
+        definitions(
+            chain(("startEvent", "SE-0010"), receive, ("endEvent", "EE-0019")),
+            root='<bpmn:message id="MSG-0010" name="paid" />',
+        ),
+    )
+    assert compile_model(send("paid"), unit=process.unit, owner=process.owner)
+    assert errors(send("shipped"), process.unit, process.owner) == [
+        "Notify (SD-0002): The process “TGT” doesn't wait for the message “shipped”."
+    ]

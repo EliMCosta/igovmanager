@@ -3,6 +3,7 @@
 import hashlib
 import xml.etree.ElementTree as ET
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring as safe_fromstring
@@ -1240,11 +1241,65 @@ def readiness(cycle, viewer=None, exclude_stage=None, released=False):
         )
     if not cycle.selected_id or cycle.selected.state != "APPROVED":
         issues.append(_("Approve a TO BE model first."))
+    issues += _closed_pools(cycle, viewer)
     baseline = latest_baseline(cycle.process)
     if (baseline.pk if baseline else None) != cycle.baseline_id:
         issues.append(
             _("The operational baseline changed. Start a follow-up cycle against the current baseline.")
         )
+    return issues
+
+
+def _closed_pools(cycle, viewer):
+    """The task pools the approved executable version gives tasks to (a role or capability performing a task,
+    a call of a task template as its lane says, or a createTask) that no policy opens to self-claim in the
+    task unit: nobody could take those tasks. Each links to its pool policy for whoever configures the pools
+    of that unit."""
+    from core.issues import Issue
+    from core.models import AccessRole, Capability, OrganizationUnit
+    from work.models import TaskPoolPolicy
+    from work.permissions import can_configure_pools
+
+    graph = m.ProcessDeployment.objects.filter(revision_id=cycle.selected_id).values_list("graph", flat=True)
+    graph, pools = graph.first() or {"nodes": {}}, set()
+    for node in graph["nodes"].values():
+        if node["task"]:
+            performer, unit = node["task"]["performer"], node["task"]["unit"]
+        elif (node["call"] or {}).get("task_template"):
+            lane = graph["lanes"].get(node["lane"]) or {}
+            performer, unit = lane.get("performer"), lane.get("unit")
+        elif (node["action"] or {}).get("type") == "createTask":
+            performer, unit = node["action"]["params"].get("to"), node["action"]["params"].get("unit")
+        else:
+            continue
+        kind, _sep, reference = (performer or "").partition(":")
+        if kind in {"role", "capability"} and reference:
+            pools.add((str(unit or cycle.process.unit_id), kind, reference))
+    issues = []
+    for unit, kind, reference in sorted(pools):
+        # A role by its id, a capability by its code, as performers name them.
+        found = (
+            AccessRole.objects.filter(id=reference, active=True)
+            if kind == "role"
+            else Capability.objects.filter(code=reference)
+        )
+        if (holder := found.first()) is None:  # gone since approval: the task fails as it starts
+            continue
+        policy = TaskPoolPolicy.objects.filter(unit_id=unit, **{f"required_{kind}": holder}).first()
+        if policy and policy.self_claim_enabled:
+            continue
+        code = OrganizationUnit.objects.filter(pk=unit).values_list("code", flat=True).first()
+        text = _(
+            "Open the task pool %(pool)s: the process gives it tasks that nobody can take while it is closed."
+        ) % {"pool": f"{code} · {holder.display_name}"}
+        url = (
+            reverse("management:pool-policy-edit", args=[policy.pk])
+            if policy
+            else reverse("management:pool-policy-create")
+            + "?"
+            + urlencode({"unit": unit, f"required_{kind}": holder.pk})
+        )
+        issues.append(Issue(text, url=url if viewer is None or can_configure_pools(viewer, unit) else None))
     return issues
 
 

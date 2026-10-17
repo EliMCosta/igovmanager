@@ -2,7 +2,8 @@
 
 ``compile_model`` validates the executable process (elements, events, structure, expressions,
 timers and the records it references) and returns the graph whose shape the runtime relies on;
-each problem is reported with the code of the element it concerns (``UT-0003: …``).
+each problem is labelled with the name and code of the element it concerns (``Review (UT-0003): …``).
+``problems`` lists them by element for the modeler.
 """
 
 from collections import defaultdict
@@ -15,8 +16,11 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, gettext_noop
 
-from core.models import AccessRole, Capability, OrganizationUnit
+from core.forms import person_label
+from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
+from core.permissions import has_action_capability
 from governance import models as m
 from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
 from governance.services import bpmn_ids, bpms_events
@@ -62,7 +66,38 @@ ALLOWED = FLOW_NODES | {
 }
 TIMERS = {"timeDate": "date", "timeDuration": "duration", "timeCycle": "cycle"}
 ACTIONS = {"set", "notify", "createTask", "updateRecord", "http"}
-REQUIRED_PARAMS = {"notify": ("to", "title"), "createTask": ("title", "to"), "updateRecord": ("action",)}
+# The parameters each action needs, named as the panel labels them.
+REQUIRED_PARAMS = {
+    "notify": (("to", gettext_noop("Recipient")), ("title", gettext_noop("Title"))),
+    "createTask": (("title", gettext_noop("Title")), ("to", gettext_noop("Performer"))),
+    "updateRecord": (("action", gettext_noop("Task action")),),
+}
+# What the platform cannot run, in words; any other refused tag or attribute is named as written.
+REFUSED = {
+    "inclusiveGateway": gettext_lazy(
+        "An inclusive gateway can't run on the platform; use exclusive or parallel gateways."
+    ),
+    "complexGateway": gettext_lazy(
+        "A complex gateway can't run on the platform; use exclusive or parallel gateways."
+    ),
+    "signalEventDefinition": gettext_lazy("A signal event can't run on the platform; use a message event."),
+    "escalationEventDefinition": gettext_lazy(
+        "An escalation event can't run on the platform; use an error event."
+    ),
+    "compensateEventDefinition": gettext_lazy("A compensation event can't run on the platform."),
+    "linkEventDefinition": gettext_lazy(
+        "A link event can't run on the platform; connect the elements with a flow."
+    ),
+    "scriptTask": gettext_lazy("A script task can't run on the platform; use a service task."),
+    "businessRuleTask": gettext_lazy("A business rule task can't run on the platform; use a service task."),
+    "eventSubProcess": gettext_lazy("An event subprocess can't run on the platform; use boundary events."),
+    "multiInstanceLoopCharacteristics": gettext_lazy(
+        "A multi-instance marker can't run on the platform; remove it."
+    ),
+    "standardLoopCharacteristics": gettext_lazy(
+        "A loop marker can't run on the platform; draw the loop with a gateway."
+    ),
+}
 METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 TASK_TEMPLATE = "task-template:"
 
@@ -105,8 +140,9 @@ def _exists(model, **lookup):
         return False
 
 
-def _performer(value):
-    """The problem with a performer reference, or None."""
+def _performer(value, empty=None):
+    """The problem with a performer reference, or None; ``empty`` asks to choose one (who performs the
+    task, by default)."""
     if value in {"starter", "owner"}:
         return None
     if value.startswith("="):
@@ -122,7 +158,7 @@ def _performer(value):
         "capability": (Capability, {"code": reference}, _("No capability has this code.")),
     }
     if kind not in lookups or not reference:
-        return _("Choose the performer: starter, owner, user:, role:, capability: or an =expression.")
+        return empty or _("Choose who performs this task.")
     model, lookup, missing = lookups[kind]
     return None if _exists(model, **lookup) else missing
 
@@ -168,21 +204,40 @@ def _process(code, unit, line, owner):
     return None, _("The process %(code)s exists in several units; use one in this unit.") % {"code": code}
 
 
+def _label(ident, name):
+    """How a problem names its element: "Name (CODE)", or the code of an unnamed one."""
+    name = " ".join((name or "").split())  # a label drawn on several lines
+    return f"{name} ({ident})" if name else ident
+
+
 def compile_model(xml, *, unit, owner=None):
     """The graph of the model's executable process; ValidationError lists every problem found.
 
     ``owner`` is the process owner: a process this one calls or messages must be one the owner can
     operate (not checked when unknown)."""
+    graph, found = _compile(xml, unit=unit, owner=owner)
+    if found:
+        raise ValidationError([problem["text"] for problem in found])
+    return graph
+
+
+def problems(xml, *, unit, owner=None):
+    """The problems ``compile_model`` refuses the model for, each {"element": id, "text": "Name (CODE): …"}."""
+    return _compile(xml, unit=unit, owner=owner)[1]
+
+
+def _compile(xml, *, unit, owner):
+    """(graph, problems) of the model's executable process; the graph is complete only without problems."""
     root = _parse(xml)
-    problems = []
+    found = {}  # (element id, message): None, in the order found
     line = unit_line(unit.pk) if unit is not None else None
 
-    def fail(code, message):
-        problems.append(f"{code}: {message}")
+    def fail(ident, message):
+        found.setdefault((ident, message))
 
     executable = [p for p in root.findall("b:process", NS) if p.get("isExecutable") == "true"]
     if not executable:
-        raise ValidationError([_("The model has no executable process.")])
+        return None, [{"element": None, "text": _("The model has no executable process.")}]
     for extra in executable[1:]:
         fail(extra.get("id"), _("A model may hold only one executable process."))
     process = executable[0]
@@ -220,17 +275,19 @@ def compile_model(xml, *, unit, owner=None):
             space, name = _space(element), _name(element)
             refused = None
             if space == BPMN and (name not in ALLOWED or element.get("triggeredByEvent") == "true"):
-                refused = _("event subprocess") if name == "subProcess" else name
+                refused = "eventSubProcess" if name == "subProcess" else name
             elif space not in {BPMN, GOVTIC, *DIAGRAM}:
                 refused = name
             foreign = [
                 a for a in element.attrib if a.startswith("{") and a[1:].split("}")[0] not in {GOVTIC, XSI}
             ]
             if refused or foreign:
+                tag = refused or foreign[0].rsplit("}", 1)[-1]
                 fail(
                     code(element),
-                    _("“%(element)s” is not supported in an executable process.")
-                    % {"element": refused or foreign[0].rsplit("}", 1)[-1]},
+                    str(REFUSED[tag])
+                    if tag in REFUSED
+                    else _("“%(element)s” is not supported in an executable process.") % {"element": tag},
                 )
 
     nodes, flows, scope_of = {}, {}, {}
@@ -341,7 +398,7 @@ def compile_model(xml, *, unit, owner=None):
 
         task = None
         if kind in {"userTask", "manualTask"}:
-            task = _task(element, kind, lanes.get(lane(ident)) or {}, fail, line)
+            task = _task(element, kind, lanes.get(lane(ident)) or {}, fail, line, unit)
         action = None
         if kind in {"serviceTask", "sendTask", "intermediateThrowEvent"}:
             action = _action(element, kind, fail, unit, line)
@@ -376,6 +433,8 @@ def compile_model(xml, *, unit, owner=None):
                     fail(ident, problem)
                 if not (event and event["message"]):  # the receiver waits for a message by name
                     fail(ident, _("Choose a message with a name."))
+                elif pk and (problem := _unwaited(pk, target, event["message"])):
+                    fail(ident, problem)
                 send = {"target_process": pk} if pk else None
             elif _attr(element, "connector"):
                 send = {"connector": _attr(element, "connector")}
@@ -410,9 +469,20 @@ def compile_model(xml, *, unit, owner=None):
             "send": send,
             "default": default,
         }
-    if problems:
-        raise ValidationError(list(dict.fromkeys(problems)))
-    return {
+    if not any(
+        (graph_nodes[ident]["event"] or {}).get("type") == "conditional"
+        and graph_nodes[ident]["event"]["object_type"] == "work.task"
+        for ident in starts[None]
+    ):  # only a task event makes an instance about a task, the one updateRecord moves
+        for ident, node in graph_nodes.items():
+            if (node["action"] or {}).get("type") == "updateRecord":
+                fail(ident, _("Update record needs the process to start from a task event."))
+    names = {e.get("id"): e.get("name") for e in root.iter() if e.get("id")}
+    labelled = [
+        {"element": ident, "text": f"{_label(ident, names.get(ident))}: {message}"}
+        for ident, message in found
+    ]
+    graph = {
         "process": pid,
         "nodes": graph_nodes,
         "flows": {
@@ -425,6 +495,7 @@ def compile_model(xml, *, unit, owner=None):
         "messages": messages,
         "errors": errors,
     }
+    return graph, labelled
 
 
 def _definitions(element):
@@ -539,7 +610,10 @@ def _extension(element, name, fail):
         for item in container:
             if _space(item) == GOVTIC and _name(item).lower() == name:
                 if not (item.get("name") or "").strip():
-                    fail(element.get("id"), _("Name every preset and parameter."))
+                    fail(
+                        element.get("id"),
+                        _("Name every initial value.") if name == "preset" else _("Name every parameter."),
+                    )
                 values[(item.get("name") or "").strip()] = item.get("value") or ""
     return values
 
@@ -564,7 +638,7 @@ def _reserved_fields(template):
     ]
 
 
-def _task(element, kind, lane, fail, line):
+def _task(element, kind, lane, fail, line, process_unit):
     ident = element.get("id")
     performer, unit, template, due = (_attr(element, a) for a in ("performer", "unit", "template", "dueIn"))
     if performer and (problem := _performer(performer)):
@@ -573,11 +647,21 @@ def _task(element, kind, lane, fail, line):
         fail(ident, _("Choose who performs this task."))
     if unit and (problem := _unit_problem(unit, line)):
         fail(ident, problem)
+    elif problem := _cannot_perform(
+        performer or lane.get("performer"), unit or lane.get("unit") or process_unit
+    ):
+        fail(ident, problem)
+    fields = None  # the active fields of a valid template
     if template and (kind != "userTask" or not _exists(TaskTemplate, pk=template, active=True)):
         fail(ident, _("No active task template has this id."))
     elif template:
         for problem in _reserved_fields(template):
             fail(ident, problem)
+        fields = set(
+            TaskFieldDefinition.objects.filter(template_id=template, active=True).values_list(
+                "key", flat=True
+            )
+        )
     if due:
         try:
             check_timer("duration", due)
@@ -585,6 +669,15 @@ def _task(element, kind, lane, fail, line):
             fail(ident, exc.messages[0])
     presets = _extension(element, "preset", fail) if kind == "userTask" else {}
     _values(ident, presets.values(), fail)
+    if presets and not template:
+        fail(ident, _("Initial values need a task template: choose one or remove them."))
+    for name in presets if fields is not None else ():
+        if name not in fields:  # a field deactivated or removed since its value was set
+            fail(
+                ident,
+                _("Remove the initial value “%(field)s”: the template has no such active field.")
+                % {"field": name},
+            )
     return {
         "performer": performer or lane.get("performer"),
         "unit": unit or lane.get("unit"),
@@ -592,6 +685,41 @@ def _task(element, kind, lane, fail, line):
         "due_in": due,
         "presets": presets,
     }
+
+
+def _cannot_perform(performer, unit):
+    """Why the person a task names can't carry it out in ``unit`` (its unit, a pk or the process unit),
+    or None: who completes a task must carry out tasks there (``work.permissions.can_execute_task``)."""
+    kind, _sep, reference = (performer or "").partition(":")
+    if kind != "user" or not reference.isdigit() or not unit:
+        return None
+    person = get_user_model().objects.filter(pk=reference, is_active=True).first()
+    try:
+        unit = OrganizationUnit.objects.filter(pk=getattr(unit, "pk", unit)).first() if person else None
+    except (ValueError, ValidationError):  # a malformed id, refused as such
+        return None
+    if unit and not has_action_capability(
+        person, CapabilityCode.TASKS_MANAGE, "execute", unit_id=str(unit.pk)
+    ):
+        return _("{person} cannot carry out tasks in {unit}.").format(person=person_label(person), unit=unit)
+    return None
+
+
+def _unwaited(pk, code, message):
+    """Why a send of ``message`` to the process ``pk`` (code ``code``) finds nothing waiting for it, or None:
+    its live or pilot version must wait for that name; a target without either is designed alongside."""
+    from governance.services.bpms_engine import waited_messages  # the engine imports this module
+
+    # ponytail: a process messaging itself is checked against its version in force, not the model being
+    # approved; pass the compiled process in and read the model's own waits if self-messages need it.
+
+    waited = waited_messages(m.ITProcess.objects.filter(pk=pk)).get(code)
+    if waited is not None and message not in waited:
+        return _("The process “%(code)s” doesn't wait for the message “%(message)s”.") % {
+            "code": code,
+            "message": message,
+        }
+    return None
 
 
 def _path(path):
@@ -620,19 +748,20 @@ def _action(element, kind, fail, unit, line):
     ident = element.get("id")
     action = _attr(element, "action") if kind == "serviceTask" else None
     if kind == "serviceTask" and action not in ACTIONS:
-        fail(ident, _("Choose what this service task does: set, notify, createTask, updateRecord or http."))
+        fail(ident, _("Choose the action of this service task."))
     params = _extension(element, "param", fail)
     plain = {"to", "template", "unit", "due_in"} if action in {"notify", "createTask"} else set()
     _values(ident, (text for name, text in params.items() if name not in plain), fail)
-    missing = [name for name in REQUIRED_PARAMS.get(action, ()) if not params.get(name)]
+    missing = [_(label) for name, label in REQUIRED_PARAMS.get(action, ()) if not params.get(name)]
     if missing:
-        fail(ident, _("Set the parameters: %(names)s.") % {"names": ", ".join(missing)})
+        fail(ident, _("Fill in: {value0}.").format(value0=", ".join(missing)))
     chosen = params.get("action") if action == "updateRecord" else None
     if chosen and not computed(chosen) and chosen not in TASK_ACTIONS:  # a computed one: when the step runs
-        fail(ident, _("Choose the task action: start, wait, block, done, cancel or reopen."))
+        fail(ident, _("Choose the task action."))
     if action == "set" and not params:
         fail(ident, _("Set at least one variable as a parameter."))
-    if params.get("to") and plain and (problem := _performer(params["to"])):
+    recipient = _("Choose the recipient.") if action == "notify" else None
+    if params.get("to") and plain and (problem := _performer(params["to"], recipient)):
         fail(ident, problem)
     if action == "createTask":
         if params.get("template") and not _exists(TaskTemplate, pk=params["template"], active=True):
@@ -689,7 +818,7 @@ def deploy(revision, *, unit, owner=None):
         elif event["type"] == "timer":
             due, problem = start_due(event["timer"], deployment)
             if problem:  # time passed since the compilation
-                raise ValidationError([f"{ident}: {problem}"])
+                raise ValidationError([f"{_label(ident, graph['nodes'][ident]['name'])}: {problem}"])
             values = {"kind": m.ProcessStartTrigger.Kind.TIMER, "next_due": due}
         elif event["type"] == "conditional":
             values = {

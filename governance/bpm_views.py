@@ -75,6 +75,7 @@ EDITOR_TEXTS = (
     gettext_noop("Element is missing label/name"),
     gettext_noop("Process is missing start event"),
     gettext_noop("Process is missing end event"),
+    gettext_noop("Only recorded: a generic task does nothing on the platform."),
     gettext_noop("Execution"),
     gettext_noop("Run on the platform"),
     gettext_noop("The platform runs this process once the model is approved."),
@@ -108,6 +109,7 @@ EDITOR_TEXTS = (
         "Days are working days (P3D is three working days, a week is five); months are calendar months."
     ),
     gettext_noop("Initial values"),
+    gettext_noop("Remove unknown initial values"),
     gettext_noop("Text; {name} inserts a value."),
     gettext_noop("Action"),
     gettext_noop("Set variables"),
@@ -187,21 +189,6 @@ def editor_texts():
     }
 
 
-def waited_messages(processes):
-    """{process code: [message names]} the live or pilot deployment of each process waits for."""
-    names = {}
-    for code, graph in bpms_engine.deployments(processes).values_list("process__code", "graph"):
-        for node in graph["nodes"].values():
-            event = node["event"] or {}
-            if (
-                node["kind"] in {"startEvent", "receiveTask", "intermediateCatchEvent", "boundaryEvent"}
-                and event.get("type") == "message"
-                and event.get("message")
-            ):
-                names.setdefault(code, set()).add(event["message"])
-    return {code: sorted(found) for code, found in names.items()}
-
-
 def execution_choices(actor, process):
     """What the editor's Execution properties offer, as [id, label] pairs: the people, units and processes
     of the process unit line (the processes its owner can operate, as approval requires), the active fields
@@ -233,7 +220,7 @@ def execution_choices(actor, process):
         "units": [[str(unit.pk), str(unit)] for unit in units],
         "users": [[str(user.pk), picker_label(user)] for user in people],
         "processes": [[row.code, f"{row.code} — {row.name}"] for row in processes],
-        "messages": waited_messages(processes),
+        "messages": bpms_engine.waited_messages(processes),
         "connectors": [[row.code, row.name] for row in usable_connectors(process.unit_id)],
         "task_actions": [[action, str(label)] for action, label in ACTION_LABELS.items()],
         "events": bpms_events.choices(),
@@ -845,7 +832,7 @@ def detail(request, pk):
         try:
             bpm.transition(request.user, cycle, request.POST.get("operation"), **form.cleaned_data)
         except ValidationError as exc:
-            form.add_error(None, "; ".join(exc.messages))
+            form.add_error(None, exc.messages)  # each blocker its own item
         else:
             messages.success(request, _("Process cycle updated."))
             return redirect(cycle_url(cycle))
@@ -1308,6 +1295,14 @@ def referral_waive(request, pk):
     return redirect(cycle_url(row.cycle) + "#delivery")
 
 
+def model_problems(revision):
+    """What approval would refuse in an executable TO BE model, each naming its element; None for another."""
+    if revision.purpose != "TO_BE" or not bpms_compile.is_executable(revision.xml):
+        return None
+    cycle = revision.cycle
+    return bpms_compile.problems(revision.xml, unit=cycle.unit, owner=cycle.process.owner)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def model(request, pk):
@@ -1340,7 +1335,7 @@ def model(request, pk):
                 return redirect("management:bpm-model", pk=new.pk)
             bpm.model_decision(request.user, revision, operation, **form.cleaned_data)
         except ValidationError as exc:
-            form.add_error(None, "; ".join(exc.messages))
+            form.add_error(None, exc.messages)  # each problem its own item
         else:
             messages.success(request, _("Decision recorded."))
             return redirect(cycle_url(cycle))
@@ -1379,6 +1374,8 @@ def model(request, pk):
         and request.user.pk not in authors
     )
     comparison = cycle.baseline if revision.purpose == "TO_BE" else None
+    # Who edits or decides the model reads its problems, on the diagram and in a list.
+    problems = model_problems(revision) if editable or can_approve or can_return else None
     element_links = []
     for link in revision.element_references.select_related("delivery"):
         target = link.delivery.target
@@ -1412,6 +1409,7 @@ def model(request, pk):
             "deployment": m.ProcessDeployment.objects.filter(revision=revision).first(),
             "editor_texts": editor_texts() if editable else {},
             "element_links": element_links,
+            "problems": problems,
             "editor_config": {
                 "xml": revision.xml,
                 "version": revision.version,
@@ -1424,6 +1422,7 @@ def model(request, pk):
                 "purpose": revision.purpose,
                 "prefixes": bpmn_ids.PREFIXES,
                 "choices": execution_choices(request.user, cycle.process) if editable else {},
+                "problems": problems or [],
             },
         },
     )
@@ -1494,7 +1493,12 @@ def model_data(request, pk):
         return JsonResponse({"error": _("Invalid model request.")}, status=400)
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=409)
-    result = {"version": revision.version, "semver": revision.semver, "digest": revision.digest}
+    result = {
+        "version": revision.version,
+        "semver": revision.semver,
+        "digest": revision.digest,
+        "problems": model_problems(revision),  # the draft is saved with them
+    }
     if revision.xml != data["xml"]:
         result["xml"] = revision.xml  # the server coded new or retyped elements: the editor reloads it
     return JsonResponse(result)

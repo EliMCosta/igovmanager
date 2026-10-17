@@ -50,6 +50,15 @@
   </div>
   {% endif %}
 </div>
+{% if editable or problems is not None %}
+<section class="bpm-problems mt-4" data-bpm-problems aria-labelledby="bpm-problems-heading"{% if problems is None %} hidden{% endif %}>
+  <h2 id="bpm-problems-heading">{% translate "Problems in the saved model" %}</h2>
+  <div aria-live="polite">
+    <ul{% if not problems %} hidden{% endif %}>{% for problem in problems %}<li><button type="button" class="bpm-problem" data-element="{{ problem.element|default:'' }}">{{ problem.text }}</button></li>{% endfor %}</ul>
+    <p data-bpm-problems-none{% if problems %} hidden{% endif %}>{% translate "No problems in the saved model." %}</p>
+  </div>
+</section>
+{% endif %}
 {% if editor_config.baseline %}
 <details class="mt-4" data-bpm-comparison>
   <summary>{% translate "Compare with AS IS baseline" %}</summary>
