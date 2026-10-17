@@ -71231,3 +71231,33 @@ msgstr "Este recebimento já foi estornado."
 #, python-brace-format
 msgid "Changes the existing contract: {value0}"
 msgstr "Altera o contrato existente: {value0}"
+
+msgid "Another supplier already records this tax identifier."
+msgstr "Outro fornecedor já registra este identificador fiscal."
+
+msgid ""
+"Several contracts without a number match this supplier and year; number them "
+"on their pages before importing this row."
+msgstr ""
+"Vários contratos sem número correspondem a este fornecedor e ano; numere-os "
+"nas páginas deles antes de importar esta linha."
+
+#, python-brace-format
+msgid ""
+"Line {value0} of this file already matches the same contract; keep one row "
+"per contract."
+msgstr ""
+"A linha {value0} deste arquivo já corresponde ao mesmo contrato; mantenha uma "
+"linha por contrato."
+
+#, python-brace-format
+msgid "Unit {value0} does not exist; ask a unit administrator to create it first."
+msgstr ""
+"A unidade {value0} não existe; peça a um administrador de unidades que a crie "
+"antes."
+
+#, python-brace-format
+msgid "Matches supplier {value0}, whose tax identifier is recorded as {value1}."
+msgstr ""
+"Corresponde ao fornecedor {value0}, cujo identificador fiscal está registrado "
+"como {value1}."

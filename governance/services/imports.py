@@ -17,7 +17,8 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.localization import validate_money, validate_tax_identity
-from core.models import OrganizationUnit
+from core.models import CapabilityCode, OrganizationUnit
+from core.permissions import has_action_capability
 from governance.models import (
     Contract,
     ContractAssignment,
@@ -33,7 +34,7 @@ from governance.models import (
     InstrumentType,
     Supplier,
 )
-from governance.models.contracts import renewal_window_message, renewal_window_open
+from governance.models.contracts import renewal_window_message, renewal_window_open, tax_id_key
 
 _import_deadline = ContextVar("import_deadline", default=None)
 
@@ -131,7 +132,7 @@ TEMPLATE_HEADERS = (
 )
 
 TEMPLATE_EXAMPLE_ROW = {
-    "number": "123/2026",
+    "number": "123",
     "year": "2026",
     "supplier_name": "Example Supplier Ltd",
     "tax_id": "11222333000181",
@@ -398,8 +399,9 @@ def create_import_upload(content: bytes, filename: str, user) -> ImportBatch:
 
 
 def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
-    if len(content) > 10 * 1024 * 1024:
-        raise ImportLimitExceeded("CSV must not exceed 10 MiB.")
+    # The same limit as the upload form and the API.
+    if len(content) > 20 * 1024 * 1024:
+        raise ImportLimitExceeded(gettext("The file must not exceed 20 MiB."))
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -443,19 +445,33 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
     raise ValidationError(gettext("The CSV header does not contain the expected contractual columns."))
 
 
-def _blocked_supplier_issue(data: dict[str, Any]) -> str:
+def _row_match(data: dict[str, Any]) -> tuple[Supplier | None, list[Contract]]:
+    """The stored supplier and contracts a row matches, read once per row for every check and for the write.
+
+    The tax identifier matches however it is spelled; unnumbered rows find their contract by supplier."""
+    if data["tax_id"]:
+        suppliers = list(Supplier.objects.same_tax_id(data["tax_id"], data["tax_country"]))
+    else:
+        suppliers = list(
+            Supplier.objects.filter(tax_id="", tax_country=data["tax_country"], legal_name=data["company"])
+        )
+    supplier = next((item for item in suppliers if item.tax_id == data["tax_id"]), None) or next(
+        iter(suppliers), None
+    )
+    lookup = {"number": data["number"], "year": data["year"]}
+    if not data["number"]:
+        if supplier is None:
+            return None, []
+        lookup["supplier"] = supplier
+    contracts = (
+        Contract.objects.filter(**lookup).select_related("supplier", "unit").prefetch_related("instruments")
+    )
+    return supplier, list(contracts[:2])
+
+
+def _blocked_supplier_issue(supplier: Supplier | None, contract: Contract | None) -> str:
     """A row may not give a new contract to a blocked supplier, nor move one to it."""
-    lookup = {"tax_id": data.get("tax_id", ""), "tax_country": data.get("tax_country", "")}
-    if not lookup["tax_id"]:
-        lookup["legal_name"] = data.get("company", "")
-    supplier = Supplier.objects.filter(**lookup).first()
-    if not supplier or not supplier.is_blocked():
-        return ""
-    contract_lookup = {"number": data.get("number", ""), "year": data.get("year")}
-    if not contract_lookup["number"]:
-        contract_lookup["supplier"] = supplier
-    contract = Contract.objects.filter(**contract_lookup).first()
-    if contract and contract.supplier_id == supplier.pk:
+    if not supplier or not supplier.is_blocked() or (contract and contract.supplier_id == supplier.pk):
         return ""
     try:
         supplier.ensure_can_contract()
@@ -464,33 +480,28 @@ def _blocked_supplier_issue(data: dict[str, Any]) -> str:
     return ""
 
 
-def _existing_contract(data: dict[str, Any]) -> Contract | None:
-    # Same match as confirm_import: unnumbered rows find their contract by supplier.
-    lookup = {"number": data.get("number", ""), "year": data.get("year")}
-    if not lookup["number"]:
-        lookup["supplier__tax_id"] = data.get("tax_id", "")
-        lookup["supplier__tax_country"] = data.get("tax_country", "")
-        if not lookup["supplier__tax_id"]:
-            lookup["supplier__legal_name"] = data.get("company", "")
-    return Contract.objects.filter(**lookup).first()
+def _lifecycle_issue(data: dict[str, Any], contract: Contract | None) -> str:
+    """Closing or reopening a contract goes through its action, which records the final report or reason;
+    a closed contract is read-only, as on its page."""
+    from governance.services.contracts import ensure_contract_open
 
-
-def _lifecycle_issue(data: dict[str, Any]) -> str:
-    """Closing or reopening a contract goes through its action, which records the final report or reason."""
-    if not data.get("status"):
+    if not contract:
         return ""
-    contract = _existing_contract(data)
-    if contract and (data["status"] == ContractStatus.CLOSED) != (contract.status == ContractStatus.CLOSED):
+    if data.get("status") and (data["status"] == ContractStatus.CLOSED) != contract.is_closed:
         return gettext("Close or reopen contract {value0} on its page, not by import.").format(
             value0=contract.display_number
         )
+    try:
+        ensure_contract_open(contract)
+    except ValidationError as exc:
+        return " ".join(exc.messages)
     return ""
 
 
-def _renewal_window_issue(data: dict[str, Any]) -> str:
-    """Renewal cells that change the contract wait for the renewal window, like Contract.clean;
-    cells repeating what the contract already records are not re-validated."""
-    contract = _existing_contract(data)
+def _renewal_window_issue(data: dict[str, Any], contract: Contract | None) -> str:
+    """Renewal cells that change the contract wait for the renewal window and, once the term has ended,
+    can no longer renew, like Contract.clean; cells repeating what the contract already records are not
+    re-validated. An imported decision needs no approved evaluation: it was taken elsewhere."""
     # The term ends like Contract.recalculate picks it, over the stored instruments the row updates.
     ends = (
         {(item.instrument_type, item.sequence): item.end_date for item in contract.instruments.all()}
@@ -507,18 +518,23 @@ def _renewal_window_issue(data: dict[str, Any]) -> str:
         key=lambda pair: (pair[0][0] == InstrumentType.ADDENDUM, pair[0][1]),
         default=(None, None),
     )[1]
-    if renewal_window_open(end_date):
+    window = renewal_window_open(end_date)
+    ended = end_date is not None and end_date < timezone.localdate()
+    if window and not ended:
         return ""
     # An extended term resets the stored decision before the row's cells apply.
     kept = contract and not (contract.current_end_date and end_date > contract.current_end_date)
     decision = contract.renewal_decision if kept else ContractRenewalDecision.UNDECIDED
     started = contract.renewal_started_at if kept else None
+    expired = gettext("The term has ended; an expired contract cannot be renewed.")
     issues = []
-    if data["renewal_decision"] not in (None, ContractRenewalDecision.UNDECIDED, decision):
-        issues.append(renewal_window_message())
+    if data["renewal_decision"] not in (None, ContractRenewalDecision.UNDECIDED, decision) and (
+        not window or data["renewal_decision"] == ContractRenewalDecision.RENEW
+    ):
+        issues.append(renewal_window_message() if not window else expired)
     if data["renewal_started"] and not started:
-        issues.append(renewal_window_message(start=True))
-    return " ".join(issues)
+        issues.append(renewal_window_message(start=True) if not window else expired)
+    return " ".join(dict.fromkeys(issues))
 
 
 INSTRUMENT_COLUMN_PREFIXES = {
@@ -528,10 +544,9 @@ INSTRUMENT_COLUMN_PREFIXES = {
 }
 
 
-def _chronology_issue(data: dict[str, Any]) -> str:
+def _chronology_issue(data: dict[str, Any], contract: Contract | None) -> str:
     """Blank cells keep the stored instrument dates, so the merged instrument must still end after it starts;
-    at confirmation this reads the instrument as earlier rows left it."""
-    contract = _existing_contract(data)
+    at confirmation this reads the instrument as stored then."""
     if not contract:
         return ""
     stored = {(item.instrument_type, item.sequence): item for item in contract.instruments.all()}
@@ -544,6 +559,52 @@ def _chronology_issue(data: dict[str, Any]) -> str:
     return ""
 
 
+def _unit_issue(data: dict[str, Any], can_create_units: bool) -> str:
+    """An unknown unit code is created only for an uploader who maintains the unit structure."""
+    if not data["unit"] or can_create_units or OrganizationUnit.objects.filter(code=data["unit"]).exists():
+        return ""
+    return gettext("Unit {value0} does not exist; ask a unit administrator to create it first.").format(
+        value0=data["unit"]
+    )
+
+
+def _can_create_units(user) -> bool:
+    return has_action_capability(user, CapabilityCode.SETTINGS_UNITS_MANAGE, "create", unit_id="")
+
+
+def _row_issue(
+    data: dict[str, Any], supplier: Supplier | None, contracts: list[Contract], can_create_units: bool
+) -> str:
+    """Why a row cannot be applied; staging and confirmation run the same checks."""
+    if len(contracts) > 1:
+        return gettext(
+            "Several contracts without a number match this supplier and year; "
+            "number them on their pages before importing this row."
+        )
+    contract = contracts[0] if contracts else None
+    return (
+        _blocked_supplier_issue(supplier, contract)
+        or _lifecycle_issue(data, contract)
+        or _renewal_window_issue(data, contract)
+        or _chronology_issue(data, contract)
+        or _unit_issue(data, can_create_units)
+    )
+
+
+def _duplicate_issue(data: dict[str, Any], row_number: int, seen: dict[tuple, int]) -> str:
+    """Two rows of one file matching one contract would silently merge into it."""
+    if data["number"]:
+        key = (data["number"], data["year"])
+    else:
+        key = ("", data["year"], data["tax_country"], tax_id_key(data["tax_id"]) or data["company"])
+    first = seen.setdefault(key, row_number)
+    if first == row_number:
+        return ""
+    return gettext(
+        "Line {value0} of this file already matches the same contract; keep one row per contract."
+    ).format(value0=first)
+
+
 def _stored_changes(data: dict[str, Any], contract: Contract) -> str:
     """What the row's filled cells change on an existing contract (blank cells keep the stored value)."""
     supplier = contract.supplier
@@ -551,7 +612,11 @@ def _stored_changes(data: dict[str, Any], contract: Contract) -> str:
     pairs = [
         ("object", contract.object, data["object"]),
         ("supplier_name", supplier.legal_name, data["company"]),
-        ("tax_id", supplier.tax_id, data["tax_id"]),
+        (
+            "tax_id",
+            supplier.tax_id,
+            supplier.tax_id if tax_id_key(supplier.tax_id) == tax_id_key(data["tax_id"]) else data["tax_id"],
+        ),
         ("tax_country", supplier.tax_country, data["tax_country"]),
         ("unit", contract.unit.code, data["unit"]),
         ("status", contract.status, data["status"]),
@@ -580,19 +645,26 @@ def _stored_changes(data: dict[str, Any], contract: Contract) -> str:
 def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
     headers, rows = _csv_rows(content)
     counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
+    can_create_units = _can_create_units(batch.uploaded_by)
+    seen: dict[tuple, int] = {}
     for row_number, values in rows:
         _check_import_time()
         raw = dict(zip(headers, values, strict=False))
         normalized, messages, fatal = _normalize_row(raw)
-        contract = None if fatal else _existing_contract(normalized)
+        supplier, contracts = (None, []) if fatal else _row_match(normalized)
+        contract = contracts[0] if len(contracts) == 1 else None
         if (normalized["unit"] or (contract.unit.code if contract else UNASSIGNED_UNIT)) == UNASSIGNED_UNIT:
             messages.append(gettext("Pending unit"))
+        if supplier and supplier.tax_id != normalized["tax_id"]:
+            messages.append(
+                gettext("Matches supplier {value0}, whose tax identifier is recorded as {value1}.").format(
+                    value0=supplier.legal_name, value1=supplier.tax_id
+                )
+            )
         changes = _stored_changes(normalized, contract) if contract else ""
         if not fatal and (
-            blocked := _blocked_supplier_issue(normalized)
-            or _lifecycle_issue(normalized)
-            or _renewal_window_issue(normalized)
-            or _chronology_issue(normalized)
+            blocked := _duplicate_issue(normalized, row_number, seen)
+            or _row_issue(normalized, supplier, contracts, can_create_units)
         ):
             messages.append(blocked)
             fatal = True
@@ -688,83 +760,98 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     batch.status = ImportStatus.PROCESSING
     batch.confirmed_at = timezone.now()
     batch.save(update_fields=["status", "confirmed_at", "updated_at"])
-    imported = 0
-    for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
-        _check_import_time()
-        data = row.normalized_data
-        if blocked := (
-            _blocked_supplier_issue(data)
-            or _lifecycle_issue(data)
-            or _renewal_window_issue(data)
-            or _chronology_issue(data)
-        ):
-            # Blocked after validation: refuse the whole confirmation rather than skip silently.
-            raise ValidationError(
-                gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)
-            )
-        supplier_lookup = {"tax_id": data["tax_id"], "tax_country": data["tax_country"]}
-        if not data["tax_id"]:
-            supplier_lookup["legal_name"] = data["company"]
-        supplier, _ = Supplier.objects.update_or_create(
-            **supplier_lookup,
-            defaults={"legal_name": data["company"]},
-        )
-        lookup = {"number": data["number"], "year": data["year"]}
-        if not data["number"]:
-            lookup["supplier"] = supplier
-        existing = Contract.objects.filter(**lookup).first()
-        if existing and existing.supplier_id != supplier.pk and existing.has_supplier_history():
-            raise ValidationError(
-                gettext("Line {value0}: {value1}").format(
-                    value0=row.row_number,
-                    value1=gettext(
-                        "The supplier cannot change once the contract has financial entries, "
-                        "evaluations or execution monitoring."
-                    ),
-                )
-            )
-        # Blank cells keep what an existing contract records; a new one takes the model defaults.
-        defaults = {"object": data["object"], "supplier": supplier} | {
-            key: data[key]
-            for key in ("status", "phase", "procurement_process", "payment_process")
-            if data[key] is not None
-        }
-        if unit_code := data["unit"] or (None if existing else UNASSIGNED_UNIT):
-            defaults["unit"], _ = OrganizationUnit.objects.get_or_create(
-                code=unit_code, defaults={"name": unit_code}
-            )
-        contract, _ = Contract.objects.update_or_create(**lookup, defaults=defaults)
-        if data["manager"]:
-            ContractAssignment.objects.update_or_create(
-                contract=contract,
-                role=ContractAssignmentRole.MANAGER,
-                name=data["manager"],
-                defaults={"registration": data["manager_registration"]},
-            )
-        if data["inspector"]:
-            ContractAssignment.objects.update_or_create(
-                contract=contract,
-                role=ContractAssignmentRole.INSPECTOR,
-                name=data["inspector"],
-                defaults={"registration": data["inspector_registration"]},
-            )
-        for instrument in data["instruments"]:
-            ContractInstrument.objects.update_or_create(
-                contract=contract,
-                instrument_type=instrument["instrument_type"],
-                sequence=instrument["sequence"],
-                defaults={
-                    field: instrument[field]
-                    for field in ("start_date", "end_date", "value")
-                    if instrument[field] is not None
-                },
-            )
-        contract.recalculate()
-        _apply_row_renewal(contract, data)
-        row.contract = contract
-        row.status = ImportRowStatus.IMPORTED
-        row.save(update_fields=["contract", "status"])
-        imported += 1
+    can_create_units = _can_create_units(batch.uploaded_by)
+    try:
+        # A refused row rolls the whole batch back and fails it with the line, rather than retrying the job.
+        with transaction.atomic():
+            imported = 0
+            for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
+                _check_import_time()
+                data = row.normalized_data
+                supplier, contracts = _row_match(data)
+                if blocked := _row_issue(data, supplier, contracts, can_create_units):
+                    # Blocked after validation: refuse the whole confirmation rather than skip silently.
+                    raise ValidationError(
+                        gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)
+                    )
+                try:
+                    # Supplier.save runs clean, so an unchanged supplier (a legacy block without a basis) is not saved.
+                    if supplier is None:
+                        supplier = Supplier.objects.create(
+                            legal_name=data["company"], tax_id=data["tax_id"], tax_country=data["tax_country"]
+                        )
+                    elif supplier.legal_name != data["company"]:
+                        supplier.legal_name = data["company"]
+                        supplier.save(update_fields=["legal_name", "updated_at"])
+                except ValidationError as exc:
+                    raise ValidationError(
+                        gettext("Line {value0}: {value1}").format(
+                            value0=row.row_number, value1=" ".join(exc.messages)
+                        )
+                    ) from exc
+                existing = contracts[0] if contracts else None
+                if existing and existing.supplier_id != supplier.pk and existing.has_supplier_history():
+                    raise ValidationError(
+                        gettext("Line {value0}: {value1}").format(
+                            value0=row.row_number,
+                            value1=gettext(
+                                "The supplier cannot change once the contract has financial entries, "
+                                "evaluations or execution monitoring."
+                            ),
+                        )
+                    )
+                # Blank cells keep what an existing contract records; a new one takes the model defaults.
+                defaults = {"object": data["object"], "supplier": supplier} | {
+                    key: data[key]
+                    for key in ("status", "phase", "procurement_process", "payment_process")
+                    if data[key] is not None
+                }
+                if unit_code := data["unit"] or (None if existing else UNASSIGNED_UNIT):
+                    defaults["unit"], _ = OrganizationUnit.objects.get_or_create(
+                        code=unit_code, defaults={"name": unit_code}
+                    )
+                if existing:
+                    contract, _ = Contract.objects.update_or_create(pk=existing.pk, defaults=defaults)
+                else:
+                    contract = Contract.objects.create(number=data["number"], year=data["year"], **defaults)
+                if data["manager"]:
+                    ContractAssignment.objects.update_or_create(
+                        contract=contract,
+                        role=ContractAssignmentRole.MANAGER,
+                        name=data["manager"],
+                        defaults={"registration": data["manager_registration"]},
+                    )
+                if data["inspector"]:
+                    ContractAssignment.objects.update_or_create(
+                        contract=contract,
+                        role=ContractAssignmentRole.INSPECTOR,
+                        name=data["inspector"],
+                        defaults={"registration": data["inspector_registration"]},
+                    )
+                for instrument in data["instruments"]:
+                    ContractInstrument.objects.update_or_create(
+                        contract=contract,
+                        instrument_type=instrument["instrument_type"],
+                        sequence=instrument["sequence"],
+                        defaults={
+                            field: instrument[field]
+                            for field in ("start_date", "end_date", "value")
+                            if instrument[field] is not None
+                        },
+                    )
+                contract.recalculate()
+                _apply_row_renewal(contract, data)
+                row.contract = contract
+                row.status = ImportRowStatus.IMPORTED
+                row.save(update_fields=["contract", "status"])
+                imported += 1
+    except ImportLimitExceeded:
+        raise
+    except ValidationError as exc:
+        batch.status = ImportStatus.FAILED
+        batch.error = "; ".join(exc.messages)
+        batch.save(update_fields=["status", "error", "updated_at"])
+        return batch
     _check_import_time()
     batch.status = ImportStatus.COMPLETED
     batch.completed_at = timezone.now()

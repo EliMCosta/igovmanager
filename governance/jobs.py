@@ -209,7 +209,7 @@ def send_notification_digests(payload: dict) -> dict:
 @job_handler("contract.import_batch")
 def import_contract_batch(payload: dict) -> dict:
     batch = confirm_import(ImportBatch.objects.get(pk=payload["batch_id"]))
-    return batch.summary
+    return {"status": batch.status, **batch.summary}
 
 
 @job_handler("contract.stage_import")

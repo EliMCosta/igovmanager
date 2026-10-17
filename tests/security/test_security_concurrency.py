@@ -127,7 +127,7 @@ def test_concurrent_webhook_replay_creates_one_job():
 
 
 @pytest.mark.postgres
-def test_import_deadline_releases_audit_lock_without_partial_contracts(user_factory, settings):
+def test_import_deadline_releases_audit_lock_without_partial_contracts(unit, user_factory, settings):
     import time
     from threading import Event, Thread
 

@@ -169,7 +169,7 @@
     "governance/services/oversight.py#submit_continuity_plan": "6d47795a5728a31e500882906fae18896e4469a2ef2dc984b2b258049a24a696"
   },
   "contract-administration": {
-    "governance/jobs.py#import_contract_batch": "7ae63cbd72f9d848cc2cd9710a217a671e5f8744031eda0ff61fddbf46a68a7a",
+    "governance/jobs.py#import_contract_batch": "65fb803e201394eca7fbebfbbd08bbbb264e8852404a0092e1c683e7a1d0bf4f",
     "governance/jobs.py#stage_contract_import": "51f9c64226f1c4b30d7f0e4243859df75d9d87cfefb70cae4b2a61404a90c477",
     "governance/management_views/contracts.py": "d920ed5385d3a324a4c09ef04994441fbd0f9867042b2b6ba850a1cbd5d5403a",
     "governance/management_views/contracts.py#assignment_create": "f2fe7658edef7e5ffb0a83baa73728bad8f8456bef9ba917ce2b21eba50de90e",
@@ -178,13 +178,13 @@
     "governance/management_views/contracts.py#financial_create": "ac91ebc01c691635a0f8fb7e60ed16334a0e04d5287b571114a7f90dc7673edb",
     "governance/management_views/contracts.py#instrument_create": "25568df5bf4ebc765de0b46bff13b79e8766e9403146b39a660c549900a35fe5",
     "governance/management_views/contracts.py#obligation_create": "c12cff6ed50eebfa3ecffbb1a3805c996530d8d0a05bc1aeedd938f71a78d590",
-    "governance/management_views/operations.py#import_confirm": "a9cbc2c3c281e28e734b0937725a294e2dd3594092cb563aaee4379ba39556c4",
+    "governance/management_views/operations.py#import_confirm": "fbc7ed606b7456f92b9b00cd4ed25d0c0aca2c9136070420639e479787d3a71e",
     "governance/management_views/operations.py#import_upload": "8bb3957e868d29bab7d5ecb92c223711fee84d5e7ced88fd0f0ddfc200f9ff77",
     "governance/services/contracts.py": "c13d6693c9ef7c575ee79e356cfacac419a79fcaea039abc71d95445c2091e23",
     "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
     "governance/services/contracts.py#notify_assignment": "89059961f7e18fc883cd7429c5d35ef73e4fb4135ad04f1e991e8a60bb7cc80e",
     "governance/services/contracts.py#reopen_contract": "67507aa75ca3519a545cb6e3c7283df5c5dccf218051734ceee52e4c19eb0a47",
-    "governance/services/imports.py#confirm_import": "456552dfffa46dfa28b1ab7b17724825d6179eb748b2d94d05b0fd81f4cf69d4",
+    "governance/services/imports.py#confirm_import": "545f46a3b15caf6526f3440dac68519c61cbef60d343b7d2fcd11dca2ae4c2d3",
     "governance/services/imports.py#create_import_upload": "6346d08017502cf3b9d0c44155c3754b42e061d4f4098165ecdd530b4b01d135",
     "governance/services/imports.py#stage_import_batch": "0665b263aced8e1eedef91d0ebc270d56834538e674ed6502d6c55b1ddad7f73"
   },

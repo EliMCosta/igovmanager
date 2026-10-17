@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -40,7 +41,19 @@ class SupplierSanction(models.TextChoices):
     OTHER = "OTHER", gettext_lazy("Other legal basis")
 
 
+def tax_id_key(value: str) -> str:
+    """Tax identifiers compare without punctuation, spacing or case; no country-specific rule applies."""
+    return re.sub(r"[^0-9a-z]", "", value.casefold())
+
+
 class SupplierQuerySet(models.QuerySet):
+    def same_tax_id(self, tax_id: str, tax_country: str):
+        """Suppliers of the country whose stored identifier has the same tax_id_key, however it is spelled."""
+        if not (key := tax_id_key(tax_id)):
+            return self.filter(tax_id=tax_id, tax_country=tax_country)
+        gap = "[^0-9a-zA-Z]*"
+        return self.filter(tax_country=tax_country, tax_id__iregex=f"^{gap}{gap.join(key)}{gap}$")
+
     def currently_blocked(self, on=None):
         today = on or timezone.localdate()
         return self.filter(status=SupplierStatus.BLOCKED).filter(
@@ -103,6 +116,20 @@ class Supplier(TimeStampedUUIDModel):
         self.tax_id = self.tax_id.strip()
         self.tax_country = self.tax_country.strip().upper()
         validate_tax_identity(self.tax_id, self.tax_country)
+        # The unique constraint refuses an identical spelling; an unchanged identifier is not re-checked.
+        if (
+            self.tax_id
+            and not Supplier.objects.filter(
+                pk=self.pk, tax_id=self.tax_id, tax_country=self.tax_country
+            ).exists()
+            and Supplier.objects.same_tax_id(self.tax_id, self.tax_country)
+            .exclude(pk=self.pk)
+            .exclude(tax_id=self.tax_id)
+            .exists()
+        ):
+            raise ValidationError(
+                {"tax_id": gettext("Another supplier already records this tax identifier.")}
+            )
         if self.category_id and self.category.kind != ReferenceValueKind.SUPPLIER_CATEGORY:
             raise ValidationError({"category": gettext("Select a supplier category.")})
         if self.status != SupplierStatus.BLOCKED:

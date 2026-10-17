@@ -206,7 +206,7 @@ def contract_csv() -> tuple[bytes, str]:
 
 
 @pytest.mark.django_db
-def test_csv_stages_and_imports_34_contracts(user_factory, contract_csv):
+def test_csv_stages_and_imports_34_contracts(unit, user_factory, contract_csv):
     user = user_factory(role=Role.CONTRACT_MANAGER)
     content, filename = contract_csv
     batch = stage_csv(content, filename, user)
@@ -469,7 +469,7 @@ def test_status_class_keeps_stored_codes_reachable_after_the_backend_phase():
 
 
 @pytest.mark.django_db
-def test_import_template_csv_header_matches_importer_and_example_row_validates(client, user_factory):
+def test_import_template_csv_header_matches_importer_and_example_row_validates(client, unit, user_factory):
     from governance.services.imports import TEMPLATE_EXAMPLE_ROW, TEMPLATE_HEADERS, stage_csv
 
     admin = user_factory(role=Role.CONTRACT_MANAGER)
@@ -488,6 +488,8 @@ def test_import_template_csv_header_matches_importer_and_example_row_validates(c
     batch = stage_csv(response.content, "contracts-template.csv", admin)
     row = batch.rows.get()
     assert row.status == ImportRowStatus.VALID, row.messages
+    confirm_import(batch)
+    assert Contract.objects.get().display_number == "123/2026"
 
 
 @pytest.mark.django_db
@@ -629,9 +631,8 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
         occurred_on=started,
         fiscal_year=2026,
     )
-    batch = stage_csv(header + b"LC-1;2026;Supplier B;Service;TIC;\n", "d.csv", admin)
-    with pytest.raises(ValidationError, match="supplier cannot change"):
-        confirm_import(batch)
+    batch = confirm_import(stage_csv(header + b"LC-1;2026;Supplier B;Service;TIC;\n", "d.csv", admin))
+    assert batch.status == "FAILED" and "supplier cannot change" in batch.error
 
 
 def _stored_contract(unit, **extra):
@@ -724,19 +725,21 @@ def test_import_merges_the_original_instrument_cell_by_cell_and_previews_the_cha
 
 
 @pytest.mark.django_db
-def test_import_confirmation_refuses_an_instrument_that_earlier_rows_turn_backwards(unit, user_factory):
+def test_import_confirmation_fails_an_instrument_turned_backwards_after_staging(unit, user_factory):
+    from governance.models import ImportStatus
+
     contract = _stored_contract(unit)
     content = (
         b"number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date\n"
-        b"C-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;2026-06-01;\n"
         b"C-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;;2026-03-31\n"
     )
-    batch = stage_csv(content, "two.csv", user_factory(role=Role.ADMIN))
-    assert ImportRowStatus.INVALID not in batch.rows.values_list("status", flat=True)
-    with pytest.raises(ValidationError, match="Line 3: Invalid chronology in instrument 0"):
-        confirm_import(batch)
+    batch = stage_csv(content, "late.csv", user_factory(role=Role.ADMIN))
+    assert batch.rows.get().status != ImportRowStatus.INVALID
+    contract.instruments.update(start_date=date(2026, 6, 1))
+    batch = confirm_import(batch)
+    assert (batch.status, batch.error) == (ImportStatus.FAILED, "Line 2: Invalid chronology in instrument 0")
     original = contract.instruments.get()
-    assert (original.start_date, original.end_date) == (date(2026, 1, 1), date(2026, 12, 31))
+    assert (original.start_date, original.end_date) == (date(2026, 6, 1), date(2026, 12, 31))
 
 
 @pytest.mark.django_db
@@ -1071,3 +1074,189 @@ def test_operation_import_list_names_who_sent_the_file(client, user_factory):
     client.force_login(sender)
     html = client.get(reverse("management:import-list")).content.decode()
     assert "<td>Elena Contracts</td>" in html and f"<td>{sender.username}</td>" not in html
+
+
+IMPORT_HEADER = b"number;year;supplier_name;tax_id;tax_country;object;unit"
+
+
+@pytest.mark.django_db
+def test_import_refuses_a_row_matching_a_closed_contract(unit, user_factory):
+    contract = _stored_contract(unit)
+    Contract.objects.filter(pk=contract.pk).update(status=ContractStatus.CLOSED, active=False)
+    content = (
+        IMPORT_HEADER + b";status;addendum_1_start_date;addendum_1_end_date;addendum_1_value\n"
+        b"C-1;2026;Acme Ltd;11222333000181;BR;Changed subject;TIC;;2027-01-01;2027-12-31;5000\n"
+    )
+    batch = stage_csv(content, "closed.csv", user_factory(role=Role.ADMIN))
+    row = batch.rows.get()
+    assert row.status == ImportRowStatus.INVALID
+    assert "Closed contracts are read-only; reopen it to make changes." in row.messages
+    with pytest.raises(ValidationError, match="invalid lines"):
+        confirm_import(batch)
+    contract.refresh_from_db()
+    assert contract.object == "Support"
+    assert not contract.instruments.filter(instrument_type=InstrumentType.ADDENDUM).exists()
+
+
+@pytest.mark.django_db
+def test_import_refuses_renew_and_a_renewal_start_on_an_expired_contract(unit, user_factory):
+    from governance.models import ContractInstrument, Supplier
+
+    supplier = Supplier.objects.create(legal_name="Acme Ltd", tax_id="11222333000181", tax_country="BR")
+    today = timezone.localdate()
+    for number in ("E-1", "E-2", "E-3"):
+        contract = Contract.objects.create(
+            number=number, year=2026, object="Expired", supplier=supplier, unit=unit
+        )
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type=InstrumentType.ORIGINAL,
+            sequence=0,
+            start_date=today - timedelta(days=400),
+            end_date=today - timedelta(days=5),
+            value=10,
+        )
+        contract.recalculate()
+    content = (
+        IMPORT_HEADER + b";renewal_decision;renewal_started\n"
+        b"E-1;2026;Acme Ltd;11222333000181;BR;Expired;TIC;RENEW;\n"
+        b"E-2;2026;Acme Ltd;11222333000181;BR;Expired;TIC;;TRUE\n"
+        b"E-3;2026;Acme Ltd;11222333000181;BR;Expired;TIC;WILL_NOT_RENEW;\n"
+    )
+    batch = stage_csv(content, "expired.csv", user_factory(role=Role.ADMIN))
+    by_number = {row.normalized_data["number"]: row for row in batch.rows.all()}
+    ended = "The term has ended; an expired contract cannot be renewed."
+    assert by_number["E-1"].status == ImportRowStatus.INVALID and ended in by_number["E-1"].messages
+    assert by_number["E-2"].status == ImportRowStatus.INVALID and ended in by_number["E-2"].messages
+    # Not renewing can still be recorded after the term.
+    assert by_number["E-3"].status != ImportRowStatus.INVALID
+
+
+@pytest.mark.django_db
+def test_import_refuses_rows_that_match_one_contract_ambiguously(unit, user_factory):
+    from governance.models import Supplier
+
+    admin = user_factory(role=Role.ADMIN)
+    content = (
+        IMPORT_HEADER + b"\n"
+        b";2026;Acme Ltd;11222333000181;BR;First service;TIC\n"
+        b";2026;Acme Ltd;11.222.333/0001-81;BR;Second service;TIC\n"
+        b"N-1;2026;Acme Ltd;11222333000181;BR;Numbered;TIC\n"
+        b"N-1;2026;Acme Ltd;11222333000181;BR;Numbered again;TIC\n"
+    )
+    batch = stage_csv(content, "twice.csv", admin)
+    rows = list(batch.rows.order_by("row_number"))
+    assert ImportRowStatus.INVALID not in (rows[0].status, rows[2].status)
+    assert rows[1].status == rows[3].status == ImportRowStatus.INVALID
+    assert (
+        "Line 2 of this file already matches the same contract; keep one row per contract."
+        in rows[1].messages
+    )
+    assert (
+        "Line 4 of this file already matches the same contract; keep one row per contract."
+        in rows[3].messages
+    )
+
+    supplier = Supplier.objects.create(legal_name="Acme Ltd", tax_id="11222333000181", tax_country="BR")
+    for subject in ("First", "Second"):
+        Contract.objects.create(number="", year=2026, object=subject, supplier=supplier, unit=unit)
+    batch = stage_csv(IMPORT_HEADER + b"\n;2026;Acme Ltd;11222333000181;BR;Third;TIC\n", "u.csv", admin)
+    row = batch.rows.get()
+    assert row.status == ImportRowStatus.INVALID
+    assert (
+        "Several contracts without a number match this supplier and year; "
+        "number them on their pages before importing this row."
+    ) in row.messages
+
+
+@pytest.mark.django_db
+def test_import_creates_an_unknown_unit_only_for_a_unit_administrator(unit, user_factory):
+    from core.models import OrganizationUnit
+
+    content = IMPORT_HEADER + b"\n1;2026;Supplier;;;Service;TYPO-UNIT\n"
+    importer = user_factory(role=Role.CONTRACT_MANAGER, unit=None)
+    row = stage_csv(content, "units.csv", importer).rows.get()
+    assert row.status == ImportRowStatus.INVALID
+    assert "Unit TYPO-UNIT does not exist; ask a unit administrator to create it first." in row.messages
+
+    batch = stage_csv(content + b"\n", "units-admin.csv", user_factory(role=Role.ADMIN))
+    assert batch.rows.get().status != ImportRowStatus.INVALID
+    confirm_import(batch)
+    assert OrganizationUnit.objects.filter(code="TYPO-UNIT").exists()
+
+
+@pytest.mark.django_db
+def test_import_confirm_requeues_a_dead_import_job(client, unit, user_factory):
+    from core.models import BackgroundJob, JobStatus
+
+    _stored_contract(unit)
+    operator = user_factory(role=None)
+    role = AccessRole.objects.create(code="IMPORT_OPERATOR", name="Import operator")
+    role.capabilities.add(
+        Capability.objects.get(pk="operation.contract-imports.read"),
+        Capability.objects.get(pk="operation.contract-imports.import"),
+    )
+    RoleAssignment.objects.create(user=operator, role=role, unit=None)
+    content = IMPORT_HEADER + b";end_date\nC-1;2026;Acme Ltd;11222333000181;BR;Support;TIC;2026-03-31\n"
+    batch = stage_csv(content, "late.csv", operator)
+    client.force_login(operator)
+    url = reverse("management:import-confirm", args=[batch.pk])
+    client.post(url)
+    job = BackgroundJob.objects.get(job_type="contract.import_batch")
+    BackgroundJob.objects.filter(pk=job.pk).update(status=JobStatus.DEAD, attempts=job.max_attempts)
+    client.post(url)
+    job.refresh_from_db()
+    assert (
+        job.status,
+        job.attempts,
+        BackgroundJob.objects.filter(job_type="contract.import_batch").count(),
+    ) == (
+        JobStatus.RETRY,
+        0,
+        1,
+    )
+
+
+@pytest.mark.django_db
+def test_import_size_limit_matches_the_upload_form_and_is_translated(user_factory):
+    from governance.services.imports import ImportLimitExceeded
+
+    admin = user_factory(role=Role.ADMIN)
+    payload = b"number;supplier_name;object\n" + b"x" * (11 * 1024 * 1024)
+    with pytest.raises(ValidationError) as refused:
+        create_import_upload(payload, "big.csv", admin)
+    assert not isinstance(refused.value, ImportLimitExceeded)
+    with translation.override("pt-br"):
+        with pytest.raises(ImportLimitExceeded) as limit:
+            create_import_upload(payload + b"x" * (10 * 1024 * 1024), "bigger.csv", admin)
+        expected = translation.gettext("The file must not exceed 20 MiB.")
+    assert limit.value.messages == [expected] and expected != "The file must not exceed 20 MiB."
+
+
+@pytest.mark.django_db
+def test_import_matches_a_supplier_tax_identifier_typed_with_other_punctuation(unit, user_factory):
+    from governance.models import Supplier
+
+    stored = Supplier.objects.create(legal_name="Acme Ltd", tax_id="11.222.333/0001-81", tax_country="BR")
+    Supplier.objects.create(
+        legal_name="Blocked Co",
+        tax_id="ab-77",
+        tax_country="US",
+        status="BLOCKED",
+        sanction="BARRED",
+        sanction_reason="Sanctioned",
+    )
+    admin = user_factory(role=Role.ADMIN)
+    blocked = stage_csv(IMPORT_HEADER + b"\n32;2026;Blocked Co;AB 77;US;Obj;TIC\n", "blocked.csv", admin)
+    row = blocked.rows.get()
+    assert row.status == ImportRowStatus.INVALID
+    assert "Blocked Co is blocked and cannot receive new contracts or awards." in row.messages
+    batch = stage_csv(IMPORT_HEADER + b"\n31;2026;Acme Ltd;11222333000181;BR;Obj;TIC\n", "variant.csv", admin)
+    row = batch.rows.get()
+    assert row.status == ImportRowStatus.WARNING
+    assert (
+        "Matches supplier Acme Ltd, whose tax identifier is recorded as 11.222.333/0001-81." in row.messages
+    )
+    confirm_import(batch)
+    assert Supplier.objects.count() == 2
+    assert Contract.objects.get(number="31").supplier == stored

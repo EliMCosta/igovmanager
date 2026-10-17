@@ -70658,3 +70658,33 @@ msgstr "Esta recepción ya fue revertida."
 #, python-brace-format
 msgid "Changes the existing contract: {value0}"
 msgstr "Modifica el contrato existente: {value0}"
+
+msgid "Another supplier already records this tax identifier."
+msgstr "Otro proveedor ya registra esta identificación fiscal."
+
+msgid ""
+"Several contracts without a number match this supplier and year; number them "
+"on their pages before importing this row."
+msgstr ""
+"Varios contratos sin número coinciden con este proveedor y año; numérelos en "
+"sus páginas antes de importar esta fila."
+
+#, python-brace-format
+msgid ""
+"Line {value0} of this file already matches the same contract; keep one row "
+"per contract."
+msgstr ""
+"La línea {value0} de este archivo ya coincide con el mismo contrato; mantenga "
+"una fila por contrato."
+
+#, python-brace-format
+msgid "Unit {value0} does not exist; ask a unit administrator to create it first."
+msgstr ""
+"La unidad {value0} no existe; pida a un administrador de unidades que la cree "
+"primero."
+
+#, python-brace-format
+msgid "Matches supplier {value0}, whose tax identifier is recorded as {value1}."
+msgstr ""
+"Coincide con el proveedor {value0}, cuya identificación fiscal está registrada "
+"como {value1}."

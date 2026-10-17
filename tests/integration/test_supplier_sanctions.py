@@ -98,3 +98,36 @@ def test_lifting_a_block_clears_the_sanction_and_expired_blocks_are_not_counted(
     assert form.is_valid(), form.errors
     saved = form.save()
     assert (saved.sanction, saved.sanction_reason, saved.blocked_until) == ("", "", None)
+
+
+def test_import_confirms_a_row_of_a_legacy_block_without_a_basis(unit, user_factory):
+    from core.models import Role
+    from governance.models import ImportStatus
+    from governance.services.imports import confirm_import, stage_csv
+
+    supplier = Supplier.objects.create(legal_name="Legacy Co", tax_id="11222333000181", tax_country="BR")
+    contract = Contract.objects.create(number="7", year=2026, object="Obj", supplier=supplier, unit=unit)
+    # A block recorded before the sanction fields existed, or by a sync: valid until edited.
+    Supplier.objects.filter(pk=supplier.pk).update(status="BLOCKED")
+    admin = user_factory(role=Role.ADMIN)
+    header = b"number;year;supplier_name;tax_id;tax_country;object;unit\n"
+    batch = stage_csv(header + b"7;2026;Legacy Co;11222333000181;BR;Obj changed;TIC\n", "legacy.csv", admin)
+    assert confirm_import(batch).status == ImportStatus.COMPLETED
+    contract.refresh_from_db()
+    assert contract.object == "Obj changed"
+    # Renaming the supplier edits it, so its block needs the basis: the batch fails with the line.
+    batch = stage_csv(header + b"7;2026;Legacy Corp;11222333000181;BR;Obj;TIC\n", "renamed.csv", admin)
+    batch = confirm_import(batch)
+    assert batch.status == ImportStatus.FAILED
+    assert batch.error == "Line 2: A block needs its legal basis. Explain the reason for the block."
+    contract.refresh_from_db()
+    assert contract.object == "Obj changed"
+
+
+def test_supplier_refuses_a_tax_identifier_another_supplier_records_with_other_punctuation():
+    Supplier.objects.create(legal_name="Acme Ltd", tax_id="11.222.333/0001-81", tax_country="BR")
+    with pytest.raises(ValidationError) as refused:
+        Supplier.objects.create(legal_name="Acme again", tax_id="11222333000181", tax_country="BR")
+    assert refused.value.message_dict == {"tax_id": ["Another supplier already records this tax identifier."]}
+    # Another country may issue the same identifier.
+    Supplier.objects.create(legal_name="Acme US", tax_id="11222333000181", tax_country="US")

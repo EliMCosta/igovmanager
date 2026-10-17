@@ -743,6 +743,16 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
             unique_key=f"contract-import:{batch.pk}",
             priority=30,
         )
+        # The batch is still validated, so a job that died puts it back in line, as Jobs > Retry would.
+        BackgroundJob.objects.filter(pk=job.pk, status=JobStatus.DEAD).update(
+            status=JobStatus.RETRY,
+            attempts=0,
+            run_at=timezone.now(),
+            locked_at=None,
+            locked_by="",
+            finished_at=None,
+            updated_at=timezone.now(),
+        )
         messages.success(
             request,
             format_html(
