@@ -631,3 +631,195 @@ def test_planning_api_crud_permissions_are_independent(client, grant, user_facto
     role.capabilities.set(["governance.planning.read", "governance.planning.delete"])
     assert client.delete(detail_url).status_code == 204
     assert not PlanningPrinciple.objects.filter(pk=created.json()["id"]).exists()
+
+
+def _staff(user_factory, unit, role="CONTRACT_MANAGER"):
+    from core.models import Role
+
+    user = user_factory(role=getattr(Role, role), unit=unit)
+    user.is_staff = True
+    user.save(update_fields=["is_staff"])
+    return user
+
+
+def _admin_request(user):
+    request = RequestFactory().get("/admin/")
+    request.user = user
+    return request
+
+
+def _contract(unit, number="ADM-1"):
+    from governance.models import Contract, Supplier
+
+    supplier = Supplier.objects.create(legal_name=f"Supplier {number}")
+    return Contract.objects.create(number=number, year=2026, object="Object", supplier=supplier, unit=unit)
+
+
+def _bulk_delete(client, name, *pks):
+    return client.post(
+        reverse(f"admin:governance_{name}_changelist"),
+        {"action": "delete_selected", "_selected_action": [str(pk) for pk in pks], "post": "yes"},
+    )
+
+
+def _editable(model_admin, request, obj=None):
+    return set(model_admin.get_fields(request, obj)) - set(model_admin.get_readonly_fields(request, obj))
+
+
+@pytest.mark.django_db
+def test_admin_cannot_bulk_delete_ledger_entries_or_contracts(client, user_factory, unit):
+    from governance.models import Contract, FinancialEntry
+
+    contract = _contract(unit)
+    entry = FinancialEntry.objects.create(
+        contract=contract,
+        entry_type="COMMITMENT",
+        reference="NE-1",
+        occurred_on=date(2026, 3, 1),
+        amount=10,
+        fiscal_year=2026,
+    )
+    staff = _staff(user_factory, unit)
+    request = _admin_request(staff)
+    for model in (FinancialEntry, Contract):
+        model_admin = admin.site._registry[model]
+        assert not model_admin.has_delete_permission(request)
+        assert "delete_selected" not in model_admin.get_actions(request)
+    client.force_login(staff)
+    _bulk_delete(client, "financialentry", entry.pk)
+    _bulk_delete(client, "contract", contract.pk)
+    assert FinancialEntry.objects.filter(pk=entry.pk).exists()
+    assert Contract.objects.filter(pk=contract.pk).exists()
+
+
+@pytest.mark.django_db
+def test_admin_does_not_edit_the_workflow_fields_of_evaluations_and_measurements(user_factory, unit):
+    from governance.models import Supplier, SupplierEvaluation
+
+    staff = _staff(user_factory, unit)
+    request = _admin_request(staff)
+    supplier = Supplier.objects.create(legal_name="Evaluated")
+    evaluation = SupplierEvaluation.objects.create(
+        supplier=supplier,
+        unit=unit,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 1, 31),
+        evaluator=staff,
+        quality_score=5,
+        timeliness_score=5,
+        support_score=5,
+        compliance_score=5,
+        findings="Self written",
+    )
+    workflow = {
+        "state",
+        "reviewer",
+        "submitted_by",
+        "approved_by",
+        "approved_at",
+        "returned_by",
+        "returned_at",
+    }
+    evaluation_admin = admin.site._registry[SupplierEvaluation]
+    assert not workflow & _editable(evaluation_admin, request, evaluation)
+    assert not {"evaluator", "action_completed_at", "action_completed_by"} & _editable(
+        evaluation_admin, request, evaluation
+    )
+    assert not workflow & _editable(evaluation_admin, request)
+    assert "evaluator" in _editable(evaluation_admin, request)
+    measurement_admin = admin.site._registry[IndicatorMeasurement]
+    assert not workflow & _editable(measurement_admin, request, IndicatorMeasurement())
+    assert "measured_by" not in _editable(measurement_admin, request, IndicatorMeasurement(pk=1))
+    assert "measured_by" in _editable(measurement_admin, request)
+
+
+@pytest.mark.django_db
+def test_admin_does_not_edit_the_workflow_fields_of_publications(user_factory, unit):
+    from governance.models import Publication
+
+    request = _admin_request(_staff(user_factory, unit, "EDITOR"))
+    editable = _editable(admin.site._registry[Publication], request)
+    assert (
+        not {
+            "state",
+            "reviewer",
+            "returned_by",
+            "returned_at",
+            "return_reason",
+            "returned_payload",
+            "withdrawn_by",
+            "withdrawn_at",
+            "withdraw_reason",
+            "resource_id",
+            "resource_type",
+            "slug",
+        }
+        & editable
+    )
+
+
+@pytest.mark.django_db
+def test_admin_review_is_read_only_and_undeletable_outside_draft_and_returned(client, user_factory, unit):
+    from governance.models import ContractPerformanceReview, MeasurementState
+
+    staff = _staff(user_factory, unit)
+    contract = _contract(unit)
+    request = _admin_request(staff)
+    review_admin = admin.site._registry[ContractPerformanceReview]
+    reviews = {}
+    for state in MeasurementState.values:
+        reviews[state] = ContractPerformanceReview.objects.create(
+            contract=contract,
+            kind="ON_DEMAND",
+            period_start=date(2026, 1, 1),
+            period_end=date(2026, 1, 31),
+            prepared_by=staff,
+            summary="Summary",
+            gross_amount=100,
+        )
+        ContractPerformanceReview.objects.filter(pk=reviews[state].pk).update(state=state)
+        reviews[state].refresh_from_db()
+    open_states = {"DRAFT", "RETURNED"}
+    for state, review in reviews.items():
+        assert review_admin.has_change_permission(request, review) == (state in open_states)
+        assert review_admin.has_delete_permission(request, review) == (state in open_states)
+    assert "prepared_by" not in _editable(review_admin, request, reviews["DRAFT"])
+    client.force_login(staff)
+    for review in (reviews["REVIEW"], reviews["DRAFT"]):
+        url = reverse("admin:governance_contractperformancereview_change", args=[review.pk])
+        assert client.get(url).status_code == 200
+    _bulk_delete(client, "contractperformancereview", reviews["REVIEW"].pk, reviews["APPROVED"].pk)
+    assert (
+        ContractPerformanceReview.objects.filter(
+            pk__in=[reviews["REVIEW"].pk, reviews["APPROVED"].pk]
+        ).count()
+        == 2
+    )
+
+
+@pytest.mark.django_db
+def test_admin_adding_an_entry_without_a_contract_is_a_form_error(client, user_factory, unit):
+    from governance.models import BudgetAppropriation, FinancialEntry, Supplier
+
+    appropriation = BudgetAppropriation.objects.create(
+        fiscal_year=2026, unit=unit, code="IT-ADM", name="IT", initial_amount=1000
+    )
+    client.force_login(_staff(user_factory, unit))
+    response = client.post(
+        reverse("admin:governance_financialentry_add"),
+        {
+            "supplier": str(Supplier.objects.create(legal_name="Direct").pk),
+            "appropriation": str(appropriation.pk),
+            "description": "Licences",
+            "entry_type": "COMMITMENT",
+            "reference": "NE-DIRECT",
+            "occurred_on": "2026-03-01",
+            "amount": "10",
+            "fiscal_year": "2026",
+            "process_reference": "",
+            "notes": "",
+        },
+    )
+    assert response.status_code == 200
+    assert "contract" in response.context["adminform"].form.errors
+    assert not FinancialEntry.objects.exists()

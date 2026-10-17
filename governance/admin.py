@@ -23,6 +23,7 @@ from governance.models import (
     IndicatorMeasurement,
     InstitutionalPage,
     ITProcess,
+    MeasurementState,
     PerformanceIndicator,
     Product,
     Publication,
@@ -73,8 +74,34 @@ class IndicatorDataAdmin(GovernanceDataAdmin):
     read_capabilities = (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
 
 
-class IndicatorMeasurementDataAdmin(IndicatorDataAdmin):
+class WorkflowReadOnlyMixin:
+    """The workflow sets these fields; editing them here would bypass reviewer segregation."""
+
+    workflow_fields = (
+        "state",
+        "reviewer",
+        "submitted_by",
+        "submitted_at",
+        "returned_by",
+        "returned_at",
+        "approved_by",
+        "approved_at",
+    )
+    author_field = ""
+
+    def get_readonly_fields(self, request, obj=None):
+        authored = (self.author_field,) if obj is not None and self.author_field else ()
+        return (*super().get_readonly_fields(request, obj), *self.workflow_fields, *authored)
+
+
+class IndicatorMeasurementDataAdmin(WorkflowReadOnlyMixin, IndicatorDataAdmin):
     admin_unit_fields = ("indicator__unit_id",)
+    author_field = "measured_by"
+
+    def has_delete_permission(self, request, obj=None):
+        return (obj is None or obj.state != MeasurementState.APPROVED) and super().has_delete_permission(
+            request, obj
+        )
 
 
 class ImportDataAdmin(CapabilityAdminMixin, admin.ModelAdmin):
@@ -93,8 +120,14 @@ class ContinuityDataAdmin(GovernanceDataAdmin):
     configuration_capability = CapabilityCode.CONTINUITY_MANAGE
 
 
-class SupplierEvaluationDataAdmin(GovernanceDataAdmin):
+class SupplierEvaluationDataAdmin(WorkflowReadOnlyMixin, GovernanceDataAdmin):
     configuration_capability = CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE
+    workflow_fields = (
+        *WorkflowReadOnlyMixin.workflow_fields,
+        "action_completed_by",
+        "action_completed_at",
+    )
+    author_field = "evaluator"
 
 
 class ContinuityExerciseDataAdmin(ContinuityDataAdmin):
@@ -129,6 +162,10 @@ class ContractAdmin(ContractDataAdmin):
     # Closing and reopening go through their actions, which require the final report and a reason.
     readonly_fields = ["current_value", "current_end_date", "status"]
     inlines = [InstrumentInline, AssignmentInline]
+
+    def has_delete_permission(self, request, obj=None):
+        # Pages and the API close a contract; deleting it would cascade to its instruments and assignments.
+        return False
 
 
 @admin.register(Service)
@@ -190,7 +227,26 @@ class PublicationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
     list_display = ["title", "resource_type", "state", "updated_by", "updated_at"]
     list_filter = ["resource_type", "state"]
     search_fields = ["title", "slug"]
-    readonly_fields = ["draft_payload", "created_by", "updated_by", "submitted_by", "submitted_at"]
+    # The publication workflow sets these; editing them here would bypass review and leave no transition trail.
+    readonly_fields = [
+        "draft_payload",
+        "created_by",
+        "updated_by",
+        "submitted_by",
+        "submitted_at",
+        "state",
+        "reviewer",
+        "returned_by",
+        "returned_at",
+        "return_reason",
+        "returned_payload",
+        "withdrawn_by",
+        "withdrawn_at",
+        "withdraw_reason",
+        "resource_type",
+        "resource_id",
+        "slug",
+    ]
 
 
 @admin.register(PublishedSnapshot)
@@ -222,6 +278,8 @@ class FinancialEntryAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["fiscal_year"].required = False
+        # Expenses without a contract are recorded on the finance pages.
+        self.fields["contract"].required = True
 
     def clean(self):
         cleaned_data = super().clean()
@@ -234,24 +292,28 @@ class FinancialEntryAdminForm(forms.ModelForm):
 class FinancialEntryAdmin(InspectionDataAdmin):
     form = FinancialEntryAdminForm
 
+    def has_delete_permission(self, request, obj=None):
+        # A recorded entry is never removed; the admin's bulk delete would skip FinancialEntry.delete().
+        return False
+
     # Expenses without a contract belong to budget and finance, scoped by appropriation, not here.
     def get_queryset(self, request):
         return super().get_queryset(request).filter(contract__isnull=False)
 
 
 @admin.register(ContractPerformanceReview)
-class ContractPerformanceReviewAdmin(InspectionDataAdmin):
-    # The review workflow sets these; editing them here would bypass reviewer segregation.
-    readonly_fields = [
-        "state",
-        "reviewer",
-        "submitted_by",
-        "submitted_at",
-        "returned_by",
-        "returned_at",
-        "approved_by",
-        "approved_at",
-    ]
+class ContractPerformanceReviewAdmin(WorkflowReadOnlyMixin, InspectionDataAdmin):
+    author_field = "prepared_by"
+
+    def _is_open(self, obj):
+        return obj is None or obj.state in (MeasurementState.DRAFT, MeasurementState.RETURNED)
+
+    # Once submitted, the content is what the reviewer decides on; changes go through the workflow.
+    def has_change_permission(self, request, obj=None):
+        return self._is_open(obj) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._is_open(obj) and super().has_delete_permission(request, obj)
 
 
 admin.site.register(GovernanceSettings, ReferenceDataAdmin)

@@ -42,7 +42,7 @@ class CapabilityAdminMixin:
         for field in self.admin_unit_fields:
             value = obj
             for part in field.split("__"):
-                value = getattr(value, part)
+                value = getattr(value, part, None)
             unit_ids.append(str(getattr(value, "pk", value) or ""))
         return unit_ids
 
