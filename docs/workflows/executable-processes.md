@@ -236,3 +236,4 @@ What the engine writes in its steps is the system's (origin worker, no user). Th
 - Incident messages are stored in the language the worker ran in, and read so in any language.
 - Readers see an instance started by a record event by its reference, the record's id.
 - **Start for this record** offers only records the operator reads, even when the event reached one they don't.
+- A role or capability pool is checked at approval only: if the role later loses the right to carry out tasks, its pool tasks are still created and wait, with no incident, until someone who can take them on claims them.
