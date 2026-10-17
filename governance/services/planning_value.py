@@ -1686,9 +1686,15 @@ def awardable_lots(actor):
     """Open lots under supplier selection that the contracts area may award without planning access.
 
     The award lands on a contract, so updating contracts in one of the procurement's award units is
-    enough; the procurement itself stays with planning.
+    enough; the procurement itself stays with planning. Lots of a restricted demand are left to the
+    actors who see that demand.
     """
     lots = m.ProcurementLot.objects.filter(state="OPEN", procurement__state="SELECTION")
+    # A restricted demand stays with the readers it names, also during the award.
+    lots = lots.filter(
+        ~Q(procurement__demand__visibility="RESTRICTED")
+        | Q(procurement__in=visible(actor, m.PlanningProcurement))
+    )
     units = CapabilityGrants(actor).units(CapabilityCode.CONTRACTS_MANAGE, "update")
     if units is None:
         return lots

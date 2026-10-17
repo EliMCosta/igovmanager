@@ -526,3 +526,40 @@ def test_allocation_form_proposes_the_authorizing_assessment_and_scope(planning_
     assert (
         record.allocations.get().scope == assessment.procurement_scope
     )  # Blank scope takes the approved one.
+
+
+def test_contracts_area_does_not_see_lots_of_a_restricted_demand(allocated, unit, client, user_factory):
+    manager, record, first, planned, desk = allocated
+    item = lot_item(manager, first, desk, (planned, Decimal("4")))
+    value.save_record(manager, record, {"state": "SELECTION"})
+    m.PlanningDemand.objects.filter(pk=record.demand_id).update(visibility="RESTRICTED")
+    clerk = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)  # No planning capability.
+    assert not value.awardable_lots(clerk).filter(pk=first.pk).exists()
+    assert not items.scoped_items(clerk).filter(pk=item.pk).exists()
+    client.force_login(clerk)
+    assert record.title not in client.get(reverse("management:contract-list")).content.decode()
+    assert client.get(reverse("management:planning-lot-command", args=[first.pk, "award"])).status_code == 404
+    prefill = client.get(f"{reverse('management:contract-create')}?lot={first.pk}")
+    assert not prefill.context["form"].initial.get("object")
+    assert not prefill.context["form"].initial.get("document_url")
+    # Whoever sees the restricted demand keeps awarding its lots.
+    RoleAssignment.objects.create(user=manager, role=Role.CONTRACT_MANAGER, unit=unit)
+    assert value.awardable_lots(manager).filter(pk=first.pk).exists()
+
+
+def test_contracts_area_awards_a_lot_through_the_api_without_planning_access(
+    allocated, unit, client, user_factory
+):
+    manager, record, first, *_ = allocated
+    value.save_record(manager, record, {"state": "SELECTION"})
+    target = contract(unit, "API-1")
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))  # No planning capability.
+    assert client.get("/api/v1/management/planning/value/lots/").json()["count"] == 0
+    response = client.post(
+        f"/api/v1/management/planning/value/lots/{first.pk}/award/",
+        {"contract": str(target.pk), "reason": "Best bid"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    first.refresh_from_db()
+    assert first.state == "AWARDED" and first.contract_id == target.pk

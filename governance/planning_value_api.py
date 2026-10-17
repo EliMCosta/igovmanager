@@ -188,6 +188,13 @@ class DemandViewSet(ValueViewSet):
 class LotViewSet(ValueViewSet):
     model = m.ProcurementLot
 
+    def get_queryset(self):
+        lots = super().get_queryset()
+        if self.action != "award":
+            return lots
+        # The contracts area awards lots of its units without access to the procurement itself.
+        return (lots | services.awardable_lots(self.request.user)).distinct()
+
     @decorators.action(detail=True, methods=["post"])
     def award(self, request, pk=None):
         from core.models import CapabilityCode

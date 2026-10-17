@@ -787,7 +787,9 @@ def command(request, pk, operation):
 def lot_command(request, pk, operation):
     # The contracts area awards lots of its units without access to the procurement itself.
     awarding = operation == "award" and services.awardable_lots(request.user).filter(pk=pk).exists()
-    lots = m.ProcurementLot.objects.all() if awarding else services.visible(request.user, m.ProcurementLot)
+    lots = services.visible(request.user, m.ProcurementLot)
+    if awarding:
+        lots = (lots | services.awardable_lots(request.user)).distinct()
     lot = get_object_or_404(lots.select_related("procurement"), pk=pk)
     if not awarding:
         services.require(request.user, lot)
