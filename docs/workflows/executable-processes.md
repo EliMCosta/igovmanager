@@ -84,7 +84,7 @@ The **Performer** of a user task, a manual task or a lane (`govtic:performer`), 
 
 | Performer | Who |
 | --- | --- |
-| **Starter** (`starter`) | The user who started the instance; the process owner when nobody did or an API service account did. |
+| **Starter** (`starter`) | The user who started the instance (for a [record event](#record-events), the person whose write raised it, such as a requester); the process owner when nobody did or an API service account did. |
 | **Process owner** (`owner`) | The process owner. |
 | **User** (`user:<id>`) | The **Person** chosen: an active user of the process unit line. |
 | **Role** (`role:<id>`) | Anyone holding the access role in the task unit (a pool task). |
@@ -93,7 +93,7 @@ The **Performer** of a user task, a manual task or a lane (`govtic:performer`), 
 
 A task without its own performer takes its lane's (or the enclosing lane's); a task without either is refused. The task unit is the task's own, else its lane's, else the process unit.
 
-A person named as a **User** or by an **Expression**, as the performer of a task, the recipient of **Notify** or the performer of **Create task**, must be an active person of the process unit line: someone holding a role in the process unit, a unit above it or below it, or a global role, and not a technical account. Anyone else fails the step at run time: an EXPRESSION incident for a task, a SERVICE error for an action. Approval checks that a **User** performer exists and is active and, for a task (its own performer or its lane's), that the person carries out tasks in the task unit, as completing the task requires; the check at run time is the gate, since roles change.
+A person named as a **User** or by an **Expression**, as the performer of a task, the recipient of **Notify** or the performer of **Create task**, must be an active person of the process unit line: someone holding a role in the process unit, a unit above it or below it, or a global role, and not a technical account. Anyone else fails the step at run time: an EXPRESSION incident for a task, a SERVICE error for an action. The person a task goes to, whoever its performer names (the starter, the owner, a user or an expression), must also carry out tasks in the task unit, as completing it requires: otherwise no task is created and the step stops with an EXPRESSION incident naming the unit (the person is in its details, for the operators); grant them that right and **Retry**. So a task for the **Starter**, as in the [requests](#requests) pattern, sits in a unit where the requesters carry out tasks; to tell the requester something, use **Notify**. Approval checks that a **User** performer exists and is active and, for a task (its own performer or its lane's, a call of a task template included), that the person carries out tasks in the task unit; the check at run time is the gate, since roles change.
 
 ## Process tasks
 

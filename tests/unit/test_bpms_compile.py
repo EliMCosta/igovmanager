@@ -1346,6 +1346,7 @@ def test_problems_use_the_words_of_the_panel(snippet, message):
 def test_a_person_who_performs_a_task_carries_out_tasks_in_its_unit(user_factory, unit, other_unit):
     from core.forms import person_label
     from core.models import OrganizationUnit, Role
+    from work.models import TaskTemplate
 
     worker, reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), user_factory(unit=unit)
     other_unit.parent = unit  # below the process unit: in its line
@@ -1373,8 +1374,16 @@ def test_a_person_who_performs_a_task_carries_out_tasks_in_its_unit(user_factory
     assert errors(laned, unit) == [f"UT-0002: {person_label(reader)} cannot carry out tasks in {unit}."]
     # A lane's refused unit is the lane's problem alone: nobody is checked against it.
     outside = OrganizationUnit.objects.create(code="OUT", name="Outside")
-    laned = laned.replace('govtic:performer="user:', f'govtic:unit="{outside.pk}" govtic:performer="user:')
-    assert errors(laned, unit) == ["LN-0003: Choose the process unit, a unit above it or a unit below it."]
+    refused = laned.replace('govtic:performer="user:', f'govtic:unit="{outside.pk}" govtic:performer="user:')
+    assert errors(refused, unit) == ["LN-0003: Choose the process unit, a unit above it or a unit below it."]
+    # A call of a task template is a task its lane's person performs: they carry out tasks there too.
+    template = TaskTemplate.objects.create(name="Intake")
+    called = ("callActivity", "CA-0002", {"calledElement": f"task-template:{template.pk}"})
+    call = definitions(
+        lane.replace("UT-0002", "CA-0002") + chain(("startEvent", "SE-0001"), called, ("endEvent", "EE-0099"))
+    )
+    assert errors(call, unit) == [f"CA-0002: {person_label(reader)} cannot carry out tasks in {unit}."]
+    assert compile_model(call.replace(f"user:{reader.pk}", f"user:{worker.pk}"), unit=unit)
 
 
 @pytest.mark.django_db

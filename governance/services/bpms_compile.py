@@ -417,8 +417,14 @@ def compiled(xml, *, unit, owner=None, process_id=None):
                 template = called.removeprefix(TASK_TEMPLATE)
                 if params or result:
                     fail(ident, _("A call of a task template takes no parameters or result."))
-                if not (lanes.get(lane(ident)) or {}).get("performer"):  # performed as its lane says
+                # Performed as its lane says, as a task is: by its person too (a lane's refused unit is its own).
+                performer, where = ((lanes.get(lane(ident)) or {}).get(key) for key in ("performer", "unit"))
+                if not performer:
                     fail(ident, _("Choose who performs this task."))
+                elif not (where and _unit_problem(where, line)) and (
+                    problem := _cannot_perform(performer, where or unit)
+                ):
+                    fail(ident, problem)
                 if _exists(TaskTemplate, pk=template, active=True):
                     call = {"task_template": template}
                     for problem in _reserved_fields(template):

@@ -1,6 +1,7 @@
 """Executable process shortcuts for engine tests: a deployment in force, the engine job runner, an
-engine clock, timer elements, record-event models and record-event waits."""
+engine clock, timer elements, record-event models and record-event waits, and the actor of a write."""
 
+from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import patch
 from xml.sax.saxutils import escape
@@ -9,6 +10,7 @@ import pytest
 from django.test import TestCase
 from django.utils import timezone
 
+from core.audit import audit_actor_id
 from core.jobs import handlers, load_handlers
 from core.localization import organization_locale
 from core.models import AccessRole, BackgroundJob, Capability, JobStatus, RoleAssignment
@@ -107,6 +109,16 @@ def timer(ident, kind, value):
 def boundary(ident, host, kind, value, *, cancel=True):
     options = {} if cancel else {"cancelActivity": "false"}
     return element("boundaryEvent", ident, timer(ident, kind, value), attachedToRef=host, **options)
+
+
+@contextmanager
+def acting(user):
+    """The audited writes inside are ``user``'s: the person whose write raises a record event starts it."""
+    token = audit_actor_id.set(user.pk)
+    try:
+        yield
+    finally:
+        audit_actor_id.reset(token)
 
 
 def new_task(owner, **fields):

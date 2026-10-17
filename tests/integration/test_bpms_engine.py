@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from core.jobs import handlers
 from core.models import (
@@ -27,7 +28,7 @@ from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import planned_critical, release_version, run_stage
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, implement, new_task, record_event, run_jobs, timer
+from tests.support.bpms import acting, adopt, implement, new_task, record_event, run_jobs, timer
 from tests.support.planning_helpers import plan_execution
 from work import services as work
 from work.models import Task, TaskFieldDefinition, TaskTemplate
@@ -201,35 +202,43 @@ def test_user_and_manual_tasks_reach_their_performers_and_completion_merges_vari
     assert instance.state == "RUNNING"
 
 
+OUTSIDE_THE_LINE = "This user isn't an active person of this process's units."
+CANNOT_CARRY_OUT = (
+    "The person this task goes to can't carry out tasks in {unit}: grant them that right, then Retry."
+)
+
+
 @pytest.mark.parametrize(
-    ("who", "eligible"),
+    ("who", "refusal"),
     [
-        ("unit", True),
-        ("below", True),
-        ("global role", True),
-        ("sibling unit", False),
-        ("no role", False),
-        ("inactive", False),
-        ("technical account", False),
+        ("unit", None),
+        ("global role", None),
+        ("below", CANNOT_CARRY_OUT),
+        ("sibling unit", OUTSIDE_THE_LINE),
+        ("no role", OUTSIDE_THE_LINE),
+        ("inactive", OUTSIDE_THE_LINE),
+        ("technical account", OUTSIDE_THE_LINE),
     ],
 )
-def test_an_expression_performer_must_be_an_active_person_of_the_unit_line(
-    actors, process, user_factory, unit, other_unit, who, eligible
+def test_an_expression_performer_must_be_an_active_person_of_the_unit_line_who_carries_out_its_tasks(
+    actors, process, user_factory, unit, other_unit, who, refusal
 ):
+    """A person of the unit line, as a notice's recipient; and who carries out tasks in the task unit (here the
+    process unit), as completing the task requires: a role below it does not reach it."""
     below = OrganizationUnit.objects.create(code="LOW", name="Below", parent=unit)
     place = {"below": below, "sibling unit": other_unit, "global role": None}.get(who, unit)
-    person = user_factory(role=None if who == "no role" else Role.VIEWER, unit=place)
+    person = user_factory(role=None if who == "no role" else Role.GOVERNANCE_MANAGER, unit=place)
     get_user_model().objects.filter(pk=person.pk).update(is_active=who != "inactive")
     UserIdentity.objects.filter(user=person).update(technical_account=who == "technical account")
     deploy(actors, process, ONE_TASK.replace('"owner"', '"=who"'))
     instance = begin(actors[0], process, variables={"who": person.pk})
-    if eligible:
+    if refusal is None:
         assert instance.state == "RUNNING" and not instance.incidents.exists()
         assert task_at(instance, "UT-0262").assignee_id == person.pk
     else:
         incident = instance.incidents.get()
         assert (incident.kind, incident.element_id) == ("EXPRESSION", "UT-0262")
-        assert incident.message == "This user isn't an active person of this process's units."
+        assert incident.message == refusal.format(unit=unit)
         assert not Task.objects.filter(source_type="governance.processtoken").exists()
 
 
@@ -246,6 +255,42 @@ def test_a_user_performer_outside_the_unit_line_opens_an_expression_incident(
         "This user isn't an active person of this process's units.",
     )
     assert not Task.objects.filter(assignee=outsider).exists()
+
+
+def test_a_task_for_someone_who_cannot_carry_out_tasks_in_its_unit_waits_in_an_incident(
+    actors, process, user_factory, unit, client
+):
+    """A request of a unit below the process unit starts a process whose first task is the requester's, the
+    starter's, in the process unit, where they carry out no tasks: the step stops with an incident instead of
+    giving them a task they could not open. Its message names the unit and the fix, never the person: readers
+    read it and the audit trail keeps it; the details, for the operators, name them. Once they may, Retry."""
+    from core.forms import person_label
+
+    below = OrganizationUnit.objects.create(code="LOW", name="Below", parent=unit)
+    requester = user_factory(role=Role.GOVERNANCE_MANAGER, unit=below)
+    then = (("userTask", "UT-0802", {"govtic__performer": "starter"}),)
+    adopt(actors, process, record_event("work.task", "created", then=then))
+    with acting(requester):
+        Task.objects.create(unit=below, assignee=requester, title="Access request")
+    run_jobs()
+    instance = process.instances.get()
+    incident = instance.incidents.get()
+    assert (instance.started_by, incident.kind, incident.element_id) == (requester, "EXPRESSION", "UT-0802")
+    assert incident.message == CANNOT_CARRY_OUT.format(unit=unit)
+    assert incident.details == {"performer": person_label(requester)}
+    assert not Task.objects.filter(source_type=engine.SOURCE).exists()
+    url = reverse("management:process-instance-detail", args=[instance.pk])
+    for viewer, shown in ((actors[0], True), (user_factory(role=Role.VIEWER, unit=unit), False)):
+        client.force_login(viewer)
+        page = client.get(url).content.decode()
+        assert (
+            escape(incident.message) in page and (f"Performer: {person_label(requester)}<" in page) is shown
+        )
+
+    RoleAssignment.objects.create(user=requester, role_id=Role.GOVERNANCE_MANAGER, unit=unit)
+    engine.retry(actors[0], incident)
+    run_jobs()
+    assert task_at(instance, "UT-0802").assignee == requester
 
 
 def test_a_performer_expression_that_is_no_id_opens_an_expression_incident(actors, process):
@@ -278,6 +323,8 @@ def test_a_task_whose_unit_left_the_unit_line_opens_an_expression_incident(actor
 def test_a_unit_id_in_capitals_is_still_a_unit_of_the_line(actors, process, unit, other_unit):
     other_unit.parent = unit
     other_unit.save()
+    # The owner carries out tasks there too, as the person a task goes to must.
+    RoleAssignment.objects.create(user=actors[0], role_id="BPM_TEST", unit=other_unit)
     task = ("userTask", "UT-0262", {"govtic__performer": "owner", "govtic__unit": str(other_unit.pk).upper()})
     deploy(actors, process, chain(("startEvent", "SE-0261"), task, ("endEvent", "EE-0263")))
     instance = begin(actors[0], process)

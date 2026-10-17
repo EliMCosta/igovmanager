@@ -32,6 +32,7 @@ from django.utils.translation import gettext_lazy
 
 from core.audit import audit_actor_id, serialize_instance
 from core.audit import digest as audit_digest
+from core.forms import person_label
 from core.models import (
     AccessRole,
     BackgroundJob,
@@ -1690,12 +1691,22 @@ def _task(token, node):
     if spec["unit"] and _left_the_line(spec["unit"], instance.process):  # units move after approval
         return _incident(token, Kind.EXPRESSION, MOVED)
     values, doc = _scope_values(instance), node.get("doc", "")
+    unit = str(UUID(str(spec["unit"] or instance.unit_id)))  # a model's unit id in any spelling
     try:
         people = _people(spec["performer"], instance)
         due = _due(spec["due_in"], values) if spec["due_in"] else None
         presets = {name: value(text, values) for name, text in spec["presets"].items()}
     except ExpressionError as exc:
         return _incident(token, Kind.EXPRESSION, str(exc))
+    person = get_user_model().objects.get(pk=people["assignee_id"]) if "assignee_id" in people else None
+    if person and not has_action_capability(person, CapabilityCode.TASKS_MANAGE, "execute", unit_id=unit):
+        # Whoever completes a task carries out tasks in its unit (``can_execute_task``), whoever the performer
+        # names. The message, which readers read and the audit trail keeps, names the unit; the details, the
+        # operators' and purged with the instance's data, name the person.
+        message = _(
+            "The person this task goes to can't carry out tasks in %(unit)s: grant them that right, then Retry."
+        ) % {"unit": OrganizationUnit.objects.get(pk=unit)}
+        return _incident(token, Kind.EXPRESSION, message, performer=person_label(person))
     try:  # placeholders show the case data the modeler chose
         description = fill(doc, values)
     except ExpressionError:  # past the size limit, filled or not: as written, and the case goes on
@@ -1716,7 +1727,7 @@ def _task(token, node):
                 if instance.is_test
                 else title,
                 description=description,
-                unit_id=str(spec["unit"] or instance.unit_id),
+                unit_id=unit,
                 source_url=instance_url(instance),
                 due_date=due,
                 template_id=spec["template"],

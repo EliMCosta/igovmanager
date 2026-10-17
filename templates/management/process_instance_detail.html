@@ -92,6 +92,7 @@
     {% if incident.hint %}<p class="text-muted">{{ incident.hint }}</p>{% endif %}
     {% if can_operate %}
     {% if incident.details.status and incident.details.response %}<p class="text-muted preline">{% translate "Response" %}: {{ incident.details.response }}</p>{% endif %}
+    {% if incident.details.performer %}<p class="text-muted">{% translate "Performer" %}: {{ incident.details.performer }}</p>{% endif %}
     {% if incident.details.note %}<p class="text-muted">{% translate "Note" %}: {{ incident.details.note }}</p>{% endif %}
     {% endif %}
     {% if can_operate and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">

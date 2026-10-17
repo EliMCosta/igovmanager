@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from core.jobs import handlers
-from core.models import AuditEvent, BackgroundJob, Role
+from core.models import AuditEvent, BackgroundJob, Role, RoleAssignment
 from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.access_tokens import bearer, service_token
@@ -564,6 +564,8 @@ def test_the_starter_task_of_a_service_account_start_goes_to_the_process_owner(
     admin = user_factory(role=Role.ADMIN)
     token, raw = service_token(admin, role=Role.GOVERNANCE_MANAGER, allow_write=True)
     m.ITProcess.objects.filter(pk=process.pk).update(owner=admin)
+    # The administrator role grants no business work: the owner carries out tasks in the unit through another.
+    RoleAssignment.objects.create(user=admin, role_id=Role.GOVERNANCE_MANAGER, unit=process.unit)
     response = client.post(
         f"/api/v1/portfolio/processes/{process.pk}/messages/",
         {"name": "paid", "correlation_key": "S-2"},

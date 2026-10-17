@@ -71194,3 +71194,7 @@ msgid "%(counter)s open incident"
 msgid_plural "%(counter)s open incidents"
 msgstr[0] "%(counter)s incidente aberto"
 msgstr[1] "%(counter)s incidentes abertos"
+
+#, python-format
+msgid "The person this task goes to can't carry out tasks in %(unit)s: grant them that right, then Retry."
+msgstr "A pessoa a quem esta tarefa se destina não pode executar tarefas em %(unit)s: conceda-lhe esse direito e use Repetir."

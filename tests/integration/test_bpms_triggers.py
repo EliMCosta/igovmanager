@@ -1,4 +1,3 @@
-from contextlib import contextmanager
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -7,7 +6,6 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.audit import audit_actor_id
 from core.jobs import handlers, load_handlers
 from core.models import AuditEvent, BackgroundJob, GovernanceSettings, Notification, OrganizationUnit
 from governance import models as m
@@ -16,7 +14,7 @@ from governance.services.bpms_events import CATALOG
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
-from tests.support.bpms import adopt, conditional, implement, new_task, record_event, run_jobs
+from tests.support.bpms import acting, adopt, conditional, implement, new_task, record_event, run_jobs
 from tests.support.bpms import clock as _fixture_clock
 from work import services as work
 from work.models import Task, TaskFieldDefinition, TaskTemplate
@@ -30,15 +28,6 @@ pytestmark = pytest.mark.django_db
 HIGH = record_event("work.task", "state:priority:HIGH")
 NOT_HELD = {"skipped": "The condition does not hold."}
 OUTSIDE = {"skipped": "The record is outside the process unit and the units below it."}
-
-
-@contextmanager
-def acting(user):
-    token = audit_actor_id.set(user.pk)
-    try:
-        yield
-    finally:
-        audit_actor_id.reset(token)
 
 
 def test_a_task_of_the_template_starts_an_instance_with_its_label_and_fields(actors, process, client):
