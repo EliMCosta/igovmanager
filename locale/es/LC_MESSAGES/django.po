@@ -70688,3 +70688,11 @@ msgid "Matches supplier {value0}, whose tax identifier is recorded as {value1}."
 msgstr ""
 "Coincide con el proveedor {value0}, cuya identificación fiscal está registrada "
 "como {value1}."
+
+#, python-format
+msgid "added %(names)s"
+msgstr "añadidos: %(names)s"
+
+#, python-format
+msgid "removed %(names)s"
+msgstr "quitados: %(names)s"

@@ -608,3 +608,37 @@ def test_evaluation_page_discards_a_draft_and_hands_it_to_another_evaluator(clie
     client.force_login(successor)
     assert client.post(delete).url.startswith(reverse("management:supplier-evaluation-list"))
     assert not SupplierEvaluation.objects.filter(pk=evaluation.pk).exists()
+
+
+def test_editing_a_draft_without_contract_read_keeps_its_contract(client, unit, user_factory):
+    evaluator = user_factory(
+        role=Role.GOVERNANCE_MANAGER, unit=unit
+    )  # manages evaluations, reads no contracts
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    evaluation = _evaluation(unit, evaluator, supplier, contract=contract)
+    client.force_login(evaluator)
+    url = reverse("management:supplier-evaluation-edit", args=[evaluation.pk])
+
+    form = client.get(url).context["form"]
+    assert form.fields["contract"].disabled and form["contract"].value() == contract.pk
+    # The browser sends no value for a disabled field.
+    data = {
+        "supplier": str(supplier.pk),
+        "unit": str(unit.pk),
+        "evaluator": str(evaluator.pk),
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "quality_score": 4,
+        "timeliness_score": 3,
+        "support_score": 3,
+        "compliance_score": 3,
+        "findings": "Observed (scores corrected)",
+        "action_plan": "",
+        "action_due": "",
+    }
+    response = client.post(url, data)
+
+    assert response.status_code == 302
+    evaluation.refresh_from_db()
+    assert evaluation.contract_id == contract.pk and evaluation.quality_score == 4

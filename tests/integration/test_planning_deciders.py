@@ -6,6 +6,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from core.models import Role, RoleAssignment
 from governance import models as m
 from governance.services.planning import create_plan_revision
 from tests.support import compliance as compliance_cases
@@ -470,3 +471,33 @@ def test_revision_inherits_a_solution_choice_only_while_its_content_is_unchanged
         assert clone.state == "SELECTED" and clone.assessment.state == "COMPLETE" and inherited
         assert clone.selected_option.solution_id == clone.pk
         assert "Select solution" not in pending
+
+
+def test_revision_differences_name_the_links_an_action_gains_and_loses(planning_case, user_factory):
+    from governance.services.planning_workspace import revision_differences
+
+    action = planning_case[6]
+    supplier = m.Supplier.objects.create(legal_name="Link supplier")
+    kept, dropped, gained = (
+        m.Contract.objects.create(
+            number=number, year=2026, object="o", supplier=supplier, unit=action.execution_unit
+        )
+        for number in ("LNK-KEPT", "LNK-OLD", "LNK-NEW")
+    )
+    action.contracts.add(kept, dropped)
+    manager, _, _, revision, action, successor = _revised(planning_case)
+    copy = m.PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
+    copy.contracts.set([kept, gained])
+
+    reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=action.execution_unit)
+    RoleAssignment.objects.create(user=reader, role=Role.CONTRACT_MANAGER, unit=action.execution_unit)
+    planning_cases.add_team_member(revision.plan.cycle, reader)
+    rows = revision_differences(successor, reader)
+
+    row = next(row for row in rows if row[1] == "Action" and row[2] == str(copy))
+    assert row[0] == "Changed"
+    assert row[3] == [f"Contracts: added {gained}; removed {dropped}"]
+    # Links the reader may not read are not named.
+    planner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=action.execution_unit)
+    planning_cases.add_team_member(revision.plan.cycle, planner)
+    assert not any(row[1] == "Action" for row in revision_differences(successor, planner))

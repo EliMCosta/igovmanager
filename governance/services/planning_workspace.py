@@ -347,17 +347,30 @@ def revision_differences(revision, user):
         raw = getattr(item, name)
         return Truncator(str(display_value(field, raw))).chars(80) if raw not in (None, "") else "—"
 
-    def compare(model, kind, link, fields, own=lambda item: item.pk, related=()):
+    def compare(model, kind, link, fields, own=lambda item: item.pk, related=(), links=()):
         """``link`` maps an item to the key its origin has under ``own``; a changed item lists what changed
-        (R11-PLAN-03)."""
-        items = model.objects.select_related(*related)
-        before = (
-            {own(item): item for item in visible(items.filter(plan_revision=previous), user, cycle)}
-            if previous
-            else {}
-        )
+        (R11-PLAN-03), and ``links`` names the records it gained or lost from the many-to-many sets listed."""
+        from governance.services.planning_solutions import related as readable_records
+
+        items = model.objects.select_related(*related).prefetch_related(*links)
+        current = list(visible(items.filter(plan_revision=revision), user, cycle))
+        earlier = list(visible(items.filter(plan_revision=previous), user, cycle)) if previous else []
+        before = {own(item): item for item in earlier}
+        # Only records the reader may read are named.
+        readable = {
+            name: set(
+                readable_records(user, model._meta.get_field(name).related_model)
+                .filter(pk__in={row.pk for item in (*current, *earlier) for row in getattr(item, name).all()})
+                .values_list("pk", flat=True)
+            )
+            for name in links
+        }
+
+        def linked(item, name):
+            return {row.pk: str(row) for row in getattr(item, name).all() if row.pk in readable[name]}
+
         kept = set()
-        for item in visible(items.filter(plan_revision=revision), user, cycle):
+        for item in current:
             origin = before.get(link(item))
             if origin is None:
                 rows.append((pgettext("plan difference", "Added"), kind, str(item), []))
@@ -369,6 +382,19 @@ def revision_differences(revision, user):
                 for name in fields
                 if value(item, name) != value(origin, name)
             ]
+            for name in links:
+                now, was = linked(item, name), linked(origin, name)
+                parts = [
+                    text % {"names": ", ".join(sorted(names[pk] for pk in names.keys() - other.keys()))}
+                    for text, names, other in (
+                        (gettext("added %(names)s"), now, was),
+                        (gettext("removed %(names)s"), was, now),
+                    )
+                    if names.keys() - other.keys()
+                ]
+                if parts:
+                    label = str(model._meta.get_field(name).verbose_name).capitalize()
+                    details.append(f"{FIELD_LABELS.get(name, label)}: {'; '.join(parts)}")
             if details:
                 rows.append((pgettext("plan difference", "Changed"), kind, str(item), details))
         rows.extend(
@@ -391,6 +417,16 @@ def revision_differences(revision, user):
             "estimated_person_days",
         ),
         related=("owner", "execution_unit", "strategic_action"),
+        links=(
+            "services",
+            "products",
+            "applications",
+            "configuration_items",
+            "processes",
+            "contracts",
+            "governance_risks",
+            "linked_indicators",
+        ),
     )
     compare(
         m.PlanningSolution,

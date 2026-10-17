@@ -8,9 +8,11 @@ from rest_framework.test import APIClient
 from governance import models as m
 from governance.services import planning_assurance as assurance
 from governance.services import planning_solutions as solutions
+from tests.support.contract_integrity import contract_case as _contract_case
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
+contract_case = _contract_case
 pytestmark = pytest.mark.django_db
 
 
@@ -784,3 +786,123 @@ def test_complete_assessment_leads_to_its_target_scenario_and_back(planning_case
     assert back.context["form"].initial["scenario"] == str(scenario.pk)
     assert "Scenario saved." in back.content.decode()
     assert list(client.get(assess).context["form"].fields["scenario"].queryset) == [scenario]
+
+
+def _scoped_planner_case(unit, other_unit, user_factory, contract_case):
+    """An action linked to a contract and a service the planner cannot read, and to ones they can."""
+    from core.models import Role, RoleAssignment
+    from tests.support.planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+    from tests.support.planning_workspace import add_team_member
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, unit=unit, suffix="W24")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(), foundation, manager)
+    objective, _indicator = _strategic_content(revision, manager)
+    action, _budget, _risk = _tactical_content(revision, objective, need, manager)
+    own = contract_case[2]
+    foreign = m.Contract.objects.create(
+        number="HIDDEN-1", year=2026, object="Foreign", supplier=contract_case[1], unit=other_unit
+    )
+    action.contracts.add(own, foreign)
+    service = m.Service.objects.create(
+        unit=other_unit, owner=manager, name="Hidden service", service_type="BUSINESS", description="Linked"
+    )
+    action.services.add(service)
+    planner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=planner, role=Role.CONTRACT_MANAGER, unit=unit)
+    add_team_member(cycle, planner)
+    return planner, revision, action, own, foreign, service
+
+
+def _form_post(client, url):
+    """What a browser posts back: every field as rendered; options outside the queryset do not exist."""
+    from django.forms import ModelMultipleChoiceField
+
+    form = client.get(url).context["form"]
+    data = {}
+    for name, field in form.fields.items():
+        value = form[name].value()
+        if value is None:
+            continue
+        if isinstance(field, ModelMultipleChoiceField):
+            allowed = {str(pk) for pk in field.queryset.values_list("pk", flat=True)}
+            data[name] = [str(v) for v in value if str(v) in allowed]
+        elif isinstance(value, (list, tuple)):
+            data[name] = [str(v) for v in value]
+        else:
+            data[name] = str(value)
+    return data, form
+
+
+def test_editing_an_action_keeps_links_the_planner_cannot_see(
+    unit, other_unit, user_factory, contract_case, client
+):
+    planner, revision, action, own, foreign, service = _scoped_planner_case(
+        unit, other_unit, user_factory, contract_case
+    )
+    client.force_login(planner)
+    url = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    data, form = _form_post(client, url)
+    assert foreign.pk not in form.fields["contracts"].queryset.values_list("pk", flat=True)
+    assert data["contracts"] == [str(own.pk)]
+
+    response = client.post(url, {**data, "title": action.title + " (edited)"})
+    assert response.status_code == 302, response.context and response.context["form"].errors
+    assert set(action.contracts.all()) == {own, foreign}
+    assert list(action.services.all()) == [service]
+
+    # Unselecting a link the planner can read still removes it; the hidden one stays.
+    response = client.post(url, {**data, "contracts": []})
+    assert response.status_code == 302
+    assert list(action.contracts.all()) == [foreign]
+
+
+def test_api_action_round_trip_keeps_links_the_reader_cannot_read(
+    unit, other_unit, user_factory, contract_case
+):
+    planner, _, action, own, foreign, service = _scoped_planner_case(
+        unit, other_unit, user_factory, contract_case
+    )
+    api = APIClient()
+    api.force_authenticate(planner)
+    url = f"/api/v1/management/planning/actions/{action.pk}/"
+    body = api.get(url).json()
+    assert body["contracts"] == [str(own.pk)] and body["services"] == []
+
+    response = api.patch(
+        url,
+        {name: body[name] for name in ("title", "contracts", "services", "processes", "governance_risks")},
+        format="json",
+    )
+    assert response.status_code == 200, response.content
+    assert set(action.contracts.all()) == {own, foreign}
+    assert list(action.services.all()) == [service]
+
+
+def test_saving_a_solution_keeps_goals_the_editor_cannot_read(planning_case, monkeypatch):
+    actor, _, _, _, _, revision, action = planning_case
+    solution = action.solution
+    hidden = solution.goals.first()
+    from governance.services.planning import _clone_row
+
+    extra = _clone_row(hidden, code="G-EXTRA")
+    real_related = solutions.related
+    monkeypatch.setattr(
+        solutions,
+        "related",
+        lambda actor, model: (
+            real_related(actor, model).exclude(pk=hidden.pk)
+            if model is m.PlanningGoal
+            else real_related(actor, model)
+        ),
+    )
+    solutions.save_solution(actor, solution, {"goals": [extra]})
+    assert set(solution.goals.all()) == {hidden, extra}

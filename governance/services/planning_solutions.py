@@ -79,6 +79,15 @@ def related(actor, model):
     return planning_assurance.related(actor, model)
 
 
+def _set_links(actor, instance, relations):
+    """Replace each link set with the rows chosen, keeping the links the editor may not read: their
+    browser or API client never received them, so they cannot have asked to drop them."""
+    for name, rows in relations.items():
+        relation = getattr(instance, name)
+        retained = relation.exclude(pk__in=related(actor, relation.model))
+        relation.set([*retained, *rows])
+
+
 def require(actor, solution, *, consolidate=False, action="update"):
     planning_access.team(actor, solution.plan_revision, consolidate=consolidate, action=action)
     planning_access.editable(solution.plan_revision)
@@ -151,8 +160,7 @@ def save_solution(actor, instance, values):
     if creating or _decision_basis(instance, needs, goals) != decided:
         instance.state = "DRAFT"
     instance.save()
-    for name, rows in relations.items():
-        getattr(instance, name).set(rows)
+    _set_links(actor, instance, relations)
     record_transition(instance, actor, "SOLUTION_SAVED")
     return instance
 
@@ -314,8 +322,7 @@ def save_action(actor, instance, values):
         } - set(instance.solution.goals.values_list("pk", flat=True)):
             raise ValidationError(_("Select needs and goals belonging to the action's solution."))
     instance.save()
-    for name, rows in many.items():
-        getattr(instance, name).set(rows)
+    _set_links(actor, instance, many)
     return instance
 
 
