@@ -170,13 +170,14 @@ def sync_connection(payload: dict) -> dict:
         failed += retry_failed
         if time.monotonic() >= deadline:
             raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-        pushed = push_unmapped(
+        pushed, push_failed = push_unmapped(
             connection,
             client,
             deadline=deadline,
             max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
             glpi_suppliers=glpi_suppliers,
         )
+        failed += push_failed
         if resource_errors:
             raise GLPIError("; ".join(resource_errors))
         connection.last_sync_at = timezone.now()

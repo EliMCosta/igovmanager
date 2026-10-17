@@ -689,11 +689,17 @@ def test_reconciling_to_glpi_takes_its_spelling_of_the_tax_identifier(glpi_conne
     assert (supplier.tax_id, supplier.tax_country) == ("12345678000190", "BR")
 
 
+def _sync_run(connection, remote):
+    from integrations.jobs import sync_connection
+
+    with patch("integrations.jobs.client_for", return_value=remote), patch("integrations.jobs.close_client"):
+        result = sync_connection({"connection_id": str(connection.pk)})
+    connection.refresh_from_db()
+    return result
+
+
 @pytest.mark.django_db
 def test_push_sends_a_blocked_supplier_as_active_and_one_refusal_does_not_stop_the_rest(glpi_connection):
-    from integrations.glpi import GLPIError
-    from integrations.sync import push_unmapped
-
     glpi_connection.direction = SyncDirection.BIDIRECTIONAL
     glpi_connection.save(update_fields=["direction", "updated_at"])
     for name in ("A Active", "B Blocked", "C Refused", "D Active"):
@@ -702,9 +708,9 @@ def test_push_sends_a_blocked_supplier_as_active_and_one_refusal_does_not_stop_t
     _block(blocked)
     remote = _GLPIStore(refuse={"C Refused"})
 
-    with pytest.raises(GLPIError, match="C Refused"):
-        push_unmapped(glpi_connection, remote)
-
+    # A supplier GLPI keeps refusing counts as a failed record; the run still completes.
+    assert _sync_run(glpi_connection, remote) == {"processed": 0, "pushed": 3, "failed": 1}
+    assert glpi_connection.last_sync_at and "1 GLPI records failed" in glpi_connection.last_error
     assert [(payload["name"], payload["is_deleted"]) for payload in remote.created] == [
         ("A Active", False),
         ("B Blocked", False),
@@ -715,6 +721,34 @@ def test_push_sends_a_blocked_supplier_as_active_and_one_refusal_does_not_stop_t
     assert not ExternalMapping.objects.filter(
         local_id=Supplier.objects.get(legal_name="C Refused").pk
     ).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("failing_step", ["read_back", "mapping_save"])
+def test_a_supplier_glpi_created_but_could_not_be_confirmed_keeps_its_mapping_in_error(
+    glpi_connection, failing_step
+):
+    from contextlib import nullcontext
+
+    from integrations.glpi import GLPIError
+
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+    supplier = Supplier.objects.create(legal_name="Acme")
+    remote = _GLPIStore()
+    if failing_step == "read_back":
+        remote.get = Mock(side_effect=GLPIError("GLPI legacy API returned HTTP 503."))
+        failure = nullcontext()
+    else:
+        failure = patch.object(ExternalMapping, "mark_synced", side_effect=RuntimeError("database is gone"))
+
+    with failure:
+        result = _sync_run(glpi_connection, remote)
+
+    assert result == {"processed": 0, "pushed": 0, "failed": 1}
+    mapping = ExternalMapping.objects.get(connection=glpi_connection, local_id=supplier.pk)
+    assert (mapping.external_id, mapping.state) == ("100", SyncState.ERROR)
+    assert mapping.last_error and glpi_connection.last_sync_at
 
 
 @pytest.mark.django_db
@@ -762,7 +796,7 @@ def test_push_skips_a_local_supplier_glpi_already_lists(glpi_connection):
         glpi_connection, remote, glpi_suppliers=[{"id": 7, "registration_number": "11222333000181"}]
     )
 
-    assert pushed == 0 and remote.created == []
+    assert pushed == (0, 0) and remote.created == []
 
 
 @pytest.mark.django_db
@@ -775,3 +809,16 @@ def test_a_mapping_in_error_clears_once_it_syncs(glpi_connection):
 
     mapping.refresh_from_db()
     assert (mapping.state, mapping.last_error) == (SyncState.SYNCED, "")
+
+    ticket = ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type=ExternalEntityType.TICKET,
+        external_type="Ticket",
+        external_id="9",
+        state=SyncState.ERROR,
+        last_error="Earlier failure",
+    )
+    with patch("integrations.operations.import_record"):
+        sync_external_item(glpi_connection, None, ExternalEntityType.TICKET, "Ticket", {"id": 9})
+    ticket.refresh_from_db()
+    assert (ticket.state, ticket.last_error) == (SyncState.SYNCED, "")

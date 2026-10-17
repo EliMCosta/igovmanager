@@ -269,6 +269,7 @@ def sync_external_item(
         mapping.state = SyncState.SYNCED
         mapping.baseline_external = shared_external
         mapping.conflict = {}
+        mapping.last_error = ""
         mapping.last_synced_at = timezone.now()
         mapping.save()
         return mapping
@@ -391,12 +392,14 @@ def push_unmapped(
     deadline: float | None = None,
     max_items: int | None = None,
     glpi_suppliers: Iterable[dict] = (),
-) -> int:
-    """Create in GLPI the local suppliers it lacks; ``glpi_suppliers`` are the ones it listed."""
+) -> tuple[int, int]:
+    """Create in GLPI the local suppliers it lacks; ``glpi_suppliers`` are the ones it listed.
+
+    Returns the suppliers created and those that failed.
+    """
     if connection.direction != SyncDirection.BIDIRECTIONAL:
-        return 0
-    created = 0
-    failures = []
+        return 0, 0
+    created = failed = 0
     # The client has no search: skip what GLPI listed with the same tax identifier, which the
     # incoming sync links, even when that item failed to sync this time.
     listed_tax_ids = {tax_id_key(_glpi_tax_id(item)) for item in glpi_suppliers} - {""}
@@ -423,12 +426,10 @@ def push_unmapped(
             ExternalMapping.objects.filter(
                 connection=connection, entity_type=ExternalEntityType.SUPPLIER, local_id=supplier.pk
             ).update(state=SyncState.ERROR, last_error=str(exc)[:8000], updated_at=timezone.now())
-            failures.append(f"{supplier.legal_name}: {exc}")
+            failed += 1
             continue
         created += 1
-    if failures:
-        raise GLPIError("; ".join(failures))
-    return created
+    return created, failed
 
 
 @transaction.atomic

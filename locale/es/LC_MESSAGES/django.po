@@ -21024,10 +21024,6 @@ msgid "Read-only connections cannot send data to GLPI."
 msgstr "Las conexiones de solo lectura no pueden enviar datos a GLPI."
 
 #, python-brace-format
-msgid "The local supplier status {value0} has no GLPI equivalent."
-msgstr "El estado del proveedor local {value0} no tiene equivalente GLPI."
-
-#, python-brace-format
 msgid "Type {value0} is read-only in GLPI."
 msgstr "El tipo {value0} es de solo lectura en GLPI."
 
