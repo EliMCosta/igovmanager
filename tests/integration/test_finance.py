@@ -383,6 +383,22 @@ def test_pipeline_spreads_from_the_expected_start_until_awarded(planning_case):
     assert finance._pipeline_rows(manager, year) == []
 
 
+def test_last_years_unawarded_procurement_stays_out_of_this_years_cash(planning_case, monkeypatch):
+    from tests.support.planning_value import investment, procurement
+
+    manager, *_ = planning_case
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment, amount=60000)
+    year = record.allocations.get().fiscal_year
+    # Still not awarded a year later, in October.
+    monkeypatch.setattr(finance, "current_month", lambda: date(year + 1, 10, 1))
+    cash = finance.projection(manager, year + 1, finance.CASH)
+    assert not [row for row in cash["rows"] if row["group"] == "pipeline"]
+    assert finance.projection(manager, year + 1, finance.ACCRUAL)["total"] == 0
+    [row] = [row for row in finance.accrual_rows(manager, year) if row["group"] == "pipeline"]
+    assert [cell["pending"] for cell in row["cells"]] == [True] * 12
+
+
 @pytest.mark.parametrize("currency", ["JPY", "BRL", "KWD", "CLF"])
 @pytest.mark.parametrize("start_month", [1, 7, 12])
 @pytest.mark.parametrize("amount", [1, 100])

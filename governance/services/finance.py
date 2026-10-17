@@ -360,6 +360,7 @@ def contract_schedule(contract, year: int, *, actual=None, overrides=None, today
 
 def _pipeline_rows(user, year: int) -> list[dict]:
     """Procurements not yet awarded spread their projected disbursement from the expected start."""
+    today_month = current_month()
     procurements = _scoped(
         user,
         ("pipeline",),
@@ -404,7 +405,7 @@ def _pipeline_rows(user, year: int) -> list[dict]:
                             else ZERO
                         ),
                         "kind": "generated" if month >= first else "",
-                        "pending": False,
+                        "pending": month >= first and month < today_month,
                     }
                     for month in year_months(year)
                 ],
