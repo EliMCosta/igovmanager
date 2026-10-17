@@ -166,6 +166,14 @@ class ITProcessAdmin(CapabilityAdminMixin, admin.ModelAdmin):
     list_filter = ["category", "criticality", "lifecycle", "unit"]
     search_fields = ["code", "name", "description", "purpose"]
 
+    def get_readonly_fields(self, request, obj=None):
+        """A process the platform executes changes its owner and unit only through its operators, as on its
+        edit page and in the API: they decide who operates its instances and whom the engine acts as."""
+        from governance.services.bpms_engine import can_change_owner
+
+        locked = obj is not None and not can_change_owner(request.user, obj)
+        return (*super().get_readonly_fields(request, obj), *(("owner", "unit") if locked else ()))
+
 
 @admin.register(Supplier)
 class SupplierAdmin(CapabilityAdminMixin, admin.ModelAdmin):

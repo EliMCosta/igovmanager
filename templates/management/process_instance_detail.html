@@ -24,6 +24,7 @@
       <summary class="ui-button ui-button-secondary">{% translate "Cancel instance" %}</summary>
       <form method="post" action="{% scope_link %}{% url 'management:process-instance-cancel' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
         <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
+        <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
         <p class="text-muted">{% translate "Cancelling ends the instance and its open tasks." %}</p>
         <button class="ui-button ui-button-primary">{% translate "Cancel instance" %}</button>
       </form>
@@ -101,6 +102,7 @@
         <summary class="ui-button ui-button-secondary">{% translate "Resolve" %}</summary>
         <form method="post" action="{% scope_link %}{% url 'management:process-incident-resolve' incident.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
           <label class="ui-label">{% translate "Note" %}<textarea class="ui-input" name="note" rows="3" required></textarea></label>
+          <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
           <p class="text-muted">{% translate "Resolving ends this path here, as settled by hand." %}</p>
           <button class="ui-button ui-button-primary">{% translate "Resolve" %}</button>
         </form>

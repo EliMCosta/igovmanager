@@ -149,6 +149,7 @@ _SENSITIVE_JOB_KEYS = {
     "authorization",
     "body",
     "client_secret",
+    "correlation",  # a process message's key: the reference of the instance it may start
     "credential",
     "oauth_password",
     "password",

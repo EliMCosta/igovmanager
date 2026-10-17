@@ -119,7 +119,7 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
 
 
 @pytest.mark.django_db
-def test_job_views_mask_process_message_payloads_and_http_answers(client, user_factory):
+def test_job_views_mask_process_message_payloads_correlation_keys_and_http_answers(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
     grant_job_operation(admin)
     jobs = [
@@ -127,18 +127,21 @@ def test_job_views_mask_process_message_payloads_and_http_answers(client, user_f
         for payload in (
             {"kind": "message", "name": "paid", "payload": {"taxpayer": "TAXPAYER-4411"}},
             {"kind": "http", "status": 200, "body": "ANSWER-9021"},
+            # An internal send: its correlation key becomes the reference of an instance it may start.
+            {"kind": "send", "name": "paid", "correlation": "CASE-3307", "payload": {}},
         )
     ]
     client.force_login(admin)
     masked = [
         {"kind": "message", "name": "paid", "payload": "[protected]"},
         {"kind": "http", "status": 200, "body": "[protected]"},
+        {"kind": "send", "name": "paid", "correlation": "[protected]", "payload": "[protected]"},
     ]  # the rest of the job stays readable
     for job, expected in zip(jobs, masked, strict=True):
         response = client.get(f"/manage/operation/queue/{job.pk}/")
         assert response.context["sanitized_payload"] == expected
         page = response.content.decode()
-        assert "TAXPAYER-4411" not in page and "ANSWER-9021" not in page
+        assert not any(value in page for value in ("TAXPAYER-4411", "ANSWER-9021", "CASE-3307"))
 
 
 @pytest.mark.django_db

@@ -325,6 +325,20 @@ def test_a_wait_whose_event_no_longer_holds_when_its_job_runs_keeps_waiting(acto
     assert run_jobs() == [{"state": "COMPLETED"}]
 
 
+def test_a_wait_for_a_record_that_left_the_unit_line_keeps_waiting(actors, process, other_unit):
+    """Units move: as every unit rule, the wait checks again when it fires that its record is in the line."""
+    adopt(actors, process, UNTIL_DONE)
+    request = new_task(actors[0], title="Request")
+    run_jobs()
+    instance = process.instances.get()
+    request.unit = other_unit  # another root: outside the process unit line
+    request.save()
+    done(request)
+    outside = "The record is outside the process unit, the units above it and the units below it."
+    assert run_jobs() == [{"state": "RUNNING", "waiting": outside}]
+    assert instance.subscriptions.get().active and "record" in instance.variables
+
+
 def test_a_wait_condition_reads_the_waited_record_and_the_instance(actors, process):
     condition = "record.priority == 'HIGH' and business_key != ''"
     adopt(

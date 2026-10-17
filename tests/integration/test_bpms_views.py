@@ -205,6 +205,8 @@ def test_incidents_are_retried_and_resolved_and_instances_cancelled(client, acto
     assert (
         "Task cancelled" in page and reverse("management:process-incident-retry", args=[incident.pk]) in page
     )
+    # Under the reason of Cancel instance and the note of Resolve: the trail keeps both as written.
+    assert page.count("Don't write case or personal data here: it is kept in the audit trail.") == 2
 
     client.post(reverse("management:process-incident-retry", args=[incident.pk]))
     run_jobs()
@@ -379,6 +381,26 @@ def test_the_owner_and_unit_of_an_executable_process_change_only_through_its_ope
     page, posted = edit(manager, process, owner=manager.pk)  # executes processes in the unit
     process.refresh_from_db()
     assert not page.context["form"].fields["owner"].disabled and process.owner == manager
+
+
+def test_the_admin_keeps_the_owner_and_unit_of_an_executable_process_for_its_operators(
+    rf, actors, process, user_factory
+):
+    from django.contrib import admin
+
+    manager = actors[1]  # executes processes in the unit
+    editor = process_editor(user_factory, process.unit)
+    documentary = another(process, "DOC")  # never deployed
+    adopt(actors, process, flow_of(REVIEW))
+    model_admin = admin.site._registry[m.ITProcess]
+
+    def readonly(user, obj):
+        request = rf.get("/admin/")
+        request.user = user
+        return set(model_admin.get_readonly_fields(request, obj)) & {"owner", "unit"}
+
+    assert readonly(editor, process) == {"owner", "unit"}
+    assert not readonly(manager, process) | readonly(editor, documentary) | readonly(editor, None)
 
 
 def test_start_triggers_are_listed_in_words_with_the_endpoint_of_a_message_start_apart(

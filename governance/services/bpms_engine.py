@@ -729,9 +729,9 @@ def _condition(process, element_id, condition, scope, title=START_FAILED):
         return _("The condition does not hold.")
     except ExpressionError as exc:
         logger.warning("The condition of %s of process %s fails: %s", element_id, process.pk, exc)
-        notify(
-            process.owner,
-            key=f"bpms-condition:{process.pk}:{element_id}:{timezone.localdate()}",
+        _notify_after_commit(
+            [process.owner],
+            f"bpms-condition:{process.pk}:{element_id}:{timezone.localdate()}:",
             title=format_lazy(title, value0=display_code(process, element_id)),
             message=str(exc),
             link=reverse("management:process-detail", args=[process.pk]) + "#execution",
@@ -1411,6 +1411,10 @@ def _received(instance, subscription, event):
     record = apps.get_model(object_type).objects.filter(pk=pk).first()
     if record is None:
         return {"dropped": str(subscription.pk)}
+    if not _sees(instance.process, record.unit_id, line=True):  # units move: checked again, as at its start
+        return {
+            "waiting": _("The record is outside the process unit, the units above it and the units below it.")
+        }
     # As saved now, with its label and, for a task, its own template's fields: the condition and the merge.
     values = bpms_events.payload(object_type, record, getattr(record, "template_id", None))
     if not bpms_events.holds(object_type, subscription.message_name, values):
@@ -1624,6 +1628,8 @@ def _operators(instance):
         starters = _recipients("starter", instance)
         return [process.owner, *(user for user in starters if user.pk != process.owner_id)]
     others = eligible_users({process.unit_id}, capability=CapabilityCode.PROCESSES_MANAGE, action="execute")
+    # ponytail: in pk order, holders of a global role can crowd out the unit's own operators once the 50 cap
+    # binds; order the holders of a role at the process unit first if that ever happens.
     return [process.owner, *others.exclude(pk=process.owner_id).order_by("pk")[: MAX_RECIPIENTS - 1]]
 
 
@@ -1693,8 +1699,6 @@ def _task(token, node):
     instance, spec = token.instance, node["task"]
     if spec is None:  # a call activity of a global task template, performed as its lane says
         lane = _graph(token)["lanes"].get(node["lane"]) or {}
-        if not lane.get("performer"):
-            return _incident(token, Kind.EXPRESSION, _("Choose who performs this task in the lane."))
         template = node["call"]["task_template"]
         spec = {"performer": lane["performer"], "unit": lane["unit"], "template": template}
         spec |= {"due_in": None, "presets": {}}
@@ -2138,7 +2142,9 @@ def _http_done(token, payload):
         except ValidationError as exc:
             return _incident(token, Kind.VARIABLES, exc.messages[0])
         return _leave(token, node)
-    response = body[:500]  # only the incident's details keep it: the message is notified to the operators
+    # An answer stays in the incident's details only, since the message is notified to the operators and read
+    # by every reader; a call that got no answer has none: its message gives the reason, the platform's text.
+    response = body[:500]
     message = (
         _("The call answered HTTP %(status)s.") % {"status": status}
         if status

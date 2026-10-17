@@ -69819,9 +69819,6 @@ msgstr "A instância do processo chamado foi encerrada."
 msgid "A correlation key is limited to 120 characters."
 msgstr "Uma chave de correlação tem no máximo 120 caracteres."
 
-msgid "Choose who performs this task in the lane."
-msgstr "Escolha na raia quem executa esta tarefa."
-
 msgid "Use at most 120 characters."
 msgstr "Use no máximo 120 caracteres."
 
@@ -71213,3 +71210,6 @@ msgstr "Um gestor de tarefas de %(unit)s a abre."
 #, python-format
 msgid "checked daily at %(when)s"
 msgstr "verificado diariamente às %(when)s"
+
+msgid "Don't write case or personal data here: it is kept in the audit trail."
+msgstr "Não escreva aqui dados do caso nem dados pessoais: o texto fica na trilha de auditoria."
