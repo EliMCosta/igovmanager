@@ -13,6 +13,7 @@ import logging
 import time
 from contextvars import ContextVar
 from datetime import timedelta
+from functools import partial
 from time import monotonic
 from uuid import UUID
 
@@ -681,6 +682,9 @@ def observe(event):
     keys = bpms_events.raised(event.object_type, event.before, event.after, created=event.action == "CREATE")
     if not keys:
         return
+    # ponytail: each trigger or wait that matches enqueues its job, about 5 statements and 1.2 ms inside the
+    # writer's locks on PostgreSQL (13 ms more per write at 10 matching triggers, 120-130 ms at 100); enqueue
+    # them with one bulk_create(ignore_conflicts=True) if many processes come to share an event.
     for trigger in live_triggers().filter(
         kind=Starts.EVENT, object_type=event.object_type, message_name__in=keys
     ):
@@ -1509,8 +1513,9 @@ def _cancel(tokens):
     for token in tokens:
         had_task = token.wait == ProcessToken.Wait.TASK
         _close(token, CANCELLED)
-        if had_task:
-            close_source_task(source_key=_task_key(token), cancelled=True)
+        if had_task and close_source_task(source_key=_task_key(token), cancelled=True):
+            # Its notices wait for the commit when this job created the task: they settle after them.
+            transaction.on_commit(partial(settle_requests, request_subject(token)), robust=True)
     for incident in ProcessIncident.objects.filter(token__in=tokens, state=ProcessIncident.State.OPEN):
         incident.state, incident.resolved_at = ProcessIncident.State.RESOLVED, timezone.now()
         incident.details = {**incident.details, "closed": "token cancelled"}
@@ -1549,6 +1554,20 @@ def _incident(token, kind, message, **details):
     _open(token.instance, token, kind, message, **details)
 
 
+def _notify_after_commit(users, key, **notice):
+    """Notifies ``users``, found now, once the job commits, each under ``key`` and their id: the graph lock
+    covers only the engine's own work, and a step rolled back tells nobody. A failure is logged and tells none
+    of them; the step stays done."""
+    users = list(users)
+
+    def send():
+        with transaction.atomic():  # the step's notices together, as one commit
+            for user in users:
+                notify(user, key=f"{key}{user.pk}", **notice)
+
+    transaction.on_commit(send, robust=True)
+
+
 def _open(instance, token, kind, message, **details):
     incident = ProcessIncident.objects.create(
         instance=instance,
@@ -1561,17 +1580,17 @@ def _open(instance, token, kind, message, **details):
     title = format_lazy(
         gettext_lazy("Process incident: {value0}"), value0=display_code(instance.process, token.element_id)
     )
-    # ponytail: about 13 queries per recipient (650 for the 50 at most) under the graph lock, and an incident
-    # storm multiplies it; fan the notices out in a separate job if that ever shows.
-    for user in _operators(instance):
-        notify(
-            user,
-            key=f"bpms-incident:{incident.pk}:{user.pk}",
-            title=title,
-            message=message,
-            link=instance_url(instance),
-            severity=NotificationSeverity.WARNING,
-        )
+    # ponytail: 11 queries and about 2.6 ms per recipient on PostgreSQL (550 and 130 ms for the 50 at most),
+    # after the commit and outside the graph lock but on the worker before its next job, and an incident storm
+    # multiplies them; fan the notices out in a job of their own if that ever shows.
+    _notify_after_commit(
+        _operators(instance),
+        f"bpms-incident:{incident.pk}:",
+        title=title,
+        message=message,
+        link=instance_url(instance),
+        severity=NotificationSeverity.WARNING,
+    )
     return incident
 
 
@@ -1706,15 +1725,17 @@ def _task(token, node):
     except ValidationError as exc:  # presets the template no longer accepts
         return _incident(token, Kind.VARIABLES, " ".join(exc.messages))
     _wait(token, ProcessToken.Wait.TASK)
-    for user in _performers(task):
-        notify(
-            user,
-            key=f"bpms-task:{token.pk}:{user.pk}",
-            title=format_lazy(gettext_lazy("Process task: {value0}"), value0=task.title_text),
-            message=f"{instance.process.name} · {case}" if case else instance.process.name,
-            link=reverse("management:task-detail", args=[task.pk]),
-            about=token,
-        )
+    # ponytail: sent after the commit, so a claim (``ProcessTokenAdapter.apply_assignment``) or a close
+    # (``_task_closed``) committed between the job's commit and these notices leaves them unsettled; at human
+    # speed it cannot happen. If it ever shows, re-read the task in the callback and settle what it missed.
+    _notify_after_commit(
+        _performers(task),
+        f"bpms-task:{token.pk}:",
+        title=format_lazy(gettext_lazy("Process task: {value0}"), value0=task.title_text),
+        message=f"{instance.process.name} · {case}" if case else instance.process.name,
+        link=reverse("management:task-detail", args=[task.pk]),
+        about=token,
+    )
 
 
 def _prefill(template, instance):

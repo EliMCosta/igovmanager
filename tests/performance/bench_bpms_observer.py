@@ -17,9 +17,10 @@ EVENT waits on other records; empty, only the sizes without either are measured.
 triggers to the first deployment instead of adopting a process for each (an hour at 100). A checkout without
 record events (``bpms_events``) is measured without triggers or waits, to compare with the base of the plan.
 
-``test_bpms_fanout_benchmark`` times the engine jobs that fan notices out while they hold the graph lock, a
-user task reaching an open pool and an incident, for 1 to 60 recipients (BENCH_FANOUT), with ``notify`` real
-and as a no-op: performance-results/bpms-fanout-<label>.json.
+``test_bpms_fanout_benchmark`` times the engine jobs that fan notices out, a user task reaching an open pool
+and an incident, for 1 to 60 recipients (BENCH_FANOUT), with ``notify`` real and as a no-op: the job while it
+holds the graph lock (its handler, until it commits) and what it leaves for after its commit, apart:
+performance-results/bpms-fanout-<label>.json.
 
 ``test_bpms_trigger_plan_at_scale`` shows how the plan of the trigger query changes as the table of triggers
 grows (BENCH_SCALE, default 100,1000,5000,20000): performance-results/bpms-scale-<label>.json.
@@ -433,13 +434,15 @@ def test_bpms_observer_benchmark(project_setup, actors, process):  # noqa: F811
 
 
 class Tally:
-    """What an engine job does while it holds the graph lock, and the parts of it that fan out."""
+    """What an engine job does while it holds the graph lock and after its commit, and the parts of it that
+    fan out."""
 
     def reset(self):
         self.timed = False
+        self.phase = ""
         self.section = ""
         self.capture = None
-        self.statements = Counter()  # "job" is every statement of the timed job; the rest, by section
+        self.statements = Counter()  # "job": every statement of the timed job; the rest by phase, section
         self.ms = Counter()
         self.calls = Counter()
 
@@ -451,6 +454,8 @@ NOTICE_SQL = {}  # workload -> the statements of its first notice
 def _tally(execute, sql, params, many, context):
     if tally.timed:
         tally.statements["job"] += 1
+        if tally.phase:
+            tally.statements[tally.phase] += 1
         if tally.section:
             tally.statements[tally.section] += 1
         if tally.capture is not None:
@@ -476,19 +481,44 @@ def _section(name, real, workload):
     return timed
 
 
+def _phase(name, real):
+    """``real`` timed as a phase of the job: "locked", its handler, which holds the graph lock until it
+    commits, or "after", a callback it leaves for after its commit (``run_jobs`` runs it as the worker)."""
+
+    def timed(*args, **kwargs):
+        tally.phase = name
+        started = time.perf_counter()
+        try:
+            return real(*args, **kwargs)
+        finally:
+            tally.ms[name] += (time.perf_counter() - started) * 1000
+            tally.phase = ""
+
+    return timed
+
+
 def _fan(workload, resolver, start, *, notices):
     """``start`` (an instance, outside the timer) and its engine job, timed, in a savepoint that is rolled
     back. Without ``notices``, notify is a no-op."""
     tally.reset()
+    from core.jobs import handlers, load_handlers
     from tests.support.bpms import run_jobs
 
+    load_handlers()
     real_notify, real_resolver = bpms_engine.notify, getattr(bpms_engine, resolver)
+    real_on_commit = transaction.on_commit
     patches = (
         patch.object(bpms_engine, resolver, _section("resolve", real_resolver, workload)),
         patch.object(
             bpms_engine,
             "notify",
             _section("notify", real_notify, workload) if notices else lambda *args, **kwargs: None,
+        ),
+        patch.dict(handlers, {"bpms.signal": _phase("locked", handlers["bpms.signal"])}),
+        patch.object(
+            transaction,
+            "on_commit",
+            lambda func, using=None, robust=False: real_on_commit(_phase("after", func), using, robust),
         ),
     )
     with transaction.atomic(), ExitStack() as stack:
@@ -503,9 +533,13 @@ def _fan(workload, resolver, start, *, notices):
         tally.timed = False
         transaction.set_rollback(True)
     return {
-        "job_ms": elapsed,
+        "job_ms": elapsed,  # run_jobs(): the handler, what it left for after its commit and the job's row
+        "locked_ms": tally.ms["locked"],
+        "after_ms": tally.ms["after"],
         "jobs": len(jobs),
         "statements": tally.statements["job"],
+        "locked_statements": tally.statements["locked"],
+        "after_statements": tally.statements["after"],
         "resolve_ms": tally.ms["resolve"],
         "resolve_statements": tally.statements["resolve"],
         "notify_ms": tally.ms["notify"],
@@ -535,6 +569,10 @@ def _measure_fan(rows, workload, resolver, start, **meta):
         "job_ms": round(job, 2),
         "job_ms_min": round(min(r["job_ms"] for r in real), 2),
         "job_ms_no_notices": round(_median(noop, "job_ms"), 2),
+        # The handler holds the graph lock until it commits; what it leaves for after its commit does not.
+        "locked_ms": round(_median(real, "locked_ms"), 2),
+        "locked_ms_no_notices": round(_median(noop, "locked_ms"), 2),
+        "after_commit_ms": round(_median(real, "after_ms"), 2),
         "spread_ms": [
             round(min(r["job_ms"] for r in real + noop), 1),
             round(max(r["job_ms"] for r in real + noop), 1),
@@ -546,6 +584,8 @@ def _measure_fan(rows, workload, resolver, start, **meta):
         "resolve_ms": round(_median(real, "resolve_ms"), 2),
         "queries": _median(real, "statements"),
         "queries_no_notices": _median(noop, "statements"),
+        "queries_locked": _median(real, "locked_statements"),
+        "queries_after_commit": _median(real, "after_statements"),
         "queries_per_notice": round((_median(real, "statements") - _median(noop, "statements")) / notices, 1)
         if notices
         else 0,
@@ -566,8 +606,8 @@ def _save_fan(rows, **more):
 
 
 def test_bpms_fanout_benchmark(actors, process, user_factory, other_unit):  # noqa: F811
-    """The engine job that sends up to 50 notices while it holds the graph lock, for a pool task and for an
-    incident: the time of the job, its statements, and the share of the notices."""
+    """The engine job that sends up to 50 notices, for a pool task and for an incident: its time and
+    statements while it holds the graph lock and after its commit, and the share of the notices."""
     if bpms_events is None:
         pytest.skip("the base of the plan has no notice fan-out")
     from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit, RoleAssignment

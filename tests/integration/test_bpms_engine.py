@@ -1454,6 +1454,85 @@ def test_the_notices_of_a_pool_task_settle_for_the_others_when_one_takes_it_on_a
     assert (instance.state, asked()) == ("COMPLETED", set())
 
 
+def test_a_step_sends_its_task_pool_and_incident_notices_only_once_its_job_commits(
+    actors, process, django_capture_on_commit_callbacks
+):
+    """The job holds the graph lock until it commits: the notices wait for its commit, outside the lock."""
+    from core.jobs import load_handlers
+    from work.models import TaskPoolPolicy
+
+    owner, member = actors
+    role = AccessRole.objects.get(pk="BPM_TEST")
+    TaskPoolPolicy.objects.create(
+        unit=process.unit, required_role=role, self_claim_enabled=True, configured_by=owner
+    )
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0394"),
+        element("parallelGateway", "GP-0395"),
+        user_task("UT-0396"),  # the owner's
+        user_task("UT-0397", f"role:{role.id}"),  # an open pool's
+        element("exclusiveGateway", "GX-0398"),  # no path holds: an incident
+        element("endEvent", "EE-0399"),
+        element("endEvent", "EE-0400"),
+        flow("SF-0401", "SE-0394", "GP-0395"),
+        flow("SF-0402", "GP-0395", "UT-0396"),
+        flow("SF-0403", "GP-0395", "UT-0397"),
+        flow("SF-0404", "GP-0395", "GX-0398"),
+        flow("SF-0405", "GX-0398", "EE-0399", "amount &gt; 10"),
+        flow("SF-0406", "GX-0398", "EE-0400", "amount &lt; 0"),
+    )
+    instance = engine.start(owner, process, variables={"amount": 6})
+    load_handlers()
+    with django_capture_on_commit_callbacks() as after_commit:  # the job, not yet committed
+        handlers["bpms.signal"](BackgroundJob.objects.get(job_type="bpms.signal").payload)
+    told = Notification.objects.filter(dedup_key__startswith="bpms-")
+    assert task_at(instance, "UT-0396") and task_at(instance, "UT-0397") and instance.incidents.exists()
+    assert not told.exists()
+    for callback in after_commit:
+        callback()
+    tasks = {ident: token(instance, ident).pk for ident in ("UT-0396", "UT-0397")}
+    incident = instance.incidents.get()
+    assert set(told.values_list("dedup_key", flat=True)) == {
+        f"bpms-task:{tasks['UT-0396']}:{owner.pk}",
+        *(f"bpms-task:{tasks['UT-0397']}:{user.pk}" for user in (owner, member)),
+        *(f"bpms-incident:{incident.pk}:{user.pk}" for user in engine._operators(instance)),
+    }
+
+
+def test_the_notices_of_a_task_its_own_job_cancels_are_sent_and_settled(actors, process):
+    """Another path fails the instance in the job that created the task: its pool is told and the notices
+    settle, as for any task cancelled once it was told."""
+    from work.models import TaskPoolPolicy
+
+    owner, member = actors
+    role = AccessRole.objects.get(pk="BPM_TEST")
+    TaskPoolPolicy.objects.create(
+        unit=process.unit, required_role=role, self_claim_enabled=True, configured_by=owner
+    )
+    deploy(
+        actors,
+        process,
+        element("startEvent", "SE-0407"),
+        element("parallelGateway", "GP-0408"),
+        user_task("UT-0409", f"role:{role.id}"),
+        element("task", "T-0410"),  # a step more: the task exists when the error ends the instance
+        error_end("EE-0411", "ERR-0902"),
+        flow("SF-0412", "SE-0407", "GP-0408"),
+        flow("SF-0413", "GP-0408", "UT-0409"),
+        flow("SF-0414", "GP-0408", "T-0410"),
+        flow("SF-0415", "T-0410", "EE-0411"),
+    )
+    instance = begin(owner, process)
+    held = token(instance, "UT-0409")
+    task = Task.objects.get(source_key=f"governance.processtoken:{held.pk}:UT-0409")
+    notices = Notification.objects.filter(about=f"governance.processtoken:{held.pk}")
+    assert (instance.state, held.state, task.status) == ("FAILED", "CANCELLED", "CANCELLED")
+    assert {notice.recipient for notice in notices} == {owner, member}
+    assert all(notice.read_at for notice in notices)
+
+
 def test_an_incident_notifies_the_owner_and_the_process_operators_of_its_unit_at_most_fifty_in_all(
     actors, process, user_factory, other_unit
 ):

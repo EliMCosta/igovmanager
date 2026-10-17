@@ -6,9 +6,11 @@ from unittest.mock import patch
 from xml.sax.saxutils import escape
 
 import pytest
+from django.test import TestCase
 from django.utils import timezone
 
 from core.jobs import handlers, load_handlers
+from core.localization import organization_locale
 from core.models import AccessRole, BackgroundJob, Capability, JobStatus, RoleAssignment
 from governance import models as m
 from governance.services import bpm
@@ -64,14 +66,16 @@ def process_editor(user_factory, *units):
 
 def run_jobs():
     """Runs the due engine jobs (steps and HTTPS calls) through their handler, as the worker would,
-    until none is left."""
+    until none is left: each as if it committed alone, so what it leaves for after its commit (its
+    notices) runs before the next one, in the locale its handler sets, as at the worker's commit."""
     load_handlers()
     results = []
     pending = BackgroundJob.objects.filter(
         job_type__in=["bpms.signal", "bpms.http"], status=JobStatus.PENDING
     )
     while job := pending.filter(run_at__lte=timezone.now()).order_by("run_at", "created_at", "pk").first():
-        job.result = handlers[job.job_type](job.payload) or {}
+        with organization_locale(), TestCase.captureOnCommitCallbacks(execute=True):
+            job.result = handlers[job.job_type](job.payload) or {}
         job.status, job.finished_at = JobStatus.SUCCEEDED, timezone.now()
         job.save(update_fields=["result", "status", "finished_at", "updated_at"])
         results.append(job.result)
