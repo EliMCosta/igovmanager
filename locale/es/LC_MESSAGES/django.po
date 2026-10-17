@@ -68880,15 +68880,6 @@ msgstr "Iniciado por una persona"
 msgid "Timer"
 msgstr "Temporizador"
 
-msgid "Task created"
-msgstr "Tarea creada"
-
-msgid "Record created"
-msgstr "Registro creado"
-
-msgid "Record updated"
-msgstr "Registro actualizado"
-
 msgid "Process deployments are immutable; approve a new model instead."
 msgstr "Los despliegues ejecutables de procesos son inmutables; apruebe un nuevo modelo."
 
@@ -68972,9 +68963,6 @@ msgstr "Desplegado · vigente"
 
 msgid "Deployed · not live"
 msgstr "Desplegado · aún no vigente"
-
-msgid "Start trigger"
-msgstr "Disparador de inicio"
 
 msgid "Condition expression"
 msgstr "Expresión de la condición"
@@ -69619,3 +69607,61 @@ msgstr "próximo inicio %(when)s"
 
 msgid "The record is outside the process unit, the units above it and the units below it."
 msgstr "El registro está fuera de la unidad del proceso, de las unidades superiores y de las unidades inferiores."
+
+msgid "A person or the API"
+msgstr "Una persona o la API"
+
+msgid "{field} becomes"
+msgstr "{field} pasa a"
+
+msgid "{field} — days before/after"
+msgstr "{field} — días antes/después"
+
+msgid "{days} days before"
+msgstr "{days} días antes"
+
+msgid "1 day before"
+msgstr "1 día antes"
+
+msgid "On the day"
+msgstr "El mismo día"
+
+msgid "1 day after"
+msgstr "1 día después"
+
+msgid "{days} days after"
+msgstr "{days} días después"
+
+msgid "The variable holding the record id, e.g. the result of Create task; empty means this instance's record."
+msgstr "La variable con el id del registro, por ejemplo el resultado de Crear tarea; vacío indica el registro de esta instancia."
+
+msgid "Condition (optional)"
+msgstr "Condición (opcional)"
+
+msgid "For example: record.current_value > 100000"
+msgstr "Por ejemplo: record.current_value > 100000"
+
+msgid "Starting"
+msgstr "A partir de"
+
+msgid "Optional: when the repetitions start, such as 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone)."
+msgstr "Opcional: cuándo empiezan las repeticiones, como 2026-11-01 o 2026-11-01T09:00:00Z (con zona horaria)."
+
+msgctxt "record event"
+msgid "Starts on"
+msgstr "Se inicia con"
+
+msgctxt "record event"
+msgid "Created"
+msgstr "Creación"
+
+msgctxt "record event"
+msgid "Received"
+msgstr "Recepción"
+
+#, python-format
+msgid "when %(condition)s"
+msgstr "cuando %(condition)s"
+
+msgid "Start for this record"
+msgstr "Iniciar para este registro"

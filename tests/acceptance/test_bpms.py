@@ -136,6 +136,7 @@ def test_bpms_browser(actors, process, client, live_server):
         "session": client.session.session_key,
         "artifacts": str(artifacts),
         "owner": owner.pk,
+        "template": str(template.pk),
         "model": reverse("management:bpm-model", args=[to_be.pk]),
         "process": reverse("management:process-detail", args=[process.pk]),
         "tasks": reverse("management:task-list") + "?tab=mine",
@@ -143,9 +144,18 @@ def test_bpms_browser(actors, process, client, live_server):
         "executions": reverse("management:process-execution-list", args=[key]),
     }
     browse(payload, "start")
-    to_be.refresh_from_db()  # the model saved from the panel compiles, with the template field's initial value
-    task = compile_model(to_be.xml, unit=drafted.unit)["nodes"]["UT-0962"]["task"]
+    # The model saved from the panel compiles, with the template field's initial value and its start on the
+    # creation of a task of the template.
+    to_be.refresh_from_db()
+    nodes = compile_model(to_be.xml, unit=drafted.unit)["nodes"]
+    task, event = nodes["UT-0962"]["task"], nodes["SE-0961"]["event"]
     assert (task["performer"], task["presets"]) == (f"user:{owner.pk}", {"approved": "yes"})
+    assert (event["type"], event["object_type"], event["trigger"], event["filter"]) == (
+        "conditional",
+        "work.task",
+        "created",
+        str(template.pk),
+    )
     instance = m.ProcessInstance.objects.get(process=process)
     assert (instance.business_key, instance.is_test) == ("ACC-1", False)
     run_jobs()

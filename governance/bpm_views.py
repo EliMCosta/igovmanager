@@ -9,13 +9,13 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import F, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Prefetch
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy, gettext_noop
+from django.utils.translation import gettext_lazy, gettext_noop, pgettext
 from django.views.decorators.http import require_http_methods
 
 from core.forms import person_label, picker_label
@@ -23,15 +23,15 @@ from core.issues import Issue
 from core.models import AccessRole, AuditEvent, Capability, CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
 from governance import models as m
-from governance.bpm_models import ProcessBaselineAdoption, ProcessCycle, ProcessDelivery, ProcessModelRevision
+from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
 from governance.bpms_models import unit_line, usable_connectors
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
-from governance.services import bpm, bpmn_ids, bpms_compile, bpms_engine, process_execution
+from governance.services import bpm, bpmn_ids, bpms_compile, bpms_engine, bpms_events, process_execution
 from governance.templatetags.semantic_versions import semver_order
-from work.board_views import ACTION_LABELS
 from work.models import TaskFieldDefinition, TaskTemplate
 from work.permissions import eligible_users
+from work.task_workflow import ACTION_LABELS
 
 
 def can_cycle_action(actor, cycle, action):
@@ -136,15 +136,24 @@ EDITOR_TEXTS = (
     gettext_noop("Task template · {name}"),
     gettext_noop("Correlation"),
     gettext_noop("An expression matching the message to this process instance."),
-    gettext_noop("Start trigger"),
-    gettext_noop("Task created"),
-    gettext_noop("Record created"),
-    gettext_noop("Record updated"),
+    gettext_noop("A person or the API"),
     gettext_noop("Record type"),
-    gettext_noop("Project"),
-    gettext_noop("Change"),
-    gettext_noop("Contract"),
+    gettext_noop("Event"),
+    gettext_noop("{field} becomes"),
+    gettext_noop("{field} — days before/after"),
+    gettext_noop("Value"),
+    gettext_noop("{days} days before"),
+    gettext_noop("1 day before"),
+    gettext_noop("On the day"),
+    gettext_noop("1 day after"),
+    gettext_noop("{days} days after"),
     gettext_noop("Any"),
+    gettext_noop("Record"),
+    gettext_noop(
+        "The variable holding the record id, e.g. the result of Create task; empty means this instance's record."
+    ),
+    gettext_noop("Condition (optional)"),
+    gettext_noop("For example: record.current_value > 100000"),
     gettext_noop("Condition expression"),
     gettext_noop('For example: amount > 1000 and status == "open"'),
     gettext_noop("When"),
@@ -159,18 +168,28 @@ EDITOR_TEXTS = (
     gettext_noop("Every"),
     gettext_noop("Times"),
     gettext_noop("From 1 to 1,000 repetitions."),
+    gettext_noop("Starting"),
+    gettext_noop(
+        "Optional: when the repetitions start, such as 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone)."
+    ),
 )
+
+
+def editor_texts():
+    """EDITOR_TEXTS in the reader's language, and the words of record events in their own sense: a start
+    "Starts on" a record type, not a date, and a record's moments are events (its creation, its receipt)."""
+    return {
+        **{text: _(text) for text in EDITOR_TEXTS},
+        "Starts on": pgettext("record event", "Starts on"),
+        "Created": pgettext("record event", "Created"),
+        "Received": pgettext("record event", "Received"),
+    }
 
 
 def waited_messages(processes):
     """{process code: [message names]} the live or pilot deployment of each process waits for."""
-    latest = ProcessBaselineAdoption.objects.filter(process=OuterRef("process")).order_by("-created_at", "pk")
-    deployments = m.ProcessDeployment.objects.filter(process__in=processes).filter(
-        Q(revision=Subquery(latest.values("revision")[:1]))
-        | Q(revision__cycle__state="IMPLEMENT", revision__cycle__selected=F("revision"))
-    )
     names = {}
-    for code, graph in deployments.values_list("process__code", "graph"):
+    for code, graph in bpms_engine.deployments(processes).values_list("process__code", "graph"):
         for node in graph["nodes"].values():
             event = node["event"] or {}
             if (
@@ -185,7 +204,7 @@ def waited_messages(processes):
 def execution_choices(actor, process):
     """What the editor's Execution properties offer, as [id, label] pairs: the people, units and processes
     of the process unit line (the processes its owner can operate, as approval requires), the active fields
-    of each task template, the messages each process waits for and the task actions."""
+    of each task template, the messages each process waits for, the task actions and the record events."""
     line = unit_line(process.unit_id)
     units = scope_queryset(
         OrganizationUnit.objects.filter(active=True, pk__in=line), actor, field="pk", roles=(bpm.CAP,)
@@ -216,6 +235,7 @@ def execution_choices(actor, process):
         "messages": waited_messages(processes),
         "connectors": [[row.code, row.name] for row in usable_connectors(process.unit_id)],
         "task_actions": [[action, str(label)] for action, label in ACTION_LABELS.items()],
+        "events": bpms_events.choices(),
     }
 
 
@@ -1389,7 +1409,7 @@ def model(request, pk):
             "outline": bpm.parse_xml(revision.xml),
             "executable": bpms_compile.is_executable(revision.xml),
             "deployment": m.ProcessDeployment.objects.filter(revision=revision).first(),
-            "editor_texts": {text: _(text) for text in EDITOR_TEXTS} if editable else {},
+            "editor_texts": editor_texts() if editable else {},
             "element_links": element_links,
             "editor_config": {
                 "xml": revision.xml,

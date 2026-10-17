@@ -1,5 +1,6 @@
 // One executable process journey, in steps the test runs the engine's jobs between:
-// start (the modeler's codes and Execution group, saving an initial value, then a start from the process page),
+// start (the modeler's codes and Execution group, saving an initial value and a record-event start, then a
+// start from the process page),
 // task (complete the task with its custom field), result (instance page and monitoring).
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -43,6 +44,24 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.locator('[data-bpm-canvas] [data-element-id="ST-0964"]').click();
       await expect(execution.locator('[data-entry-id="govtic-action"] select')).toHaveValue('set');
       await expect(execution.getByLabel('Variables')).toHaveValue('decision=granted');
+      // The start event starts on a record event: a task of the template is created. The diagram marks it
+      // as conditional and its code stays.
+      const startEvent = page.locator('[data-bpm-canvas] [data-element-id="SE-0961"]');
+      await expect(startEvent.locator('.djs-visual path')).toHaveCount(0);
+      await startEvent.click();
+      // A date event's value is a day offset; another record type clears the event.
+      const startsOn = execution.locator('[data-entry-id="govtic-starts-on"] select');
+      await startsOn.selectOption('governance.contract');
+      await execution.locator('[data-entry-id="govtic-event"] select').selectOption('date:current_end_date');
+      await execution.locator('[data-entry-id="govtic-event-value"] select').selectOption({ label: '90 days before' });
+      await startsOn.selectOption('work.task');
+      await expect(execution.locator('[data-entry-id="govtic-event"] select')).toHaveValue('');
+      await execution.locator('[data-entry-id="govtic-event"] select').selectOption('created');
+      await execution.locator('[data-entry-id="govtic-filter"] select').selectOption(data.template);
+      await expect(startEvent.locator('.djs-visual path')).toHaveCount(1);
+      await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.SE-0961');
+      await expect(startsOn).toHaveValue('work.task');
+      await page.screenshot({ path: `${data.artifacts}/modeler-record-start.png`, fullPage: true });
       await page.locator('[data-bpm-save]').click();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
 

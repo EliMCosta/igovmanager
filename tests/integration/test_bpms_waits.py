@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from core.jobs import handlers
 from core.models import AuditEvent, BackgroundJob, Notification, OrganizationUnit
+from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
@@ -57,12 +58,16 @@ def test_a_wait_for_its_own_task_passes_once_the_task_is_done_and_refreshes_its_
     request.priority = "HIGH"
     request.save()  # another event of the task: nothing waits for it
     assert run_jobs() == []
+    # As if the task had lost a template since the start: its fields are not kept.
+    record = {**instance.variables["record"], "fields": {"approved": "yes"}}
+    m.ProcessInstance.objects.filter(pk=instance.pk).update(variables={"record": record})
     work.transition_task(actor=owner, task=request, action="done")
     assert run_jobs() == [{"state": "COMPLETED"}]
     instance.refresh_from_db()
     assert instance.end_element == "EE-0809" and not instance.subscriptions.get().active
-    record = instance.variables["record"]  # as saved now, its label kept
+    record = instance.variables["record"]  # the record as saved now
     assert (record["status"], record["priority"], record["label"]) == ("DONE", "HIGH", "Request")
+    assert "fields" not in record
     job = BackgroundJob.objects.get(unique_key__startswith=f"bpms-event:{subscription.pk}:")
     assert handlers["bpms.signal"](job.payload) == {"state": "COMPLETED", "dropped": str(subscription.pk)}
 

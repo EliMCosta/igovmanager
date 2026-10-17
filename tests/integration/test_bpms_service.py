@@ -16,6 +16,7 @@ from core.models import AccessRole, AuditEvent, BackgroundJob, JobStatus, Notifi
 from governance.bpm_views import execution_choices
 from governance.bpms_models import ProcessConnector, ProcessToken
 from governance.services import bpms_engine as engine
+from governance.services.bpms_events import CATALOG, OFFSETS
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
@@ -922,7 +923,7 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
     choices = execution_choices(actors[0], process)
     assert set(choices) == {
         *("roles", "capabilities", "templates", "fields", "units", "users"),
-        *("processes", "messages", "connectors", "task_actions"),
+        *("processes", "messages", "connectors", "task_actions", "events"),
     }
     offered = dict(choices["users"])  # with global role holders, such as the planner ``adopt`` creates
     assert {str(actors[0].pk), str(actors[1].pk), str(deep.pk)} <= set(offered)
@@ -940,6 +941,18 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
         ["cancel", "Cancel"],
         ["reopen", "Reopen"],
     ]
+    # Each record type of the catalog with its moments, its state fields (each value labelled), its date
+    # fields, and the day offsets of date events.
+    events = choices["events"]
+    assert set(events["types"]) == set(CATALOG) and events["offsets"] == list(OFFSETS)
+    task = events["types"]["work.task"]
+    assert (task["label"], task["moments"]) == ("Task", ["created", "received"])
+    assert (
+        task["states"]["status"]["label"] == "Status"
+        and ["DONE", "Completed"] in task["states"]["status"]["values"]
+    )
+    assert task["dates"] == {"due_date": "Due date", "deadline": "Deadline"}
+    assert events["types"]["governance.contract"]["moments"] == ["created"]  # no person receives a contract
 
     # The owner's rights are read once, not once per process.
     with CaptureQueriesContext(connection) as few:

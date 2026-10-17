@@ -1365,7 +1365,14 @@ def test_editor_texts_and_record_dates_follow_the_reader_language(actors, proces
     )
     assert field.label_from_instance(task) == f"Check · 30/06/2026 · A fazer · {person_label(author)}"
     page = client.get(reverse("management:bpm-model", args=[cycle.revisions.get(purpose="TO_BE").pk]))
-    assert page.context["editor_texts"]["General"] == "Geral"
+    texts = page.context["editor_texts"]
+    assert texts["General"] == "Geral" and texts["Run on the platform"] == "Executar na plataforma"
+    # A start "Starts on" a record type, not a date; the moments of a record are events.
+    assert (texts["Starts on"], texts["Created"], texts["{field} becomes"]) == (
+        "Inicia com",
+        "Criação",
+        "{field} passa a",
+    )
     assert 'id="bpm-translations"' in page.text
 
 

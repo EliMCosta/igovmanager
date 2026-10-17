@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
 from core.module_access import require_modules
@@ -23,16 +23,8 @@ from .models import TERMINAL_TASK_STATUSES, Task, TaskStatus, priority_rank
 from .permissions import can_view_task, task_queryset_for_user
 from .project_services import ProjectConflict, lock_graph
 from .services import transition_task
+from .task_workflow import ACTION_LABELS
 from .workspace_facts import WorkspaceFacts
-
-ACTION_LABELS = {
-    "start": gettext_lazy("Start / resume"),
-    "wait": gettext_lazy("Wait"),
-    "block": gettext_lazy("Block"),
-    "done": gettext_lazy("Finish"),
-    "cancel": gettext_lazy("Cancel"),
-    "reopen": gettext_lazy("Reopen"),
-}
 
 # Terminal cards older than this clutter the board; "View all" links to the full list instead.
 RECENT_TERMINAL_WINDOW = timedelta(days=14)

@@ -1,19 +1,29 @@
 import json
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditEvent, Role
+from core.models import AccessRole, AuditEvent, Capability, Role, RoleAssignment
 from governance import models as m
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
-from tests.support.bpmn import chain, definitions
-from tests.support.bpms import adopt, implement, process_editor, run_jobs
-from work.models import Task
+from tests.support.bpmn import chain, definitions, element
+from tests.support.bpms import (
+    adopt,
+    conditional,
+    implement,
+    new_task,
+    process_editor,
+    record_event,
+    run_jobs,
+    wait,
+)
+from work.models import Task, TaskFieldDefinition, TaskTemplate
 
 actors = _fixture_actors
 process = _fixture_process
@@ -304,3 +314,148 @@ def test_the_owner_and_unit_of_an_executable_process_change_only_through_its_ope
     page, posted = edit(manager, process, owner=manager.pk)  # executes processes in the unit
     process.refresh_from_db()
     assert not page.context["form"].fields["owner"].disabled and process.owner == manager
+
+
+def test_start_triggers_are_listed_in_words_with_the_endpoint_of_a_message_start_apart(
+    client, actors, process
+):
+    renew = element(
+        "startEvent",
+        "SE-0801",
+        conditional("SE-0801", "record.current_value > 100000"),
+        govtic__objectType="governance.contract",
+        govtic__trigger="state:renewal_decision:RENEW",
+    )
+    paid = element(
+        "startEvent", "SE-0811", '<bpmn:messageEventDefinition id="MED_0811" messageRef="MSG-0001" />'
+    )
+    adopt(
+        actors,
+        process,
+        definitions(
+            chain(renew, ("endEvent", "EE-0809")) + chain(paid, ("endEvent", "EE-0819")),
+            root='<bpmn:message id="MSG-0001" name="paid" />',
+        ),
+    )
+    client.force_login(actors[0])
+    page = detail(client, process)
+    assert (
+        "<p>Record event: Contract · Renewal decision becomes · Renew · when record.current_value &gt; 100000</p>"
+        in page
+    )
+    endpoint = reverse("itprocess-messages", args=[process.pk])
+    assert (
+        f'<p>Message: paid<span class="block text-sm text-muted"><code>POST {endpoint}</code></span></p>'
+        in page
+    )
+
+
+def test_operators_start_a_record_event_for_a_record_they_read_in_the_unit_line_and_read_why_one_does_not(
+    client, actors, process, user_factory, other_unit
+):
+    owner = actors[0]
+    template, other = TaskTemplate.objects.create(name="Intake"), TaskTemplate.objects.create(name="Other")
+    TaskFieldDefinition.objects.create(
+        template=template, key="approved", label="Approved", field_type="CHOICE", options="yes\nno"
+    )
+    # Saved before the version goes live: no event starts them.
+    accepted = new_task(owner, title="Accepted request", template=template, custom_values={"approved": "yes"})
+    refused = new_task(owner, title="Refused request", template=template, custom_values={"approved": "no"})
+    unrelated = new_task(owner, title="Unrelated request", template=other)
+    engine_task = new_task(
+        owner,
+        title="Engine task",
+        template=template,
+        source_type=engine.SOURCE,
+        source_object_id="x",
+        source_key=f"{engine.SOURCE}:x:UT-0001",
+    )
+    RoleAssignment.objects.create(user=owner, role=owner.role_assignments.get().role, unit=other_unit)
+    elsewhere = Task.objects.create(
+        unit=other_unit, assignee=owner, title="Sibling request", template=template
+    )
+    adopt(
+        actors,
+        process,
+        record_event("work.task", "created", template=template, condition="record.fields.approved == 'yes'"),
+    )
+    page_url = reverse("management:process-detail", args=[process.pk])
+    start_url = reverse("management:process-instance-start", args=[process.pk])
+
+    def start(record, **data):
+        return client.post(start_url, {"element": "SE-0801", "record": record, **data}, HTTP_REFERER=page_url)
+
+    client.force_login(owner)
+    page = detail(client, process)
+    assert "Start for this record" in page
+    assert all(f'value="{task.pk}">{task.title}</option>' in page for task in (accepted, refused))
+    assert not any(str(task.pk) in page for task in (unrelated, engine_task, elsewhere))
+    # A record the event would not start the process for: the reason, as a message.
+    refusal = client.get(start(refused.pk).url).content.decode()
+    assert "The condition does not hold." in refusal and not process.instances.exists()
+    # Records outside the trigger's template, the engine's tasks, another unit, or no record: not found.
+    for record in (unrelated.pk, engine_task.pk, elsewhere.pk, "not-an-id"):
+        assert start(record).status_code == 404
+    assert client.post(start_url, {"element": "EE-0809", "record": accepted.pk}).status_code == 404
+    with pytest.raises(ValidationError, match="Choose one of the start events that a person starts."):
+        engine.start(owner, process, element_id="SE-0801")  # as the API asks: an event start takes its record
+
+    response = start(accepted.pk, test="on")  # a pilot run, with the record as the event would give it
+    instance = process.instances.get()
+    assert response.url.startswith(reverse("management:process-instance-detail", args=[instance.pk]))
+    assert (instance.is_test, instance.started_by, instance.business_key, instance.subject_id) == (
+        True,
+        owner,
+        str(accepted.pk),
+        str(accepted.pk),
+    )
+    record = instance.variables["record"]
+    assert (record["label"], record["fields"]) == ("Accepted request", {"approved": "yes"})
+
+    # Only operators get the form, and only with the records they read.
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    page = detail(client, process)
+    assert "Start for this record" not in page and "Accepted request" not in page
+    role = AccessRole.objects.create(code="PROCESS_OPERATOR", name="Operate processes")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.execute"])
+    )
+    operator = user_factory(role=None)
+    RoleAssignment.objects.create(user=operator, role=role, unit=process.unit)
+    assert engine.can_start_manually(operator, process)
+    client.force_login(operator)
+    page = detail(client, process)
+    assert "Start for this record" in page and str(accepted.pk) not in page  # reads no tasks
+    assert start(accepted.pk).status_code == 404
+
+
+def test_instance_titles_and_waited_records_are_shown_to_operators_and_references_to_the_others(
+    client, actors, process, user_factory
+):
+    owner = actors[0]
+    adopt(
+        actors,
+        process,
+        record_event("work.task", "created", then=(wait("IC-0802", "work.task", "state:status:DONE"),)),
+    )
+    task = new_task(owner, title="Purchase request")
+    run_jobs()
+    instance = process.instances.get()
+    urls = (
+        reverse("management:process-instance-list"),
+        reverse("management:process-detail", args=[process.pk]),
+        reverse("management:process-instance-detail", args=[instance.pk]),
+    )
+    client.force_login(owner)
+    for url in urls[:2]:
+        page = client.get(url).content.decode()
+        assert "<th>Title</th>" in page and "<td>Purchase request</td>" in page
+    page = client.get(urls[2]).content.decode()
+    assert "<h1>Purchase request</h1>" in page
+    assert "Task · Status becomes · Completed — Purchase request</li>" in page
+
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    pages = [client.get(url).content.decode() for url in urls]
+    assert not any("Purchase request" in page for page in pages)
+    assert all("<th>Business key</th>" in page and f"<td>{task.pk}</td>" in page for page in pages[:2])
+    assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]

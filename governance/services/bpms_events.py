@@ -33,6 +33,7 @@ class Source:
     # Date events skip a record in these states, e.g. {"status": ("DONE", "CANCELLED")}.
     ended: dict = field(default_factory=dict)
     label_of: Callable = str  # the record's label; a GLPI ticket's title is free text from its requester
+    related: tuple = ()  # the relations ``label_of`` reads, for lists of labels (select_related)
 
 
 CATALOG = {
@@ -60,6 +61,7 @@ CATALOG = {
         states=("status", "phase", "renewal_decision"),
         dates=("current_end_date",),
         ended={"status": ("CLOSED",)},
+        related=("supplier",),
     ),
     "governance.changeassessment": Source(
         gettext_lazy("Change"),
@@ -214,13 +216,18 @@ def record(object_type, values):
     }
 
 
+def label_of(object_type, obj):
+    """What a record is called in a process: an instance's title, a wait's or a picker's record."""
+    return str(CATALOG[object_type].label_of(obj))[:240]
+
+
 def payload(object_type, obj, template=None):
     """The ``record`` variable of a record as saved: its whitelisted fields and its label, and for a task of
     ``template`` that template's fields. A start hands it to the instance it starts (the template its trigger
     is limited to); a wait reads it again at each event (the task's own template)."""
     data = {
         **record(object_type, serialize_instance(obj)),
-        "label": str(CATALOG[object_type].label_of(obj))[:240],
+        "label": label_of(object_type, obj),
     }
     if template and object_type == "work.task":
         keys = set(TaskFieldDefinition.objects.filter(template_id=template).values_list("key", flat=True))

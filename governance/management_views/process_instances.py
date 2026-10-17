@@ -6,11 +6,13 @@ from collections import Counter
 from types import SimpleNamespace
 
 from django import forms
+from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
@@ -19,7 +21,7 @@ from django.views.decorators.http import require_POST
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
 from core.review import record_transition
 from core.unit_scope import scope_url
 from governance.bpms_models import (
@@ -28,13 +30,14 @@ from governance.bpms_models import (
     ProcessIncident,
     ProcessInstance,
     ProcessStartTrigger,
+    ProcessSubscription,
     listed,
 )
 from governance.forms import StyledModelForm
 from governance.management_views.common import _page, global_capabilities_required
 from governance.models import ITProcess
+from governance.services import bpm, bpms_events
 from governance.services import bpms_engine as engine
-from governance.services import bpms_events
 from governance.services.audit_presentation import record_url
 from governance.services.bpmn_ids import display_code
 from governance.services.grc_journey import journey_url
@@ -55,14 +58,35 @@ def _back(instance):
 
 
 def _trigger_detail(trigger):
-    """A message start's message; a record event in words, with the task template it is limited to."""
+    """A message start's message; a record event in words, with the task template it is limited to and its
+    condition."""
     if trigger.kind != ProcessStartTrigger.Kind.EVENT:
         return trigger.message_name
     detail = bpms_events.describe(trigger.object_type, trigger.message_name)
     if template := trigger.filter.get("template"):
         name = TaskTemplate.objects.filter(pk=template).values_list("name", flat=True).first() or template
         detail = f"{detail} · {name}"
+    if trigger.condition:
+        detail = f"{detail} · " + gettext("when %(condition)s") % {"condition": trigger.condition}
     return detail
+
+
+def _record_starts(triggers):
+    """The record-event starts an operator may start by hand, for a chosen record."""
+    return [
+        trigger
+        for trigger in triggers
+        if trigger.kind == ProcessStartTrigger.Kind.EVENT and trigger.object_type in bpms_events.CATALOG
+    ]
+
+
+def start_records(user, process, trigger):
+    """The records an operator may start ``trigger`` for: those of its type they read in the process unit
+    line (a start explains why one of a unit above, or one its condition refuses, does not start), never the
+    engine's tasks nor the tasks of another template; the latest updated first."""
+    model = apps.get_model(trigger.object_type)
+    records = engine.startable(trigger, bpm.related(user, model).filter(engine.in_reach(process, line=True)))
+    return records.select_related(*bpms_events.CATALOG[trigger.object_type].related).order_by("-updated_at")
 
 
 def execution_context(user, process):
@@ -87,6 +111,15 @@ def execution_context(user, process):
         trigger.detail = _trigger_detail(trigger)
         if trigger.kind == ProcessStartTrigger.Kind.MESSAGE:  # where external senders post it
             trigger.endpoint = reverse("itprocess-messages", args=[process.pk])
+    can_operate = engine.can_start_manually(user, process)
+    # An operator starts a record event for a record: to pilot it, or to make up for a missed event.
+    record_starts = _record_starts(triggers) if can_operate else []
+    for trigger in record_starts:
+        # ponytail: the latest 100 records, searched in the page; a search endpoint if older ones are needed
+        trigger.records = [
+            (record.pk, bpms_events.label_of(trigger.object_type, record))
+            for record in start_records(user, process, trigger)[:100]
+        ]
     # ponytail: the start events offered are the live (else pilot) version's; a pilot with other
     # start events gets the engine's "choose a start event" error on a test run.
     starts = [
@@ -105,7 +138,9 @@ def execution_context(user, process):
             "pilot": pilot,
             "triggers": triggers,
             "starts": starts,
-            "can_start": bool(starts) and engine.can_start_manually(user, process),
+            "can_start": bool(starts) and can_operate,
+            "can_operate": can_operate,  # instance titles name records: for the operators only
+            "record_starts": record_starts,
             "blocker": blocker if not allow_test else "",
             "test_only": blocker if allow_test else "",
             "allow_test": allow_test,
@@ -143,11 +178,20 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     if values["incident"] == "open":
         queryset = queryset.filter(incidents__state=ProcessIncident.State.OPEN).distinct()
     page = _page(request, listed(queryset))
+    with unit_tree_scope(), read_capability_snapshot(request.user):  # the user's grants are read once
+        operated = {
+            row.pk
+            for row in {instance.process for instance in page}
+            if engine.can_start_manually(request.user, row)
+        }
+    for instance in page:
+        instance.operated = instance.process_id in operated  # its title names a record: for its operators
     return render(
         request,
         "management/process_instance_list.html",
         {
             "page": page,
+            "titles": bool(operated),  # the operators of a listed instance read its title
             "can_read_catalog": True,
             "reference_tab": "instances",
             "can_manage_connectors": has_action_capability(
@@ -200,10 +244,12 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
         incident.code = display_code(process, incident.element_id)
         incident.name = instance.element_name(incident.element_id)
         incident.retryable = incident.token_id in waiting  # e.g. not a refused send: its path went on
+    can_operate = engine.can_start_manually(request.user, process)
     waits = list(instance.subscriptions.filter(active=True))
     for wait in waits:
         wait.code = display_code(process, wait.element_id)
-    can_operate = engine.can_start_manually(request.user, process)
+        if wait.kind == ProcessSubscription.Kind.EVENT:
+            _record_wait(wait, can_operate)
     return render(
         request,
         "management/process_instance_detail.html",
@@ -211,6 +257,7 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "instance": instance,
             "process": process,
             "title": process.name,
+            "heading": instance.title if can_operate else "",  # what it is about names a record
             "parent": visible.filter(pk=instance.parent_id).first(),
             "children": visible.filter(parent=instance),
             "subject_url": record_url(
@@ -240,10 +287,32 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+def _record_wait(wait, can_operate):
+    """A record-event wait in words; the record it waits for only for the operators."""
+    object_type, _sep, pk = wait.correlation.partition(":")
+    wait.event = bpms_events.describe(object_type, wait.message_name)
+    if can_operate and object_type in bpms_events.CATALOG:
+        record = apps.get_model(object_type).objects.filter(pk=pk).first()
+        wait.record = record and bpms_events.label_of(object_type, record)
+
+
+def _start_record(user, process, element, pk):
+    """The record chosen for the record-event start ``element``, one the page offers it for; else 404."""
+    deployment = engine.live_deployment(process) or engine.pilot_deployment(process)  # as the page shows
+    triggers = _record_starts(deployment.triggers.filter(element_id=element)) if deployment else []
+    if not triggers:
+        raise Http404
+    try:
+        return get_object_or_404(start_records(user, process, triggers[0]), pk=pk)
+    except (ValueError, ValidationError) as exc:  # a malformed id
+        raise Http404 from exc
+
+
 class StartForm(forms.Form):
     business_key = forms.CharField(max_length=120, required=False)
     test = forms.BooleanField(required=False)
     element = forms.CharField(max_length=255, required=False)
+    record = forms.CharField(max_length=80, required=False)
 
 
 @login_required
@@ -254,13 +323,19 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
     if not form.is_valid():
         messages.error(request, " ".join(error for errors in form.errors.values() for error in errors))
         return redirect(reverse("management:process-detail", args=[process.pk]) + "#execution")
-    # The engine's refusals (permission, blockers) come back as messages (ValidationErrorMiddleware).
+    data = form.cleaned_data
+    subject = (
+        _start_record(request.user, process, data["element"], data["record"]) if data["record"] else None
+    )
+    # The engine's refusals (permission, blockers, a record it would not start for) come back as messages
+    # (ValidationErrorMiddleware).
     instance = engine.start(
         request.user,
         process,
-        element_id=form.cleaned_data["element"] or None,
-        business_key=form.cleaned_data["business_key"],
-        is_test=form.cleaned_data["test"],
+        element_id=data["element"] or None,
+        business_key=data["business_key"],
+        is_test=data["test"],
+        subject=subject,
     )
     messages.success(request, gettext("Process instance started."))
     return _back(instance)

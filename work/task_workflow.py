@@ -6,6 +6,14 @@ from django.utils.translation import gettext, gettext_lazy
 STATUSES = ("TODO", "IN_PROGRESS", "WAITING", "BLOCKED", "DONE", "CANCELLED")
 TERMINAL = {"DONE", "CANCELLED"}
 ACTIONS = dict(zip(("reopen", "start", "wait", "block", "done", "cancel"), STATUSES, strict=False))
+ACTION_LABELS = {
+    "start": gettext_lazy("Start / resume"),
+    "wait": gettext_lazy("Wait"),
+    "block": gettext_lazy("Block"),
+    "done": gettext_lazy("Finish"),
+    "cancel": gettext_lazy("Cancel"),
+    "reopen": gettext_lazy("Reopen"),
+}
 RESTRICTIONS = (
     "require_checklist",
     "require_dependencies",

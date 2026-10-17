@@ -387,7 +387,8 @@ def test_the_process_page_shows_where_a_message_start_is_posted(client, actors, 
     deploy(actors, process, MESSAGE_START)
     client.force_login(actors[0])
     page = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
-    assert f"paid (<code>POST /api/v1/portfolio/processes/{process.pk}/messages/</code>)" in page
+    endpoint = f"<code>POST /api/v1/portfolio/processes/{process.pk}/messages/</code>"
+    assert f'Message: paid<span class="block text-sm text-muted">{endpoint}</span>' in page  # a line apart
 
 
 ONE_TASK_WITH_BOUNDARY = (

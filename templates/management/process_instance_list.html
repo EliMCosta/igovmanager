@@ -20,7 +20,7 @@
         <th>{% translate "Started" %}</th>
         <th>{% translate "Process" %}</th>
         <th>{% translate "Status" %}</th>
-        <th>{% translate "Business key" %}</th>
+        <th>{% if titles %}{% translate "Title" %}{% else %}{% translate "Business key" %}{% endif %}</th>
         <th>{% translate "Current activity" %}</th>
         <th>{% translate "Started by" %}</th>
         <th class="ui-cell-numeric">{% translate "Open incidents" %}</th>
@@ -32,7 +32,7 @@
       <td><a class="record-link" href="{% scope_link %}{% url 'management:process-instance-detail' instance.pk %}{% endscope_link %}">{{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}</a></td>
       <td>{{ instance.process.code|record_code }} · {{ instance.process.name }}</td>
       <td>{% include "management/_process_instance_state.html" %}</td>
-      <td>{{ instance.business_key|default:"—" }}</td>
+      <td>{% if instance.operated %}{{ instance.title|default:"—" }}{% else %}{{ instance.business_key|default:"—" }}{% endif %}</td>
       <td>{{ instance.current_elements|join:", "|default:"—" }}</td>
       <td>{{ instance.started_by|person_label|default:"—" }}</td>
       <td class="ui-cell-numeric" data-label="{% translate 'Open incidents' %}">{{ instance.open_incidents }}</td>

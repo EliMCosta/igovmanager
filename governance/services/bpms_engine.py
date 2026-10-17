@@ -22,7 +22,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import OperationalError, models, transaction
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import F, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -108,6 +108,17 @@ def instance_url(instance):
 # Where an instance may start ---------------------------------------------------------------
 
 
+def _in_force(process):
+    """The revision in force of ``process`` (an ``OuterRef``): its latest adoption, as ``bpm.latest_baseline``
+    orders them."""
+    latest = m.ProcessBaselineAdoption.objects.filter(process=process).order_by("-created_at", "pk")
+    return Subquery(latest.values("revision")[:1])
+
+
+# A deployment of the version an open cycle implements: the pilot.
+PILOT = Q(revision__cycle__state="IMPLEMENT", revision__cycle__selected=F("revision"))
+
+
 def live_deployment(process):
     revision = bpm.latest_baseline(process)
     return m.ProcessDeployment.objects.filter(revision=revision).first() if revision else None
@@ -115,26 +126,29 @@ def live_deployment(process):
 
 def pilot_deployment(process):
     """The deployment of the version the open cycle implements; a critical one also on a test stage."""
-    cycle = process.bpm_cycles.filter(state="IMPLEMENT").first()
-    deployment = cycle and m.ProcessDeployment.objects.filter(revision_id=cycle.selected_id).first()
-    if deployment and bpm.cycle_requires_change(cycle):
+    deployment = m.ProcessDeployment.objects.filter(PILOT, process=process).first()
+    if deployment and bpm.cycle_requires_change(process.bpm_cycles.get(revisions=deployment.revision_id)):
         staged = ReleaseStage.objects.filter(
             target__environment="TEST",
             state__in=[ReleaseStage.State.DEPLOYED, ReleaseStage.State.ACCEPTED],
-            stage_items__item__version__process_revision=cycle.selected_id,
+            stage_items__item__version__process_revision=deployment.revision_id,
         )
         return deployment if staged.exists() else None
     return deployment
 
 
-def live_triggers():
-    """Start triggers of the deployments in force (their revision is the process's latest adoption,
-    as ``bpm.latest_baseline`` orders them) of processes that start instances."""
-    latest = m.ProcessBaselineAdoption.objects.filter(process=OuterRef("deployment__process")).order_by(
-        "-created_at", "pk"
+def deployments(processes):
+    """The live and pilot deployments of ``processes`` in one query, a critical pilot even before its test
+    stage: the versions a model sending them messages is prepared for."""
+    return m.ProcessDeployment.objects.filter(process__in=processes).filter(
+        Q(revision=_in_force(OuterRef("process"))) | PILOT
     )
+
+
+def live_triggers():
+    """Start triggers of the deployments in force of processes that start instances."""
     return m.ProcessStartTrigger.objects.filter(
-        deployment__revision=Subquery(latest.values("revision")[:1])
+        deployment__revision=_in_force(OuterRef("deployment__process"))
     ).exclude(deployment__process__lifecycle__in=STOPPED)
 
 
@@ -219,7 +233,9 @@ def check_input(values):
 
 @transaction.atomic
 def start(actor, process, *, element_id=None, variables=None, business_key="", is_test=False, subject=None):
-    """A person (or an API client) starts the process at one of its start events without a trigger."""
+    """A person (or an API client) starts the process at one of its start events without a trigger, or an
+    operator at a record-event start for ``subject``, a record of its type, to pilot it or to make up for a
+    missed event: it starts as the event would, its refusal raised as such."""
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     require_operator(actor, process)
@@ -228,12 +244,20 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
     deployment, blocker = _deployment(process, is_test)
     if blocker:
         raise ValidationError(blocker)
-    nodes = deployment.graph["nodes"]
-    manual = [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
-    if element_id is None and len(manual) == 1:
-        element_id = manual[0]
-    if element_id not in manual:
-        raise ValidationError(_("Choose one of the start events that a person starts."))
+    events = deployment.triggers.filter(kind=Starts.EVENT, element_id=element_id)
+    trigger = subject is not None and events.filter(object_type=subject._meta.label_lower).first()
+    if trigger:
+        values = bpms_events.payload(trigger.object_type, subject, trigger.filter.get("template"))
+        if refusal := _refusal(trigger, process, subject, values):
+            raise ValidationError(refusal)
+        variables, business_key = {"record": values}, str(subject.pk)
+    else:
+        nodes = deployment.graph["nodes"]
+        manual = [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
+        if element_id is None and len(manual) == 1:
+            element_id = manual[0]
+        if element_id not in manual:  # an event start without its record too
+            raise ValidationError(_("Choose one of the start events that a person starts."))
     return _start_at(
         deployment,
         element_id,
@@ -363,13 +387,9 @@ def _start_dates(trigger, today):
     timed = isinstance(model._meta.get_field(name), models.DateTimeField)  # its local date counts
     window = {f"{name}__date__range" if timed else f"{name}__range": (due - timedelta(days=6), due)}
     # ponytail: daily range scan per trigger; add an index on (due_date) if tasks reach millions
-    records = model.objects.filter(_seen(process), **window)
+    records = startable(trigger, model.objects.filter(in_reach(process), **window))
     for field, ended in bpms_events.CATALOG[trigger.object_type].ended.items():
         records = records.exclude(**{f"{field}__in": ended})
-    if trigger.object_type == "work.task":  # the start job refuses the others: no job for each
-        records = records.exclude(source_type=SOURCE)
-        if template := trigger.filter.get("template"):
-            records = records.filter(template_id=template)
     for pk, when in records.values_list("pk", name):
         day = timezone.localdate(when) if timed else when
         key = f"{process.pk}:{trigger.element_id}:{pk}:{day.isoformat()}"
@@ -704,11 +724,21 @@ def _sees(process, unit_id, *, line=False):
     return not tree.parent.get(str(process.unit_id))
 
 
-def _seen(process):
+def in_reach(process, *, line=False):
     """``_sees`` as a filter of records."""
     tree = unit_tree()
-    seen = Q(unit_id__in=tree.descendant_ids([process.unit_id]))
+    seen = Q(unit_id__in=unit_line(process.unit_id) if line else tree.descendant_ids([process.unit_id]))
     return seen if tree.parent.get(str(process.unit_id)) else seen | Q(unit__isnull=True)
+
+
+def startable(trigger, records):
+    """``records`` without those a start of ``trigger`` refuses for what they are: the engine's own tasks and,
+    when the trigger is limited to a task template, the tasks of another one."""
+    if trigger.object_type == "work.task":
+        records = records.exclude(source_type=SOURCE)
+        if template := trigger.filter.get("template"):
+            records = records.filter(template_id=template)
+    return records
 
 
 # The job --------------------------------------------------------------------------------------
@@ -1282,7 +1312,7 @@ def _received(instance, subscription, event):
         return {"waiting": refusal}
     if (instance.subject_type, instance.subject_id) == (object_type, pk):
         try:  # what a later step reads is the record as its performer left it
-            _merge(instance, {"record": {**(instance.variables.get("record") or {}), **values}})
+            _merge(instance, {"record": values})
         except ValidationError as exc:
             return {"refused": exc.messages[0]}
     return None

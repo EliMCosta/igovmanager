@@ -20,23 +20,39 @@
     </div>
     <div>
       <dt>{% translate "Start triggers" %}</dt>
-      <dd>{% for trigger in bpms.triggers %}{{ trigger.get_kind_display }}{% if trigger.detail %}: {{ trigger.detail }}{% endif %}{% if trigger.endpoint %} (<code>POST {{ trigger.endpoint }}</code>){% endif %}{% if bpms.live and trigger.next_due %} ({% blocktranslate with when=trigger.next_due|date:"SHORT_DATETIME_FORMAT" %}next start {{ when }}{% endblocktranslate %}){% endif %}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</dd>
+      <dd>{% for trigger in bpms.triggers %}<p>{{ trigger.get_kind_display }}{% if trigger.detail %}: {{ trigger.detail }}{% endif %}{% if bpms.live and trigger.next_due %} ({% blocktranslate with when=trigger.next_due|date:"SHORT_DATETIME_FORMAT" %}next start {{ when }}{% endblocktranslate %}){% endif %}{% if trigger.endpoint %}<span class="block text-sm text-muted"><code>POST {{ trigger.endpoint }}</code></span>{% endif %}</p>{% empty %}—{% endfor %}</dd>
     </div>{% endif %}
   </dl>
-  {% if bpms.can_start %}
+  {% if bpms.can_start or bpms.record_starts %}
   {% if bpms.blocker %}
-  <div class="mt-4"><p class="ui-hint">{{ bpms.blocker }}</p><button class="ui-button ui-button-primary" type="button" disabled>{% translate "Start instance" %}</button></div>
+  <div class="mt-4"><p class="ui-hint">{{ bpms.blocker }}</p>{% if bpms.can_start %}<button class="ui-button ui-button-primary" type="button" disabled>{% translate "Start instance" %}</button>{% endif %}</div>
   {% else %}
-  <form method="post" action="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}" class="grid gap-2 mt-4 max-w-md">{% csrf_token %}
+  {% if bpms.can_start %}<form method="post" action="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}" class="grid gap-2 mt-4 max-w-md">{% csrf_token %}
     {% if bpms.starts|length > 1 %}<label class="ui-label">{% translate "Start event" %}<select class="ui-select" name="element" required>
       <option value="">{% translate "Select…" %}</option>
       {% for value, label in bpms.starts %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
     </select></label>{% endif %}
     <label class="ui-label">{% translate "Business key" %}<input class="ui-input" name="business_key" maxlength="120"></label>
     {% if bpms.allow_test %}<label class="flex items-center gap-2"><input type="checkbox" name="test"{% if bpms.test_only %} checked required{% endif %}> {% translate "Test run" %}</label>{% endif %}
-    {% if bpms.test_only %}<p class="text-muted">{{ bpms.test_only }}</p>{% endif %}
     <div><button class="ui-button ui-button-primary">{% translate "Start instance" %}</button></div>
+  </form>{% endif %}
+  {% translate "Record" as record_label %}
+  {% for trigger in bpms.record_starts %}{# a pilot, or a start the event missed: the engine says why a record does not start #}
+  <form method="post" action="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}" class="grid gap-2 mt-4 max-w-md">{% csrf_token %}
+    <input type="hidden" name="element" value="{{ trigger.element_id }}">
+    <div data-field-name="record">
+      <label class="ui-label" for="record-start-{{ forloop.counter }}">{{ trigger.detail }}</label>
+      <div data-searchable-search hidden><label class="ui-label" for="record-start-{{ forloop.counter }}-search">{% blocktranslate with label=record_label %}Search {{ label }}{% endblocktranslate %}</label><input type="search" class="ui-input" id="record-start-{{ forloop.counter }}-search" data-searchable-query aria-controls="record-start-{{ forloop.counter }}" autocomplete="off"></div>
+      <select class="ui-select" id="record-start-{{ forloop.counter }}" name="record" data-searchable="true" required>
+        <option value="">{% translate "Select…" %}</option>
+        {% for value, label in trigger.records %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if bpms.allow_test %}<label class="flex items-center gap-2"><input type="checkbox" name="test"{% if bpms.test_only %} checked required{% endif %}> {% translate "Test run" %}</label>{% endif %}
+    <div><button class="ui-button ui-button-secondary">{% translate "Start for this record" %}</button></div>
   </form>
+  {% endfor %}
+  {% if bpms.test_only %}<p class="text-muted">{{ bpms.test_only }}</p>{% endif %}
   {% endif %}
   {% endif %}
   {% if bpms.live or bpms.pilot %}
@@ -47,7 +63,7 @@
       <tr>
         <th>{% translate "Started" %}</th>
         <th>{% translate "Status" %}</th>
-        <th>{% translate "Business key" %}</th>
+        <th>{% if bpms.can_operate %}{% translate "Title" %}{% else %}{% translate "Business key" %}{% endif %}</th>
         <th>{% translate "Started by" %}</th>
         <th>{% translate "Current activity" %}</th>
       </tr>
@@ -57,7 +73,7 @@
       <tr>
         <td><a class="record-link" href="{% scope_link %}{% url 'management:process-instance-detail' instance.pk %}{% endscope_link %}">{{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}</a></td>
         <td>{% include "management/_process_instance_state.html" %}</td>
-        <td>{{ instance.business_key|default:"—" }}</td>
+        <td>{% if bpms.can_operate %}{{ instance.title|default:"—" }}{% else %}{{ instance.business_key|default:"—" }}{% endif %}</td>
         <td>{{ instance.started_by|person_label|default:"—" }}</td>
         <td>{{ instance.current_elements|join:", "|default:"—" }}</td>
       </tr>

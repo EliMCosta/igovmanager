@@ -5,8 +5,8 @@
 <link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ process.code|record_code }}</span>
-    <h1>{{ process.name }}</h1>
+    <span class="page-header-eyebrow">{{ process.code|record_code }}{% if heading %} · {{ process.name }}{% endif %}</span>
+    <h1>{{ heading|default:process.name }}</h1>
     <div class="detail-header-meta">
       {% include "management/_process_instance_state.html" %}
       <span>{% translate "Version" %} {{ instance.deployment.revision.semver|record_code }}</span>
@@ -98,7 +98,7 @@
 <section class="panel mb-4" aria-labelledby="waits-heading">
   <h2 id="waits-heading">{% translate "Waits" %}</h2>
   <ul>
-    {% for wait in waits %}<li class="py-2">{{ wait.get_kind_display }} · {{ wait.code|record_code }} · {% if wait.due_at %}{{ wait.due_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{{ wait.message_name }}{% endif %}</li>{% endfor %}
+    {% for wait in waits %}<li class="py-2">{{ wait.get_kind_display }} · {{ wait.code|record_code }} · {% if wait.due_at %}{{ wait.due_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{{ wait.event|default:wait.message_name }}{% if wait.record %} — {{ wait.record }}{% endif %}{% endif %}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}

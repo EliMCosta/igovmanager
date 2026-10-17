@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.fields.json import KT
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -134,7 +135,10 @@ class ProcessInstance(TimeStampedUUIDModel):
 
     @property
     def title(self):
-        """What the instance is about: the label of its record event, else its business key."""
+        """What the instance is about: the label of its record event, else its business key (``listed`` reads
+        the label alone)."""
+        if hasattr(self, "record_label"):
+            return self.record_label or self.business_key
         record = self.variables.get("record")
         return (isinstance(record, dict) and record.get("label")) or self.business_key
 
@@ -191,12 +195,15 @@ LIVE_STATES = (ProcessToken.State.ACTIVE, ProcessToken.State.WAITING)
 
 
 def listed(instances):
-    """Instances as lists show them: process, version, current elements and open incidents."""
+    """Instances as lists show them: process, version, current elements, open incidents and title."""
     return (
         instances.select_related("process", "deployment__revision", "started_by")
-        .annotate(open_incidents=models.Count("incidents", filter=models.Q(incidents__state="OPEN")))
+        .annotate(
+            open_incidents=models.Count("incidents", filter=models.Q(incidents__state="OPEN")),
+            record_label=KT("variables__record__label"),
+        )
         .order_by("-started_at", "pk")
-        .defer("deployment__revision__xml", "variables")  # lists never draw the diagram nor show the data
+        .defer("deployment__revision__xml", "variables")  # lists never draw the diagram, nor read the data
         .prefetch_related(
             models.Prefetch(
                 "tokens", queryset=ProcessToken.objects.filter(state__in=LIVE_STATES), to_attr="live_tokens"

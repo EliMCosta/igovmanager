@@ -1,8 +1,8 @@
 // "Execution" properties of an executable process model (the govtic: moddle extension), set by choosing
 // from lists and filling plain fields. Texts go through `translate`; the choice lists (people, roles,
 // capabilities, task templates and their fields, units, processes and the messages they wait for,
-// connectors, task actions) come from the editor configuration. The server validates everything again
-// when the model is submitted.
+// connectors, task actions, record events) come from the editor configuration. The server validates
+// everything again when the model is submitted.
 import { CheckboxEntry, Group, NumberFieldEntry, SelectEntry, TextAreaEntry, TextFieldEntry,
   isCheckboxEntryEdited, isTextFieldEntryEdited } from '@bpmn-io/properties-panel';
 import { useState } from '@bpmn-io/properties-panel/preact/hooks';
@@ -22,17 +22,23 @@ const PREFIX = { user: 'user:', role: 'role:', capability: 'capability:', expres
 const TIMERS = ['timeDuration', 'timeDate', 'timeCycle'];
 const CYCLE = /^R(\d*)\/(.*\/)?([^/]*)$/;  // R<times>/[<start>/]<step>
 
-// A duration is a number of one of these units ('#' stands for the number), or any other value as text.
-const UNITS = ['PT#M', 'PT#H', 'P#D', 'P#W', 'P#M'];
+// A duration is a number of one of the units offered ('#' stands for the number), or any other value as text.
 const OTHER = 'other';
 // Numbers are written at once: the library's number entry would write a debounced value later through
 // the render that typed it, undoing a unit or a part of a cycle changed in between.
 const AT_ONCE = write => write;
-const plain = text => {
+const plain = (text, units) => {
   const match = /^(PT?)(\d+)([A-Z])$/.exec(text || '');
   const unit = match && `${match[1]}#${match[3]}`;
-  return UNITS.includes(unit) ? [match[2], unit] : null;
+  return units.some(option => option.value === unit) ? [match[2], unit] : null;
 };
+// A record event (govtic:trigger) is a moment and its value: created, received, state:<field>:<value> or
+// date:<field>:<days>; the moment of the last two is state:<field> or date:<field>.
+const moment = trigger => {
+  const [kind = '', field = '', ...value] = (trigger || '').split(':');
+  return [field ? `${kind}:${field}` : kind, value.join(':')];
+};
+const MOMENTS = { created: 'Created', received: 'Received' };
 
 // A duration as a number and a unit, written as ISO 8601 (PT30M, PT4H, P3D, P2W, P6M); another value
 // (an =expression, a {name}, a combined duration such as P1DT4H) is always shown as text: "Other value".
@@ -40,7 +46,7 @@ function Duration({ element, id, label, description, debounce, getValue, setValu
   const [picked, pick] = useState({});  // the unit picked without a number, or OTHER, for this element
   const keep = unit => pick({ element, unit });
   const value = getValue();
-  const parsed = plain(value);
+  const parsed = plain(value, units);
   const chosen = picked.element === element ? picked.unit : undefined;
   const unit = parsed ? (chosen === OTHER ? OTHER : parsed[1]) : value ? OTHER : chosen || 'P#D';
   return jsxs('div', { children: [
@@ -102,8 +108,11 @@ ExecutionProperties.prototype.getGroups = function (element) {
         const at = line.indexOf('=');
         return at < 0 ? { name: line.trim(), value: '' } : { name: line.slice(0, at).trim(), value: line.slice(at + 1).trim() };
       })) };
-    const duration = days => ({ component: Duration, unitLabel: t('Time unit'), units: [['PT#M', 'minutes'], ['PT#H', 'hours'],
-      ['P#D', days], ['P#W', 'weeks'], ['P#M', 'months'], [OTHER, 'Other value (advanced)']].map(([value, label]) => ({ value, label: t(label) })) });
+    const duration = (days, hours = true) => ({ component: Duration, unitLabel: t('Time unit'), units: [
+      ...(hours ? [['PT#M', 'minutes'], ['PT#H', 'hours']] : []), ['P#D', days], ['P#W', 'weeks'], ['P#M', 'months'],
+      [OTHER, 'Other value (advanced)']].map(([value, label]) => ({ value, label: t(label) })) });
+    // A due time is a day: in working days, weeks or months.
+    const due = { ...duration('working days', false), description: DUE };
 
     const entries = [];
     const options = (list, empty) => [{ value: '', label: t(empty) }, ...(list || []).map(([value, label]) => ({ value, label }))];
@@ -147,7 +156,7 @@ ExecutionProperties.prototype.getGroups = function (element) {
         add('template', 'Task template', { ...attr('template'), options: options(choices.templates, 'None'),
           setValue: value => writeExtensions('govtic:Preset', [], { 'govtic:template': value || undefined }) });
       }
-      if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask'])) add('due', 'Due in', { ...attr('dueIn'), ...duration('working days'), description: DUE });
+      if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask'])) add('due', 'Due in', { ...attr('dueIn'), ...due });
       if (is(element, 'bpmn:UserTask')) {
         const start = entries.length;
         for (const [key, label, type, values] of choices.fields?.[bo.get('govtic:template')] || []) {
@@ -159,8 +168,10 @@ ExecutionProperties.prototype.getGroups = function (element) {
       }
       const action = is(element, 'bpmn:ServiceTask') && bo.get('govtic:action');
       if (is(element, 'bpmn:ServiceTask')) {
+        // Another action's parameters go with the action: hidden, they would still fail the approval.
         add('action', 'Action', { ...attr('action'), options: options(
-          [['set', t('Set variables')], ['notify', t('Notify')], ['createTask', t('Create task')], ['updateRecord', t('Update record')], ['http', t('HTTP call')]], 'Choose') });
+          [['set', t('Set variables')], ['notify', t('Notify')], ['createTask', t('Create task')], ['updateRecord', t('Update record')], ['http', t('HTTP call')]], 'Choose'),
+          setValue: value => writeExtensions('govtic:Param', [], { 'govtic:action': value || undefined }) });
       }
       if (action === 'set') add('params', 'Variables', lines);
       if (action === 'notify') {
@@ -173,7 +184,7 @@ ExecutionProperties.prototype.getGroups = function (element) {
         performer('to', 'Performer', param('to'), 'Choose');
         add('task-template', 'Task template', { ...param('template'), options: options(choices.templates, 'None') });
         add('task-unit', 'Unit', { ...param('unit'), options: options(choices.units, 'Process unit') });
-        add('due', 'Due in', { ...param('due_in'), ...duration('working days'), description: DUE });
+        add('due', 'Due in', { ...param('due_in'), ...due });
         add('description', 'Description', { ...param('description'), description: TEXT });
       }
       if (action === 'updateRecord') {
@@ -187,6 +198,7 @@ ExecutionProperties.prototype.getGroups = function (element) {
         const names = choices.messages?.[bo.get('govtic:targetProcess')] || [];
         add('message', 'Message', { ...attr('message'), description: 'The message the target process waits for.',
           ...(names.length && { options: options(names.map(name => [name, name]), 'Choose') }) });
+        groups = groups.filter(group => group.id !== 'message');  // a throw event's library Message group
       }
       if (sends || action === 'http') add('connector', 'Connector', { ...attr('connector'), options: options(choices.connectors, sends ? 'None' : 'Choose') });
       if (action === 'http') {
@@ -215,25 +227,59 @@ ExecutionProperties.prototype.getGroups = function (element) {
         && (isAny(element, ['bpmn:SendTask', 'bpmn:ReceiveTask']) || definitionOf(element, 'bpmn:MessageEventDefinition'))) {
         add('correlation', 'Correlation', { ...attr('correlation'), description: 'An expression matching the message to this process instance.' });
       }
-      if (is(element, 'bpmn:StartEvent') && is(bo.$parent, 'bpmn:Process')) {
-        add('trigger', 'Start trigger', { ...attr('trigger'), options: options(
-          [['task.created', t('Task created')], ['record.created', t('Record created')], ['record.updated', t('Record updated')]], 'None') });
-        const trigger = bo.get('govtic:trigger') || '';
-        if (trigger.startsWith('record.')) {
-          add('object-type', 'Record type', { ...attr('objectType'), options: options(
-            [['work.task', t('Task')], ['work.project', t('Project')], ['governance.changeassessment', t('Change')], ['governance.contract', t('Contract')]], 'Choose') });
+      // Record events: a top-level start event (none or conditional) starts on a record type, else by a person
+      // or the API; a conditional catch or boundary event waits for one.
+      const conditional = definitionOf(element, 'bpmn:ConditionalEventDefinition');
+      const starts = is(element, 'bpmn:StartEvent') && is(bo.$parent, 'bpmn:Process') && (conditional || !bo.eventDefinitions?.length);
+      const waits = conditional && isAny(element, ['bpmn:IntermediateCatchEvent', 'bpmn:BoundaryEvent']);
+      const types = choices.events?.types || {};
+      const typeOptions = Object.entries(types).map(([name, { label }]) => [name, label]);
+      if (starts) {
+        // A record type makes it a conditional start, which the diagram marks; a person or the API, a plain one.
+        add('starts-on', 'Starts on', { getValue: () => bo.get('govtic:objectType') || '', options: options(typeOptions, 'A person or the API'),
+          setValue: chosen => {
+            const definition = chosen && !conditional && bpmnFactory.create('bpmn:ConditionalEventDefinition');
+            if (definition) definition.$parent = bo;
+            modeling.updateProperties(element, { 'govtic:objectType': chosen || undefined, 'govtic:trigger': undefined, 'govtic:filter': undefined,
+              ...(!chosen ? { eventDefinitions: [] } : definition && { eventDefinitions: [definition] }) });
+          } });
+      }
+      if (waits) {
+        add('object-type', 'Record type', { getValue: () => bo.get('govtic:objectType') || '', options: options(typeOptions, 'Choose'),
+          setValue: chosen => update(bo, { 'govtic:objectType': chosen || undefined, 'govtic:trigger': undefined }) });
+      }
+      const type = bo.get('govtic:objectType');
+      const catalog = (starts || waits) && types[type];
+      if (catalog) {
+        // The moments a start (or a wait: no creation, no date) may name, then the value of a state or date.
+        const [event, value] = moment(bo.get('govtic:trigger'));
+        const write = (chosen, next = '') => update(bo, { 'govtic:trigger': !chosen ? undefined : chosen.includes(':') ? `${chosen}:${next}` : chosen });
+        add('event', 'Event', { getValue: () => event, setValue: chosen => write(chosen), options: options([
+          ...catalog.moments.filter(name => starts || name !== 'created').map(name => [name, t(MOMENTS[name] || name)]),
+          ...Object.entries(catalog.states).map(([name, state]) => [`state:${name}`, t('{field} becomes', { field: state.label })]),
+          ...(starts ? Object.entries(catalog.dates).map(([name, label]) => [`date:${name}`, t('{field} — days before/after', { field: label })]) : []),
+        ], 'Choose') });
+        const [kind, field] = event.split(':');
+        const offset = days => (days < 0 ? t(days === -1 ? '1 day before' : '{days} days before', { days: -days })
+          : days > 0 ? t(days === 1 ? '1 day after' : '{days} days after', { days }) : t('On the day'));
+        const values = kind === 'state' ? catalog.states[field]?.values
+          : kind === 'date' && starts && field in catalog.dates ? (choices.events.offsets || []).map(days => [String(days), offset(days)]) : null;
+        if (values) add('event-value', 'Value', { getValue: () => value, setValue: next => write(event, next), options: options(values, 'Choose') });
+        if (starts && type === 'work.task') add('filter', 'Task template', { ...attr('filter'), options: options(choices.templates, 'Any') });
+        if (waits) {
+          add('record', 'Record', { ...attr('correlation'),
+            description: "The variable holding the record id, e.g. the result of Create task; empty means this instance's record." });
         }
-        if (trigger === 'task.created') add('filter', 'Task template', { ...attr('filter'), options: options(choices.templates, 'Any') });
       }
       // A sequence flow's condition, or a conditional event's. A default flow takes none; neither do the
       // flows of parallel and event-based gateways.
       const source = bo.sourceRef;
-      const conditional = definitionOf(element, 'bpmn:ConditionalEventDefinition');
       if ((is(element, 'bpmn:SequenceFlow') && source?.default !== bo && !isAny(source, ['bpmn:ParallelGateway', 'bpmn:EventBasedGateway']))
         || conditional) {
         const target = conditional || bo;
         const key = conditional ? 'condition' : 'conditionExpression';
-        add('condition', 'Condition expression', { description: 'For example: amount > 1000 and status == "open"',
+        add('condition', conditional ? 'Condition (optional)' : 'Condition expression', {
+          description: conditional ? 'For example: record.current_value > 100000' : 'For example: amount > 1000 and status == "open"',
           getValue: () => target.get(key)?.body || '',
           setValue: value => update(target, { [key]: value ? bpmnFactory.create('bpmn:FormalExpression', { body: value }) : undefined }) });
       }
@@ -255,14 +301,22 @@ ExecutionProperties.prototype.getGroups = function (element) {
         if (kind === 'timeDate') {
           add('timer-date', 'Date', { ...body, description: 'For example 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone), or a {name} holding a date.' });
         }
-        const cycle = () => CYCLE.exec(body.getValue()) || [];
+        // [times, start, step] of R<times>/[<start>/]<step>.
+        const cycle = () => { const [, times = '', start = '', step = ''] = CYCLE.exec(body.getValue()) || []; return [times, start.slice(0, -1), step]; };
         if (kind === 'timeCycle' && body.getValue() && !CYCLE.test(body.getValue())) add('timer-cycle', 'Every', body);  // a whole value
         else if (kind === 'timeCycle') {
-          // Each part is read again when written, as the other may have changed since this render.
-          const write = (times, step) => body.setValue(`R${times ?? ''}/${cycle()[2] || ''}${step || ''}`);
-          add('timer-cycle', 'Every', { ...duration('days'), getValue: () => cycle()[3] || '', setValue: step => write(cycle()[1], step) });
+          // Each part is read again when written, as the others may have changed since this render.
+          const write = (index, part) => {
+            const parts = cycle();
+            parts[index] = part ?? '';
+            const [times, start, step] = parts;
+            body.setValue(`R${times}/${start ? `${start}/` : ''}${step}`);
+          };
+          add('timer-cycle', 'Every', { ...duration('days'), getValue: () => cycle()[2], setValue: step => write(2, step) });
           add('timer-times', 'Times', { component: NumberFieldEntry, debounce: AT_ONCE, min: 1, max: 1000, step: 1, description: 'From 1 to 1,000 repetitions.',
-            getValue: () => (cycle()[1] ? Number(cycle()[1]) : undefined), setValue: times => write(times, cycle()[3]) });
+            getValue: () => (cycle()[0] ? Number(cycle()[0]) : undefined), setValue: times => write(0, times) });
+          add('timer-start', 'Starting', { getValue: () => cycle()[1], setValue: start => write(1, (start || '').trim()),
+            description: 'Optional: when the repetitions start, such as 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone).' });
         }
         groups = groups.filter(group => group.id !== 'timer');
       }
