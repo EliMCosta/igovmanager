@@ -479,10 +479,37 @@ class Contract(TimeStampedUUIDModel):
             self.financial_entries.exists()
             or self.supplier_evaluations.exists()
             or self.performance_reviews.exists()
+            or self.procurement_lots.exists()
+        )
+
+    def unit_dependents(self) -> list[str]:
+        """Labels of the records that stay in the contract's unit and so stop it from moving."""
+        if self._state.adding:
+            return []
+        return [
+            label
+            for label, related in (
+                (gettext("Financial entries"), self.financial_entries),
+                (gettext("Performance indicators"), self.indicators),
+                (gettext("Execution monitoring records"), self.performance_reviews),
+                (gettext("Procurement lots"), self.procurement_lots),
+            )
+            if related.exists()
+        ]
+
+    def unit_move_issue(self, unit_id) -> str:
+        """Why the contract cannot move to ``unit_id``; empty when it can. Shared by clean and the import."""
+        stored = Contract.objects.filter(pk=self.pk).values_list("unit_id", flat=True).first()
+        if not stored or str(stored) == str(unit_id) or not (labels := self.unit_dependents()):
+            return ""
+        return gettext("Move or close the linked records before changing the unit: {value0}.").format(
+            value0=", ".join(labels)
         )
 
     def clean(self) -> None:
         super().clean()
+        if not self._state.adding and (issue := self.unit_move_issue(self.unit_id)):
+            raise ValidationError({"unit": issue})
         if not self._state.adding and self.supplier_id:
             stored_supplier = (
                 Contract.objects.filter(pk=self.pk).values_list("supplier_id", flat=True).first()
@@ -492,7 +519,7 @@ class Contract(TimeStampedUUIDModel):
                     {
                         "supplier": gettext(
                             "The supplier cannot change once the contract has financial entries, "
-                            "evaluations or execution monitoring."
+                            "evaluations, execution monitoring or an awarded lot."
                         )
                     }
                 )

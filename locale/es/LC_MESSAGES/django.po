@@ -11629,10 +11629,10 @@ msgstr "Fiscal administrativo"
 
 msgid ""
 "The supplier cannot change once the contract has financial entries, "
-"evaluations or execution monitoring."
+"evaluations, execution monitoring or an awarded lot."
 msgstr ""
 "El proveedor no puede cambiar una vez que el contrato tiene registros "
-"financieros, evaluaciones o seguimiento de la ejecución."
+"financieros, evaluaciones, seguimiento de la ejecución o un lote adjudicado."
 
 #, python-brace-format
 msgid ""

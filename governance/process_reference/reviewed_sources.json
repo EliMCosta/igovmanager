@@ -184,7 +184,7 @@
     "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
     "governance/services/contracts.py#notify_assignment": "89059961f7e18fc883cd7429c5d35ef73e4fb4135ad04f1e991e8a60bb7cc80e",
     "governance/services/contracts.py#reopen_contract": "67507aa75ca3519a545cb6e3c7283df5c5dccf218051734ceee52e4c19eb0a47",
-    "governance/services/imports.py#confirm_import": "cfac0b07a18b91e84f785aae9fb3fd75b01a066dd47fdd62c5165f4bf08dc0a7",
+    "governance/services/imports.py#confirm_import": "7ac6c7ac87bbc1497507401ccbbc9e841547c0e117bb6baa9cf9f2ec18a59a4d",
     "governance/services/imports.py#create_import_upload": "974cad6b6b6706fa6f97a5298528ebc556919878460589386a114e9a768de1a3",
     "governance/services/imports.py#stage_import_batch": "0665b263aced8e1eedef91d0ebc270d56834538e674ed6502d6c55b1ddad7f73"
   },
@@ -194,7 +194,7 @@
     "governance/management_views/contracts.py#contract_edit": "9d536513c77c618795290cd2fc2acabdd7be93d2a45113079aaece62fb753957",
     "governance/management_views/contracts.py#contract_renewal_request": "1df15ec40c2d236b8f712f4c3e5987bf1d8d1af9e6eec814e474cab53179cf23",
     "governance/management_views/contracts.py#instrument_create": "25568df5bf4ebc765de0b46bff13b79e8766e9403146b39a660c549900a35fe5",
-    "governance/models/contracts.py#Contract": "4f00496894057cfd23f3b8b66f825df88a70f4e18f2b46b253a3d8885e6bc9ce",
+    "governance/models/contracts.py#Contract": "dfad96f0118840c38dbcdb10cbc5c658661a4235222b580532e3ce30ac73c11f",
     "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
     "governance/services/contracts.py#contract_next_action": "4d987d4614bf59e707c0f806a3173cac36d100cfaf98da9c99bfd1f9ae2d4328",
     "governance/services/contracts.py#contract_renewal_state": "be7794bd36e463a97075503785432daeb0d1f3a5a545dfce4378909a16954877",

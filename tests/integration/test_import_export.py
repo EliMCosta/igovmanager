@@ -635,6 +635,34 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
     assert batch.status == "FAILED" and "supplier cannot change" in batch.error
 
 
+@pytest.mark.django_db
+def test_import_refuses_to_move_a_contract_with_dependents_to_another_unit(unit, user_factory):
+    from governance.models import FinancialEntry
+
+    admin = user_factory(role=Role.ADMIN)
+    header = b"number;year;supplier_name;object;unit\n"
+    confirm_import(stage_csv(header + b"MV-1;2026;Supplier A;Service;TIC\n", "a.csv", admin))
+    # Nothing depends on the unit yet: the move is accepted, then back.
+    confirm_import(stage_csv(header + b"MV-1;2026;Supplier A;Moved;ADM\n", "b.csv", admin))
+    confirm_import(stage_csv(header + b"MV-1;2026;Supplier A;Back;TIC\n", "c.csv", admin))
+    contract = Contract.objects.get()
+    FinancialEntry.objects.create(
+        contract=contract,
+        entry_type="COMMITMENT",
+        amount=1,
+        reference="NE-1",
+        occurred_on=date(2026, 1, 5),
+        fiscal_year=2026,
+    )
+    batch = stage_csv(header + b"MV-1;2026;Supplier A;Changed;ADM\n", "d.csv", admin)
+    row = batch.rows.get()
+    assert row.status == ImportRowStatus.INVALID and "Move or close the linked records" in " ".join(row.messages)
+    # The same unit still merges.
+    assert stage_csv(header + b"MV-1;2026;Supplier A;Changed;TIC\n", "e.csv", admin).rows.get().status != (
+        ImportRowStatus.INVALID
+    )
+
+
 def _stored_contract(unit, **extra):
     from governance.models import ContractInstrument, Supplier
 

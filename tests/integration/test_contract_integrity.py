@@ -473,6 +473,62 @@ def test_contract_supplier_is_fixed_once_it_has_history(contract_case):
         contract.full_clean()
 
 
+@pytest.mark.parametrize("dependent", ["entry", "review", "indicator"])
+def test_contract_unit_is_fixed_once_it_has_dependents(dependent, request, client, contract_case, other_unit):
+    actor, _, contract = contract_case
+    stored_unit = contract.unit
+    contract.unit = other_unit
+    contract.full_clean()  # nothing depends on the unit yet
+    contract.unit = stored_unit
+    if dependent == "entry":
+        financial_entry(contract, "COMMITMENT", "10", "NE-1")
+    elif dependent == "review":
+        ContractPerformanceReview.objects.bulk_create(
+            [
+                ContractPerformanceReview(
+                    contract=contract,
+                    prepared_by=actor,
+                    kind="PERIODIC",
+                    period_start=date(2026, 1, 1),
+                    period_end=date(2026, 1, 31),
+                    summary="Monitoring",
+                    gross_amount=Decimal("100"),
+                    recommendation="ACCEPT",
+                )
+            ]
+        )
+    else:
+        request.getfixturevalue("measured_contract")
+    contract.unit = other_unit
+    with pytest.raises(ValidationError, match="Move or close the linked records") as refused:
+        contract.full_clean()
+    assert "unit" in refused.value.message_dict
+    # The page and the API reach the same rule.
+    RoleAssignment.objects.create(user=actor, role_id=Role.CONTRACT_MANAGER, unit=None)
+    client.force_login(actor)
+    page = client.post(
+        reverse("management:contract-edit", args=[contract.pk]),
+        {
+            "number": contract.number,
+            "year": contract.year,
+            "unit": other_unit.pk,
+            "supplier": contract.supplier_id,
+            "object": contract.object,
+            "status": "NORMAL",
+            "phase": contract.phase,
+            "renewal_decision": "UNDECIDED",
+        },
+    )
+    assert page.status_code == 200
+    api = client.patch(
+        f"/api/v1/portfolio/contracts/{contract.pk}/",
+        {"unit": str(other_unit.pk)},
+        content_type="application/json",
+    )
+    assert api.status_code == 400
+    assert Contract.objects.get(pk=contract.pk).unit == stored_unit
+
+
 def test_periodic_monitoring_comes_due_and_drafts_can_be_deleted(client, contract_case, user_factory):
     from governance.services.responsibilities import collect_open_responsibilities
 

@@ -174,6 +174,22 @@ def contract(unit, number):
     return m.Contract.objects.create(number=number, year=2026, object="Lots", supplier=supplier, unit=unit)
 
 
+def test_awarded_contract_keeps_its_unit_and_supplier(allocated, unit, other_unit):
+    _, _, first, *_ = allocated
+    resulting = contract(unit, "frozen")
+    other = m.Supplier.objects.create(legal_name="Another supplier")
+    resulting.unit = other_unit
+    resulting.full_clean()  # no lot yet
+    resulting.unit = unit
+    m.ProcurementLot.objects.filter(pk=first.pk).update(state="AWARDED", contract=resulting)
+    resulting.unit = other_unit
+    with pytest.raises(ValidationError, match="Move or close the linked records"):
+        resulting.full_clean()
+    resulting.unit, resulting.supplier = unit, other
+    with pytest.raises(ValidationError, match="supplier cannot change"):
+        resulting.full_clean()
+
+
 @pytest.mark.parametrize("signed", [False, True])
 def test_awarded_contract_can_be_completed_and_reopened_in_form(allocated, unit, client, signed):
     manager, _, first, *_ = allocated

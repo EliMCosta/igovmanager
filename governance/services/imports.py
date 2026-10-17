@@ -557,6 +557,14 @@ def _chronology_issue(data: dict[str, Any], contract: Contract | None) -> str:
     return ""
 
 
+def _unit_move_issue(data: dict[str, Any], contract: Contract | None) -> str:
+    """A filled unit cell cannot move a contract away from the records that depend on its unit."""
+    if not contract or not data["unit"] or data["unit"] == contract.unit.code:
+        return ""
+    unit = OrganizationUnit.objects.filter(code=data["unit"]).first()
+    return contract.unit_move_issue(unit.pk if unit else None)
+
+
 def _unit_issue(data: dict[str, Any], can_create_units: bool) -> str:
     """An unknown unit code is created only for an uploader who maintains the unit structure."""
     if not data["unit"] or can_create_units or OrganizationUnit.objects.filter(code=data["unit"]).exists():
@@ -586,6 +594,7 @@ def _row_issue(
         or _renewal_window_issue(data, contract)
         or _chronology_issue(data, contract)
         or _unit_issue(data, can_create_units)
+        or _unit_move_issue(data, contract)
     )
 
 
@@ -785,7 +794,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                     raise ValidationError(
                         gettext(
                             "The supplier cannot change once the contract has financial entries, "
-                            "evaluations or execution monitoring."
+                            "evaluations, execution monitoring or an awarded lot."
                         )
                     )
                 # Blank cells keep what an existing contract records; a new one takes the model defaults.
