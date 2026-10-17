@@ -622,6 +622,9 @@ def test_editing_a_draft_without_contract_read_keeps_its_contract(client, unit, 
 
     form = client.get(url).context["form"]
     assert form.fields["contract"].disabled and form["contract"].value() == contract.pk
+    assert form.fields["contract"].help_text == (
+        "You cannot read this contract, so it stays linked and cannot be changed here."
+    )
     # The browser sends no value for a disabled field.
     data = {
         "supplier": str(supplier.pk),

@@ -18,6 +18,7 @@ from core.localization import localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
+    authorized_queryset,
     has_action_capability,
     scope_queryset,
 )
@@ -329,7 +330,9 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     # An evaluator who cannot read the stored contract keeps it: it stays valid and the field is locked,
     # as an option they cannot see would be posted blank and detach it.
     stored = evaluation.contract_id if evaluation else None
-    locked = bool(stored) and not contracts.filter(pk=stored).exists()
+    locked = (
+        bool(stored) and not authorized_queryset(Contract.objects.filter(pk=stored), request.user).exists()
+    )
     if supplier_id := form["supplier"].value():
         try:
             contracts = contracts.filter(supplier_id=supplier_id)
@@ -345,6 +348,9 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if locked:
         contracts = Contract.objects.select_related("supplier").filter(pk=stored)
         form.fields["contract"].disabled = True
+        form.fields["contract"].help_text = gettext(
+            "You cannot read this contract, so it stays linked and cannot be changed here."
+        )
     form.fields["contract"].queryset = contracts.order_by("-year", "number")
     # A contract fixes the unit (SupplierEvaluation.clean): show it rather than offer another one.
     try:

@@ -71269,3 +71269,6 @@ msgstr "adicionados: %(names)s"
 #, python-format
 msgid "removed %(names)s"
 msgstr "removidos: %(names)s"
+
+msgid "You cannot read this contract, so it stays linked and cannot be changed here."
+msgstr "Você não pode ler este contrato; ele permanece vinculado e não pode ser alterado aqui."

@@ -79,13 +79,17 @@ def related(actor, model):
     return planning_assurance.related(actor, model)
 
 
+def _hidden_links(actor, instance, name):
+    relation = getattr(instance, name)
+    return relation.exclude(pk__in=related(actor, relation.model))
+
+
 def _set_links(actor, instance, relations):
     """Replace each link set with the rows chosen, keeping the links the editor may not read: their
     browser or API client never received them, so they cannot have asked to drop them."""
     for name, rows in relations.items():
         relation = getattr(instance, name)
-        retained = relation.exclude(pk__in=related(actor, relation.model))
-        relation.set([*retained, *rows])
+        relation.set([*_hidden_links(actor, instance, name), *rows])
 
 
 def require(actor, solution, *, consolidate=False, action="update"):
@@ -157,7 +161,12 @@ def save_solution(actor, instance, values):
     goals = relations.get("goals", instance.goals.all() if not instance._state.adding else [])
     validate_links(instance, needs, goals)
     # Descriptive edits keep the choice; a new scope or analysis framing reopens it.
-    if creating or _decision_basis(instance, needs, goals) != decided:
+    # The editor never saw the links they cannot read, which the stored choice still counts.
+    basis = {
+        name: [*rows, *_hidden_links(actor, instance, name)] if name in relations and not creating else rows
+        for name, rows in (("needs", needs), ("goals", goals))
+    }
+    if creating or _decision_basis(instance, basis["needs"], basis["goals"]) != decided:
         instance.state = "DRAFT"
     instance.save()
     _set_links(actor, instance, relations)

@@ -367,6 +367,9 @@ class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.Model
     # The action page lists only the linked records the reader may read.
     portfolio_fields = (*PORTFOLIO_FIELDS, "contracts", "services", "processes", "governance_risks")
 
+    # Linked records the reader cannot read are neither listed nor accepted back: saving keeps them.
+    scoped_links = ("needs", "linked_indicators")
+
     def create(self, values):
         from governance.services.planning_solutions import save_action
 
@@ -404,8 +407,20 @@ class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.Model
                 .filter(pk__in=instance.contributing_goals.values("pk"))
                 .values_list("pk", flat=True)
             )
+            for name in self.scoped_links:
+                if name in data:
+                    relation = self.fields[name].child_relation
+                    data[name] = [
+                        str(pk)
+                        for pk in relation.queryset.filter(
+                            pk__in=getattr(instance, name).values("pk")
+                        ).values_list("pk", flat=True)
+                    ]
         else:
             data["solution"], data["contributing_goals"] = None, []
+            for name in self.scoped_links:
+                if name in data:
+                    data[name] = []
         return data
 
     def validate(self, attrs):
@@ -431,6 +446,9 @@ class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.Model
 
             fields["solution"].queryset = planning_solutions.visible(request.user)
             fields["contributing_goals"].queryset = planning_solutions.related(request.user, PlanningGoal)
+            for name in self.scoped_links:
+                relation = fields[name].child_relation
+                relation.queryset = planning_solutions.related(request.user, relation.queryset.model)
             cycles = scoped_planning_cycles(request.user)
             restricted = [
                 cycle.pk for cycle in cycles if can_view_cycle(request.user, cycle, restricted=True)

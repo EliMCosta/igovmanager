@@ -866,25 +866,58 @@ def test_editing_an_action_keeps_links_the_planner_cannot_see(
 
 
 def test_api_action_round_trip_keeps_links_the_reader_cannot_read(
-    unit, other_unit, user_factory, contract_case
+    unit, other_unit, user_factory, contract_case, monkeypatch
 ):
+    from governance.services.planning import _clone_row
+    from tests.support.unit_scope import indicator_at
+
     planner, _, action, own, foreign, service = _scoped_planner_case(
         unit, other_unit, user_factory, contract_case
+    )
+    visible_need = action.needs.get()
+    hidden_need = _clone_row(visible_need, code="NEC-HIDDEN")
+    hidden_indicator = indicator_at(other_unit, planner)
+    action.solution.needs.add(hidden_need)
+    action.needs.add(hidden_need)
+    action.linked_indicators.add(hidden_indicator)
+    real_related = solutions.related
+    monkeypatch.setattr(
+        solutions,
+        "related",
+        lambda actor, model: (
+            real_related(actor, model).exclude(pk=hidden_need.pk)
+            if model is m.PlanningNeed
+            else real_related(actor, model)
+        ),
     )
     api = APIClient()
     api.force_authenticate(planner)
     url = f"/api/v1/management/planning/actions/{action.pk}/"
     body = api.get(url).json()
     assert body["contracts"] == [str(own.pk)] and body["services"] == []
+    assert body["needs"] == [str(visible_need.pk)] and body["linked_indicators"] == []
 
     response = api.patch(
         url,
-        {name: body[name] for name in ("title", "contracts", "services", "processes", "governance_risks")},
+        {
+            name: body[name]
+            for name in (
+                "title",
+                "contracts",
+                "services",
+                "processes",
+                "governance_risks",
+                "needs",
+                "linked_indicators",
+            )
+        },
         format="json",
     )
     assert response.status_code == 200, response.content
     assert set(action.contracts.all()) == {own, foreign}
     assert list(action.services.all()) == [service]
+    assert set(action.needs.all()) == {visible_need, hidden_need}
+    assert list(action.linked_indicators.all()) == [hidden_indicator]
 
 
 def test_saving_a_solution_keeps_goals_the_editor_cannot_read(planning_case, monkeypatch):
@@ -906,3 +939,9 @@ def test_saving_a_solution_keeps_goals_the_editor_cannot_read(planning_case, mon
     )
     solutions.save_solution(actor, solution, {"goals": [extra]})
     assert set(solution.goals.all()) == {hidden, extra}
+
+    # A description-only edit does not reopen the choice, though the editor never saw the hidden goal.
+    m.PlanningSolution.objects.filter(pk=solution.pk).update(state="SELECTED")
+    solution.refresh_from_db()
+    saved = solutions.save_solution(actor, solution, {"goals": [extra], "description": "Reworded"})
+    assert saved.state == "SELECTED" and set(saved.goals.all()) == {hidden, extra}
