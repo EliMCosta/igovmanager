@@ -6,17 +6,19 @@ from django.contrib.auth import get_user_model
 from django.db import models
 
 from core.models import OrganizationUnit
-from governance.bpms_models import ProcessInstance
+from governance.bpms_models import ProcessInstance, ProcessStartTrigger
 from governance.services.bpms_events import (
     CATALOG,
     OFFSETS,
     choices,
     describe,
     holds,
+    payload,
     raised,
     record,
     triggers,
 )
+from integrations.operational_models import OperationalRecord
 
 
 @pytest.mark.parametrize("object_type", sorted(CATALOG))
@@ -62,6 +64,20 @@ def test_a_record_keeps_its_whitelisted_fields_with_amounts_as_numbers():
     assert record("governance.contract", {**values, "current_value": "1500.5000"})["current_value"] == 1500.5
     assert record("governance.contract", {"current_value": None})["current_value"] is None
     assert whole["number"] == "7" and whole["object"] is None
+
+
+def test_a_glpi_ticket_is_labelled_by_its_reference_never_by_its_free_text():
+    ticket = OperationalRecord(
+        external_type="Ticket",
+        external_id="4512",
+        kind="INCIDENT",
+        status="New",
+        title="Ana Souza's laptop does not start",
+        source_responsible="Ana Souza",
+    )
+    data = payload(ProcessStartTrigger(object_type="integrations.operationalrecord"), ticket)
+    assert (data["label"], data["kind"], data["external_id"]) == ("Ticket 4512", "INCIDENT", "4512")
+    assert "Ana" not in json.dumps(data)
 
 
 def test_the_events_of_a_type_and_their_words():

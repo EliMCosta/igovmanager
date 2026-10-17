@@ -137,12 +137,28 @@ def test_a_state_event_reads_the_saved_record_in_its_condition(actors, process, 
     assert instance.title == "8/2026 — Hosting Ltd"
 
 
+def test_a_condition_reads_the_fields_of_the_template(actors, process):
+    """A start for the tasks of a template reads their fields (and label) in its condition."""
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Approval")
+    TaskFieldDefinition.objects.create(
+        template=template, key="approved", label="Approved", field_type="CHOICE", options="yes\nno"
+    )
+    condition = "record.fields.approved == 'yes' and record.label != 'Draft'"
+    adopt(actors, process, record_event("work.task", "created", template=template, condition=condition))
+    for title, approved in (("Refused", "no"), ("Draft", "yes"), ("Accepted", "yes")):
+        new_task(owner, title=title, template=template, custom_values={"approved": approved})
+    assert run_jobs().count(NOT_HELD) == 2
+    assert process.instances.get().title == "Accepted"
+
+
 def test_a_failing_condition_tells_the_owner_once_a_day_and_starts_nothing(actors, process):
     owner = actors[0]
     adopt(actors, process, record_event("work.task", "created", condition="record.title + 1 > 2"))
     for title in ("Call Ana Souza", "Another request"):
         new_task(owner, title=title)
-    assert run_jobs() == [NOT_HELD, NOT_HELD]
+    error = "Arithmetic applies to numbers only (texts and lists can be added)."
+    assert run_jobs() == [{"skipped": f"The condition cannot be evaluated: {error}"}] * 2
     assert not process.instances.exists()
     notice = Notification.objects.get(dedup_key__startswith="bpms-condition:")
     assert (notice.recipient, notice.title, notice.severity) == (
@@ -150,7 +166,7 @@ def test_a_failing_condition_tells_the_owner_once_a_day_and_starts_nothing(actor
         "Start condition failed: BPM.SE-0801",
         "WARNING",
     )
-    assert notice.message == "Arithmetic applies to numbers only (texts and lists can be added)."
+    assert notice.message == error
     assert notice.link == reverse("management:process-detail", args=[process.pk]) + "#execution"
 
 
@@ -204,11 +220,13 @@ def test_a_state_event_starts_when_its_field_takes_the_value_only(actors, proces
     assert instance.started_by is None and instance.variables["record"]["priority"] == "HIGH"
 
 
-def test_a_trigger_job_run_again_starts_no_second_instance(actors, process):
+def test_a_trigger_job_run_again_starts_no_second_instance(actors, process, other_unit):
+    """Run again after its start committed, the job names that start, even if the record changed since."""
     adopt(actors, process, HIGH)
-    new_task(actors[0], title="Request", priority="HIGH")
+    task = new_task(actors[0], title="Request", priority="HIGH")
     run_jobs()
     instance = process.instances.get()
+    Task.objects.filter(pk=task.pk).update(unit=other_unit)  # now outside the process unit
     job = BackgroundJob.objects.get(unique_key__startswith="bpms-trigger:")
     assert handlers["bpms.signal"](job.payload) == {"instance": str(instance.pk)}
     assert process.instances.count() == 1

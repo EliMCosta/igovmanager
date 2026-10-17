@@ -30,7 +30,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.audit import audit_actor_id, serialize_instance
+from core.audit import audit_actor_id
 from core.audit import digest as audit_digest
 from core.models import (
     AccessRole,
@@ -558,10 +558,12 @@ def observe(event):
 
 
 def _condition(trigger, process, values):
-    """Whether the trigger's condition holds over the record's ``values``. One that cannot be evaluated is
-    false, and its error (never the record's data) goes to the process owner once a day."""
+    """Why the trigger's condition refuses the ``record`` variable ``values``, or "" when it holds. One that
+    cannot be evaluated also tells the process owner, once a day; neither carries the record's data."""
     try:
-        return bool(evaluate(trigger.condition, {"record": values}))
+        if evaluate(trigger.condition, {"record": values}):
+            return ""
+        return _("The condition does not hold.")
     except ExpressionError as exc:
         logger.warning("The condition of %s of process %s fails: %s", trigger.element_id, process.pk, exc)
         notify(
@@ -575,46 +577,43 @@ def _condition(trigger, process, values):
             link=reverse("management:process-detail", args=[process.pk]) + "#execution",
             severity=NotificationSeverity.WARNING,
         )
-        return False
+        return _("The condition cannot be evaluated: %(error)s") % {"error": exc}
 
 
-def _refusal(trigger, process, record):
+def _refusal(trigger, process, record, values):
     """Why a record event does not reach ``process`` through ``trigger``, the first failing check as a plain
-    sentence, or "". The condition is evaluated over the saved record."""
+    sentence, or "". The condition reads ``values``, the ``record`` variable made from the saved record."""
     if getattr(record, "source_type", "") == SOURCE:
         return _("Tasks of process instances start no processes.")
     if not _sees(process, record.unit_id):
         return _("The record is outside the process unit and the units below it.")
     if trigger.filter.get("template") not in (None, str(getattr(record, "template_id", ""))):
         return _("The task is of another template.")
-    if trigger.condition and not _condition(
-        trigger, process, bpms_events.record(trigger.object_type, serialize_instance(record))
-    ):
-        return _("The condition does not hold.")
-    return ""
+    return _condition(trigger, process, values) if trigger.condition else ""
 
 
 def _triggered(payload):
     """A trigger job starts its instance while the trigger's deployment is still live and startable and the
-    record, as saved now, still passes the trigger's checks."""
+    record, as saved now, still passes the trigger's checks. Run again after its start, it names that start."""
     trigger = m.ProcessStartTrigger.objects.select_related("deployment").get(pk=payload["trigger"])
     process = m.ITProcess.objects.select_for_update().get(pk=trigger.deployment.process_id)
+    key = payload["start"]
+    if started := BackgroundJob.objects.filter(unique_key=key).values_list("payload", flat=True).first():
+        return {"instance": started["instance"]}  # the job ran again after its start committed
     record = apps.get_model(trigger.object_type).objects.filter(pk=payload["record"]).first()
     if record is None:
         return {"skipped": _("The record no longer exists.")}
     deployment, blocker = _deployment(process, is_test=False)
     if deployment != trigger.deployment:
         return {"skipped": blocker or _("Another version of the process is in force.")}
-    if refusal := _refusal(trigger, process, record):
+    values = bpms_events.payload(trigger, record)  # what the condition reads and the instance gets
+    if refusal := _refusal(trigger, process, record, values):
         return {"skipped": refusal}
-    key = payload["start"]
-    if started := BackgroundJob.objects.filter(unique_key=key).values_list("payload", flat=True).first():
-        return {"instance": started["instance"]}  # the job ran again after its start committed
     instance = _start_at(
         trigger.deployment,
         trigger.element_id,
         actor=get_user_model().objects.filter(pk=payload["actor"]).first(),
-        variables={"record": bpms_events.payload(trigger, record)},
+        variables={"record": values},
         business_key=str(record.pk),
         subject=record,
         key=key,

@@ -70144,3 +70144,7 @@ msgstr "O registro não existe mais."
 
 msgid "Another version of the process is in force."
 msgstr "Outra versão do processo está vigente."
+
+#, python-format
+msgid "The condition cannot be evaluated: %(error)s"
+msgstr "Não é possível avaliar a condição: %(error)s"

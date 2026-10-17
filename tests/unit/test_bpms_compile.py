@@ -219,6 +219,33 @@ def test_start_events_and_triggers():
         assert errors(invalid)[0].startswith("SE-0001: ")
 
 
+@pytest.mark.django_db
+def test_a_task_event_is_limited_only_to_an_active_template():
+    from work.models import TaskTemplate
+
+    active = TaskTemplate.objects.create(name="Intake")
+    retired = TaskTemplate.objects.create(name="Retired", active=False)
+
+    def start(template):
+        return definitions(
+            chain(
+                element(
+                    "startEvent",
+                    "SE-0001",
+                    '<bpmn:conditionalEventDefinition id="CD_1" />',
+                    govtic__objectType="work.task",
+                    govtic__trigger="created",
+                    govtic__filter=template,
+                ),
+                ("endEvent", "EE-0099"),
+            )
+        )
+
+    assert compile_model(start(active.pk), unit=None)["nodes"]["SE-0001"]["event"]["filter"] == str(active.pk)
+    for refused in (retired.pk, "not-an-id"):
+        assert errors(start(refused)) == ["SE-0001: No active task template has this id."]
+
+
 def test_subprocess_starts_with_exactly_one_none_start():
     inner = chain(("startEvent", "SE-0031"), ("endEvent", "EE-0032"))
     compile_model(simple(element("subProcess", "SP-0030", inner)), unit=None)
