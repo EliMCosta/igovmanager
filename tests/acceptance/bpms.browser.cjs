@@ -25,6 +25,15 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const report = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(report.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
   };
+  // Clicks what selects an element (the element, a replace menu entry, a problem of the list). The panel shows
+  // the element at once, but bpmn-js-properties-panel follows its changes from a Preact effect, which runs after
+  // the next frame: a change made before reaches the model while the panel stays stale. So this waits until the
+  // panel shows the element's type, then for two frames.
+  const select = async (target, type) => {
+    await target.click();
+    await expect(page.locator('[data-bpm-properties] .bio-properties-panel-header-type')).toHaveText(type);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
   try {
     if (data.step === 'start') {
       await go(data.model);
@@ -36,7 +45,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       const execution = page.locator('[data-bpm-properties] [data-group-id="group-govtic-execution"]');
       await expect(execution.locator('[data-entry-id="govtic-executable"] input')).toBeChecked();
       await expect(page.locator('[data-bpm-properties] [data-entry-id="isExecutable"]')).toHaveCount(0);
-      await page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]').click();
+      await select(page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]'), 'User Task');
       // The code is shown read-only; the panel has no id field.
       await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.UT-0962');
       await expect(page.locator('[data-bpm-properties] [data-entry-id="id"]')).toHaveCount(0);
@@ -48,14 +57,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.locator('[data-group-id="group-govtic-presets"] [data-entry-id="govtic-preset-approved"] select').selectOption('yes');
       await expect(summary).toBeHidden();
       await page.screenshot({ path: `${data.artifacts}/modeler-execution.png`, fullPage: true });
-      await page.locator('[data-bpm-canvas] [data-element-id="ST-0964"]').click();
+      await select(page.locator('[data-bpm-canvas] [data-element-id="ST-0964"]'), 'Service Task');
       await expect(execution.locator('[data-entry-id="govtic-action"] select')).toHaveValue('set');
       await expect(execution.getByLabel('Variables')).toHaveValue('decision=granted');
       // The start event starts on a record event: a task of the template is created. The diagram marks it
       // as conditional and its code stays.
       const startEvent = page.locator('[data-bpm-canvas] [data-element-id="SE-0961"]');
       await expect(startEvent.locator('.djs-visual path')).toHaveCount(0);
-      await startEvent.click();
+      await select(startEvent, 'Start Event');
       // A start by a person takes a task template as its form, which a record type clears.
       const form = execution.locator('[data-entry-id="govtic-form"]');
       await expect(form.locator('select')).toHaveValue(data.form);
@@ -69,17 +78,17 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(execution.locator('[data-entry-id="govtic-event"] select')).toHaveValue('');
       // A timer start that replaces it keeps its record type, offered to clear; a conditional start then
       // asks for one.
-      const replace = async action => {
+      const replace = async (action, type) => {
         await page.locator('.djs-context-pad [data-action="replace"]').click();
-        await page.locator(`.djs-popup [data-id="${action}"]`).click();
+        await select(page.locator(`.djs-popup [data-id="${action}"]`), type);
       };
-      await replace('replace-with-timer-start');
+      await replace('replace-with-timer-start', 'Timer Start Event');
       const stray = execution.locator('[data-entry-id="govtic-object-type"] select');
       await expect(stray.locator('option:checked')).toHaveText('Task');
       await expect(execution.locator('[data-entry-id="govtic-starts-on"]')).toHaveCount(0);
       await stray.selectOption('');
       await expect(stray).toHaveCount(0);
-      await replace('replace-with-conditional-start');
+      await replace('replace-with-conditional-start', 'Conditional Start Event');
       await expect(startsOn.locator('option:checked')).toHaveText('Choose');
       await startsOn.selectOption('work.task');
       await execution.locator('[data-entry-id="govtic-event"] select').selectOption('created');
@@ -89,8 +98,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(startsOn).toHaveValue('work.task');
       await page.screenshot({ path: `${data.artifacts}/modeler-record-start.png`, fullPage: true });
       // A draft saves with its problems: a badge on the element and an item of the list, which selects it.
-      const task = page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]');
-      await task.click();
+      await select(page.locator('[data-bpm-canvas] [data-element-id="UT-0962"]'), 'User Task');
       // Change element offers only what the platform runs.
       await page.locator('.djs-context-pad [data-action="replace"]').click();
       await expect(page.locator('.djs-popup [data-id="replace-with-service-task"]')).toHaveCount(1);
@@ -109,8 +117,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(badge.locator('li[data-rule="platform"] .message')).toHaveText(problem);
       await expect(badge.locator('li[data-rule="platform"] .rule')).toBeHidden();
       await page.screenshot({ path: `${data.artifacts}/modeler-problems.png`, fullPage: true });
-      await startEvent.click();
-      await page.locator('[data-bpm-problems]').getByRole('button', { name: problem }).click();
+      await select(startEvent, 'Conditional Start Event');
+      await select(page.locator('[data-bpm-problems]').getByRole('button', { name: problem }), 'User Task');
       await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPD.UT-0962');
       await performer.selectOption('user');
       await execution.locator('[data-entry-id="govtic-performer-user"] select').selectOption(String(data.owner));
