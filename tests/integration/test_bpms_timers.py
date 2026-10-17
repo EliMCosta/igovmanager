@@ -445,7 +445,7 @@ def test_a_timer_start_counts_from_going_live_unless_it_has_a_date(
     actors, process, clock, client, kind, value, relative
 ):
     """Approved, then adopted three hours later: a duration or a cycle without a start date counts from the
-    adoption; a date stays. The process page shows when it starts next."""
+    adoption; a date stays. The process page shows when it starts next once it is live."""
     clock.now = timezone.now()
     xml = definitions(
         chain(element("startEvent", "SE-0501", timer("SE-0501", kind, value)), ("endEvent", "EE-0502"))
@@ -453,13 +453,15 @@ def test_a_timer_start_counts_from_going_live_unless_it_has_a_date(
     cycle, delivery = implement(actors, process, xml)
     trigger = m.ProcessStartTrigger.objects.get(deployment__revision=cycle.selected)
     armed = trigger.next_due
+    client.force_login(actors[0])
+    url = reverse("management:process-detail", args=[process.pk])
+    assert "next start" not in client.get(url).content.decode()  # a pilot's timer start never fires
     clock.now += timedelta(hours=3)
     deployment = go_live(actors, cycle, delivery)
     trigger.refresh_from_db()
     assert trigger.next_due == (deployment.adopted_at + timedelta(hours=1) if relative else armed)
     assert deployment.adopted_at == clock.now
-    client.force_login(actors[0])
-    page = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    page = client.get(url).content.decode()
     assert f"next start {date_format(timezone.localtime(trigger.next_due), 'SHORT_DATETIME_FORMAT')}" in page
 
 

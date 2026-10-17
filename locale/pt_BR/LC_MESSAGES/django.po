@@ -70188,3 +70188,6 @@ msgstr "Inícios de processo por data"
 #, python-format
 msgid "next start %(when)s"
 msgstr "próximo início %(when)s"
+
+msgid "The record is outside the process unit, the units above it and the units below it."
+msgstr "O registro está fora da unidade do processo, das unidades acima dela e das unidades abaixo dela."

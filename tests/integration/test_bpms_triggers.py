@@ -1,6 +1,7 @@
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.urls import reverse
@@ -8,7 +9,7 @@ from django.utils import timezone
 
 from core.audit import audit_actor_id
 from core.jobs import handlers, load_handlers
-from core.models import AuditEvent, BackgroundJob, Notification
+from core.models import AuditEvent, BackgroundJob, GovernanceSettings, Notification, OrganizationUnit
 from governance import models as m
 from governance.services import bpms_engine as engine
 from governance.services.bpms_events import CATALOG
@@ -436,6 +437,63 @@ def test_a_task_date_event_skips_engine_tasks_other_templates_and_finished_tasks
     )
     assert start_dates() == {"enqueued": 1}
     assert started(process) == {str(due.pk)}
+
+
+def test_a_date_time_event_counts_its_date_in_the_organization_time_zone(actors, process, unit, clock):
+    """A change's planned start is a date-time: its day is its date where the organization is (here UTC-3),
+    for an evening change the day before its date in UTC."""
+    owner = actors[0]
+    adopt(actors, process, record_event("governance.changeassessment", "date:planned_start:-1"))
+    zone = ZoneInfo("America/Sao_Paulo")
+    GovernanceSettings.load()
+    GovernanceSettings.objects.update(time_zone=zone.key)
+    clock.now = timezone.now()
+    tomorrow = timezone.localdate(timezone=zone) + timedelta(days=1)
+    change_type = m.ReferenceValue.objects.get(kind="CHANGE_TYPE", code="NORMAL")
+    changes = {}
+    for title, day, hour in (("Evening", tomorrow, 22), ("Next night", tomorrow + timedelta(days=1), 1)):
+        begins = datetime.combine(day, time(hour), tzinfo=zone)  # both on the same UTC date
+        changes[title] = m.ChangeAssessment.objects.create(
+            title=title,
+            description="Maintenance window",
+            unit=unit,
+            owner=owner,
+            change_type=change_type,
+            planned_start=begins,
+            planned_end=begins + timedelta(hours=2),
+            likelihood=1,
+        )
+    assert start_dates() == {"enqueued": 1}
+    evening = changes["Evening"]
+    assert started(process) == {str(evening.pk)}
+    key = f"bpms-date:{process.pk}:SE-0801:{evening.pk}:{tomorrow.isoformat()}"
+    assert BackgroundJob.objects.filter(unique_key=key).exists()
+
+
+@pytest.mark.parametrize("root", [True, False], ids=["root unit", "unit below a root"])
+def test_a_date_event_starts_for_the_records_of_the_process_unit_and_the_units_below(
+    actors, process, unit, other_unit, clock, root
+):
+    """As an event that happens to a record: never for another root's record or the unit above, and for a
+    record without a unit only in a root unit's process."""
+    places = {
+        "unit": unit,
+        "below": OrganizationUnit.objects.create(code="BELOW", name="Below", parent=unit),
+        "another root": other_unit,
+        "no unit": None,
+    }
+    if not root:
+        unit.parent = places["above"] = OrganizationUnit.objects.create(code="ROOT", name="Root")
+        unit.save()
+    adopt(actors, process, record_event("work.task", "date:due_date:0"))
+    clock.now = timezone.now()
+    tasks = {
+        name: Task.objects.create(title=name, unit=where, assignee=actors[0], due_date=timezone.localdate())
+        for name, where in places.items()
+    }
+    expected = {"unit", "below", *(["no unit"] if root else [])}
+    assert start_dates() == {"enqueued": len(expected)}
+    assert started(process) == {str(tasks[name].pk) for name in expected}
 
 
 def test_date_starts_wait_while_the_processes_module_is_disabled(actors, process, unit, clock):

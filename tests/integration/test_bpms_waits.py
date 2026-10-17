@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.jobs import handlers
-from core.models import AuditEvent, BackgroundJob, Notification
+from core.models import AuditEvent, BackgroundJob, Notification, OrganizationUnit
 from governance.services import bpms_engine as engine
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import process as _fixture_process
@@ -15,7 +15,7 @@ from tests.support.bpmn import chain, definitions, element, flow
 from tests.support.bpms import adopt, new_task, record_event, run_jobs, timer, wait
 from tests.support.bpms import clock as _fixture_clock
 from work import services as work
-from work.models import Task
+from work.models import Task, TaskFieldDefinition, TaskTemplate
 
 actors = _fixture_actors
 clock = _fixture_clock
@@ -114,6 +114,9 @@ def test_a_wait_for_the_task_a_variable_names_wakes_when_that_task_is_done(actor
     assert "record" not in instance.variables  # it waited for another record than its own: none is kept
 
 
+OUTSIDE_LINE = "The record is outside the process unit, the units above it and the units below it."
+
+
 @pytest.mark.parametrize(
     ("case", "message"),
     [
@@ -122,33 +125,45 @@ def test_a_wait_for_the_task_a_variable_names_wakes_when_that_task_is_done(actor
             "a task",
             "This instance isn't about a record of the type Contract: choose the record under Record.",
         ),
-        ("outside", "The record is outside the process unit and the units below it."),
+        ("above", None),  # a createTask may put its task in a unit above the process unit
+        ("no unit", None),  # the process unit is a root
+        ("no unit, below a root", OUTSIDE_LINE),
+        ("another root", OUTSIDE_LINE),
         ("malformed", "The record to wait for doesn't exist."),
         ("test run", "The record to wait for doesn't exist. A test run creates no records."),
     ],
 )
-def test_a_wait_without_its_record_is_an_expression_incident(actors, process, other_unit, case, message):
+def test_a_wait_takes_a_record_of_the_unit_line_and_else_opens_an_expression_incident(
+    actors, process, unit, other_unit, case, message
+):
     owner = actors[0]
     waited = wait("IC-0812", "work.task", DONE, govtic__correlation="t")
     steps, options = [waited], {}
+    if case in {"above", "no unit, below a root"}:
+        unit.parent = OrganizationUnit.objects.create(code="ROOT", name="Root")
+        unit.save()
     if case == "no record":
         steps = [wait("IC-0812", "work.task", DONE)]
     elif case == "a task":
         steps = [wait("IC-0812", "governance.contract", "state:renewal_decision:RENEW")]
         options = {"subject": new_task(owner, title="Request")}
-    elif case == "outside":
-        elsewhere = Task.objects.create(title="Elsewhere", unit=other_unit, assignee=owner)
-        options = {"variables": {"t": str(elsewhere.pk)}}
     elif case == "malformed":
         options = {"variables": {"t": "not-an-id"}}
-    else:  # a test run: its createTask creates nothing, so the variable holds no task id
+    elif case == "test run":  # its createTask creates nothing, so the variable holds no task id
         create = element(
             "serviceTask", "ST-0811", CREATE_TASK, govtic__action="createTask", govtic__result="t"
         )
         steps, options = [create, waited], {"is_test": True}
+    else:
+        where = {"above": unit.parent, "another root": other_unit}.get(case)
+        elsewhere = Task.objects.create(title="Elsewhere", unit=where, assignee=owner)
+        options = {"variables": {"t": str(elsewhere.pk)}}
     adopt(actors, process, definitions(chain(("startEvent", "SE-0810"), *steps, ("endEvent", "EE-0819"))))
     instance = engine.start(owner, process, **options)
     run_jobs()
+    if message is None:
+        assert not instance.incidents.exists() and instance.subscriptions.get().active
+        return
     incident = instance.incidents.get()
     assert (incident.kind, incident.element_id, incident.message) == ("EXPRESSION", "IC-0812", message)
     assert not instance.subscriptions.exists()
@@ -313,6 +328,46 @@ def test_a_wait_condition_reads_the_waited_record_and_the_instance(actors, proce
     request.save()
     done(request)
     assert run_jobs() == [{"state": "COMPLETED"}]
+
+
+def test_a_wait_for_its_own_templated_task_reads_the_fields_the_performer_filled_in(actors, process):
+    """Its condition and, through the record variable, the steps after it see the template's fields as saved
+    when the event comes, not as they were when the instance started."""
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Purchase")
+    TaskFieldDefinition.objects.create(template=template, key="amount", label="Amount", field_type="NUMBER")
+    TaskFieldDefinition.objects.create(
+        template=template, key="approved", label="Approved", field_type="CHOICE", options="yes\nno"
+    )
+    adopt(
+        actors,
+        process,
+        record_event(
+            "work.task",
+            "created",
+            template=template,
+            then=(
+                wait("IC-0802", "work.task", DONE, condition="record.fields.amount > 1000"),
+                element("exclusiveGateway", "GX-0803", default="SF-08030809"),
+            ),
+            extra=element("endEvent", "EE-0804")
+            + flow("SF-0805", "GX-0803", "EE-0804", "record.fields.approved == 'yes'"),
+        ),
+    )
+    request = new_task(owner, title="Purchase", template=template, custom_values={"approved": "no"})
+    run_jobs()
+    work.update_task(actor=owner, task=request, custom_values={"amount": 500, "approved": "yes"})
+    work.transition_task(actor=owner, task=request, action="done")
+    assert run_jobs() == [{"state": "RUNNING", "waiting": "The condition does not hold."}]
+    request.refresh_from_db()
+    request.status, request.closed_at = "TODO", None  # reopened
+    request.save()
+    work.update_task(actor=owner, task=request, custom_values={"amount": 1500, "approved": "yes"})
+    work.transition_task(actor=owner, task=request, action="done")
+    assert run_jobs() == [{"state": "COMPLETED"}]
+    instance = process.instances.get()
+    assert instance.end_element == "EE-0804"
+    assert instance.variables["record"]["fields"] == {"amount": 1500, "approved": "yes"}
 
 
 def test_a_wait_condition_that_cannot_be_evaluated_tells_the_owner_and_keeps_waiting(actors, process):

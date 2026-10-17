@@ -677,7 +677,8 @@ def _triggered(payload):
     deployment, blocker = _deployment(process, is_test=False)
     if deployment != trigger.deployment:
         return {"skipped": blocker or _("Another version of the process is in force.")}
-    values = bpms_events.payload(trigger, record)  # what the condition reads and the instance gets
+    # What the condition reads and the instance gets; a start of a template's tasks reads its fields.
+    values = bpms_events.payload(trigger.object_type, record, trigger.filter.get("template"))
     if refusal := _refusal(trigger, process, record, values):
         return {"skipped": refusal}
     instance = _start_at(
@@ -692,12 +693,14 @@ def _triggered(payload):
     return {"instance": str(instance.pk)}
 
 
-def _sees(process, unit_id):
-    """A record event reaches the process of its unit or a unit above it; a root unit's process also
-    sees records without a unit."""
+def _sees(process, unit_id, *, line=False):
+    """A record event reaches the process of its unit or a unit above it, and a wait (``line``) a record of
+    the process unit line, a unit above the process included; a root unit's process also sees records
+    without a unit."""
     tree = unit_tree()
     if unit_id:
-        return str(unit_id) in tree.descendant_ids([process.unit_id])
+        reached = unit_line(process.unit_id) if line else tree.descendant_ids([process.unit_id])
+        return str(unit_id) in reached
     return not tree.parent.get(str(process.unit_id))
 
 
@@ -1157,8 +1160,8 @@ def _subscribe_timer(token, element_id, event):
 
 def _subscribe_event(token, element_id, event):
     """A record event waits for the record whose id its correlation gives, by default the record the instance
-    is about; it must exist and be of the process unit or a unit below it, as for a start. A record already
-    in the state, or with its person, passes at once, as a conditional event does."""
+    is about; it must exist and be of the process unit line (a ``createTask`` may put its task in a unit
+    above). A record already in the state, or with its person, passes at once, as a conditional event does."""
     instance, object_type = token.instance, event["object_type"]
     if event["correlation"]:
         pk = evaluate(event["correlation"], _scope_values(instance))
@@ -1178,8 +1181,10 @@ def _subscribe_event(token, element_id, event):
         if instance.is_test:
             problem = f"{problem} {_('A test run creates no records.')}"
         raise ExpressionError(problem)
-    if not _sees(instance.process, record.unit_id):
-        raise ExpressionError(_("The record is outside the process unit and the units below it."))
+    if not _sees(instance.process, record.unit_id, line=True):
+        raise ExpressionError(
+            _("The record is outside the process unit, the units above it and the units below it.")
+        )
     subscription = ProcessSubscription.objects.create(
         instance=instance,
         token=token,
@@ -1255,13 +1260,14 @@ def _fire(instance, subscription, payload):
 
 def _received(instance, subscription, event):
     """None when the record event still holds for the waited record as saved now (it has the state or the
-    person, and passes the condition over the instance and that ``record``): the instance's own record is
-    refreshed in its ``record`` variable. Otherwise the job result of a wait that goes on."""
+    person, and passes the condition over the instance and that ``record``): the instance's own record
+    becomes its ``record`` variable. Otherwise the job result of a wait that goes on."""
     object_type, _sep, pk = subscription.correlation.partition(":")
     record = apps.get_model(object_type).objects.filter(pk=pk).first()
     if record is None:
         return {"dropped": str(subscription.pk)}
-    values = bpms_events.record(object_type, serialize_instance(record))
+    # As saved now, with its label and, for a task, its own template's fields: the condition and the merge.
+    values = bpms_events.payload(object_type, record, getattr(record, "template_id", None))
     if not bpms_events.holds(object_type, subscription.message_name, values):
         return {"waiting": _("The record changed again; the event no longer holds.")}
     if event["condition"] and (
@@ -1275,7 +1281,7 @@ def _received(instance, subscription, event):
     ):
         return {"waiting": refusal}
     if (instance.subject_type, instance.subject_id) == (object_type, pk):
-        try:  # its label and template fields are not in ``values``: they stay
+        try:  # what a later step reads is the record as its performer left it
             _merge(instance, {"record": {**(instance.variables.get("record") or {}), **values}})
         except ValidationError as exc:
             return {"refused": exc.messages[0]}

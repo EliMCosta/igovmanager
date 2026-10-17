@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.db import models
 
 from core.models import OrganizationUnit
-from governance.bpms_models import ProcessInstance, ProcessStartTrigger
+from governance.bpms_models import ProcessInstance
 from governance.services.bpms_events import (
     CATALOG,
     OFFSETS,
@@ -75,7 +75,7 @@ def test_a_glpi_ticket_is_labelled_by_its_reference_never_by_its_free_text():
         title="Ana Souza's laptop does not start",
         source_responsible="Ana Souza",
     )
-    data = payload(ProcessStartTrigger(object_type="integrations.operationalrecord"), ticket)
+    data = payload("integrations.operationalrecord", ticket)
     assert (data["label"], data["kind"], data["external_id"]) == ("Ticket 4512", "INCIDENT", "4512")
     assert "Ana" not in json.dumps(data)
 

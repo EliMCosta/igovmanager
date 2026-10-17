@@ -214,12 +214,15 @@ def record(object_type, values):
     }
 
 
-def payload(trigger, obj):
-    """The ``record`` variable a record event hands to the instance it starts: the whitelisted fields of the
-    saved record and its label, and for a task of the trigger's template that template's fields."""
-    source = CATALOG[trigger.object_type]
-    data = {**record(trigger.object_type, serialize_instance(obj)), "label": str(source.label_of(obj))[:240]}
-    if (template := trigger.filter.get("template")) and trigger.object_type == "work.task":
+def payload(object_type, obj, template=None):
+    """The ``record`` variable of a record as saved: its whitelisted fields and its label, and for a task of
+    ``template`` that template's fields. A start hands it to the instance it starts (the template its trigger
+    is limited to); a wait reads it again at each event (the task's own template)."""
+    data = {
+        **record(object_type, serialize_instance(obj)),
+        "label": str(CATALOG[object_type].label_of(obj))[:240],
+    }
+    if template and object_type == "work.task":
         keys = set(TaskFieldDefinition.objects.filter(template_id=template).values_list("key", flat=True))
         data["fields"] = {key: value for key, value in obj.custom_values.items() if key in keys}
     return data
