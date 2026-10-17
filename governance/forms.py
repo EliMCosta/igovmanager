@@ -744,7 +744,23 @@ def _limit_people(form, capability, units=None, **actions):
         )
 
 
-class StyledModelForm(forms.ModelForm):
+class FieldlessErrorsMixin:
+    """Show an error keyed to a field this form lacks as a form-level error.
+
+    Model rules and services name the model's field; a form that does not offer it would
+    otherwise make Django's add_error raise and the page answer 500.
+    """
+
+    def add_error(self, field, error):
+        if field is None and hasattr(error, "error_dict"):
+            keyed = {}
+            for name, errors in error.error_dict.items():
+                keyed.setdefault(name if name in self.fields else NON_FIELD_ERRORS, []).extend(errors)
+            error = forms.ValidationError(keyed)
+        super().add_error(field, error)
+
+
+class StyledModelForm(FieldlessErrorsMixin, forms.ModelForm):
     def _save_m2m(self):
         from governance.services.portfolio import preserve_hidden_portfolio_links
 

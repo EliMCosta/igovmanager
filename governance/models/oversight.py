@@ -82,7 +82,10 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
     )
     summary = models.TextField(verbose_name=gettext_lazy("Summary"))
     gross_amount = MoneyField(
-        max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Gross value of the period")
+        max_digits=20,
+        decimal_places=4,
+        validators=[MinValueValidator(Decimal("0"))],
+        verbose_name=gettext_lazy("Gross value of the period"),
     )
     deduction_amount = MoneyField(
         max_digits=20,
@@ -186,7 +189,12 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         if self.period_start and self.period_end and self.period_end < self.period_start:
             raise ValidationError({"period_end": gettext("The end of the period cannot precede its start.")})
         self._check_periodic_overlap()
-        if self.deduction_amount > self.gross_amount:
+        # The deduction is recalculated on submission and approval; before that the stored one is stale.
+        if (
+            self.state in {MeasurementState.REVIEW, MeasurementState.APPROVED}
+            and self.gross_amount is not None
+            and self.deduction_amount > self.gross_amount
+        ):
             raise ValidationError(
                 {"deduction_amount": gettext("The deduction cannot exceed the gross value.")}
             )

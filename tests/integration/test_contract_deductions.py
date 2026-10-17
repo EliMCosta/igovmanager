@@ -25,6 +25,7 @@ from governance.models import (
 from governance.services.oversight import (
     approve_contract_review,
     approve_measurement,
+    return_contract_review,
     submit_contract_review,
     submit_measurement,
 )
@@ -362,3 +363,85 @@ def test_api_still_deletes_a_draft_contract_review_in_an_open_contract(client, u
 
     assert client.delete(f"/api/v1/portfolio/contracts/performance-reviews/{draft.pk}/").status_code == 204
     assert not ContractPerformanceReview.objects.filter(pk=draft.pk).exists()
+
+
+def _review_post(measurement, **extra):
+    return {
+        "kind": "PERIODIC",
+        **{key: value.isoformat() for key, value in month_period(timezone.localdate().replace(day=1)).items()},
+        "summary": "Corrected analysis",
+        "gross_amount": "1000",
+        "recommendation": AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
+        "measurements": [str(measurement.pk)],
+        **extra,
+    }
+
+
+@pytest.mark.parametrize("gross", ["", "abc", "-5"])
+def test_unusable_gross_value_is_a_form_error_not_a_server_error(client, unit, user_factory, gross):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("90.00"))
+    client.force_login(inspector)
+    response = client.post(
+        reverse("management:contract-review-create", args=[contract.pk]), _review_post(measurement, gross_amount=gross)
+    )
+    assert response.status_code == 200
+    assert "gross_amount" in response.context["form"].errors
+    assert not contract.performance_reviews.exists()
+
+
+@pytest.mark.locale("pt-br")
+def test_dot_decimal_gross_value_in_portuguese_is_a_form_error(client, unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("90.00"))
+    client.force_login(inspector)
+    response = client.post(
+        reverse("management:contract-review-create", args=[contract.pk]),
+        _review_post(measurement, gross_amount="1000.50"),
+    )
+    assert response.status_code == 200
+    assert "gross_amount" in response.context["form"].errors
+
+
+def test_negative_gross_value_through_the_api_names_the_field(client, unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("90.00"))
+    client.force_login(inspector)
+    response = client.post(
+        "/api/v1/portfolio/contracts/performance-reviews/",
+        {**_review_post(measurement, gross_amount="-5"), "contract": str(contract.pk)},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert "gross_amount" in response.json()["error"]["detail"]
+    assert "review_gross_nonnegative" not in response.content.decode()
+
+
+def test_returned_review_can_lower_its_gross_value_below_the_old_deduction(client, unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory, missed_percent=Decimal("30.00"))
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("90.00"))
+    review = _review(contract, inspector, measurement)
+    submit_contract_review(review, inspector, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount > Decimal("200")
+    return_contract_review(review, approver, reason="The gross value is 200")
+    client.force_login(inspector)
+    response = client.post(
+        reverse("management:contract-review-edit", args=[contract.pk, review.pk]),
+        _review_post(measurement, gross_amount="200"),
+    )
+    assert response.status_code == 302
+    review.refresh_from_db()
+    assert review.gross_amount == Decimal("200")
+
+
+def test_submitting_a_deduction_above_the_gross_value_is_still_refused(unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(
+        indicator, inspector, approver, value=Decimal("99.00"), deduction=Decimal("80.00")
+    )
+    review = _review(contract, inspector, measurement, gross_amount=Decimal("60.00"))
+    review.deduction_override_reason = "Clause 9.2 doubles the deduction for repeated outages."
+    review.save()
+    with pytest.raises(ValidationError, match="cannot exceed the gross value"):
+        submit_contract_review(review, inspector, approver)

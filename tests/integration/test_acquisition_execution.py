@@ -892,3 +892,26 @@ def test_the_acceptance_task_opens_and_closes_in_the_canonical_lock_order(
     service.accept(manager, item, entry, command(evidence="Acceptance term"))
     task = Task.objects.get(source_snapshot__responsibility_key=f"contratos:{entry.pk}:accept")
     assert task.assignee == manager and task.status == TaskStatus.DONE
+
+
+def test_reversing_an_already_reversed_receipt_says_so(actor, item, instrument, client):
+    formalize(actor, item, instrument)
+    original = receipt(actor, item)
+    service.reverse(actor, item, original, command())
+    original = AcquisitionConsumption.objects.get(pk=original.pk)
+    with pytest.raises(ValidationError, match="already reversed"):
+        service.reverse(actor, item, original, command())
+    client.force_login(actor)
+    page = client.post(
+        f"{reverse('management:acquisition-execution-command', args=[item.pk, 'reversals'])}?original={original.pk}",
+        {"request_key": str(uuid4()), "effective_on": DAY.isoformat(), "reason": "Again"},
+    )
+    assert page.status_code == 200
+    assert "already reversed" in page.content.decode()
+    assert AcquisitionConsumption.objects.filter(reversal_of=original).count() == 1
+    api = client.post(
+        f"/api/v1/portfolio/acquisition-items/{item.pk}/reversals/",
+        {"request_key": str(uuid4()), "effective_on": DAY.isoformat(), "reason": "Again", "original": str(original.pk)},
+        content_type="application/json",
+    )
+    assert api.status_code == 400

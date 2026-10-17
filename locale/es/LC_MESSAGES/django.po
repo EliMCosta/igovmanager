@@ -70653,3 +70653,6 @@ msgstr "El rol {role} no puede ejecutar tareas: elija un rol que pueda."
 
 msgid "The fiscal year cannot be later than the year of the entry date."
 msgstr "El ejercicio fiscal no puede ser posterior al año de la fecha del asiento."
+
+msgid "This receipt was already reversed."
+msgstr "Esta recepción ya fue revertida."

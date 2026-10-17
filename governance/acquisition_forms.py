@@ -17,7 +17,7 @@ from governance.acquisition_models import (
     AcquisitionOperation,
     AcquisitionSupplyTerms,
 )
-from governance.forms import StyledModelForm
+from governance.forms import FieldlessErrorsMixin, StyledModelForm
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
 
@@ -97,7 +97,7 @@ class CatalogForm(AcquisitionModelForm):
         fields = ["identifier", "name", "source", "nature", "history_years"]
 
 
-class CatalogCommandForm(forms.Form):
+class CatalogCommandForm(FieldlessErrorsMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.style_fields()

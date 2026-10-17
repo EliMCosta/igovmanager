@@ -71225,3 +71225,6 @@ msgstr "O papel {role} não pode executar tarefas: escolha um papel que possa."
 
 msgid "The fiscal year cannot be later than the year of the entry date."
 msgstr "O exercício não pode ser posterior ao ano da data do lançamento."
+
+msgid "This receipt was already reversed."
+msgstr "Este recebimento já foi estornado."

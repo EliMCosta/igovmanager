@@ -407,6 +407,8 @@ def reverse(actor, item, original, values):
     previous = _idempotent(AcquisitionConsumption, values, actor)
     if previous:
         return previous
+    if hasattr(original, "reversal"):
+        raise ValidationError(_("This receipt was already reversed."))
     if values["effective_on"] < original.effective_on or values["effective_on"] > timezone.localdate():
         raise ValidationError(_("Invalid reversal date."))
     reversal = AcquisitionConsumption(**values, created_by=actor)
