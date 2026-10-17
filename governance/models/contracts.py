@@ -474,7 +474,7 @@ class Contract(TimeStampedUUIDModel):
         return issues
 
     def has_supplier_history(self) -> bool:
-        """Payments, evaluations or monitoring tie the contract to its supplier."""
+        """Payments, evaluations, monitoring or an awarded lot tie the contract to its supplier."""
         return (
             self.financial_entries.exists()
             or self.supplier_evaluations.exists()

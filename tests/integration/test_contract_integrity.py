@@ -520,12 +520,14 @@ def test_contract_unit_is_fixed_once_it_has_dependents(dependent, request, clien
         },
     )
     assert page.status_code == 200
+    assert "Move or close the linked records" in " ".join(page.context["form"].errors["unit"])
     api = client.patch(
         f"/api/v1/portfolio/contracts/{contract.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
     assert api.status_code == 400
+    assert "Move or close the linked records" in " ".join(api.json()["error"]["detail"]["unit"])
     assert Contract.objects.get(pk=contract.pk).unit == stored_unit
 
 

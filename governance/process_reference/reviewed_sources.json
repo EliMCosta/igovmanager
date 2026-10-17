@@ -194,7 +194,7 @@
     "governance/management_views/contracts.py#contract_edit": "9d536513c77c618795290cd2fc2acabdd7be93d2a45113079aaece62fb753957",
     "governance/management_views/contracts.py#contract_renewal_request": "1df15ec40c2d236b8f712f4c3e5987bf1d8d1af9e6eec814e474cab53179cf23",
     "governance/management_views/contracts.py#instrument_create": "25568df5bf4ebc765de0b46bff13b79e8766e9403146b39a660c549900a35fe5",
-    "governance/models/contracts.py#Contract": "dfad96f0118840c38dbcdb10cbc5c658661a4235222b580532e3ce30ac73c11f",
+    "governance/models/contracts.py#Contract": "dbc2b4a57c271ee1ceafce2a7eef45f0a647dbc3fce2c835306ba3ed049da0cc",
     "governance/services/contracts.py#close_contract": "e435327757c2f7682ee53ad6a92124b8716b701cd7801f94b611a783757c6555",
     "governance/services/contracts.py#contract_next_action": "4d987d4614bf59e707c0f806a3173cac36d100cfaf98da9c99bfd1f9ae2d4328",
     "governance/services/contracts.py#contract_renewal_state": "be7794bd36e463a97075503785432daeb0d1f3a5a545dfce4378909a16954877",

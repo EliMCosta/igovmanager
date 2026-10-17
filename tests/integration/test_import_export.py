@@ -663,6 +663,29 @@ def test_import_refuses_to_move_a_contract_with_dependents_to_another_unit(unit,
     )
 
 
+@pytest.mark.django_db
+def test_import_confirmation_refuses_a_unit_move_once_the_contract_has_dependents(unit, user_factory):
+    from governance.models import FinancialEntry
+
+    admin = user_factory(role=Role.ADMIN)
+    header = b"number;year;supplier_name;object;unit\n"
+    confirm_import(stage_csv(header + b"MC-1;2026;Supplier A;Service;TIC\n", "a.csv", admin))
+    batch = stage_csv(header + b"MC-1;2026;Supplier A;Service;ADM\n", "b.csv", admin)
+    assert batch.rows.get().status != ImportRowStatus.INVALID  # no dependents at staging
+    FinancialEntry.objects.create(
+        contract=Contract.objects.get(),
+        entry_type="COMMITMENT",
+        amount=1,
+        reference="NE-1",
+        occurred_on=date(2026, 1, 5),
+        fiscal_year=2026,
+    )
+    batch = confirm_import(batch)
+    assert batch.status == "FAILED"
+    assert batch.error.startswith("Line 2:")  # the file line, header included and "Move or close the linked records" in batch.error
+    assert Contract.objects.get().unit.code == "TIC"
+
+
 def _stored_contract(unit, **extra):
     from governance.models import ContractInstrument, Supplier
 
