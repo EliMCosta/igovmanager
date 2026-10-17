@@ -1762,7 +1762,9 @@ class FinancialEntryForm(StyledModelForm):
     field_descriptions = {
         "budget_item": "",  # the model help text explains it; the shared one speaks of monitoring periods
         "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred."),
-        "fiscal_year": gettext_lazy("Leave blank to use the year of the release date."),
+        "fiscal_year": gettext_lazy(
+            "Leave blank to use the year of the release date or, for a recognized obligation or payment, the year of the commitment it executes."
+        ),
     }
 
     accrual_period = month_field(
@@ -1898,9 +1900,19 @@ class FinancialEntryForm(StyledModelForm):
         field.label_from_instance = label
 
     def clean(self):
+        from governance.services.finance import default_fiscal_year, payee_key
+
         cleaned_data = super().clean()
         if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
-            cleaned_data["fiscal_year"] = cleaned_data["occurred_on"].year
+            supplier, appropriation = cleaned_data.get("supplier"), cleaned_data.get("appropriation")
+            cleaned_data["fiscal_year"] = default_fiscal_year(
+                payee_key(
+                    self.instance.contract_id, supplier and supplier.pk, appropriation and appropriation.pk
+                ),
+                cleaned_data["occurred_on"],
+                cleaned_data.get("entry_type"),
+                appropriation or cleaned_data.get("budget_item"),
+            )
         return cleaned_data
 
 

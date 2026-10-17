@@ -203,6 +203,34 @@ def payee_key(contract_id, supplier_id, appropriation_id):
 PAYEE_FIELDS = ("contract_id", "supplier_id", "appropriation_id")
 
 
+def default_fiscal_year(payee, occurred_on: date, entry_type, charged=None) -> int:
+    """The fiscal year of an entry left blank: the year of its date, except for an execution.
+
+    A recognized obligation or payment takes the year of the appropriation or budget item it charges, else of
+    the payee's oldest earlier-year commitment still unpaid: January pays what December committed.
+    """
+    year = occurred_on.year
+    if entry_type not in (T.SETTLEMENT, T.PAYMENT):
+        return year
+    if charged is not None:
+        return charged.fiscal_year
+    entries = m.FinancialEntry.objects.filter(fiscal_year__lt=year)
+    entries = (
+        entries.filter(contract_id=payee[1])
+        if payee[0] == "contract"
+        else entries.filter(contract__isnull=True, supplier_id=payee[1], appropriation_id=payee[2])
+    )
+    paid = net_by(entries, T.PAYMENT, "fiscal_year")
+    return min(
+        (
+            fiscal_year
+            for fiscal_year, total in net_by(entries, T.COMMITMENT, "fiscal_year").items()
+            if total > paid.get(fiscal_year, ZERO)
+        ),
+        default=year,
+    )
+
+
 # Appropriations ----------------------------------------------------------------------------------------
 
 
@@ -640,30 +668,37 @@ def carried_over(user, year: int) -> list[dict]:
     """Commitments of earlier fiscal years still unpaid on 1 January, and what happened to them this year."""
     start, end = date(year, 1, 1), date(year, 12, 31)
     entries = entries_for(user).filter(fiscal_year__lt=year)
-    fields = (*PAYEE_FIELDS, "fiscal_year")
     before = entries.filter(occurred_on__lt=start)
     during = entries.filter(occurred_on__range=(start, end))
-    committed = net_by(before, T.COMMITMENT, *fields)
-    settled_before = net_by(before, T.SETTLEMENT, *fields)
-    paid_before = net_by(before, T.PAYMENT, *fields)
-    settled = net_by(during, T.SETTLEMENT, *fields)
-    paid = net_by(during, T.PAYMENT, *fields)
+
+    def by_payee(entries, entry_type):
+        # Executions match the commitment by payee, as in the projections, whatever appropriation they name.
+        totals = defaultdict(lambda: ZERO)
+        for (*payee, fiscal_year), total in net_by(entries, entry_type, *PAYEE_FIELDS, "fiscal_year").items():
+            totals[payee_key(*payee), fiscal_year] += total
+        return totals
+
+    committed = by_payee(before, T.COMMITMENT)
+    settled_before = by_payee(before, T.SETTLEMENT)
+    paid_before = by_payee(before, T.PAYMENT)
+    settled = by_payee(during, T.SETTLEMENT)
+    paid = by_payee(during, T.PAYMENT)
     cancelled = {
-        key: -total
-        for key, total in net_by(during.filter(entry_type=T.REVERSAL), T.COMMITMENT, *fields).items()
+        key: -total for key, total in by_payee(during.filter(entry_type=T.REVERSAL), T.COMMITMENT).items()
     }
     rows = []
     keys = set(committed) | set(settled_before)
-    payees = _payees(payee_key(*key[:3]) for key in keys)
-    for key in sorted(keys, key=lambda key: (key[3], str(key[0] or key[1]))):
+    payees = _payees(payee for payee, _fiscal_year in keys)
+    for payee, fiscal_year in sorted(keys, key=lambda key: (key[1], str(key[0][1]))):
+        key = (payee, fiscal_year)
         opening = committed.get(key, ZERO) - paid_before.get(key, ZERO)
         if opening <= 0:
             continue
         recognized = settled_before.get(key, ZERO) - paid_before.get(key, ZERO)
         row = {
-            "fiscal_year": key[3],
-            "label": payees[payee_key(*key[:3])][0],
-            "contract_id": key[0],
+            "fiscal_year": fiscal_year,
+            "label": payees[payee][0],
+            "contract_id": payee[1] if payee[0] == "contract" else None,
             "opening": opening,
             "recognized": recognized,
             "unrecognized": opening - recognized,
@@ -701,7 +736,8 @@ def alerts(user, year: int) -> list[dict]:
     entries = entries_for(user)
     committed = net_by(entries.filter(fiscal_year=year, contract__isnull=False), T.COMMITMENT, "contract_id")
     for row in accrual_rows(user, year):
-        if row["group"] != "contract":
+        # A closed contract takes no new commitment: asking to reinforce it cannot be acted on.
+        if row["group"] != "contract" or row["object"].status == m.ContractStatus.CLOSED:
             continue
         expected = sum((cell["value"] for cell in row["cells"]), ZERO)
         shortfall = expected - committed.get(row["object"].pk, ZERO)

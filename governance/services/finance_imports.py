@@ -23,9 +23,11 @@ from governance import models as m
 from governance.services.finance import (
     appropriations_for,
     contracts_for,
+    default_fiscal_year,
     entries_for,
     in_force_items,
     items_within,
+    payee_key,
 )
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -36,7 +38,12 @@ COLUMNS = (
     ("reference", gettext_lazy("Document number in the accounting system.")),
     ("occurred_on", gettext_lazy("Date as YYYY-MM-DD.")),
     ("amount", gettext_lazy("Positive amount with a dot as decimal separator.")),
-    ("fiscal_year", gettext_lazy("Optional; defaults to the year of the date.")),
+    (
+        "fiscal_year",
+        gettext_lazy(
+            "Optional; defaults to the year of the date or, for a recognized obligation or payment, the year of the commitment it executes."
+        ),
+    ),
     (
         "contract",
         gettext_lazy("Contract number as NUMBER/YEAR; leave blank for an expense without a contract."),
@@ -127,14 +134,11 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
     occurred_on = _date(data["occurred_on"], gettext("date"))
     if data.get("fiscal_year", "") and not (data["fiscal_year"].isascii() and data["fiscal_year"].isdigit()):
         raise ValidationError(gettext("Invalid fiscal year: {value0}.").format(value0=data["fiscal_year"]))
-    # Blank or 0 follows the entry date, as in the entry forms.
-    fiscal_year = int(data.get("fiscal_year") or 0) or occurred_on.year
     entry = m.FinancialEntry(
         entry_type=entry_type,
         reference=data["reference"],
         occurred_on=occurred_on,
         amount=amount,
-        fiscal_year=fiscal_year,
         process_reference=data.get("process_reference", ""),
         notes=data.get("notes", ""),
         description=data.get("description", ""),
@@ -171,6 +175,11 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
                 )
             )
         entry.supplier = suppliers[0]
+    # Blank or 0 is chosen as in the entry forms; the appropriation is named by a code of that year.
+    fiscal_year = int(data.get("fiscal_year") or 0) or default_fiscal_year(
+        payee_key(entry.contract_id, entry.supplier_id, None), occurred_on, entry_type
+    )
+    entry.fiscal_year = fiscal_year
     if code := data.get("appropriation", ""):
         entry.appropriation = (
             appropriations_for(user, "create").filter(code=code, fiscal_year=fiscal_year).first()

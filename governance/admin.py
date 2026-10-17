@@ -269,7 +269,7 @@ admin.site.register(ContractAssignment, InspectionDataAdmin)
 
 
 class FinancialEntryAdminForm(forms.ModelForm):
-    """A blank fiscal year follows the entry date, as in the entry forms."""
+    """A blank fiscal year is chosen as in the entry forms."""
 
     class Meta:
         model = FinancialEntry
@@ -282,9 +282,17 @@ class FinancialEntryAdminForm(forms.ModelForm):
         self.fields["contract"].required = True
 
     def clean(self):
+        from governance.services.finance import default_fiscal_year, payee_key
+
         cleaned_data = super().clean()
         if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
-            cleaned_data["fiscal_year"] = cleaned_data["occurred_on"].year
+            contract = cleaned_data.get("contract")
+            cleaned_data["fiscal_year"] = default_fiscal_year(
+                payee_key(contract and contract.pk, None, None),
+                cleaned_data["occurred_on"],
+                cleaned_data.get("entry_type"),
+                cleaned_data.get("appropriation") or cleaned_data.get("budget_item"),
+            )
         return cleaned_data
 
 

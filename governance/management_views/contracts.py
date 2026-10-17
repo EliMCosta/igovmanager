@@ -10,11 +10,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
+    F,
     Max,
     Prefetch,
     Q,
     Sum,
 )
+from django.db.models.functions import Coalesce
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -30,6 +32,7 @@ from core.list_filters import (
     list_filter_context,
     search_filter,
 )
+from core.localization import format_money
 from core.models import CapabilityCode, OrganizationUnit
 from core.module_access import current_availability
 from core.navigation import navigation_read_required
@@ -103,6 +106,7 @@ from governance.services.dashboard import (
     _with_contract_renewal_state,
 )
 from governance.services.export_registry import can_export
+from governance.services.finance import default_fiscal_year, payee_key
 from governance.services.oversight import (
     approve_contract_review,
     eligible_review_measurements,
@@ -667,20 +671,26 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
     except (ContractPerformanceReview.DoesNotExist, ValidationError, ValueError):
         return None
     today = timezone.localdate()
-
-    items = list(contract_budget_items(contract, today.year)[:2])
-    entries = contract.financial_entries.select_related("appropriation")
+    entries = contract.financial_entries.all()
     # Only what the monitoring accepted and the ledger has not yet recognized is left to record.
     pending = review.accepted_amount - recognized_by_review(entries.filter(performance_review=review)).get(
         review.pk, Decimal("0")
     )
     period = review.period_end.replace(day=1)
-    # Suggest the credit the contract is already committed to; with several, the latest commitment's.
+    # Suggest the credit the contract is already committed to; with several, the latest one not reversed in full.
     commitment = (
         entries.filter(entry_type=FinancialEntryType.COMMITMENT, appropriation__isnull=False)
+        .annotate(reversed=Coalesce(Sum("reversals__amount"), Decimal("0")))
+        .filter(amount__gt=F("reversed"))
         .order_by("-occurred_on", "-created_at")
         .first()
     )
+    fiscal_year = (
+        commitment.fiscal_year
+        if commitment
+        else default_fiscal_year(payee_key(contract.pk, None, None), today, FinancialEntryType.SETTLEMENT)
+    )
+    items = list(contract_budget_items(contract, fiscal_year)[:2])
     return {
         "budget_item": items[0].pk if len(items) == 1 else None,
         "appropriation": commitment.appropriation_id if commitment else None,
@@ -689,13 +699,13 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
         "accrual_period": period,
         "amount": max(pending, Decimal("0")) or None,
         "occurred_on": today,
-        "fiscal_year": today.year,
+        "fiscal_year": fiscal_year,
         "notes": gettext(
             "Recognized from the approved execution monitoring of {value0}: gross {value1}, deduction {value2}."
         ).format(
             value0=review.period_label,
-            value1=review.gross_amount,
-            value2=review.deduction_amount,
+            value1=format_money(review.gross_amount),
+            value2=format_money(review.deduction_amount),
         ),
     }
 

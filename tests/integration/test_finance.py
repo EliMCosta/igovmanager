@@ -372,6 +372,79 @@ def test_carried_over_commitments_balance_the_year(unit, user_factory):
     assert (row["paid"], row["cancelled"], row["closing"]) == (Decimal("300"), Decimal("200"), Decimal("400"))
 
 
+def _last_year_recognized(unit, number):
+    """Last year's commitment of 1000 on an appropriation, recognized in full by November."""
+    contract = _contract(unit, start=date(YEAR - 1, 1, 1), end=date(YEAR - 1, 12, 31), number=number)
+    appropriation = _appropriation(unit, code=f"AP-{number}", fiscal_year=YEAR - 1)
+    last = {"fiscal_year": YEAR - 1}
+    financial_entry(
+        contract,
+        "COMMITMENT",
+        "1000",
+        "NE-1",
+        occurred_on=date(YEAR - 1, 3, 1),
+        appropriation=appropriation,
+        **last,
+    )
+    financial_entry(contract, "SETTLEMENT", "1000", "NL-1", occurred_on=date(YEAR - 1, 11, 1), **last)
+    return contract, appropriation
+
+
+def test_carried_over_matches_a_contracts_executions_by_payee_not_by_appropriation(unit, user_factory):
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    contract, _ = _last_year_recognized(unit, "CO-SPLIT")
+    financial_entry(
+        contract, "PAYMENT", "1000", "OB-1", occurred_on=date(YEAR - 1, 12, 15), fiscal_year=YEAR - 1
+    )
+    assert contract.paid_amount == contract.committed_amount == Decimal("1000")
+    assert finance.carried_over(reader, YEAR) == []
+
+
+def test_a_blank_fiscal_year_follows_the_payees_oldest_unpaid_earlier_commitment(unit, user_factory):
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    contract, appropriation = _last_year_recognized(unit, "CO-FY")
+    january = date(YEAR, 1, 15)
+    payee = finance.payee_key(contract.pk, None, None)
+    assert finance.default_fiscal_year(payee, january, "PAYMENT") == YEAR - 1
+    # A new commitment belongs to the year of its date; what an execution charges decides its year.
+    assert finance.default_fiscal_year(payee, january, "COMMITMENT") == YEAR
+    this_year = _appropriation(unit, code="AP-NEW")
+    assert finance.default_fiscal_year(payee, january, "SETTLEMENT", this_year) == YEAR
+    assert finance.default_fiscal_year(payee, january, "PAYMENT", appropriation) == YEAR - 1
+    other = _contract(unit, number="CO-NONE")
+    assert finance.default_fiscal_year(finance.payee_key(other.pk, None, None), january, "PAYMENT") == YEAR
+
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;fiscal_year;contract"
+    content = f"{header}\nPAYMENT;OB-1;{january};400;;CO-FY/{YEAR}".encode()
+    [result] = finance_imports.import_entries(actor, content, commit=True)
+    assert not result["error"] and result["entry"].fiscal_year == YEAR - 1
+    [row] = finance.carried_over(reader, YEAR)
+    assert (row["opening"], row["paid"], row["closing"]) == (Decimal("1000"), Decimal("400"), Decimal("600"))
+
+
+def test_the_entry_form_pays_last_years_commitment_in_january_with_a_blank_fiscal_year(
+    unit, user_factory, client
+):
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    contract, _ = _last_year_recognized(unit, "CO-WEB")
+    client.force_login(reader)
+    response = client.post(
+        reverse("management:financial-create", args=[contract.pk]),
+        {
+            "entry_type": "PAYMENT",
+            "reference": "OB-1",
+            "amount": "1000",
+            "occurred_on": date(YEAR, 1, 15).isoformat(),
+        },
+    )
+    assert response.status_code == 302
+    payment = m.FinancialEntry.objects.get(contract=contract, entry_type="PAYMENT")
+    assert payment.fiscal_year == YEAR - 1
+    [row] = finance.carried_over(reader, YEAR)
+    assert (row["opening"], row["paid"], row["closing"]) == (Decimal("1000"), Decimal("1000"), Decimal("0"))
+
+
 def test_pipeline_spreads_from_the_expected_start_until_awarded(planning_case):
     from tests.support.planning_value import investment, procurement
 
@@ -1058,6 +1131,57 @@ def test_settlement_from_monitoring_prefills_the_balance_and_the_commitment_cred
         contract, "SETTLEMENT", "600", "NL-2", performance_review=review, appropriation=appropriation
     )
     assert f"?review={review.pk}" not in client.get(detail).content.decode()
+
+
+@pytest.mark.locale("en")
+def test_settlement_from_monitoring_prefills_the_latest_unreversed_commitment_and_its_year(
+    unit, user_factory, client
+):
+    from core.localization import format_money
+
+    last_year = _appropriation(unit, code="CR-OLD", amount="10000", fiscal_year=YEAR - 1)
+    this_year = _appropriation(unit, code="CR-NEW", amount="10000")
+    contract = _contract(unit, number="FIN-PRE")
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    review = _approved_review(contract, owner)
+    url = reverse("management:financial-create", args=[contract.pk])
+    client.force_login(owner)
+    financial_entry(contract, "COMMITMENT", "5000", "NE-OLD", fiscal_year=YEAR - 1, appropriation=last_year)
+    initial = client.get(url, {"review": review.pk}).context["form"].initial
+    # Last year's commitment is the one left to execute: the settlement keeps its fiscal year.
+    assert (initial["appropriation"], initial["fiscal_year"]) == (last_year.pk, YEAR - 1)
+    assert format_money(Decimal("1000")) in initial["notes"] and ".0000" not in initial["notes"]
+    financial_entry(contract, "COMMITMENT", "800", "NE-2", appropriation=this_year)
+    newer = financial_entry(
+        contract, "COMMITMENT", "100", "NE-3", fiscal_year=YEAR - 1, appropriation=last_year
+    )
+    financial_entry(contract, "REVERSAL", "100", "NE-3-R", reversal_of=newer)
+    initial = client.get(url, {"review": review.pk}).context["form"].initial
+    assert (initial["appropriation"], initial["fiscal_year"]) == (this_year.pk, YEAR)
+    response = client.post(
+        url,
+        {
+            "entry_type": "SETTLEMENT",
+            "reference": "NL-9",
+            "amount": str(initial["amount"]),
+            "occurred_on": initial["occurred_on"].isoformat(),
+            "fiscal_year": str(initial["fiscal_year"]),
+            "appropriation": str(initial["appropriation"]),
+            "performance_review": str(review.pk),
+            "accrual_period": initial["accrual_period"].strftime("%Y-%m"),
+        },
+    )
+    assert response.status_code == 302
+
+
+def test_commitment_alert_skips_a_closed_contract(unit, user_factory):
+    contract = _contract(unit, number="CLOSED-1")
+    # Contract entries without a plan budget item may recognize before committing.
+    financial_entry(contract, "SETTLEMENT", "500", "NL-1", accrual_period=date(YEAR, 1, 1))
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    assert [a["kind"] for a in finance.alerts(reader, YEAR)] == ["commitment"]
+    m.Contract.objects.filter(pk=contract.pk).update(status="CLOSED")
+    assert finance.alerts(reader, YEAR) == []
 
 
 def test_settlement_warns_when_the_month_was_already_recognized_without_the_monitoring(

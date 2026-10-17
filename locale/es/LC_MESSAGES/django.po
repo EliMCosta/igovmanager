@@ -9073,8 +9073,8 @@ msgstr "Fecha del registro"
 msgid "Please state the date on which the financial entry occurred."
 msgstr "Indique la fecha en que ocurrió el registro financiero."
 
-msgid "Leave blank to use the year of the release date."
-msgstr "Déjelo en blanco para usar el año de la fecha del registro."
+msgid "Leave blank to use the year of the release date or, for a recognized obligation or payment, the year of the commitment it executes."
+msgstr "Déjelo en blanco para usar el año de la fecha del registro o, en un reconocimiento de obligación o un pago, el año del compromiso que ejecuta."
 
 msgid ""
 "Use Reversal to undo an identified entry. Adjustments change the available "
@@ -16944,8 +16944,8 @@ msgid "Positive amount with a dot as decimal separator."
 msgstr "Importe positivo con punto como separador decimal."
 
 # | msgid "Leave blank to use the year of the release date."
-msgid "Optional; defaults to the year of the date."
-msgstr "Opcional; por defecto, el año de la fecha."
+msgid "Optional; defaults to the year of the date or, for a recognized obligation or payment, the year of the commitment it executes."
+msgstr "Opcional; por defecto, el año de la fecha o, en un reconocimiento de obligación o un pago, el año del compromiso que ejecuta."
 
 msgid ""
 "Contract number as NUMBER/YEAR; leave blank for an expense without a "
