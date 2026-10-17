@@ -71202,3 +71202,14 @@ msgstr "A pessoa a quem esta tarefa se destina não pode executar tarefas em %(u
 #, python-format
 msgid "Closed by the process %(code)s."
 msgstr "Encerrada pelo processo %(code)s."
+
+msgid "No record of this type that you can read is within reach of this process."
+msgstr "Nenhum registro deste tipo que você possa ler está ao alcance deste processo."
+
+#, python-format
+msgid "A task manager of %(unit)s opens it."
+msgstr "Um gestor de tarefas de %(unit)s a abre."
+
+#, python-format
+msgid "checked daily at %(when)s"
+msgstr "verificado diariamente às %(when)s"

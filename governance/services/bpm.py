@@ -1254,7 +1254,7 @@ def _closed_pools(cycle, viewer):
     """The task pools the approved executable version gives tasks to (a role or capability performing a task,
     a call of a task template as its lane says, or a createTask) that no policy opens to self-claim in the
     task unit: nobody could take those tasks. Each links to its pool policy for whoever configures the pools
-    of that unit."""
+    of that unit, and tells anyone else who does."""
     from core.issues import Issue
     from core.models import AccessRole, Capability, OrganizationUnit
     from work.models import TaskPoolPolicy
@@ -1299,7 +1299,11 @@ def _closed_pools(cycle, viewer):
             + "?"
             + urlencode({"unit": unit, f"required_{kind}": holder.pk})
         )
-        issues.append(Issue(text, url=url if viewer is None or can_configure_pools(viewer, unit) else None))
+        if viewer is None or can_configure_pools(viewer, unit):
+            issues.append(Issue(text, url=url))
+        else:
+            who = _("A task manager of %(unit)s opens it.") % {"unit": code}
+            issues.append(Issue(f"{text} {who}"))
     return issues
 
 

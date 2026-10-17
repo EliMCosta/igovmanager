@@ -1894,7 +1894,9 @@ def test_approving_an_executable_to_be_deploys_it_live_from_owner_adoption(actor
     assert deployment.is_live
 
 
-def test_adoption_waits_for_the_task_pools_the_version_gives_tasks_to_to_be_open(actors, process, client):
+def test_adoption_waits_for_the_task_pools_the_version_gives_tasks_to_to_be_open(
+    actors, process, client, user_factory
+):
     from urllib.parse import urlencode
 
     from work.models import TaskPoolPolicy
@@ -1914,6 +1916,11 @@ def test_adoption_waits_for_the_task_pools_the_version_gives_tasks_to_to_be_open
     query = urlencode({"unit": process.unit_id, "required_role": role.pk})
     assert [(issue, issue.url) for issue in bpm.readiness(cycle, viewer=author)] == [
         (closed, f"{reverse('management:pool-policy-create')}?{query}")
+    ]
+    # Whoever cannot configure the pools of that unit reads who opens it, instead of a link.
+    reader = user_factory(role=Role.VIEWER, unit=process.unit)
+    assert [(issue, issue.url) for issue in bpm.readiness(cycle, viewer=reader)] == [
+        (f"{closed} A task manager of {process.unit.code} opens it.", None)
     ]
     with pytest.raises(ValidationError, match="Open the task pool"):
         bpm.transition(author, cycle, "adopt", evidence="Procedure accepted", version=cycle.version)

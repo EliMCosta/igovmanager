@@ -394,11 +394,20 @@ def test_start_triggers_are_listed_in_words_with_the_endpoint_of_a_message_start
     paid = element(
         "startEvent", "SE-0811", '<bpmn:messageEventDefinition id="MED_0811" messageRef="MSG-0001" />'
     )
+    dated = element(
+        "startEvent",
+        "SE-0821",
+        conditional("SE-0821"),
+        govtic__objectType="governance.contract",
+        govtic__trigger="date:current_end_date:-90",
+    )
     adopt(
         actors,
         process,
         definitions(
-            chain(renew, ("endEvent", "EE-0809")) + chain(paid, ("endEvent", "EE-0819")),
+            chain(renew, ("endEvent", "EE-0809"))
+            + chain(paid, ("endEvent", "EE-0819"))
+            + chain(dated, ("endEvent", "EE-0829")),
             root='<bpmn:message id="MSG-0001" name="paid" />',
         ),
     )
@@ -407,6 +416,10 @@ def test_start_triggers_are_listed_in_words_with_the_endpoint_of_a_message_start
     assert (
         "<p>Record event: Contract · Renewal decision becomes · Renew · when record.current_value &gt; 100000</p>"
         in page
+    )
+    # When the daily job looks for the records whose day came (core.scheduler.DATE_STARTS_AT, local time).
+    assert (
+        "<p>Record event: Contract · 90 days before Current end date (checked daily at midnight)</p>" in page
     )
     endpoint = reverse("itprocess-messages", args=[process.pk])
     assert (
@@ -496,7 +509,8 @@ def test_operators_start_a_record_event_for_a_record_it_reaches_that_they_read_a
     assert engine.can_start_manually(operator, process)
     client.force_login(operator)
     page = detail(client, process)
-    assert "Start for this record" in page and str(accepted.pk) not in page  # reads no tasks
+    assert "Start for this record" not in page and str(accepted.pk) not in page  # reads no tasks: no form
+    assert "No record of this type that you can read is within reach of this process." in page
     assert start(accepted.pk).status_code == 404
 
 
@@ -578,6 +592,28 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     assert not any("Purchase request" in page for page in pages)
     assert all("<th>Reference</th>" in page and f"<td>{task.pk}</td>" in page for page in pages[:2])
     assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]
+
+
+def test_open_source_record_is_offered_only_to_operators_who_may_open_the_record(
+    client, actors, process, user_factory
+):
+    """The link to the record the instance is about, which its own page decides to open: a reader never gets
+    it, nor an operator who may not open that record (here an operator who reads no tasks)."""
+    owner = actors[0]
+    adopt(actors, process, record_event("work.task", "created"))
+    new_task(owner, title="Purchase request")
+    run_jobs()
+    url = reverse("management:process-instance-detail", args=[process.instances.get().pk])
+    role = AccessRole.objects.create(code="PROCESS_OPERATOR", name="Operate processes")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.execute"])
+    )
+    operator = user_factory(role=None)
+    RoleAssignment.objects.create(user=operator, role=role, unit=process.unit)
+    reader = user_factory(role=Role.VIEWER, unit=process.unit)
+    for viewer, shown in ((owner, True), (operator, False), (reader, False)):
+        client.force_login(viewer)
+        assert ("Open source record" in client.get(url).content.decode()) is shown
 
 
 def test_a_draft_saves_with_its_problems_which_the_page_lists_and_a_submission_names_one_by_one(

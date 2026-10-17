@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.db import connection, transaction
 from django.utils import timezone
@@ -9,6 +9,8 @@ from django.utils import timezone
 from core.models import BackgroundJob
 
 logger = logging.getLogger(__name__)
+# The local time from which the daily bpms.date_starts job runs; the process page says it.
+DATE_STARTS_AT = time(0, 0)
 
 
 @transaction.atomic
@@ -61,7 +63,10 @@ def schedule_periodic_jobs() -> int:
     created += int(was_created)
     # Daily: starts the instances of the record date events (days before or after a date) that are due.
     _, was_created = BackgroundJob.enqueue(
-        "bpms.date_starts", unique_key=f"bpms-date-starts:{today}", priority=45
+        "bpms.date_starts",
+        unique_key=f"bpms-date-starts:{today}",
+        priority=45,
+        run_at=timezone.make_aware(datetime.combine(timezone.localdate(), DATE_STARTS_AT)),
     )
     created += int(was_created)
     _, was_created = BackgroundJob.enqueue(

@@ -25,6 +25,7 @@ from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
 from core.review import record_transition
+from core.scheduler import DATE_STARTS_AT
 from core.unit_scope import scope_url
 from governance.bpms_models import (
     LIVE_STATES,
@@ -37,15 +38,16 @@ from governance.bpms_models import (
 )
 from governance.forms import StyledModelForm
 from governance.management_views.common import _page, global_capabilities_required
-from governance.models import ITProcess
+from governance.models import Contract, ITProcess
 from governance.services import bpm, bpms_events, bpms_summary
 from governance.services import bpms_engine as engine
 from governance.services.audit_presentation import record_url
 from governance.services.bpmn_ids import display_code
 from governance.services.grc_journey import journey_url
+from governance.services.institutional_risks import visible_risks
 from work.forms import add_custom_value_fields, pop_custom_values
 from work.models import Task, TaskTemplate
-from work.permissions import can_view_task
+from work.permissions import can_view_project_summary, can_view_task
 
 # A process runs partly outside the platform when its model keeps steps the engine only passes through.
 DOCUMENTARY = {"task", "manualTask"}
@@ -155,6 +157,10 @@ def execution_context(user, process):
         trigger.detail = _trigger_detail(trigger)
         if trigger.kind == ProcessStartTrigger.Kind.MESSAGE:  # where external senders post it
             trigger.endpoint = reverse("itprocess-messages", args=[process.pk])
+        # A date event is the daily bpms.date_starts job's (``start_dates``).
+        trigger.daily = trigger.kind == ProcessStartTrigger.Kind.EVENT and trigger.message_name.startswith(
+            "date:"
+        )
     can_operate = engine.can_start_manually(user, process)
     # An operator starts a record event for a record: to pilot it, or to make up for a missed event.
     record_starts = _record_starts(triggers) if can_operate else []
@@ -181,6 +187,7 @@ def execution_context(user, process):
             "monitoring_key": f"itprocess:{process.pk}",
             "pilot": pilot,
             "triggers": triggers,
+            "date_starts_at": DATE_STARTS_AT,
             "starts": starts,
             "can_start": bool(starts) and can_operate,
             "can_operate": can_operate,  # instance titles name records: for the operators only
@@ -319,9 +326,7 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "heading": instance.title if can_operate else "",  # what it is about names a record
             "parent": visible.filter(pk=instance.parent_id).first(),
             "children": visible.filter(parent=instance),
-            "subject_url": record_url(
-                SimpleNamespace(object_type=instance.subject_type, object_id=instance.subject_id)
-            ),
+            "subject_url": _subject_url(request.user, instance) if can_operate else "",
             "live": live,
             "history": [token for token in tokens if token.state not in LIVE_STATES],
             "variables": _variables(instance.variables) if can_operate else None,
@@ -365,6 +370,27 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             },
         },
     )
+
+
+# Whoever may open the page of a record an instance is about, by the check that page makes; the other record
+# types of the catalog have no page an instance links to (``record_url``).
+OPENS = {
+    "work.task": can_view_task,
+    "work.project": can_view_project_summary,
+    "governance.contract": lambda user, record: scope_queryset(
+        Contract.objects.filter(pk=record.pk), user
+    ).exists(),
+    "governance.governancerisk": lambda user, record: visible_risks(user).filter(pk=record.pk).exists(),
+}
+
+
+def _subject_url(user, instance):
+    """The page of the record the instance is about, when ``user`` may open it."""
+    opens = OPENS.get(instance.subject_type)
+    record = opens and apps.get_model(instance.subject_type).objects.filter(pk=instance.subject_id).first()
+    if not record or not opens(user, record):
+        return ""
+    return record_url(SimpleNamespace(object_type=instance.subject_type, object_id=instance.subject_id))
 
 
 def _record_wait(wait, can_operate):

@@ -70630,3 +70630,14 @@ msgstr "La persona a quien va esta tarea no puede ejecutar tareas en %(unit)s: c
 #, python-format
 msgid "Closed by the process %(code)s."
 msgstr "Cerrada por el proceso %(code)s."
+
+msgid "No record of this type that you can read is within reach of this process."
+msgstr "Ningún registro de este tipo que usted pueda leer está al alcance de este proceso."
+
+#, python-format
+msgid "A task manager of %(unit)s opens it."
+msgstr "Un gestor de tareas de %(unit)s la abre."
+
+#, python-format
+msgid "checked daily at %(when)s"
+msgstr "verificado a diario a las %(when)s"
