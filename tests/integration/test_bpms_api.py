@@ -1,7 +1,7 @@
 import pytest
 from django.utils import timezone
 
-from core.models import Role
+from core.models import AuditEvent, Role
 from governance import models as m
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
@@ -156,6 +156,44 @@ def test_cancel_and_incident_retry_and_resolve(client, actors, process, live, us
     assert client.post(cancel, {"reason": "Again"}, content_type="application/json").status_code == 400
 
 
+def test_an_operator_corrects_a_variable_of_an_instance_an_open_incident_holds(
+    client, actors, process, live, user_factory
+):
+    client.force_login(actors[0])
+    pk = start(client, process, variables={"amount": 3}).json()["id"]
+    run_jobs()
+    url = f"{INSTANCES}{pk}/correct/"
+    body = {"name": "amount", "value": "=amount * 4", "reason": "Typed wrong in the request"}
+
+    def correct(**changes):
+        return client.post(url, {**body, **changes}, content_type="application/json")
+
+    assert correct().status_code == 400  # no incident holds the instance yet: nothing to retry
+    token = m.ProcessToken.objects.get(instance_id=pk, element_id="UT-0702")
+    task = Task.objects.get(source_object_id=str(token.pk))
+    task.status, task.closed_at = "CANCELLED", timezone.now()
+    task.save()
+    run_jobs()
+
+    client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
+    assert correct().status_code == 403
+    client.force_login(actors[0])
+    assert correct(name="record").status_code == 400  # reserved by the platform
+    assert correct(reason=" ").status_code == 400
+    no_value = client.post(url, {"name": "amount", "reason": "No value"}, content_type="application/json")
+    assert no_value.status_code == 400
+    assert client.get(f"{INSTANCES}{pk}/").json()["variables"] == {"amount": 3}
+
+    response = correct()
+    assert response.status_code == 200 and response.json()["id"] == pk
+    assert client.get(f"{INSTANCES}{pk}/").json()["variables"] == {"amount": 12}
+    event = AuditEvent.objects.get(action="WORKFLOW_BPMS_VARIABLE_CORRECTED")
+    assert (event.actor, event.metadata) == (
+        actors[0],
+        {"variable": "amount", "reason": "Typed wrong in the request"},
+    )
+
+
 def test_a_start_event_is_chosen_when_several_take_no_trigger(client, actors, process):
     adopt(
         actors,
@@ -188,9 +226,10 @@ def test_another_unit_cannot_reach_instances_or_incidents(
     run_jobs()
     incident = m.ProcessIncident.objects.get()
     client.force_login(user_factory(role=Role.VIEWER, unit=other_unit))
-    body = {"reason": "No", "note": "No"}
+    body = {"reason": "No", "note": "No", "name": "amount", "value": "1"}
     for url in (
         f"{INSTANCES}{instance}/cancel/",
+        f"{INSTANCES}{instance}/correct/",
         f"{INCIDENTS}{incident.pk}/retry/",
         f"{INCIDENTS}{incident.pk}/resolve/",
     ):

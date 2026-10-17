@@ -71167,8 +71167,8 @@ msgstr "Variável corrigida: Repetir executa a etapa com ela."
 msgid "Copy it now and configure it in the other system; it won't be shown again."
 msgstr "Copie-o agora e configure-o no outro sistema; ele não será mostrado de novo."
 
-msgid "Variables can be corrected only while an open incident holds the instance."
-msgstr "As variáveis só podem ser corrigidas enquanto um incidente aberto retém a instância."
+msgid "Variables can be corrected only while an open incident can be retried."
+msgstr "As variáveis só podem ser corrigidas enquanto um incidente aberto puder ser repetido."
 
 msgid "A variable name has only letters, digits and underscores, and does not start with a digit."
 msgstr "Um nome de variável tem só letras, dígitos e sublinhados, e não começa com um dígito."

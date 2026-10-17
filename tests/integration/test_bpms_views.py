@@ -958,9 +958,75 @@ def test_operators_correct_a_variable_of_an_instance_held_by_an_incident_and_ret
     instance.refresh_from_db()
     assert (instance.state, instance.end_element) == ("COMPLETED", "EE-0699")
     assert correct_url not in client.get(page_url).content.decode()
-    assert "Variables can be corrected only while an open incident holds the instance." in correct(
-        "amount", "=1"
+    assert "Variables can be corrected only while an open incident can be retried." in correct("amount", "=1")
+
+
+def test_the_correction_is_offered_once_and_only_while_an_open_incident_can_be_retried(
+    client, actors, process
+):
+    owner = actors[0]
+    another(process, "TGT")  # takes no message: the send is refused once its path has gone on to the task
+    paths = (  # two gateways with no path for an amount of 5, and a send, then a task, after the fork
+        ("SF-0612", "SE-0601", "GP-0602", None),
+        ("SF-0613", "GP-0602", "GX-0603", None),
+        ("SF-0614", "GP-0602", "GX-0606", None),
+        ("SF-0615", "GP-0602", "SD-0609", None),
+        ("SF-0616", "GX-0603", "EE-0604", "amount &gt; 10"),
+        ("SF-0617", "GX-0603", "EE-0605", "amount &lt; 0"),
+        ("SF-0618", "GX-0606", "EE-0607", "amount &gt; 10"),
+        ("SF-0619", "GX-0606", "EE-0608", "amount &lt; 0"),
+        ("SF-0620", "SD-0609", "UT-0610", None),
+        ("SF-0621", "UT-0610", "EE-0611", None),
     )
+    adopt(
+        actors,
+        process,
+        definitions(
+            element("startEvent", "SE-0601")
+            + element("parallelGateway", "GP-0602")
+            + element("exclusiveGateway", "GX-0603")
+            + element("exclusiveGateway", "GX-0606")
+            + element("sendTask", "SD-0609", messageRef="MSG-0001", govtic__targetProcess="TGT")
+            + element("userTask", "UT-0610", govtic__performer="owner", name="Review")
+            + "".join(element("endEvent", ident) for ident in ("EE-0604", "EE-0605", "EE-0607", "EE-0608"))
+            + element("endEvent", "EE-0611")
+            + "".join(flow(*path) for path in paths),
+            root='<bpmn:message id="MSG-0001" name="paid" />',
+        ),
+    )
+    instance = begin(owner, process, variables={"amount": 5})
+    incidents = {incident.element_id: incident for incident in instance.incidents.all()}
+    assert {element_id: incident.kind for element_id, incident in incidents.items()} == {
+        "GX-0603": "NO_PATH",
+        "GX-0606": "NO_PATH",
+        "SD-0609": "SERVICE",
+    }
+    page_url = reverse("management:process-instance-detail", args=[instance.pk])
+    correct_url = reverse("management:process-instance-correct", args=[instance.pk])
+
+    def retry_offered(*element_ids):
+        page = client.get(page_url).content.decode()
+        return [
+            reverse("management:process-incident-retry", args=[incidents[element_id].pk]) in page
+            for element_id in element_ids
+        ]
+
+    client.force_login(owner)
+    # Once on the page, not once per incident, and Retry only where it runs the step again: the refused send
+    # is no longer held by its step, which went on.
+    assert client.get(page_url).content.decode().count(correct_url) == 1
+    assert retry_offered("GX-0603", "GX-0606", "SD-0609") == [True, True, False]
+    for element_id in ("GX-0603", "GX-0606"):
+        engine.resolve(owner, incidents[element_id], note="Settled by phone")
+    run_jobs()
+    instance.refresh_from_db()
+    assert instance.state == "RUNNING" and instance.incidents.filter(state="OPEN").count() == 1
+    assert correct_url not in client.get(page_url).content.decode()  # that incident can only be resolved
+    data = {"name": "amount", "value": "=20", "reason": "Typed wrong"}
+    refused = client.post(correct_url, data, HTTP_REFERER=page_url, follow=True).content.decode()
+    assert "Variables can be corrected only while an open incident can be retried." in refused
+    instance.refresh_from_db()
+    assert instance.variables == {"amount": 5}
 
 
 def test_an_operator_who_cannot_open_a_current_task_reads_its_title_without_a_link(

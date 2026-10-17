@@ -2372,6 +2372,19 @@ class ProcessMessageSerializer(serializers.Serializer):
         return value
 
 
+class ProcessCorrectionSerializer(serializers.Serializer):
+    """A variable set before Retry: ``value`` is written as in the modeler (text as written, ``{name}`` to
+    insert a value, ``=expression`` to compute one), and ``reason`` is the justification the audit trail keeps."""
+
+    name = serializers.CharField()
+    value = serializers.CharField(allow_blank=True, trim_whitespace=False)
+    reason = serializers.CharField(
+        error_messages=dict.fromkeys(
+            ("required", "null", "blank"), gettext_lazy("Please state a justification.")
+        )
+    )
+
+
 class ProcessStartSerializer(serializers.Serializer):
     business_key = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     variables = serializers.DictField(required=False, default=dict)

@@ -122,3 +122,7 @@ Veja o [contrato de análise organizacional](../workflows/organizational-analysi
 ## Recurring work and action execution
 
 See [Flexible execution](../workflows/flexible-execution.md) for endpoints, authorization, calendar semantics, job metrics, failure recovery and migration safeguards.
+
+## Executable processes
+
+Operators of an executable process act through the API as on its pages: they start an instance (`POST /api/v1/portfolio/processes/<id>/instances/`), send a message (`.../messages/`), cancel an instance (`POST /api/v1/portfolio/processes/instances/<id>/cancel/`), correct one of its variables before a retry (`.../correct/`, with `name`, `value` and `reason`), and retry or resolve an incident (`POST /api/v1/portfolio/processes/incidents/<id>/retry/` and `.../resolve/`). See [Executable processes](../workflows/executable-processes.md) for who may call them and what they return.

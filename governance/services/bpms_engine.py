@@ -513,14 +513,15 @@ def resolve(actor, incident, *, note):
 
 @transaction.atomic
 def correct_variable(actor, instance, *, name, text, reason):
-    """An operator sets the variable ``name`` of a running instance held by an open incident, so that Retry
-    runs the step with it: ``text`` is a value as a modeler writes one, over the case data (as written,
-    ``{name}`` or ``=expression``). The trail names the variable and the reason; the value reaches it only
-    in the digest of the variables."""
+    """An operator sets the variable ``name`` while an open incident can be retried (its step waits, as
+    ``retry`` needs; a refused send's has gone on), so that Retry runs the step with it: ``text`` is a value
+    as a modeler writes one, over the case data (as written, ``{name}`` or ``=expression``). The trail names
+    the variable and the reason; the value reaches it only in the digest of the variables."""
     instance = _locked(instance)
     require_operator(actor, instance.process)
-    if instance.state != RUNNING or not instance.incidents.filter(state=ProcessIncident.State.OPEN).exists():
-        raise ValidationError(_("Variables can be corrected only while an open incident holds the instance."))
+    retryable = instance.incidents.filter(state=ProcessIncident.State.OPEN, token__state=WAITING)
+    if instance.state != RUNNING or not retryable.exists():  # as ``retry`` needs
+        raise ValidationError(_("Variables can be corrected only while an open incident can be retried."))
     if not name.isidentifier():  # as expressions and placeholders read names
         raise ValidationError(
             _("A variable name has only letters, digits and underscores, and does not start with a digit.")
@@ -1560,6 +1561,8 @@ def _open(instance, token, kind, message, **details):
     title = format_lazy(
         gettext_lazy("Process incident: {value0}"), value0=display_code(instance.process, token.element_id)
     )
+    # ponytail: about 13 queries per recipient (650 for the 50 at most) under the graph lock, and an incident
+    # storm multiplies it; fan the notices out in a separate job if that ever shows.
     for user in _operators(instance):
         notify(
             user,
@@ -1574,10 +1577,12 @@ def _open(instance, token, kind, message, **details):
 
 def _operators(instance):
     """Whom an incident is told to: the process owner, then whoever executes processes in the process unit,
-    at most 50 in all; a test run's only to the owner, as a pilot's other notices reach one person."""
+    at most 50 in all; a test run's only to the owner and the person who started it (the starter of its notify
+    actions), not to the other operators of the unit."""
     process = instance.process
     if instance.is_test:
-        return [process.owner]
+        starters = _recipients("starter", instance)
+        return [process.owner, *(user for user in starters if user.pk != process.owner_id)]
     others = eligible_users({process.unit_id}, capability=CapabilityCode.PROCESSES_MANAGE, action="execute")
     return [process.owner, *others.exclude(pk=process.owner_id).order_by("pk")[: MAX_RECIPIENTS - 1]]
 
@@ -2060,7 +2065,7 @@ def _http_done(token, payload):
         except ValidationError as exc:
             return _incident(token, Kind.VARIABLES, exc.messages[0])
         return _leave(token, node)
-    response = body[:500]  # only the incident's details keep it: the message is notified to the owner
+    response = body[:500]  # only the incident's details keep it: the message is notified to the operators
     message = (
         _("The call answered HTTP %(status)s.") % {"status": status}
         if status

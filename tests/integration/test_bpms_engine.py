@@ -1499,5 +1499,7 @@ def test_an_incident_notifies_the_owner_and_the_process_operators_of_its_unit_at
     recipients = told(begin(manager, process, variables={"amount": 6}))
     # The owner, who operates the unit's processes too, once; then the others in a stable order: 50 in all.
     assert len(recipients) == 50 and set(recipients) == {owner, manager, *operators[:48]}
-    # A test run's tells its owner only, as before.
-    assert told(begin(manager, process, variables={"amount": 6}, is_test=True)) == [owner]
+    # A test run's tells its owner and whoever started it (once if it is the owner), not the other operators.
+    started = told(begin(manager, process, variables={"amount": 6}, is_test=True))
+    assert len(started) == 2 and set(started) == {owner, manager}
+    assert told(begin(owner, process, variables={"amount": 6}, is_test=True)) == [owner]

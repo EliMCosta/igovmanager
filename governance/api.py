@@ -204,6 +204,7 @@ from governance.serializers import (
     PlanningTacticalObjectiveSerializer,
     PlanningTeamMemberSerializer,
     PositionSerializer,
+    ProcessCorrectionSerializer,
     ProcessIncidentSerializer,
     ProcessInstanceDetailSerializer,
     ProcessInstanceSerializer,
@@ -856,7 +857,7 @@ class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [RolePermission]
     write_roles = (CapabilityCode.PROCESSES_MANAGE,)
     # Whoever reads the instance reaches the action; the engine decides who may operate it.
-    action_permission_names = {"cancel": "read"}
+    action_permission_names = {"cancel": "read", "correct": "read"}
 
     def get_serializer_class(self):
         return ProcessInstanceDetailSerializer if self.action == "retrieve" else ProcessInstanceSerializer
@@ -879,6 +880,23 @@ class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         bpms_engine.cancel(request.user, self.get_object(), reason=_request_reason(request))
+        return response.Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(request=ProcessCorrectionSerializer)
+    @decorators.action(detail=True, methods=["post"])
+    def correct(self, request, pk=None):
+        """Sets a variable of an instance while an open incident can be retried, so that Retry runs the step
+        with it; refused otherwise."""
+        instance = self.get_object()
+        payload = ProcessCorrectionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        bpms_engine.correct_variable(
+            request.user,
+            instance,
+            name=payload.validated_data["name"],
+            text=payload.validated_data["value"],
+            reason=payload.validated_data["reason"],
+        )
         return response.Response(self.get_serializer(self.get_object()).data)
 
 

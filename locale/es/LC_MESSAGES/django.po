@@ -70595,8 +70595,8 @@ msgstr "Variable corregida: Reintentar ejecuta el paso con ella."
 msgid "Copy it now and configure it in the other system; it won't be shown again."
 msgstr "Cópielo ahora y configúrelo en el otro sistema; no se mostrará de nuevo."
 
-msgid "Variables can be corrected only while an open incident holds the instance."
-msgstr "Las variables solo pueden corregirse mientras un incidente abierto retiene la instancia."
+msgid "Variables can be corrected only while an open incident can be retried."
+msgstr "Las variables solo pueden corregirse mientras un incidente abierto pueda reintentarse."
 
 msgid "A variable name has only letters, digits and underscores, and does not start with a digit."
 msgstr "Un nombre de variable tiene solo letras, dígitos y guiones bajos, y no empieza con un dígito."

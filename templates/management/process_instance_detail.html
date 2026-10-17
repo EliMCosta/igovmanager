@@ -74,6 +74,17 @@
 
 <details class="panel mb-4"{% if incidents|length <= 5 %} open{% endif %}>
   <summary>{% translate "Incidents" %} ({{ incidents|length }})</summary>
+  {% if can_correct %}<details class="workflow-action mb-3">
+    <summary class="ui-button ui-button-secondary">{% translate "Correct a variable" %}</summary>
+    <form method="post" action="{% scope_link %}{% url 'management:process-instance-correct' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
+      <label class="ui-label">{% translate "Variable" %}<input class="ui-input" name="name" required></label>
+      <label class="ui-label">{% translate "Value" %}<input class="ui-input" name="value"></label>
+      <p class="text-muted">{% translate "Text is taken as written; {name} inserts a value; start with = to compute, such as =1200 for a number." %}</p>
+      <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
+      <p class="text-muted">{% translate "Auditors read the variable's name and the reason, not the value." %}</p>
+      <button class="ui-button ui-button-primary">{% translate "Correct" %}</button>
+    </form>
+  </details>{% endif %}
   {% for incident in incidents %}
   <div class="border-l-2 pl-3 mb-3">
     <p><strong>{{ incident.get_kind_display }}</strong> · {{ incident.code|record_code }}{% if incident.name != incident.code %} · {{ incident.name }}{% endif %} · <span class="ui-badge ui-tone-{% if incident.state == 'OPEN' %}danger{% else %}secondary{% endif %}">{{ incident.get_state_display }}</span> · {{ incident.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
@@ -85,17 +96,6 @@
     {% endif %}
     {% if can_operate and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">
       {% if incident.retryable %}<form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Retry" %}</button></form>{% endif %}
-      {% if can_correct %}<details class="workflow-action">
-        <summary class="ui-button ui-button-secondary">{% translate "Correct a variable" %}</summary>
-        <form method="post" action="{% scope_link %}{% url 'management:process-instance-correct' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
-          <label class="ui-label">{% translate "Variable" %}<input class="ui-input" name="name" required></label>
-          <label class="ui-label">{% translate "Value" %}<input class="ui-input" name="value"></label>
-          <p class="text-muted">{% translate "Text is taken as written; {name} inserts a value; start with = to compute, such as =1200 for a number." %}</p>
-          <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
-          <p class="text-muted">{% translate "Auditors read the variable's name and the reason, not the value." %}</p>
-          <button class="ui-button ui-button-primary">{% translate "Correct" %}</button>
-        </form>
-      </details>{% endif %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-secondary">{% translate "Resolve" %}</summary>
         <form method="post" action="{% scope_link %}{% url 'management:process-incident-resolve' incident.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}

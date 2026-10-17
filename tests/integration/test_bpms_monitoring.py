@@ -6,6 +6,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from core.models import Notification, Role
 from governance import models as m
@@ -295,6 +296,10 @@ def test_open_incidents_of_real_runs_make_an_executable_process_need_attention(c
     run_jobs()
     page, row = overview()  # the test run's incident is not counted
     assert (row["health"], row["figures"]["open_incidents"]) == ("attention", 1)
-    listing = f"{reverse('management:process-instance-list')}?process={process.pk}&amp;incident=open"
+    link = f"{reverse('management:process-instance-list')}?process={process.pk}&incident=open&test=real"
     html = page.content.decode()
-    assert f'<a class="ui-badge ui-tone-danger" href="{listing}' in html and ">1 open incident</a>" in html
+    assert (
+        f'<a class="ui-badge ui-tone-danger" href="{escape(link)}' in html and ">1 open incident</a>" in html
+    )
+    # The link lists what the badge counts: the real run, not the test run with an incident of its own.
+    assert [row.pk for row in client.get(link).context["page"]] == [real.pk]

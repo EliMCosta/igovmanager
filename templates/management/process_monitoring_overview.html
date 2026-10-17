@@ -73,7 +73,7 @@
         <td>
           {% if row.health == "attention" %}<span class="ui-badge ui-tone-danger">{% translate "Needs attention" %}</span>{% elif row.health == "quiet" %}<span class="text-muted">{% translate "Nothing observed yet" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "No deviation" %}</span>{% endif %}
           {% if data.divergent %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?attention=divergent{% endscope_link %}">{% blocktranslate count counter=data.divergent %}{{ counter }} divergent{% plural %}{{ counter }} divergent{% endblocktranslate %}</a>{% endif %}
-          {% if data.open_incidents %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ row.process_id }}&incident=open{% endscope_link %}">{% blocktranslate count counter=data.open_incidents %}{{ counter }} open incident{% plural %}{{ counter }} open incidents{% endblocktranslate %}</a>{% endif %}
+          {% if data.open_incidents %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ row.process_id }}&incident=open&test=real{% endscope_link %}">{% blocktranslate count counter=data.open_incidents %}{{ counter }} open incident{% plural %}{{ counter }} open incidents{% endblocktranslate %}</a>{% endif %}
         </td>
         {% endif %}
       </tr>{% endwith %}

@@ -328,8 +328,12 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             "waits": waits,
             "incidents": incidents,
             "can_cancel": can_operate and instance.state == ProcessInstance.State.RUNNING,
-            # An open incident holds a running instance: its operators may correct a variable before Retry.
-            "can_correct": can_operate and instance.state == ProcessInstance.State.RUNNING,
+            # Its operators may correct a variable only where Retry is offered, to run the step with it.
+            "can_correct": can_operate
+            and instance.state == ProcessInstance.State.RUNNING
+            and any(
+                incident.retryable and incident.state == ProcessIncident.State.OPEN for incident in incidents
+            ),
             "can_operate": can_operate,  # instance data and incident details are for the operators
             "editor_config": {
                 "xml": instance.deployment.revision.xml,
