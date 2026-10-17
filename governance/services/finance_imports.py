@@ -20,7 +20,13 @@ from core.models import CapabilityCode
 from core.module_access import current_availability
 from core.permissions import has_action_capability
 from governance import models as m
-from governance.services.finance import appropriations_for, contracts_for, in_force_items
+from governance.services.finance import (
+    appropriations_for,
+    contracts_for,
+    entries_for,
+    in_force_items,
+    items_within,
+)
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 5000
@@ -169,8 +175,9 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
         if entry.appropriation is None:
             raise ValidationError(gettext("Appropriation not found: {value0}.").format(value0=code))
     if action := data.get("budget_action", ""):
+        # A foreign item is "not found": validating it would state its appropriation's credit.
         items = list(
-            in_force_items().filter(
+            items_within(in_force_items(), appropriations_for(user, "create")).filter(
                 action__code=action, category=data.get("budget_category", ""), fiscal_year=fiscal_year
             )[:2]
         )
@@ -178,7 +185,8 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
             raise ValidationError(gettext("Budget item not found: {value0}.").format(value0=action))
         entry.budget_item = items[0]
     if original := data.get("reversal_of", ""):
-        sources = m.FinancialEntry.objects.filter(reference=original).exclude(entry_type="REVERSAL")
+        # Only entries the user may write to: another unit's reference answers "not found", nothing more.
+        sources = entries_for(user, "create").filter(reference=original).exclude(entry_type="REVERSAL")
         sources = (
             sources.filter(contract=entry.contract)
             if entry.contract_id

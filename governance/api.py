@@ -4328,9 +4328,9 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def confirm(self, request, pk=None):
-        batch = get_object_or_404(ImportBatch, pk=pk)
         if not self._has_import_access(request.user, write=True):
             return response.Response({"detail": gettext("No permission.")}, status=status.HTTP_403_FORBIDDEN)
+        batch = get_object_or_404(ImportBatch, pk=pk)
         if batch.status != ImportStatus.VALIDATED or batch.rows.filter(status="INVALID").exists():
             return response.Response(
                 {"detail": gettext("The batch is not validated or contains invalid lines.")},

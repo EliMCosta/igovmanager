@@ -2,12 +2,17 @@
 
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.utils import timezone
 
 from core.models import Role
 from governance import models as m
+from governance.models import ImportBatch
+from tests.support.planning_workspace import planning_case as _planning_case
+
+planning_case = _planning_case
 
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
 
@@ -45,7 +50,7 @@ def test_forecast_patch_cannot_move_it_to_another_units_appropriation(client, un
     supplier = m.Supplier.objects.create(legal_name="Any supplier")
     client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))  # unit A only
 
-    # Control: a direct forecast aimed at the other unit is refused on create.
+    # Control: a direct forecast aimed at the other unit's appropriation is refused on create.
     created = client.post(
         FORECASTS,
         {
@@ -68,8 +73,8 @@ def test_forecast_patch_cannot_move_it_to_another_units_appropriation(client, un
         content_type="application/json",
     )
 
-    assert created.status_code == 403
-    assert response.status_code == 403
+    assert created.status_code == 400
+    assert response.status_code == 400
     forecast.refresh_from_db()
     assert forecast.contract_id and forecast.appropriation_id is None and forecast.description == ""
 
@@ -83,3 +88,276 @@ def test_forecast_patch_of_amount_on_own_units_contract_still_works(client, unit
     assert response.status_code == 200
     forecast.refresh_from_db()
     assert forecast.amount == Decimal("700")
+
+
+# Relations are limited to the user's write scope before model validation, so a refusal never says
+# whether a record of another unit exists or what its balances are.
+
+MOVEMENTS = "/api/v1/management/finance/movements/"
+ENTRIES = "/api/v1/management/finance/entries/"
+CONTRACT_ENTRIES = "/api/v1/portfolio/contracts/financial-entries/"
+
+
+def _post(client, url, payload):
+    return client.post(url, payload, content_type="application/json")
+
+
+def _detail(response):
+    return str(response.json()["error"]["detail"])
+
+
+def _same_refusal(foreign, missing, foreign_pk, missing_pk):
+    """A foreign record is refused exactly like a random identifier, with nothing from its balances."""
+    assert foreign.status_code == missing.status_code == 400
+    body = _detail(foreign)
+    assert "does not exist" in body and "Available" not in body
+    assert body.replace(str(foreign_pk), "PK") == _detail(missing).replace(str(missing_pk), "PK")
+
+
+def _direct_entry(supplier, appropriation, reference, entry_type="COMMITMENT", amount="100", **extra):
+    return {
+        "supplier": str(supplier.pk),
+        "appropriation": str(appropriation),
+        "description": "probe",
+        "entry_type": entry_type,
+        "reference": reference,
+        "occurred_on": timezone.localdate().isoformat(),
+        "amount": amount,
+        **extra,
+    }
+
+
+def _theirs(other_unit):
+    theirs = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=other_unit, code="THEIRS", name="IT", initial_amount=Decimal("777")
+    )
+    supplier = m.Supplier.objects.create(legal_name="Their supplier")
+    commitment = m.FinancialEntry.objects.create(
+        supplier=supplier,
+        appropriation=theirs,
+        description="x",
+        entry_type="COMMITMENT",
+        amount=Decimal("100"),
+        reference="NE-THEIRS",
+        occurred_on=timezone.localdate(),
+        fiscal_year=YEAR,
+    )
+    return theirs, supplier, commitment
+
+
+def test_movement_against_another_units_appropriation_is_refused_like_an_unknown_one(
+    client, unit, other_unit, user_factory
+):
+    theirs, _, _ = _theirs(other_unit)
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    unknown = uuid4()
+
+    def reduce(pk):
+        return _post(
+            client,
+            MOVEMENTS,
+            {
+                "appropriation": str(pk),
+                "kind": "REDUCTION",
+                "amount": "999999999",
+                "occurred_on": timezone.localdate().isoformat(),
+                "reference": "R-1",
+                "reason": "probe",
+            },
+        )
+
+    _same_refusal(reduce(theirs.pk), reduce(unknown), theirs.pk, unknown)
+
+
+def test_transfer_to_another_units_appropriation_is_refused_like_an_unknown_target(
+    client, unit, other_unit, user_factory
+):
+    mine = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=unit, code="MINE", name="IT", initial_amount=Decimal("1000")
+    )
+    theirs = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR + 1, unit=other_unit, code="THEIRS", name="IT", initial_amount=Decimal("777")
+    )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    unknown = uuid4()
+
+    def transfer(pk):
+        return _post(
+            client,
+            MOVEMENTS,
+            {
+                "appropriation": str(mine.pk),
+                "kind": "TRANSFER",
+                "target": str(pk),
+                "amount": "1",
+                "occurred_on": timezone.localdate().isoformat(),
+                "reference": "T-1",
+                "reason": "probe",
+            },
+        )
+
+    foreign, missing = transfer(theirs.pk), transfer(unknown)
+    _same_refusal(foreign, missing, theirs.pk, unknown)
+    assert "fiscal year" not in foreign.content.decode()
+
+
+def test_direct_entry_on_another_units_appropriation_is_refused_like_an_unknown_one(
+    client, unit, other_unit, user_factory
+):
+    theirs, supplier, _ = _theirs(other_unit)
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    unknown = uuid4()
+
+    foreign = _post(client, ENTRIES, _direct_entry(supplier, theirs.pk, "NE-X", amount="999999999"))
+    missing = _post(client, ENTRIES, _direct_entry(supplier, unknown, "NE-X", amount="999999999"))
+
+    _same_refusal(foreign, missing, theirs.pk, unknown)
+
+
+def test_direct_reversal_of_another_units_entry_is_refused_like_an_unknown_one(
+    client, unit, other_unit, user_factory
+):
+    theirs, supplier, commitment = _theirs(other_unit)
+    mine = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=unit, code="MINE", name="IT", initial_amount=Decimal("1000")
+    )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    unknown = uuid4()
+
+    def reverse(pk):
+        return _post(
+            client,
+            ENTRIES,
+            _direct_entry(
+                supplier, mine.pk, "EST-X", entry_type="REVERSAL", amount="999", reversal_of=str(pk)
+            ),
+        )
+
+    _same_refusal(reverse(commitment.pk), reverse(unknown), commitment.pk, unknown)
+    assert not commitment.reversals.exists()
+
+
+def test_direct_entry_budget_item_of_another_units_appropriation_is_refused(
+    client, unit, other_unit, user_factory, planning_case
+):
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    theirs = m.BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit=other_unit,
+        code="THEIRS",
+        name="IT",
+        initial_amount=Decimal("7777"),
+    )
+    type(item).objects.filter(pk=item.pk).update(appropriation=theirs)
+    mine = m.BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year, unit=unit, code="MINE", name="IT", initial_amount=Decimal("10")
+    )
+    supplier = m.Supplier.objects.create(legal_name="Any supplier")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+
+    response = client.post(
+        ENTRIES,
+        {
+            "supplier": str(supplier.pk),
+            "appropriation": str(mine.pk),
+            "budget_item": str(item.pk),
+            "description": "probe",
+            "entry_type": "COMMITMENT",
+            "reference": "NE-ITEM",
+            "occurred_on": timezone.localdate().isoformat(),
+            "amount": "999999999",
+            "fiscal_year": item.fiscal_year,
+        },
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert "does not exist" in response.content.decode() and "7,777" not in response.content.decode()
+
+
+def test_contract_entry_on_another_units_contract_is_refused_like_an_unknown_one(
+    client, unit, other_unit, user_factory
+):
+    foreign_contract = _contract(other_unit, "FOREIGN")
+    for kind, amount, reference in (("COMMITMENT", "700", "NE-1"), ("SETTLEMENT", "300", "NL-1")):
+        m.FinancialEntry.objects.create(
+            contract=foreign_contract,
+            entry_type=kind,
+            amount=Decimal(amount),
+            reference=reference,
+            occurred_on=timezone.localdate(),
+            fiscal_year=YEAR,
+        )
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
+    unknown = uuid4()
+
+    def pay(pk):
+        return _post(
+            client,
+            CONTRACT_ENTRIES,
+            {
+                "contract": str(pk),
+                "entry_type": "PAYMENT",
+                "reference": "OB-X",
+                "occurred_on": timezone.localdate().isoformat(),
+                "amount": "999999",
+            },
+        )
+
+    foreign, missing = pay(foreign_contract.pk), pay(unknown)
+
+    assert foreign.status_code == missing.status_code == 400
+    assert "300" not in foreign.content.decode()
+    assert _detail(foreign).replace(str(foreign_contract.pk), "PK") == _detail(missing).replace(
+        str(unknown), "PK"
+    )
+
+
+def test_confirming_an_import_batch_without_access_answers_the_same_for_any_identifier(client, user_factory):
+    uploader = user_factory(role=Role.CONTRACT_MANAGER)
+    batch = ImportBatch.objects.create(
+        original_name="c.csv", source_hash="4" * 64, source_content=b"x", uploaded_by=uploader, summary={}
+    )
+    client.force_login(user_factory(role=Role.VIEWER))
+
+    existing = client.post(f"/api/v1/operation/imports/{batch.pk}/confirm/")
+    missing = client.post(f"/api/v1/operation/imports/{uuid4()}/confirm/")
+
+    assert existing.status_code == missing.status_code == 403
+
+
+def test_direct_entry_patch_cannot_clear_the_reversal_link(client, unit, user_factory):
+    mine = m.BudgetAppropriation.objects.create(
+        fiscal_year=YEAR, unit=unit, code="MINE", name="IT", initial_amount=Decimal("1000")
+    )
+    supplier = m.Supplier.objects.create(legal_name="Our supplier")
+    entry = {"supplier": supplier, "appropriation": mine, "occurred_on": timezone.localdate()}
+    commitment = m.FinancialEntry.objects.create(
+        **entry,
+        description="x",
+        entry_type="COMMITMENT",
+        amount=Decimal("100"),
+        reference="NE",
+        fiscal_year=YEAR,
+    )
+    reversal = m.FinancialEntry.objects.create(
+        **entry,
+        description="x",
+        entry_type="REVERSAL",
+        amount=Decimal("10"),
+        reference="EST",
+        fiscal_year=YEAR,
+        reversal_of=commitment,
+    )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+
+    response = client.patch(
+        f"{ENTRIES}{reversal.pk}/", {"reversal_of": None}, content_type="application/json"
+    )
+
+    assert response.status_code == 400
+    reversal.refresh_from_db()
+    assert reversal.reversal_of_id == commitment.pk

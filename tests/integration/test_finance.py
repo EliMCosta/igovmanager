@@ -219,7 +219,7 @@ def test_api_entries_cannot_charge_another_units_budget(unit, other_unit, user_f
     supplier = m.Supplier.objects.create(legal_name="Their supplier")
     their_commitment = _direct(supplier, theirs, "COMMITMENT", "100", "NE-THEIRS")
     client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
-    # A reversal is scoped on the original's appropriation, not the one sent.
+    # A reversal of another unit's entry is not offered to the user, whatever appropriation is sent.
     response = client.post(
         "/api/v1/management/finance/entries/",
         {
@@ -234,7 +234,7 @@ def test_api_entries_cannot_charge_another_units_budget(unit, other_unit, user_f
         },
         content_type="application/json",
     )
-    assert response.status_code == 403, response.content
+    assert response.status_code == 400 and "does not exist" in response.content.decode(), response.content
     response = client.post(
         "/api/v1/portfolio/contracts/financial-entries/",
         {
@@ -791,7 +791,7 @@ def test_finance_import_checks_the_appropriation_named_by_the_budget_item(
     header = "entry_type;reference;occurred_on;amount;supplier_tax_id;description;budget_action;budget_category;fiscal_year"
     row = f"COMMITMENT;NE-1;{TODAY};10;TAX-9;Licences;{item.action.code};{item.category};{item.fiscal_year}"
     [result] = finance_imports.import_entries(actor, f"{header}\n{row}".encode(), commit=True)
-    assert "outside the scope" in result["error"]
+    assert result["error"].startswith("Budget item not found")
     assert not theirs.financial_entries.exists()
 
 
@@ -1129,3 +1129,83 @@ def test_labels_say_what_the_balances_and_the_monitoring_type_mean(unit, user_fa
     client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=unit))
     html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
     assert "Uncommitted balance" in html and "Balance available" not in html
+
+
+def _import_preview(actor, header, row):
+    [result] = finance_imports.import_entries(actor, f"{header}\n{row}".encode(), commit=False)
+    return result["error"]
+
+
+def test_csv_import_answers_a_budget_item_of_another_unit_like_an_unknown_one(
+    planning_case, unit, other_unit, user_factory
+):
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    theirs = _appropriation(other_unit, code="THEIRS", fiscal_year=item.fiscal_year, amount="7777")
+    type(item).objects.filter(pk=item.pk).update(appropriation=theirs)
+    m.Supplier.objects.create(legal_name="Direct", tax_id="TAX-9", tax_country="US")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;description;budget_action;budget_category;fiscal_year"
+
+    def commit(action):
+        row = f"COMMITMENT;NE-1;{TODAY};999999999;TAX-9;Licences;{action};{item.category};{item.fiscal_year}"
+        return _import_preview(actor, header, row)
+
+    foreign, unknown = commit(item.action.code), commit("NO-SUCH-ACTION")
+
+    assert foreign.replace(item.action.code, "X") == unknown.replace("NO-SUCH-ACTION", "X")
+    assert "7,777" not in foreign and "not found" in foreign
+
+
+def test_csv_reversal_of_another_units_entry_answers_like_an_unknown_reference(
+    unit, other_unit, user_factory
+):
+    theirs = _appropriation(other_unit, code="THEIRS", amount="100000")
+    supplier = m.Supplier.objects.create(legal_name="Their supplier", tax_id="TAX-F", tax_country="US")
+    _direct(supplier, theirs, "COMMITMENT", "7777", "NE-F")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;reversal_of"
+
+    def reverse(reference, amount):
+        return _import_preview(actor, header, f"REVERSAL;EST-1;{TODAY};{amount};TAX-F;{reference}")
+
+    unknown = reverse("NE-NOPE", "10")
+
+    assert unknown.startswith("Original entry not found")
+    for amount in ("10", "7776", "7778"):
+        assert reverse("NE-F", amount).replace("NE-F", "REF") == unknown.replace("NE-NOPE", "REF")
+
+
+def test_csv_reversal_of_own_direct_entry_still_works(unit, user_factory):
+    mine = _appropriation(unit)
+    supplier = m.Supplier.objects.create(legal_name="Our supplier", tax_id="TAX-M", tax_country="US")
+    _direct(supplier, mine, "COMMITMENT", "100", "NE-M")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;reversal_of"
+
+    assert _import_preview(actor, header, f"REVERSAL;EST-1;{TODAY};40;TAX-M;NE-M") == ""
+
+
+def test_direct_entry_form_offers_no_budget_item_of_another_units_appropriation(
+    planning_case, unit, other_unit
+):
+    from governance.forms import DirectFinancialEntryForm
+
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    mine = _appropriation(unit, code="MINE", fiscal_year=item.fiscal_year)
+    theirs = _appropriation(other_unit, code="THEIRS", fiscal_year=item.fiscal_year)
+    scoped = m.BudgetAppropriation.objects.filter(pk=mine.pk)
+
+    def offered(appropriation):
+        type(item).objects.filter(pk=item.pk).update(appropriation=appropriation)
+        form = DirectFinancialEntryForm(appropriations=scoped)
+        return list(form.fields["budget_item"].queryset)
+
+    assert offered(theirs) == []
+    assert offered(mine) == [item]
+    assert offered(None) == [item]

@@ -6,11 +6,19 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
 from core.models import CapabilityCode
-from core.permissions import has_action_capability
+from core.permissions import authorized_queryset, has_action_capability
 from governance.api import ScopedModelViewSet, _request_action
-from governance.models import BudgetAppropriation, BudgetMovement, FinancialEntry, FinancialForecast, Supplier
+from governance.models import (
+    BudgetAppropriation,
+    BudgetMovement,
+    Contract,
+    FinancialEntry,
+    FinancialForecast,
+    PlanningBudgetItem,
+    Supplier,
+)
 from governance.models.contracts import RECORDED_ENTRY_MESSAGE
-from governance.serializers import ValidatedModelSerializer
+from governance.serializers import ValidatedModelSerializer, WriteScopedRelationsMixin
 from governance.services import finance
 
 BUDGET = CapabilityCode.BUDGET_MANAGE
@@ -48,23 +56,44 @@ class BudgetAppropriationSerializer(_ModelErrors, ValidatedModelSerializer):
         return str(obj.available())
 
 
-class BudgetMovementSerializer(_ModelErrors, ValidatedModelSerializer):
+class BudgetMovementSerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):
+    def scoped_relations(self, user, action):
+        # A movement changes the credit of both appropriations: it needs "update" on each.
+        appropriations = finance.appropriations_for(user, "update")
+        return {"appropriation": appropriations, "target": appropriations}
+
     class Meta:
         model = BudgetMovement
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class FinancialForecastSerializer(_ModelErrors, ValidatedModelSerializer):
+class FinancialForecastSerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):
+    def scoped_relations(self, user, action):
+        return {
+            "appropriation": finance.appropriations_for(user, action),
+            "contract": authorized_queryset(
+                Contract.objects.all(), user, "unit_id", roles=finance.roles(action, BUDGET)
+            ),
+        }
+
     class Meta:
         model = FinancialForecast
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class DirectEntrySerializer(_ModelErrors, ValidatedModelSerializer):
+class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):
     supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.all())
     appropriation = serializers.PrimaryKeyRelatedField(queryset=BudgetAppropriation.objects.all())
+
+    def scoped_relations(self, user, action):
+        appropriations = finance.appropriations_for(user, action)
+        return {
+            "appropriation": appropriations,
+            "reversal_of": finance.entries_for(user, action),
+            "budget_item": finance.items_within(PlanningBudgetItem.objects.all(), appropriations),
+        }
 
     class Meta:
         model = FinancialEntry

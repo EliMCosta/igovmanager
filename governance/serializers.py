@@ -147,6 +147,32 @@ class ValidatedModelSerializer(SemVerSerializerMixin, PortfolioReferencesMixin, 
         return attrs
 
 
+class WriteScopedRelationsMixin:
+    """Relations accept only records the user may write to.
+
+    Model validation runs before the view authorizes the write: it must never read a record of another
+    unit, whose balances its messages would state. Such a record fails as a missing one.
+    """
+
+    def scoped_relations(self, user, action: str) -> dict:
+        """Field name -> queryset the field may resolve."""
+        raise NotImplementedError
+
+    def get_fields(self):
+        from governance.api import _request_action
+
+        fields = super().get_fields()
+        request, view = self.context.get("request"), self.context.get("view")
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            for name, queryset in self.scoped_relations(
+                user, _request_action(view, request) or "create"
+            ).items():
+                if name in fields:
+                    fields[name].queryset = queryset
+        return fields
+
+
 class ImmutableParentSerializerMixin(SemVerSerializerMixin, PortfolioReferencesMixin):
     immutable_parent_fields: tuple[str, ...] = ()
 
@@ -1042,9 +1068,15 @@ class ContractInstrumentSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class FinancialEntrySerializer(ValidatedModelSerializer):
+class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializer):
     # Expenses without a contract use the budget and finance API.
     contract = serializers.PrimaryKeyRelatedField(queryset=Contract.objects.all())
+
+    def scoped_relations(self, user, action):
+        from governance.api import _required_action_capabilities
+
+        roles = _required_action_capabilities(self.context["view"], self.context["request"])
+        return {"contract": authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)}
 
     def create(self, validated_data):
         try:

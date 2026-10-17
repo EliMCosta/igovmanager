@@ -171,6 +171,11 @@ def in_force_items():
     ).exclude(plan_revision__plan__kind=m.ICTPlanKind.STRATEGIC)
 
 
+def items_within(items, appropriations):
+    """Plan budget items that name no appropriation, or one of ``appropriations``."""
+    return items.filter(Q(appropriation__isnull=True) | Q(appropriation__in=appropriations))
+
+
 def signed_amount():
     """An entry's effect on its type: reversals subtract."""
     return Case(When(entry_type=T.REVERSAL, then=-F("amount")), default=F("amount"), output_field=MONEY)

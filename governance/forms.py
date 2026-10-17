@@ -1914,11 +1914,16 @@ class DirectFinancialEntryForm(FinancialEntryForm):
             appropriation__in=appropriations,
             entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],
         ).exclude(pk=self.instance.pk)
+        from governance.services.finance import items_within
+
         self._limit_budget_items(
-            PlanningBudgetItem.objects.filter(
-                plan_revision__state="APPROVED",
-                fiscal_year__in=appropriations.values("fiscal_year"),
-                action__isnull=False,
+            items_within(
+                PlanningBudgetItem.objects.filter(
+                    plan_revision__state="APPROVED",
+                    fiscal_year__in=appropriations.values("fiscal_year"),
+                    action__isnull=False,
+                ),
+                appropriations,
             )
             .exclude(plan_revision__plan__kind="STRATEGIC")
             .select_related("action")
