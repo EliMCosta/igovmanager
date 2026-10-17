@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils.translation import gettext, gettext_lazy
 
@@ -18,7 +18,10 @@ class BudgetAppropriation(TimeStampedUUIDModel):
     """Credit authorized for a fiscal year: commitments consume it, plan budget items fit within it."""
 
     # ponytail: the fiscal year is the calendar year, as everywhere else in the ledger.
-    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Fiscal year"))
+    fiscal_year = models.PositiveSmallIntegerField(
+        verbose_name=gettext_lazy("Fiscal year"),
+        validators=[MinValueValidator(2000), MaxValueValidator(2100)],
+    )
     unit = models.ForeignKey(
         "core.OrganizationUnit",
         on_delete=models.PROTECT,

@@ -71222,3 +71222,6 @@ msgstr "Um evento intermediário simples não pode ser executado na plataforma: 
 
 msgid "The role {role} cannot carry out tasks: choose a role that can."
 msgstr "O papel {role} não pode executar tarefas: escolha um papel que possa."
+
+msgid "The fiscal year cannot be later than the year of the entry date."
+msgstr "O exercício não pode ser posterior ao ano da data do lançamento."

@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -61,7 +62,13 @@ def test_linked_contracts_must_charge_an_eligible_item(charged):
         financial_entry(contract, "COMMITMENT", "10", "NE-NONE", fiscal_year=item.fiscal_year)
     with pytest.raises(ValidationError, match="budget item"):
         financial_entry(
-            contract, "COMMITMENT", "10", "NE-YEAR", budget_item=item, fiscal_year=item.fiscal_year + 1
+            contract,
+            "COMMITMENT",
+            "10",
+            "NE-YEAR",
+            budget_item=item,
+            occurred_on=date(item.fiscal_year + 1, 1, 5),
+            fiscal_year=item.fiscal_year + 1,
         )
     unlinked = _second_contract(contract, "BUDGET-FREE")
     with pytest.raises(ValidationError, match="budget item"):
@@ -203,7 +210,7 @@ def test_monitoring_freezes_contract_amounts_and_panels_add_them(charged, client
     period = revision.monitoring_periods.order_by("period_start").first()
     m.PlanningBudgetItem.objects.filter(pk=item.pk).update(fiscal_year=period.period_end.year)
     item.refresh_from_db()
-    day = {"occurred_on": period.period_start}
+    day = {"occurred_on": period.period_end}
     _entry(contract, "COMMITMENT", "30000", "NE-1", item, **day)
     _entry(contract, "SETTLEMENT", "20000", "NL-1", item, **day)
     m.PlanningBudgetExecution.objects.create(

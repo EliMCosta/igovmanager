@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 
 from core.admin import CapabilityAdminMixin
@@ -211,8 +212,28 @@ admin.site.register(ContractInstrument, InspectionDataAdmin)
 admin.site.register(ContractAssignment, InspectionDataAdmin)
 
 
+class FinancialEntryAdminForm(forms.ModelForm):
+    """A blank fiscal year follows the entry date, as in the entry forms."""
+
+    class Meta:
+        model = FinancialEntry
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["fiscal_year"].required = False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
+            cleaned_data["fiscal_year"] = cleaned_data["occurred_on"].year
+        return cleaned_data
+
+
 @admin.register(FinancialEntry)
 class FinancialEntryAdmin(InspectionDataAdmin):
+    form = FinancialEntryAdminForm
+
     # Expenses without a contract belong to budget and finance, scoped by appropriation, not here.
     def get_queryset(self, request):
         return super().get_queryset(request).filter(contract__isnull=False)

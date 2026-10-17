@@ -1225,3 +1225,128 @@ def test_direct_entry_form_offers_no_budget_item_of_another_units_appropriation(
     assert offered(theirs) == []
     assert offered(mine) == [item]
     assert offered(None) == [item]
+
+
+def test_fiscal_year_zero_no_longer_switches_the_ledger_rules_off(unit):
+    contract = _contract(unit, number="ZERO-1")
+    with pytest.raises(ValidationError, match="exceeds what this contract has recognized"):
+        financial_entry(contract, "PAYMENT", "500", "PAY-ZERO", fiscal_year=YEAR)
+    with pytest.raises(ValidationError, match="fiscal_year"):
+        financial_entry(contract, "PAYMENT", "500", "PAY-ZERO", fiscal_year=0)
+    assert not m.FinancialEntry.objects.exists()
+
+
+@pytest.mark.parametrize("year", [1999, 2101])
+def test_fiscal_years_outside_2000_2100_are_refused(unit, year):
+    with pytest.raises(ValidationError, match="fiscal_year"):
+        _appropriation(unit, fiscal_year=year)
+    with pytest.raises(ValidationError, match="fiscal_year"):
+        financial_entry(_contract(unit, number="RANGE-1"), "COMMITMENT", "10", "NE-R", fiscal_year=year)
+
+
+def test_an_entry_cannot_be_charged_to_a_later_fiscal_year_than_its_date(unit):
+    contract = _contract(unit, number="LATE-1")
+    with pytest.raises(ValidationError, match="cannot be later than the year of the entry date"):
+        financial_entry(contract, "COMMITMENT", "10", "NE-F", fiscal_year=YEAR + 1)
+    # An earlier fiscal year stays allowed: January pays what December committed.
+    financial_entry(contract, "COMMITMENT", "10", "NE-P", fiscal_year=YEAR - 1)
+    # A reversal keeps its original's year, even dated years after it.
+    original = financial_entry(contract, "COMMITMENT", "10", "NE-O", fiscal_year=YEAR)
+    reversal = financial_entry(
+        contract,
+        "REVERSAL",
+        "5",
+        "NE-O-R",
+        reversal_of=original,
+        occurred_on=date(YEAR + 2, 1, 5),
+        fiscal_year=YEAR + 2,
+    )
+    assert reversal.fiscal_year == YEAR
+
+
+def test_a_recorded_entry_of_a_later_fiscal_year_still_takes_a_text_edit(unit):
+    entry = financial_entry(_contract(unit, number="LEGACY-1"), "COMMITMENT", "10", "NE-L")
+    m.FinancialEntry.objects.filter(pk=entry.pk).update(fiscal_year=YEAR + 1)
+    entry.refresh_from_db()
+    entry.notes = "Corrected note"
+    entry.save()
+
+
+def test_csv_import_applies_the_ledger_rules_to_year_zero_and_refuses_non_ascii_digits(unit, user_factory):
+    _appropriation(unit)
+    m.Supplier.objects.create(legal_name="Direct", tax_id="TAX-1", tax_country="US")
+    contract = _contract(unit, number="FIN-9")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;description;appropriation;fiscal_year;contract"
+    rows = [
+        f"PAYMENT;PAY-0;{TODAY};500;;;;0;FIN-9/{YEAR}",
+        f"COMMITMENT;NE-S;{TODAY};10;TAX-1;x;IT-01;²;",
+        f"COMMITMENT;NE-C;{TODAY};10;;;;;FIN-9/²",
+        f"COMMITMENT;NE-F;{TODAY};10;;;;{YEAR + 1};FIN-9/{YEAR}",
+        f"COMMITMENT;NE-LOW;{TODAY};10;TAX-1;x;IT-01;1999;",
+        f"COMMITMENT;NE-OK;{TODAY};10;TAX-1;x;IT-01;0;",
+    ]
+    results = finance_imports.import_entries(actor, "\n".join([header, *rows]).encode(), commit=False)
+    assert [bool(result["error"]) for result in results] == [True, True, True, True, True, False]
+    assert "exceeds what this contract has recognized" in results[0]["error"]
+    assert "Invalid fiscal year" in results[1]["error"]
+    assert "later than the year of the entry date" in results[3]["error"]
+    finance_imports.import_entries(actor, "\n".join([header, rows[-1]]).encode(), commit=True)
+    assert list(m.FinancialEntry.objects.values_list("reference", "fiscal_year")) == [("NE-OK", YEAR)]
+    assert contract.paid_amount == 0
+
+
+def test_admin_ledger_form_applies_the_ledger_rules_to_year_zero_and_blank(client, user_factory, unit):
+    contract = _contract(unit, number="ADM-1")
+    staff = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    staff.is_staff = True
+    staff.save(update_fields=["is_staff"])
+    client.force_login(staff)
+    data = {
+        "contract": str(contract.pk),
+        "entry_type": "PAYMENT",
+        "reference": "ADM-Z",
+        "occurred_on": TODAY.isoformat(),
+        "amount": "500",
+        "fiscal_year": "0",
+        "process_reference": "",
+        "notes": "",
+        "description": "",
+    }
+    url = reverse("admin:governance_financialentry_add")
+    for year in ("0", "", "1999"):
+        assert client.post(url, {**data, "fiscal_year": year}).status_code == 200
+    assert not m.FinancialEntry.objects.exists()
+    assert client.post(url, {**data, "entry_type": "COMMITMENT", "fiscal_year": ""}).status_code == 302
+    assert m.FinancialEntry.objects.get(reference="ADM-Z").fiscal_year == YEAR
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "management:finance",
+        "management:finance-appropriation-list",
+        "management:finance-accrual",
+        "management:finance-cash",
+        "management:finance-carryover",
+        "management:finance-entry-list",
+        "management:finance-export-appropriations",
+        "management:finance-export-projection",
+    ],
+)
+def test_finance_pages_treat_a_non_ascii_digit_year_as_no_year(unit, user_factory, client, name):
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    assert client.get(reverse(name), {"year": "²"}).status_code == 200
+
+
+def test_contract_page_treats_a_non_ascii_digit_year_as_no_year(unit, user_factory, client):
+    contract = _contract(unit, number="YEAR-1")
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    assert (
+        client.get(reverse("management:contract-detail", args=[contract.pk]), {"year": "²"}).status_code
+        == 200
+    )
+
+
+def test_ledger_filter_ignores_a_non_ascii_digit_year():
+    assert list(finance.filter_entries(m.FinancialEntry.objects.all(), year="²")) == []

@@ -46,7 +46,11 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 def _year(request: HttpRequest) -> int:
     value = request.GET.get("year", "")
-    return int(value) if value.isdigit() and 2000 <= int(value) <= 2100 else timezone.localdate().year
+    return (
+        int(value)
+        if value.isascii() and value.isdigit() and 2000 <= int(value) <= 2100
+        else timezone.localdate().year
+    )
 
 
 def _year_choices(year: int):
@@ -400,7 +404,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
         "management/finance_entry_list.html",
         _context(
             request,
-            int(year) if year.isdigit() else current,
+            int(year) if year.isascii() and year.isdigit() else current,
             "entries",
             page=page,
             readable_contract_ids=_readable_contracts(request.user),

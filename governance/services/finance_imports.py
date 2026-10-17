@@ -125,9 +125,10 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
     if not amount.is_finite():
         raise ValidationError(gettext("Invalid amount: {value0}.").format(value0=data["amount"]))
     occurred_on = _date(data["occurred_on"], gettext("date"))
-    if data.get("fiscal_year", "") and not data["fiscal_year"].isdigit():
+    if data.get("fiscal_year", "") and not (data["fiscal_year"].isascii() and data["fiscal_year"].isdigit()):
         raise ValidationError(gettext("Invalid fiscal year: {value0}.").format(value0=data["fiscal_year"]))
-    fiscal_year = int(data["fiscal_year"]) if data.get("fiscal_year") else occurred_on.year
+    # Blank or 0 follows the entry date, as in the entry forms.
+    fiscal_year = int(data.get("fiscal_year") or 0) or occurred_on.year
     entry = m.FinancialEntry(
         entry_type=entry_type,
         reference=data["reference"],
@@ -147,7 +148,9 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
         code, _, year = number.partition("/")
         contracts = contracts_for(user).filter(number=code)
         contracts = (
-            contracts.filter(year=int(year)) if year.isdigit() else contracts.filter(year__isnull=True)
+            contracts.filter(year=int(year))
+            if year.isascii() and year.isdigit()
+            else contracts.filter(year__isnull=True)
         )
         contract = contracts.first()
         if contract is None:

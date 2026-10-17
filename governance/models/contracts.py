@@ -745,7 +745,10 @@ class FinancialEntry(TimeStampedUUIDModel):
     reference = models.CharField(max_length=100, verbose_name=gettext_lazy("Reference"))
     occurred_on = models.DateField(verbose_name=gettext_lazy("Date of occurrence"))
     amount = MoneyField(max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Amount"))
-    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Fiscal year"))
+    fiscal_year = models.PositiveSmallIntegerField(
+        verbose_name=gettext_lazy("Fiscal year"),
+        validators=[MinValueValidator(2000), MaxValueValidator(2100)],
+    )
     process_reference = models.CharField(
         max_length=100, blank=True, verbose_name=gettext_lazy("Case reference")
     )
@@ -943,6 +946,21 @@ class FinancialEntry(TimeStampedUUIDModel):
             ):
                 raise ValidationError(gettext(RECORDED_ENTRY_MESSAGE))
         if self.entry_type != FinancialEntryType.REVERSAL:
+            # Earlier years stay allowed (January pays December's commitment). A recorded entry keeps its year.
+            if (
+                self._state.adding
+                and self.entry_type != FinancialEntryType.ADJUSTMENT
+                and self.fiscal_year is not None
+                and self.occurred_on
+                and self.fiscal_year > self.occurred_on.year
+            ):
+                raise ValidationError(
+                    {
+                        "fiscal_year": gettext(
+                            "The fiscal year cannot be later than the year of the entry date."
+                        )
+                    }
+                )
             self._clean_charges()
             self._clean_accrual()
 
@@ -1062,7 +1080,7 @@ class FinancialEntry(TimeStampedUUIDModel):
             raise ValidationError(
                 {"supplier": gettext("A contract entry takes its supplier from the contract.")}
             )
-        if not self.fiscal_year:
+        if self.fiscal_year is None:
             return
         previous = None if self._state.adding else type(self).objects.filter(pk=self.pk).first()
         unchanged = previous is not None and previous.budget_item_id == self.budget_item_id

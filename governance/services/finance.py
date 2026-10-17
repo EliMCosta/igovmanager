@@ -111,7 +111,7 @@ def filter_entries(entries, *, year="", entry_type="", query="", scope="", item=
         # A plan budget item and its earlier revisions; an unknown item lists nothing.
         found = m.PlanningBudgetItem.objects.filter(pk=item).first() if _is_uuid(item) else None
         entries = entries.filter(budget_item__in=m.budget_item_lineage(found)) if found else entries.none()
-    if str(year).isdigit():
+    if str(year).isascii() and str(year).isdigit():
         entries = entries.filter(fiscal_year=int(year))
     if entry_type:
         entries = entries.filter(entry_type=entry_type)
