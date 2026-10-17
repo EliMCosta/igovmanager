@@ -218,7 +218,8 @@ def _settings(graph, ident, names, unit):
     if call.get("process"):
         add(_("Calls"), names["process"].get(call["process"], call["process"]))
     elif call.get("task_template"):
-        add(_("Calls"), _("Task template · {name}").format(name=names["template"].get(call["task_template"])))
+        template = call["task_template"]
+        add(_("Calls"), _("Task template · {name}").format(name=names["template"].get(template, template)))
     if kind in {"userTask", "manualTask"} or call.get("task_template"):  # a template's task: as its lane says
         add(_("Performer"), _performer(task.get("performer", (lane or {}).get("performer")), names, lane))
         add(_("Unit"), unit_name(task.get("unit", (lane or {}).get("unit"))))
