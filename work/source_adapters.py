@@ -302,7 +302,7 @@ _register_grc_adapters()
 
 
 class FlowStepAdapter:
-    """Steps of a configurable flow: operational work, visible to whoever may execute it."""
+    """Steps of a configurable flow: seen by the step's assignee or pool and by readers of the run's record."""
 
     source_type = "work.flowrun"
 
@@ -310,10 +310,29 @@ class FlowStepAdapter:
         return "CONTEXT"
 
     def can_view(self, *, user, task) -> bool:
-        return True
+        from .flow_models import FlowRun
+        from .permissions import user_meets_task_requirement
+
+        if task.assignee_id == user.pk or (
+            (task.required_role_id or task.required_capability_id) and user_meets_task_requirement(user, task)
+        ):
+            return True
+        run = FlowRun.objects.filter(steps__task_id=task.pk).first()
+        flow_type = run.flow if run else None
+        subject = flow_type.model.objects.filter(pk=run.subject_id).first() if flow_type else None
+        return subject is not None and flow_type.can_view(user=user, subject=subject)
 
     def visibility_q(self, *, user, grants):
-        return Q(), Q(pk__in=[])
+        from django.db.models import Exists, OuterRef
+
+        from .flow_models import FlowRunStep
+        from .flows import subject_visible_runs
+
+        visible = Q(assignee_id=user.pk) | Exists(
+            FlowRunStep.objects.filter(task_id=OuterRef("pk"), run__in=subject_visible_runs(user))
+        )
+        # Pool tasks are checked one by one in can_view (their pool members see them).
+        return visible, Q(required_role__isnull=False) | Q(required_capability__isnull=False)
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         # The run froze the template's responsibility; local reassignment is allowed.

@@ -252,8 +252,7 @@ def _subject(flow_type_code, subject_id):
 
 
 def _require_view(user, run, flow_type, subject):
-    if run.owner_id == user.pk or flows.visible_runs(user).filter(pk=run.pk).exists():
-        return
+    # The run follows its subject: whoever cannot read the record does not see its flow either.
     if subject is None or not flow_type.can_view(user=user, subject=subject):
         raise PermissionDenied
 

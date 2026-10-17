@@ -167,7 +167,8 @@ def test_activity_picker_offers_only_open_unlinked_execution_work(linked_task, u
 def test_activity_origin_filter_names_every_origin(linked_task, unit, client):
     actor, planner, action, _task, _project = linked_task
     # A synced task without a module domain (a flow step) is grouped by its origin, not under "module:".
-    step = create_task(actor=actor, title="Flow step", assignee=actor, unit=unit)
+    # Assigned to the reader: a flow step is seen by its assignee or by readers of its run's record.
+    step = create_task(actor=actor, title="Flow step", assignee=planner, unit=unit)
     Task.objects.filter(pk=step.pk).update(
         source_managed=True, source_type="work.flowrun", source_key="step-1", domain=""
     )

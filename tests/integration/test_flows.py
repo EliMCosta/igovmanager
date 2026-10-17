@@ -1333,3 +1333,55 @@ def test_a_hand_typed_renewal_start_records_the_decision_before_the_flow_and_the
     contract.refresh_from_db()
     # The flow done, the contract stays renewing until the addendum extends the term.
     assert str(contract_next_action(contract, manager)["action"]) == "Formalize the renewal instrument"
+
+
+def test_a_restricted_procurement_flow_stays_with_who_sees_the_demand(client, unit, user_factory):
+    from core.models import RoleAssignment
+    from governance.models import PlanningProcurement
+    from tests.support.planning_value import demand
+
+    def planner():
+        user = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+        RoleAssignment.objects.create(user=user, role=Role.GOVERNANCE_MANAGER, unit=unit)
+        return user
+
+    owner, colleague = planner(), planner()
+    procurement = PlanningProcurement.objects.create(
+        demand=demand(owner, unit, visibility="RESTRICTED", title="Restricted demand"),
+        title="SECRET-PROCUREMENT-TITLE",
+        fiscal_year=2026,
+        pca_reference="PCA-1",
+        dfd_url="https://example.org/dfd",
+        external_url="https://example.org/procurement",
+    )
+    flows.save_template(
+        FlowTemplate(flow_type="procurement", name="Procurement flow", safety_margin_days=1, is_default=True),
+        [
+            {"instance": FlowTemplateStep(position=1, title="Prepare", duration_days=2, assignee=owner)},
+            {"instance": FlowTemplateStep(position=2, title="Review", duration_days=1, assignee=colleague)},
+        ],
+    )
+    run = flows.start_run(actor=owner, flow_type_code="procurement", subject=procurement, today=MONDAY)
+    prepare, review = (run.steps.get(position=position).task for position in (1, 2))
+    detail = reverse("management:flow-run-detail", args=[run.pk])
+    client.force_login(owner)
+    assert detail in client.get(reverse("management:flow-run-list"), {"state": ""}).content.decode()
+    client.force_login(colleague)
+    assert (
+        "SECRET-PROCUREMENT-TITLE"
+        not in client.get(reverse("management:flow-run-list"), {"state": ""}).content.decode()
+    )
+    assert client.get(detail).status_code in {403, 404}
+    assert client.get(
+        reverse("management:flow-run-start", args=["procurement", procurement.pk])
+    ).status_code in {403, 404}
+    client.post(reverse("management:flow-run-cancel", args=[run.pk]), {"reason": "Colleague cancels"})
+    run.refresh_from_db()
+    assert run.state == FlowRunState.RUNNING
+    # A step's assignee keeps their own task, not the others.
+    assert client.get(reverse("management:task-detail", args=[review.pk])).status_code == 200
+    assert client.get(reverse("management:task-detail", args=[prepare.pk])).status_code in {403, 404}
+    bystander = user_factory(role=Role.PROJECT_MANAGER, unit=unit)  # Manages the unit's tasks, no planning.
+    client.force_login(bystander)
+    assert client.get(reverse("management:task-detail", args=[prepare.pk])).status_code in {403, 404}
+    assert "SECRET-PROCUREMENT-TITLE" not in client.get(reverse("management:task-list")).content.decode()

@@ -341,8 +341,9 @@ def test_manual_manager_authorization_is_bounded_before_pagination(
     grant_work_management(manager)
     Task.objects.bulk_create([Task(title=f"Other person's task {i}", assignee=other) for i in range(40)])
     # A manager with read/update authority can see these manual tasks, without
-    # loading the whole result set to repeat the same authorization per row.
-    with django_assert_max_num_queries(8):
+    # loading the whole result set to repeat the same authorization per row (flow steps resolve
+    # the flow records the manager reads once).
+    with django_assert_max_num_queries(10):
         result = list(task_queryset_for_user(manager, managed_only=managed_only)[:10])
     assert len(result) == 10
     assert all(can_view_task(manager, task) and can_manage_task(manager, task) for task in result)

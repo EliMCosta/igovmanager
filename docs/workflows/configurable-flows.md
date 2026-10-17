@@ -59,7 +59,7 @@ A completed renewal flow does not end the renewal: the contract stays "Renewing"
 
 The run is **late** when the projected end is after the target date. It is **at risk** when the slack before the target is below the safety margin. The run owner and the record's responsible people are notified when the status gets worse. A run completes when all its tasks are closed. Ticking "default" on a template replaces the current default of its type, and the save message names the template it replaced.
 
-**Latest start.** For types that report records needing a flow (contract renewal), the latest start is the target date minus the critical path minus the safety margin, in working days. Responsible people are alerted 30, 7 and 0 days before the latest start, and again after it has passed. Overdue starts are listed under **Tasks → Flows**, which also lists the runs visible to the user.
+**Latest start.** For types that report records needing a flow (contract renewal), the latest start is the target date minus the critical path minus the safety margin, in working days. Responsible people are alerted 30, 7 and 0 days before the latest start, and again after it has passed. Overdue starts are listed under **Tasks → Flows**, which also lists the runs visible to the user. A run, its start and its cancellation follow the record: whoever cannot read the record (a procurement of a restricted demand, for instance) does not see the run, and a step's task stays visible to its assignee or pool only.
 
 A flow is cancelled, together with its open tasks, in these cases:
 
@@ -84,6 +84,7 @@ class ChangeRequestFlow:
     def target_date(self, subject): ...      # default target, or None
     def unit_id(self, subject): ...          # scope for permissions and default step unit
     def url(self, subject): ...              # the subject page
+    def visible_subjects(self, user): ...    # subjects the user reads; runs, starts and steps follow them
     def can_view(self, *, user, subject): ...
     def is_open(self, subject): ...          # False: the running flow is cancelled
     def on_start(self, run, *, actor): ...   # optional side effect

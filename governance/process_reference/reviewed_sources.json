@@ -189,7 +189,7 @@
     "governance/services/imports.py#stage_import_batch": "0665b263aced8e1eedef91d0ebc270d56834538e674ed6502d6c55b1ddad7f73"
   },
   "contract-renewal": {
-    "governance/flow_types.py#ContractRenewalFlow": "298eca56c7b88a0e4114d444e4e27ea8af87d007e574a19226ed6e8993fa31f9",
+    "governance/flow_types.py#ContractRenewalFlow": "6ea80e7af1951ef9c9299ca06122ddbe59eaaccb876fea6994aa2528618546f6",
     "governance/jobs.py#renewal_alerts": "5c7a70e3dd64468f564c57e69fda08e6b58c70eb4b953feed88c0b9dfc9f8726",
     "governance/management_views/contracts.py#contract_edit": "b72c053a67f0901dad883137d1bcead9b3b3bc7d1de7d019db96f0007f764e74",
     "governance/management_views/contracts.py#contract_renewal_request": "1df15ec40c2d236b8f712f4c3e5987bf1d8d1af9e6eec814e474cab53179cf23",
@@ -515,7 +515,7 @@
     "governance/services/releases.py#create_process_version": "d915145aaa0239f8761d90ec04e9169c86040c0b1fdce2599a0c7452433f2d1c"
   },
   "procurement-flow": {
-    "governance/flow_types.py#ProcurementFlow": "7ec7c7a0e6eb3cbb925e35559aabfb808f7da0eb720fcc22bc1756c48a09b661",
+    "governance/flow_types.py#ProcurementFlow": "bea0c3d2ab11264545e116ae2a0981c80e80c5419bc6e52cc8f4530c3772c9fb",
     "governance/planning_value_models.py#PlanningProcurement": "55726a08515f121ba6221eee8b75ca5038015364007686a5347465f3197be165",
     "governance/services/planning_assurance.py#procurement_issues": "ed23079d4b6e01d4439a86ee4aa3ecc36aa7fb86e72132c1999c45a5a028a3ff",
     "governance/services/planning_assurance.py#require_procurement": "37e2f02b445ebdc1c8a92c646a529fb683e62bb01fa3fd42e5adc8e449b1ba23",

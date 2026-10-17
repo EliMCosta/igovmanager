@@ -32,10 +32,14 @@ class ProcurementFlow:
     def url(self, subject):
         return reverse("management:planning-value-detail", args=["procurements", subject.pk])
 
-    def can_view(self, *, user, subject):
+    def visible_subjects(self, user):
         from governance.services.planning_value import visible
 
-        return visible(user, self.model).filter(pk=subject.pk).exists()
+        # A restricted demand's procurement stays with the readers the demand names.
+        return visible(user, self.model)
+
+    def can_view(self, *, user, subject):
+        return self.visible_subjects(user).filter(pk=subject.pk).exists()
 
     def is_open(self, subject):
         # Steps after the award (e.g. follow-up) keep running once the procurement is contracted.
@@ -78,8 +82,11 @@ class ContractRenewalFlow:
     def url(self, subject):
         return reverse("management:contract-detail", args=[subject.pk])
 
+    def visible_subjects(self, user):
+        return scope_queryset(self.model.objects.all(), user)
+
     def can_view(self, *, user, subject):
-        return scope_queryset(self.model.objects.filter(pk=subject.pk), user).exists()
+        return self.visible_subjects(user).filter(pk=subject.pk).exists()
 
     def is_open(self, subject):
         from governance.models import ContractRenewalDecision

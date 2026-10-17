@@ -16,8 +16,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
-from django.db.models import F, Q, prefetch_related_objects
+from django.db import IntegrityError, connection, transaction
+from django.db.models import CharField, F, Q, Value, prefetch_related_objects
+from django.db.models.functions import Cast, Replace
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -354,7 +355,9 @@ def step_statistics(template: FlowTemplate, *, limit: int = 2000) -> dict[str, d
 
 def can_operate(actor, flow_type, subject) -> bool:
     unit_id = flow_type.unit_id(subject) or ""
-    return has_action_capability(actor, flow_type.operate_capability, "update", unit_id=str(unit_id))
+    return has_action_capability(
+        actor, flow_type.operate_capability, "update", unit_id=str(unit_id)
+    ) and flow_type.can_view(user=actor, subject=subject)
 
 
 def require_operate(actor, flow_type, subject):
@@ -867,8 +870,26 @@ def overdue_starts(user, *, today=None, limit=50) -> list[dict]:
     return rows
 
 
+def subject_visible_runs(user):
+    """Runs whose subject the user may read (the flow type's ``visible_subjects``)."""
+    postgres = connection.vendor == "postgresql"
+    condition = Q(pk__in=[])
+    for code, flow_type in flow_types().items():
+        subjects = flow_type.visible_subjects(user)
+        if postgres:  # uuid::varchar is str(uuid), so the database compares them
+            match = Q(subject_id__in=subjects.annotate(_subject=Cast("pk", CharField())).values("_subject"))
+        else:  # SQLite stores UUIDs as their hex digits, without dashes
+            match = Q(_subject_hex__in=subjects.values("pk"))
+        condition |= Q(flow_type=code) & match
+    runs = FlowRun.objects.all()
+    if not postgres:
+        runs = runs.annotate(_subject_hex=Replace("subject_id", Value("-"), Value("")))
+    return runs.filter(condition)
+
+
 def visible_runs(user):
-    """Runs the user owns or whose unit the user reads with the flow type's capability."""
+    """Runs the user owns or whose unit the user reads with the flow type's capability, of subjects
+    the user may read."""
     condition = Q(owner=user)
     for code, flow_type in flow_types().items():
         scoped = authorized_queryset(
@@ -878,4 +899,4 @@ def visible_runs(user):
             capability=flow_type.operate_capability,
         )
         condition |= Q(pk__in=scoped.values("pk"))
-    return FlowRun.objects.filter(condition)
+    return subject_visible_runs(user).filter(condition)
