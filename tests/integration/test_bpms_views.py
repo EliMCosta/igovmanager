@@ -89,7 +89,10 @@ def test_the_start_button_and_page_follow_permission_and_blockers(client, actors
     assert f'href="{start_url}?element=SE-0601">Start instance</a>' in page
     form = client.get(start_url).content.decode()
     assert 'name="business_key"' in form and "Reference (optional)" in form and 'name="test"' in form
-    assert "Its tasks go to the real performers, titled “Test · …”; its notices reach only you." in form
+    assert (
+        "Its tasks go to the real performers, titled “Test · …”; its notify steps reach only you, and its "
+        "incidents also the process owner." in form
+    )
     # The reference names the case wherever its tasks are listed and in the audit trail.
     assert (
         escape("Names the case in its tasks' titles, such as a protocol number. Don't use personal data.")

@@ -406,7 +406,8 @@ class StartForm(forms.Form):
         required=False,
         widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
         help_text=gettext_lazy(
-            "Its tasks go to the real performers, titled “Test · …”; its notices reach only you."
+            "Its tasks go to the real performers, titled “Test · …”; its notify steps reach only you, and its "
+            "incidents also the process owner."
         ),
     )
     field_presentation = {"test": {"size": "full"}}  # a row of its own, apart from the form's fields

@@ -69606,7 +69606,7 @@ msgid "This process has no executable version in force."
 msgstr "Este processo não tem versão executável vigente."
 
 msgid "Only the process owner or its managers can operate its instances."
-msgstr "Somente o dono do processo ou seus gestores podem operar suas instâncias."
+msgstr "Somente o responsável pelo processo ou seus gestores podem operar suas instâncias."
 
 msgid "Process variables must be a record of named values."
 msgstr "As variáveis do processo devem ser um registro de valores nomeados."
@@ -69966,7 +69966,7 @@ msgid "An unexpected error stopped this step; the error was logged. Retry, or Re
 msgstr "Um erro inesperado interrompeu esta etapa; o erro foi registrado. Use Repetir, ou Resolver para encerrar este caminho."
 
 msgid "Only the process owner or its managers can change the owner and unit of a process the platform executes."
-msgstr "Somente o dono do processo ou seus gestores podem alterar o responsável e a unidade de um processo executado pela plataforma."
+msgstr "Somente o responsável pelo processo ou seus gestores podem alterar o responsável e a unidade de um processo executado pela plataforma."
 
 msgid "Process data purge"
 msgstr "Limpeza de dados dos processos"
@@ -69985,7 +69985,7 @@ msgstr "Mensagem aceita"
 
 #, python-format
 msgid "The owner of this process can't operate the process “%(code)s”."
-msgstr "O dono deste processo não pode operar o processo “%(code)s”."
+msgstr "O responsável por este processo não pode operar o processo “%(code)s”."
 
 #, python-format
 msgid "These variable names are reserved by the platform: %(names)s."
@@ -71115,8 +71115,8 @@ msgstr "Definição de evento terminal"
 msgid "Reference (optional)"
 msgstr "Referência (opcional)"
 
-msgid "Its tasks go to the real performers, titled “Test · …”; its notices reach only you."
-msgstr "Suas tarefas vão para os executores reais, com o título “Teste · …”; seus avisos chegam só a você."
+msgid "Its tasks go to the real performers, titled “Test · …”; its notify steps reach only you, and its incidents also the process owner."
+msgstr "Suas tarefas vão para os executores reais, com o título “Teste · …”; suas etapas de notificação chegam só a você, e seus incidentes também ao responsável pelo processo."
 
 msgid "Start form"
 msgstr "Formulário de início"

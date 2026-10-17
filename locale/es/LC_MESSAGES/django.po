@@ -70543,8 +70543,8 @@ msgstr "Definición de evento terminal"
 msgid "Reference (optional)"
 msgstr "Referencia (opcional)"
 
-msgid "Its tasks go to the real performers, titled “Test · …”; its notices reach only you."
-msgstr "Sus tareas van a los ejecutores reales, con el título “Prueba · …”; sus avisos solo le llegan a usted."
+msgid "Its tasks go to the real performers, titled “Test · …”; its notify steps reach only you, and its incidents also the process owner."
+msgstr "Sus tareas van a los ejecutores reales, con el título “Prueba · …”; sus pasos de notificación solo le llegan a usted, y sus incidentes también al responsable del proceso."
 
 msgid "Start form"
 msgstr "Formulario de inicio"
