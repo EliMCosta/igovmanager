@@ -11,7 +11,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from governance.services.bpms_compile import compile_model, is_executable, problems, start_due
+from governance.services.bpms_compile import compile_model, compiled, is_executable, problems, start_due
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
@@ -449,11 +449,88 @@ def test_lane_performer_is_inherited():
     assert graph["lanes"]["LN-0008"] == {"name": "Desk", "performer": "owner", "unit": None}
 
 
+def test_a_lane_without_a_performer_takes_its_parents_never_a_siblings():
+    lanes = (
+        '<bpmn:laneSet id="LS-0005"><bpmn:lane id="LN-0006" govtic:performer="owner">'
+        '<bpmn:childLaneSet id="LS-0007">'
+        '<bpmn:lane id="LN-0008" govtic:performer="starter"><bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane>'
+        '<bpmn:lane id="LN-0009"><bpmn:flowNodeRef>UT-0003</bpmn:flowNodeRef></bpmn:lane>'
+        "</bpmn:childLaneSet></bpmn:lane>"
+        '<bpmn:lane id="LN-0010"><bpmn:flowNodeRef>UT-0004</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>'
+    )
+    tasks = [("userTask", f"UT-000{n}", {"name": f"Step {n}"}) for n in (2, 3, 4)]
+    xml = definitions(lanes + chain(("startEvent", "SE-0001"), *tasks, ("endEvent", "EE-0099")))
+    graph, found = compiled(xml, unit=None)
+    # The second child lane takes its parent's performer; the top-level lane after the first takes none.
+    assert [graph["nodes"][f"UT-000{n}"]["task"]["performer"] for n in (2, 3, 4)] == [
+        "starter",
+        "owner",
+        None,
+    ]
+    assert [problem["text"] for problem in found] == ["Step 4 (UT-0004): Choose who performs this task."]
+
+
+def in_lane(*middle, performer="owner"):
+    """``simple`` with ``middle`` in the lane LN-0090, which ``performer`` performs (nobody when empty)."""
+    ids = [
+        item[1] if isinstance(item, tuple) else item.split('id="', 1)[1].split('"', 1)[0] for item in middle
+    ]
+    refs = "".join(f"<bpmn:flowNodeRef>{ident}</bpmn:flowNodeRef>" for ident in ids)
+    performed = f' govtic:performer="{performer}"' if performer else ""
+    lane = f'<bpmn:laneSet id="LS-0091"><bpmn:lane id="LN-0090" name="Front"{performed}>{refs}</bpmn:lane></bpmn:laneSet>'
+    return definitions(lane + chain(("startEvent", "SE-0001"), *middle, ("endEvent", "EE-0099")))
+
+
+@pytest.mark.django_db
+def test_a_task_template_call_is_refused_without_a_performer_from_its_lane():
+    from work.models import TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Checklist")
+    call = ("callActivity", "CA-0002", {"name": "Check", "calledElement": f"task-template:{template.pk}"})
+    refusal = ["Check (CA-0002): Choose who performs this task."]
+    assert errors(simple(call)) == refusal  # in no lane
+    assert errors(in_lane(call, performer="")) == refusal
+    assert compile_model(in_lane(call), unit=None)["nodes"]["CA-0002"]["call"] == {
+        "task_template": str(template.pk)
+    }
+
+
+@pytest.mark.django_db
+def test_only_a_start_by_a_person_takes_a_task_template_as_its_form():
+    from work.models import TaskTemplate
+
+    template = TaskTemplate.objects.create(name="Request")
+    retired = TaskTemplate.objects.create(name="Retired", active=False)
+
+    def start(inner="", form=template.pk, **attributes):
+        node = element("startEvent", "SE-0001", inner, govtic__template=form, **attributes)
+        return definitions(chain(node, ("endEvent", "EE-0099")), root=MESSAGE)
+
+    nodes = compile_model(start(), unit=None)["nodes"]
+    assert (nodes["SE-0001"]["form"], nodes["EE-0099"]["form"]) == (str(template.pk), None)
+    assert compile_model(simple(), unit=None)["nodes"]["SE-0001"]["form"] is None
+    only = "Only a start by a person or the API takes a form."
+    message = '<bpmn:messageEventDefinition id="MD_1" messageRef="MSG-0050" />'
+    cycle = TIMER.replace("timeDuration", "timeCycle").format("R2/PT1H")
+    record = {"govtic__objectType": "work.task", "govtic__trigger": "created"}
+    for refused in (start(message), start(cycle), start(CONDITIONAL, **record)):
+        assert errors(refused) == [f"SE-0001: {only}"]
+    inner = chain(element("startEvent", "SE-0031", govtic__template=template.pk), ("endEvent", "EE-0032"))
+    assert errors(simple(element("subProcess", "SP-0030", inner))) == [f"SE-0031: {only}"]
+    for missing in (retired.pk, "not-an-id"):
+        assert errors(start(form=missing)) == ["SE-0001: No active task template has this id."]
+
+
 @pytest.mark.skipif(not (shutil.which("node") and MODDLE.exists()), reason="needs node and npm packages")
 def test_bpmn_js_reads_the_govtic_extension():
     xml = definitions(
         chain(
-            ("startEvent", "SE-0001", {"govtic__trigger": "created", "govtic__objectType": "work.task"}),
+            # A start takes a record type and a form (the compiler refuses them together, not the library).
+            (
+                "startEvent",
+                "SE-0001",
+                {"govtic__trigger": "created", "govtic__objectType": "work.task", "govtic__template": "T-1"},
+            ),
             element(
                 "userTask",
                 "UT-0002",
@@ -486,11 +563,12 @@ def test_bpmn_js_reads_the_govtic_extension():
         f"const govtic = JSON.parse(readFileSync({json.dumps(str(ROOT / 'frontend/govtic-moddle.json'))}));"
         "let xml = ''; for await (const chunk of process.stdin) xml += chunk;"
         "const { rootElement, warnings } = await new BpmnModdle({ govtic }).fromXML(xml);"
-        "const [, task, call, send, wait] = rootElement.rootElements[0].flowElements;"
+        "const [start, task, call, send, wait] = rootElement.rootElements[0].flowElements;"
         "const pairs = e => e.extensionElements.values.map(v => [v.$type, v.name, v.value]);"
         "console.log(JSON.stringify({ warnings: warnings.map(w => w.message), performer: task.performer,"
         " due: task.dueIn, preset: pairs(task), result: call.result, params: pairs(call),"
-        " message: send.get('govtic:message'), wait: [wait.trigger, wait.objectType, wait.correlation] }));"
+        " message: send.get('govtic:message'), wait: [wait.trigger, wait.objectType, wait.correlation],"
+        " form: start.get('govtic:template') }));"
     )
     result = subprocess.run(
         ["node", "--input-type=module", "-e", script], input=xml, capture_output=True, text=True, check=True
@@ -504,6 +582,7 @@ def test_bpmn_js_reads_the_govtic_extension():
         "params": [["govtic:Param", "amount", "{total}"]],
         "message": "paid",
         "wait": ["state:status:DONE", "work.task", "created_task"],
+        "form": "T-1",
     }
 
 
@@ -587,7 +666,7 @@ def test_references_are_resolved_against_the_database(user_factory, unit, other_
     elsewhere = process("REMOTE", other_unit)
 
     def call(called):
-        return simple(("callActivity", "CA-0002", {"calledElement": called}))
+        return in_lane(("callActivity", "CA-0002", {"calledElement": called}))
 
     assert compile_model(call("SHARED"), unit=unit)["nodes"]["CA-0002"]["call"] == {
         "process": str(here.pk),
@@ -664,7 +743,8 @@ def test_graph_of_a_sample_model(unit):
     TaskFieldDefinition.objects.create(template=template, key="priority", label="Priority")
     lanes = (
         '<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0091" name="Desk" govtic:performer="starter">'
-        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+        "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef><bpmn:flowNodeRef>CA-0009</bpmn:flowNodeRef>"
+        "</bpmn:lane></bpmn:laneSet>"
     )
     sub = chain(("startEvent", "SE-0021"), ("task", "T-0022"), ("endEvent", "EE-0023"))
     body = (
@@ -755,6 +835,7 @@ def test_graph_of_a_sample_model(unit):
         "call": None,
         "send": None,
         "default": None,
+        "form": None,
     }
     assert nodes["BE-0003"]["attached"] == "UT-0002" and nodes["BE-0003"]["cancel"] is True
     assert nodes["BE-0003"]["event"]["timer"] == {"kind": "duration", "value": "P3D"}
@@ -1160,7 +1241,7 @@ def test_a_task_template_call_takes_no_parameters_or_result():
 
     def call(inner="", **attributes):
         called = f"task-template:{template.pk}"
-        return simple(element("callActivity", "CA-0002", inner, calledElement=called, **attributes))
+        return in_lane(element("callActivity", "CA-0002", inner, calledElement=called, **attributes))
 
     assert compile_model(call(), unit=None)
     refusal = ["CA-0002: A call of a task template takes no parameters or result."]
@@ -1169,7 +1250,7 @@ def test_a_task_template_call_takes_no_parameters_or_result():
 
 
 @pytest.mark.django_db
-def test_a_task_template_with_a_reserved_field_key_is_refused_for_a_task_and_for_a_call():
+def test_a_task_template_with_a_reserved_field_key_is_refused_for_a_task_a_call_and_a_start_form():
     from work.models import TaskFieldDefinition, TaskTemplate
 
     template = TaskTemplate.objects.create(name="Intake")
@@ -1179,15 +1260,21 @@ def test_a_task_template_with_a_reserved_field_key_is_refused_for_a_task_and_for
     task = simple(
         ("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__template": str(template.pk)})
     )
-    call = simple(element("callActivity", "CA-0002", calledElement=f"task-template:{template.pk}"))
+    call = in_lane(element("callActivity", "CA-0002", calledElement=f"task-template:{template.pk}"))
+    form = definitions(
+        chain(("startEvent", "SE-0001", {"govtic__template": str(template.pk)}), ("endEvent", "EE-0099"))
+    )
 
     def rename(key):
         return f"Rename the field “{key}” of the template “Intake”: the name is reserved."
 
     assert errors(task) == [f"UT-0002: {rename('record')}", f"UT-0002: {rename('starter')}"]
     assert errors(call) == [f"CA-0002: {rename('record')}", f"CA-0002: {rename('starter')}"]
+    assert errors(form) == [f"SE-0001: {rename('record')}", f"SE-0001: {rename('starter')}"]
     TaskFieldDefinition.objects.filter(template=template).update(active=False)  # kept values only
-    assert compile_model(task, unit=None) and compile_model(call, unit=None)
+    assert (
+        compile_model(task, unit=None) and compile_model(call, unit=None) and compile_model(form, unit=None)
+    )
 
 
 @pytest.mark.django_db
@@ -1418,7 +1505,7 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
     desk = AccessRole.objects.create(code="DESK", name="Desk team")
     another(process, "PAY")
     lanes = (
-        '<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0092" name="Front">'
+        '<bpmn:laneSet id="LS-0090"><bpmn:lane id="LN-0092" name="Front" govtic:performer="starter">'
         "<bpmn:flowNodeRef>CA-0014</bpmn:flowNodeRef></bpmn:lane>"
         f'<bpmn:lane id="LN-0091" name="Desk" govtic:performer="role:{desk.id}">'
         "<bpmn:flowNodeRef>UT-0002</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
@@ -1474,7 +1561,9 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
         + element("intermediateCatchEvent", "IC-0009", timer("IC-0009", "cycle", "R12/P1M"))
         + element("endEvent", "EE-0013")
         + element("callActivity", "CA-0014", name="Collect", calledElement=f"task-template:{template.pk}")
+        + element("startEvent", "SE-0023", name="Asked", govtic__template=str(template.pk))
         + flow("SF-0010", "SE-0001", "UT-0002")
+        + flow("SF-0024", "SE-0023", "UT-0002")
         + flow("SF-0011", "UT-0002", "GX-0004")
         + flow("SF-0012", "GX-0004", "ST-0006")  # the default, listed last as it is tried
         + flow("SF-0015", "GX-0004", "ST-0005", "amount &gt; 10")
@@ -1550,8 +1639,16 @@ def test_the_run_summary_says_what_each_step_does_in_the_words_of_the_panel(
         ),
         ("IC-0009", "Timer Intermediate Catch Event", [("When", "Every 1 month, 12 times")]),
         ("EE-0013", "End Event", []),
-        # Its lane names no performer: no row for who performs it, and no "None, from the lane Front".
-        ("CA-0014", "Call Activity", [("Calls", "Task template · Intake"), ("Unit", str(unit))]),
+        (
+            "CA-0014",
+            "Call Activity",
+            [
+                ("Calls", "Task template · Intake"),
+                ("Performer", "Starter, from the lane Front"),
+                ("Unit", str(unit)),
+            ],
+        ),
+        ("SE-0023", "Start Event", [("Starts on", "A person or the API"), ("Start form", "Intake")]),
     ]
     assert rows[1]["name"] == "Check"
 
@@ -1578,12 +1675,18 @@ def test_the_run_summary_names_a_task_template_that_no_longer_exists_by_its_id(a
         service("createTask", title="Follow up", to="owner", template=ident),
         ("endEvent", "EE-0099"),
     )
-    graph = compile_model(definitions(chain(*steps)), unit=unit, owner=owner)
+    lane = (
+        '<bpmn:laneSet id="LS-0091"><bpmn:lane id="LN-0090" govtic:performer="owner">'
+        "<bpmn:flowNodeRef>CA-0003</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+    )
+    form = element("startEvent", "SE-0004", govtic__template=ident) + flow("SF-0005", "SE-0004", "EE-0099")
+    graph = compile_model(definitions(lane + chain(*steps) + form), unit=unit, owner=owner)
     template.delete()  # removed after the model was approved
     rows = {row["code"]: dict(row["settings"]) for row in describe(graph, unit=unit)}
     # Each row says which template, never a start that reads as taking every task or a step with no form.
     assert [rows[code]["Task template"] for code in ("SE-0001", "UT-0002", "ST-0020")] == [ident] * 3
     assert rows["CA-0003"]["Calls"] == f"Task template · {ident}"
+    assert rows["SE-0004"]["Start form"] == ident
 
 
 @pytest.mark.parametrize(

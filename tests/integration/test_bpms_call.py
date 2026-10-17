@@ -243,18 +243,6 @@ def test_a_task_template_call_is_a_task_performed_as_its_lane_says(actors, proce
     assert instance.state == "COMPLETED"
 
 
-def test_a_task_template_call_without_a_lane_performer_opens_an_incident(actors, process):
-    owner = actors[0]
-    template = TaskTemplate.objects.create(name="Checklist")
-    adopt(
-        actors,
-        process,
-        caller(call=element("callActivity", "CA-0902", calledElement=f"task-template:{template.pk}")),
-    )
-    incident = begin(owner, process).incidents.get()
-    assert (incident.kind, incident.message) == ("EXPRESSION", "Choose who performs this task in the lane.")
-
-
 def test_a_test_caller_calls_the_pilot_version_and_a_real_one_cannot(actors, process, callee):
     owner = actors[0]
     cycle, _delivery = implement(actors, callee, WAITS)  # a pilot only

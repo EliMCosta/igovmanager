@@ -4,6 +4,7 @@ actions, and the connectors their HTTPS calls go through."""
 import json
 from collections import Counter
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 from django import forms
 from django.apps import apps
@@ -41,6 +42,7 @@ from governance.services import bpms_engine as engine
 from governance.services.audit_presentation import record_url
 from governance.services.bpmn_ids import display_code
 from governance.services.grc_journey import journey_url
+from work.forms import add_custom_value_fields, pop_custom_values
 from work.models import Task, TaskTemplate
 
 # A process runs partly outside the platform when its model keeps steps the engine only passes through.
@@ -162,7 +164,7 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     incidents = [("open", gettext("With open incidents"))]
     values = {key: request.GET.get(key, "").strip() for key in ("q", "process", "state", "test", "incident")}
     controls = [
-        search_filter("q", gettext("Business key"), values["q"]),
+        search_filter("q", gettext("Reference"), values["q"]),
         choice_filter("process", gettext("Process"), values["process"], [(p.pk, str(p)) for p in processes]),
         choice_filter("state", gettext("Status"), values["state"], ProcessInstance.State.choices),
         choice_filter("test", gettext("Runs"), values["test"], tests),
@@ -311,36 +313,118 @@ def _start_record(user, process, element, pk):
 
 
 class StartForm(forms.Form):
-    business_key = forms.CharField(max_length=120, required=False)
-    test = forms.BooleanField(required=False)
-    element = forms.CharField(max_length=255, required=False)
-    record = forms.CharField(max_length=80, required=False)
+    """A start by a person: its reference, a test run and the fields of its start's form (``cf_<key>``)."""
+
+    business_key = forms.CharField(
+        label=gettext_lazy("Reference (optional)"),
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(attrs={"class": "ui-input"}),
+    )
+    test = forms.BooleanField(
+        label=gettext_lazy("Test run"),
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
+        help_text=gettext_lazy(
+            "Its tasks go to the real performers, titled “Test · …”; its notices reach only you."
+        ),
+    )
+    field_presentation = {"test": {"size": "full"}}  # a row of its own, apart from the form's fields
+
+    def __init__(self, *args, fields=(), test_only=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["test"].required = test_only  # only a test run can start
+        self.form_fields = add_custom_value_fields(self, fields, None)
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["variables"] = pop_custom_values(cleaned, self.form_fields)
+        return cleaned
 
 
 @login_required
-@require_POST
 def instance_start(request: HttpRequest, pk) -> HttpResponse:
+    """The page that starts the process at a start event a person starts (``?element=``, the only one by
+    default): a reference, a test run and the fields of its form, whose values become the instance's
+    variables; Start for this record posts here from the process page too."""
     process = get_object_or_404(scope_queryset(ITProcess.objects.all(), request.user), pk=pk)
-    form = StartForm(request.POST)
-    if not form.is_valid():
-        messages.error(request, " ".join(error for errors in form.errors.values() for error in errors))
-        return redirect(reverse("management:process-detail", args=[process.pk]) + "#execution")
-    data = form.cleaned_data
-    subject = (
-        _start_record(request.user, process, data["element"], data["record"]) if data["record"] else None
+    engine.require_operator(request.user, process)
+    if request.method == "POST" and "record" in request.POST:  # Start for this record
+        element = request.POST.get("element", "")
+        subject = _start_record(request.user, process, element, request.POST["record"])
+        # The engine's refusals (blockers, a record it would not start for) go back to the process page as
+        # messages (ValidationErrorMiddleware).
+        instance = engine.start(
+            request.user, process, element_id=element, is_test=bool(request.POST.get("test")), subject=subject
+        )
+        messages.success(request, gettext("Process instance started."))
+        return _back(instance)
+    blocker, test_blocker = (engine.start_blocker(process, is_test=test) for test in (False, True))
+    asked = request.POST.get("test") if request.method == "POST" else request.GET.get("test") == "1"
+    is_test = not test_blocker and bool(asked or blocker)
+    # The version the start will use, whose start events and forms are the page's: a pilot's may differ.
+    deployment = engine.start_deployment(process, is_test=is_test)
+    page = {
+        "process": process,
+        "title": gettext("Start instance"),
+        "cancel_url": reverse("management:process-detail", args=[process.pk]) + "#execution",
+    }
+    if deployment is None:
+        return render(
+            request, "management/form.html", {**page, "description": blocker, "guidance_only": True}
+        )
+    nodes, starts = deployment.graph["nodes"], engine.person_starts(deployment)
+    element = request.GET.get("element") or (starts[0] if len(starts) == 1 else "")
+    if element not in starts:  # several: one link to each one's form
+        links = [
+            {"url": f"{request.path}?{urlencode({'element': ident})}", "label": nodes[ident]["name"] or ident}
+            for ident in starts
+        ]
+        return render(
+            request,
+            "management/form.html",
+            {
+                **page,
+                "description": gettext("Choose one of the start events that a person starts."),
+                "heading_links": links,
+                "guidance_only": True,
+            },
+        )
+    form_id = nodes[element].get("form")  # the task template whose fields the start asks for
+    template = TaskTemplate.objects.filter(pk=form_id).first() if form_id else None
+    form = StartForm(
+        request.POST if request.method == "POST" else None,
+        initial={"test": is_test},
+        fields=template.task_fields.filter(active=True) if template else (),
+        test_only=bool(blocker),
     )
-    # The engine's refusals (permission, blockers, a record it would not start for) come back as messages
-    # (ValidationErrorMiddleware).
-    instance = engine.start(
-        request.user,
-        process,
-        element_id=data["element"] or None,
-        business_key=data["business_key"],
-        is_test=data["test"],
-        subject=subject,
+    if form.is_valid():
+        try:
+            instance = engine.start(
+                request.user,
+                process,
+                element_id=element,
+                variables=form.cleaned_data["variables"],
+                business_key=form.cleaned_data["business_key"],
+                is_test=form.cleaned_data["test"],
+            )
+        except ValidationError as exc:  # such as a field named like a reserved variable, added since approval
+            form.add_error(None, exc)
+        else:
+            messages.success(request, gettext("Process instance started."))
+            return _back(instance)
+    named = [process.name, nodes[element]["name"] or element] if len(starts) > 1 else [process.name]
+    return render(
+        request,
+        "management/form.html",
+        {
+            **page,
+            "form": form,
+            "description": f"{' · '.join(named)}.",
+            "form_warning": blocker,  # only a test run can start, and why
+            "submit_label": gettext("Start instance"),
+        },
     )
-    messages.success(request, gettext("Process instance started."))
-    return _back(instance)
 
 
 def _required(request, field):

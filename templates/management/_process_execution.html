@@ -29,17 +29,9 @@
   </details>{% endif %}
   {% if bpms.can_start or bpms.record_starts %}
   {% if bpms.blocker %}
-  <div class="mt-4"><p class="ui-hint">{{ bpms.blocker }}</p>{% if bpms.can_start %}<button class="ui-button ui-button-primary" type="button" disabled>{% translate "Start instance" %}</button>{% endif %}</div>
+  <div class="mt-4"><p class="ui-hint" id="start-blocked">{{ bpms.blocker }}</p>{% if bpms.can_start %}<button class="ui-button ui-button-primary" type="button" disabled>{% translate "Start instance" %}</button>{% endif %}</div>
   {% else %}
-  {% if bpms.can_start %}<form method="post" action="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}" class="grid gap-2 mt-4 max-w-md">{% csrf_token %}
-    {% if bpms.starts|length > 1 %}<label class="ui-label">{% translate "Start event" %}<select class="ui-select" name="element" required>
-      <option value="">{% translate "Select…" %}</option>
-      {% for value, label in bpms.starts %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-    </select></label>{% endif %}
-    <label class="ui-label">{% translate "Business key" %}<input class="ui-input" name="business_key" maxlength="120"></label>
-    {% if bpms.allow_test %}<label class="flex items-center gap-2"><input type="checkbox" name="test"{% if bpms.test_only %} checked required{% endif %}> {% translate "Test run" %}</label>{% endif %}
-    <div><button class="ui-button ui-button-primary">{% translate "Start instance" %}</button></div>
-  </form>{% endif %}
+  {% if bpms.can_start %}<div class="flex flex-wrap gap-2 mt-4">{% for value, label in bpms.starts %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-instance-start' process.pk %}?element={{ value|urlencode }}{% endscope_link %}">{% translate "Start instance" %}{% if bpms.starts|length > 1 %} · {{ label }}{% endif %}</a>{% endfor %}</div>{% endif %}
   {% translate "Record" as record_label %}
   {% for trigger in bpms.record_starts %}{# a pilot, or a start the event missed: the engine says why a record does not start #}
   <form method="post" action="{% scope_link %}{% url 'management:process-instance-start' process.pk %}{% endscope_link %}" class="grid gap-2 mt-4 max-w-md">{% csrf_token %}
@@ -67,7 +59,7 @@
       <tr>
         <th>{% translate "Started" %}</th>
         <th>{% translate "Status" %}</th>
-        <th>{% if bpms.can_operate %}{% translate "Title" %}{% else %}{% translate "Business key" %}{% endif %}</th>
+        <th>{% if bpms.can_operate %}{% translate "Title" %}{% else %}{% translate "Reference" %}{% endif %}</th>
         <th>{% translate "Started by" %}</th>
         <th>{% translate "Current activity" %}</th>
       </tr>

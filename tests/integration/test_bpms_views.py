@@ -25,6 +25,7 @@ from tests.support.bpms import (
     run_jobs,
     wait,
 )
+from tests.support.client import without_analysis_html
 from work.models import Task, TaskFieldDefinition, TaskTemplate
 
 actors = _fixture_actors
@@ -69,7 +70,7 @@ def test_the_execution_section_names_the_mode(client, actors, process, middle, m
     assert (reverse("management:process-instance-start", args=[process.pk]) in page) == bool(middle)
 
 
-def test_the_start_form_follows_permission_and_blockers(client, actors, process, user_factory):
+def test_the_start_button_and_page_follow_permission_and_blockers(client, actors, process, user_factory):
     owner = actors[0]
     deployment = adopt(actors, process, flow_of(REVIEW))
     start_url = reverse("management:process-instance-start", args=[process.pk])
@@ -78,21 +79,68 @@ def test_the_start_form_follows_permission_and_blockers(client, actors, process,
     page = detail(client, process)
     assert start_url not in page and deployment.revision.semver in page
     assert "Started by a person" in page  # the start trigger in words
+    assert client.get(start_url).status_code == 403
 
     client.force_login(owner)
-    page = detail(client, process)
-    assert start_url in page and 'name="test"' in page
+    page = without_analysis_html(detail(client, process))
+    # The header button opens the start page; the Execution section links each start event a person starts.
+    assert f'<a class="ui-button ui-button-primary" href="{start_url}">Start instance</a>' in page
+    assert f'href="{start_url}?element=SE-0601">Start instance</a>' in page
+    form = client.get(start_url).content.decode()
+    assert 'name="business_key"' in form and "Reference (optional)" in form and 'name="test"' in form
+    assert "Its tasks go to the real performers, titled “Test · …”; its notices reach only you." in form
     m.ITProcess.objects.filter(pk=process.pk).update(lifecycle=m.Lifecycle.SUSPENDED)
     page = detail(client, process)
-    assert "A suspended or retiring process starts no new instances." in page
-    assert f'action="{start_url}"' not in page
-
-    assert client.post(start_url).status_code == 302
+    blocked = "A suspended or retiring process starts no new instances."
+    assert blocked in page and f'disabled title="{blocked}"' in page and start_url not in page
+    form = client.get(start_url).content.decode()
+    assert blocked in form and 'name="business_key"' not in form
+    client.post(start_url, {"business_key": "CASE-1"})
     assert not m.ProcessInstance.objects.exists()
+
     client.force_login(viewer)
     m.ITProcess.objects.filter(pk=process.pk).update(lifecycle=m.Lifecycle.ACTIVE)
     refused = client.post(start_url, follow=True).content.decode()
     assert "Only the process owner or its managers" in refused and not m.ProcessInstance.objects.exists()
+
+
+def test_the_start_page_takes_the_fields_of_its_start_form_as_typed_variables(client, actors, process):
+    owner = actors[0]
+    template = TaskTemplate.objects.create(name="Request")
+    for key, label, kind, required in (("amount", "Amount", "NUMBER", True), ("due", "Due", "DATE", False)):
+        TaskFieldDefinition.objects.create(
+            template=template, key=key, label=label, field_type=kind, required=required
+        )
+    asked = element("startEvent", "SE-0601", name="Request received", govtic__template=str(template.pk))
+    complaint = chain(("startEvent", "SE-0611", {"name": "Complaint"}), ("endEvent", "EE-0619"))
+    adopt(actors, process, definitions(chain(asked, REVIEW, ("endEvent", "EE-0699")) + complaint))
+    start_url = reverse("management:process-instance-start", args=[process.pk])
+    client.force_login(owner)
+    # Two start events a person starts: each one links to its own form, here and on the process page.
+    links = [
+        (f'href="{start_url}?element={ident}">', name)
+        for ident, name in (("SE-0601", "Request received"), ("SE-0611", "Complaint"))
+    ]
+    page = without_analysis_html(client.get(start_url).content.decode())
+    assert all(f"{link}{name}</a>" in page for link, name in links) and 'name="cf_amount"' not in page
+    page = without_analysis_html(detail(client, process))
+    assert all(f"{link}Start instance · {name}</a>" in page for link, name in links)
+    form = client.get(start_url, {"element": "SE-0601"}).content.decode()
+    assert 'name="cf_amount"' in form and 'name="cf_due"' in form and "Request received" in form
+    assert 'name="cf_amount"' not in client.get(start_url, {"element": "SE-0611"}).content.decode()
+
+    refused = client.post(f"{start_url}?element=SE-0601", {"business_key": "REQ-1", "cf_due": "2026-11-02"})
+    assert refused.status_code == 200 and "This field is required." in refused.content.decode()
+    assert not process.instances.exists()
+    response = client.post(
+        f"{start_url}?element=SE-0601", {"business_key": "REQ-1", "cf_amount": "1200", "cf_due": "2026-11-02"}
+    )
+    instance = process.instances.get()
+    assert response.url.startswith(reverse("management:process-instance-detail", args=[instance.pk]))
+    # Typed as the fields are: a number, a date as ISO text.
+    assert (instance.business_key, instance.variables) == ("REQ-1", {"amount": 1200, "due": "2026-11-02"})
+    client.post(f"{start_url}?element=SE-0611", {"business_key": "REQ-2"})
+    assert process.instances.get(business_key="REQ-2").variables == {}
 
 
 def test_starting_opens_the_instance_page_with_tokens_variables_and_diagram(client, actors, process):
@@ -260,9 +308,13 @@ def test_a_planned_process_with_a_pilot_offers_only_test_runs(client, actors, pr
     client.force_login(actors[0])
     page = detail(client, process)
     assert "Executed outside the platform; a pilot version is being tested" in page
-    assert 'name="test" checked required' in page
     assert "A planned process starts only test instances of its pilot version." in page
-    client.post(reverse("management:process-instance-start", args=[process.pk]), {"test": "on"})
+    start_url = reverse("management:process-instance-start", args=[process.pk])
+    form = client.get(start_url)
+    test = form.context["form"]["test"]
+    assert test.field.required and test.value() is True  # ticked, and the page says why
+    assert "A planned process starts only test instances of its pilot version." in form.content.decode()
+    client.post(start_url, {"test": "on"})
     assert m.ProcessInstance.objects.get().is_test
 
 
@@ -514,7 +566,7 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
     pages = [client.get(url).content.decode() for url in urls]
     assert not any("Purchase request" in page for page in pages)
-    assert all("<th>Business key</th>" in page and f"<td>{task.pk}</td>" in page for page in pages[:2])
+    assert all("<th>Reference</th>" in page and f"<td>{task.pk}</td>" in page for page in pages[:2])
     assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]
 
 

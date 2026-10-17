@@ -69106,9 +69106,6 @@ msgstr "Un inicio por temporizador acepta una fecha, una duración o un ciclo, n
 msgid "Back to process"
 msgstr "Volver al proceso"
 
-msgid "Business key"
-msgstr "Clave de negocio"
-
 msgid "Called instance"
 msgstr "Instancia llamada"
 
@@ -70543,3 +70540,15 @@ msgstr "Definición de evento de cancelación"
 
 msgid "Terminate Event Definition"
 msgstr "Definición de evento terminal"
+
+msgid "Reference (optional)"
+msgstr "Referencia (opcional)"
+
+msgid "Its tasks go to the real performers, titled “Test · …”; its notices reach only you."
+msgstr "Sus tareas van a los ejecutores reales, con el título “Prueba · …”; sus avisos solo le llegan a usted."
+
+msgid "Start form"
+msgstr "Formulario de inicio"
+
+msgid "Only a start by a person or the API takes a form."
+msgstr "Solo un inicio por una persona o por la API admite un formulario."

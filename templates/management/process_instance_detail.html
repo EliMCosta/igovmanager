@@ -10,7 +10,7 @@
     <div class="detail-header-meta">
       {% include "management/_process_instance_state.html" %}
       <span>{% translate "Version" %} {{ instance.deployment.revision.semver|record_code }}</span>
-      {% if instance.business_key %}<span>{% translate "Business key" %}: {{ instance.business_key }}</span>{% endif %}
+      {% if instance.business_key %}<span>{% translate "Reference" %}: {{ instance.business_key }}</span>{% endif %}
       <span>{% translate "Started" %} {{ instance.started_at|date:"SHORT_DATETIME_FORMAT" }}{% if instance.started_by %} · {{ instance.started_by|person_label }}{% endif %}</span>
       {% if instance.ended_at %}<span>{% translate "Ended" %} {{ instance.ended_at|date:"SHORT_DATETIME_FORMAT" }}</span>{% endif %}
       {% if subject_url %}<a href="{% scope_link %}{{ subject_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endif %}

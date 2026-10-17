@@ -44,10 +44,11 @@ def waypoints(source, target):
     return [(sx + sw, sy + sh // 2), (tx, ty + th // 2)]
 
 
-def model(owner, template):
-    """none start → user task (the owner, with the template) → exclusive: approved → set → end; else end."""
+def model(owner, template, form):
+    """none start (with the form) → user task (the owner, with the template) → exclusive: approved → set → end;
+    else end."""
     body = (
-        element("startEvent", "SE-0961")
+        element("startEvent", "SE-0961", govtic__template=str(form.pk))
         + element(
             "userTask",
             "UT-0962",
@@ -118,7 +119,11 @@ def test_bpms_browser(actors, process, client, live_server):
     TaskFieldDefinition.objects.create(
         template=template, key="approved", label="Approved", field_type="CHOICE", options="yes\nno"
     )
-    xml = model(owner, template)
+    form = TaskTemplate.objects.create(name="Request")
+    TaskFieldDefinition.objects.create(
+        template=form, key="amount", label="Amount", field_type="NUMBER", required=True
+    )
+    xml = model(owner, template, form)
     adopt(actors, process, xml)
     # A second process whose executable TO BE is still a draft: the modeler edits it.
     drafted = another(process, "BPD")
@@ -137,6 +142,7 @@ def test_bpms_browser(actors, process, client, live_server):
         "artifacts": str(artifacts),
         "owner": owner.pk,
         "template": str(template.pk),
+        "form": str(form.pk),
         "model": reverse("management:bpm-model", args=[to_be.pk]),
         "process": reverse("management:process-detail", args=[process.pk]),
         "tasks": reverse("management:task-list") + "?tab=mine",
@@ -145,7 +151,7 @@ def test_bpms_browser(actors, process, client, live_server):
     }
     browse(payload, "start")
     # The model saved from the panel compiles, with the template field's initial value and its start on the
-    # creation of a task of the template.
+    # creation of a task of the template, whose record type cleared the start form.
     to_be.refresh_from_db()
     nodes = compile_model(to_be.xml, unit=drafted.unit)["nodes"]
     task, event = nodes["UT-0962"]["task"], nodes["SE-0961"]["event"]
@@ -156,14 +162,16 @@ def test_bpms_browser(actors, process, client, live_server):
         "created",
         str(template.pk),
     )
+    assert nodes["SE-0961"]["form"] is None
     instance = m.ProcessInstance.objects.get(process=process)
-    assert (instance.business_key, instance.is_test) == ("ACC-1", False)
+    # The start form's number field, typed.
+    assert (instance.business_key, instance.is_test, instance.variables) == ("ACC-1", False, {"amount": 1200})
     run_jobs()
     browse(payload, "task")
     run_jobs()
     instance.refresh_from_db()
     assert instance.state == "COMPLETED"
-    assert instance.variables == {"approved": "yes", "decision": "granted"}
+    assert instance.variables == {"amount": 1200, "approved": "yes", "decision": "granted"}
     browse(
         {**payload, "instance": reverse("management:process-instance-detail", args=[instance.pk])}, "result"
     )

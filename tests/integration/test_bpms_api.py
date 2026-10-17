@@ -8,7 +8,7 @@ from tests.support.bpm import another
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpmn import chain, definitions, element, flow
 from tests.support.bpms import adopt, process_editor, run_jobs
-from work.models import Task
+from work.models import Task, TaskFieldDefinition, TaskTemplate
 
 actors = _fixture_actors
 process = _fixture_process
@@ -74,6 +74,22 @@ def test_start_refusals(client, actors, process, live, user_factory):
     client.force_login(user_factory(role=Role.VIEWER, unit=process.unit))
     assert start(client, process).status_code == 403
     assert not m.ProcessInstance.objects.exists()
+
+
+def test_a_start_with_a_form_takes_only_its_fields_typed_and_its_required_ones(client, actors, process):
+    template = TaskTemplate.objects.create(name="Request")
+    TaskFieldDefinition.objects.create(
+        template=template, key="amount", label="Amount", field_type="NUMBER", required=True
+    )
+    adopt(actors, process, XML.replace('id="SE-0701"', f'id="SE-0701" govtic:template="{template.pk}"'))
+    client.force_login(actors[0])
+    missing = start(client, process, variables={})
+    assert missing.status_code == 400 and "Amount is required." in str(missing.json())
+    unknown = start(client, process, variables={"amount": 3, "colour": "red"})
+    assert unknown.status_code == 400 and "Unknown custom fields: colour." in str(unknown.json())
+    assert not m.ProcessInstance.objects.exists()
+    assert start(client, process, variables={"amount": "12.50"}).status_code == 201
+    assert m.ProcessInstance.objects.get().variables == {"amount": 12.5}
 
 
 def test_lists_are_scoped_and_filtered(client, actors, process, live, user_factory, other_unit):

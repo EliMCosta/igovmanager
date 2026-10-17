@@ -319,12 +319,13 @@ def compiled(xml, *, unit, owner=None, process_id=None):
                 fail(ident, problem)
             if own_unit and (problem := _unit_problem(own_unit, line)):
                 fail(ident, problem)
-            performer, lane_unit_here = own_performer or performer, own_unit or lane_unit
-            lanes[ident] = {"name": lane.get("name", ""), "performer": performer, "unit": lane_unit_here}
+            # Its own, else its parent's: never a sibling's, read before it.
+            performer_here, lane_unit_here = own_performer or performer, own_unit or lane_unit
+            lanes[ident] = {"name": lane.get("name", ""), "performer": performer_here, "unit": lane_unit_here}
             for ref in lane.findall("b:flowNodeRef", NS):
                 lane_of[_text(ref)] = ident  # a child lane, read later, overrides its parent
             for child in lane.findall("b:childLaneSet", NS):
-                collect_lanes(child, performer, lane_unit_here)
+                collect_lanes(child, performer_here, lane_unit_here)
 
     for lane_set in process.iter(f"{{{BPMN}}}laneSet"):
         collect_lanes(lane_set, None, None)
@@ -416,6 +417,8 @@ def compiled(xml, *, unit, owner=None, process_id=None):
                 template = called.removeprefix(TASK_TEMPLATE)
                 if params or result:
                     fail(ident, _("A call of a task template takes no parameters or result."))
+                if not (lanes.get(lane(ident)) or {}).get("performer"):  # performed as its lane says
+                    fail(ident, _("Choose who performs this task."))
                 if _exists(TaskTemplate, pk=template, active=True):
                     call = {"task_template": template}
                     for problem in _reserved_fields(template):
@@ -474,6 +477,7 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             "call": call,
             "send": send,
             "default": default,
+            "form": _form(element, scope_of[ident], fail) if kind == "startEvent" else None,
         }
     for ident, target, message in to_itself:
         if problem := _unwaited(itself, target, message, graph_nodes):
@@ -610,6 +614,22 @@ def _event(element, kind, scope, messages, errors, fail):
         if (kind == "endEvent" or reference) and not event["error_code"]:
             fail(ident, _("Choose an error with a code."))
     return event
+
+
+def _form(element, scope, fail):
+    """The task template a start event takes as its form (``govtic:template``), whose fields the start asks for
+    and gives the instance as variables: only a top-level start without a trigger, which a person starts."""
+    ident, template = element.get("id"), _attr(element, "template")
+    if not template:
+        return None
+    if scope or _definitions(element):
+        fail(ident, _("Only a start by a person or the API takes a form."))
+    elif not _exists(TaskTemplate, pk=template, active=True):
+        fail(ident, _("No active task template has this id."))
+    else:
+        for problem in _reserved_fields(template):  # its values become variables
+            fail(ident, problem)
+    return template
 
 
 def _extension(element, name, fail):

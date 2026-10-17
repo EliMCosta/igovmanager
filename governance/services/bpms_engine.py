@@ -73,6 +73,7 @@ from governance.services.bpms_expr import (
     value,
 )
 from work.adapters import SourceTaskSpec
+from work.custom_fields import clean_custom_values
 from work.models import Task, TaskOrigin, TaskTemplate
 from work.permissions import eligible_users, required_capability_action
 from work.project_services import WorkCalendar, lock_graph
@@ -180,6 +181,17 @@ def start_blocker(process, *, is_test) -> str:
     return _deployment(process, is_test)[1]
 
 
+def start_deployment(process, *, is_test):
+    """The deployment a start uses (a test run's pilot, else the version in force), or None: see ``start_blocker``."""
+    return _deployment(process, is_test)[0]
+
+
+def person_starts(deployment):
+    """The start events of ``deployment`` that a person or the API starts: its top-level ones without a trigger."""
+    nodes = deployment.graph["nodes"]
+    return [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
+
+
 def can_start_manually(user, process) -> bool:
     """The process owner, or whoever operates processes in its unit; also who may cancel and settle incidents."""
     return bool(user and user.is_active) and (
@@ -242,15 +254,14 @@ def check_input(values):
 
 @transaction.atomic
 def start(actor, process, *, element_id=None, variables=None, business_key="", is_test=False, subject=None):
-    """A person (or an API client) starts the process at one of its start events without a trigger, or an
-    operator at a record-event start for ``subject``, a record of its type, to pilot it or to make up for a
-    missed event: it starts as the event would, for a record as its event leaves it (``_unlike``), its
-    refusal raised as such."""
+    """A person (or an API client) starts the process at one of its start events without a trigger, whose
+    form, when it has one, makes the variables the values of its task template's active fields, typed (a
+    number field's a number, a date field's an ISO date); or an operator at a record-event start for
+    ``subject``, a record of its type, to pilot it or to make up for a missed event: it starts as the event
+    would, for a record as its event leaves it (``_unlike``), its refusal raised as such."""
     lock_graph()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     require_operator(actor, process)
-    if variables is not None:
-        check_input(variables)
     deployment, blocker = _deployment(process, is_test)
     if blocker:
         raise ValidationError(blocker)
@@ -264,12 +275,19 @@ def start(actor, process, *, element_id=None, variables=None, business_key="", i
     elif subject is not None:  # the version that starts (a pilot) may start otherwise at this event
         raise ValidationError(_("This start event does not start the process for records of this type."))
     else:
-        nodes = deployment.graph["nodes"]
-        manual = [ident for ident in deployment.graph["starts"] if nodes[ident]["event"] is None]
+        manual = person_starts(deployment)
         if element_id is None and len(manual) == 1:
             element_id = manual[0]
         if element_id not in manual:  # an event start without its record too
             raise ValidationError(_("Choose one of the start events that a person starts."))
+        if form := deployment.graph["nodes"][element_id].get("form"):
+            # Its fields are the variables, typed: another key or an empty required field is refused.
+            if not isinstance(variables or {}, dict):
+                raise ValidationError(_("Process variables must be a record of named values."))
+            template = TaskTemplate.objects.filter(pk=form).first()
+            variables = clean_custom_values(None, variables, template=template)
+        if variables is not None:  # once typed: the page gives dates and decimals, which are no JSON
+            check_input(variables)
     return _start_at(
         deployment,
         element_id,

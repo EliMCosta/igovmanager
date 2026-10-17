@@ -137,7 +137,7 @@ def _names(graph):
         params = action.get("params") or {}
         performers.add(task.get("performer"))
         units.add(task.get("unit"))
-        templates |= {task.get("template"), call.get("task_template"), event.get("filter")}
+        templates |= {task.get("template"), call.get("task_template"), event.get("filter"), node.get("form")}
         if task.get("presets"):
             fielded.add(task["template"])
         if action.get("type") in {"notify", "createTask"}:
@@ -240,6 +240,7 @@ def _settings(graph, ident, names, unit):
         add(_("Attached to"), element_label(node["attached"], nodes[node["attached"]]["name"]))
     if kind == "startEvent" and not node["scope"] and not event:
         add(pgettext("record event", "Starts on"), _("A person or the API"))
+        add(_("Start form"), template_name(node.get("form")))
     if event.get("type") == "conditional":
         happening = bpms_events.describe(event["object_type"], event["trigger"])
         add(pgettext("record event", "Starts on") if kind == "startEvent" else _("Event"), happening)

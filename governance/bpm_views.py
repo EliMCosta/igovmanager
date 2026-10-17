@@ -147,6 +147,8 @@ EDITOR_TEXTS = (
     gettext_noop("Correlation"),
     gettext_noop("An expression matching the message to this process instance."),
     gettext_noop("A person or the API"),
+    gettext_noop("Start form"),
+    gettext_noop("Only a start by a person or the API takes a form."),
     gettext_noop("Record type"),
     gettext_noop("Only record events take a record type."),
     gettext_noop("Event"),

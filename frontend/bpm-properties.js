@@ -254,9 +254,18 @@ ExecutionProperties.prototype.getGroups = function (element) {
           setValue: chosen => {
             const definition = chosen && !conditional && bpmnFactory.create('bpmn:ConditionalEventDefinition');
             if (definition) definition.$parent = bo;
+            // A record event takes no form.
             modeling.updateProperties(element, { 'govtic:objectType': chosen || undefined, 'govtic:trigger': undefined, 'govtic:filter': undefined,
-              ...(!chosen ? { eventDefinitions: [] } : definition && { eventDefinitions: [definition] }) });
+              ...(!chosen ? { eventDefinitions: [] } : { 'govtic:template': undefined, ...(definition && { eventDefinitions: [definition] }) }) });
           } });
+      }
+      // A start by a person or the API may take a task template as its form, whose fields its start page asks for.
+      // One that the replace menu or a copy leaves on another start event is shown, so it can be cleared.
+      const form = bo.get('govtic:template');
+      if (starts && !conditional) add('form', 'Start form', { ...attr('template'), options: options(choices.templates, 'None') });
+      else if (is(element, 'bpmn:StartEvent') && form) {
+        add('form', 'Start form', { getValue: () => form, options: options((choices.templates || []).filter(([id]) => id === form), 'None'),
+          description: 'Only a start by a person or the API takes a form.', setValue: () => update(bo, { 'govtic:template': undefined }) });
       }
       if (waits) {
         add('object-type', 'Record type', { getValue: () => type || '', options: options(typeOptions, 'Choose'),

@@ -1493,7 +1493,7 @@ urlpatterns = [
         process_instances.instance_start,
         name="process-instance-start",
         item="processes",
-        label=gettext_lazy("Process"),
+        label=gettext_lazy("Start instance"),
     ),
     nav_path(
         "portfolio/processes/create/",

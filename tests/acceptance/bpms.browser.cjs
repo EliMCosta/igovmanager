@@ -1,7 +1,8 @@
 // One executable process journey, in steps the test runs the engine's jobs between:
 // start (what the model will do, the modeler's codes and Execution group, saving an initial value and a
-// record-event start, also after the replace menu, which offers only what runs, a problem shown on the diagram
-// and in the list, then what the version in force will do and a start from the process page),
+// record-event start, which clears the start form, also after the replace menu, which offers only what runs, a
+// problem shown on the diagram and in the list, then what the version in force will do and a start from the
+// process page header with the start form's field),
 // task (complete the task with its custom field), result (instance page and monitoring).
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
@@ -54,9 +55,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       const startEvent = page.locator('[data-bpm-canvas] [data-element-id="SE-0961"]');
       await expect(startEvent.locator('.djs-visual path')).toHaveCount(0);
       await startEvent.click();
+      // A start by a person takes a task template as its form, which a record type clears.
+      const form = execution.locator('[data-entry-id="govtic-form"]');
+      await expect(form.locator('select')).toHaveValue(data.form);
       // A date event's value is a day offset; another record type clears the event.
       const startsOn = execution.locator('[data-entry-id="govtic-starts-on"] select');
       await startsOn.selectOption('governance.contract');
+      await expect(form).toHaveCount(0);
       await execution.locator('[data-entry-id="govtic-event"] select').selectOption('date:current_end_date');
       await execution.locator('[data-entry-id="govtic-event-value"] select').selectOption({ label: '90 days before' });
       await startsOn.selectOption('work.task');
@@ -118,8 +123,14 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await section.getByText('What this process will do', { exact: true }).click();
       await expect(section.getByRole('table', { name: 'What this process will do' })).toContainText('Approve request');
       await section.screenshot({ path: `${data.artifacts}/process-run-summary.png` });
-      await section.getByLabel('Business key').fill('ACC-1');
-      await section.getByRole('button', { name: 'Start instance', exact: true }).click();
+      // The header button opens the start page: a reference, a test run and the start form's fields.
+      await page.locator('.page-header-actions').getByRole('link', { name: 'Start instance', exact: true }).click();
+      await expect(page.locator('h1')).toHaveText('Start instance');
+      await page.getByLabel('Reference (optional)').fill('ACC-1');
+      await page.getByLabel('Amount').fill('1200');
+      await check();
+      await page.screenshot({ path: `${data.artifacts}/process-start-form.png`, fullPage: true });
+      await page.getByRole('button', { name: 'Start instance', exact: true }).click();
       await expect(page).toHaveURL(/\/processes\/instances\//);
       await expect(page.getByText('Process instance started.')).toBeVisible();
     } else if (data.step === 'task') {
